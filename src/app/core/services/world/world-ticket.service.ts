@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { WorldTicketRefusal } from '../../../shared/lib/multiplayer/world-room';
 import { WorldConfigService } from './world-config.service';
-import { optionalBearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 
 const TICKET_TIMEOUT_MS = 8_000;
 
@@ -15,7 +15,8 @@ export class WorldTicketError extends Error {
 
 /**
  * api-time's 60-second world ticket (doc 50 §8, the `/auth/sse-token`
- * pattern): `POST /pmd/world/ticket` with the player's bearer, answered with
+ * pattern): `POST /pmd/world/ticket` with the player's session cookies
+ * (`pmdApiFetch`), answered with
  * `{ ticket, expiresIn }`. `WorldRoom` asks for one only when it has no
  * `resume` token, so an api-time outage strands nobody already in a world.
  *
@@ -32,18 +33,16 @@ export class WorldTicketService {
     private readonly config = inject(WorldConfigService);
 
     async ticket(): Promise<string> {
-        const token = await this.auth.getValidAccessToken();
-        // A test relay's ticket is the suite's stub, which needs no bearer
+        // A test relay's ticket is the suite's stub, which needs no session
         // (`WorldConfigService.ticketsWithoutSession`).
-        if (!token && !this.config.ticketsWithoutSession()) throw new WorldTicketRefusal('auth');
+        if (!this.auth.isSignedIn() && !this.config.ticketsWithoutSession()) throw new WorldTicketRefusal('auth');
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), TICKET_TIMEOUT_MS);
         try {
-            const res = await fetch(pmdApiUrl('/pmd/world/ticket'), {
+            const res = await pmdApiFetch('/pmd/world/ticket', {
                 method: 'POST',
-                headers: optionalBearerHeader(token),
                 signal: controller.signal,
-            });
+            }, this.auth);
             const body: unknown = await res.json().catch(() => null);
             if (res.status === 403 && codeOf(body) === 'world_closed') {
                 throw new WorldTicketRefusal('closed');

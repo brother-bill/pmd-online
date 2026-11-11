@@ -11,7 +11,7 @@ import { BuildVersionService } from '../../../core/services/build-version/build-
  *
  * The three things asserted here are the three the UI cannot check for
  * itself: that a READ works signed out (the wiki's comments are public, and a
- * transport that required a token would show a visitor an empty page rather
+ * transport that required a session would show a visitor an empty page rather
  * than the list), that a WRITE names its refusal (a boolean could not tell the
  * 100-comment cap from a typo), and that the contract's body rule runs before
  * the request rather than only at the server.
@@ -48,7 +48,7 @@ function answer(body: unknown, init: { status?: number; ok?: boolean } = {}): Re
  * otherwise, which is what an unstamped local build reports.
  */
 function build(
-    token: string | null,
+    signedIn: boolean,
     version = 'dev',
 ): {
     service: WikiCommentsService;
@@ -62,8 +62,8 @@ function build(
             {
                 provide: PmdAuthService,
                 useValue: {
-                    isSignedIn: () => token !== null,
-                    getValidAccessToken: async () => token,
+                    isSignedIn: () => signedIn,
+                    renewSession: async () => false,
                 },
             },
             { provide: BuildVersionService, useValue: { version: () => version } },
@@ -77,8 +77,8 @@ describe('WikiCommentsService', () => {
     afterEach(() => vi.unstubAllGlobals());
 
     describe('reading', () => {
-        it('reads the list without a token, and asks for the contract’s page size', async () => {
-            const { service, fetch } = build(null);
+        it('reads the list signed out, and asks for the contract’s page size', async () => {
+            const { service, fetch } = build(false);
             fetch.mockResolvedValue(answer({ ...emptyPage, items: [comment] }));
 
             const page = await service.listComments();
@@ -86,22 +86,23 @@ describe('WikiCommentsService', () => {
             expect(page?.items[0].authorName).toBe('Jolly Riolu #1337');
             const [url, init] = fetch.mock.calls[0];
             expect(url).toBe(`/api/pmd/wiki/comments?limit=${WIKI_COMMENT_LIMITS.pageDefault}`);
-            expect(init.headers).toEqual({});
+            expect(new Headers(init.headers).has('Authorization')).toBe(false);
         });
 
-        it('carries the token when there is one — `isMine` is computed per viewer', async () => {
-            const { service, fetch } = build('a-token');
+        it('carries the cookie session when there is one — `isMine` is computed per viewer', async () => {
+            const { service, fetch } = build(true);
             fetch.mockResolvedValue(answer(emptyPage));
 
             await service.listComments('cursor-2');
 
             const [url, init] = fetch.mock.calls[0];
             expect(url).toContain('cursor=cursor-2');
-            expect(init.headers).toEqual({ Authorization: 'Bearer a-token' });
+            expect(init.credentials).toBe('include');
+            expect(new Headers(init.headers).has('Authorization')).toBe(false);
         });
 
         it('narrows the list to one patch with ?patch=<tag>, cursor and all', async () => {
-            const { service, fetch } = build(null);
+            const { service, fetch } = build(false);
             fetch.mockResolvedValue(answer(emptyPage));
 
             await service.listComments(null, '2026.09.04+37431dc');
@@ -115,14 +116,14 @@ describe('WikiCommentsService', () => {
         });
 
         it('reads one thread by its root', async () => {
-            const { service, fetch } = build(null);
+            const { service, fetch } = build(false);
             fetch.mockResolvedValue(answer(emptyPage));
             await service.listReplies('root-id');
             expect(fetch.mock.calls[0][0]).toContain('/pmd/wiki/comments/root-id/replies?');
         });
 
         it('answers null for every no-answer, rather than half a page', async () => {
-            const { service, fetch } = build(null);
+            const { service, fetch } = build(false);
 
             fetch.mockResolvedValue(answer({ statusCode: 500 }, { status: 500 }));
             expect(await service.listComments()).toBeNull();
@@ -139,7 +140,7 @@ describe('WikiCommentsService', () => {
 
     describe('writing', () => {
         it('checks the contract’s body rule before spending a request', async () => {
-            const { service, fetch } = build('a-token');
+            const { service, fetch } = build(true);
 
             expect(await service.postComment('   ')).toEqual({ ok: false, reason: 'empty' });
             expect(await service.postComment('x'.repeat(WIKI_COMMENT_LIMITS.bodyMax + 1))).toEqual({
@@ -157,7 +158,7 @@ describe('WikiCommentsService', () => {
         });
 
         it('sends a reply as its parent’s answer, trimmed', async () => {
-            const { service, fetch } = build('a-token');
+            const { service, fetch } = build(true);
             fetch.mockResolvedValue(answer(comment));
 
             await service.postComment('  thanks!  ', 'parent-id');
@@ -169,7 +170,7 @@ describe('WikiCommentsService', () => {
         });
 
         it('sends the build it is running as gameVersion, on a comment and on a reply', async () => {
-            const { service, fetch } = build('a-token', '2026.09.23+abc1234');
+            const { service, fetch } = build(true, '2026.09.23+abc1234');
             fetch.mockResolvedValue(answer(comment));
 
             await service.postComment('On this build.');
@@ -188,21 +189,21 @@ describe('WikiCommentsService', () => {
 
         it('omits gameVersion for a dev build, and for a stamp the contract would refuse', async () => {
             for (const version of ['dev', 'not-a-version', '2026.09.23']) {
-                const { service, fetch } = build('a-token', version);
+                const { service, fetch } = build(true, version);
                 fetch.mockResolvedValue(answer(comment));
                 await service.postComment('Hello.');
                 expect(JSON.parse(fetch.mock.calls[0][1].body), version).toEqual({ body: 'Hello.' });
             }
         });
 
-        it('refuses to write at all without a token, rather than asking anonymously', async () => {
-            const { service, fetch } = build(null);
+        it('refuses to write at all signed out, rather than asking anonymously', async () => {
+            const { service, fetch } = build(false);
             expect(await service.postComment('hello')).toEqual({ ok: false, reason: 'signed_out' });
             expect(fetch).not.toHaveBeenCalled();
         });
 
         it('names the server’s refusal, and only one it knows', async () => {
-            const { service, fetch } = build('a-token');
+            const { service, fetch } = build(true);
 
             fetch.mockResolvedValue(
                 answer({ message: WIKI_COMMENT_ERRORS.capReached }, { status: 403 }),
@@ -234,13 +235,13 @@ describe('WikiCommentsService', () => {
         });
 
         it('reads the throttle off the status, where it lives', async () => {
-            const { service, fetch } = build('a-token');
+            const { service, fetch } = build(true);
             fetch.mockResolvedValue(answer({ message: 'ThrottlerException' }, { status: 429 }));
             expect(await service.postComment('again')).toEqual({ ok: false, reason: 'throttled' });
         });
 
         it('treats an expired session as signed out rather than as a failure', async () => {
-            const { service, fetch } = build('a-token');
+            const { service, fetch } = build(true);
             fetch.mockResolvedValue(answer({ message: 'Unauthorized' }, { status: 401 }));
             expect(await service.postComment('hello')).toEqual({
                 ok: false,
@@ -249,7 +250,7 @@ describe('WikiCommentsService', () => {
         });
 
         it('edits and deletes by id, and takes the tombstone the delete answers with', async () => {
-            const { service, fetch } = build('a-token');
+            const { service, fetch } = build(true);
             fetch.mockResolvedValue(answer({ ...comment, body: 'fixed' }));
             expect(await service.editComment(comment.id, 'fixed')).toEqual({
                 ok: true,
@@ -278,13 +279,13 @@ describe('WikiCommentsService', () => {
         });
 
         it('does not invent a comment from a 2xx it cannot read', async () => {
-            const { service, fetch } = build('a-token');
+            const { service, fetch } = build(true);
             fetch.mockResolvedValue(answer({ id: 7 }));
             expect(await service.postComment('hello')).toEqual({ ok: false, reason: 'failed' });
         });
 
         it('is offline, not refused, when nothing answered', async () => {
-            const { service, fetch } = build('a-token');
+            const { service, fetch } = build(true);
             fetch.mockRejectedValue(new Error('network'));
             expect(await service.postComment('hello')).toEqual({ ok: false, reason: 'offline' });
         });

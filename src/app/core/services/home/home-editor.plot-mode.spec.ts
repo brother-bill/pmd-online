@@ -108,7 +108,7 @@ function setup(stock: Record<string, number> = { crate: 3 }) {
             // On a visit: MP-1 says read-only, and the hint has somewhere to go.
             { provide: HomeVisitStore, useValue: { readOnly: () => true, notifyHomeChanged: vi.fn(), notifyPlotSaved } },
             { provide: PmdAuthService, useValue: {
-                user: signal({ id: ME }), isSignedIn: signal(true), accountVersion: 1, getValidAccessToken: async () => 'bearer',
+                user: signal({ id: ME }), isSignedIn: signal(true), accountVersion: 1, renewSession: async () => false,
             } },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, captureException: vi.fn() } },
         ],

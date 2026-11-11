@@ -822,7 +822,7 @@ export class AudioSettingsDialogComponent {
         }
     }
 
-    protected async linkGoogle(): Promise<void> {
+    protected linkGoogle(): void {
         if (this.accountBusy() || !this.auth.user() || !this.auth.identities() ||
             !this.auth.googleLinkAvailable() || this.hasProvider('google')) return;
         const accountVersion = this.auth.accountVersion;
@@ -830,7 +830,8 @@ export class AudioSettingsDialogComponent {
         this.accountAction.set(action);
         this.linkNotice.set('');
         try {
-            await this.auth.linkGoogle();
+            // A cookie-session navigation: it either leaves the page or says why not.
+            this.auth.linkGoogle();
             if (!this.isCurrentAccount(action)) return;
             if (this.auth.flowResult() === 'provider_unavailable') this.linkNotice.set(this.t('accountMethods.unavailable'));
             if (this.auth.flowResult() === 'not_configured') this.linkNotice.set(this.t('authSignIn.notConfigured'));

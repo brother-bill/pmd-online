@@ -30,7 +30,7 @@ const HOST = 'host-peer';
 async function hostHome(hero: string | null, tier = 1, house = 'house'): Promise<Record<string, unknown>> {
     const injector = Injector.create({
         providers: [
-            { provide: PmdAuthService, useValue: { accountVersion: 0, isSignedIn: () => false, getValidAccessToken: async () => null } },
+            { provide: PmdAuthService, useValue: { accountVersion: 0, isSignedIn: () => false, renewSession: async () => false } },
             {
                 provide: SaveService,
                 useValue: {

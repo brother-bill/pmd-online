@@ -92,7 +92,9 @@ describe('VaultWithdrawalService (doc 24 §5 phase two)', () => {
                 {
                     provide: PmdAuthService,
                     useValue: {
-                        getValidAccessToken: async () => token,
+                        user: () => (token === null ? null : { id: 1 }),
+                        accountVersion: 0,
+                        renewSession: async () => false,
                         isSignedIn: () => token !== null,
                         sessionReady: Promise.resolve(),
                     },

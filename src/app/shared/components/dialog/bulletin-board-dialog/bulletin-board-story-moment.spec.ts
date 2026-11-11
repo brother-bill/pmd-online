@@ -123,7 +123,9 @@ import { Subject } from 'rxjs';
 import { BaseScene } from '../../../../core/scenes/base/base.scene';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { HttpErrorResponse } from '@angular/common/http';
+import { LAST_USER_HINT_KEY, PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { provideFakeAuthSession, type FakeAuthServer } from '../../../../../testing/fake-auth-session';
 import type { DatabaseService } from '../../../../core/services/database/database.service';
 import { makeDb } from '../../../../../testing/fake-save-db';
 import { TestEventEmitter } from '../../../../../testing/phaser.mock';
@@ -339,14 +341,17 @@ it.each(['signOut', 'pending-GIS', 'server-revocation', 'same-account-validation
 ('observes actual PmdAuth %s while its partner response is mounted', async kind => {
     TestBed.resetTestingModule();
     localStorage.clear();
-    let answer!: (value: Response) => void;
-    const pending = new Promise<Response>(resolve => { answer = resolve; });
-    vi.stubGlobal('fetch', vi.fn(() => pending));
-    if (kind !== 'signOut' && kind !== 'pending-GIS') localStorage.setItem('pmd-auth-tokens', JSON.stringify({
-        accessToken: `x.${btoa(JSON.stringify({ exp: 4102444800 }))}.y`, refreshToken: 'fixture-refresh',
-    }));
-    TestBed.configureTestingModule({ providers: [PmdAuthService] });
+    // The real cookie session over api-time stand-ins. A returning player
+    // (the last-user hint) whose restore is still waiting on current-user.
+    const answer = new Subject<{ id: number; email: string }>();
+    if (kind !== 'signOut' && kind !== 'pending-GIS') localStorage.setItem(LAST_USER_HINT_KEY, JSON.stringify({ id: 7 }));
+    const server: FakeAuthServer = {
+        user: kind === 'signOut' ? { id: 7, email: 'fixture@example.com' } : null, refreshStatus: 401,
+        currentUser: kind === 'signOut' || kind === 'pending-GIS' ? undefined : () => answer,
+    };
+    TestBed.configureTestingModule({ providers: [...provideFakeAuthSession(server)] });
     const auth = TestBed.inject(PmdAuthService);
+    auth.start();
     const h = await readBoard({ realAuth: auth });
     const reading = h.board.readCancellation();
     try {
@@ -363,8 +368,8 @@ it.each(['signOut', 'pending-GIS', 'server-revocation', 'same-account-validation
             expect(await auth.renderSignInButton(document.createElement('div'))).toBe(true);
             credentialCallback({ credential: 'native-gis-credential' });
         } else {
-            answer({ ok: kind === 'same-account-validation', status: kind === 'server-revocation' ? 401 : 200,
-                json: async () => ({ id: 7, email: 'fixture@example.com' }) } as Response);
+            if (kind === 'server-revocation') answer.error(new HttpErrorResponse({ status: 401 }));
+            else { answer.next({ id: 7, email: 'fixture@example.com' }); answer.complete(); }
             await auth.sessionReady;
         }
         TestBed.tick();
@@ -376,10 +381,7 @@ it.each(['signOut', 'pending-GIS', 'server-revocation', 'same-account-validation
         expect(h.response.close).toHaveBeenCalledOnce();
         expect(h.open).toHaveBeenCalledOnce();
         expect(h.report).not.toHaveBeenCalled();
-        if (kind === 'pending-GIS') {
-            auth.signOut();
-            answer({ ok: false, status: 401, json: async () => ({}) } as Response);
-        }
+        if (kind === 'pending-GIS') auth.signOut();
     } finally {
         if (h.uiOpen()) h.response.close();
         vi.unstubAllGlobals(); localStorage.clear(); TestBed.resetTestingModule();

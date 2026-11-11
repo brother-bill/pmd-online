@@ -18,7 +18,7 @@ import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import type { PmdRosterEntry } from '../database/database.service';
 import { TransferNoticeService } from './transfer-notice.service';
-import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 
 /**
  * Where the page goes to link Twitch. A token rather than a bare
@@ -129,14 +129,8 @@ export class BrobotTransferService {
     /** Every brobot Pokémon on the linked Twitch account, and where each is. */
     async list(): Promise<TravellingListState> {
         if (!this.auth.isSignedIn()) return { kind: 'signed-out' };
-        const token = await this.auth.getValidAccessToken();
-        // Null with a session still standing is a refresh that could not
-        // reach api-time (PmdAuthService keeps the session through that).
-        if (!token) return this.auth.isSignedIn() ? { kind: 'offline' } : { kind: 'signed-out' };
 
-        const res = await this.fetchWithTimeout('/pmd/transfer/brobot', {
-            headers: bearerHeader(token),
-        });
+        const res = await this.fetchWithTimeout('/pmd/transfer/brobot', {});
         if (!res) return { kind: 'offline' };
         if (res.status === 401) return { kind: 'signed-out' };
         if (!res.ok) return { kind: 'unavailable' };
@@ -218,22 +212,21 @@ export class BrobotTransferService {
 
     /**
      * Start linking a Twitch account (brobot migration plan §3). The game
-     * holds a Bearer token and a page cannot navigate WITH a header, so it
-     * asks api-time for the authorize URL as JSON and navigates itself — in
+     * asks api-time for the authorize URL as JSON, with the session cookies
+     * (`pmdApiFetch`), so a refused session is a 401 here rather than a
+     * page of api-time's, and navigates itself — in
      * this window, not a popup, and api-time's callback brings the player
      * back to `TWITCH_LINK_RETURN_PATH` with the outcome on the query.
      */
     async startTwitchLink(): Promise<LinkStartOutcome> {
         if (!this.auth.isSignedIn()) return 'signed-out';
-        const token = await this.auth.getValidAccessToken();
-        if (!token) return this.auth.isSignedIn() ? 'offline' : 'signed-out';
 
         const query = new URLSearchParams({
             origin: window.location.origin,
             returnUrl: TWITCH_LINK_RETURN_PATH,
         });
         const res = await this.fetchWithTimeout(`/auth/twitch/link?${query.toString()}`, {
-            headers: { ...bearerHeader(token), Accept: 'application/json' },
+            headers: { Accept: 'application/json' },
         });
         if (!res) return 'offline';
         if (res.status === 401) return 'signed-out';
@@ -265,10 +258,6 @@ export class BrobotTransferService {
         direction: TransferDirection,
     ): Promise<{ ok: true; response: TransferResponse } | { ok: false; reason: TransferRefusal }> {
         if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed-out' };
-        const token = await this.auth.getValidAccessToken();
-        if (!token) {
-            return { ok: false, reason: this.auth.isSignedIn() ? 'offline' : 'signed-out' };
-        }
 
         const attempt = `${direction}:${brobotId}`;
         let key = this.attempts.get(attempt);
@@ -280,7 +269,7 @@ export class BrobotTransferService {
             `/pmd/transfer/brobot/${encodeURIComponent(brobotId)}/${direction}`,
             {
                 method: 'POST',
-                headers: { ...bearerHeader(token), 'Idempotency-Key': key },
+                headers: { 'Idempotency-Key': key },
             },
         );
         // No answer, or a 5xx: the server may have done it. Keep the key, so
@@ -309,7 +298,7 @@ export class BrobotTransferService {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), TRANSFER.requestTimeoutMs);
         try {
-            return await fetch(pmdApiUrl(path), { ...init, signal: controller.signal });
+            return await pmdApiFetch(path, { ...init, signal: controller.signal }, this.auth);
         } catch {
             return null;
         } finally {

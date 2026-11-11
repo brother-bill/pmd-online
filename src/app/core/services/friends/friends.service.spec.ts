@@ -21,7 +21,6 @@ describe('FriendsService canonical account API', () => {
     let version: ReturnType<typeof signal<number>>;
     let user: ReturnType<typeof signal<{ id: number; email: string } | null>>;
     let signedIn: ReturnType<typeof signal<boolean>>;
-    let token: ReturnType<typeof vi.fn<() => Promise<string | null>>>;
     let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
     let friends: unknown;
     let requests: unknown;
@@ -30,7 +29,6 @@ describe('FriendsService canonical account API', () => {
         version = signal(1);
         user = signal({ id: 1, email: 'private@example.test' });
         signedIn = signal(true);
-        token = vi.fn(async () => 'own-bearer');
         friends = { friends: [] };
         requests = { incoming: [], outgoing: [] };
         fetchMock = vi.fn(async (url, init) => {
@@ -39,7 +37,7 @@ describe('FriendsService canonical account API', () => {
         });
         vi.stubGlobal('fetch', fetchMock);
         TestBed.configureTestingModule({ providers: [{ provide: PmdAuthService, useValue: {
-            user, isSignedIn: signedIn, get accountVersion() { return version(); }, getValidAccessToken: token,
+            user, isSignedIn: signedIn, get accountVersion() { return version(); }, renewSession: async () => false,
         } }] });
         service = TestBed.inject(FriendsService);
     });
@@ -63,11 +61,11 @@ describe('FriendsService canonical account API', () => {
         expect((await service[action](2)).code).toBe('success');
         expect(json).not.toHaveBeenCalled();
         expect(fetchMock).toHaveBeenNthCalledWith(1, base + path, {
-            method, headers: { Authorization: 'Bearer own-bearer', ...(body ? { 'Content-Type': 'application/json' } : {}) },
-            ...(body ? { body } : {}),
+            method, headers: body ? { 'Content-Type': 'application/json' } : {},
+            ...(body ? { body } : {}), credentials: 'include',
         });
-        expect(fetchMock).toHaveBeenNthCalledWith(2, base, { headers: { Authorization: 'Bearer own-bearer' } });
-        expect(fetchMock).toHaveBeenNthCalledWith(3, base + '/requests', { headers: { Authorization: 'Bearer own-bearer' } });
+        expect(fetchMock).toHaveBeenNthCalledWith(2, base, { credentials: 'include' });
+        expect(fetchMock).toHaveBeenNthCalledWith(3, base + '/requests', { credentials: 'include' });
         expect(service.friends()).toEqual([]);
         expect(service.unknown()).toBe(false);
         expect(service.consumeOutcome()?.key).toBe('story.friends.outcome.success');
@@ -108,13 +106,12 @@ describe('FriendsService canonical account API', () => {
         expect(service.friends()).toEqual([]);
     });
 
-    it('treats a failed valid-token refresh as offline while the account survives', async () => {
-        token.mockResolvedValue(null);
+    it('treats an unreachable api-time as offline while the account survives', async () => {
+        fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
         await service.refresh();
         expect(service.offline()).toBe(true);
         expect(service.unknown()).toBe(true);
         expect((await service.send(2)).code).toBe('offline');
-        expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it.each(['send', 'accept', 'remove'] as const)('coalesces concurrent duplicate %s while allowing another target', async action => {
@@ -207,26 +204,15 @@ describe('FriendsService canonical account API', () => {
         expect(service.unknown()).toBe(true);
     });
 
-    it('captures ownership before awaiting a token and never sends it for another account', async () => {
-        const pending = held<string | null>();
-        token.mockReturnValueOnce(pending.promise);
-        const action = service.send(2);
-        switchAccount(3);
-        pending.resolve('old-bearer');
-        expect((await action).code).toBe('stale');
-        expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it('ordinary same-account token refresh preserves a current mutation', async () => {
+    it('a renewal of the same account preserves a current mutation', async () => {
         const pending = held<Response>();
         fetchMock.mockReturnValueOnce(pending.promise);
         const action = service.send(2);
         await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
         user.set({ id: 1, email: 'private@example.test' });
-        token.mockResolvedValue('refreshed-bearer');
         pending.resolve(new Response(null, { status: 204 }));
         expect((await action).code).toBe('success');
-        expect(fetchMock).toHaveBeenNthCalledWith(2, base, { headers: { Authorization: 'Bearer refreshed-bearer' } });
+        expect(fetchMock).toHaveBeenNthCalledWith(2, base, { credentials: 'include' });
     });
 
     const statuses: Record<FriendErrorCode, number> = {

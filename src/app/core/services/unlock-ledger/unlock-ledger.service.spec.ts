@@ -116,8 +116,8 @@ function build(
             {
                 provide: PmdAuthService,
                 useValue: {
-                    getValidAccessToken: async () =>
-                        (options.signedIn ?? true) ? 'token-abc' : null,
+                    isSignedIn: () => options.signedIn ?? true,
+                    renewSession: async () => false,
                 },
             },
         ],

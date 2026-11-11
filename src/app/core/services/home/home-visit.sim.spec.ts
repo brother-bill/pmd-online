@@ -640,7 +640,7 @@ function makeCampsitePeer(id: string, bus: Bus) {
     const injector = Injector.create({
         providers: [
             { provide: PartySessionService, useValue: session },
-            { provide: PmdAuthService, useValue: { accountVersion: 0, isSignedIn: () => false, getValidAccessToken: async () => null } },
+            { provide: PmdAuthService, useValue: { accountVersion: 0, isSignedIn: () => false, renewSession: async () => false } },
             { provide: SaveService, useValue: save },
             { provide: HomeResidentsService, useValue: { residents: async () => [{ species: 'Pichu', shiny: true }] } },
             {

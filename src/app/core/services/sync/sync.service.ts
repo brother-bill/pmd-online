@@ -27,7 +27,7 @@ import type { LastSyncedStamp } from './last-synced';
 import { sameSaveContent, saveContentHash } from './save-content';
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
-import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
@@ -97,7 +97,7 @@ export type SyncOutcome =
  *
  * `resolveOnLogin()` used to have exactly one caller — the sign-in dialog —
  * which meant the conflict guard only ran when the player actively signed
- * in. But the refresh token lives 7 days and `PmdAuthService` restores the
+ * in. But the session cookies outlive a visit and `PmdAuthService` restores the
  * session silently, so on every returning visit inside that week (the
  * normal case) no dialog opened, nothing reconciled, and the first of ~30
  * `markDirty()` call sites PUT this device's blob over whatever the server
@@ -211,7 +211,7 @@ export class SyncService {
      * validated, then run the same resolution the sign-in dialog runs.
      *
      * The wait matters — `/auth/current-user` is what turns an expired
-     * refresh token into a signed-out device, and reconciling against a
+     * cookie session into a signed-out device, and reconciling against a
      * session the server has already rejected would push nothing and offer
      * nothing while still holding the push gate shut.
      *
@@ -368,8 +368,7 @@ export class SyncService {
         // Another save slot is backed up only by an api-time that keeps slots
         // (`serverKeepsSlots`); until one has said so, it stays on this device.
         if (this.slot !== DEFAULT_SAVE_SLOT && !this.serverKeepsSlots) return 'failed';
-        const token = await this.auth.getValidAccessToken();
-        if (!token) return 'failed';
+        if (!this.auth.isSignedIn()) return 'failed';
         try {
             let blob: PmdSaveBlob;
             try {
@@ -383,14 +382,11 @@ export class SyncService {
             const payload = { ...blob, basedOnRevision: this.adoptedRevision() ?? 0 };
             const bytes = serializedSaveBytes(payload);
             if (bytes > SAVE_LIMITS.maxBodyBytes) return this.refusedTooLarge('body', bytes);
-            const res = await fetch(pmdApiUrl(`/pmd/save${options.fork ? '?fork=true' : ''}`), {
+            const res = await pmdApiFetch(`/pmd/save${options.fork ? '?fork=true' : ''}`, {
                 method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...bearerHeader(token),
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
-            });
+            }, this.auth);
             if (isTooLargeStatus(res.status)) return this.refusedTooLarge('server', bytes);
             if (res.status === 409) {
                 const refusal = await responseBody(res);
@@ -421,7 +417,7 @@ export class SyncService {
                 // The unlock audit ledger rides the checkpoint (owner
                 // 2026-09-21). Here rather than on its own timer because a
                 // successful PUT is proof of the two things a flush needs — a
-                // valid token and a reachable server — and because a record of
+                // live session and a reachable server — and because a record of
                 // what was unlocked is most useful next to the save it
                 // describes. Deliberately not awaited: the checkpoint's answer
                 // is about the SAVE, and a slow audit flush must not delay it
@@ -519,14 +515,11 @@ export class SyncService {
      * no save (or an admin reset it). Null when signed out or unreachable.
      */
     private async pullServerSave(): Promise<ServerSave | null> {
-        const token = await this.auth.getValidAccessToken();
-        if (!token) return null;
+        if (!this.auth.isSignedIn()) return null;
         try {
             // Slot 1 asks as it always has; api-time answers slot 1 by default.
             const path = this.slot === DEFAULT_SAVE_SLOT ? '/pmd/save' : `/pmd/save?slot=${this.slot}`;
-            const res = await fetch(pmdApiUrl(path), {
-                headers: bearerHeader(token),
-            });
+            const res = await pmdApiFetch(path, {}, this.auth);
             if (!res.ok) return null;
             const body = (await res.json()) as { blob?: unknown } | null;
             this.noteSlotEcho(body);
@@ -874,18 +867,14 @@ export class SyncService {
      * offline claim stays local-only.
      */
     async completeBoardMission(boardDate: string, missionId: string): Promise<BoardCompletionOutcome> {
-        const token = await this.auth.getValidAccessToken();
-        if (!token || !boardDate) return { kind: 'unsent' };
+        if (!this.auth.isSignedIn() || !boardDate) return { kind: 'unsent' };
         try {
-            const res = await fetch(pmdApiUrl('/pmd/board/complete'), {
+            const res = await pmdApiFetch('/pmd/board/complete', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...bearerHeader(token),
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ boardDate, missionId }),
                 signal: AbortSignal.timeout(BOARD.completeTimeoutMs),
-            });
+            }, this.auth);
             // The body is read for a refusal too: only the 400 whose message is the
             // out-of-window refusal abandons the job (`board-completion.ts`).
             return boardCompletionOutcome(res.status, await responseBody(res));

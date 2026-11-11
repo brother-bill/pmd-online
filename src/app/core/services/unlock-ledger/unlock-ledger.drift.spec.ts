@@ -272,7 +272,7 @@ describe('unlock ledger drift — the baseline states the home', () => {
                         provide: SaveService,
                         useValue: { getProfile: async () => profile(), getHome: async () => ({ tier: 2 }) },
                     },
-                    { provide: PmdAuthService, useValue: { getValidAccessToken: async () => 'token' } },
+                    { provide: PmdAuthService, useValue: { isSignedIn: () => true, renewSession: async () => false } },
                     { provide: BuildVersionService, useValue: { load: async () => undefined, version: () => 'dev' } },
                 ],
             });

@@ -15,6 +15,7 @@ import {
     provideApiAvailability,
     provideConnectionHealth,
 } from '@singularity/ngx-ui';
+import { authInterceptor } from '@singularity/ngx-auth';
 import { environment } from '../environments/environment';
 import { provideTranslation } from '@singularity/ngx-utils';
 import { providePmdSoundFx } from './shared/providers/pmd-sound-fx.provider';
@@ -25,6 +26,7 @@ import { BuildVersionService } from './core/services/build-version/build-version
 import { provideCrashReporting } from './core/services/crash-report/crash-reporting-error-handler';
 import { CONNECTION_STATUS_URL } from './shared/config/connection.config';
 import { provideInputGlyphDevice } from './core/services/input/input-glyph-device';
+import { providePmdAuth } from './core/services/auth/pmd-auth.providers';
 
 export const appConfig: ApplicationConfig = {
     providers: [
@@ -45,7 +47,11 @@ export const appConfig: ApplicationConfig = {
             enabled: environment.serviceWorker,
             registrationStrategy: 'registerWhenStable:30000',
         }),
-        provideHttpClient(withInterceptors([apiAvailabilityInterceptor, connectionHealthInterceptor])),
+        // authInterceptor first, so its one refresh-and-retry on a 401 passes
+        // through the availability and health interceptors like any request.
+        provideHttpClient(withInterceptors([authInterceptor, apiAvailabilityInterceptor, connectionHealthInterceptor])),
+        // The account session: ngx-auth's cookies, same-origin (doc 09 §3).
+        providePmdAuth(),
         provideApiAvailability({ apiBaseUrl: environment.apiBaseUrl, monitorFetch: true }),
         // Slow or failing links, not only outages (2026-10-28: an edge that
         // took 5-20s per file left players on the loading screen, told

@@ -49,7 +49,7 @@ describe('FriendPlotsService (doc 22 §6.4)', () => {
             providers: [
                 { provide: PmdAuthService, useValue: {
                     user, isSignedIn: signedIn, get accountVersion() { return version(); },
-                    getValidAccessToken: async () => (signedIn() ? 'bearer' : null),
+                    renewSession: async () => false,
                 } },
                 { provide: SaveService, useValue: {
                     getProfile: async () => ({ money }),
@@ -73,9 +73,9 @@ describe('FriendPlotsService (doc 22 §6.4)', () => {
     const writes = () => fetchMock.mock.calls.filter(([, init]) => init?.method);
 
     describe('reading a host\'s slots', () => {
-        it('reads a visited home with the bearer and hands the slots back in slot order', async () => {
+        it('reads a visited home with the cookie session and hands the slots back in slot order', async () => {
             const read = await service.plots(328);
-            expect(fetchMock).toHaveBeenCalledWith(`${base}/homes/328/plots`, { headers: { Authorization: 'Bearer bearer' } });
+            expect(fetchMock).toHaveBeenCalledWith(`${base}/homes/328/plots`, { credentials: 'include' });
             expect(read.ok && read.plots.map(row => row.slot)).toEqual([0, 1, 2]);
             expect(read.ok && read.plots[0].owner?.userId).toBe(5);
         });
@@ -85,7 +85,7 @@ describe('FriendPlotsService (doc 22 §6.4)', () => {
             user.set(null);
             version.update(value => value + 1);
             expect((await service.plots(328)).ok).toBe(true);
-            expect(fetchMock).toHaveBeenLastCalledWith(`${base}/homes/328/plots`, {});
+            expect(fetchMock).toHaveBeenLastCalledWith(`${base}/homes/328/plots`, { credentials: 'include' });
             const own = await service.plots('mine');
             expect(own.ok ? null : own.outcome.code).toBe('signed-out');
             expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -118,12 +118,13 @@ describe('FriendPlotsService (doc 22 §6.4)', () => {
             expect(url).toBe(`${base}/homes/328/plots/1/deed`);
             expect(init?.method).toBe('POST');
             const headers = init?.headers as Record<string, string>;
-            expect(headers['Authorization']).toBe('Bearer bearer');
+            expect(init?.credentials).toBe('include');
+            expect(new Headers(headers).has('Authorization')).toBe(false);
             expect(headers['Idempotency-Key']).toMatch(UUID);
             expect(money).toBe(1000 - FRIEND_PLOT_CONFIG.deedPrice);
             expect(markDirty).toHaveBeenCalled();
             // The deed list is re-read, so My deeds shows the new one.
-            expect(fetchMock).toHaveBeenLastCalledWith(`${base}/plots/mine`, { headers: { Authorization: 'Bearer bearer' } });
+            expect(fetchMock).toHaveBeenLastCalledWith(`${base}/plots/mine`, { credentials: 'include' });
         });
 
         it.each([
@@ -290,7 +291,7 @@ describe('FriendPlotsService (doc 22 §6.4)', () => {
                 { placed: [chair], baseVersion: 3 },
                 { placed: [lamp, chair], baseVersion: 6 },
             ]);
-            expect(fetchMock).toHaveBeenCalledWith(`${base}/homes/328/plots`, { headers: { Authorization: 'Bearer bearer' } });
+            expect(fetchMock).toHaveBeenCalledWith(`${base}/homes/328/plots`, { credentials: 'include' });
             expect(result).toMatchObject({ outcome: { code: 'success' }, plot: { version: 7 }, reapplied: true, conflict: false });
         });
 

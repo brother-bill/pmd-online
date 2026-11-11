@@ -2206,7 +2206,7 @@ describe('HomeEditorComponent — my friend plot by keyboard alone (doc 22 §6.4
             open: false,
             providers: [
                 { provide: PmdAuthService, useValue: {
-                    user: signal({ id: 5 }), isSignedIn: signal(true), accountVersion: 1, getValidAccessToken: async () => 'bearer',
+                    user: signal({ id: 5 }), isSignedIn: signal(true), accountVersion: 1, renewSession: async () => false,
                 } },
                 { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, captureException: vi.fn() } },
             ],

@@ -238,7 +238,7 @@ describe('real rescue marker acknowledgment boundary', () => {
     });
 
     it('banks ordinary run loot after the real completion request times out', async () => {
-        TestBed.overrideProvider(PmdAuthService, { useValue: { getValidAccessToken: async () => 'fixture-token', accountVersion: 1 } });
+        TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true, renewSession: async () => false, accountVersion: 1 } });
         const h = setup();
         h.store.resumeRunState(1, 80, [{ itemKey: 'oran_berry', count: 2 }], 0, 55);
         h.store.setEndReason('escape');

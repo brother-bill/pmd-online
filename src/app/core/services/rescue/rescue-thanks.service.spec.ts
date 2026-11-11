@@ -185,7 +185,7 @@ describe('RescueThanksService', () => {
             providers: [
                 {
                     provide: PmdAuthService,
-                    useValue: { isSignedIn: () => signedIn, accountVersion: 1, getValidAccessToken: async () => (signedIn ? 'token' : null) },
+                    useValue: { isSignedIn: () => signedIn, accountVersion: 1, renewSession: async () => false },
                 },
                 { provide: DatabaseService, useValue: { saveGeneration: 1 } },
                 { provide: SaveService, useValue: save },

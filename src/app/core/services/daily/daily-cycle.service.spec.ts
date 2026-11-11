@@ -60,7 +60,7 @@ const today = () => gameDayKey(new Date());
 
 describe('DailyCycleService (doc 21 §4, game day #1453)', () => {
     let daily: DailyCycleService;
-    let token: string | null;
+    let signedIn: boolean;
     let fetchMock: ReturnType<typeof vi.fn>;
 
     function configure(): void {
@@ -70,7 +70,7 @@ describe('DailyCycleService (doc 21 §4, game day #1453)', () => {
                 DailyCycleService,
                 {
                     provide: PmdAuthService,
-                    useValue: { getValidAccessToken: async () => token },
+                    useValue: { isSignedIn: () => signedIn, renewSession: async () => false },
                 },
             ],
         });
@@ -78,7 +78,7 @@ describe('DailyCycleService (doc 21 §4, game day #1453)', () => {
     }
 
     beforeEach(() => {
-        token = 'test-token';
+        signedIn = true;
         fetchMock = vi.fn();
         vi.stubGlobal('fetch', fetchMock);
         configure();
@@ -197,13 +197,12 @@ describe('DailyCycleService (doc 21 §4, game day #1453)', () => {
             expect(fetchMock).toHaveBeenCalledTimes(1);
         });
 
-        it('carries the bearer token when there is one', async () => {
+        it('goes with the cookie session and no Authorization header', async () => {
             fetchMock.mockResolvedValue(jsonResponse(serverDay()));
             await daily.resolve();
             const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-            expect((init.headers as Record<string, string>)['Authorization']).toBe(
-                'Bearer test-token',
-            );
+            expect(init.credentials).toBe('include');
+            expect(new Headers(init.headers).has('Authorization')).toBe(false);
         });
 
         it("follows the clock's trust, pinned or synced", async () => {

@@ -18,7 +18,7 @@ import { PlotLoansService } from './plot-loans.service';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
 import type { PlotEditTarget } from '../../../shared/lib/home/plot-edit-gate';
 import type { LotCamp } from '../../scenes/plot/lot-camp-view';
-import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 
 /**
  * Friend plots (design doc 22 §6.4, ticket #2018): the three slots beside a
@@ -176,7 +176,7 @@ export class FriendPlotsService {
     /**
      * A host's three slots: `'mine'` for the signed-in host's own, a user id
      * for a home being visited. The visited read is public on the server
-     * (a guest sees sold signs too), so a missing token is not a refusal.
+     * (a guest sees sold signs too), so a missing session is not a refusal.
      */
     async plots(host: number | 'mine'): Promise<FriendPlotsRead> {
         const owner = this.syncOwner();
@@ -184,9 +184,9 @@ export class FriendPlotsService {
             return { ok: false, outcome: this.notice('signed-out') };
         }
         try {
-            const token = owner.signedIn ? await this.auth.getValidAccessToken() : null;
-            if (host === 'mine' && !token) return { ok: false, outcome: this.notice('offline') };
-            const response = await fetch(this.url(`/homes/${host}/plots`), token ? { headers: bearerHeader(token) } : {});
+            const signedIn = owner.signedIn && this.auth.isSignedIn();
+            if (host === 'mine' && !signedIn) return { ok: false, outcome: this.notice('offline') };
+            const response = await this.request(`/homes/${host}/plots`, {}, signedIn);
             if (!response.ok) return { ok: false, outcome: await this.refusal(response) };
             const parsed = FriendPlotsResponseSchema.safeParse(await response.json().catch(() => undefined));
             if (!parsed.success) return { ok: false, outcome: this.notice('invalid-response') };
@@ -208,13 +208,11 @@ export class FriendPlotsService {
         const active = () => this.current(owner) && version === this.deedsVersion;
         this.state.update(state => ({ ...state, loading: true }));
         try {
-            const token = await this.auth.getValidAccessToken();
-            if (!active()) return;
-            if (!token) {
+            if (!this.auth.isSignedIn()) {
                 this.state.update(state => ({ ...state, failure: this.notice('offline') }));
                 return;
             }
-            const response = await fetch(this.url('/plots/mine'), { headers: bearerHeader(token) });
+            const response = await this.request('/plots/mine', {});
             if (!active()) return;
             if (!response.ok) {
                 const failure = await this.refusal(response);
@@ -252,11 +250,10 @@ export class FriendPlotsService {
                 const credited = await this.save.creditPlotRefund(refund.id, refund.amount, () => this.current(owner));
                 if (credited === null || !this.current(owner)) return;
                 if (credited === 'credited') this.sync.markDirty();
-                const token = await this.auth.getValidAccessToken();
-                if (!token || !this.current(owner)) return;
+                if (!this.auth.isSignedIn() || !this.current(owner)) return;
                 // A failed ack is retried by the next refresh, and the
                 // ledger makes that retry a no-op for the balance.
-                await fetch(this.url(`/plots/refunds/${refund.id}/ack`), { method: 'POST', headers: bearerHeader(token) })
+                await this.request(`/plots/refunds/${refund.id}/ack`, { method: 'POST' })
                     .catch(() => undefined);
             }
         }).catch(this.crashReports.reportRejection('FriendPlotsService.settleRefunds'));
@@ -409,14 +406,12 @@ export class FriendPlotsService {
     ): Promise<FriendPlotsActionResult> {
         let outcome: FriendPlotsOutcome;
         try {
-            const token = await this.auth.getValidAccessToken();
             if (!this.current(owner)) return { code: 'stale' };
-            if (!token) outcome = this.notice('offline');
+            if (!this.auth.isSignedIn()) outcome = this.notice('offline');
             else {
-                const response = await fetch(this.url(path), {
+                const response = await this.request(path, {
                     method,
                     headers: {
-                        ...bearerHeader(token),
                         ...options.headers,
                         ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
                     },
@@ -441,8 +436,9 @@ export class FriendPlotsService {
 
     // ─── plumbing ───
 
-    private url(path: string): string {
-        return pmdApiUrl(`/pmd${path}`);
+    /** `/pmd${path}` with the cookie session; `signedIn` false asks as a guest (no renewal on a 401). */
+    private request(path: string, init: RequestInit, signedIn = true): Promise<Response> {
+        return pmdApiFetch(`/pmd${path}`, init, signedIn ? this.auth : undefined);
     }
 
     private notice(code: FriendPlotsOutcomeCode, retryAt?: number): FriendPlotsOutcome {

@@ -82,10 +82,40 @@ Follow the `goals` module template (`src/app-modules/goals/`). All routes
 answer is the same for every player and which guests must reach: the clock
 reads (`board`, `raid`, `daily`, doc 21 §4.2), the home and player-card reads
 (doc 22 §6.2) and the market board. Those carry `@Public()` and a named
-throttle, and must never need a token. Existing Google-OAuth
-JWT + shared `user` table — zero auth changes; pmd-online authenticates via
-`POST /api/auth/google/id-token` (bearer tokens, avoids cross-site cookie
-pain) and refreshes like the other clients.
+throttle, and must never need a session. Existing Google-OAuth
+JWT + shared `user` table — zero auth changes.
+
+**The session is cookies, like every other app** (owner, 2026-11-10,
+LIB-05; this replaced the bearer tokens pmd-online kept in localStorage
+until then). The API is same-origin (`/api`, behind the same host), so
+api-time's httpOnly session cookies travel with every request and the app
+never sees a credential:
+
+- **Session:** ngx-auth's `SessionStore` (`providePmdAuth()`,
+  `core/services/auth/pmd-auth.providers.ts`) restores it from the cookies
+  at boot (`GET /api/auth/current-user`), retries through an outage, renews
+  it every 10 minutes (`POST /api/auth/refresh`) and ends it on logout or a
+  refused refresh. `PmdAuthService` is the game's view of it.
+- **Requests:** HttpClient through ngx-auth's `authInterceptor`
+  (`withCredentials`, one refresh and retry on a 401); the game's `fetch`
+  calls through `pmdApiFetch` (`credentials: 'include'`, the same refresh
+  and retry). No request carries an `Authorization` header
+  (`cookie-session.spec.ts`).
+- **Sign-in:** Google Identity Services' id-token through ngx-auth's
+  `AuthService.signInWithIdToken` (`POST /api/auth/google/id-token`,
+  `includeAuthResult`): api-time sets the cookies, the body's tokens are
+  discarded, and the session is restored from the cookies. Twitch, a
+  pending-link continuation and linking Google are ngx-auth's cookie
+  redirect flows, back with `?auth=<result>`.
+- **Offline and outages:** an unreachable restore is `unreachable`, never a
+  sign-out. A returning player stays signed in on a last-known-user hint
+  (`pmd-auth-last-user`: `{ id }`, never a credential or the email), which
+  only the server saying nobody is signed in, a refused refresh or Sign out
+  removes. Nothing account-bound on the device is wiped and no save slot
+  is switched.
+- **The cut-over:** the first load of the cookie build deletes the bearer
+  build's `pmd-auth-tokens`, clears any cookie session left beside it, and
+  the player starts signed out (a one-time sign-out, no token exchange).
 
 Entities (`src/entities/pmd/`, all `@ManyToOne(() => User)`,
 extend `TimestampedEntity`):

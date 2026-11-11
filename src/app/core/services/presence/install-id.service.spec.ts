@@ -15,7 +15,7 @@ type Row = Record<string, unknown>;
 interface Call {
     url: string;
     body: { installId?: string };
-    authorization: string | undefined;
+    credentials: RequestCredentials | undefined;
 }
 
 /** One "boot": a fresh service over the given save database, with fetch answering `ok`. */
@@ -25,8 +25,9 @@ function boot(opts: { db: ReturnType<typeof fakeDatabaseService>; ok?: boolean |
     vi.stubGlobal(
         'fetch',
         vi.fn(async (url: string, init: RequestInit) => {
-            const headers = (init.headers ?? {}) as Record<string, string>;
-            calls.push({ url, body: JSON.parse(String(init.body)), authorization: headers['Authorization'] });
+            // The cookie session, signed in or not: never an Authorization header.
+            expect(new Headers(init.headers).has('Authorization')).toBe(false);
+            calls.push({ url, body: JSON.parse(String(init.body)), credentials: init.credentials });
             const answer = typeof ok === 'function' ? ok() : ok;
             if (answer === undefined) throw new TypeError('Failed to fetch');
             return new Response('{}', { status: answer ? 201 : 503 });
@@ -39,7 +40,7 @@ function boot(opts: { db: ReturnType<typeof fakeDatabaseService>; ok?: boolean |
         get accountVersion() {
             return version();
         },
-        getValidAccessToken: async () => (signedIn() ? 'token-1' : null),
+        renewSession: async () => false,
     };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -83,7 +84,7 @@ describe('InstallIdService (#3524)', () => {
         expect(row?.['installId']).toMatch(UUID_V4);
         expect(row?.['sentAt']).toEqual(expect.any(String));
         expect(service.installId()).toBe(row?.['installId']);
-        expect(calls).toEqual([{ url: '/api/pmd/installs', body: { installId: row?.['installId'] }, authorization: undefined }]);
+        expect(calls).toEqual([{ url: '/api/pmd/installs', body: { installId: row?.['installId'] }, credentials: 'include' }]);
     });
 
     it('never posts again once sent, boot after boot', async () => {
@@ -122,7 +123,7 @@ describe('InstallIdService (#3524)', () => {
         const online = boot({ db });
         online.service.start();
         await settle();
-        expect(online.calls).toEqual([{ url: '/api/pmd/installs', body: { installId: minted }, authorization: undefined }]);
+        expect(online.calls).toEqual([{ url: '/api/pmd/installs', body: { installId: minted }, credentials: 'include' }]);
         expect(installRow(db)?.['sentAt']).toEqual(expect.any(String));
         // The id itself never changed.
         expect(installRow(db)?.['installId']).toBe(minted);
@@ -146,7 +147,7 @@ describe('InstallIdService (#3524)', () => {
         expect(calls).toEqual([]);
     });
 
-    it('links the install to the account once per sign-in, with the bearer token', async () => {
+    it('links the install to the account once per sign-in, with the cookie session', async () => {
         const db = fakeDatabaseService({
             install: [{ id: 'main', installId: 'install-a', createdAt: '2026-11-01T00:00:00.000Z', sentAt: '2026-11-01T00:00:01.000Z' }],
         });
@@ -157,7 +158,7 @@ describe('InstallIdService (#3524)', () => {
 
         signedIn.set(true);
         await settle();
-        expect(calls).toEqual([{ url: '/api/pmd/installs', body: { installId: 'install-a' }, authorization: 'Bearer token-1' }]);
+        expect(calls).toEqual([{ url: '/api/pmd/installs', body: { installId: 'install-a' }, credentials: 'include' }]);
 
         // Nothing new for the same account…
         TestBed.tick();

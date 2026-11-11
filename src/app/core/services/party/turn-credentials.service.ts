@@ -3,7 +3,7 @@ import { TURN_UNCONFIGURED_CODE, TurnCredentialsSchema, type TurnCredentials } f
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { MpEventLogService, type MpTurnFetchOutcome } from './mp-event-log.service';
-import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 
 /** One set, and the local clock it is judged by (never the server's `expiresAt`). */
 interface CachedSet {
@@ -16,7 +16,7 @@ interface CachedSet {
 
 /**
  * api-time's short-lived TURN credentials (doc 52 §2.4): `GET
- * /pmd/turn-credentials` with the player's bearer, answered with the
+ * /pmd/turn-credentials` with the player's cookie session, answered with the
  * `TurnCredentials` contract. The party room hands them to Trystero as its
  * `turnConfig`, so a pair that no direct route connects (two phones on
  * cellular, doc 52 §1) can still meet through the relay.
@@ -99,7 +99,7 @@ export class TurnCredentialsService {
             // Waits for the restored session's check, so a revoked one asks
             // api-time for nothing; every later join finds it long resolved.
             await this.auth.sessionReady;
-            if (!(await this.auth.getValidAccessToken())) return;
+            if (!this.auth.isSignedIn()) return;
         } catch {
             return;
         }
@@ -147,12 +147,8 @@ export class TurnCredentialsService {
             return null;
         };
         try {
-            const token = await this.auth.getValidAccessToken();
-            if (!token) return fail('signed-out');
-            const res = await fetch(pmdApiUrl('/pmd/turn-credentials'), {
-                headers: bearerHeader(token),
-                signal: controller.signal,
-            });
+            if (!this.auth.isSignedIn()) return fail('signed-out');
+            const res = await pmdApiFetch('/pmd/turn-credentials', { signal: controller.signal }, this.auth);
             if (!res.ok) return fail(res.status === 503 && (await isUnconfigured(res)) ? 'unconfigured' : 'error');
             const parsed = TurnCredentialsSchema.safeParse(await res.json());
             if (!parsed.success) return fail('error');

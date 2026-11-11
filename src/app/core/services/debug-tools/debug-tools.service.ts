@@ -2,7 +2,7 @@ import { Injectable, InjectionToken, effect, inject, signal, untracked } from '@
 import { environment } from '../../../../environments/environment';
 import { debugQuery, devQuery } from '../../../shared/lib/debug/debug-query';
 import { PmdAuthService } from '../auth/pmd-auth.service';
-import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 
 /**
  * The permission that makes an account an admin, as api-time's catalogue
@@ -80,7 +80,7 @@ interface RbacMe {
  * `GET /admin/rbac/me`, which answers ANY signed-in user (an empty list for
  * someone with no role, never a 403), and client-time's `AdminPermissionsService`
  * / `AdminGuard` decide on that same answer. This asks it with the player's
- * existing bearer session, keyed to `PmdAuthService.user()`: each signed-in
+ * existing cookie session, keyed to `PmdAuthService.user()`: each signed-in
  * user starts one load, and signing out drops the grant at once.
  *
  * It is only asked when it can matter — a production build opened with
@@ -140,11 +140,8 @@ export class DebugToolsService {
     private async loadAdmin(userId: number): Promise<void> {
         let admin = false;
         try {
-            const token = await this.auth.getValidAccessToken();
-            if (!token) return;
-            const res = await fetch(pmdApiUrl('/admin/rbac/me'), {
-                headers: bearerHeader(token),
-            });
+            if (!this.auth.isSignedIn()) return;
+            const res = await pmdApiFetch('/admin/rbac/me', {}, this.auth);
             if (!res.ok) return;
             const body = (await res.json()) as RbacMe;
             admin =

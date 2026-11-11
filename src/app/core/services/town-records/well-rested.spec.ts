@@ -168,7 +168,7 @@ describe('Well rested (doc 58 §4.2, item 5)', () => {
         // that clock.
         vi.useFakeTimers({ toFake: ['Date'], now: new Date(DAY_10) });
         const h = setup({ home: { sleptDay: '2026-09-09' } }, [
-            { provide: PmdAuthService, useValue: { getValidAccessToken: async () => null } },
+            { provide: PmdAuthService, useValue: { isSignedIn: () => false, renewSession: async () => false } },
         ]);
         expect(TestBed.inject(ServerClock).trusted()).toBe(false);
 

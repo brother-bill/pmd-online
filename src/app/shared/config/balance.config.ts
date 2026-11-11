@@ -5286,14 +5286,6 @@ export const MINECRAFT_LINK = {
     retryFallbackMs: 60_000,
     /** Give up on a link request this fast: one api-time hop, like a gift. */
     requestTimeoutMs: 6_000,
-    /**
-     * The access token a Start must carry this much life on. api-time binds
-     * the challenge to a hash of that token and voids it when the token
-     * rotates, and the app refreshes a token two minutes before it expires —
-     * so the code's five minutes plus that margin keeps every read, confirm
-     * and cancel inside the window on the SAME token.
-     */
-    startTokenValidityMs: 7 * 60_000,
 } as const;
 
 /**

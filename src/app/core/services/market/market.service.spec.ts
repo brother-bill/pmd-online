@@ -10,7 +10,7 @@ import { MARKET } from '../../../shared/config/balance.config';
 /**
  * Trade Post client (doc 24 §5–§7). Four properties this covers:
  *
- * 1. Sign-in gating, the same shape as `RescueService.request` — no token, no
+ * 1. Sign-in gating, the same shape as `RescueService.request` — no session, no
  *    request. A guest never touches the network.
  * 2. The offline face (doc 19 §7): server-preferred, falling back to the LAST
  *    PAGE THE SERVER REALLY SERVED with `source: 'local'`. Nothing is ever
@@ -94,7 +94,9 @@ describe('MarketService (doc 24 §5)', () => {
                 {
                     provide: PmdAuthService,
                     useValue: {
-                        getValidAccessToken: async () => token,
+                        user: () => (token === null ? null : { id: 1 }),
+                        accountVersion: 0,
+                        renewSession: async () => false,
                         isSignedIn: () => token !== null,
                     },
                 },
@@ -122,7 +124,7 @@ describe('MarketService (doc 24 §5)', () => {
             configure();
         });
 
-        it('never reaches the network without a token', async () => {
+        it('never reaches the network without a session', async () => {
             await market.browse();
             await market.vault();
             await market.parcels();

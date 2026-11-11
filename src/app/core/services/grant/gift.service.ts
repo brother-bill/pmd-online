@@ -11,7 +11,7 @@ import {
     type RegisteredPokemon,
 } from '@singularity/pmd-contracts';
 import { GIFTS } from '../../../shared/config/balance.config';
-import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 import { arrivalMoves } from '../../../shared/lib/transfer/arrival-moves';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
@@ -161,9 +161,7 @@ export class GiftService {
     async refresh(): Promise<MailboxState> {
         if (!this.auth.isSignedIn()) return this.settle('signed-out', []);
         this._state.set('loading');
-        const token = await this.auth.getValidAccessToken();
-        if (!token) return this.settle(this.auth.isSignedIn() ? 'offline' : 'signed-out', []);
-        const answer = await this.request('/pmd/gifts', { headers: bearerHeader(token) });
+        const answer = await this.request('/pmd/gifts', {});
         if (!answer) return this.settle('offline', this._gifts());
         if (answer.status === 401) return this.settle('signed-out', []);
         if (answer.status < 200 || answer.status >= 300) return this.settle('unavailable', this._gifts());
@@ -452,13 +450,12 @@ export class GiftService {
         action: 'accept' | 'decline' | 'reply',
         opts: { record: boolean; body?: unknown },
     ): Promise<{ ok: true; body: unknown } | { ok: false; reason: GiftRefusal }> {
-        const token = await this.auth.getValidAccessToken();
-        if (!token) return { ok: false, reason: this.auth.isSignedIn() ? 'offline' : 'signed-out' };
+        if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed-out' };
         if (opts.record) recordAccept(giftId, this.userId());
         const json = opts.body !== undefined;
         const answer = await this.request(`/pmd/gifts/${encodeURIComponent(giftId)}/${action}`, {
             method: 'POST',
-            headers: json ? { ...bearerHeader(token), 'Content-Type': 'application/json' } : bearerHeader(token),
+            ...(json ? { headers: { 'Content-Type': 'application/json' } } : {}),
             ...(json ? { body: JSON.stringify(opts.body) } : {}),
         });
         if (!answer) return { ok: false, reason: 'offline' };
@@ -477,7 +474,7 @@ export class GiftService {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), GIFTS.requestTimeoutMs);
         try {
-            const res = await fetch(pmdApiUrl(path), { ...init, signal: controller.signal });
+            const res = await pmdApiFetch(path, { ...init, signal: controller.signal }, this.auth);
             const body: unknown = await res.json().catch(() => null);
             return { status: res.status, body };
         } catch {

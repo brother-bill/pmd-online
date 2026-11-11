@@ -5,7 +5,7 @@ import { PmdReadService } from './pmd-read.service';
 
 describe('PmdReadService', () => {
     let reads: PmdReadService;
-    let token: string | null;
+    let account: number | null;
     let now: number;
     let fetchMock: ReturnType<typeof vi.fn>;
     const parse = (body: unknown) => typeof body === 'number' ? body : null;
@@ -13,14 +13,19 @@ describe('PmdReadService', () => {
 
     beforeEach(() => {
         TestBed.resetTestingModule();
-        token = 'player-one';
+        account = 1;
         now = Date.parse('2026-09-17T12:00:00Z');
         vi.spyOn(Date, 'now').mockImplementation(() => now);
         fetchMock = vi.fn().mockImplementation(async () => Response.json(42));
         vi.stubGlobal('fetch', fetchMock);
         TestBed.configureTestingModule({ providers: [{
             provide: PmdAuthService,
-            useValue: { getValidAccessToken: async () => token },
+            useValue: {
+                isSignedIn: () => account !== null,
+                user: () => (account === null ? null : { id: account }),
+                accountVersion: 0,
+                renewSession: async () => false,
+            },
         }] });
         reads = TestBed.inject(PmdReadService);
     });
@@ -135,18 +140,25 @@ describe('PmdReadService', () => {
 
     it('does not serve private data across sign-out or account changes', async () => {
         await get();
-        token = null;
+        account = null;
         expect(await get()).toEqual({ data: null, source: 'local' });
-        token = 'player-two';
+        account = 2;
         fetchMock.mockResolvedValueOnce(Response.json(7));
         expect(await get()).toEqual({ data: 7, source: 'server' });
         expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
-    it('catches auth refresh rejection without sending a request', async () => {
-        vi.spyOn(TestBed.inject(PmdAuthService), 'getValidAccessToken').mockRejectedValue(new Error('offline'));
+    it('sends nothing while signed out', async () => {
+        account = null;
         expect(await get()).toEqual({ data: null, source: 'local' });
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('reads with the cookie session and no Authorization header', async () => {
+        await get();
+        const init = fetchMock.mock.calls[0][1] as RequestInit;
+        expect(init.credentials).toBe('include');
+        expect(new Headers(init.headers).has('Authorization')).toBe(false);
     });
 
     it('times out a stalled request and settles all its callers', async () => {

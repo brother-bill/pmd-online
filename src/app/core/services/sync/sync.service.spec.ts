@@ -205,8 +205,7 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
                         get sessionReady() {
                             return sessionReady;
                         },
-                        getValidAccessToken: () =>
-                            Promise.resolve(signedIn ? 'access-token' : null),
+                        renewSession: async () => false,
                     },
                 },
             ],

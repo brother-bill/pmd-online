@@ -65,8 +65,8 @@ describe('PresenceHeartbeatService (#3524)', () => {
             vi.fn(async (url: string, init: RequestInit) => {
                 expect(url).toBe('/api/pmd/presence/heartbeat');
                 expect(init.method).toBe('POST');
-                // Guests and signed-in players alike: never a token.
-                expect((init.headers as Record<string, string>)['Authorization']).toBeUndefined();
+                // Guests and signed-in players alike: never an Authorization header.
+                expect(new Headers(init.headers).has('Authorization')).toBe(false);
                 beats.push(JSON.parse(String(init.body)));
                 return new Response(null, { status: 204 });
             }),

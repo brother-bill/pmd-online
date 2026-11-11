@@ -41,7 +41,8 @@ import EN from '../../public/i18n/en.json';
  * real WebRTC data channel between the two pages.
  *
  * COLD BOOT, twice, in a BROWSER of its own: two players, each its own
- * context with its own save, account session (read from storage at boot),
+ * context with its own save, account session (the cookie session's restore
+ * at boot, answered by a stub, and the last-known-user hint),
  * device key, register answers and party session. The shared `{ game }` page
  * is one signed-out guest with no party. `test.slow()` because one test boots
  * both, pairs them over WebRTC and enters the arena on both.
@@ -98,11 +99,8 @@ const LINK_BOUND_MS = 45_000;
 
 const LOBBY = EN.story.dojo.lobby;
 
-/** A bearer the client believes is fresh for an hour: header.payload.signature. */
-function fakeJwt(sub: number): string {
-    const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
-    return `${part({ alg: 'none', typ: 'JWT' })}.${part({ sub: String(sub), exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
-}
+/** A returning player's last-known-user hint: an id, never a credential. */
+const LAST_USER_HINT_KEY = 'pmd-auth-last-user';
 
 const json = (route: Route, status: number, body: unknown) =>
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -135,9 +133,9 @@ async function bootPlayer(
     // Every connection that sets a local description, for `selectedPairs`.
     await context.addInitScript(recordPeerConnections);
     await signalling.route(context);
-    await context.addInitScript(tokens => {
-        localStorage.setItem('pmd-auth-tokens', JSON.stringify(tokens));
-    }, { accessToken: fakeJwt(spec.user), refreshToken: 'refresh' });
+    await context.addInitScript(([key, id]) => {
+        localStorage.setItem(key, JSON.stringify({ id }));
+    }, [LAST_USER_HINT_KEY, spec.user] as const);
     await context.route('**/api/**', route => json(route, 503, {}));
     await context.route('**/api/auth/current-user', route =>
         json(route, 200, { id: spec.user, email: `${spec.user}@example.test` }));

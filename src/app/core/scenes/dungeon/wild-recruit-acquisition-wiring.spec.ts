@@ -5,6 +5,7 @@ import {
     type AcquisitionRunGrant,
     type AcquisitionSlotGrant,
 } from '@singularity/pmd-contracts';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EnvironmentInjector, createEnvironmentInjector, signal } from '@angular/core';
@@ -39,9 +40,14 @@ import { campOwnedFlag, habitatOf } from '../../../shared/lib/camps/camp-housing
  * and a fake api-time that speaks the protocol's three routes, so what the
  * roster ends up holding is what the client and the server actually agreed.
  *
- * Each player is an ACCOUNT: its own save, its own bearer, its own
- * `RegistryService`, in its own injector. The fake server keys every run,
- * slot and redemption on the bearer that asked, as api-time does, so a
+ * Each player is an ACCOUNT: its own save, its own session, its own
+ * `RegistryService`, in its own injector. The session is cookies, which
+ * the spec cannot see on a request, so each account's work runs inside its
+ * own "browser" (`cookieJar`, an AsyncLocalStorage the fake `fetch` reads):
+ * a request sent with `credentials: 'include'` carries the session of the
+ * account whose work sent it, and one without carries none. The fake server
+ * keys every run, slot and redemption on the session that asked, as
+ * api-time does, so a
  * party run (§3.1.10) is two of them side by side on one server, with the
  * party link a stand-in that records anything said over it.
  */
@@ -59,7 +65,7 @@ const ME = 42;
 
 interface Call {
     path: string;
-    /** The bearer the request was sent under: which ACCOUNT asked. */
+    /** The session the request was sent under: which ACCOUNT asked. */
     token: string | null;
     body: Record<string, unknown>;
 }
@@ -72,7 +78,13 @@ const reply = (status: number, value: unknown) =>
         headers: { get: () => null },
     }) as unknown as Response;
 
-const tokenFor = (account: number) => `access-token-${account}`;
+const tokenFor = (account: number) => `session-${account}`;
+
+/**
+ * Each account's browser: whose session cookie a request sent from that
+ * account's work carries (null once it signed out).
+ */
+const cookieJar = new AsyncLocalStorage<() => number | null>();
 
 function fakeServer() {
     const calls: Call[] = [];
@@ -90,15 +102,18 @@ function fakeServer() {
         shinyFor: new Set<number>(),
         gender: 'F' as 'M' | 'F' | null,
     };
-    /** Every run and grant, with the bearer that holds it (§3.1.4). */
+    /** Every run and grant, with the session that holds it (§3.1.4). */
     const runs = new Map<string, { token: string; slots: number }>();
     const grants = new Map<string, { grant: AcquisitionSlotGrant; token: string }>();
     const now = () => new Date().toISOString();
     const refuse = (status: number, code: string) => reply(status, { statusCode: status, message: code });
 
     const fetchImpl = async (url: string, init?: RequestInit): Promise<Response> => {
-        const auth = (init?.headers as Record<string, string> | undefined)?.['Authorization'] ?? '';
-        const token = auth.startsWith('Bearer ') ? auth.slice('Bearer '.length) : null;
+        // No request carries a credential of its own; the cookies go only
+        // with `credentials: 'include'`.
+        if (new Headers(init?.headers).has('Authorization')) throw new Error(`Authorization header on ${String(url)}`);
+        const account = init?.credentials === 'include' ? (cookieJar.getStore()?.() ?? null) : null;
+        const token = account === null ? null : tokenFor(account);
         const offline = [...state.offline].some(account => tokenFor(account) === token);
         if (!state.online || offline) throw new TypeError('Failed to fetch');
         const path = String(url).replace(/^.*?\/pmd\//, '/pmd/');
@@ -185,7 +200,7 @@ function fakeServer() {
         runCalls: (account?: number) => on('/acquisition/runs', account),
         slotCalls: (account?: number) => on('/slots', account),
         redeemCalls: (account?: number) => on('/redeem', account),
-        /** The bearer that holds a run or a grant, as the server recorded it. */
+        /** The session that holds a run or a grant, as the server recorded it. */
         runHolder: (runKey: string) => runs.get(runKey)?.token,
         grantHolder: (slotKey: string) => grants.get(slotKey)?.token,
         slotsOf: (runKey: string) => runs.get(runKey)?.slots ?? 0,
@@ -198,7 +213,7 @@ const accounts: { destroy(): void }[] = [];
 /**
  * One account's client: its own in-memory save and its own signed-in user,
  * with every service that holds per-account state built in its own
- * injector, so two of them never share a roster, a queue or a bearer.
+ * injector, so two of them never share a roster, a queue or a session.
  */
 function services(account: number = ME) {
     const collections = {
@@ -251,8 +266,9 @@ function services(account: number = ME) {
                 provide: PmdAuthService,
                 useValue: {
                     user,
+                    isSignedIn: () => user() !== null,
                     accountVersion: 0,
-                    getValidAccessToken: async () => (user() ? tokenFor(account) : null),
+                    renewSession: async () => false,
                 },
             },
             PendingGrantStore,
@@ -270,6 +286,8 @@ function services(account: number = ME) {
         save: injector.get(SaveService),
         registry: injector.get(RegistryService),
         signOut: () => user.set(null),
+        /** This account's browser: its session cookie until it signs out. */
+        cookie: () => (user() ? account : null),
     };
 }
 
@@ -328,7 +346,12 @@ function scene(
         party?: { hosting?: boolean; runId?: string };
     } = {},
 ) {
-    const { save, registry, signOut } = services(opts.account);
+    let cookie: () => number | null = () => null;
+    /** Runs `work` in this account's browser, so its requests carry its session. */
+    const inBrowser = <T>(work: () => T): T => cookieJar.run(() => cookie(), work);
+    const built = inBrowser(() => services(opts.account));
+    const { save, registry, signOut } = built;
+    cookie = built.cookie;
     const log: string[] = [];
     const prompts: ConfirmData[] = [];
     const reported: string[] = [];
@@ -383,27 +406,27 @@ function scene(
             answer = yes;
         },
         /** The run's fresh entry: asks for the run grant and waits for its answer. */
-        async enter() {
+        enter: () => inBrowser(async () => {
             stage.openAcquisitionRun();
             const open = stage.acquisitionRun;
             if (open) await vi.waitFor(() => expect(open.grant ?? open.missed).toBeTruthy());
-        },
+        }),
         /** The run grant this client holds, if one landed. */
         runGrant: () => stage.acquisitionRun?.grant ?? null,
         offer: (recruit: Partial<Recruit> = {}) =>
-            stage.offerWildRecruit({
+            inBrowser(() => stage.offerWildRecruit({
                 species: SPECIES,
                 level: 4,
                 moves: ['pound'],
                 position: { x: 3, y: 3 },
                 ...recruit,
-            }),
+            })),
         nextRun: () => {
             runId = 'run-2';
         },
         /** The roster bar the hero: what the run recruited. */
-        roster: async () => (await save.getRoster()).filter(entry => entry.id !== HERO),
-        queue: async () => ((await save.getTownRecords()) as PmdTownRecords).pendingAcquisitions ?? [],
+        roster: () => inBrowser(async () => (await save.getRoster()).filter(entry => entry.id !== HERO)),
+        queue: () => inBrowser(async () => ((await save.getTownRecords()) as PmdTownRecords).pendingAcquisitions ?? []),
     };
 }
 
@@ -727,7 +750,7 @@ describe('wild recruit — party runs, per account under the shared seed (doc 28
         expect(await host.offer()).toBe('party');
         expect(await member.offer()).toBe('party');
 
-        // One run grant each, under each one's own bearer, linked by the
+        // One run grant each, under each one's own session, linked by the
         // party's run id for the audit and by nothing else.
         expect(server.runCalls().map(c => [c.token, c.body])).toEqual(
             [HOST, MEMBER].map(account => [

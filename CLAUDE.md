@@ -656,6 +656,19 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   channel's payload goes through a `parse*` validator in
   `shared/lib/multiplayer/parse.ts` before it touches state; a new channel
   without one is a bug.
+- Account session: ngx-auth's COOKIE session (owner 2026-11-10, LIB-05;
+  doc 09 §3). `PmdAuthService` is the game's view of it (`isSignedIn`,
+  `user`, `sessionReady`, `accountVersion`), started by `providePmdAuth()`;
+  HttpClient goes through `authInterceptor`, and a `fetch` to api-time is
+  `pmdApiFetch(path, init, this.auth)` (`shared/lib/http/pmd-api.ts`:
+  `credentials: 'include'`, one renewal and retry on a 401). The app holds
+  no token, so nothing attaches an `Authorization` header
+  (`cookie-session.spec.ts` fails one). Gate a signed-in call on
+  `isSignedIn()`: offline or in an outage it stays true on the
+  last-known-user hint (`pmd-auth-last-user`, an id only), because an
+  unreachable api-time is never a sign-out. A spec that only injects the
+  service gets it un-started and signed out; a spec that needs an account
+  mocks it.
 - Errors: a write nobody awaits ends in
   `.catch(crashReports.reportRejection('<where>'))`
   (`CrashReportService`); anything else uncaught already reaches it through

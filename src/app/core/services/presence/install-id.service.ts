@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, Injector, effect, inject, signal, untracked } from '@angular/core';
 import { take } from 'rxjs';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { optionalBearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 import { uuidV4 } from '../../../shared/lib/presence/uuid-v4';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
@@ -25,8 +25,8 @@ const INSTALL_ROW = 'main';
  *   on the next boot instead; once sent, no boot sends it again.
  * - **Linked on sign-in.** Whenever a session is signed in (an interactive
  *   sign-in, or a stored session at boot, which is when the cloud save
- *   syncs), the same POST goes once more with the player's bearer token,
- *   and api-time links the install to the account (once: a linked install
+ *   syncs), the same POST goes once more, and the player's session cookies
+ *   it carries (as every api-time request does) are how api-time links the install to the account (once: a linked install
  *   never moves). Once per account per page load. The save PUT does not
  *   carry it: api-time stores that body's keys as the save.
  */
@@ -97,7 +97,7 @@ export class InstallIdService {
         }
         if (!row) return null;
         this.id.set(row.installId);
-        if (!row.sentAt && (await this.post(row.installId, null))) await this.markSent();
+        if (!row.sentAt && (await this.post(row.installId, false))) await this.markSent();
         return row.installId;
     }
 
@@ -105,8 +105,7 @@ export class InstallIdService {
         if (this.linking || this.linkedFor === version) return;
         this.linking = true;
         try {
-            const token = await this.auth.getValidAccessToken();
-            if (!token || !(await this.post(installId, token))) return;
+            if (!this.auth.isSignedIn() || !(await this.post(installId, true))) return;
             this.linkedFor = version;
             // The signed-in POST counts the install as well.
             await this.markSent();
@@ -121,15 +120,15 @@ export class InstallIdService {
         if (doc && !doc.toJSON().sentAt) await doc.incrementalPatch({ sentAt: new Date().toISOString() });
     }
 
-    /** True when api-time took it. */
-    private async post(installId: string, token: string | null): Promise<boolean> {
+    /** True when api-time took it. `signedIn`: the link, which renews a lapsed session once on a 401. */
+    private async post(installId: string, signedIn: boolean): Promise<boolean> {
         try {
-            const res = await fetch(pmdApiUrl('/pmd/installs'), {
+            const res = await pmdApiFetch('/pmd/installs', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', ...optionalBearerHeader(token) },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ installId }),
                 signal: AbortSignal.timeout(BALANCE.presence.requestTimeoutMs),
-            });
+            }, signedIn ? this.auth : undefined);
             return res.ok;
         } catch {
             return false;

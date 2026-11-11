@@ -99,7 +99,7 @@ Each one has to be answered here, not ignored.
  │   (both at once, §7)     │                                │  rooms per world     │
  │ same parse* on receive   │   party ◀──P2P WebRTC──▶ peers │  allow-list, limits  │
  └──────────┬───────────────┘                                └──────────▲───────────┘
-            │ POST /api/pmd/world/ticket (bearer)                        │ verify ticket
+            │ POST /api/pmd/world/ticket (cookies)                       │ verify ticket
             ▼                                                            │ (shared HS256 secret,
       api-time (US) ── mints a 60 s ticket {sub, alias, aud:'pmd-world'} ─┘  not JWT_ACCESS_SECRET)
 ```
@@ -729,7 +729,9 @@ or Team Talk needs.
 - api-time signs access tokens with a symmetric `JWT_ACCESS_SECRET`
   (HS256 per docs), and there is no JWKS. Handing that secret to the world
   server would let it mint API tokens. **Decision: copy `/auth/sse-token`.**
-- `POST /api/pmd/world/ticket`, bearer-authenticated, returns
+- `POST /api/pmd/world/ticket`, authenticated by the player's cookie
+  session (doc 09 §3: `pmdApiFetch`, `credentials: 'include'`; the bearer
+  it took until 2026-11-10 is gone), returns
   `{ ticket, expiresIn: 60 }`. The ticket is an HS256 JWT signed with a new
   secret, **`PMD_WORLD_TICKET_SECRET`**, which is shared only by api-time and
   pmd-world. Its claims are

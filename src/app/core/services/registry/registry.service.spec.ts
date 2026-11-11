@@ -158,7 +158,8 @@ function setup(roster: PmdRosterEntry[], opts: {
     });
     const auth = {
         user, get accountVersion() { return version(); },
-        getValidAccessToken: async () => user() ? 'access-token' : null,
+        isSignedIn: () => user() !== null,
+        renewSession: async () => false,
         sessionReady: opts.sessionReady ?? Promise.resolve(),
     };
     TestBed.configureTestingModule({

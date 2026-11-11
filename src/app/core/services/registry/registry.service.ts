@@ -63,7 +63,7 @@ import {
 } from '../database/database.service';
 import { SavePushedEvents } from '../sync/save-pushed';
 import { DeviceKeyStore, type DeviceKey } from './device-key.store';
-import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 import { environment } from '../../../../environments/environment';
 
 interface AttestationOwner {
@@ -111,7 +111,7 @@ interface RegistryFailure {
 type WriteVerdict =
     /** The server confirmed it. Dequeue. */
     | 'ok'
-    /** It might still land later — offline, 5xx, 429, an expired token. Keep. */
+    /** It might still land later — offline, 5xx, 429, an expired session. Keep. */
     | 'retry'
     /** The server will never take it. Dequeue, and say why. */
     | 'drop'
@@ -131,7 +131,7 @@ interface WriteResult<T> {
 
 /**
  * 4xx codes a LATER request can still fix, so the queue holds on to them:
- * 401/403 are "sign in again" (the token refresh is a different request),
+ * 401/403 are "sign in again" (the session renewal is a different request),
  * 408/425 are "that did not arrive in time", 429 is "not yet". Every other
  * 4xx is the server saying no about the request itself, and replaying it is
  * how a queue entry becomes immortal.
@@ -448,19 +448,17 @@ export class RegistryService {
             this.pacing.spent++;
         }
         try {
-            const token = await this.auth.getValidAccessToken();
-            if (!token) return { data: null };
-            const res = await fetch(pmdApiUrl(path), {
+            if (!this.auth.isSignedIn()) return { data: null };
+            const res = await pmdApiFetch(path, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    ...bearerHeader(token),
                     // Preserve the legacy queue key; server idempotency is
                     // by acquisition context for mints and row id for releases.
                     ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
                 },
                 body: body === undefined ? undefined : JSON.stringify(body),
-            });
+            }, this.auth);
             if (res.status === 429) {
                 // Drop this path's older `http_error`: `failure()` reports the
                 // first entry, and a stale code would outrank the sentence
@@ -969,7 +967,7 @@ export class RegistryService {
         body: unknown,
         idempotencyKey: string,
     ): Promise<{ data: unknown } | { miss: AcquisitionAnswer<never> }> {
-        if (!(await this.auth.getValidAccessToken())) {
+        if (!this.auth.isSignedIn()) {
             return { miss: { ok: false, reason: 'signed-out', code: null } };
         }
         const res = await this.write<unknown>(path, body, idempotencyKey, { readRefusal: true });
@@ -1097,7 +1095,7 @@ export class RegistryService {
      * happens after a halt: it is free, and it shortens the next pass.
      */
     private async drain(): Promise<void> {
-        if (!(await this.auth.getValidAccessToken())) return;
+        if (!this.auth.isSignedIn()) return;
         const records = await this.save.getTownRecords();
         this._pending.set(pendingCount(records));
 
@@ -1387,13 +1385,12 @@ export class RegistryService {
      */
     private async postAttestation(key: DeviceKey, owned: () => boolean): Promise<unknown> {
         try {
-            const token = await this.auth.getValidAccessToken();
-            if (!token || !owned()) return null;
-            const res = await fetch(pmdApiUrl(ATTESTATION_PATH), {
+            if (!this.auth.isSignedIn() || !owned()) return null;
+            const res = await pmdApiFetch(ATTESTATION_PATH, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', ...bearerHeader(token) },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ holderKey: key.publicKey }),
-            });
+            }, this.auth);
             if (!owned()) return null;
             if (res.status === 429) {
                 this.nextAttestationFetchAt = Date.now() +

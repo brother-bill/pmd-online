@@ -12,7 +12,7 @@ import { StoryDevStateService } from '../story-dev/story-dev-state.service';
 import { SaveService } from '../save/save.service';
 import { UnlockLedgerStore } from './unlock-ledger.store';
 import type { PmdUnlockLedgerRow } from '../database/database.service';
-import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 
 /**
  * The unlock audit ledger's flush (owner, 2026-09-21).
@@ -73,8 +73,7 @@ export class UnlockLedgerService {
         // The story browser's dev slot unlocks for a save nobody played; its
         // rows stay queued and go with that save when the real one is put back.
         if (this.storyDev.active()) return;
-        const token = await this.auth.getValidAccessToken();
-        if (!token) return;
+        if (!this.auth.isSignedIn()) return;
 
         await this.ensureBaseline();
 
@@ -101,7 +100,7 @@ export class UnlockLedgerService {
         await this.store.settle(unsendable);
         if (events.length === 0) return;
 
-        const settled = await this.post(token, events);
+        const settled = await this.post(events);
         if (settled) await this.store.settle(settled);
     }
 
@@ -135,7 +134,7 @@ export class UnlockLedgerService {
         );
     }
 
-    private async post(token: string, events: UnlockEvent[]): Promise<string[] | null> {
+    private async post(events: UnlockEvent[]): Promise<string[] | null> {
         // The deploy's own stamp (`version.json`, e.g. `2026.09.23+abc1234`),
         // so an operator can tell builds apart. It replaced a hand-bumped
         // `environment.clientVersion` that was never bumped: every row since
@@ -154,14 +153,11 @@ export class UnlockLedgerService {
         if (!body.success) return null;
 
         try {
-            const res = await fetch(pmdApiUrl('/pmd/unlocks'), {
+            const res = await pmdApiFetch('/pmd/unlocks', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...bearerHeader(token),
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body.data),
-            });
+            }, this.auth);
             if (!res.ok) return null;
             const parsed = RecordUnlocksResponseSchema.safeParse(await res.json());
             return parsed.success ? parsed.data.settled : null;

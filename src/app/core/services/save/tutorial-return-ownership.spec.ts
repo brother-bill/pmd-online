@@ -7,39 +7,36 @@ import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
 import { SaveService } from './save.service';
 import { DatabaseService, saveCollections } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
 
 addRxPlugin(RxDBMigrationSchemaPlugin);
 let opened: RxDatabase | undefined;
 function deferred() { let resolve!: () => void; const promise = new Promise<void>(done => { resolve = done; }); return { promise, resolve }; }
 
 async function harness() {
-    let now = Date.UTC(2026, 9, 15);
-    const expires = now + 3600000;
-    const token = (expiry: number) => `header.${btoa(JSON.stringify({ exp: expiry / 1000 }))}.signature`;
-    localStorage.setItem('pmd-auth-tokens', JSON.stringify({ accessToken: token(expires), refreshToken: 'local-test-refresh' }));
-    vi.spyOn(Date, 'now').mockImplementation(() => now);
-    let refreshStatus = 401;
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => String(url).includes('/auth/refresh')
-        ? { ok: refreshStatus === 200, status: refreshStatus,
-            json: async () => ({ accessToken: token(expires + 3600000), refreshToken: 'rotated-local-test-refresh' }) }
-        : { ok: true, status: 200, json: async () => ({ id: 7, email: 'local@example.test', name: 'Local' }) }));
+    // The real cookie session (ngx-auth's SessionStore + PmdAuthService)
+    // over api-time stand-ins: current-user names account 7; a refresh
+    // answers what `refresh(status)` says.
+    const server: FakeAuthServer = { user: { id: 7, email: 'local@example.test', name: 'Local' }, refreshStatus: 401 };
     opened = await createRxDatabase({ name: `return_${randomToken(10)}`,
         storage: wrappedValidateAjvStorage({ storage: getRxStorageMemory() }), multiInstance: false });
     await opened.addCollections(saveCollections({ info: () => {} }));
     const db = Object.assign(Object.create(DatabaseService.prototype), {
         database: opened, ready: Promise.resolve(), saveEpoch: signal(0), saveOperations: Promise.resolve(),
     }) as DatabaseService;
-    TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: db }] });
-    const auth = TestBed.inject(PmdAuthService); await auth.sessionReady;
+    TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: db }, ...provideFakeAuthSession(server)] });
+    const auth = TestBed.inject(PmdAuthService); auth.start(); await auth.sessionReady;
     expect(auth.isSignedIn()).toBe(true);
     const account = auth.accountVersion;
     const save = TestBed.inject(SaveService);
     await save.updateProfile({ money: 100, storyFlags: {} });
     const member = await save.completeQuiz('Docile', 'Charmander');
     const collections = await db.collections();
+    // A request refused with a 401 renews the session: a refused renewal
+    // (401) ends it, a healthy one (200) keeps the same account.
     const refresh = async (status = 401) => {
-        refreshStatus = status; now = expires - 1000;
-        await auth.getValidAccessToken();
+        server.refreshStatus = status;
+        await auth.renewSession();
         expect(auth.accountVersion).toBe(account);
         expect(auth.isSignedIn()).toBe(status === 200);
     };

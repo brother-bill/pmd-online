@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { HOME_LIMITS, HomeDirectoryPageSchema, PutHomeRequestSchema, VisitHomeResponseSchema } from '@singularity/pmd-contracts';
 import { CAMP_IDS, HOME_ZONE_IDS, nearestCamp } from '../../../shared/config/terrain-registry';
 import { sanitizeHomeSnapshot } from '../../../shared/lib/home/home-snapshot';
@@ -23,11 +24,17 @@ import { StoryStateService } from '../story/story-state.service';
 
 class FakeAuth {
     accountVersion = 0;
-    token: string | null = null;
-    isSignedIn(): boolean { return this.token !== null; }
-    async getValidAccessToken(): Promise<string | null> {
-        return this.token;
+    signedIn = false;
+    isSignedIn(): boolean { return this.signedIn; }
+    async renewSession(): Promise<boolean> {
+        return false;
     }
+}
+
+/** The request went with the cookie session and no Authorization header. */
+function expectCookieSession(init: RequestInit): void {
+    expect(init.credentials).toBe('include');
+    expect(new Headers(init.headers).has('Authorization')).toBe(false);
 }
 
 class FakeSave {
@@ -152,7 +159,7 @@ describe('HomeService (doc 22 §6.2)', () => {
         // body, the wire schema and a visitor's sanitised copy. Any leg that
         // clamped it would stand the visitor on the default forest.
         save.home['terrain'] = terrain;
-        auth.token = 'owner-token';
+        auth.signedIn = true;
         fetchSpy.mockResolvedValue(jsonResponse({}));
         const mine = (await service.buildMine())!;
         expect(mine.terrain).toBe(terrain);
@@ -161,7 +168,7 @@ describe('HomeService (doc 22 §6.2)', () => {
         expect(sent.terrain).toBe(terrain);
         expect(PutHomeRequestSchema.parse(sent).terrain).toBe(terrain);
 
-        auth.token = null;
+        auth.signedIn = false;
         fetchSpy.mockResolvedValue(jsonResponse({ owner, layout: sent, updatedAt: mine.updatedAt }));
         expect((await service.fetchHome('42'))?.terrain).toBe(terrain);
     });
@@ -171,7 +178,7 @@ describe('HomeService (doc 22 §6.2)', () => {
         // publishes the camp the base stands on, never the zone…
         const camp = nearestCamp(zone)!;
         save.home['terrain'] = zone;
-        auth.token = 'owner-token';
+        auth.signedIn = true;
         fetchSpy.mockResolvedValue(jsonResponse({}));
         const mine = (await service.buildMine())!;
         expect(mine.terrain).toBe(camp);
@@ -181,7 +188,7 @@ describe('HomeService (doc 22 §6.2)', () => {
 
         // …and a layout already on the server that names the zone (published
         // by an older build) reads back as that camp for the visitor.
-        auth.token = null;
+        auth.signedIn = false;
         fetchSpy.mockResolvedValue(jsonResponse({ owner, layout: { ...sent, terrain: zone }, updatedAt: mine.updatedAt }));
         expect((await service.fetchHome('42'))?.terrain).toBe(camp);
     });
@@ -189,7 +196,7 @@ describe('HomeService (doc 22 §6.2)', () => {
     it.each(MODEL_HOMES)('round-trips the genuine authored $id home through publication and canonical visit', async model => {
         save.home = { ...model.snapshot };
         residents.entries = model.snapshot.residents;
-        auth.token = 'owner-token';
+        auth.signedIn = true;
         fetchSpy.mockResolvedValue(jsonResponse({}));
         const mine = (await service.buildMine())!;
         expect(mine.rooms.some(room => room.placed.length > 0)).toBe(true);
@@ -317,16 +324,14 @@ describe('HomeService (doc 22 §6.2)', () => {
         it('browses as a guest, with no Authorization header', async () => {
             fetchSpy.mockResolvedValue(jsonResponse({ items: [], nextCursor: null, hasMore: false }));
             await service.directory();
-            const init = fetchSpy.mock.calls[0][1] as RequestInit;
-            expect((init.headers as Record<string, string>)['Authorization']).toBeUndefined();
+            expectCookieSession(fetchSpy.mock.calls[0][1] as RequestInit);
         });
 
         it('keeps the public directory public-only even when signed in', async () => {
-            auth.token = 'abc';
+            auth.signedIn = true;
             fetchSpy.mockResolvedValue(jsonResponse({ items: [], nextCursor: null, hasMore: false }));
             await service.directory();
-            const init = fetchSpy.mock.calls[0][1] as RequestInit;
-            expect((init.headers as Record<string, string>)['Authorization']).toBeUndefined();
+            expectCookieSession(fetchSpy.mock.calls[0][1] as RequestInit);
         });
     });
 
@@ -371,21 +376,12 @@ describe('HomeService (doc 22 §6.2)', () => {
             expect(home!.rooms[0].placed.map(p => p.furnitureId)).toEqual(['chest']);
         });
 
-        it('fetches friends-only homes with a bearer and keeps 404 unavailable', async () => {
-            auth.token = 'friend-token';
+        it('fetches friends-only homes with the cookie session and keeps 404 unavailable', async () => {
+            auth.signedIn = true;
             fetchSpy.mockResolvedValue(jsonResponse({}, false, 404));
             expect(await service.fetchVisitHome(String(owner.userId))).toBeNull();
             expect(fetchSpy.mock.calls[0][0]).toContain('/pmd/homes/42');
-            expect(fetchSpy.mock.calls[0][1].headers).toEqual({ Authorization: 'Bearer friend-token' });
-        });
-
-        it('does not send an old token after account replacement during token lookup', async () => {
-            vi.spyOn(auth, 'getValidAccessToken').mockImplementation(async () => {
-                auth.accountVersion++;
-                return 'old-token';
-            });
-            expect(await service.fetchVisitHome('42')).toBeNull();
-            expect(fetchSpy).not.toHaveBeenCalled();
+            expectCookieSession(fetchSpy.mock.calls[0][1]);
         });
 
         it('rejects a result after account replacement during the response', async () => {
@@ -399,7 +395,7 @@ describe('HomeService (doc 22 §6.2)', () => {
         it('allows guests to visit public homes without credentials', async () => {
             fetchSpy.mockResolvedValue(jsonResponse({ owner, layout: MODEL_HOMES[0].snapshot }));
             expect((await service.fetchVisitHome('42'))!.owner).toEqual(owner);
-            expect(fetchSpy.mock.calls[0][1].headers).toEqual({});
+            expectCookieSession(fetchSpy.mock.calls[0][1]);
         });
 
         it('rejects an invalid or mismatched owner instead of trusting layout metadata', async () => {
@@ -542,7 +538,7 @@ describe('HomeService (doc 22 §6.2)', () => {
 
         it('round-trips unchanged through the canonical PUT, visit and directory when public', async () => {
             save.home = campsite();
-            auth.token = 'owner-token';
+            auth.signedIn = true;
             fetchSpy.mockResolvedValue(jsonResponse({}));
             expect(await service.publishNow()).toBe(true);
             const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
@@ -569,7 +565,7 @@ describe('HomeService (doc 22 §6.2)', () => {
 
         it('never uploads a private campsite', async () => {
             save.home = campsite({ visibility: 'private' });
-            auth.token = 'owner-token';
+            auth.signedIn = true;
             expect(await service.publishNow()).toBe(false);
             expect(fetchSpy).not.toHaveBeenCalled();
         });
@@ -632,7 +628,7 @@ describe('HomeService (doc 22 §6.2)', () => {
         it('round-trips unchanged through the canonical PUT and visit, and a guest\'s sanitiser keeps it', async () => {
             story.hero = 'Piplup';
             save.home = { ...save.home, terrain: 'snow' };
-            auth.token = 'owner-token';
+            auth.signedIn = true;
             fetchSpy.mockResolvedValue(jsonResponse({}));
             expect(await service.publishNow()).toBe(true);
             const body = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
@@ -656,14 +652,14 @@ describe('HomeService (doc 22 §6.2)', () => {
         });
 
         it('never uploads a private home (doc 22 §6.2)', async () => {
-            auth.token = 'abc';
+            auth.signedIn = true;
             save.home = { ...save.home, visibility: 'private' };
             expect(await service.publishNow()).toBe(false);
             expect(fetchSpy).not.toHaveBeenCalled();
         });
 
         it('PUTs the direct canonical layout with visibility', async () => {
-            auth.token = 'abc';
+            auth.signedIn = true;
             fetchSpy.mockResolvedValue(jsonResponse({}));
 
             expect(await service.publishNow()).toBe(true);
@@ -676,7 +672,7 @@ describe('HomeService (doc 22 §6.2)', () => {
         });
 
         it('returns false offline instead of throwing', async () => {
-            auth.token = 'abc';
+            auth.signedIn = true;
             fetchSpy.mockImplementation(offlineFetch);
             expect(await service.publishNow()).toBe(false);
         });
@@ -684,7 +680,7 @@ describe('HomeService (doc 22 §6.2)', () => {
         it('coalesces a burst of markDirty into one PUT (doc 22 §6.2)', async () => {
             vi.useFakeTimers();
             try {
-                auth.token = 'abc';
+                auth.signedIn = true;
                 fetchSpy.mockResolvedValue(jsonResponse({}));
 
                 for (let i = 0; i < 20; i++) service.markDirty();
@@ -700,7 +696,7 @@ describe('HomeService (doc 22 §6.2)', () => {
         });
 
         it('does not publish a layout under a replaced account token', async () => {
-            auth.token = 'old-token';
+            auth.signedIn = true;
             vi.spyOn(service, 'buildMine').mockImplementation(async () => {
                 auth.accountVersion++;
                 return MODEL_HOMES[0].snapshot;
@@ -710,7 +706,7 @@ describe('HomeService (doc 22 §6.2)', () => {
         });
 
         it('going private saves locally and asks the server to forget', async () => {
-            auth.token = 'abc';
+            auth.signedIn = true;
             fetchSpy.mockResolvedValue(jsonResponse({}));
 
             await service.setVisibility('private');
@@ -722,7 +718,7 @@ describe('HomeService (doc 22 §6.2)', () => {
         });
 
         it('going private works offline too — the local save is the truth', async () => {
-            auth.token = 'abc';
+            auth.signedIn = true;
             fetchSpy.mockImplementation(offlineFetch);
             await service.setVisibility('private');
             expect(await service.visibility()).toBe('private');
@@ -741,38 +737,46 @@ function heldHomeResponse() {
     return { promise, resolve };
 }
 
-const SESSION_TOKENS = {
-    accessToken: `x.${btoa(JSON.stringify({ exp: 4102444800 }))}.y`, refreshToken: 'fixture-refresh',
-};
-function realSessionHome(signedIn = true) {
+/**
+ * The session as `PmdAuthService` presents it: signed in until the store
+ * publishes signed out (a refused refresh, the server naming nobody), which
+ * `retire()` stands in for. That does not move `accountVersion`; only an
+ * explicit sign-in or sign-out does.
+ */
+function sessionHome(signedIn = true) {
     localStorage.clear();
-    if (signedIn) localStorage.setItem('pmd-auth-tokens', JSON.stringify(SESSION_TOKENS));
-    const currentUser = heldHomeResponse(), home = heldHomeResponse(), refresh = heldHomeResponse();
-    const fetchSpy = vi.fn((input: string) => {
-        if (input.endsWith('/auth/current-user')) return currentUser.promise;
-        if (input.endsWith('/auth/refresh')) return refresh.promise;
+    const state = signal(signedIn);
+    const auth = {
+        accountVersion: 0,
+        isSignedIn: () => state(),
+        renewSession: async () => false,
+        retire: () => state.set(false),
+    };
+    const home = heldHomeResponse();
+    const fetchSpy = vi.fn((input: string, _init?: RequestInit) => {
         if (input.includes('/pmd/homes')) return home.promise;
         throw new Error(`Unexpected fixture request: ${input}`);
     });
     vi.stubGlobal('fetch', fetchSpy);
-    TestBed.configureTestingModule({ providers: [HomeService, PmdAuthService,
+    TestBed.configureTestingModule({ providers: [HomeService,
+        { provide: PmdAuthService, useValue: auth },
         { provide: SaveService, useValue: new FakeSave() },
         { provide: HomeResidentsService, useValue: new FakeResidents() },
         { provide: StoryStateService, useValue: new FakeStory() },
     ] });
-    const service = TestBed.inject(HomeService), auth = TestBed.inject(PmdAuthService);
+    const service = TestBed.inject(HomeService);
     const waitForHome = () => vi.waitFor(() => expect(fetchSpy.mock.calls.some(([url]) => url.includes('/pmd/homes'))).toBe(true));
-    return { service, auth, currentUser, home, refresh, fetchSpy, waitForHome };
+    return { service, auth, home, fetchSpy, waitForHome };
 }
 
 describe('HomeService actual authenticated-session retirement', () => {
     afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
 
     it('declines a held PUT success and leaves publication throttle unchanged after background401', async () => {
-        const h = realSessionHome(); const version = h.auth.accountVersion;
+        const h = sessionHome(); const version = h.auth.accountVersion;
         const before = Reflect.get(h.service, 'lastPublishAt');
         const publishing = h.service.publishNow(); await h.waitForHome();
-        h.currentUser.resolve(jsonResponse({}, false, 401)); await h.auth.sessionReady;
+        h.auth.retire();
         expect(h.auth.isSignedIn()).toBe(false);
         expect(h.auth.accountVersion).toBe(version);
         h.home.resolve(jsonResponse({}));
@@ -781,15 +785,15 @@ describe('HomeService actual authenticated-session retirement', () => {
     });
 
     it('declines a held DELETE success after actual background session loss', async () => {
-        const h = realSessionHome(); const removing = h.service.goPrivate(); await h.waitForHome();
-        h.currentUser.resolve(jsonResponse({}, false, 401)); await h.auth.sessionReady;
+        const h = sessionHome(); const removing = h.service.goPrivate(); await h.waitForHome();
+        h.auth.retire();
         expect(h.auth.isSignedIn()).toBe(false);
         h.home.resolve(jsonResponse({}));
         expect(await removing).toBe(false);
     });
 
     it.each(['response', 'json'] as const)('drops a friends-home result held at %s after actual background401', async boundary => {
-        const h = realSessionHome(); const visiting = h.service.fetchVisitHome('42'); await h.waitForHome();
+        const h = sessionHome(); const visiting = h.service.fetchVisitHome('42'); await h.waitForHome();
         const body = { owner, layout: { ...MODEL_HOMES[0].snapshot, visibility: 'friends' } };
         let release!: (value: typeof body) => void;
         const json = vi.fn(() => new Promise<typeof body>(done => { release = done; }));
@@ -797,37 +801,31 @@ describe('HomeService actual authenticated-session retirement', () => {
             h.home.resolve({ ok: true, status: 200, json } as unknown as Response);
             await vi.waitFor(() => expect(json).toHaveBeenCalledOnce());
         }
-        h.currentUser.resolve(jsonResponse({}, false, 401)); await h.auth.sessionReady;
+        h.auth.retire();
         expect(h.auth.isSignedIn()).toBe(false);
         if (boundary === 'json') release(body);
         else h.home.resolve(jsonResponse(body));
         expect(await visiting).toBeNull();
     });
 
-    it('retains same-account validation and a successful ordinary token refresh', async () => {
-        const h = realSessionHome(); const version = h.auth.accountVersion;
-        h.currentUser.resolve(jsonResponse({ id: 7, email: 'fixture@example.com' })); await h.auth.sessionReady;
+    it('keeps a held PUT success while the same session stands', async () => {
+        const h = sessionHome(); const version = h.auth.accountVersion;
         const publishing = h.service.publishNow(); await h.waitForHome();
-        const clock = vi.spyOn(Date, 'now').mockReturnValue((4102444800 - 10) * 1000);
-        try {
-            const renewed = { ...SESSION_TOKENS, accessToken: `x.${btoa(JSON.stringify({ exp: 4202444800 }))}.y` };
-            h.refresh.resolve(jsonResponse(renewed));
-            expect(await h.auth.getValidAccessToken()).toBe(renewed.accessToken);
-            expect(h.auth.accountVersion).toBe(version); expect(h.auth.isSignedIn()).toBe(true);
-            h.home.resolve(jsonResponse({})); expect(await publishing).toBe(true);
-        } finally { clock.mockRestore(); }
+        expectCookieSession(h.fetchSpy.mock.calls[0][1] as RequestInit);
+        expect(h.auth.accountVersion).toBe(version); expect(h.auth.isSignedIn()).toBe(true);
+        h.home.resolve(jsonResponse({})); expect(await publishing).toBe(true);
     });
 
     it('accepts stable anonymous public visits', async () => {
-        const h = realSessionHome(false); const visiting = h.service.fetchVisitHome('42'); await h.waitForHome();
+        const h = sessionHome(false); const visiting = h.service.fetchVisitHome('42'); await h.waitForHome();
         h.home.resolve(jsonResponse({ owner, layout: MODEL_HOMES[0].snapshot }));
         expect((await visiting)?.owner).toEqual(owner);
         expect(h.auth.isSignedIn()).toBe(false);
     });
 
     it('keeps the public directory independent of authenticated session loss', async () => {
-        const h = realSessionHome(); const directory = h.service.directory(); await h.waitForHome();
-        h.currentUser.resolve(jsonResponse({}, false, 401)); await h.auth.sessionReady;
+        const h = sessionHome(); const directory = h.service.directory(); await h.waitForHome();
+        h.auth.retire();
         h.home.resolve(jsonResponse({ items: [{ owner, tier: 1, updatedAt: '2026-10-14T00:00:00Z' }], nextCursor: null, hasMore: false }));
         const result = await directory;
         expect(result.source).toBe('server'); expect(result.entries.some(entry => entry.owner?.userId === 42)).toBe(true);

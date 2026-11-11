@@ -3,7 +3,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 import type { MinecraftAccountLinkState } from '@singularity/contracts';
 import { copyText } from '@singularity/ngx-ui';
 import { MINECRAFT_LINK } from '../../../shared/config/balance.config';
-import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { mintId } from '../../../shared/lib/util/mint-id';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -69,9 +69,12 @@ type Outcome = Answer | 'offline' | 'no-session' | 'stale';
  *    offers a new code instead.
  *
  * Provided by the row component, not in root: the code is component-owned.
- * On `fetch`, like every api-time call (`pmd-api.ts`), with this game's
- * bearer session — and the challenge is bound to a hash of that very token,
- * which is why `start` asks for one with the challenge's life still on it.
+ * On `fetch`, like every api-time call (`pmd-api.ts`), with the game's
+ * cookie session. The bearer build bound the challenge to a hash of its
+ * access token and asked for one with the challenge's life still on it;
+ * there is no token in this app now, so what the challenge is bound to is
+ * api-time's business alone. It must outlive the session's 10-minute
+ * renewal, which rotates the access cookie mid-window.
  */
 @Injectable()
 export class MinecraftLinkStore {
@@ -164,7 +167,6 @@ export class MinecraftLinkStore {
             // A UUID in any secure context; outside one the `__Host-` cookie
             // cannot be set either, and the server's 400 reads as unavailable.
             { idempotencyKey: mintId() },
-            MINECRAFT_LINK.startTokenValidityMs,
         );
         if (outcome === 'stale') return false;
         let started = false;
@@ -260,31 +262,20 @@ export class MinecraftLinkStore {
         method: 'GET' | 'POST' | 'DELETE',
         path: string,
         json?: object,
-        minValidityMs = 0,
     ): Promise<Outcome> {
         const generation = this.generation;
         const disowned = (): boolean => !this.alive || generation !== this.generation;
-        let token: string | null = null;
-        try {
-            token = await this.auth.getValidAccessToken(minValidityMs);
-        } catch {
-            /* a refresh that could not answer: no token, which reads as offline below */
-        }
-        if (disowned()) return 'stale';
-        if (!token) return this.auth.isSignedIn() ? 'offline' : 'no-session';
+        if (!this.auth.isSignedIn()) return 'no-session';
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), MINECRAFT_LINK.requestTimeoutMs);
         try {
-            const res = await fetch(pmdApiUrl(path), {
+            const res = await pmdApiFetch(path, {
                 method,
-                headers: json
-                    ? { ...bearerHeader(token), 'Content-Type': 'application/json' }
-                    : bearerHeader(token),
+                headers: json ? { 'Content-Type': 'application/json' } : {},
                 body: json ? JSON.stringify(json) : undefined,
-                credentials: 'same-origin',
                 cache: 'no-store',
                 signal: controller.signal,
-            });
+            }, this.auth);
             const body: unknown = await res.json().catch(() => null);
             if (disowned()) return 'stale';
             return { status: res.status, body, retryAfter: res.headers.get('Retry-After') };

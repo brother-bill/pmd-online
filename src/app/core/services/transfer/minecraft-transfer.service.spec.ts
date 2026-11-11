@@ -108,6 +108,7 @@ interface Call {
     url: string;
     method: string;
     headers: Record<string, string>;
+    credentials?: RequestCredentials;
 }
 
 function json(status: number, body: unknown): Response {
@@ -125,7 +126,7 @@ describe('MinecraftTransferService', () => {
     /** The next answers, in order; a function that throws is "offline". */
     let answers: (() => Response)[];
     let signedIn: boolean;
-    let token: string | null;
+    let renewed: boolean;
     const sync = { markDirty: vi.fn(), pushSnapshot: vi.fn(async () => true) };
 
     beforeEach(() => {
@@ -133,7 +134,7 @@ describe('MinecraftTransferService', () => {
         calls = [];
         answers = [];
         signedIn = true;
-        token = 'access-token';
+        renewed = false;
         sync.markDirty.mockClear();
         sync.pushSnapshot.mockClear();
 
@@ -145,6 +146,7 @@ describe('MinecraftTransferService', () => {
                 url: String(input),
                 method: init?.method ?? 'GET',
                 headers: (init?.headers ?? {}) as Record<string, string>,
+                credentials: init?.credentials,
             });
             const next = answers.shift();
             if (!next) return Promise.reject(new TypeError('no route'));
@@ -164,7 +166,7 @@ describe('MinecraftTransferService', () => {
                     provide: PmdAuthService,
                     useValue: {
                         isSignedIn: () => signedIn,
-                        getValidAccessToken: async () => (signedIn ? token : null),
+                        renewSession: async () => renewed,
                     },
                 },
             ],
@@ -197,7 +199,9 @@ describe('MinecraftTransferService', () => {
                 travellers: [traveller()],
             });
             expect(calls[0].url).toBe('/api/pmd/transfer/minecraft');
-            expect(calls[0].headers['Authorization']).toBe('Bearer access-token');
+            // The cookie session: credentials, and no Authorization header.
+            expect(calls[0].credentials).toBe('include');
+            expect(new Headers(calls[0].headers).has('Authorization')).toBe(false);
         });
 
         it('is the link prompt when no Minecraft account is linked', async () => {
