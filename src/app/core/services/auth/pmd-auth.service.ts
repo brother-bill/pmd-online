@@ -622,7 +622,9 @@ export class PmdAuthService implements PmdApiSession {
      * Renews the session cookies after a request was refused with a 401
      * (`pmdApiFetch`). True when they were renewed and the request is worth
      * one retry. A refused renewal ends the session; an unreachable one
-     * changes nothing. Concurrent callers share one renewal.
+     * changes nothing. Concurrent callers share one renewal, and so do
+     * other tabs: `SessionStore.refresh` holds a Web Lock across tabs, so a
+     * rotated refresh cookie (api-time #620) is never presented twice.
      */
     renewSession(): Promise<boolean> {
         const store = this.store();
