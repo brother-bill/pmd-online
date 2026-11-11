@@ -1895,7 +1895,6 @@ describe('UI phone floors — a finger\'s target and the smallest text, in a pan
         'src/app/shared/components/dialog',
         'src/app/shared/components/cursor-list',
         'src/app/shared/components/menu',
-        'src/app/shared/components/input-glyph',
         'src/app/shared/components/item-icon',
         'src/app/shared/components/type-chip',
         'src/app/shared/components/type-icon',

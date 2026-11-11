@@ -7,7 +7,18 @@ import { InputBindingsService } from './input-bindings.service';
 
 export type InputDevice = 'keyboard' | 'gamepad' | 'touch';
 
-/** Standard-layout glyphs, shared by canvas prompts and Angular hints. */
+/**
+ * Standard-layout glyphs, shared by canvas prompts and Angular hints.
+ *
+ * Xbox names only, for now. The drawn glyphs (`lib-game-glyph`, audit
+ * LIB-04) print the pad in hand: PlayStation ✕○□△ and L2/R2, Nintendo
+ * B/A/Y/X, a position diamond on an unknown pad. The owner kept that
+ * (2026-11-10), so the text and screen-reader prompts built here
+ * (`shortcut`, `prompt`, a pager's or tab strip's sr-only hint) are to
+ * name the same family, through `libGameGlyphForButton` and
+ * `LibGamepadService.deviceFamily`. Until that follow-up lands, a
+ * PlayStation player sees ✕ beside a hint that says "A".
+ */
 export function padGlyph(button: number): string {
     const glyphs: Record<number, string> = {
         [LibGamepadButton.A]: 'Ⓐ', [LibGamepadButton.B]: 'Ⓑ',

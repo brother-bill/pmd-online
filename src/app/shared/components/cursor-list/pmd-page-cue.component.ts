@@ -4,7 +4,8 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../config/input-bindings.config';
-import { InputGlyphComponent } from '../input-glyph/input-glyph.component';
+import { LibGameGlyphComponent } from '@singularity/ngx-ui';
+import { provideInputGlyphDevice } from '../../../core/services/input/input-glyph-device';
 
 /** What a pager prints either side of itself, and the sentence AT hears instead. */
 export interface PageCue {
@@ -39,7 +40,7 @@ export function injectPageCue(): Signal<PageCue | null> {
 }
 
 /**
- * One side of the cue: the shared input glyph (`app-input-glyph`, a key cap
+ * One side of the cue: the shared input glyph (ngx-ui's `lib-game-glyph`, a key cap
  * on keys, the pad's own trigger pill on a pad) beside a pager's ▲ or ▼ —
  * the tab strip's Q/E cue drawn the same way, so the pager reads as an input
  * and not as a stray box (owner review, 2026-11-04). Decoration only
@@ -51,10 +52,12 @@ export function injectPageCue(): Signal<PageCue | null> {
     selector: 'app-pmd-page-cue',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [InputGlyphComponent],
+    imports: [LibGameGlyphComponent],
+    // The glyph follows InputDeviceService (touch draws none), in a spec too.
+    providers: [provideInputGlyphDevice()],
     template: `
         @if (shown()) {
-        <app-input-glyph class="cue" [keys]="keys()" [buttons]="buttons()" />
+        <lib-game-glyph class="cue" decorative [keys]="keys()" [buttons]="buttons()" />
         }
     `,
     styles: [
@@ -69,7 +72,9 @@ export function injectPageCue(): Signal<PageCue | null> {
                panel at 2x (menu-panel.layout.spec.ts). */
             .cue {
                 align-self: center;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                /* The glyph's letter at 0.85 of the rail's 10px (styles.scss's
+                   0.85em, with the rail's size spelled out). */
+                --lib-game-glyph-font-size: max(var(--ui-text-floor, 0px), calc(0.85 * 10px * var(--ui-font-scale, 1)));
             }
         `,
     ],

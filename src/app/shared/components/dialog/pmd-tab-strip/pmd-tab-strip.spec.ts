@@ -95,6 +95,8 @@ describe('PmdTabStripComponent', () => {
                 {
                     provide: LibGamepadService,
                     useValue: {
+                        // The pad family a lib-game-glyph prints for.
+                        deviceFamily: signal('xbox'),
                         registerAction: vi.fn(),
                         unregisterAction: vi.fn(),
                         buttonEvents: () => pad,
@@ -328,7 +330,7 @@ describe('PmdTabStripComponent', () => {
         expect(lists[0].classList).toContain('scrolls');
         expect(getComputedStyle(lists[0]).flexWrap).toBe('nowrap');
         // The cues still flank it, outside the scroller.
-        expect(scroller.querySelector('app-input-glyph')).toBeNull();
+        expect(scroller.querySelector('lib-game-glyph')).toBeNull();
         // The paging arrows are a pointer's shortcut only: not a stop, not
         // announced, and their tooltips come from the packs.
         const arrows = [...scroller.querySelectorAll<HTMLButtonElement>('.lib-game-scroll-strip__arrow')];
@@ -433,6 +435,8 @@ describe('PmdTabStripComponent — owner="overlay"', () => {
                 {
                     provide: LibGamepadService,
                     useValue: {
+                        // The pad family a lib-game-glyph prints for.
+                        deviceFamily: signal('xbox'),
                         registerAction: vi.fn(),
                         unregisterAction: vi.fn(),
                         buttonEvents: () => pad,

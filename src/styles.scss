@@ -679,6 +679,57 @@ lib-info-tip {
     --lib-info-tip-font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
 }
 
+// ngx-ui's `lib-game-glyph`, PMD's look (owner 2026-11-03: "nice looking
+// input button logos"; on the lib since audit LIB-04, it was
+// `app-input-glyph`): a light key cap with a deeper bottom edge, so it reads
+// as a key you press rather than a label; a face button round in its pad's
+// own colour; a shoulder, system button or d-pad a dark pill. Sized in em,
+// so it takes the size of the words beside it, and the phone text floor
+// holds its letter. The device it follows is `InputDeviceService`'s
+// (`provideInputGlyphDevice`).
+.lib-game-glyph {
+    --lib-game-glyph-font-size: max(var(--ui-text-floor, 0px), 0.85em);
+    --lib-game-glyph-size: 1.6em;
+    --lib-game-glyph-padding-x: 0.35em;
+    --lib-game-glyph-border-width: 1px;
+    --lib-game-glyph-color: #172040;
+    --lib-game-glyph-bg: linear-gradient(180deg, #f4f7ff 0%, #d4dcef 100%);
+    --lib-game-glyph-border: #8c97b8;
+    flex: none;
+    font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+    box-shadow: 0 0.15em 0 #6c7799;
+}
+
+.lib-game-glyph[data-kind='face'] {
+    --lib-game-glyph-color: #101010;
+    --lib-game-glyph-border: rgba(0, 0, 0, 0.45);
+    box-shadow: 0 0.12em 0 rgba(0, 0, 0, 0.45);
+}
+
+// The face colours, by slot (`data-face`) and family: what is printed on
+// the pad in the player's hands. A Nintendo or unknown pad has no colour
+// to match, and keeps the key cap's.
+.lib-game-glyph[data-family='xbox'] {
+    &[data-face='south'] { --lib-game-glyph-bg: #5fd36b; }
+    &[data-face='east'] { --lib-game-glyph-bg: #ff7a6b; }
+    &[data-face='west'] { --lib-game-glyph-bg: #6fb2ff; }
+    &[data-face='north'] { --lib-game-glyph-bg: #ffd24a; }
+}
+
+.lib-game-glyph[data-family='playstation'] {
+    &[data-face='south'] { --lib-game-glyph-bg: #6fb2ff; }
+    &[data-face='east'] { --lib-game-glyph-bg: #ff7a6b; }
+    &[data-face='west'] { --lib-game-glyph-bg: #f59ad6; }
+    &[data-face='north'] { --lib-game-glyph-bg: #5fd36b; }
+}
+
+.lib-game-glyph:is([data-kind='shoulder'], [data-kind='system'], [data-kind='dpad']) {
+    --lib-game-glyph-color: #ffffff;
+    --lib-game-glyph-bg: #20283f;
+    --lib-game-glyph-border: #8c97b8;
+    box-shadow: none;
+}
+
 // ── The dialog gutter ──────────────────────────────────────────────────────
 //
 // Notched/home-indicator devices: dialogs center inside the SAFE viewport,

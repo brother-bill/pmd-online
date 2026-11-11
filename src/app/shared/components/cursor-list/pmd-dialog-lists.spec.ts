@@ -74,6 +74,8 @@ describe('frame list coordination', () => {
                 {
                     provide: LibGamepadService,
                     useValue: {
+                        // The pad family a lib-game-glyph prints for.
+                        deviceFamily: signal('xbox'),
                         registerAction: vi.fn(),
                         unregisterAction: vi.fn(),
                         buttonEvents: () => new Subject(),

@@ -13,7 +13,13 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { LibGameButtonDirective, LibProgressBarComponent, LibSoundFxService } from '@singularity/ngx-ui';
+import {
+    LibGameButtonDirective,
+    LibGamepadHapticsService,
+    LibProgressBarComponent,
+    LibSoundFxService,
+    type LibGamepadRumble,
+} from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../core/services/dialog/dialog.service';
@@ -113,8 +119,15 @@ const TIER_KEYS: Record<FishTier, string> = {
 /** Visible log lines on the stage; the whole session log is the service's. */
 const LOG_LINES_SHOWN = 3;
 
-/** Pad rumble lengths for the bite and catch. */
-const RUMBLE_MS = { bite: 200, catch: 80 } as const;
+/**
+ * Pad rumbles for the bite and the catch: the same two motors, the bite
+ * held longer. The catch is the lib's `confirm` preset, which was lifted
+ * from it.
+ */
+const RUMBLE: Readonly<Record<'bite' | 'catch', LibGamepadRumble>> = {
+    bite: { strong: 0.6, weak: 0.4, durationMs: 200 },
+    catch: { strong: 0.6, weak: 0.4, durationMs: 80 },
+};
 
 const SCENE_KEYS = {
     day: 'story.fishing.ui.lake.scene.day',
@@ -812,6 +825,7 @@ export class LakesideViewComponent {
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly soundFx = inject(LibSoundFxService);
+    private readonly haptics = inject(LibGamepadHapticsService);
     protected readonly fishing = inject(FishingService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -1344,11 +1358,11 @@ export class LakesideViewComponent {
         switch (phase) {
             case 'bite':
                 this.playSfx('menuConfirm', UI_SFX_VOLUME.textConfirm);
-                this.rumble(RUMBLE_MS.bite);
+                this.haptics.rumble(RUMBLE.bite);
                 break;
             case 'landed':
                 this.playSfx('menuConfirm', UI_SFX_VOLUME.textConfirm);
-                this.rumble(RUMBLE_MS.catch);
+                this.haptics.rumble(RUMBLE.catch);
                 break;
             case 'missed':
                 this.playSfx('menuCancel', UI_SFX_VOLUME.menuNav);
@@ -1386,22 +1400,6 @@ export class LakesideViewComponent {
             this.soundFx.play(key, { volume });
         } catch {
             /* sound not loaded — ignore */
-        }
-    }
-
-    /** A pad rumble where the hardware has one. */
-    private rumble(durationMs: number): void {
-        try {
-            const pad = activeGamepad() as
-                | (Gamepad & { vibrationActuator?: { playEffect?: (type: string, params: object) => Promise<unknown> } })
-                | null;
-            void pad?.vibrationActuator?.playEffect?.('dual-rumble', {
-                duration: durationMs,
-                strongMagnitude: 0.6,
-                weakMagnitude: 0.4,
-            });
-        } catch {
-            /* no haptics — ignore */
         }
     }
 

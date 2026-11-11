@@ -1,6 +1,7 @@
+import { signal, type Signal } from '@angular/core';
 import { vi, type Mock } from 'vitest';
 import { Subject, type Observable } from 'rxjs';
-import { LibGamepadButton } from '@singularity/ngx-ui';
+import { LibGamepadButton, type LibGamepadDeviceFamily } from '@singularity/ngx-ui';
 import type { DialogPageInputService } from '../app/core/services/input/dialog-page-input.service';
 
 /** A button as a pad reports it: its travel and the browser's own bit. */
@@ -48,6 +49,7 @@ export interface FakeGamepadService {
     registerAction: Mock;
     unregisterAction: Mock;
     armConfirmGrace: Mock;
+    deviceFamily: Signal<LibGamepadDeviceFamily>;
     buttonEvents(): Observable<unknown>;
     analog(): Observable<unknown>;
 }
@@ -61,8 +63,9 @@ export interface FakeGamepadService {
  *
  * It carries every member the menu calls, `armConfirmGrace` included (the
  * menu arms it on mount and on every options swap), so a spec never meets
- * `this.gamepad.armConfirmGrace is not a function` after the lib grows one.
- * A member the menu starts calling goes HERE, not into each spec.
+ * `this.gamepad.armConfirmGrace is not a function` after the lib grows one,
+ * and `deviceFamily` (an Xbox pad), which a `lib-game-glyph` prints its pad
+ * button for. A member the menu starts calling goes HERE, not into each spec.
  */
 export function fakeGamepadService({
     buttonEvents = new Subject<never>(),
@@ -72,6 +75,7 @@ export function fakeGamepadService({
         registerAction: vi.fn(),
         unregisterAction: vi.fn(),
         armConfirmGrace: vi.fn(),
+        deviceFamily: signal<LibGamepadDeviceFamily>('xbox'),
         buttonEvents: () => buttonEvents,
         analog: () => analog,
     };

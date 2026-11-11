@@ -58,7 +58,11 @@ describe('DungeonHudToolbarComponent (doc 69 §3 [E], 2026-11-03 pass)', () => {
     it('names every key that faces in place, and draws its input', () => {
         const { tool } = render();
         expect(tool('face').getAttribute('aria-keyshortcuts')).toBe('Z C R');
-        expect(tool('face').querySelector('app-input-glyph')).not.toBeNull();
+        const glyph = tool('face').querySelector<HTMLElement>('lib-game-glyph')!;
+        expect(glyph).not.toBeNull();
+        // Decoration: the button's aria-keyshortcuts is where the keys are named.
+        expect(glyph.getAttribute('aria-hidden')).toBe('true');
+        expect(glyph.textContent?.trim()).toBe('Z');
         expect(tool('face').textContent).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
     });
 

@@ -237,7 +237,7 @@ describe('EvolutionSceneDialogComponent', () => {
     it("shows the skip hint for the last-used device only: Enter's cap, the pad's A, or words on touch", async () => {
         await open();
         const device = TestBed.inject(InputDeviceService);
-        const glyph = () => host().querySelector('app-input-glyph')!;
+        const glyph = () => host().querySelector<HTMLElement>('lib-game-glyph')!;
 
         device.use('keyboard');
         fixture.detectChanges();
@@ -247,12 +247,16 @@ describe('EvolutionSceneDialogComponent', () => {
 
         device.use('gamepad');
         fixture.detectChanges();
-        expect(glyph().getAttribute('data-kind')).toBe('pad');
-        expect(glyph().textContent?.trim()).toBe('A');
+        // The bottom face button, as the pad in hand prints it (no pad is
+        // connected in jsdom, so here it is the unknown pad's diamond).
+        expect(glyph().getAttribute('data-kind')).toBe('face');
+        expect(glyph().getAttribute('data-face')).toBe('south');
+        expect(glyph().hidden).toBe(false);
 
         device.use('touch');
         fixture.detectChanges();
-        expect(glyph().getAttribute('data-kind')).toBe('none');
+        expect(glyph().hidden).toBe(true);
+        expect(glyph().hasAttribute('data-kind')).toBe(false);
         expect(button().textContent?.trim()).toBe('Tap to skip');
         expect(button().getAttribute('aria-keyshortcuts')).toBe('Enter Space Escape');
     });

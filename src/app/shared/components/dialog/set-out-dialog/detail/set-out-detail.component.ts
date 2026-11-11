@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output } from '@angular/core';
-import { LibGameButtonDirective, LibGamepadButton } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameGlyphComponent, LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
-import { InputGlyphComponent } from '../../../input-glyph/input-glyph.component';
 import { RegionIconComponent } from '../../../region-icon/region-icon.component';
 import { gateDetailIcon, type GateDetail } from './gate-detail';
 import { SetOutWildlifeComponent } from './set-out-wildlife.component';
 import type { GateWildlife } from './wildlife';
 import type { PlaceRequest } from './place-requests';
+import { provideInputGlyphDevice } from '../../../../../core/services/input/input-glyph-device';
 
 /**
  * The Set Out Exploring gate's detail pane (doc 69 §4 [P], ticket G2):
@@ -26,7 +26,9 @@ import type { PlaceRequest } from './place-requests';
     selector: 'app-set-out-detail',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, InputGlyphComponent, RegionIconComponent, SetOutWildlifeComponent],
+    imports: [LibGameButtonDirective, LibGameGlyphComponent, RegionIconComponent, SetOutWildlifeComponent],
+    // The glyph follows InputDeviceService (touch draws none), in a spec too.
+    providers: [provideInputGlyphDevice()],
     template: `
         @if (detail(); as d) {
         <header class="banner" [attr.data-kind]="d.kind">
@@ -57,8 +59,8 @@ import type { PlaceRequest } from './place-requests';
             @if (foldHint(); as hint) {
             <!-- The glyph is decoration; the sr-only sentence names the key. -->
             <li class="fold-hint">
-                <span aria-hidden="true">{{ hint.before }}@if (hint.glyph) {<app-input-glyph
-                    class="fold-glyph" [keys]="foldKeys" [buttons]="foldButtons" />}{{ hint.after }}</span>
+                <span aria-hidden="true">{{ hint.before }}@if (hint.glyph) {<lib-game-glyph
+                    class="fold-glyph" decorative [keys]="foldKeys" [buttons]="foldButtons" />}{{ hint.after }}</span>
                 <span class="sr-only">{{ hint.spoken }}</span>
             </li>
             }

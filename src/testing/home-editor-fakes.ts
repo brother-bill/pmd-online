@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+import type { LibGamepadDeviceFamily } from '@singularity/ngx-ui';
 import { Subject, NEVER } from 'rxjs';
 
 /**
@@ -145,6 +147,8 @@ export class FakeHomeSave {
 export class FakeEditorPad {
     readonly events = new Subject<{ type: string; action: string; button: number }>();
     readonly registered = new Map<string, number[]>();
+    /** The pad family a `lib-game-glyph` (the tab strip's cue) prints for. */
+    readonly deviceFamily = signal<LibGamepadDeviceFamily>('xbox');
 
     registerAction(action: string, mapping: { gamepad?: { buttons?: number[] } }): void {
         this.registered.set(action, mapping.gamepad?.buttons ?? []);

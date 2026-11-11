@@ -10,7 +10,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { LibGameButtonDirective, LibGamepadButton, LibGamepadService, type LibGamepadInput } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameGlyphComponent, LibGamepadButton, LibGamepadService, type LibGamepadInput } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
@@ -24,8 +24,8 @@ import {
     evolutionTimeline,
     type EvolutionPhase,
 } from '../../../lib/dungeon/progression/evolution-timeline';
-import { InputGlyphComponent } from '../../input-glyph/input-glyph.component';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { provideInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
 
 /** One side of the evolution: the species and the coat it is drawn in. */
 export interface EvolutionSceneForm {
@@ -113,7 +113,9 @@ const SPARKLES = [
     selector: 'app-evolution-scene-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [InputGlyphComponent, LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameGlyphComponent, LibGameButtonDirective, PmdDialogFrameComponent],
+    // The glyph follows InputDeviceService (touch draws none), in a spec too.
+    providers: [provideInputGlyphDevice()],
     host: {
         '[class.reduced]': 'reduced',
         '[attr.data-evolution-phase]': 'phase()',
@@ -175,7 +177,7 @@ const SPARKLES = [
                     data-evolution-advance
                     aria-keyshortcuts="Enter Space Escape"
                     (click)="onPointer()">
-                    <app-input-glyph [keys]="glyphKeys" [buttons]="glyphButtons" />
+                    <lib-game-glyph decorative [keys]="glyphKeys" [buttons]="glyphButtons" />
                     <span>{{ buttonLabel() }}</span>
                 </button>
             </div>

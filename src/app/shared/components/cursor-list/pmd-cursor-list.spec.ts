@@ -3,6 +3,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
+import { LibGamepadService, type LibGamepadDeviceFamily } from '@singularity/ngx-ui';
 import { PMD_CURSOR_PLACEHOLDER_CLASS, PmdCursorListDirective } from './pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from './pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from './pmd-cursor-row.directive';
@@ -323,6 +324,9 @@ describe('appPmdCursorList', () => {
         }
 
         it('flanks the chevrons with the pair for the device in hand, hidden from AT', async () => {
+            // The pad in hand is an Xbox pad: the glyph prints the family's own label.
+            const xbox = signal<LibGamepadDeviceFamily>('xbox').asReadonly();
+            Object.defineProperty(TestBed.inject(LibGamepadService), 'deviceFamily', { configurable: true, get: () => xbox });
             await use('keyboard');
             expect(cues().map(cue => cue.textContent!.trim())).toEqual(['PgUp', 'PgDn']);
             await use('gamepad');
@@ -334,7 +338,7 @@ describe('appPmdCursorList', () => {
             for (const cue of cues()) expect(cue.getAttribute('aria-hidden')).toBe('true');
             // …and the counter stays between the chevrons, the cues outside them.
             const order = Array.from(host.querySelector('.rail')!.querySelectorAll('.cue, .chev'));
-            expect(order.map(el => el.className.split(' ')[0])).toEqual(['cue', 'chev', 'chev', 'cue']);
+            expect(order.map(el => (el.classList.contains('cue') ? 'cue' : 'chev'))).toEqual(['cue', 'chev', 'chev', 'cue']);
         });
 
         it('says nothing on touch, where the chevrons are a tap away', async () => {
