@@ -14,7 +14,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { environment } from '../../../../environments/environment';
 import { distinctUntilChanged, map } from 'rxjs';
 import { WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
-import type { Mission, TurnCredentials, WorldRefuseReason, WorldRosterEntry } from '@singularity/pmd-contracts';
+import type { Mission, TurnCredentials, WorldRefuseReason, WorldPayload, WorldRosterEntry } from '@singularity/pmd-contracts';
 import { getRelaySockets, joinRoom, selfId } from 'trystero';
 import type { DataPayload, JoinRoomConfig, MessageAction, Room, TurnServerConfig } from 'trystero';
 import {
@@ -207,6 +207,9 @@ import { everyMemberCleared } from '../../../shared/lib/dungeon/progression/firs
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { MissionPlanAnswerService } from './mission-plan-answer';
 import { leaveLegacyCutscene, localCutsceneForLegacyPeer } from '../../../shared/lib/multiplayer/cutscene-barrier';
+import type { SharedCutsceneSignal, SharedCutsceneState } from '../../../shared/lib/multiplayer/cutscene-barrier';
+import type { HomeSnapshot } from '../../../shared/lib/home/home-snapshot';
+import { channelSend, type PartyChannel } from './party-channel';
 
 /**
  * What a starter's mission-plan request gathered (`collectMissionOffers`):
@@ -1101,7 +1104,7 @@ export class PartySessionService {
     private sendTableSnapReqAction?: (payload: TableSnapshotRequestPayload) => void;
     private sendTableSnapAction?: (payload: TableSnapshot, to: string) => void;
     private sendKitchenAction?: (message: KitchenMessage, to?: string) => void;
-    private sendHomeSnapAction?: (payload: unknown, to: string) => void;
+    private sendHomeSnapAction?: (payload: HomeSnapshot, to: string) => void;
     private sendPlotDirtyAction?: (payload: PlotDirtyPayload, to: string) => void;
     private sendChatAction?: (payload: ChatPayload) => void;
     private sendWhereRequestAction?: () => void;
@@ -1206,25 +1209,28 @@ export class PartySessionService {
         const isCurrentRoom = (): boolean => this.room === room;
         // Every channel goes through this, so a refused peer (`MAX_PEERS`)
         // reaches no handler — including a channel added after this line.
-        const makeAction = <T extends DataPayload = DataPayload>(name: string): MessageAction<T> =>
-            this.admittedOnly(room.makeAction<T>(name), name);
+        // `Out` is what this client sends on the channel (`PartyChannel`).
+        // It is never inferred: a channel that does not declare it is
+        // `never`, and nothing can be sent on it.
+        const makeAction = <Out = never, In extends DataPayload = DataPayload>(name: string): PartyChannel<Out, In> =>
+            this.admittedOnly<Out, In>(room.makeAction<In>(name), name);
 
         const presence = makeAction<PresencePayload>('presence');
         const rttProbe = makeAction<RttProbePayload>('rttProbe');
         const rttReply = makeAction<RttProbePayload>('rttReply');
-        const runStart = makeAction('runStart');
+        const runStart = makeAction<RunStartPayload>('runStart');
         this.sendPresenceAction = payload => void presence.send(payload);
         this.sendRttProbeAction = (payload, to) =>
-            void rttProbe.send(payload, { target: to } as never);
+            void rttProbe.send(payload, { target: to });
         this.sendRttReplyAction = (payload, to) =>
-            void rttReply.send(payload, { target: to } as never);
-        this.sendRunStartAction = payload => void runStart.send(payload as never);
+            void rttReply.send(payload, { target: to });
+        this.sendRunStartAction = payload => void runStart.send(payload);
 
         // The party cap (`MAX_PEERS`): a settled member at capacity tells the
         // one arriving, and the arrival leaves. Honoured only while WE are
         // arriving — later it could only be a teammate trying to kick us.
         // The payload is empty and is never read.
-        const partyFull = makeAction('partyFull');
+        const partyFull = makeAction<Record<string, never>>('partyFull');
         partyFull.onMessage = () => {
             if (!isCurrentRoom() || !this.arriving()) return;
             this._refusedFull.set(code);
@@ -1243,7 +1249,7 @@ export class PartySessionService {
             if (this.arriving() || this._peerConnections().get(peerId)?.connected) return false;
             if (!this.isFull()) return false;
             this.refusedPeers.add(peerId);
-            void partyFull.send({}, { target: peerId } as never);
+            void partyFull.send({}, { target: peerId });
             return true;
         };
 
@@ -1297,11 +1303,11 @@ export class PartySessionService {
 
         // Co-op missions are negotiated before runStart: the starter asks
         // every connected member, then broadcasts one owner-aware union.
-        const missionRequests = makeAction('missionReq');
-        const missionResponses = makeAction('missionRsp');
-        this.sendMissionPlanRequestAction = payload => void missionRequests.send(payload as never);
+        const missionRequests = makeAction<MissionPlanRequest>('missionReq');
+        const missionResponses = makeAction<MissionPlanResponse>('missionRsp');
+        this.sendMissionPlanRequestAction = payload => void missionRequests.send(payload);
         this.sendMissionPlanResponseAction = (payload, to) =>
-            void missionResponses.send(payload as never, { target: to } as never);
+            void missionResponses.send(payload, { target: to });
         missionRequests.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
             const request = parseMissionPlanRequest(payload);
@@ -1348,10 +1354,10 @@ export class PartySessionService {
         // Envelopes are plain JSON and UNTRUSTED: every one of them becomes a
         // typed value through `parse.ts` or it becomes nothing (MP-1), and
         // every one of them is delivered with the TRANSPORT's sender id.
-        const intents = makeAction('intent');
-        const events = makeAction('event');
-        this.sendIntentAction = payload => void intents.send(payload as never);
-        this.sendEventAction = payload => void events.send(payload as never);
+        const intents = makeAction<IntentEnvelope>('intent');
+        const events = makeAction<FloorEvent>('event');
+        this.sendIntentAction = payload => void intents.send(payload);
+        this.sendEventAction = payload => void events.send(payload);
         intents.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
             const envelope = parseIntentEnvelope(payload);
@@ -1366,26 +1372,26 @@ export class PartySessionService {
         // Retired presentation channels: no incoming state touches this
         // client's scene. Older builds still need a reply to avoid waiting
         // forever: an old guest hosts its own script, an old host drops us.
-        const cutsceneStates = makeAction('cutState');
-        const cutsceneSignals = makeAction('cutSignal');
-        const cutsceneRequests = makeAction('cutReq');
+        const cutsceneStates = makeAction<SharedCutsceneState>('cutState');
+        const cutsceneSignals = makeAction<SharedCutsceneSignal>('cutSignal');
+        const cutsceneRequests = makeAction<never>('cutReq'); // heard, never sent
         cutsceneStates.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
             const leave = leaveLegacyCutscene(payload, context.peerId, this.selfId);
-            if (leave) void cutsceneSignals.send(leave as never, { target: context.peerId } as never);
+            if (leave) void cutsceneSignals.send(leave, { target: context.peerId });
         };
         cutsceneRequests.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
             const local = localCutsceneForLegacyPeer(payload, context.peerId);
-            if (local) void cutsceneStates.send(local as never, { target: context.peerId } as never);
+            if (local) void cutsceneStates.send(local, { target: context.peerId });
         };
         // Unknown/retired dismissals are ignored, never applied to gameplay.
         cutsceneSignals.onMessage = () => undefined;
 
         // Reusable party votes: every ballot is broadcast for host handover.
-        const vote = makeAction(VOTE_ACTIONS.message);
+        const vote = makeAction<PartyVoteMessage>(VOTE_ACTIONS.message);
         this.sendVoteAction = message => {
-            if (isCurrentRoom()) void vote.send(message as never);
+            if (isCurrentRoom()) void vote.send(message);
         };
         vote.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
@@ -1409,7 +1415,7 @@ export class PartySessionService {
         };
 
         // Hub move flourish (doc 08): cosmetic, fire-and-forget
-        const emote = makeAction<{ [key: string]: string; move: string }>('emote');
+        const emote = makeAction<{ move: string }>('emote');
         this.sendEmoteAction = payload => void emote.send(payload);
         emote.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
@@ -1418,8 +1424,8 @@ export class PartySessionService {
         };
 
         // Sparring lobby (doc 25 §6): ready toggles up, dojoStart down
-        const sparBets = makeAction('sparBets');
-        this.sendSparBetAction = message => void sparBets.send(message as never);
+        const sparBets = makeAction<SparBetMessage>('sparBets');
+        this.sendSparBetAction = message => void sparBets.send(message);
         sparBets.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
             const message = parseSparBetMessage(payload);
@@ -1430,7 +1436,7 @@ export class PartySessionService {
         // peer still hears them, and the rest share `sparLobby`.
         const sparChannels = new Map(
             (['sparRdy', 'dojoStart', 'sparLobby'] as const).map(action => {
-                const channel = makeAction(action);
+                const channel = makeAction<ReturnType<typeof encodeSparLobby>['payload']>(action);
                 channel.onMessage = (payload, context) => {
                     if (!isCurrentRoom()) return;
                     const decoded = decodeSparLobby(action, payload);
@@ -1442,12 +1448,12 @@ export class PartySessionService {
         this.sendSparLobbyAction = (message, stamp, to) => {
             const { action, payload } = encodeSparLobby(message, stamp);
             const channel = sparChannels.get(action)!;
-            if (to) void channel.send(payload as never, { target: to } as never);
-            else void channel.send(payload as never);
+            if (to) void channel.send(payload, { target: to });
+            else void channel.send(payload);
         };
-        const sparAck = makeAction('sparAck');
+        const sparAck = makeAction<SparAck>('sparAck');
         this.sendSparAckAction = (ack, to) =>
-            void sparAck.send(ack as never, { target: to } as never);
+            void sparAck.send(ack, { target: to });
         sparAck.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
             const ack = parseSparAck(payload);
@@ -1457,19 +1463,19 @@ export class PartySessionService {
         // shape as the floor, on its own six channels so a table can never
         // stall behind a combat round — and named `tbl*` because Trystero
         // action ids are hard-capped at 12 bytes.
-        const tableIntents = makeAction('tblIntent');
-        const tableEvents = makeAction('tblEvent');
+        const tableIntents = makeAction<TableIntentEnvelope>('tblIntent');
+        const tableEvents = makeAction<TableEvent>('tblEvent');
         const tableHello = makeAction<TableHelloPayload>('tblHello');
         const tableBye = makeAction<TableByePayload>('tblBye');
         const tableSnapReq = makeAction<TableSnapshotRequestPayload>('tblSnapReq');
-        const tableSnap = makeAction('tblSnap');
-        this.sendTableIntentAction = payload => void tableIntents.send(payload as never);
-        this.sendTableEventAction = payload => void tableEvents.send(payload as never);
+        const tableSnap = makeAction<TableSnapshot>('tblSnap');
+        this.sendTableIntentAction = payload => void tableIntents.send(payload);
+        this.sendTableEventAction = payload => void tableEvents.send(payload);
         this.sendTableHelloAction = payload => void tableHello.send(payload);
         this.sendTableByeAction = payload => void tableBye.send(payload);
         this.sendTableSnapReqAction = payload => void tableSnapReq.send(payload);
         this.sendTableSnapAction = (payload, to) =>
-            void tableSnap.send(payload as never, { target: to } as never);
+            void tableSnap.send(payload, { target: to });
         tableIntents.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
             const envelope = parseTableIntentEnvelope(payload);
@@ -1505,13 +1511,13 @@ export class PartySessionService {
         // combat round or a table move. Every payload goes through
         // `kitchen-parse.ts` (via `parseKitchenMessage`) or goes nowhere; the
         // floor's `protocol.ts` / `parse.ts` are not touched.
-        const kitchenSenders = new Map<string, (payload: unknown, to?: string) => void>();
+        const kitchenSenders = new Map<string, (payload: KitchenMessage['p'], to?: string) => void>();
         for (const action of Object.values(KITCHEN_ACTIONS)) {
-            const channel = makeAction(action);
+            const channel = makeAction<KitchenMessage['p']>(action);
             kitchenSenders.set(action, (payload, to) =>
                 to
-                    ? void channel.send(payload as never, { target: to } as never)
-                    : void channel.send(payload as never),
+                    ? void channel.send(payload, { target: to })
+                    : void channel.send(payload),
             );
             channel.onMessage = (payload, context) => {
                 if (!isCurrentRoom()) return;
@@ -1520,11 +1526,11 @@ export class PartySessionService {
             };
         }
         this.sendKitchenAction = (message, to) => kitchenSenders.get(message.a)?.(message.p, to);
-        const rhythm = makeAction(RHYTHM_ACTIONS.message);
+        const rhythm = makeAction<RhythmMessage>(RHYTHM_ACTIONS.message);
         this.sendRhythmAction = (message, target) => {
             if (!isCurrentRoom()) return;
-            if (target === undefined) void rhythm.send(message as never);
-            else void rhythm.send(message as never, { target } as never);
+            if (target === undefined) void rhythm.send(message);
+            else void rhythm.send(message, { target });
         };
         rhythm.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
@@ -1534,11 +1540,11 @@ export class PartySessionService {
         // Player trade (doc 54 §3): one action, every message targeted but
         // the post-reload `give` (see `sendTrade`). Never a world action: the
         // relay carries no trade message, by decision (§1.2).
-        const trade = makeAction(TRADE_ACTIONS.message);
+        const trade = makeAction<TradeMessage>(TRADE_ACTIONS.message);
         this.sendTradeAction = (message, to) => {
             if (!isCurrentRoom()) return;
-            if (to === undefined) void trade.send(message as never);
-            else void trade.send(message as never, { target: to } as never);
+            if (to === undefined) void trade.send(message);
+            else void trade.send(message, { target: to });
         };
         trade.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
@@ -1548,9 +1554,9 @@ export class PartySessionService {
         // Home visiting (doc 22 §6.1): the owner sends their layout to the
         // ONE peer who walked onto their plot. Targeted like `snap`, and for
         // the same reason — a house is 12 KB and only the visitor wants it.
-        const homeSnap = makeAction('homeSnap');
+        const homeSnap = makeAction<HomeSnapshot>('homeSnap');
         this.sendHomeSnapAction = (payload, to) =>
-            void homeSnap.send(payload as never, { target: to } as never);
+            void homeSnap.send(payload, { target: to });
         homeSnap.onMessage = (payload, context) => {
             if (isCurrentRoom()) this.onHomeSnap?.(payload, context.peerId);
         };
@@ -1558,7 +1564,7 @@ export class PartySessionService {
         // host they are visiting. Party room only — the world room never
         // makes this action, and `WORLD_ACTIONS` does not list it.
         const plotDirty = makeAction<PlotDirtyPayload>(PLOT_DIRTY_ACTION);
-        this.sendPlotDirtyAction = (payload, to) => void plotDirty.send(payload, { target: to } as never);
+        this.sendPlotDirtyAction = (payload, to) => void plotDirty.send(payload, { target: to });
         plotDirty.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
             const hint = parsePlotDirty(payload);
@@ -1567,7 +1573,7 @@ export class PartySessionService {
         // Party chat (doc 23): Quick Chat phrase ids + opt-in Team Talk on
         // one action. Payloads are UNTRUSTED — ChatService's receive path
         // validates, filters and rate-shapes; this layer only transports.
-        const chat = makeAction<ChatPayload>('chat');
+        const chat = makeAction<ChatPayload, ChatPayload>('chat');
         this.sendChatAction = payload => void chat.send(payload);
         chat.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
@@ -1578,11 +1584,11 @@ export class PartySessionService {
         // a broadcast because a joiner does not know who to ask; the answer
         // is targeted because only the asker is lost. Both names are inside
         // Trystero's 12-byte action-id cap.
-        const whereRequests = makeAction('whereReq');
-        const whereabouts = makeAction('whereAt');
-        this.sendWhereRequestAction = () => void whereRequests.send({} as never);
+        const whereRequests = makeAction<Record<string, never>>('whereReq');
+        const whereabouts = makeAction<PartyWhereabouts>('whereAt');
+        this.sendWhereRequestAction = () => void whereRequests.send({});
         this.sendWhereaboutsAction = (payload, to) =>
-            void whereabouts.send(payload as never, { target: to } as never);
+            void whereabouts.send(payload, { target: to });
         whereRequests.onMessage = (_payload, context) => {
             if (isCurrentRoom()) this.onWhereRequest?.(context.peerId);
         };
@@ -1592,12 +1598,12 @@ export class PartySessionService {
             if (parsed) this.onWhereabouts?.(parsed, context.peerId);
         };
 
-        const historyRequests = makeAction('floorHistReq');
-        const historyPages = makeAction('floorHist');
+        const historyRequests = makeAction<FloorHistoryRequest>('floorHistReq');
+        const historyPages = makeAction<FloorHistoryPage>('floorHist');
         this.sendFloorHistoryRequestAction = (payload, to) =>
-            void historyRequests.send(payload as never, { target: to } as never);
+            void historyRequests.send(payload, { target: to });
         this.sendFloorHistoryPageAction = (payload, to) =>
-            void historyPages.send(payload as never, { target: to } as never);
+            void historyPages.send(payload, { target: to });
         historyRequests.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
             const request = parseFloorHistoryRequest(payload);
@@ -1609,11 +1615,11 @@ export class PartySessionService {
             if (page) this.onFloorHistoryPage?.(page, context.peerId);
         };
 
-        const snapshotRequests = makeAction('snapReq');
-        const snapshots = makeAction('snap');
-        this.sendSnapshotRequestAction = payload => void snapshotRequests.send(payload as never);
+        const snapshotRequests = makeAction<{ floor: number }>('snapReq');
+        const snapshots = makeAction<FloorSimState>('snap');
+        this.sendSnapshotRequestAction = payload => void snapshotRequests.send(payload);
         this.sendSnapshotAction = (payload, to) =>
-            void snapshots.send(payload as never, { target: to } as never);
+            void snapshots.send(payload, { target: to });
         snapshotRequests.onMessage = (_payload, context) => {
             if (isCurrentRoom()) this.onSnapshotRequest?.(context.peerId);
         };
@@ -1875,7 +1881,7 @@ export class PartySessionService {
      * The log keeps the channel name and the payload's size, never the
      * payload.
      */
-    private admittedOnly<T extends DataPayload>(action: MessageAction<T>, name: string): MessageAction<T> {
+    private admittedOnly<Out, In extends DataPayload>(action: MessageAction<In>, name: string): PartyChannel<Out, In> {
         const refused = this.refusedPeers;
         const budgets = this.receiveBudgets;
         const log = this.eventLog;
@@ -1886,19 +1892,15 @@ export class PartySessionService {
             log.system('party', kind, { peer: peerId, detail });
             if (admitted) this.forgetPeer(peerId);
         };
-        // The caller's own arguments go on unchanged (no `options: undefined` added).
-        const send = ((...args: Parameters<MessageAction<T>['send']>) => {
-            log.send('party', name, args[0], (args[1] as { target?: string | string[] | null } | undefined)?.target);
-            return action.send(...args);
-        }) as MessageAction<T>['send'];
-        return new Proxy(action, {
+        const send = channelSend<Out, In>(action, (payload, target) => log.send('party', name, payload, target));
+        return new Proxy(action as unknown as PartyChannel<Out, In>, {
             get(target, key, receiver) {
                 return key === 'send' ? send : Reflect.get(target, key, receiver);
             },
-            set(target, key, value: MessageAction<T>['onMessage']) {
+            set(target, key, value: MessageAction<In>['onMessage']) {
                 if (key !== 'onMessage' || !value) return Reflect.set(target, key, value);
                 const handler = value;
-                const gated: MessageAction<T>['onMessage'] = (data, context) => {
+                const gated: MessageAction<In>['onMessage'] = (data, context) => {
                     if (refused.has(context.peerId)) return undefined;
                     const bytes = payloadBytes(data);
                     if (bytes !== undefined && bytes > BALANCE.partyMaxInboundBytes) {
@@ -1925,21 +1927,17 @@ export class PartySessionService {
      * admission of its own: the relay seats whoever it seats). Every world
      * action is made through this, so the log interleaves both rooms.
      */
-    private worldLogged<T extends DataPayload>(action: MessageAction<T>, name: string): MessageAction<T> {
+    private worldLogged<Out, In extends DataPayload>(action: MessageAction<In>, name: string): PartyChannel<Out, In> {
         const log = this.eventLog;
-        // The caller's own arguments go on unchanged (no `options: undefined` added).
-        const send = ((...args: Parameters<MessageAction<T>['send']>) => {
-            log.send('world', name, args[0], (args[1] as { target?: string | string[] | null } | undefined)?.target);
-            return action.send(...args);
-        }) as MessageAction<T>['send'];
-        return new Proxy(action, {
+        const send = channelSend<Out, In>(action, (payload, target) => log.send('world', name, payload, target));
+        return new Proxy(action as unknown as PartyChannel<Out, In>, {
             get(target, key, receiver) {
                 return key === 'send' ? send : Reflect.get(target, key, receiver);
             },
-            set(target, key, value: MessageAction<T>['onMessage']) {
+            set(target, key, value: MessageAction<In>['onMessage']) {
                 if (key !== 'onMessage' || !value) return Reflect.set(target, key, value);
                 const handler = value;
-                const logged: MessageAction<T>['onMessage'] = (data, context) => {
+                const logged: MessageAction<In>['onMessage'] = (data, context) => {
                     log.recv('world', name, data, context.peerId);
                     return handler(data, context);
                 };
@@ -1978,15 +1976,15 @@ export class PartySessionService {
         this.eventLog.system('world', 'join');
         // Not behind `admittedOnly` (the world has no party cap), but logged
         // the same way.
-        const makeAction = <T extends DataPayload = DataPayload>(name: string): MessageAction<T> =>
-            this.worldLogged(room.makeAction<T>(name), name);
+        const makeAction = <Out = never, In extends DataPayload = DataPayload>(name: string): PartyChannel<Out, In> =>
+            this.worldLogged<Out, In>(room.makeAction<In>(name), name);
         const presence = makeAction<Record<string, string | number>>('presence');
-        const chat = makeAction<ChatPayload>('chat');
-        const emote = makeAction<{ [key: string]: string; move: string }>('emote');
+        const chat = makeAction<ChatPayload, ChatPayload>('chat');
+        const emote = makeAction<{ move: string }>('emote');
         const invite = makeAction<PartyInvitePayload>('pInvite');
         const inviteReply = makeAction<PartyInviteReplyPayload>('pInviteRe');
         // The Stadium (§7.1): the party's `rhythm`, flattened for the relay.
-        const rhythm = makeAction<Record<string, string | number>>(RHYTHM_ACTIONS.message);
+        const rhythm = makeAction<WorldPayload, WorldPayload>(RHYTHM_ACTIONS.message);
         this.sendWorldPresenceAction = payload => void presence.send(payload);
         this.sendWorldChatAction = payload => void chat.send(payload);
         this.sendWorldEmoteAction = payload => void emote.send(payload);
@@ -2450,7 +2448,7 @@ export class PartySessionService {
      * Targeted, so a party of eight does not carry seven copies of a home
      * nobody is standing in.
      */
-    sendHomeSnap(snapshot: unknown, toPeerId: string): void {
+    sendHomeSnap(snapshot: HomeSnapshot, toPeerId: string): void {
         this.sendHomeSnapAction?.(snapshot, toPeerId);
     }
 
