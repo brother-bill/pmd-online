@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+import { LIB_MOTION_REDUCED_CLASS, LibMotionService, reducedMotion } from '@singularity/ngx-ui';
 import {
     onReducedMotionChange,
     prefersReducedMotion,
@@ -32,6 +34,27 @@ describe('reduced motion', () => {
         setReducedMotionOverride(true);
         media.dispatchEvent(new Event('change'));
         expect(answers).toEqual([true, false, true]);
+    });
+
+    // LIB-10: the in-game setting IS ngx-ui's store, so the lib's motion
+    // service and the CSS tokens follow the game's toggle, not only the OS.
+    it('drives ngx-ui: the store, LibMotionService.enabled and the html class', () => {
+        const html = document.documentElement;
+        try {
+            const motion = TestBed.inject(LibMotionService);
+            setReducedMotionOverride(true);
+            TestBed.tick();
+            expect(reducedMotion.get()).toBe(true);
+            expect(motion.enabled()).toBe(false);
+            expect(html.classList.contains(LIB_MOTION_REDUCED_CLASS)).toBe(true);
+            setReducedMotionOverride(false);
+            TestBed.tick();
+            expect(reducedMotion.override()).toBe(false);
+            expect(motion.enabled()).toBe(true);
+            expect(html.classList.contains(LIB_MOTION_REDUCED_CLASS)).toBe(false);
+        } finally {
+            html.classList.remove(LIB_MOTION_REDUCED_CLASS);
+        }
     });
 
     // The cross-file order probe runs this file before worker-state's guard.
