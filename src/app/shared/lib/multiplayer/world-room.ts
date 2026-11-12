@@ -5,6 +5,7 @@ import {
     WORLD_PROTOCOL_VERSION,
     WorldAwaySchema,
     WorldPayloadSchema,
+    WorldReportFrameSchema,
     WorldRoomKeySchema,
     parseWorldServerFrame,
     utf8,
@@ -51,6 +52,8 @@ import { BALANCE } from '../../config/balance.config';
  *    room they are in (§13 `roster`, #1114).
  *  - `status` (a signal) and `onStatus` (a callback): connecting, open,
  *    reconnecting, parked, closed with a reason.
+ *  - `report(peer, line)`: the one client frame that is not room traffic
+ *    (audit WORLD-03), a free-text line reported to the relay's log.
  *
  * The phase allow-list (`WORLD_ACTIONS`) is enforced HERE, on send: an action
  * outside it is inert, so party-only traffic never reaches the socket. The
@@ -269,6 +272,23 @@ export class WorldRoom implements Room {
             this.parked = false;
             void this.connect();
         }
+    }
+
+    /**
+     * Report one free-text line a world peer said (audit WORLD-03, doc 50
+     * §10.4): `peer` is the line's `from`, `line` its text as received or as
+     * shown (the relay trims and filters both the same way before hashing).
+     * The relay never answers, so true means only that the frame left: the
+     * socket was open and welcomed, and the frame passed the contract.
+     *
+     * Behind `BALANCE.worldChatReport`, because a relay older than WORLD-03
+     * strikes the frame as malformed. Never for our own peer id: the relay
+     * drops a self-report anyway.
+     */
+    report(peer: string, line: string): boolean {
+        if (!BALANCE.worldChatReport || this.closed || !this.welcomed || peer === this.self) return false;
+        const parsed = WorldReportFrameSchema.safeParse({ t: 'report', peer, line: line.trim() });
+        return parsed.success && this.sendFrame(parsed.data);
     }
 
     makeAction<T extends DataPayload = DataPayload>(

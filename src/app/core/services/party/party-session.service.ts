@@ -2136,6 +2136,15 @@ export class PartySessionService {
         );
     }
 
+    /**
+     * Report a free-text line a world peer said to the relay (audit WORLD-03,
+     * doc 50 §10.4). False when there is no world to report through, or the
+     * frame did not leave (see `WorldRoom.report`). Never answered.
+     */
+    reportWorldLine(worldPeerId: string, line: string): boolean {
+        return this.worldRoom?.report(worldPeerId, line) ?? false;
+    }
+
     /** The party member a world peer id belongs to (their presence `wid`), or null — chat dedupe (§7a.4). */
     partyPeerForWorldId(worldPeerId: string): string | null {
         return this.peers().find(peer => peer.wid === worldPeerId)?.peerId ?? null;

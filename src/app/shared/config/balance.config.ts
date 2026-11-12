@@ -4012,6 +4012,28 @@ export const BALANCE = {
      * gates RECEIVING too) and the relay's chat bucket all still apply.
      */
     worldTeamTalk: true,
+    /**
+     * The Report action on a stranger's world Team Talk line (doc 50 §10.4,
+     * audit WORLD-03): a `{ t: 'report', peer, line }` frame to the relay,
+     * which logs the line's hash with both account ids and never answers.
+     *
+     * A relay older than WORLD-03 strikes that frame as malformed, so this is
+     * on only because the relay that reads it is deployed first: it landed
+     * in singularity #1548 (2026-11-11), and `build-pmd-world.yml` publishes
+     * every relay change on main as an image Flux rolls out by itself, ahead
+     * of the client build that carries this. Turn it off to take the action
+     * away (a relay rolled back past WORLD-03, say); the rows simply lose the
+     * button.
+     */
+    worldChatReport: true,
+    /**
+     * At most this many reports in any `worldChatReportWindowMs`, so the
+     * client never spends past the relay's own `report` bucket (one every
+     * 5 s, burst 5, `apps/pmd-world/src/limits.ts`), which strikes the
+     * overflow. A report refused here is not sent and not marked Reported.
+     */
+    worldChatReportBurst: 5,
+    worldChatReportWindowMs: 25_000,
     /** Deliberate stick deflection for the on-screen text picker. */
     chatKeyboardStickThreshold: 0.6,
     /** Minimum ms between two local sends (Quick Chat and Team Talk share it). */

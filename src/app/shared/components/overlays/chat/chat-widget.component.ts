@@ -186,6 +186,39 @@ const LOG_STICK_EPSILON_PX = 24;
         '(document:keydown)': 'onDocumentKeydown($event)',
     },
     template: `
+        <!-- One chat line of the transcript, drawn alone or, beside a
+             Report, inside a .line-row (below). -->
+        <ng-template #chatRow let-entry>
+        <!-- A row is a mute toggle while COMPOSING and a plain
+             transcript line while resting: disabled takes it out of
+             the tab order and off the pointer, which is what "no
+             focus ring, does not eat clicks" means for the rows
+             themselves. muteLabel drops the promise to match. -->
+        <button
+            type="button"
+            class="line"
+            [class.self]="entry.peerId === 'self'"
+            [class.muted]="isMutedEntry(entry)"
+            [disabled]="entry.peerId === 'self' || !chat.panelOpen()"
+            (click)="toggleMute(entry)"
+            [attr.aria-label]="muteLabel(entry)">
+            <!-- Decorative HERE and only here: the row is a button
+                 with its own aria-label (muteLabel), which replaces
+                 everything inside it for a screen reader — so the
+                 badge cannot name itself and muteLabel says the tier
+                 instead. Every other surface names the badge. -->
+            <app-rank-badge
+                class="badge"
+                [rank]="rankBadge(entry)"
+                [decorative]="true" />
+            <span class="name">{{ entry.name }}</span>
+            <span class="text">{{ entry.text || entry.glyph }}</span>
+            @if (isMutedEntry(entry)) {
+            <span class="mute-chip">{{ t('story.chat.mutedChip') }}</span>
+            }
+        </button>
+        </ng-template>
+
         <!-- The widget's one surface, written once and rendered in one of two
              places (#3112). On a desktop it is always the HUD dock's
              bottom-left item (app-hud-dock, inside the canvas box), resting
@@ -277,34 +310,26 @@ const LOG_STICK_EPSILON_PX = 24;
                     } }
                 </p>
                 } @else { @let entry = line.entry;
-                <!-- A row is a mute toggle while COMPOSING and a plain
-                     transcript line while resting: disabled takes it out of
-                     the tab order and off the pointer, which is what "no
-                     focus ring, does not eat clicks" means for the rows
-                     themselves. muteLabel drops the promise to match. -->
-                <button
-                    type="button"
-                    class="line"
-                    [class.self]="entry.peerId === 'self'"
-                    [class.muted]="isMutedEntry(entry)"
-                    [disabled]="entry.peerId === 'self' || !chat.panelOpen()"
-                    (click)="toggleMute(entry)"
-                    [attr.aria-label]="muteLabel(entry)">
-                    <!-- Decorative HERE and only here: the row is a button
-                         with its own aria-label (muteLabel), which replaces
-                         everything inside it for a screen reader — so the
-                         badge cannot name itself and muteLabel says the tier
-                         instead. Every other surface names the badge. -->
-                    <app-rank-badge
-                        class="badge"
-                        [rank]="rankBadge(entry)"
-                        [decorative]="true" />
-                    <span class="name">{{ entry.name }}</span>
-                    <span class="text">{{ entry.text || entry.glyph }}</span>
-                    @if (isMutedEntry(entry)) {
-                    <span class="mute-chip">{{ t('story.chat.mutedChip') }}</span>
-                    }
-                </button>
+                @if (chat.panelOpen() && chat.canReport(entry)) {
+                <!-- A stranger's typed line in Zosma, while composing: the
+                     row (mute) and a Report beside it (audit WORLD-03). Two
+                     buttons, never one inside the other. Reported stays a
+                     focusable, aria-disabled button, so focus never drops to
+                     the page when the label changes. -->
+                <div class="line-row">
+                    <ng-container [ngTemplateOutlet]="chatRow" [ngTemplateOutletContext]="{ $implicit: entry }" />
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="report-btn"
+                        [attr.aria-disabled]="chat.isReported(entry) ? 'true' : null"
+                        [attr.aria-label]="reportLabel(entry)"
+                        (click)="reportLine(entry)">
+                        {{ t(chat.isReported(entry) ? 'story.chat.reported' : 'story.chat.report') }}
+                    </button>
+                </div>
+                } @else {
+                <ng-container [ngTemplateOutlet]="chatRow" [ngTemplateOutletContext]="{ $implicit: entry }" />
+                }
                 } } @empty {
                 <p class="empty">{{ t(emptyKey()) }}</p>
                 }
@@ -697,6 +722,34 @@ const LOG_STICK_EPSILON_PX = 24;
             .line:disabled {
                 cursor: default;
                 opacity: 1;
+            }
+
+            /*
+             * A reportable line (a stranger's typed line in Zosma, while
+             * composing): the row and its Report side by side. The wrapper
+             * takes the row's place as the log's flex item, so it carries the
+             * row's 'flex-shrink: 0' (see '.line' on why that is load-bearing)
+             * and the row inside it grows to fill what Report leaves.
+             */
+            .line-row {
+                display: flex;
+                align-items: center;
+                gap: 0.25em;
+                align-self: stretch;
+                flex-shrink: 0;
+            }
+
+            .line-row > .line {
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+
+            /* Real px floor: a pointer target (WCAG 2.2 SC 2.5.8), as on '.line'. */
+            .report-btn {
+                flex: none;
+                min-height: 24px;
+                padding: 0 0.45em;
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
             }
 
             /*
@@ -2093,6 +2146,24 @@ export class ChatWidgetComponent {
 
     protected isMutedEntry(entry: ChatEntry): boolean {
         return entry.peerId !== 'self' && this.chat.isMuted(entry.name);
+    }
+
+    /**
+     * Report a stranger's line (audit WORLD-03). The relay never answers, so
+     * the "Reported" label and the polite announcement are the whole
+     * confirmation; a report that could not leave (the relay's budget, the
+     * world gone) says so instead and leaves the line reportable.
+     */
+    protected reportLine(entry: ChatEntry): void {
+        if (this.chat.isReported(entry)) return;
+        const key = this.chat.reportLine(entry) ? 'story.chat.reportedAnnounce' : 'story.chat.reportFailed';
+        this.announcement.set(this.t(key, { name: entry.name }));
+    }
+
+    protected reportLabel(entry: ChatEntry): string {
+        return this.chat.isReported(entry)
+            ? this.t('story.chat.reportedLabel', { name: entry.name })
+            : this.t('story.chat.reportLabel', { name: entry.name, text: entry.text });
     }
 
     protected muteLabel(entry: ChatEntry): string {

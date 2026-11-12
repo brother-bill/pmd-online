@@ -215,6 +215,58 @@ describe('WorldRoom (doc 50 §7)', () => {
         });
     });
 
+    describe('report (audit WORLD-03)', () => {
+        function reportFlag(on: boolean): void {
+            const flags = BALANCE as { worldChatReport: boolean };
+            const before = flags.worldChatReport;
+            flags.worldChatReport = on;
+            onTestFinished(() => void (flags.worldChatReport = before));
+        }
+
+        it('sends one report frame naming the peer and the line, trimmed, and nothing else', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            const before = h.socket().sent.length;
+            expect(h.room.report('alice', '  you are ♪♪♪  ')).toBe(true);
+            expect(h.socket().sent.slice(before)).toEqual([{ t: 'report', peer: 'alice', line: 'you are ♪♪♪' }]);
+        });
+
+        it('reports a peer who has left the room: the relay matches on what they sent', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            expect(h.room.report('gone', 'mean words')).toBe(true);
+            expect(h.socket().framesOf('report')).toEqual([{ t: 'report', peer: 'gone', line: 'mean words' }]);
+        });
+
+        it('sends nothing before welcome, for ourselves, or for a line the contract refuses', async () => {
+            const h = harness();
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            expect(h.room.report('alice', 'early')).toBe(false);
+            h.socket().frame(WELCOME);
+            expect(h.room.report('me', 'my own line')).toBe(false);
+            expect(h.room.report('alice', '   ')).toBe(false);
+            expect(h.room.report('alice', 'x'.repeat(141))).toBe(false);
+            expect(h.room.report('not a peer id!', 'line')).toBe(false);
+            expect(h.socket().framesOf('report')).toEqual([]);
+        });
+
+        it('sends nothing with BALANCE.worldChatReport off: an older relay strikes the frame', async () => {
+            reportFlag(false);
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            expect(h.room.report('alice', 'mean words')).toBe(false);
+            expect(h.socket().framesOf('report')).toEqual([]);
+        });
+
+        it('sends nothing once the room has closed', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            await h.room.leave();
+            expect(h.room.report('alice', 'mean words')).toBe(false);
+        });
+    });
+
     describe('the phase-1 allow-list', () => {
         it('never lets a send on any other action reach the socket', async () => {
             const h = harness();

@@ -72,6 +72,15 @@ class FakeSession {
         this.sent.push(payload);
     }
 
+    /** Every report that left (`PartySessionService.reportWorldLine`), and what the relay link answers. */
+    readonly reports: { peer: string; line: string }[] = [];
+    reportLeaves = true;
+    reportWorldLine(peer: string, line: string): boolean {
+        if (!this.reportLeaves) return false;
+        this.reports.push({ peer, line });
+        return true;
+    }
+
     join(code: string): void {
         this.shareCode.set(code);
         this.isActive.set(true);
@@ -768,6 +777,142 @@ describe('ChatService — two rooms', () => {
             expect(ui.chat.entries().map(e => [e.kind, e.text])).toEqual([['q', '']]);
         } finally {
             ui.release();
+        }
+    });
+});
+
+/**
+ * Report (audit WORLD-03, doc 50 §10.4): a typed line the WORLD carried can
+ * be reported to the relay, once, naming the world peer id it came from and
+ * the text as shown. The relay never answers, so "Reported" is local.
+ */
+describe('ChatService — reporting a world line', () => {
+    const talk = (text: string, seq: number) => ({ k: 't', p: '', t: text, ts: 1000 + seq, seq });
+    const quick = (seq: number) => ({ k: 'q', p: baseQuickChatIds()[0], t: '', ts: 1000 + seq, seq });
+
+    function reportFlag(on: boolean): () => void {
+        const flags = BALANCE as { worldChatReport: boolean };
+        const before = flags.worldChatReport;
+        flags.worldChatReport = on;
+        return () => void (flags.worldChatReport = before);
+    }
+
+    async function inWorld() {
+        const restore = worldTalk(true);
+        const ui = await setup();
+        ui.session.enterWorld();
+        ui.session.worldPeers.set([{ peerId: 'w-stranger', name: 'Brave Lotad', badge: '⚪' }]);
+        return {
+            ...ui,
+            done: () => {
+                ui.release();
+                restore();
+            },
+        };
+    }
+
+    it('reports a stranger’s typed line with their world id and the text as shown, once', async () => {
+        const ui = await inWorld();
+        try {
+            ui.session.onChat?.(talk('  what a shit move  ', 0), 'w-stranger', 'world');
+            const [line] = ui.chat.entries();
+            expect(ui.chat.canReport(line)).toBe(true);
+            expect(ui.chat.isReported(line)).toBe(false);
+
+            expect(ui.chat.reportLine(line)).toBe(true);
+            // Filtered and trimmed: the relay hashes it after the same two steps.
+            expect(ui.session.reports).toEqual([{ peer: 'w-stranger', line: 'what a ♪♪♪ move' }]);
+            expect(ui.chat.isReported(line)).toBe(true);
+
+            expect(ui.chat.reportLine(line)).toBe(false);
+            expect(ui.session.reports).toHaveLength(1);
+        } finally {
+            ui.done();
+        }
+    });
+
+    it('names a party-mate heard through the world by their WORLD id, not the party id the log keys', async () => {
+        const ui = await inWorld();
+        try {
+            ui.session.join('QK7PW3');
+            ui.session.peers.set([{ peerId: 'p-mate', name: 'Team Mate', badge: '⚪', wid: 'w-mate' }]);
+            TestBed.tick();
+            // The party room's copy first, then the world's duplicate.
+            ui.session.onChat?.(talk('rude words', 0), 'p-mate', 'party');
+            ui.session.onChat?.(talk('rude words', 0), 'w-mate', 'world');
+            const [line] = ui.chat.entries();
+            expect(line.peerId).toBe('p-mate');
+            expect(ui.chat.reportLine(line)).toBe(true);
+            expect(ui.session.reports).toEqual([{ peer: 'w-mate', line: 'rude words' }]);
+        } finally {
+            ui.done();
+        }
+    });
+
+    it('offers nothing to report on our own lines, Quick Chat, emotes or a line only the party carried', async () => {
+        const ui = await inWorld();
+        try {
+            ui.session.join('QK7PW3');
+            ui.session.peers.set([{ peerId: 'p-mate', name: 'Team Mate', badge: '⚪' }]);
+            TestBed.tick();
+            ui.chat.sendTeamTalk('my own line');
+            ui.session.onChat?.(quick(1), 'w-stranger', 'world');
+            ui.session.onChat?.({ k: 'e', p: 'emoji.happy', t: '', ts: 1002, seq: 2 }, 'w-stranger', 'world');
+            ui.session.onChat?.(talk('party only', 3), 'p-mate', 'party');
+            expect(ui.chat.entries()).toHaveLength(4);
+            for (const entry of ui.chat.entries()) {
+                expect(ui.chat.canReport(entry), entry.text).toBe(false);
+                expect(ui.chat.reportLine(entry), entry.text).toBe(false);
+            }
+            expect(ui.session.reports).toEqual([]);
+        } finally {
+            ui.done();
+        }
+    });
+
+    it('offers nothing with BALANCE.worldChatReport off, or once the world is gone', async () => {
+        const ui = await inWorld();
+        const restoreFlag = reportFlag(false);
+        try {
+            ui.session.onChat?.(talk('mean', 0), 'w-stranger', 'world');
+            const [line] = ui.chat.entries();
+            expect(ui.chat.canReport(line)).toBe(false);
+            restoreFlag();
+            expect(ui.chat.canReport(line)).toBe(true);
+            ui.session.leaveWorld();
+            expect(ui.chat.canReport(line)).toBe(false);
+            expect(ui.chat.reportLine(line)).toBe(false);
+            expect(ui.session.reports).toEqual([]);
+        } finally {
+            restoreFlag();
+            ui.done();
+        }
+    });
+
+    it('keeps under the relay’s report budget, and a report that cannot leave is not marked', async () => {
+        const ui = await inWorld();
+        try {
+            const burst = BALANCE.worldChatReportBurst;
+            for (let seq = 0; seq <= burst; seq++) {
+                ui.session.onChat?.(talk(`line ${seq}`, seq), 'w-stranger', 'world');
+            }
+            const lines = ui.chat.entries();
+            expect(lines).toHaveLength(burst + 1);
+            for (const line of lines.slice(0, burst)) expect(ui.chat.reportLine(line)).toBe(true);
+            const last = lines[burst];
+            expect(ui.chat.reportLine(last)).toBe(false);
+            expect(ui.chat.isReported(last)).toBe(false);
+
+            vi.spyOn(Date, 'now').mockReturnValue(Date.now() + BALANCE.worldChatReportWindowMs + 1);
+            ui.session.reportLeaves = false;
+            expect(ui.chat.reportLine(last)).toBe(false);
+            expect(ui.chat.isReported(last)).toBe(false);
+            ui.session.reportLeaves = true;
+            expect(ui.chat.reportLine(last)).toBe(true);
+            expect(ui.session.reports).toHaveLength(burst + 1);
+        } finally {
+            vi.restoreAllMocks();
+            ui.done();
         }
     });
 });
