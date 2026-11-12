@@ -350,10 +350,11 @@ migration leaves it behind, so the next one re-emits the `ALTER` and
 `migration:up` fails, blocking the batch.
 ([why](../../guidelines/history/project-incidents.md#2026-08-14-hand-written-migration))
 
-- **Change the entity, then ask the operator to run
-  `pnpm exec mikro-orm migration:create`.** Nobody else generates migrations;
-  nothing does in CI. Order: **create → read the `up()` → up → commit →
-  push** ([steps](../../guidelines/workflow/running-a-migration.md)).
+- **Change the entity, then ask an operator session to run
+  `mikro-orm migration:create`** (the `migration.create` capability; no owner
+  step). Nobody else generates migrations; nothing does in CI. Order:
+  **create → read the `up()` → up → commit → push**
+  ([steps](../../guidelines/workflow/running-a-migration.md)).
 - **Commit the migration and the updated `.snapshot-*.json` together.**
 - **Agents must never create a migration file.** Change the entity, run the
   checks, and say in the handoff that a migration is required. Enforced:
@@ -406,7 +407,18 @@ triggers an install).
 
 ### Migrations under fleet automation
 
-- **No migration runs without explicit approval**, like a deploy.
+- **Dev migrations need no owner approval** (owner, 2026-11-12). The chain
+  (`migration.create`, `migration.up`, `migration.commit`) runs against the
+  dev database `tahatime_dev` on `temple-of-taha-wsl` only, and an operator
+  session may file and approve it without asking the owner. Production's
+  schema changes only when the owner deploys the backend (migrations run at
+  API start), so the deploy approval is the production gate.
+- **The other migration rules are about correctness, not approval**, and
+  stand: the snapshot is the baseline every later migration diffs against, so
+  agents never create a migration file, nobody hand-writes one, every `up()`
+  is read before it is applied, `up` runs before commit, one migration is
+  pending at a time (the lease), and the runner refuses to publish a diff
+  touching `src/migrations/**`.
 - **Agents change entities; they never generate or apply migrations** (the
   runner's system prompt says so). And **run `migration:create` in the fleet
   clone (`migration.create`), not an agent worktree**: a squashed branch would
