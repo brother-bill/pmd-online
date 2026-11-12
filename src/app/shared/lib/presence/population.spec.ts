@@ -21,13 +21,20 @@ describe('parsePopulation', () => {
         expect(parsePopulation(WIRE)).toEqual({ rescueTeams: 1234, online: 37 });
     });
 
-    it('takes a null or missing online count as null', () => {
+    it('takes a null online count as null', () => {
         expect(parsePopulation({ ...WIRE, online: null })).toEqual({ rescueTeams: 1234, online: null });
-        expect(parsePopulation({ totalTrainers: 5 })).toEqual({ rescueTeams: 5, online: null });
     });
 
     it('refuses a body without a rescue team count', () => {
         for (const body of [null, [], 'x', { ...WIRE, totalTrainers: '1' }, { online: 1 }, { ...WIRE, totalTrainers: -1 }, { ...WIRE, totalTrainers: 1.5 }]) {
+            expect(parsePopulation(body), JSON.stringify(body)).toBeNull();
+        }
+    });
+
+    it('refuses a body the contract refuses in any other field', () => {
+        const { online: _online, ...noOnline } = WIRE;
+        const { at: _at, ...noAt } = WIRE;
+        for (const body of [noOnline, noAt, { ...WIRE, online: -1 }, { ...WIRE, online: '37' }, { ...WIRE, inTown: 1.5 }, { ...WIRE, at: 'yesterday' }, { totalTrainers: 5 }]) {
             expect(parsePopulation(body), JSON.stringify(body)).toBeNull();
         }
     });

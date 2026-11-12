@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, Injector, effect, inject } from '@angular/core';
+import type { PresenceHeartbeatRequest } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
@@ -102,11 +103,12 @@ export class PresenceHeartbeatService {
 
     private async beat(): Promise<void> {
         this.sessionId ??= presenceSessionId(this.sessionStorage());
+        const body: PresenceHeartbeatRequest = { sid: this.sessionId };
         try {
             await pmdApiFetch('/pmd/presence/heartbeat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ sid: this.sessionId }),
+                body: JSON.stringify(body),
                 keepalive: true,
                 signal: AbortSignal.timeout(BALANCE.presence.requestTimeoutMs),
             });
