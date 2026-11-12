@@ -108,6 +108,12 @@ class FakeSession {
         this.sent.push(payload);
     }
 
+    readonly reports: { peer: string; line: string }[] = [];
+    reportWorldLine(peer: string, line: string): boolean {
+        this.reports.push({ peer, line });
+        return true;
+    }
+
     join(code: string): void {
         this.shareCode.set(code);
         this.isActive.set(true);
@@ -609,6 +615,66 @@ describe('ChatWidgetComponent — an arrival you can hear', () => {
         expect(status?.textContent).toContain('Team Ember');
         expect(status?.textContent).toContain('on my way');
         expect(ui.chat.unread()).toBe(1);
+    });
+});
+
+describe('ChatWidgetComponent — reporting a line in Zosma (audit WORLD-03)', () => {
+    async function strangerSaid(text: string) {
+        worldTalk(true);
+        const ui = await setup();
+        ui.session.enterWorld();
+        ui.session.worldRoster.set([{ id: 'w-stranger', alias: 'Brave Lotad', room: 'hub' }]);
+        ui.detect();
+        ui.session.onChat?.({ k: 't', p: '', t: text, ts: 1000, seq: 0 }, 'w-stranger', 'world');
+        ui.detect();
+        const reportButtons = () => Array.from(ui.root.querySelectorAll<HTMLButtonElement>('.report-btn'));
+        return { ...ui, reportButtons };
+    }
+
+    it('puts Report beside a stranger’s typed line while composing, and only then', async () => {
+        const ui = await strangerSaid('you are bad');
+        expect(ui.rows()).toHaveLength(1);
+        expect(ui.reportButtons()).toEqual([]);
+
+        ui.chat.panelOpen.set(true);
+        ui.detect();
+        const [report] = ui.reportButtons();
+        expect(report.textContent?.trim()).toBe('story.chat.report');
+        expect(report.getAttribute('aria-label')).toBe('story.chat.reportLabel');
+        expect(report.hasAttribute('aria-disabled')).toBe(false);
+        // Beside the row, never inside it: no button nests in another.
+        expect(report.closest('.line')).toBeNull();
+        expect(report.parentElement?.querySelector('.line')).toBe(ui.rows()[0]);
+    });
+
+    it('sends the report and says Reported locally, since the relay never answers', async () => {
+        const ui = await strangerSaid('you are bad');
+        ui.chat.panelOpen.set(true);
+        ui.detect();
+        ui.reportButtons()[0].click();
+        ui.detect();
+        expect(ui.session.reports).toEqual([{ peer: 'w-stranger', line: 'you are bad' }]);
+        const [report] = ui.reportButtons();
+        expect(report.textContent?.trim()).toBe('story.chat.reported');
+        expect(report.getAttribute('aria-label')).toBe('story.chat.reportedLabel');
+        // Still a focusable button, so focus has nowhere to fall to.
+        expect(report.getAttribute('aria-disabled')).toBe('true');
+        expect(report.disabled).toBe(false);
+        expect(ui.root.querySelector('[role="status"]')?.textContent?.trim()).toBe('story.chat.reportedAnnounce');
+
+        report.click();
+        ui.detect();
+        expect(ui.session.reports).toHaveLength(1);
+    });
+
+    it('offers no Report on our own line or on Quick Chat', async () => {
+        const ui = await strangerSaid('you are bad');
+        ui.session.onChat?.({ k: 'q', p: 'greet.hello', t: '', ts: 1001, seq: 1 }, 'w-stranger', 'world');
+        ui.chat.sendTeamTalk('hello');
+        ui.chat.panelOpen.set(true);
+        ui.detect();
+        expect(ui.rows().length).toBeGreaterThanOrEqual(2);
+        expect(ui.reportButtons()).toHaveLength(1);
     });
 });
 

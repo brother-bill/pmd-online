@@ -12,8 +12,10 @@ import {
     WORLD_PRESENCE_KEYS,
     WORLD_PROTOCOL_VERSION,
     WORLD_PUBLIC_ROOMS,
+    WORLD_CHAT_TEXT_MAX_CHARS,
     WorldChatKindSchema,
     WorldClientFrameSchema,
+    WorldReportFrameSchema,
     WorldServerFrameSchema,
     hashString,
     parseWorldClientFrame,
@@ -29,7 +31,9 @@ import { DUNGEON_REGISTRY } from '../../config/dungeon-registry';
 import { PRESENCE_LOCATIONS } from '../../config/scene-registry';
 import type { ChatKind } from '../chat/chat-protocol';
 import { worldChatKinds } from '../chat/chat-protocol';
-import type { WorldRoom } from './world-room';
+import { BALANCE } from '../../config/balance.config';
+import { FakeWorldSocket } from '../../../../testing/fake-world-socket';
+import { WorldRoom } from './world-room';
 import { RHYTHM_ACTIONS } from './rhythm-protocol';
 
 /**
@@ -207,6 +211,8 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             fullState: { t: 'state', a: 'presence', d: { name: 'Team', x: 0 }, full: 1 },
             msg: { t: 'msg', a: 'chat', d: QUICK_CHAT },
             whisper: { t: 'msg', a: 'emote', d: { move: 'Tackle' }, to: 'p-7' },
+            report: { t: 'report', peer: 'p-7', line: 'what a ♪♪♪ thing to say' },
+            longestReport: { t: 'report', peer: 'p-7', line: 'x'.repeat(WORLD_CHAT_TEXT_MAX_CHARS) },
         };
 
         for (const [name, frame] of Object.entries(valid)) {
@@ -236,6 +242,14 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
                 a: 'chat',
                 d: { ...QUICK_CHAT, t: 'x'.repeat(WORLD_PAYLOAD_LIMITS.maxStringChars + 1) },
             },
+            'report with an empty line': { t: 'report', peer: 'p-7', line: '' },
+            'report of a line over the free-text cap': {
+                t: 'report',
+                peer: 'p-7',
+                line: 'x'.repeat(WORLD_CHAT_TEXT_MAX_CHARS + 1),
+            },
+            'report naming no peer': { t: 'report', line: 'mean words' },
+            'report naming something that is not a peer id': { t: 'report', peer: 'p 7!', line: 'mean words' },
             'an unknown frame': { t: 'roster' },
             'a server frame': { t: 'bye', reason: 'idle' },
         };
@@ -260,6 +274,38 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
 
         it('rejects text that is not JSON', () => {
             expect(parseWorldClientFrame('{"t":"hello"')).toBeNull();
+        });
+
+        it('holds a report line to the same cap as the free text it reports', () => {
+            // The client reports a line as shown, which the receive path has
+            // already held to chatMaxChars; one the relay could not carry as
+            // chat could never be shown, so it is never reported either.
+            expect(WORLD_CHAT_TEXT_MAX_CHARS).toBe(BALANCE.chatMaxChars);
+            const shape = WorldReportFrameSchema.shape;
+            expect(Object.keys(shape).sort()).toEqual(['line', 'peer', 't']);
+        });
+
+        it('fits the report WorldRoom really sends into one frame the relay parses', async () => {
+            const socket = new FakeWorldSocket();
+            const room = new WorldRoom({
+                url: 'wss://world.test',
+                getTicket: () => Promise.resolve('ticket'),
+                build: 'test',
+                createSocket: () => socket,
+            });
+            // The socket is made once the ticket has resolved.
+            await vi.waitFor(() => expect(socket.onopen).not.toBeNull());
+            socket.open();
+            socket.frame({ t: 'welcome', self: 'me', world: { id: 'zosma', name: 'Zosma', capacity: 50 }, resume: 'r.tok' });
+            // The widest line the cap allows, in two-byte characters.
+            const line = 'é'.repeat(WORLD_CHAT_TEXT_MAX_CHARS);
+            expect(room.report('p-7', line)).toBe(true);
+            const sent = socket.framesOf('report');
+            expect(sent).toEqual([{ t: 'report', peer: 'p-7', line }]);
+            const text = JSON.stringify(sent[0]);
+            expect(byteLength(text)).toBeLessThanOrEqual(WORLD_MAX_FRAME_BYTES);
+            expect(parseWorldClientFrame(text)).toEqual(sent[0]);
+            await room.leave();
         });
 
         it('accepts another protocol version, so the server can refuse it by name', () => {

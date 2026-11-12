@@ -777,6 +777,10 @@ The client already knows its own pseudonym (`PlayerAliasService`,
   - `pInvite`: one per 5 s, burst 3 (#1114). `pInviteRe`: 1/s, burst 3. A
     targeted-only action with no `to`, or with a `to` outside the sender's
     world, is dropped with a strike.
+  - `report`: one every 5 s, burst 5 (audit WORLD-03, §10.4). The client
+    keeps under it on its own (`BALANCE.worldChatReportBurst` in any
+    `worldChatReportWindowMs`), so a player reporting a run of lines never
+    draws a strike.
   - `rhythm`: 6/s, burst 20 (the Stadium). Its coordinator is the busiest
     sender, about 3–4/s steady (the state heartbeat at 1/s, its own score
     update every 500 ms, hello answers), and a join costs about 10 at once
@@ -785,7 +789,11 @@ The client already knows its own pseudonym (`PlayerAliasService`,
   each counts one. 20 in a minute ends the connection with `bye{abuse}`.
 - **`WORLD_BANNED_USER_IDS`** (config store) is checked on `hello` and on
   reload.
-- The server never logs message content (§11).
+- **Free text is filtered on the relay too** (audit WORLD-03): every
+  `k: 't'` line is held to 140 characters (a longer one is dropped) and run
+  through `filterChatText` before it is fanned out (§10.4).
+- The server never logs message content. A reported line is logged as its
+  hash (§10.4, §11).
 
 ### §10.2 Client-side, already there
 
@@ -793,7 +801,10 @@ The client already knows its own pseudonym (`PlayerAliasService`,
   `profile.settings.chatMutedNameHashes`). A name is a stable pseudonym in the
   world, so muting persists across sessions with no schema change.
 - **The word filter** (`chat-filter.ts`) already runs on receive, which is
-  the pass that matters.
+  the pass that matters. Since audit WORLD-03 it is a re-export of
+  pmd-contracts' `filterChatText`, the same list and matching the relay
+  runs, so the two ends cannot drift and a reported line hashes the same on
+  both.
 
 ### §10.3 Client-side, new (tickets 1b-6 and 1b-8)
 
@@ -825,6 +836,40 @@ Two more rules come with parties (#1114):
 > with strangers" opt-in below — the owner asked for the open room, and the
 > Team Talk switch already turns all free text off. Homes and plots have no
 > world room (§5.1); a visitor there is a party-mate, heard over the party.
+
+> **Amended 2026-11-12 (audit WORLD-03: the relay in singularity #1548, the
+> client after it):** two things B left out are built.
+>
+> - **The filter runs on the relay as well.** Every `k: 't'` line is run
+>   through `filterChatText` before anyone hears it, and pmd-online's
+>   `chat-filter.ts` re-exports that same function from pmd-contracts. A
+>   modified client that skips its send filter is filtered all the same, and
+>   the receive-side pass still runs on every client.
+> - **A Report action, short of C.** While composing in Zosma, a typed line
+>   the world carried (a stranger's, or a party-mate's heard through the
+>   world) has a Report button beside its mute row. It sends
+>   `{ t: 'report', peer, line }` (`WorldReportFrameSchema`): the line's
+>   `from` peer id and its text as shown. The relay never relays or answers
+>   it. It logs a `report` warning with the reporter's and the sender's
+>   account ids, the world, a SHA-256 of the line (trimmed and filtered) and
+>   `matched`, which says whether that peer really sent a line with that hash
+>   in the last 10 minutes (`WORLD_REPORT_WINDOW_MS`). The line itself is
+>   never logged. An operator holding a player's screenshot hashes the line
+>   to compare, and `WORLD_BANNED_USER_IDS` is the remedy. The client marks
+>   the line "Reported" itself, since nothing comes back. Quick Chat and
+>   emotes have no Report: a closed vocabulary has nothing to report. C's
+>   review queue in api-time, and its copy of the last 20 lines, are still
+>   not built.
+> - **The client reports only to a relay that reads it.** A relay older than
+>   WORLD-03 strikes the frame as malformed. The relay deploys first (its
+>   image is built from main and rolled out by Flux), and
+>   `BALANCE.worldChatReport` is the client half: with it off, the rows lose
+>   the button.
+>
+> **The kill switch for free text among strangers is still
+> `WORLD_CHAT_KINDS=q,e`** on the relay. It drops every `k: 't'` without a
+> client deploy and returns the world to A, and with no free text there is
+> nothing to report. `BALANCE.worldTeamTalk` is the client half.
 
 
 > **Decision (operator for the owner, 2026-09-29, under the owner's
@@ -877,6 +922,19 @@ and rate buckets, all in memory, and all gone on restart. api-time stores
 nothing new either: the ticket is derived from existing rows. Logs record
 connects, refusals, strikes and populations, **never content**. That keeps
 doc 23's promise that nobody stores what a player typed.
+
+Reports (audit WORLD-03, §10.4) add two things, neither of them the words:
+
+- **In memory, for 10 minutes:** for each free-text line it relays, the
+  relay keeps the sender's account id and the SHA-256 of the line (trimmed
+  and filtered), at most 32 lines a sender and 2,000 senders
+  (`apps/pmd-world/src/reports.ts`). Gone on restart, like the rest.
+- **In the log, only when someone reports a line:** a `report` warning with
+  the reporter's and the sender's account ids, the world, the line's hash and
+  `matched`. The hash is the one trace of a typed line that outlives the
+  session. It cannot be read back into the line, but anyone holding the line
+  can confirm it, which is what makes a screenshot evidence. Doc 23's promise
+  carries this exception.
 
 ## §12 Failure modes
 

@@ -190,6 +190,16 @@ export class ChatService {
      * §7a.4) — never a party-mate's line heard only through the party room.
      */
     private readonly worldLines = new WeakSet<ChatEntry>();
+    /**
+     * The WORLD peer id each free-text line the world room carried to us came
+     * from (its `msg.from`), which is what a report names (audit WORLD-03).
+     * Not the log's key: a party-mate's line is logged under their party id.
+     */
+    private readonly worldSenders = new WeakMap<ChatEntry, string>();
+    /** Lines reported this session — the local "Reported" (the relay never answers). */
+    private readonly _reported = signal<ReadonlySet<ChatEntry>>(new Set());
+    /** When the last few reports left, oldest first — `BALANCE.worldChatReportBurst`. */
+    private reportTimes: number[] = [];
     /** The scope the log currently belongs to — see `applyScope`. */
     private logScope: ChatScope;
 
@@ -473,7 +483,9 @@ export class ChatService {
         this._entries.set([]);
         this._unread.set(0);
         this.pending.clear();
+        this._reported.set(new Set());
         this.throttle.reset();
+        this.reportTimes = [];
         this.panelOpen.set(false);
     }
 
@@ -501,7 +513,7 @@ export class ChatService {
             this.pending.set(key, queue);
             return;
         }
-        this.deliver(payload, sender, via);
+        this.deliver(payload, sender, via, fromPeerId);
     }
 
     /** Only what the world room carries (`worldChatKinds`) is heard through it. */
@@ -545,13 +557,14 @@ export class ChatService {
         return null;
     }
 
-    private deliver(payload: ChatPayload, sender: ResolvedSender, via: ArrivedVia): void {
+    private deliver(payload: ChatPayload, sender: ResolvedSender, via: ArrivedVia, fromPeerId: string): void {
         const entry = this.log.addRemote(payload, sender.id, sender.info);
         if (via === 'world') {
             // The world heard it — even when the party's copy got here first
             // and this one is the duplicate the log just refused.
             const line = entry ?? this.log.find(sender.id, payload.seq);
             if (line) this.worldLines.add(line);
+            if (line?.kind === 't') this.worldSenders.set(line, fromPeerId);
         }
         if (entry) this.onEntryAdded(entry, sender.id);
     }
@@ -582,7 +595,7 @@ export class ChatService {
             for (const { payload, at, scope: saidUnder } of queue.lines) {
                 // Too old to read as live, or said in a conversation this is no longer.
                 if (at < cutoff || !this.sameScope(saidUnder, scope)) continue;
-                this.deliver(payload, sender, queue.via);
+                this.deliver(payload, sender, queue.via, queue.fromPeerId);
             }
         }
     }
@@ -622,6 +635,7 @@ export class ChatService {
             this._entries.set([]);
             this._unread.set(0);
             this.pending.clear();
+            this._reported.set(new Set());
             return;
         }
         if (prev.party === next.party) return;
@@ -654,6 +668,54 @@ export class ChatService {
 
     markRead(): void {
         this._unread.set(0);
+    }
+
+    // ─── reports (audit WORLD-03, doc 50 §10.4) ───
+
+    /**
+     * Can this line be reported? A free-text line the world room carried to
+     * us, from someone else, while we still hold that world and the Report
+     * action is on (`BALANCE.worldChatReport`). Quick Chat and emotes are a
+     * closed vocabulary with nothing to report, and a line heard only through
+     * the party room never reached the relay, which could not match it.
+     */
+    canReport(entry: ChatEntry): boolean {
+        return (
+            BALANCE.worldChatReport &&
+            entry.kind === 't' &&
+            entry.peerId !== CHAT_SELF &&
+            this.session.inWorld() &&
+            this.worldSenders.has(entry)
+        );
+    }
+
+    /** Has this line been reported this session? */
+    isReported(entry: ChatEntry): boolean {
+        return this._reported().has(entry);
+    }
+
+    /**
+     * Report one line to the relay: `{ t: 'report', peer, line }` with the
+     * sender's world peer id and the text as shown (the relay hashes it
+     * after the same trim and filter, so it matches what was sent). Once per
+     * line, and no more than `BALANCE.worldChatReportBurst` in any
+     * `worldChatReportWindowMs`, which keeps under the relay's own budget.
+     *
+     * The relay never replies, so "Reported" is ours: true means the frame
+     * left, and the line is marked. False sends nothing and marks nothing.
+     */
+    reportLine(entry: ChatEntry): boolean {
+        if (!this.canReport(entry) || this.isReported(entry)) return false;
+        const peer = this.worldSenders.get(entry);
+        if (peer === undefined) return false;
+        const now = Date.now();
+        const since = now - BALANCE.worldChatReportWindowMs;
+        this.reportTimes = this.reportTimes.filter(at => at > since);
+        if (this.reportTimes.length >= BALANCE.worldChatReportBurst) return false;
+        if (!this.session.reportWorldLine(peer, entry.text)) return false;
+        this.reportTimes.push(now);
+        this._reported.update(set => new Set(set).add(entry));
+        return true;
     }
 
     // ─── mutes (stored by team-name hash — selfId is per page load) ───

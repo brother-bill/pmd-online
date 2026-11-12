@@ -49,9 +49,15 @@ section is unchanged.
   the project cannot staff.
 - **No server relay, no history.** `api-time` never sees a message. A player
   who reloads has an empty log, and that is the promise made to the person who
-  typed it.
-- **No reporting flow.** There is nobody to report to. Mute is the entire
-  remedy, and because the room is code-gated, leaving the room is the other.
+  typed it. *Zosma (doc 50) is the one relay, and its one exception:* when
+  someone reports a line there, the hash of that line (SHA-256 of the
+  trimmed, filtered text) goes into the relay's log beside both account ids.
+  The words themselves are still never stored (doc 50 §10.4, §11; audit
+  WORLD-03).
+- **No reporting flow** in a party. There is nobody to report to. Mute is the
+  entire remedy, and because the room is code-gated, leaving the room is the
+  other. Zosma, which has no code gate, has a Report action on a typed line
+  (doc 50 §10.4).
 
 ---
 
@@ -455,7 +461,11 @@ when playing alone."* So:
 
 **No filter, for now (owner decision 2026-09-09).** The party code is the
 consent boundary: nothing typed leaves the room, nothing is stored, and mute
-plus leaving the room are the remedies. If a wordlist is ever wanted, the
+plus leaving the room are the remedies. *(Since built: `chat-filter.ts` runs
+on send and receive, and is pmd-contracts' `filterChatText`, the one list
+the Zosma relay also runs. In Zosma, "nothing is stored" has one exception:
+the hash of a REPORTED line goes into the relay's log, never the line, doc
+50 §11.)* If a wordlist is ever wanted, the
 shape is a `shared/lib/chat/chat-filter.ts` module (per-locale lists as data,
 normalized matching, replacement with `▯` glyphs, applied on send and on
 receive so a modified client cannot bypass it for others). It is a content
@@ -471,8 +481,10 @@ only (the phrase text is suppressed), so a muted teammate can still say
 "Stairs here". The muted peer sees nothing different — telling them is an
 escalation with no upside.
 
-**No report flow**, stated in the opt-in dialog: there is nobody to report to,
-the room is people you invited, and leaving it is always one dialog away.
+**No report flow** in a party, stated in the opt-in dialog: there is nobody
+to report to, the room is people you invited, and leaving it is always one
+dialog away. In Zosma a typed line has a Report beside it (doc 50 §10.4), and
+the chat's help line says what a report records.
 
 **Team names** are the only free text that reaches the server today, and
 they are left as they are (owner decision, no filtering yet).

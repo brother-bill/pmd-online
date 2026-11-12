@@ -1,3 +1,4 @@
+import { filterChatText as relayFilter } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
 import { filterChatText } from './chat-filter';
 
@@ -28,5 +29,12 @@ describe('chat word filter (doc 19 §6)', () => {
     it('filters every occurrence (attached symbols go with the word — they double as substitutions)', () => {
         expect(filterChatText('shit! shit!')).toBe('♪♪♪ ♪♪♪');
         expect(filterChatText('total shit, honestly')).toBe('total ♪♪♪, honestly');
+    });
+
+    it('is the relay’s filter, not a copy of it (audit WORLD-03)', () => {
+        // The Zosma relay filters world free text with pmd-contracts' list,
+        // and hashes a reported line after that filter: a second list here
+        // would let the two ends disagree about what a line says.
+        expect(filterChatText).toBe(relayFilter);
     });
 });
