@@ -239,7 +239,11 @@ check passes. Run them from the app or lib you changed:
    around it.
    **One rule for in-repo libraries: typechecking and application
    compilation resolve them from source** (`paths` to `libs/*/src`, never a
-   `dist/`), so neither needs a lib build first. **Generated source must
+   `dist/`), so neither needs a lib build first: in `turbo.json`, `lint` and
+   `typecheck` depend on the no-op `transit` task (`^transit`), which puts
+   every upstream library's files in their hash without building any;
+   `^build` stays only on a task that loads compiled output (audit LIB-42).
+   **Generated source must
    match its inputs** (`check-library-freshness.mjs --generated-only` checks
    contracts' provenance; regenerate, never hand-edit). **Anything that loads
    compiled output** (a Node runtime, a Nest or `tsc` emit config, ng-packagr
@@ -1166,6 +1170,13 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     Another tab switching accounts is a new session here
     (`sessionChangedElsewhere$`, the last-user hint's `storage` event), and a
     PUT whose session moved while it was built is dropped before it is sent.
+    A restore into the local save (another account's cloud save, a parked
+    one coming back) is marked pending in the owner record BEFORE its
+    import, and the owner write after it clears the mark (review of #1392):
+    `importBlob` is not rollback-atomic, so a pending save is nobody's. It
+    is never parked or pushed, and the next reconcile redoes the restore.
+    A parked copy is never overwritten unless the owner key says the local
+    save is that account's.
     `sync.account-switch.spec.ts` pins all of it over the real session.
   - **Sign out is api-time's to confirm** (review of #1386): the player
     stays signed in until it answers, and a failed one is
