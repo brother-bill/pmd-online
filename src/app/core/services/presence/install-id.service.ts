@@ -1,4 +1,5 @@
 import { DestroyRef, Injectable, Injector, effect, inject, signal, untracked } from '@angular/core';
+import type { InstallRequest } from '@singularity/pmd-contracts';
 import { take } from 'rxjs';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
@@ -122,11 +123,12 @@ export class InstallIdService {
 
     /** True when api-time took it. `signedIn`: the link, which renews a lapsed session once on a 401. */
     private async post(installId: string, signedIn: boolean): Promise<boolean> {
+        const body: InstallRequest = { installId };
         try {
             const res = await pmdApiFetch('/pmd/installs', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ installId }),
+                body: JSON.stringify(body),
                 signal: AbortSignal.timeout(BALANCE.presence.requestTimeoutMs),
             }, signedIn ? this.auth : undefined);
             return res.ok;

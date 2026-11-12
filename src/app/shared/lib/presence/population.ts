@@ -1,11 +1,11 @@
+import { PopulationResponseSchema } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
-import { isRecord } from '../util/is-record';
 
 /**
  * `GET /api/pmd/population` (#3524), as the client reads it. The wire is
  * `{ online, inTown, totalPlayers, totalTrainers, at }` (api-time's
- * `PopulationResponseSchema`, `population.contract.ts`); this keeps the two
- * a player is shown. The wire names stay; the words a player reads do not
+ * `PopulationResponseSchema` in `@singularity/pmd-contracts`, which
+ * `parsePopulation` reads it with); this keeps the two a player is shown. The wire names stay; the words a player reads do not
  * say "trainers", because a player is a Pokémon (owner, 2026-11-03).
  *
  * - `rescueTeams` (`totalTrainers`): accounts with a cloud save, plus
@@ -21,16 +21,16 @@ export interface Population {
     online: number | null;
 }
 
-function count(value: unknown): number | null {
-    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
-}
-
-/** The body, or null when it is not one: the counts are then left off rather than guessed at. */
+/**
+ * The body, or null when it is not `PopulationResponseSchema`'s: the counts
+ * are then left off rather than guessed at. A body the contract refuses in
+ * any field is refused whole, since a server sending one is not the server
+ * the contract describes.
+ */
 export function parsePopulation(body: unknown): Population | null {
-    if (!isRecord(body)) return null;
-    const rescueTeams = count(body['totalTrainers']);
-    if (rescueTeams === null) return null;
-    return { rescueTeams, online: count(body['online']) };
+    const parsed = PopulationResponseSchema.safeParse(body);
+    if (!parsed.success) return null;
+    return { rescueTeams: parsed.data.totalTrainers, online: parsed.data.online };
 }
 
 /** Every key the counts use, spelled out so the i18n key check sees them. */
