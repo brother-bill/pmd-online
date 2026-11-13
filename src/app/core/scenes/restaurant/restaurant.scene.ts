@@ -1112,6 +1112,11 @@ export class RestaurantScene extends DistrictScene {
         return !this.kitchen;
     }
 
+    /** The door offers itself only between services, as it opens only then (`canDepart`). */
+    protected override exitPromptsShown(): boolean {
+        return !this.kitchen;
+    }
+
     /** In a service, Tab / START is the solo pause (§12), not the town menu. */
     protected override hubMenuAllowed(): boolean {
         return super.hubMenuAllowed() && !this.kitchen;

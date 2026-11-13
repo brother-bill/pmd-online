@@ -96,6 +96,7 @@ import type { DialogService } from '../../services/dialog/dialog.service';
 import { Home3dWalkService } from '../../services/home/home-3d-walk.service';
 import { Camp3dWalkService } from '../../services/home/camp-3d-walk.service';
 import type { PlotFacts, PlotFrame, PlotSceneSource } from '../../services/home/camp-3d-walk.service';
+import { exitNameOfPromptKey } from '../district/district-exit-signs';
 import { HomeEditorStore } from '../../services/home/home-editor.store';
 import { HomeResidentsDialogComponent } from '../../../shared/components/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../../services/home/home-residents.service';
@@ -2846,6 +2847,12 @@ export class PlotScene extends DistrictScene {
 
     /** Open the anchor named `key`; false when it is not one of the camp's. */
     private openAnchor(key: string): boolean {
+        // The road home, offered when nothing of the camp's is in reach.
+        const exitName = exitNameOfPromptKey(key);
+        if (exitName !== null) {
+            this.leaveBy(exitName);
+            return true;
+        }
         switch (key) {
             case 'door':
                 void this.enterInterior();
@@ -5385,6 +5392,7 @@ export class PlotScene extends DistrictScene {
                 ? home3dYardHouse(house, this.doorPoint(), this.loadedHouseVisual(house), this.standingStructure())
                 : null,
             sign: this.anchors.sign ? { ...this.anchors.sign } : null,
+            exits: this.exitSignsHere.map(sign => ({ dir: sign.dir, trigger: { ...sign.trigger }, path: { ...sign.path } })),
         };
     }
 

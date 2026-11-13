@@ -26,6 +26,18 @@ export interface PlotPoint {
 }
 
 /**
+ * A way off the camp (owner playtest 2026-11-13), in plot-world px: the
+ * trigger the 2D walker leaves by, the road patch leading into it and the
+ * way it points — the plot's `ExitSign`s (`district-exit-signs.ts`), so the
+ * 3D view draws exactly what the 2D map draws and fires on.
+ */
+export interface PlotExitFact {
+    readonly dir: 'left' | 'right' | 'up' | 'down';
+    readonly trigger: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+    readonly path: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+}
+
+/**
  * What only the outdoor plot SCENE knows about the camp on screen, read once
  * when the 3D view opens (ticket #3303, step 2). Every position is
  * plot-world px — the painting's pixels, never cell space — and height is
@@ -42,6 +54,9 @@ export interface PlotPoint {
  *  - `dressing`: the camp's own pieces that stand (`camp-dressing.config.ts`,
  *    the Forest's campfire), on the yard's grid like `yard.placed`; the
  *    view draws them with the yard's builders. Absent or empty: none.
+ *  - `exits`: the ways off the camp (`PlotExitFact`): a dirt trail down
+ *    each road patch and a marker on each trigger. Absent or empty: none
+ *    (a friend plot's lot view has no road of its own).
  *
  * A LOCAL rendering contract: none of this is saved or sent, and it is
  * static for a staging — nothing in it ticks.
@@ -59,6 +74,7 @@ export interface PlotFacts {
     readonly house: Home3dYardHouse | null;
     readonly sign: PlotPoint | null;
     readonly dressing?: readonly PlacedItem[];
+    readonly exits?: readonly PlotExitFact[];
 }
 
 /**

@@ -430,6 +430,24 @@ export const CAMP_3D = {
     chatHeadWorld: 28 * (0.5 / 16),
     promptLiftWorld: 0.25,
     /**
+     * A way off the camp (`camp-3d-exits.ts`, owner playtest 2026-11-13: the
+     * road home "in 3d and 2d" could not be found). Its trigger washed gold
+     * on the ground, `wash.lift` over it, with a low gold shaft standing on
+     * its middle (the Spring's `CampLightColumn`, smaller), and a bare trail
+     * down its road patch: half as wide as the trigger across, within
+     * `trailHalfWidthPx`, running `trailBeyondPx` on past it into the bank.
+     */
+    exit: {
+        wash: { colour: 0xffd76a, opacity: 0.4, lift: 0.03 },
+        beacon: {
+            radius: 0.3, height: 3, colour: 0xffd76a,
+            strength: { day: 0.5, golden: 0.55, night: 0.85 },
+            glowRadius: 0,
+        },
+        trailHalfWidthPx: { min: 6, max: 16 },
+        trailBeyondPx: 24,
+    },
+    /**
      * The camera's input (`Camp3dControls`): the zoom keys' and triggers'
      * rate in world units a second, the triggers' dead zone, and a right
      * stick flick — past `stickFlick` along x is a turn, and it must come

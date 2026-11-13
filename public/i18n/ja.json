@@ -5236,6 +5236,16 @@
                         "name": "なみうちぎわ"
                     }
                 }
+            },
+            "exit": {
+                "prompt": "{{place}}へ {{arrow}}",
+                "announce": "ここから{{place}}へ行けます。{{direction}}へ歩き続けると移動します。",
+                "direction": {
+                    "left": "西",
+                    "right": "東",
+                    "up": "北",
+                    "down": "南"
+                }
             }
         },
         "town": {

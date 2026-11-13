@@ -5236,6 +5236,16 @@
                         "name": "Línea de marea"
                     }
                 }
+            },
+            "exit": {
+                "prompt": "Hacia {{place}} {{arrow}}",
+                "announce": "Por aquí se va a {{place}}. Sigue caminando hacia el {{direction}} para ir.",
+                "direction": {
+                    "left": "oeste",
+                    "right": "este",
+                    "up": "norte",
+                    "down": "sur"
+                }
             }
         },
         "town": {
