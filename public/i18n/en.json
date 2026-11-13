@@ -8647,7 +8647,11 @@
                 "well": "Well done",
                 "fluffy": "Fluffy",
                 "golden": "Golden",
-                "crispy": "Crispy"
+                "crispy": "Crispy",
+                "raw": "Raw",
+                "burnt": "Burnt",
+                "batter": "Batter",
+                "burntCakes": "Burnt"
             }
         },
         "rescue_code": {

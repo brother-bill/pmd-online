@@ -6832,7 +6832,11 @@
                 "well": "Muy hecho",
                 "fluffy": "Esponjosas",
                 "golden": "Doradas",
-                "crispy": "Crujientes"
+                "crispy": "Crujientes",
+                "raw": "Crudo",
+                "burnt": "Quemado",
+                "batter": "Masa",
+                "burntCakes": "Quemadas"
             }
         },
         "rescue_code": {

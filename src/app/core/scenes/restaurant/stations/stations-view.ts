@@ -5,7 +5,8 @@ import type { StationDef, StationKind } from '../../../../shared/lib/kitchen/kit
 import { vesselBand, vesselStage, vesselTimer } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import { cookTicks, ingredientKey, timedDishIn } from '../../../../shared/lib/kitchen/kitchen-recipes';
-import { DONENESS_BURNT, DONENESS_LOOKS } from '../../../../shared/config/restaurant/doneness-look';
+import { DONENESS_LOOKS } from '../../../../shared/config/restaurant/doneness-look';
+import { foodTexture } from './food-art';
 import {
     DISTRICT_DEPTHS,
     WALKER_FEET_DY,
@@ -95,8 +96,6 @@ const TAG_MIN_PX = 6;
 const TAG_COLOUR = '#f4f1e4';
 /** A tag on a station the held item goes to next (`where-it-goes.ts`). */
 const TAG_LIT = '#ffd54f';
-/** A timed dish's painted texture, px square (drawn down to its token's size). */
-const FOOD_TEXTURE_PX = 32;
 /** A token sits this far above the depth of the row it is on (above the static block). */
 const ON_ROW = 0.001;
 /** How far a station block's top stands above its own cell (a counter is 16×20: 4 px). */
@@ -259,6 +258,12 @@ export class StationsView {
         alpha: number,
         target: number,
         reach: number | null,
+        /**
+         * Where the labels over a station start, when something already
+         * stands atop it there: a doneness gauge's chip (`prompts/`). The
+         * faced station's name then goes over the chip, not under it.
+         */
+        labelsAbove?: (cell: number) => number | null,
     ): void {
         for (const g of this.rows.values()) g.clear();
         for (const g of this.carried.values()) g.clear();
@@ -276,7 +281,7 @@ export class StationsView {
         });
         this.drawWhereItGoes(lit, target);
         state.chefs.forEach((chef, index) => this.drawCarried(state, prev, alpha, index));
-        this.drawTarget(state, target, reach);
+        this.drawTarget(state, target, reach, labelsAbove?.(target) ?? null);
 
         this.images.end();
         this.counts.end();
@@ -361,6 +366,9 @@ export class StationsView {
         // Steam off a pot while it cooks (the concept's missing animation).
         if (vessel.kind === 'pot' && (stage === 'cooking' || stage === 'done')) this.steam(x, y - 9, depth);
         // The ring — cooking, the done window, the warning — is R13's `prompts/` (§16.2).
+        // A timed dish's ✓ and ! are its doneness chip's, which stands where they would.
+        const timed = stage !== 'burnt' && DONENESS_LOOKS[vesselTimer(state, vessel)?.dish ?? ''] !== undefined;
+        if (timed) return;
         switch (stage) {
             case 'cooking':
                 return;
@@ -406,7 +414,7 @@ export class StationsView {
     }
 
     /** The outline on what a press would hit, its name, the reach and the bonk. */
-    private drawTarget(state: KitchenState, target: number, reach: number | null): void {
+    private drawTarget(state: KitchenState, target: number, reach: number | null, labelBottom: number | null): void {
         const grid = this.ctx.grid;
         const now = this.ctx.scene.time.now;
         const self = state.chefs[this.ctx.self];
@@ -435,9 +443,10 @@ export class StationsView {
             // Over the block's top, which stands `TOP_RISE` above its cell —
             // except on a phone, where the label would cover the chef at the
             // block and its neighbours' art: the compact bar says it there.
+            // Over a doneness chip when the block carries one.
             this.nameLabel
                 .setText(facing)
-                .setPosition(x + PX / 2, y - TOP_RISE - 1)
+                .setPosition(x + PX / 2, labelBottom ?? y - TOP_RISE - 1)
                 .setVisible(!compact);
         } else {
             this.nameLabel.setVisible(false);
@@ -638,45 +647,12 @@ export class StationsView {
      * the dish's bands, 3 burnt — the colour is `DONENESS_LOOKS`'. Each
      * (dish, band) is painted once into its own texture (`foodTexture`) and
      * drawn through the image pool, so it sorts ABOVE the published pan and
-     * plate sprites it sits in, as a textured token does.
+     * plate sprites it sits in, as a textured token does. The painter is
+     * `food-art.ts`'s, shared with the doneness gauge's chip.
      */
     private drawFood(dishId: string, band: number, x: number, y: number, size: number, depth: number): void {
-        const texture = this.foodTexture(dishId, band);
+        const texture = foodTexture(this.ctx.scene, dishId, band);
         if (texture) this.images.take(texture, x, y, size, depth + 0.0003);
-    }
-
-    /** The texture of a timed dish at a band, painted the first time it is asked for. */
-    private foodTexture(dishId: string, band: number): string | null {
-        const look = DONENESS_LOOKS[dishId];
-        if (!look) return null;
-        const key = `cafe-food-${dishId}-${band}`;
-        const textures = this.ctx.scene.textures;
-        if (textures.exists(key)) return key;
-        const n = FOOD_TEXTURE_PX;
-        const c = n / 2;
-        const fill = band >= 3 ? DONENESS_BURNT : band >= 0 ? look.bands[band] : look.raw;
-        const edge = band >= 3 ? DONENESS_BURNT : look.edge;
-        const g = this.ctx.scene.make.graphics({ x: 0, y: 0 }, false);
-        if (dishId === 'steak') {
-            const w = n * 0.86;
-            const h = n * 0.6;
-            g.fillStyle(0x1a1008, 1).fillEllipse(c, c, w + 2, h + 2);
-            g.fillStyle(edge, 1).fillEllipse(c, c, w, h);
-            g.fillStyle(fill, 1).fillEllipse(c - n * 0.04, c + n * 0.02, w * 0.8, h * 0.72);
-            if (band >= 0 && band < 3) {
-                g.lineStyle(2, 0x2a1810, 0.75);
-                g.lineBetween(c - w * 0.24, c - h * 0.14, c - w * 0.04, c + h * 0.24);
-                g.lineBetween(c + w * 0.04, c - h * 0.22, c + w * 0.24, c + h * 0.16);
-            }
-        } else {
-            const r = n * 0.42;
-            g.fillStyle(0x1a1008, 1).fillCircle(c, c + 1, r + 1);
-            g.fillStyle(edge, 1).fillCircle(c, c + 1.5, r);
-            g.fillStyle(fill, 1).fillCircle(c, c, r * 0.86);
-        }
-        g.generateTexture(key, n, n);
-        g.destroy();
-        return key;
     }
 
     /** An ingredient's texture, or a coloured dot until it lands. */
