@@ -4235,15 +4235,22 @@ export const BALANCE = {
         /** The patch is never narrower than one walker across it, world px. */
         minPathWidthPx: 16,
         /** One chevron every this many px along the patch. */
-        chevronSpacingPx: 12,
-        /** A chevron's half width across the road, and its depth along it, world px. */
-        chevronHalfWidthPx: 5,
-        chevronDepthPx: 4,
-        /** One breath of the chevrons, ms; under reduced motion they hold at `restAlpha`. */
+        chevronSpacingPx: 14,
+        /**
+         * A chevron's half width across the road, and its depth along it,
+         * world px. Sized off the first live look (2026-11-13): at 5×4 the
+         * Guild Grounds' chevrons were a blip on its tree band.
+         */
+        chevronHalfWidthPx: 7,
+        chevronDepthPx: 6,
+        /** The gold wash over the road patch and over the trigger (which reads stronger: it is the edge). */
+        pathWashAlpha: 0.2,
+        triggerWashAlpha: 0.35,
+        /** One breath of the marker, ms; under reduced motion it holds at `restAlpha`. Never dimmer than `minAlpha`. */
         pulseMs: 1400,
-        minAlpha: 0.45,
-        maxAlpha: 0.9,
-        restAlpha: 0.75,
+        minAlpha: 0.7,
+        maxAlpha: 1,
+        restAlpha: 0.9,
     },
     /**
      * The Stadium's controls card (`club-controls-card.ts`): how long it

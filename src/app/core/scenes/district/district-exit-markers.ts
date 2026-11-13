@@ -32,10 +32,12 @@ export interface DistrictExitMarkerOptions {
  * gets it by having exits.
  *
  * Until the generated art ships (`EXIT_MARKER_ART`), each marker is the
- * UI's own wayfinding: a gold outline of EXACTLY the trigger rect, so what
- * fires is what is drawn, and a row of gold chevrons down the road patch
- * pointing the way out. They breathe slowly; under reduced motion they hold
- * still. With the art shipped, the road patch is the path tile and the
+ * UI's own wayfinding: a gold wash and outline of EXACTLY the trigger rect,
+ * so what fires is what is drawn, a fainter wash over the road patch, and a
+ * row of gold chevrons down it pointing the way out. It has to read over a
+ * tree band: the Guild Grounds' shipped painting (`north-v3.png`) paints
+ * trees right over its road south. It breathes slowly, never dimmer than
+ * `BALANCE.exitMarker.minAlpha`; under reduced motion it holds still. With the art shipped, the road patch is the path tile and the
  * trigger carries the arrow, lit with the map like the painting under them;
  * the trigger outline stays, so the size still reads.
  *
@@ -65,8 +67,9 @@ export class DistrictExitMarkers {
         const tuning = BALANCE.exitMarker;
         const g = this.scene.add.graphics().setDepth(DISTRICT_DEPTHS.exitMarker);
         g.setName(`exit-marker:${sign.name}`);
-        const { trigger } = sign;
-        g.fillStyle(GOLD, 0.22).fillRect(trigger.x, trigger.y, trigger.w, trigger.h);
+        const { trigger, path } = sign;
+        g.fillStyle(GOLD, tuning.pathWashAlpha).fillRect(path.x, path.y, path.w, path.h);
+        g.fillStyle(GOLD, tuning.triggerWashAlpha).fillRect(trigger.x, trigger.y, trigger.w, trigger.h);
         g.lineStyle(1, GOLD, 0.9).strokeRect(trigger.x + 0.5, trigger.y + 0.5, Math.max(0, trigger.w - 1), Math.max(0, trigger.h - 1));
         const horizontal = sign.dir === 'left' || sign.dir === 'right';
         const across = horizontal ? sign.path.h : sign.path.w;
@@ -75,7 +78,7 @@ export class DistrictExitMarkers {
         for (const tip of exitChevronTips(sign)) {
             const [a, b, c] = chevron(tip.x, tip.y, sign.dir, half, depth);
             g.fillStyle(GOLD, 1).fillTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
-            g.lineStyle(1, OUTLINE, 0.7).strokeTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
+            g.lineStyle(1, OUTLINE, 0.9).strokeTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
         }
         if (this.options.reducedMotion) {
             g.setAlpha(tuning.restAlpha);

@@ -67,8 +67,10 @@ describe('DistrictExitMarkers', () => {
         expect(calls).toContainEqual(['fillRect', 383, 304, 8, 16]);
         expect(calls).toContainEqual(['strokeRect', 383.5, 304.5, 7, 15]);
         const tips = calls.filter(call => call[0] === 'fillTriangle').map(call => [call[1], call[2]]);
-        // Three down the 40 px patch, the last one's tip on the trigger's inner edge.
-        expect(tips).toHaveLength(3);
+        // The road patch washed too, fainter than the trigger.
+        expect(calls).toContainEqual(['fillRect', 343, 304, 40, 16]);
+        // One every `chevronSpacingPx` down the 40 px patch, the last one's tip on the trigger's inner edge.
+        expect(tips).toHaveLength(Math.floor(40 / BALANCE.exitMarker.chevronSpacingPx));
         expect(tips.at(-1)).toEqual([383, 312]);
         expect(tips.every(([x, y]) => x >= 343 && x <= 383 && y === 312)).toBe(true);
     });
