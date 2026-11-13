@@ -2046,14 +2046,20 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.promptAnchor = null;
         const sprite = this.player?.sprite;
         if (!sprite || !this.interactPrompt) return;
-        // A way out answers only when nothing else is in reach: no station,
-        // townsfolk or point of interest ever loses its walk-up to a road.
+        // A way out competes like any walk-up, measured to the nearest point
+        // of its trigger: nearest wins. Not "stations first": every camp's
+        // road sign stands at the mouth of its road home, and a road that
+        // always yielded to it would never say where it goes (seen live on
+        // the Forest camp, 2026-11-13). The last steps INTO a road are always
+        // nearer the road than anything beside it.
+        const targets = this.promptTargets();
+        const exit = this.nearestExitTarget(sprite.x, sprite.y);
         const nearest = nearestWithin(
             sprite.x,
             sprite.y,
             BALANCE.walkUpPromptRadiusPx,
-            this.promptTargets(),
-        ) ?? this.nearestExitTarget(sprite.x, sprite.y);
+            exit ? [...targets, exit] : targets,
+        );
         this.nearestTarget = nearest?.key ?? null;
         if (nearest) {
             this.promptAnchor = nearest.onPlayer ? null : { x: nearest.x, y: nearest.y };

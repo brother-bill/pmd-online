@@ -168,7 +168,7 @@ scene), and the tree-hut door stays a station on the Guild Grounds.
   since its invisible"). `district-exit-signs.ts` turns the exit rects the
   overlap fires on into signs; `DistrictScene` draws each one
   (`district-exit-markers.ts`: the trigger outlined exactly, gold chevrons
-  down a 40 px road patch leading in) and, when nothing else is in reach,
+  down a 40 px road patch leading in) and, nearest-wins with the stations (measured to the trigger),
   offers "[E] To Pokémon Square →" over it, the place named by the loading
   curtain's own row. Pressing leaves exactly as walking in does (same
   gates), and a screen reader hears it once per approach. The plot hands

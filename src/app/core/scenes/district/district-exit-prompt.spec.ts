@@ -120,14 +120,17 @@ describe('the Guild Grounds: the road south to Pokémon Square', () => {
         expect(prompt.visible).toBe(false);
     });
 
-    it('never takes the walk-up from a station in reach', () => {
-        const { scene, prompt, call } = standIn(GuildGroundsScene.prototype, {
-            at: ON_THE_ROAD,
-            stations: [{ key: 'notice', x: 170, y: 650 }],
-        });
-        call('updatePrompt');
-        expect(scene.nearestTarget).toBe('notice');
-        expect(prompt.text).toBe('[E] station notice');
+    it('shares the walk-up with a station beside the road: nearest wins, the road measured to its trigger', () => {
+        // A station 14 px off and the trigger 20 px off: the station.
+        const beside = standIn(GuildGroundsScene.prototype, { at: ON_THE_ROAD, stations: [{ key: 'notice', x: 170, y: 650 }] });
+        beside.call('updatePrompt');
+        expect(beside.scene.nearestTarget).toBe('notice');
+        expect(beside.prompt.text).toBe('[E] station notice');
+        // Two steps further down the road, the trigger is 6 px off: the road
+        // (every camp's road sign stands at the mouth of its road home).
+        const into = standIn(GuildGroundsScene.prototype, { at: { x: 160, y: 674 }, stations: [{ key: 'notice', x: 170, y: 650 }] });
+        into.call('updatePrompt');
+        expect(into.scene.nearestTarget).toBe('exit:hub');
     });
 
     it('tells a screen reader once per approach, in words', () => {

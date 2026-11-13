@@ -2847,7 +2847,7 @@ export class PlotScene extends DistrictScene {
 
     /** Open the anchor named `key`; false when it is not one of the camp's. */
     private openAnchor(key: string): boolean {
-        // The road home, offered when nothing of the camp's is in reach.
+        // The road home, when it is the nearest walk-up (`DistrictScene.updatePrompt`).
         const exitName = exitNameOfPromptKey(key);
         if (exitName !== null) {
             this.leaveBy(exitName);
@@ -3343,7 +3343,9 @@ export class PlotScene extends DistrictScene {
      * (see `updatePrompt`). Measured to the centre of the cell the search hit.
      */
     private yardPieceNearerThanAnchor(interaction: HomeInteraction, worldX: number, worldY: number): boolean {
-        const anchor = this.promptTargets().find(target => target.key === this.nearestTarget);
+        // The winner may be the road home, which is not one of the camp's anchors.
+        const anchor = this.promptTargets().find(target => target.key === this.nearestTarget) ??
+            (this.exitSignFor(this.nearestTarget) ? this.nearestExitTarget(worldX, worldY) : null);
         if (!anchor) return true;
         const { cell } = interaction.target;
         const topLeft = cellToWorld(this.yardOrigin, cell.x, cell.y);
