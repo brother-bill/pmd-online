@@ -3,7 +3,6 @@ import {
     CAFE_COUNTER_ITEM_RISE,
     CAFE_COUNTER_ITEMS,
     CAFE_PIECES,
-    CAFE_PLANT,
     CAFE_RECORDS_PLAQUE,
     cafeCounterArt,
 } from '../../../../shared/config/restaurant/cafe-furniture';
@@ -35,7 +34,13 @@ import { isWallKind } from '../../../../shared/lib/kitchen/kitchen-grid';
  * - **Furniture**, feet on its cell's bottom edge: the counter run as one
  *   piece of joinery (a finished left end, middles, a finished right end)
  *   with each station's appliance standing on it; the stove, sink, pass,
- *   crates and bin as blocks of their own; round tables with red stools.
+ *   crates and bin as blocks of their own; round tables with red stools;
+ *   a potted plant on each `plant` cell (the blueprint's `plants`).
+ *
+ * Every piece is drawn from the grid's cell kinds and nothing else, and the
+ * grid is the one the walker and the machine collide with
+ * (`blueprintKinds`), so a drawn blocker always has collision and a solid
+ * cell always has something drawn on it (`room-art.spec.ts`, every layout).
  *
  * The furniture y-sorts with every Pokémon (`feetY`), so a chef behind the
  * counter is cut at the waist and one in front stands over it.
@@ -94,27 +99,13 @@ export const KITCHEN_FLOOR: Readonly<Record<string, { x0: number; y0: number; x1
 };
 
 /**
- * A potted plant per layout, on a cell nobody needs (§ the concept's "in a
- * dining corner, not on a walk cell"): never the path, a walk-up, the
- * arrival, a chef's spawn or the queue, and never where it would overlap a
- * seat, a table, the runner or the doorway — not with its leaves, which rise
- * 7 px into the cell above, and not under a customer, who rises into the
- * cell above theirs (`decor-clearance.ts`, held by `room-art.spec.ts` for
- * every layout). The lobby walker meets it as it meets a table
- * (`restaurantLayout`).
- *
- * The Diner's and the Split's corner plant (1, 6) sat with its leaves over
- * the counter or partition above and beside the first stool, so it moved to
- * the dining room's free end, left of the chef's table. The Terrace has no
- * free cell: its edge is tables, its middle the working kitchen, and its
- * pillars are walls between table stacks.
+ * Cell kinds drawn by a service LAYER rather than by the room, because what
+ * they show changes during a shift: the mop's stand (`CAFE_MOP_STAND`, the
+ * modifiers layer) is the mop in its bucket, or the bucket alone while a
+ * chef has the mop out. The clearance spec (`room-art.spec.ts`) counts these
+ * as drawn.
  */
-export const ROOM_PLANTS: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
-    diner: [[14, 10]],
-    open: [[1, 5]],
-    split: [[14, 10]],
-    terrace: [],
-};
+export const LAYER_DRAWN_KINDS: ReadonlySet<CellKind> = new Set<CellKind>(['mop']);
 
 /** Runner join bits — `scripts/assets/cafe-art.ts`'s, the frame is `rug_<mask>`. */
 const RUG_N = 1;
@@ -231,7 +222,6 @@ export function roomArt(shape: RoomShape, kinds: readonly CellKind[] = shape.kin
 
     pieces.push(...doorPosts(shape));
     pieces.push(...backWallDecor(w));
-    for (const [px, py] of ROOM_PLANTS[shape.id] ?? []) pieces.push(standing(CAFE_PLANT, py * w + px, w));
     return pieces;
 }
 
@@ -310,11 +300,6 @@ export function thresholdRules(shape: RoomShape, kinds: readonly CellKind[] = sh
         }
     }
     return rules;
-}
-
-/** The plant cells of a layout, as grid indices (the lobby walks round them). */
-export function plantCells(shape: Pick<RoomShape, 'id' | 'w'>): number[] {
-    return (ROOM_PLANTS[shape.id] ?? []).map(([x, y]) => y * shape.w + x);
 }
 
 /** The records board's plaque on its wall cell, centred. */

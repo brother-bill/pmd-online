@@ -2661,10 +2661,26 @@ y = −1), and the furniture feet-on-its-cell and y-sorted with the Pokémon:
 the counter run as joinery (left / middle / right / single) with the board,
 rack, press and bell standing on it, the stove (ember flicker), sink, pass,
 hatch, crates, bin and radio as blocks of their own, round tables and red
-stools. A potted plant stands in a dead corner (`ROOM_PLANTS`, lobby-solid
-like the chef's table) and on the Terrace's lone pillars. Until the atlas is
-in, every piece is a flat rectangle in its palette color and the stations
-keep their primitives.
+stools. A potted plant stands in a dead corner (the blueprint's `plants`,
+a `plant` cell). Until the atlas is in, every piece is a flat rectangle in
+its palette color and the stations keep their primitives.
+
+**What is drawn is what collides** (owner playtest 2026-11-13: "the
+hitboxes weren't matching the layout" on a shift). One grid,
+`blueprintKinds` (plants included), is what the room is drawn from, what
+the lobby walker's colliders are built from (`lobbyWalksOn`: the machine's
+`isChefWay` plus the seats) and what the machine collides a chef with; on
+shift the room is drawn from the machine's own grid from the first frame.
+A service only runs in the room on screen: `startService` rebuilds the
+room for a setup on another layout before it starts, which is what Spinda's
+tutorial shift (the Diner, `BALANCE.restaurant.tutorial`) needs from the
+default Open Kitchen. Until then the tutorial ran the Diner's machine under
+the Open Kitchen's art: the chef stopped at a counter row nobody could see
+and walked through the pass that was drawn. The plants were the other
+drift: drawn and solid in the lobby, but absent from the machine's grid, so
+a chef on shift walked through them. `room-art.spec.ts` holds every layout,
+lobby and shift, to one bar (`collisionClashes`: every drawn blocker
+collides, every solid cell is drawn) and replays the tutorial's room pair.
 
 **The camera** (`room/cafe-camera.ts`): `roomZoom` fits the room between
 `HUD_BANDS` (top 150, bottom 72, rail 192 canvas px), the plaster and front

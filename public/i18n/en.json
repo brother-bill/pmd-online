@@ -8579,7 +8579,8 @@
                     "hatch": "serving hatch",
                     "bell": "call bell",
                     "mop": "mop and bucket",
-                    "partition": "inside wall"
+                    "partition": "inside wall",
+                    "plant": "potted plant"
                 }
             },
             "a11y": {

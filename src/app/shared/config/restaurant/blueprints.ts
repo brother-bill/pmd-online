@@ -53,12 +53,18 @@ export type CellKind =
      * but the planning editor may move it or put it away (§15.2). The outer
      * ring stays `wall`, which never moves.
      */
-    | 'partition';
+    | 'partition'
+    /**
+     * A potted plant (the blueprint's `plants`, never a legend character):
+     * decor that stands in the way, for the lobby walker and for a chef on
+     * shift alike, and that the planning editor never moves.
+     */
+    | 'plant';
 
 export const CELL_KINDS: readonly CellKind[] = [
     'wall', 'floor', 'crate', 'stove', 'board', 'counter', 'rack', 'sink', 'bin',
     'press', 'pass', 'table', 'seat', 'door', 'path', 'stoveSlot', 'boardSlot',
-    'radio', 'hatch', 'bell', 'mop', 'partition',
+    'radio', 'hatch', 'bell', 'mop', 'partition', 'plant',
 ];
 
 export interface BlueprintDef {
@@ -74,6 +80,15 @@ export interface BlueprintDef {
     queue: readonly (readonly number[])[];
     /** Where chef 0…3 stand at tick 0. */
     chefSpawns: readonly (readonly number[])[];
+    /**
+     * `[x, y]` cells a potted plant stands on (doc 45 §19). Not in `rows`, so
+     * a run's saved layout (which is rows) never has to know about them:
+     * `blueprintKinds` puts a `plant` on each one that is still floor, and
+     * that one grid is what the room draws, the lobby walks round and the
+     * machine collides a chef with. `room-art.spec.ts` holds each to the
+     * decor bar.
+     */
+    plants?: readonly (readonly number[])[];
     service: {
         seconds: number;
         /** Score for 1/2/3 stars at four chefs, before the team-size scale. */

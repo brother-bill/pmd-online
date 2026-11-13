@@ -116,7 +116,7 @@ export function isChefFloor(kind: CellKind | undefined): boolean {
 /**
  * Where a chef's body may stand during a service: their floor, the
  * customers' aisle and the doorway — everything the lobby walker walks bar
- * the seats (playtest 2026-09-27: the aisle used to be a wall on shift that
+ * the seats (`lobbyWalkable` is this plus the seats) (playtest 2026-09-27: the aisle used to be a wall on shift that
  * you had to walk round to reach a table across it). Customers never look at
  * chefs, so sharing the aisle cannot hold one up: chefs and customers pass
  * through each other, exactly as chefs already pass through chefs.
@@ -137,7 +137,13 @@ function isCustomerWay(kind: CellKind | undefined): boolean {
 
 /**
  * Parse a blueprint's rows — or a layout's, in the blueprint's legend —
- * through its legend. Throws on a character the legend lacks.
+ * through its legend, then stand the blueprint's potted plants on it
+ * (`withPlants`). Throws on a character the legend lacks.
+ *
+ * This is THE room: the machine walks it (`compileKitchenGrid`), the lobby
+ * walker's colliders are built from it (`restaurantLayout`) and the room is
+ * drawn from it (`room-art.ts`), so nothing drawn can be walked through and
+ * nothing solid can be invisible (`room-art.spec.ts` holds both).
  */
 export function blueprintKinds(blueprint: BlueprintDef, rows: readonly string[] = blueprint.rows): CellKind[] {
     const kinds: CellKind[] = [];
@@ -149,6 +155,21 @@ export function blueprintKinds(blueprint: BlueprintDef, rows: readonly string[] 
             }
             kinds.push(kind as CellKind);
         }
+    }
+    return withPlants(blueprint, rows[0]?.length ?? 0, kinds);
+}
+
+/**
+ * A `plant` on each of the blueprint's plant cells that is still floor.
+ * Never a legend character, so a run's saved layout (rows only) never
+ * carries one: a layout from before the plants were solid that put a piece
+ * on a plant's cell keeps the piece there, and the plant simply is not
+ * there. The planning editor refuses to put anything new on one.
+ */
+export function withPlants(blueprint: Pick<BlueprintDef, 'plants'>, w: number, kinds: CellKind[]): CellKind[] {
+    for (const [x, y] of blueprint.plants ?? []) {
+        const c = y * w + x;
+        if (x >= 0 && x < w && kinds[c] === 'floor') kinds[c] = 'plant';
     }
     return kinds;
 }

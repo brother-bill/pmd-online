@@ -3,7 +3,7 @@ import { getDish } from '../../config/recipes.config';
 import type { BlueprintDef, CellKind } from '../../config/restaurant/blueprints';
 import { BLUEPRINT_MAX_H, BLUEPRINT_MAX_W, CELL_KINDS } from '../../config/restaurant/blueprints';
 import { hashSerializable } from '../minigames/minigame-def';
-import { cellChebyshev, compileKitchenGrid, isChefFloor, isChefWay } from './kitchen-grid';
+import { cellChebyshev, compileKitchenGrid, isChefFloor, isChefWay, withPlants } from './kitchen-grid';
 import { dishStations, dishVessels } from './kitchen-recipes';
 
 /**
@@ -22,7 +22,8 @@ import { dishStations, dishVessels } from './kitchen-recipes';
  * placeable upgrades), every table with its seats, and the inside wall
  * segments (`partition`, R21) — which may also be put away, never added.
  * What may not: the outer walls, the door, the customer path and queue, the
- * Split Kitchen's passes, and the chef spawns. Customers only walk the
+ * Split Kitchen's passes, the chef spawns, and the potted plants (the
+ * blueprint's `plants`, which no layout row carries). Customers only walk the
  * authored `,` cells, so fixing them is what keeps every customer route
  * valid by construction; a partition moved into the kitchen is checked by
  * the same floor and reach rules as any other piece.
@@ -179,12 +180,14 @@ export function validateLayout(
         const kind = blueprint.legend[ch];
         return kind !== undefined && known.has(kind) ? (kind as CellKind) : undefined;
     };
-    const kinds = layout.rows.join('').split('').map(kindOf);
-    kinds.forEach((kind, c) => {
+    const legendKinds = layout.rows.join('').split('').map(kindOf);
+    legendKinds.forEach((kind, c) => {
         if (kind === undefined) fail('legend', { cell: c });
     });
     if (errors.length > 0) return verdict();
-    const base = blueprint.rows.join('').split('').map(kindOf);
+    // The room the machine will walk, potted plants and all (`withPlants`).
+    const kinds = withPlants(blueprint, w, legendKinds as CellKind[]);
+    const base = withPlants(blueprint, w, blueprint.rows.join('').split('').map(kindOf) as CellKind[]);
 
     // ── 3a. the fixed cells stay put, and nothing new becomes one ──
     kinds.forEach((kind, c) => {
@@ -199,7 +202,8 @@ export function validateLayout(
     const counters = { min: had.get('counter') ?? 0, extra: owned(upgrades, 'extra_counter') };
     const placedTables = have.get('table') ?? 0;
     for (const kind of CELL_KINDS) {
-        if (FIXED.has(kind) || kind === 'floor') continue;
+        // A plant is the room's, not a piece: one a layout covers is simply not there.
+        if (FIXED.has(kind) || kind === 'floor' || kind === 'plant') continue;
         const n = have.get(kind) ?? 0;
         const was = had.get(kind) ?? 0;
         let ok: boolean;

@@ -33,8 +33,11 @@ import { clamp } from '../../../../shared/lib/util/clamp';
  * input it commits is one the reducer on every client will accept.
  */
 
-/** Kinds a piece may never be put on, and never be picked up from. */
-const FIXED: ReadonlySet<CellKind> = new Set<CellKind>(['wall', 'door', 'path', 'pass']);
+/**
+ * Kinds a piece may never be put on, and never be picked up from. A potted
+ * plant is one: it is the blueprint's (`plants`), not a piece of the layout.
+ */
+const FIXED: ReadonlySet<CellKind> = new Set<CellKind>(['wall', 'door', 'path', 'pass', 'plant']);
 
 /**
  * Kinds that wait in the palette when owned but not placed (§15.1) — and
@@ -154,6 +157,7 @@ export const PIECE_NAME_KEYS: Readonly<Record<CellKind, string>> = {
     bell: 'story.restaurant.planning.piece.bell',
     mop: 'story.restaurant.planning.piece.mop',
     partition: 'story.restaurant.planning.piece.partition',
+    plant: 'story.restaurant.planning.piece.plant',
 };
 
 /** A fresh draft of `layout`, the cursor on the first chef spawn. */

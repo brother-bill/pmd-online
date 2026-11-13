@@ -1,7 +1,7 @@
 import { Scenes } from '../../../shared/enums/scenes';
 import type { BlueprintDef, CellKind } from '../../../shared/config/restaurant/blueprints';
 import { getBlueprint } from '../../../shared/config/restaurant/blueprints';
-import { blueprintKinds } from '../../../shared/lib/kitchen/kitchen-grid';
+import { blueprintKinds, isChefWay } from '../../../shared/lib/kitchen/kitchen-grid';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { RESTAURANT_LOBBY_BGM } from '../../../shared/config/music-registry';
 import { atlasSwatch, getSwatchDef, swatchRef } from '../../../shared/config/swatch-registry';
@@ -12,8 +12,8 @@ import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-
 import type { DistrictDescriptor } from '../district/district-descriptor';
 import type { ColliderSpec, MapPoint, MapRect, TiledMapJson } from '../district/district-map';
 import type { DistrictStationDef } from '../district/district-stations';
-import { plantCells } from './room/room-art';
-import type { RoomShape } from './room/room-art';
+import type { RoomPiece, RoomShape } from './room/room-art';
+import { CAFE_CHEF_TABLE } from '../../../shared/config/restaurant/cafe-furniture';
 
 /**
  * Spinda's Café as a map (doc 45 §4.1/§4.2) — a blueprint turned into the
@@ -36,10 +36,14 @@ import type { RoomShape } from './room/room-art';
  *
  * ## What is solid, and when
  *
+ * Both read ONE grid, `blueprintKinds` (potted plants included), which is
+ * also the grid the room is drawn from (`room/room-art.ts`).
+ *
  * The LOBBY walker is the ordinary 16 px district walker, and it walks the
  * dining room: chef floor, the customers' aisle, the doorway, and the seats
- * (a stool is not a wall when nobody is eating). Walls, stations and tables
- * are solid, and so is the chef's table, which is a lobby prop.
+ * (a stool is not a wall when nobody is eating; `lobbyWalksOn`). Walls,
+ * stations, tables and plants are solid, and so is the chef's table, which
+ * is a lobby prop.
  *
  * During a SERVICE the walker's body is switched off and the machine owns
  * every chef, colliding them against its own grid (`isChefWay`: chef floor,
@@ -93,29 +97,16 @@ const CANVAS_H = 1080;
  */
 const DOOR_REACH_PX = 6;
 
-/** Cell kinds the lobby walker cannot stand on. Seats, the aisle and the door are floor then. */
-const LOBBY_SOLID: ReadonlySet<CellKind> = new Set<CellKind>([
-    'wall',
-    'partition',
-    'crate',
-    'stove',
-    'board',
-    'counter',
-    'rack',
-    'sink',
-    'bin',
-    'press',
-    'pass',
-    'table',
-    'stoveSlot',
-    'boardSlot',
-    // Furniture too, though no chef ever needs it walkable: the radio's
-    // cabinet and the upgrades a run builds into the counter or the floor.
-    'radio',
-    'hatch',
-    'bell',
-    'mop',
-]);
+/**
+ * Can the lobby walker stand on a cell of this kind? Exactly where a chef on
+ * shift may (`isChefWay`: chef floor, the aisle, the doorway) plus the
+ * seats, since a stool is not a wall when nobody is eating. Derived from the
+ * machine's rule rather than listed again, so the two can never drift: every
+ * counter, station, table, wall and potted plant is solid to both.
+ */
+export function lobbyWalksOn(kind: CellKind | undefined): boolean {
+    return isChefWay(kind) || kind === 'seat';
+}
 
 /**
  * Where the lobby's two walk-up stations stand, per layout, in cells.
@@ -233,6 +224,29 @@ export function roomZoom(w: number, h: number): number {
     return 1;
 }
 
+/**
+ * The lobby's chef's table as the café art draws it: a ledger on a runner
+ * across its two cells, feet on their bottom edge — the same rect the lobby
+ * walker collides with (`RestaurantLayout.chefTable`). Put away for a
+ * service, when the machine owns the room.
+ */
+export function chefTablePiece(layout: RestaurantLayout): RoomPiece {
+    const t = layout.chefTable;
+    const feetY = t.y + t.h;
+    return {
+        frame: CAFE_CHEF_TABLE.frame,
+        x: t.x + t.w / 2,
+        y: feetY,
+        originX: 0.5,
+        originY: 1,
+        band: 'prop',
+        feetY,
+        cell: Math.floor(t.y / ROOM_CELL_PX) * layout.w + Math.floor(t.x / ROOM_CELL_PX),
+        w: CAFE_CHEF_TABLE.w,
+        h: CAFE_CHEF_TABLE.h,
+    };
+}
+
 /** The room as `room/room-art.ts` draws it. */
 export function roomShape(layout: RestaurantLayout): RoomShape {
     return {
@@ -291,7 +305,7 @@ export function restaurantLayout(blueprintId: string): RestaurantLayout {
 
     const colliders: ColliderSpec[] = [];
     kinds.forEach((kind, c) => {
-        if (!LOBBY_SOLID.has(kind)) return;
+        if (lobbyWalksOn(kind)) return;
         colliders.push({
             kind: 'rect',
             x: (c % w) * ROOM_CELL_PX,
@@ -301,10 +315,6 @@ export function restaurantLayout(blueprintId: string): RestaurantLayout {
         });
     });
     colliders.push({ kind: 'rect', ...chefTable });
-    // The potted plants stand in dining corners nobody needs (`ROOM_PLANTS`).
-    for (const c of plantCells({ id: blueprintId, w })) {
-        colliders.push({ kind: 'rect', x: (c % w) * ROOM_CELL_PX, y: Math.floor(c / w) * ROOM_CELL_PX, w: ROOM_CELL_PX, h: ROOM_CELL_PX });
-    }
 
     // The trigger is the doorway cell, reaching `DOOR_REACH_PX` into the room
     // and along the wall: walking INTO it (the district's intent rule) is
@@ -489,8 +499,7 @@ export function recordsBoardWall(layout: RestaurantLayout): number {
 /** Walkable for the lobby walker — the complement of what `restaurantLayout` makes solid. */
 export function lobbyWalkable(layout: RestaurantLayout, c: number): boolean {
     if (c < 0 || c >= layout.kinds.length) return false;
-    if (LOBBY_SOLID.has(layout.kinds[c])) return false;
-    if (plantCells({ id: layout.blueprint.id, w: layout.w }).includes(c)) return false;
+    if (!lobbyWalksOn(layout.kinds[c])) return false;
     const { x, y } = cellCentre(layout.w, c);
     const t = layout.chefTable;
     return !(x > t.x && x < t.x + t.w && y > t.y && y < t.y + t.h);

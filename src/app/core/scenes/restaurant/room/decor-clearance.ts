@@ -26,6 +26,9 @@ import type { RoomPiece } from './room-art';
  * - **other furniture**: its frame does not overlap any other standing
  *   piece's (a counter's 4 px top, a crate, a stool), so it never reads as
  *   stacked on something.
+ *
+ * And for the whole room, `collisionClashes` below: what is drawn and what
+ * collides are the same cells.
  */
 
 const PX = 16;
@@ -91,5 +94,80 @@ export function decorClashes(room: DecorRoom, pieces: readonly RoomPiece[]): Dec
             }
         }
     }
+    return clashes;
+}
+
+/**
+ * The room's other half of the bar (owner playtest 2026-11-13: "the
+ * hitboxes weren't matching the layout" on a real shift): what is drawn
+ * standing in the room and what a Pokémon collides with are the same cells.
+ *
+ * - **every drawn blocker has collision**: each wall tile and each standing
+ *   piece (`prop`) covers only cells the walker or chef cannot enter. A
+ *   piece covers the cells of its feet row whose centre it spans, so the
+ *   dining table's 19 px tuck over its stools stays one cell and the
+ *   chef's table's 32 px is two;
+ * - **every solid cell has something drawn on it**: a wall tile or a
+ *   standing piece, or a kind a service layer draws (`LAYER_DRAWN_KINDS`).
+ *
+ * `walkableFrames` names the pieces the walker may stand on all the same:
+ * the lobby walker walks the stools (nobody is eating), a chef never does.
+ * Pure, so `room-art.spec.ts` holds every layout to it in the lobby and on
+ * shift, and replays the bug (the Open Kitchen drawn over the Diner's grid).
+ */
+export interface CollisionRoom {
+    w: number;
+    /** The grid the walker or the machine collides with. */
+    kinds: readonly CellKind[];
+    /** Can nothing stand on cell `c`? */
+    solid(c: number): boolean;
+    /** Kinds drawn by a layer rather than by the room's pieces. */
+    layerDrawn: ReadonlySet<CellKind>;
+}
+
+export interface CollisionClash {
+    cell: number;
+    why: string;
+}
+
+/** The cells a drawn piece stands on: its own for a wall tile, its feet row's cells it spans for a prop. */
+export function pieceCells(piece: RoomPiece, w: number): number[] {
+    if (piece.cell < 0) return [];
+    if (piece.band !== 'prop') return [piece.cell];
+    const row = Math.floor(piece.cell / w);
+    const x0 = piece.x - piece.w * piece.originX;
+    const x1 = x0 + piece.w;
+    const cells: number[] = [];
+    for (let x = Math.floor(x0 / PX); x * PX < x1; x++) {
+        const centre = x * PX + PX / 2;
+        if (x >= 0 && x < w && centre >= x0 && centre <= x1) cells.push(row * w + x);
+    }
+    return cells;
+}
+
+/** Every disagreement between the drawn room and its collision; empty when they match. */
+export function collisionClashes(
+    room: CollisionRoom,
+    pieces: readonly RoomPiece[],
+    walkableFrames: ReadonlySet<string> = new Set(),
+): CollisionClash[] {
+    const { w, kinds, solid, layerDrawn } = room;
+    const clashes: CollisionClash[] = [];
+    const drawn = new Set<number>();
+    for (const piece of pieces) {
+        if (piece.band !== 'prop' && piece.band !== 'wall') continue;
+        for (const c of pieceCells(piece, w)) {
+            if (c >= kinds.length) continue;
+            drawn.add(c);
+            if (!solid(c) && !walkableFrames.has(piece.frame)) {
+                clashes.push({ cell: c, why: `${piece.frame} is drawn on (${c % w}, ${Math.floor(c / w)}) but nothing collides there` });
+            }
+        }
+    }
+    kinds.forEach((kind, c) => {
+        if (solid(c) && !drawn.has(c) && !layerDrawn.has(kind)) {
+            clashes.push({ cell: c, why: `(${c % w}, ${Math.floor(c / w)}) is solid (${kind}) but nothing is drawn there` });
+        }
+    });
     return clashes;
 }
