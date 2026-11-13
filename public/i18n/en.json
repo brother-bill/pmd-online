@@ -8031,7 +8031,8 @@
                 "noCook": "no cooking needed",
                 "noChop": "no chop needed",
                 "chopHere": "chop here",
-                "chopDone": "chopped"
+                "chopDone": "chopped",
+                "fetch": "take {{item}}"
             },
             "lobby": {
                 "title": "Chef's table",

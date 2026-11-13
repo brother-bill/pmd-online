@@ -20,6 +20,7 @@ import { itemTexture, tokenTexture } from './kitchen-item-art';
 import { ImagePool, TextPool } from './kitchen-pools';
 import { stationTag, stationTagKey } from './station-tags';
 import { whereItGoes } from './where-it-goes';
+import { CrateCalls } from './crate-calls';
 import type { StationTag } from './station-tags';
 import { KITCHEN_TEXT_PX } from '../kitchen-text';
 import {
@@ -53,7 +54,14 @@ import { playCafeLoop } from '../room/cafe-anim';
  *   colour is never the only signal). Its three-arc ring is `prompts/`'s;
  * - a board: what is on it (its stroke notches are `prompts/`'s); the press: its fruit and ring, ✓ when a bottle
  *   is ready; the sink: the dirty stack, its count and the wash ring; a
- *   rack: its clean plates and their count; a crate: its ingredient;
+ *   rack: its clean plates and their count; a crate: its ingredient, as
+ *   a picture in its open top (a kitchen-only one, the steak, is its raw
+ *   painted food) and as a word on its front;
+ * - a crate an open order is waiting on (`crate-calls.ts`, owner playtest
+ *   2026-11-13: "its hard to tell which crate the food we want is in"): a
+ *   white order bubble bobbing over it with the ingredient inside, white
+ *   corners round it and its word in gold — a shape and a bounce as well as
+ *   a colour (§6.3), the same for every cook in a party;
  * - over every chef, what they carry, and the dirty-plate count;
  * - for the local chef, an outline on the station a press would hit
  *   (`facingTarget` — the same function the press uses) with its name, the
@@ -131,7 +139,12 @@ const COLOURS = {
     goes: 0xffd54f,
     goesEdge: 0x3a2a0a,
     bonk: 0xff4a4a,
+    /** A crate an order is waiting on: the customers' order bubble's white and ink. */
+    call: 0xffffff,
+    callInk: 0x1a1008,
 } as const;
+/** The order bubble's "!" when a crate's ingredient has no picture yet. */
+const CALL_MARK_COLOUR = '#ffb020';
 
 /** i18n key of a station's name (`story.restaurant.station.*`). */
 export function stationNameKey(kind: StationKind): string {
@@ -147,6 +160,11 @@ function fallbackColour(itemId: string | undefined): number {
 
 export class StationsView {
     private readonly crateIcons = new Map<number, Phaser.GameObjects.Image>();
+    /** Crate cell → the texture its ingredient draws with, once it exists (read by the order bubble). */
+    private readonly crateTextures = new Map<number, string>();
+    /** Station index → a crate's word on its front: its ingredient. */
+    private readonly crateTags = new Map<number, { text: Phaser.GameObjects.Text; colour: string }>();
+    private readonly crateCalls: CrateCalls;
     /** One graphics per grid row, at that row's depth. */
     private readonly rows = new Map<number, Phaser.GameObjects.Graphics>();
     /** One per chef, at that chef's depth. */
@@ -170,6 +188,7 @@ export class StationsView {
 
     constructor(private readonly ctx: KitchenLayerContext) {
         const { scene } = ctx;
+        this.crateCalls = new CrateCalls(ctx.grid);
         this.ui = scene.add.graphics().setDepth(UI_DEPTH);
         this.images = new ImagePool(scene);
         this.counts = new TextPool(() => ctx.text(0, 0, '', KITCHEN_TEXT_PX.label, { stroke: '#000000', strokeThickness: 2 }));
@@ -236,11 +255,16 @@ export class StationsView {
 
     // ─── once: each crate's ingredient ───
 
-    /** A crate's ingredient, placed the first frame its texture exists. */
+    /**
+     * A crate's ingredient, placed the first frame its texture exists. A
+     * kitchen-only ingredient has no item texture (the steak, the batter):
+     * its crate shows the raw food the pan draws, so no crate of food is
+     * ever an empty box (owner 2026-11-13: the steak's was).
+     */
     private ensureCrateIcon(station: StationDef): void {
         if (this.crateIcons.has(station.c) || station.crate === '') return;
-        const texture = itemTexture(station.crate);
-        if (!texture || !this.ctx.scene.textures.exists(texture)) return;
+        const texture = this.crateTexture(station.crate);
+        if (!texture) return;
         // In the crate's open top (the approved `crate_empty`, 16×18).
         const { x } = this.centre(station.c);
         const bottom = (Math.floor(station.c / this.ctx.grid.w) + 1) * PX;
@@ -249,6 +273,60 @@ export class StationsView {
             .setDisplaySize(CAFE_CRATE_ICON.size, CAFE_CRATE_ICON.size)
             .setDepth(this.rowDepth(station.c) + ON_ROW);
         this.crateIcons.set(station.c, icon);
+        this.crateTextures.set(station.c, texture);
+    }
+
+    /** The texture an ingredient's crate shows, or null until it is in the registry. */
+    private crateTexture(itemId: string): string | null {
+        const texture = itemTexture(itemId);
+        if (texture) return this.ctx.scene.textures.exists(texture) ? texture : null;
+        const timed = timedDishIn('pan', [ingredientKey(itemId, [])]);
+        return timed ? this.foodTexture(timed.id, -1) : null;
+    }
+
+    /**
+     * A crate's word on its front: what is in it (owner 2026-11-13), made
+     * once — a crate's ingredient is fixed for the grid's life — and turned
+     * gold while an order waits on it. A name too wide for one line at the
+     * smallest tag size breaks at its last space and hangs its second line
+     * just under the block ("Oran" over "Berry"): the crates stand in a row,
+     * so one line would run into the next crate's word. An empty crate says
+     * nothing; on a phone the compact bar names the faced crate instead.
+     */
+    private drawCrateTag(station: StationDef, at: number, lit: boolean): void {
+        const shown = this.crateTags.get(at);
+        if (station.crate === '' || this.ctx.compact()) {
+            shown?.text.setVisible(false);
+            return;
+        }
+        const colour = lit ? TAG_LIT : TAG_COLOUR;
+        if (shown) {
+            if (!shown.text.visible) shown.text.setVisible(true);
+            if (shown.colour !== colour) {
+                shown.text.setColor(colour);
+                shown.colour = colour;
+            }
+            return;
+        }
+        const { x } = this.centre(station.c);
+        const bottom = (Math.floor(station.c / this.ctx.grid.w) + 1) * PX;
+        const name = ingredientName(station.crate);
+        let text = this.tagText(x, bottom + 0.5, name);
+        const space = name.lastIndexOf(' ');
+        if (text.displayWidth > PX - 1 && space > 0) {
+            text.destroy();
+            const lines = `${name.slice(0, space)}\n${name.slice(space + 1)}`;
+            const style = { stroke: '#000000', strokeThickness: 2, color: TAG_COLOUR, align: 'center' };
+            text = this.ctx.text(x, bottom, lines, TAG_PX, style).setOrigin(0.5, 0.5);
+            const widest = text.displayWidth;
+            if (widest > PX - 1) {
+                const size = Math.max(TAG_MIN_PX, (TAG_PX * (PX - 1)) / widest);
+                text.destroy();
+                text = this.ctx.text(x, bottom, lines, size, style).setOrigin(0.5, 0.5);
+            }
+        }
+        text.setColor(colour).setDepth(this.rowDepth(station.c) + ON_ROW * 3);
+        this.crateTags.set(at, { text, colour });
     }
 
     // ─── every frame ───
@@ -270,11 +348,15 @@ export class StationsView {
 
         const grid = this.ctx.grid;
         const lit = new Set(whereItGoes(state, grid, this.ctx.self));
+        // Worked out once per applied tick, into arrays it reuses (`crate-calls.ts`).
+        const called = this.crateCalls.update(state);
         grid.stations.forEach((station, at) => {
             this.drawStation(state, station, at);
-            this.drawTag(state, station, at, lit.has(station.c));
+            if (station.kind === 'crate') this.drawCrateTag(station, at, called[at] === true);
+            else this.drawTag(state, station, at, lit.has(station.c));
         });
         this.drawWhereItGoes(lit, target);
+        this.drawCrateCalls(called, target);
         state.chefs.forEach((chef, index) => this.drawCarried(state, prev, alpha, index));
         this.drawTarget(state, target, reach);
 
@@ -478,6 +560,43 @@ export class StationsView {
             const tip = y - TOP_RISE - 2 + bob;
             this.ui.fillStyle(COLOURS.goesEdge, 1).fillTriangle(cx - 4, tip - 5, cx + 4, tip - 5, cx, tip + 0.5);
             this.ui.fillStyle(COLOURS.goes, 1).fillTriangle(cx - 3, tip - 4.5, cx + 3, tip - 4.5, cx, tip - 0.5);
+        }
+    }
+
+    /**
+     * The crates an open order is waiting on (`crate-calls.ts`): white
+     * corners pulsing round the block and, over it, a white order bubble —
+     * the customers' own — with the ingredient inside, bobbing. The faced
+     * crate keeps its corners but not the bubble: its prompt says the same
+     * thing there. Under reduced motion nothing pulses or bobs. Nothing here
+     * allocates: the flags are the cached array, the pictures the pool's.
+     */
+    private drawCrateCalls(called: readonly boolean[], target: number): void {
+        const stations = this.ctx.grid.stations;
+        const w = this.ctx.grid.w;
+        const still = this.ctx.reducedMotion;
+        const t = this.ctx.scene.time.now;
+        const alpha = still ? 1 : 0.7 + 0.3 * Math.sin(t / 220);
+        const bob = still ? 0 : Math.round(Math.sin(t / 160) * 1.5);
+        const ui = this.ui;
+        for (let at = 0; at < stations.length; at++) {
+            if (!called[at]) continue;
+            const c = stations[at].c;
+            const x = (c % w) * PX;
+            const y = Math.floor(c / w) * PX;
+            ui.lineStyle(1, COLOURS.call, alpha);
+            this.corners(x, y);
+            if (c === target) continue;
+            // The bubble: a 12×10 box, its tail pointing down at the crate's top.
+            const cx = x + PX / 2;
+            const top = y - TOP_RISE - 15 + bob;
+            ui.fillStyle(COLOURS.callInk, 1).fillRoundedRect(cx - 7, top - 1, 14, 12, 3);
+            ui.fillTriangle(cx - 3, top + 10, cx + 3, top + 10, cx, top + 14);
+            ui.fillStyle(COLOURS.call, 1).fillRoundedRect(cx - 6, top, 12, 10, 2.5);
+            ui.fillTriangle(cx - 2, top + 9, cx + 2, top + 9, cx, top + 12.5);
+            const texture = this.crateTextures.get(c);
+            if (texture) this.images.take(texture, cx, top + 5, 8, UI_DEPTH + 0.5);
+            else this.glyphs.take('!', cx, top + 10, UI_DEPTH + 1, CALL_MARK_COLOUR);
         }
     }
 
@@ -832,6 +951,9 @@ export class StationsView {
         for (const { text } of this.tags.values()) text.destroy();
         this.tags.clear();
         for (const icon of this.crateIcons.values()) icon.destroy();
+        for (const { text } of this.crateTags.values()) text.destroy();
+        this.crateTags.clear();
+        this.crateTextures.clear();
         for (const g of this.rows.values()) g.destroy();
         for (const g of this.carried.values()) g.destroy();
         this.crateIcons.clear();

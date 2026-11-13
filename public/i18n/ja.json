@@ -6216,7 +6216,8 @@
                 "noCook": "火はいらないよ",
                 "noChop": "切らなくていい",
                 "chopHere": "ここで切る",
-                "chopDone": "切れた"
+                "chopDone": "切れた",
+                "fetch": "{{item}}をとる"
             },
             "lobby": {
                 "title": "シェフのテーブル",

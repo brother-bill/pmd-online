@@ -13,6 +13,7 @@ import type { StoveBands } from './prompt-model';
 import { KITCHEN_TEXT_PX } from '../../kitchen-text';
 import { CAFE_SURFACE_LIFT } from '../../../../../shared/config/restaurant/cafe-furniture';
 import { DONENESS_LOOKS } from '../../../../../shared/config/restaurant/doneness-look';
+import { ingredientName } from '../../../../../shared/config/recipes.config';
 
 export { boardNotches, platedBandWord, stationPrompt, stoveArcs, stoveBands } from './prompt-model';
 export type { StationPrompt, StoveArcs, StoveBands } from './prompt-model';
@@ -77,6 +78,8 @@ export class StationPrompts {
     private readonly g: Phaser.GameObjects.Graphics;
     private readonly label: Phaser.GameObjects.Text;
     private announced: string | null = null;
+    private fetchItem = '';
+    private fetchText = '';
 
     constructor(private readonly ctx: KitchenLayerContext) {
         this.g = ctx.scene.add.graphics().setDepth(UI_DEPTH + 0.5);
@@ -194,6 +197,7 @@ export class StationPrompts {
         if (prompt.mark) parts.push(prompt.mark);
         if (prompt.verb) parts.push(`[${this.glyph(prompt.verb)}]`);
         if (prompt.word) parts.push(this.ctx.storyText(`story.restaurant.prompt.${prompt.word}`));
+        if (prompt.item) parts.push(this.fetchWord(prompt.item));
         if (prompt.band) parts.push(`· ${this.ctx.storyText(`story.restaurant.doneness.${prompt.band}`)}`);
         if (prompt.notches) parts.push(`${prompt.notches.done}/${prompt.notches.need}`);
         const text = parts.join(' ');
@@ -209,6 +213,15 @@ export class StationPrompts {
             .setColor(prompt.mark ? MARK_COLOUR[prompt.mark] : '#ffffff')
             .setPosition(x, top)
             .setVisible(!compact);
+    }
+
+    /** "take Steak" for a crate, resolved once per crate faced rather than once a frame. */
+    private fetchWord(item: string): string {
+        if (item !== this.fetchItem) {
+            this.fetchItem = item;
+            this.fetchText = this.ctx.storyText('story.restaurant.prompt.fetch', { item: ingredientName(item) });
+        }
+        return this.fetchText;
     }
 
     /** Tell the compact bar, only on a change. */

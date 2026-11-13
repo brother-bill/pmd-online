@@ -358,9 +358,24 @@ export function ticketChain(state: KitchenState, dish: DishDef): HudChainStep[] 
     });
     return stages.map((stage, i) => ({
         stage,
-        label: { key: `story.restaurant.station.tag.${stage}` },
+        label: stage === 'crate' ? crateLabel(state, dish) : { key: `story.restaurant.station.tag.${stage}` },
         state: i <= furthest ? 'done' : i === furthest + 1 ? 'next' : 'todo',
     }));
+}
+
+/**
+ * The crate step's word (owner playtest 2026-11-13: "it would be nice if
+ * with Crate text, it said what the contents were"): "Crate: Steak", naming
+ * the first ingredient the kitchen still has to fetch for the dish — the
+ * word on that crate's front, which glows while the order waits on it
+ * (`stations/crate-calls.ts`). Plain "Crate" once everything is out.
+ */
+function crateLabel(state: KitchenState, dish: DishDef): HudText {
+    const wanted = dishIngredients(dish);
+    const missing = wanted.find(step => countOf(state, step.item, []) < wanted.filter(w => w.item === step.item).length);
+    return missing
+        ? { key: 'story.restaurant.station.crateOf', params: { item: ingredientName(missing.item) } }
+        : { key: 'story.restaurant.station.tag.crate' };
 }
 
 /** The order rail (§4.5): every open order, oldest first. */
