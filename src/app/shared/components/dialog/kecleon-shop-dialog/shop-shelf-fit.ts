@@ -8,11 +8,14 @@
  *
  * A daily counter holds six to a dozen wares, and the 44px icon grid built
  * for a sixty-slot storage box showed them as one short row in a dialog-sized
- * hole. A TILE spells out what a cell hides behind the cursor: the icon, the
- * name, the price in gold, and what the ware does. Tiles are used only when
- * EVERY ware on the shelf fits on one page of them; a shelf that would page
- * (a full bag on the Sell tab, a big Wares shelf) keeps the dense icon grid,
- * which is what paging is for.
+ * hole. A TILE names what a cell hides behind the cursor: the icon, the name
+ * and the price in gold. What the ware DOES is the Buy panel's alone (owner
+ * playtest 2026-11-13: "we shouldn't repeat the item details twice. we
+ * should keep the details in the Buy panel"), so a tile carries no
+ * description and is one fixed height. Tiles are used only when EVERY ware
+ * on the shelf fits on one page of them; a shelf that would page (a full bag
+ * on the Sell tab, a big Wares shelf) keeps the dense icon grid, which is
+ * what paging is for.
  *
  * Pure arithmetic over the shelf's measured box, in the pane's authored px
  * (`clientWidth` / `clientHeight`, which a CDK pane's zoom does not touch),
@@ -20,15 +23,14 @@
  * the number chosen here, so the CSS and this arithmetic cannot drift.
  */
 
-/** The narrowest a tile may be: an icon, a short name and a price. */
-export const WARE_TILE_MIN_WIDTH = 170;
+/** The narrowest a tile may be: an icon beside a short name and a price. */
+export const WARE_TILE_MIN_WIDTH = 140;
 
 /**
- * Tile heights, roomiest first: three lines of description, two, then one. Each is
- * the name line + the description lines + the ring clearance on both sides
- * + the border, rounded up with a little air.
+ * A tile's height: the name line and the price line under it, plus the ring
+ * clearance on both sides and the border, rounded up with a little air.
  */
-export const WARE_TILE_HEIGHTS = { threeLines: 74, twoLines: 60, oneLine: 46 } as const;
+export const WARE_TILE_HEIGHT = 46;
 
 /**
  * The gap between tiles, as an UPPER bound: the CSS gap is
@@ -42,14 +44,12 @@ export interface WareTileFit {
     readonly cols: number;
     /** Tile height in authored px. */
     readonly height: number;
-    /** Description lines the height leaves room for. */
-    readonly descLines: 1 | 2 | 3;
 }
 
 /**
- * The roomiest tile layout that shows all `count` wares at once in a
- * `width` x `height` box, or null when even one-line tiles would page (or
- * nothing has been measured yet).
+ * The tile layout that shows all `count` wares at once in a `width` x
+ * `height` box, or null when tiles would page (or nothing has been measured
+ * yet).
  */
 export function wareTileFit(box: { width: number; height: number }, count: number): WareTileFit | null {
     if (count <= 0 || box.width <= 0 || box.height <= 0) return null;
@@ -58,13 +58,6 @@ export function wareTileFit(box: { width: number; height: number }, count: numbe
     // narrow one beside empty slots.
     const used = Math.min(cols, count);
     const rowsNeeded = Math.ceil(count / used);
-    for (const [height, descLines] of [
-        [WARE_TILE_HEIGHTS.threeLines, 3],
-        [WARE_TILE_HEIGHTS.twoLines, 2],
-        [WARE_TILE_HEIGHTS.oneLine, 1],
-    ] as const) {
-        const rowsFit = Math.floor((box.height + WARE_TILE_GAP) / (height + WARE_TILE_GAP));
-        if (rowsFit >= rowsNeeded) return { cols: used, height, descLines };
-    }
-    return null;
+    const rowsFit = Math.floor((box.height + WARE_TILE_GAP) / (WARE_TILE_HEIGHT + WARE_TILE_GAP));
+    return rowsFit >= rowsNeeded ? { cols: used, height: WARE_TILE_HEIGHT } : null;
 }

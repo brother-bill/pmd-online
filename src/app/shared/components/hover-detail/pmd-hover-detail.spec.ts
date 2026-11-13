@@ -49,7 +49,8 @@ const COLUMNS = 4;
             role="grid"
             #hover="appPmdHoverDetail"
             [appPmdHoverDetail]="detail()"
-            [hoverDetailDisabled]="disabled()">
+            [hoverDetailDisabled]="disabled()"
+            [hoverDetailPreview]="preview()">
             @for (row of rows; track $index; let r = $index) {
             <li role="row">
                 @for (cell of row; track cell.title; let c = $index) {
@@ -74,6 +75,8 @@ class HoverHostComponent {
     readonly rows = [0, 1, 2].map(row => CELLS.slice(row * COLUMNS, (row + 1) * COLUMNS));
     readonly cursor = signal(0);
     readonly disabled = signal(false);
+    /** Off: the shortcuts only, the way the Kecleon counter uses it. */
+    readonly preview = signal(true);
     readonly empty = signal(false);
     /**
      * Off by default, so every test above the actions block is the card as
@@ -1048,6 +1051,50 @@ describe('PmdHoverDetailDirective', () => {
             press('pmdHoverDetailPrimary');
             await settleAction();
             expect(moves()).toEqual(['one Max Elixir']);
+        });
+
+        /**
+         * The Kecleon counter's Buy panel already follows the cursor, so a
+         * card there would repeat it (owner playtest 2026-11-13). Without
+         * the card, F and Y still buy; hover, focus, X and Tab open nothing.
+         */
+        it('keeps F and Y but opens no card when the preview is off', async () => {
+            const el = await renderWithActions();
+            fixture.componentInstance.preview.set(false);
+            flush();
+
+            hover(el, 1);
+            vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+            flush();
+            expect(cardText()).toBeNull();
+
+            widget(el, 2).focus();
+            flush();
+            vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+            flush();
+            expect(cardText()).toBeNull();
+            press('pmdHoverDetailActions');
+            const tab = key(widget(el, 2), 'Tab');
+            expect(tab.defaultPrevented).toBe(false);
+            expect(cardText()).toBeNull();
+            expect(document.activeElement).toBe(widget(el, 2));
+
+            key(widget(el, 2), 'f');
+            await settleAction();
+            press('pmdHoverDetailPrimary');
+            await settleAction();
+            expect(moves()).toEqual(['one Blast Seed', 'one Blast Seed']);
+        });
+
+        it('puts an open card away when the preview is turned off', async () => {
+            const el = await renderWithActions();
+            hover(el, 0);
+            vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+            flush();
+            expect(cardText()).not.toBeNull();
+            fixture.componentInstance.preview.set(false);
+            flush();
+            expect(cardText()).toBeNull();
         });
 
         it('stands down while the grid is disabled (a menu is open over it)', async () => {

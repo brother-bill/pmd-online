@@ -190,8 +190,8 @@ test.describe.serial('base camps (doc 65)', () => {
         expect(camp().residents).toEqual([onix.id]);
         await page.keyboard.press('Escape');
         await expect(areas).toBeHidden();
-        // Focus comes home to the Friend Areas cell, whose hover card an
-        // Escape would close first; the frame's X is the counter's way out.
+        // Focus comes home to the Friend Areas cell; the frame's X is the
+        // counter's way out.
         await closeDialog(wares);
 
         // ─── now the Register lets it join (left resting, to meet it at home) ───
