@@ -163,6 +163,19 @@ scene), and the tree-hut door stays a station on the Guild Grounds.
   `'north' | 'south'` (doc 19 §8 anticipated exactly this).
 - The transition is the plot's: walk INTO the exit rect with intent, a
   column of light (A5), fade, spawn at the paired `spawn-<dir>` point.
+- **Every exit is drawn and named** (owner playtest 2026-11-13: "I can't
+  tell how to return to the pokemon square ... the hitbox is hard to tell
+  since its invisible"). `district-exit-signs.ts` turns the exit rects the
+  overlap fires on into signs; `DistrictScene` draws each one
+  (`district-exit-markers.ts`: the trigger outlined exactly, gold chevrons
+  down a 40 px road patch leading in) and, when nothing else is in reach,
+  offers "[E] To Pokémon Square →" over it, the place named by the loading
+  curtain's own row. Pressing leaves exactly as walking in does (same
+  gates), and a screen reader hears it once per approach. The plot hands
+  the same signs to the camp's 3D view (`PlotFacts.exits`: a dirt trail, a
+  gold wash on the trigger, a low shaft of light). A new map gets all of it
+  by having exits. The road tile and arrow art are rows in
+  `exit-marker-art.config.ts`, requested only once `shipped`.
 - Cutscenes that anchor on a moved station (`team`+`quiz` in the Alakazam
   cutscene, `bank` in the plot cutscene) get a cross-map anchor lookup or are
   re-hosted on the district; ambient chatter grows a cast per scene.
