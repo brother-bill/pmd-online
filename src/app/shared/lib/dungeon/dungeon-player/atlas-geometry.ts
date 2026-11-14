@@ -7,11 +7,14 @@
  * AnimData.xml's numbers). The game never cuts that grid itself. It hands
  * Phaser the sheet AND its atlas JSON (`load.atlas`, in
  * `PokemonSpriteManager.queueAnimationFiles`), and Phaser cuts each frame at
- * the rectangle the JSON names, then centres the sprite on that rectangle.
+ * the rectangle the JSON names, then centers the sprite on that rectangle.
  * So the JSON IS the frame geometry on screen: frame `<Anim>-Anim_DDD_FFF`
  * must sit at `(FFF * frame_width, DDD * frame_height)` and be one cell in
- * size, and the sheet must be `frame_count` cells wide and one row per
- * direction tall.
+ * size (DDD is the direction's PMD index), and the sheet must be a whole
+ * number of cells that reaches every frame asked for. Two animations with
+ * different cell sizes (Idle 48x64 beside Walk 48x56) are no fault:
+ * SpriteCollab draws every cell around the same anchor at its center, so a
+ * frame cut on its own grid lines up with every other animation's.
  *
  * Fezandipiti's Idle (player report 2026-11-13) is what breaking it looks
  * like. The CDN re-published `Idle-Anim.png` on 2026-07-17 at 48x64 a cell
@@ -19,7 +22,7 @@
  * 40x56 cells out of a 240x448 sheet. Frame n of row d was cut 8n px left
  * and 8d px above its real cell and 8 px short each way, so each frame of
  * the idle showed a different slice of the art: the body slid between
- * frames and the edges of its neighbour cells bled in.
+ * frames and the edges of its neighbor cells bled in.
  *
  * This file is pure (no Phaser) so the CDN audit
  * (`scripts/audit-sprite-atlases.ts`) and the unit spec share one rule.

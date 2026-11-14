@@ -16,7 +16,7 @@ import {
  * the JSON has to tile the sheet at the manifest's cell size: frame F of
  * row D at (F * w, D * h), one cell big. The CDN shipped a 48x64 Idle sheet
  * with the 40x56 JSON of the sheet before it; these specs are that case and
- * its neighbours, built from the grid rather than copied per species.
+ * its neighbors, built from the grid rather than copied per species.
  */
 
 const EIGHT = ['down', 'down-right', 'right', 'up-right', 'up', 'up-left', 'left', 'down-left'];
