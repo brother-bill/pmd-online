@@ -35,7 +35,7 @@ import type { WorkMode } from '../../input/work/work-mode';
  * | press | a bottle ready | **✓** and *interact* |
  * | sink | dirty plates | the *work* glyph and "hold" (or "toggle") |
  * | table | a group waving to order | **!** and *interact* |
- * | crate | — | *interact* while the hands are free (its ingredient is drawn already) |
+ * | crate | — | *interact* and "take" with the ingredient's name, while the hands are free (owner 2026-11-13: say what is in it) |
  *
  * The stove's ring and the board's notches are drawn on EVERY station (they
  * are state, not prompts) — `stoveArcs` and `boardNotches` below.
@@ -52,6 +52,11 @@ export interface StationPrompt {
     word: string | null;
     /** A timed dish's band, said as its own word (`story.restaurant.doneness.<band>`) after `word`. */
     band?: string;
+    /**
+     * A crate's ingredient (an item id): the prompt says "take Steak", the
+     * name read like the ticket's steps (`ingredientName`).
+     */
+    item?: string;
     /** A board's strokes: done of need. */
     notches?: { done: number; need: number };
 }
@@ -170,7 +175,7 @@ export function stationPrompt(
             return waving ? { verb: 'interact', mark: '!', word: null } : null;
         }
         case 'crate':
-            return handsFree && station.crate !== '' ? { verb: 'interact', mark: null, word: null } : null;
+            return handsFree && station.crate !== '' ? { verb: 'interact', mark: null, word: null, item: station.crate } : null;
         default:
             return null;
     }

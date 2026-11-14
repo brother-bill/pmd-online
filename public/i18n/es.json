@@ -6215,7 +6215,8 @@
                 "noCook": "no se cocina",
                 "noChop": "no hace falta picar",
                 "chopHere": "pica aquí",
-                "chopDone": "picado"
+                "chopDone": "picado",
+                "fetch": "coger {{item}}"
             },
             "lobby": {
                 "title": "Mesa del chef",
