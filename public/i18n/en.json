@@ -5743,6 +5743,7 @@
             "help": "Chat help",
             "dungeonTitle": "Dungeon log and chat",
             "close": "Close chat",
+            "collapse": "Collapse the chat",
             "quick": "Quick Chat",
             "quickTitle": "Quick Chat phrases",
             "empty": "No messages yet. Quick Chat reaches everyone in the party.",

@@ -4056,6 +4056,7 @@
             "help": "Ayuda del chat",
             "dungeonTitle": "Registro de mazmorra y chat",
             "close": "Cerrar el chat",
+            "collapse": "Contraer el chat",
             "quick": "Chat rápido",
             "quickTitle": "Frases del chat rápido",
             "empty": "Aún no hay mensajes. El chat rápido llega a todo el grupo.",
