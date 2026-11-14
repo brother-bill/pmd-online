@@ -13,7 +13,13 @@ import {
 import type { ElementRef } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import {
+    createLibOverlay,
+    LibGameButtonDirective,
+    LibGamepadButton,
+    LibGamepadService,
+} from '@singularity/ngx-ui';
+import type { ConnectedPosition } from '@angular/cdk/overlay';
 import {
     LibGameMenuComponent,
     type LibGameMenuOption,
@@ -72,6 +78,17 @@ const PAD_ACTIONS = {
     QUICK: 'chatQuickWheel',
     CLOSE: 'chatClose',
 } as const;
+
+/**
+ * Where the help dialog opens against its info button: above the footer,
+ * its right edge on the button's (the button is the footer's last control),
+ * and below it where there is no room above, which is a phone held sideways,
+ * whose composer hangs from the top of the screen.
+ */
+const HELP_POSITIONS: ConnectedPosition[] = [
+    { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -6 },
+    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 6 },
+];
 
 /** Who hears a line said now — see `ChatWidgetComponent.reach`. */
 type ChatReach = 'solo' | 'world' | 'party' | 'worldParty';
@@ -158,13 +175,19 @@ const LOG_STICK_EPSILON_PX = 24;
  *   output in the last 5 seconds"); any new line brings it back. A floor's
  *   log never fades (owner 2026-11-03).
  * - **composing** (`chat.panelOpen()`) — input focused, rows clickable to
- *   mute, Quick Chat and the on-screen keyboard one press away, and off a
- *   floor the help line, Play Together and a close button.
+ *   mute, Quick Chat and the on-screen keyboard one press away, and an info
+ *   button that opens the chat's help (the key hints, the session notice,
+ *   Play Together) in a small dialog.
  *
  * T (also Y or /) toggles between them, ENTER opens the composer where the
  * scene has not already claimed the key (`enterOpensComposer`), SENDING
- * returns to resting and hands focus back to the game, and Escape returns
- * to resting without sending.
+ * returns to resting and hands focus back to the game, and Escape, the
+ * corner arrow or a click or tap anywhere outside the panel returns to
+ * resting without sending, the draft kept (owner playtest 2026-11-14).
+ *
+ * The corner arrow is in both states, always (`cornerExpanded`): composing
+ * it collapses the composer, and resting it folds and unfolds the log, the
+ * faded log included.
  *
  * Only peer chat gets a polite live announcement; the combat log stays
  * quiet.
@@ -249,24 +272,24 @@ const LOG_STICK_EPSILON_PX = 24;
             (focusout)="onPanelFocusOut($event)"
             [attr.aria-label]="panelTitle()">
             <h2 class="panel-title sr-only">{{ panelTitle() }}</h2>
-            <!-- The log's name, and the arrow that folds it to the newest
-                 two lines, in the top-right corner. No close button on a floor:
-                 Esc, B or sending puts the composer away, and the panel
-                 itself stays (owner 2026-11-03). -->
+            <!-- The log's name, and the expand/collapse arrow in the
+                 top-right corner. The arrow is there in EVERY state, resting,
+                 composing, folded or faded (owner playtest 2026-11-14: "The
+                 expand/collapse icon in the corner should always be there"),
+                 and it is the composer's pointer way out, which is why the
+                 footer has no close button. See cornerExpanded. -->
             <div class="log-head">
                 <span class="log-title" aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
-                @if (!chat.panelOpen()) {
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="log-fold"
-                    [attr.aria-expanded]="!logFolded()"
-                    [attr.aria-label]="t(logFolded() ? 'dungeon.hud.log.expand' : 'dungeon.hud.log.collapse')"
-                    [attr.title]="logFoldHint()"
+                    [attr.aria-expanded]="cornerExpanded()"
+                    [attr.aria-label]="cornerLabel()"
+                    [attr.title]="cornerHint()"
                     (mousedown)="$event.preventDefault()"
-                    (click)="toggleLogFold()">
-                    <app-hud-icon [name]="logFolded() ? 'chevron-up' : 'chevron-down'" />
+                    (click)="onCornerPress()">
+                    <app-hud-icon [name]="cornerExpanded() ? 'chevron-down' : 'chevron-up'" />
                 </button>
-                }
             </div>
             @if (quickOpen()) {
             <lib-game-menu
@@ -413,14 +436,21 @@ const LOG_STICK_EPSILON_PX = 24;
                 @if (!chat.panelOpen() && chat.unread() > 0) {
                 <span class="unread" aria-hidden="true">{{ chat.unread() }}</span>
                 }
-                @if (chat.panelOpen() && !store.dungeonActive()) {
+                <!-- Where the close button was (owner playtest 2026-11-14):
+                     the chat's help, behind an info icon. The corner arrow
+                     is the way out now. -->
+                @if (chat.panelOpen()) {
                 <button
+                    #helpButton
                     type="button"
-                    libGameBtn variant="secondary" class="close-btn icon-btn"
-                    (click)="closePanel()"
-                    [attr.title]="t('story.chat.close')"
-                    [attr.aria-label]="t('story.chat.close')">
-                    <span aria-hidden="true">✕</span>
+                    libGameBtn variant="secondary" class="help-btn icon-btn"
+                    aria-haspopup="dialog"
+                    [attr.aria-expanded]="helpOpen()"
+                    [attr.aria-controls]="helpId"
+                    [attr.title]="t('story.chat.help')"
+                    [attr.aria-label]="t('story.chat.help')"
+                    (click)="toggleHelp()">
+                    <app-hud-icon name="status" />
                 </button>
                 }
             </div>
@@ -429,31 +459,51 @@ const LOG_STICK_EPSILON_PX = 24;
             <app-chat-keyboard [(text)]="draft" [disabled]="pickerBlocked()"
                 (send)="sendTeamTalk(draft())" />
             }
-            @if (chat.panelOpen() && !store.dungeonActive()) {
-            <div class="chat-help">
+            }
+
+            <!-- The help, a small non-modal dialog the info button opens:
+                 what used to be the always-on key hint line and the "Chat
+                 help" disclosure. It stays in the DOM while shut ([hidden]),
+                 so the solo field's aria-describedby (the soloHint below)
+                 always resolves; open, it is lifted into an overlay pane
+                 (createLibOverlay), which gives it Esc, click-away and focus
+                 return to the info button. -->
+            <div
+                #helpBox
+                class="chat-help"
+                role="dialog"
+                tabindex="-1"
+                data-lib-focus-target
+                [id]="helpId"
+                [attr.aria-labelledby]="helpTitleId"
+                [hidden]="!helpOpen()">
+                <h3 class="help-title" [id]="helpTitleId">{{ t('story.chat.help') }}</h3>
                 <p class="notice hint-row">{{ hintText() }}</p>
-                <details>
-                    <summary>{{ t('story.chat.help') }}</summary>
-                    <p class="notice">{{ t('story.chat.sessionNotice') }}</p>
-                    @if (!inParty()) {
-                    @if (reach() === 'world') {
-                    <p class="notice">{{ t(worldNoticeKey) }}</p>
-                    } @else {
-                    <p class="notice" [attr.id]="noPartyReasonId">
-                        {{ t('story.chat.soloHint') }}
-                    </p>
-                    }
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary" class="start-party"
-                        (click)="openPartyDialog()">
-                        {{ t('story.chat.startParty') }}
-                    </button>
-                    }
-                </details>
+                <p class="notice">{{ t('story.chat.sessionNotice') }}</p>
+                @if (!inParty()) {
+                @if (reach() === 'world') {
+                <p class="notice">{{ t(worldNoticeKey) }}</p>
+                } @else {
+                <p class="notice" [attr.id]="noPartyReasonId">
+                    {{ t('story.chat.soloHint') }}
+                </p>
+                }
+                @if (!store.dungeonActive()) {
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="start-party"
+                    (click)="openPartyDialog()">
+                    {{ t('story.chat.startParty') }}
+                </button>
+                }
+                }
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="help-close"
+                    (click)="closeHelp()">
+                    {{ t('dialog_frame.close') }}
+                </button>
             </div>
-            }
-            }
         </section>
         </ng-template>
 
@@ -652,11 +702,15 @@ const LOG_STICK_EPSILON_PX = 24;
              *
              * Owner, 2026-09-20: "the chat when closed … should fade away if
              * there was no new output in the last 5 seconds". Off a floor the
-             * resting transcript and its head fade, and the panel shrinks to
-             * its footer, the chat input: the way in never disappears, which
-             * is the whole lesson of the 2026-09-12 "no chat appears" report.
-             * Any new line brings the log back. A floor's log never fades
-             * (owner 2026-11-03): there it is a HUD panel beside the bar.
+             * resting transcript and the log's name fade, and the panel
+             * shrinks to its footer, the chat input: the way in never
+             * disappears, which is the whole lesson of the 2026-09-12 "no
+             * chat appears" report. Neither does the corner arrow (owner
+             * playtest 2026-11-14: it used to fade with the head, so it
+             * appeared on closing and vanished five seconds later); pressed,
+             * it brings the log back, as any new line does. A floor's log
+             * never fades (owner 2026-11-03): there it is a HUD panel beside
+             * the bar.
              *
              * 'visibility' rather than 'aria-hidden': the log is a focusable
              * region (tabindex=0 under HUD focus, role=log), and aria-hidden
@@ -666,7 +720,7 @@ const LOG_STICK_EPSILON_PX = 24;
              * delayed to the end of the opacity run so the fade is seen.
              */
             .chat-panel.resting.idle .chat-log,
-            .chat-panel.resting.idle .log-head {
+            .chat-panel.resting.idle .log-title {
                 opacity: 0;
                 visibility: hidden;
                 max-height: 0;
@@ -871,7 +925,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 --hud-icon-size: 1em;
             }
 
-            /* The on-screen keyboard, send and close: small icon buttons
+            /* The on-screen keyboard, send and help: small icon buttons
                (owner 2026-11-03), named by aria-label and title. */
             .icon-btn {
                 display: inline-flex;
@@ -945,17 +999,68 @@ const LOG_STICK_EPSILON_PX = 24;
                 overflow-y: auto;
             }
 
+            /*
+             * ── The help dialog (owner playtest 2026-11-14) ─────────────
+             *
+             * Shut, it is a hidden child of the panel. Open, it is lifted
+             * into a CDK overlay pane at the end of <body>, outside this
+             * host, so the pane (pmd-chat-help-pane, styles.scss) carries
+             * the host's one magnified size, and the dialog takes the HUD
+             * body's 0.72em of it and states the chrome's 1.25 line box (see
+             * :host) itself; every other length is in em off that. The panel's own frame and
+             * gradient, since it opens over the game as the panel does. The
+             * pane is screen space and nothing zooms it, so the 44px touch
+             * floors below are real px.
+             */
             .chat-help {
+                box-sizing: border-box;
                 display: flex;
-                flex-wrap: wrap;
-                align-items: baseline;
-                gap: 0.25em 1em;
-                font-size: max(var(--pmd-hud-text-floor, 12px), 0.85em);
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.4em;
+                width: min(22em, calc(100vw - 16px));
+                max-height: min(26em, calc(100dvh - 16px));
+                overflow-y: auto;
+                padding: 0.6em 0.75em 0.7em;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
+                line-height: 1.25;
+                color: var(--dhud-text);
+                border: max(1px, #{design-em(chrome.$frame-width)}) solid var(--dhud-frame-soft);
+                border-radius: design-em(chrome.$radius);
+                background: var(--dhud-panel-bg);
+                background: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
+                box-shadow: 0 max(1px, #{design-em(chrome.$drop-y)}) 0 chrome.$drop-colour;
             }
 
-            summary {
-                cursor: pointer;
-                font-size: max(var(--pmd-hud-text-floor, 12px), 0.85em);
+            .chat-help[hidden] {
+                display: none;
+            }
+
+            .help-title {
+                margin: 0;
+                font-size: 1em;
+                font-weight: normal;
+                color: var(--dhud-header-text);
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+            }
+
+            /* The help's body copy reads at the dialog's own size, not the
+               panel's smaller notice size: it is the whole of the dialog. */
+            .chat-help .notice {
+                font-size: 1em;
+            }
+
+            .chat-help .lib-game-btn {
+                padding: 0.3em 0.7em;
+                border-radius: 0.25em;
+                border-width: max(1px, 0.03em);
+                font-size: 1em;
+            }
+
+            .help-close.lib-game-btn {
+                align-self: flex-end;
             }
 
             /*
@@ -1140,9 +1245,10 @@ const LOG_STICK_EPSILON_PX = 24;
                 /*
                  * A finger's targets (hub audit 2026-11-06: on a phone Quick
                  * Chat was 71x22, the keyboard and send icons 24x24 and the
-                 * field 27px tall). Every control in the panel is at least
-                 * 44 CSS px tall on a touch screen, and the square icon
-                 * buttons (keyboard, send, close, the fold arrow) 44 wide.
+                 * field 27px tall). Every control in the panel and its help
+                 * is at least 44 CSS px tall on a touch screen, and the
+                 * square icon buttons (keyboard, send, help, the corner
+                 * arrow) 44 wide.
                  * A real box, not an invisible slop around a small one: the
                  * footer sets them a few px apart, so slop wide enough for
                  * 44px would overlap the next button's and a tap between two
@@ -1150,16 +1256,9 @@ const LOG_STICK_EPSILON_PX = 24;
                  * keeps its compact sizes (owner 2026-11-03).
                  */
                 .chat-panel .lib-game-btn,
-                .chat-panel .talk-input {
+                .chat-panel .talk-input,
+                .chat-help .lib-game-btn {
                     min-height: 44px;
-                }
-
-                /* The help disclosure's summary is a control too. Padded
-                   to 44px rather than given a flex box, which would drop
-                   its disclosure arrow (a list-item marker). 1.25 is the
-                   chrome's line box (:host). */
-                .chat-panel summary {
-                    padding-block: max(0px, calc((44px - 1.25em) / 2));
                 }
 
                 .chat-panel .icon-btn.lib-game-btn,
@@ -1415,7 +1514,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 /* The fade itself is motion, so it is opt-out like the rest:
                    with reduced motion the log simply is or is not there. */
                 .chat-log,
-                .log-head {
+                .log-title {
                     transition:
                         opacity 400ms ease,
                         max-height 400ms ease,
@@ -1423,7 +1522,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 }
 
                 .chat-panel.resting.idle .chat-log,
-                .chat-panel.resting.idle .log-head {
+                .chat-panel.resting.idle .log-title {
                     transition:
                         opacity 400ms ease,
                         max-height 400ms ease,
@@ -1479,6 +1578,33 @@ export class ChatWidgetComponent {
     private readonly talkInput = viewChild<ElementRef<HTMLInputElement>>('talkInput');
     private readonly logBox = viewChild<ElementRef<HTMLDivElement>>('logBox');
     private readonly panelBox = viewChild<ElementRef<HTMLElement>>('panelBox');
+    private readonly helpBox = viewChild<ElementRef<HTMLElement>>('helpBox');
+    private readonly helpButton = viewChild<ElementRef<HTMLButtonElement>>('helpButton');
+
+    /**
+     * The chat's help, behind the footer's info button (owner playtest
+     * 2026-11-14: the always-on "Press T or Enter to chat" line "is not
+     * helpful and just wastes space"). Constant ids for the same reason as
+     * `noPartyReasonId`: one widget per document.
+     */
+    protected readonly helpId = 'pmd-chat-help';
+    protected readonly helpTitleId = 'pmd-chat-help-title';
+    protected readonly helpOpen = signal(false);
+
+    /**
+     * ngx-ui's one floating-panel primitive: Escape closes it (and only it,
+     * the composer stays) with focus back on the info button; a pointer
+     * anywhere else closes it where the pointer went; Tab stays inside while
+     * it is open. It opens on the dialog itself, so a screen reader reads
+     * its name and the hints from the top.
+     */
+    private readonly helpOverlay = createLibOverlay({
+        panelClass: 'pmd-chat-help-pane',
+        closeOnOutsidePointer: 'pointerdown',
+        positions: HELP_POSITIONS,
+        initialFocus: () => this.helpBox()?.nativeElement,
+        onClosed: () => this.helpOpen.set(false),
+    });
 
     /** Current Phaser scene key — the pill is world-scenes-only (WORLD_SCENES). */
     private readonly sceneKey = computed(() => this.scenes.currentScene()?.scene.key ?? null);
@@ -1769,8 +1895,10 @@ export class ChatWidgetComponent {
                         break;
                     case PAD_ACTIONS.CLOSE:
                         // B inside the wheel is LibGameMenu's back — ours
-                        // only closes the plain log panel
-                        if (this.chat.panelOpen() && !this.quickOpen()) this.closePanel();
+                        // only closes the plain log panel, and the help
+                        // before it, the way Escape does
+                        if (this.helpOpen()) this.closeHelp();
+                        else if (this.chat.panelOpen() && !this.quickOpen()) this.closePanel();
                         break;
                 }
             });
@@ -1834,6 +1962,7 @@ export class ChatWidgetComponent {
         // already gone, and there is no pill to hand it back to.
         effect(() => {
             if (!this.visible()) {
+                untracked(() => this.closeHelp(false));
                 this.chat.panelOpen.set(false);
                 this.quickOpen.set(false);
                 this.keyboardOpen.set(false);
@@ -1865,7 +1994,14 @@ export class ChatWidgetComponent {
         // report shortcut, which shares the button (ChatService).
         effect(() => this.chat.selectToggleLive.set(this.visible() && !this.pickerBlocked()));
 
+        // A click or tap anywhere outside the open panel puts the composer
+        // away (owner playtest 2026-11-14: "when I click out of the chat log,
+        // it doesn't unexpand back to the normal view"). Capture phase, so a
+        // canvas or a control that stops the event still counts.
+        document.addEventListener('pointerdown', this.onDocumentPointerDown, { capture: true });
+
         this.destroyRef.onDestroy(() => {
+            document.removeEventListener('pointerdown', this.onDocumentPointerDown, { capture: true });
             clearTimeout(this.idleTimer);
             this.chat.selectToggleLive.set(false);
             this.chat.panelOpen.set(false);
@@ -1945,8 +2081,13 @@ export class ChatWidgetComponent {
         this.focusTalkInput();
     }
 
-    /** Return focus to the canvas so Space/Enter act on the game after closing. */
+    /**
+     * Return focus to the canvas so Space/Enter act on the game after closing,
+     * unless it has already gone somewhere else on purpose: a click away that
+     * landed on another control leaves focus on that control.
+     */
     protected closePanel(restoreFocus = true): void {
+        this.closeHelp(false);
         this.keyboardOpen.set(false);
         this.quickOpen.set(false);
         this.quickGroup.set(null);
@@ -1961,6 +2102,11 @@ export class ChatWidgetComponent {
                     this.dialogService.hasOpenDialogs()
                 )
                     return;
+                const active = document.activeElement;
+                const panel = this.panelBox()?.nativeElement;
+                if (active instanceof HTMLElement && active !== document.body && !panel?.contains(active)) {
+                    return;
+                }
                 const canvas = this.scenes.getCurrentScene()?.game.canvas;
                 if (canvas) {
                     canvas.tabIndex = -1;
@@ -2235,20 +2381,103 @@ export class ChatWidgetComponent {
         this.uiSettings.toggleDungeonHudFold('log', this.phoneLayout.phone());
     }
 
+    // ─── the corner arrow, in every state (owner playtest 2026-11-14) ───
+
     /**
-     * "Battle log (L)", from the bound key, on a floor, where that key
-     * folds it. Off a floor no key does, so the hint is what the arrow does.
+     * Whether the log is showing in full right now, which is what the corner
+     * arrow's `aria-expanded` and its chevron say. Composing it always is
+     * (the composer never folds), and resting it is unless it is folded to
+     * its newest two lines or, off a floor, faded to its footer.
+     *
+     * The arrow used to exist only at rest, and the idle fade took it with
+     * the log, so after closing the composer the owner watched it appear and
+     * vanish and was left with T or the field as the only way back in. It
+     * now renders in both states and the fade leaves it standing.
      */
-    protected logFoldHint(): string {
-        if (!this.store.dungeonActive()) {
-            return this.t(this.logFolded() ? 'dungeon.hud.log.expand' : 'dungeon.hud.log.collapse');
+    protected readonly cornerExpanded = computed(
+        () =>
+            this.chat.panelOpen() ||
+            (!this.logFolded() && !(this.logIdle() && !this.store.dungeonActive())),
+    );
+
+    /**
+     * What a press on it does. Expanded it collapses: the composer goes back
+     * to the resting log (the same as Escape or a click away, the draft
+     * kept), and the resting log folds to its newest two lines. Collapsed it
+     * expands to the whole log, the faded one brought back.
+     *
+     * At rest it never opens the composer (owner 2026-11-14, asked between
+     * that and this): T, Enter or the field do that, and the arrow keeps the
+     * fold reachable by mouse and touch, not only by the floor's L key.
+     */
+    protected onCornerPress(): void {
+        if (this.chat.panelOpen()) {
+            this.closePanel();
+            return;
         }
+        if (this.cornerExpanded()) {
+            this.toggleLogFold();
+            return;
+        }
+        if (this.logFolded()) this.toggleLogFold();
+        this.logIdle.set(false);
+        this.armIdleFade();
+    }
+
+    protected cornerLabel(): string {
+        if (this.chat.panelOpen()) return this.t('story.chat.collapse');
+        return this.t(this.cornerExpanded() ? 'dungeon.hud.log.collapse' : 'dungeon.hud.log.expand');
+    }
+
+    /**
+     * "Battle log (L)", from the bound key, on a floor at rest, where that
+     * key folds it. Anywhere else no key does, so the hint is its name.
+     */
+    protected cornerHint(): string {
+        if (!this.store.dungeonActive() || this.chat.panelOpen()) return this.cornerLabel();
         const label = this.t('dungeon.hud.log.fold');
         const token = this.inputBindings.keysFor(INPUT_ACTIONS.DUNGEON_FOLD_LOG)[0];
         return token
             ? this.t('dungeon.hud.log.fold_hint', { label, key: keyName(token, (k, p) => this.t(k, p as Record<string, string | number>)) })
             : label;
     }
+
+    // ─── the help dialog and the click away ───
+
+    protected toggleHelp(): void {
+        if (this.helpOpen()) {
+            this.closeHelp();
+            return;
+        }
+        const element = this.helpBox()?.nativeElement;
+        const trigger = this.helpButton()?.nativeElement;
+        if (!element || !trigger || !this.chat.panelOpen()) return;
+        this.helpOpen.set(true);
+        this.helpOverlay.open({ trigger, element });
+    }
+
+    /** Shut the help; focus goes back to the info button unless told not to. */
+    protected closeHelp(restoreFocus = true): void {
+        if (this.helpOverlay.isOpen()) this.helpOverlay.close({ restoreFocus });
+        this.helpOpen.set(false);
+    }
+
+    /**
+     * Outside = not in the panel, not in the help (an overlay pane of its
+     * own), and not in any other overlay: a dialog opened over the composer
+     * owns its own clicks, and `pickerBlocked` already stands chat down
+     * while one is up.
+     */
+    private readonly onDocumentPointerDown = (event: PointerEvent): void => {
+        if (!this.chat.panelOpen() || this.dialogService.hasOpenDialogs()) return;
+        const target = event.composedPath()[0] ?? event.target;
+        if (!(target instanceof Node)) return;
+        if (this.panelBox()?.nativeElement.contains(target)) return;
+        if (this.helpBox()?.nativeElement.contains(target)) return;
+        const element = target instanceof Element ? target : target.parentElement;
+        if (element?.closest('.cdk-overlay-container')) return;
+        this.closePanel();
+    };
 
     /** Wait for the conditional input, and never steal focus from a newer dialog. */
     private focusTalkInput(): void {

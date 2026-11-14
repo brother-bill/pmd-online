@@ -374,11 +374,18 @@ describe('ChatWidgetComponent — finding chat without being told', () => {
         expect(ui.buttonLabels()).not.toContain('story.chat.teamtalk.enable');
     });
 
-    it('teaches the shortcut in the panel', async () => {
+    it('teaches the shortcut behind the info button, not on an always-on line', async () => {
+        // Owner playtest 2026-11-14: the "Press T or Enter to chat" line
+        // "is not helpful and just wastes space". It lives in the help now.
         const ui = await setup();
         ui.pill()?.click();
         ui.detect();
-        expect(ui.panel()?.textContent).toContain('story.chat.hint');
+        const hint = ui.root.querySelector<HTMLElement>('.hint-row')!;
+        expect(hint.textContent).toContain('story.chat.hint');
+        expect(hint.closest('[hidden]'), 'shut until asked for').not.toBeNull();
+        ui.root.querySelector<HTMLButtonElement>('.help-btn')!.click();
+        ui.detect();
+        expect(hint.closest('[hidden]')).toBeNull();
     });
 });
 
@@ -754,7 +761,7 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
             ui.input()!.dispatchEvent(new KeyboardEvent('keyup', { key: 'w', bubbles: true }));
             expect(gameKeyUp).toHaveBeenCalledTimes(1);
             // Tab stays native, including when focus moves off the text field.
-            const button = ui.root.querySelector<HTMLButtonElement>('.close-btn')!;
+            const button = ui.root.querySelector<HTMLButtonElement>('.help-btn')!;
             button.focus();
             const clockWhileBrowsing = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 201);
             try {
@@ -1075,7 +1082,10 @@ describe('ChatWidgetComponent — the corner it lives in', () => {
         expect(ui.pill()?.getAttribute('aria-keyshortcuts')).toBe('T Enter');
         ui.pill()!.click();
         ui.detect();
-        expect(ui.panel()?.textContent).toContain('story.chat.hintToggle');
+        ui.root.querySelector<HTMLButtonElement>('.help-btn')!.click();
+        ui.detect();
+        // Open, the help is lifted into an overlay pane, outside the widget.
+        expect(document.getElementById('pmd-chat-help')?.textContent).toContain('story.chat.hintToggle');
     });
 
     it('closes on the same key that opened it, while a typed T stays text', async () => {
@@ -1841,6 +1851,7 @@ describe('ChatWidgetComponent — one HUD panel, in the square and on a floor', 
         for (const ui of [await onAFloor(), (TestBed.resetTestingModule(), await inTheSquare())]) {
             const panel = ui.panel()!;
             expect(panel.querySelector('.close-btn')).toBeNull();
+            expect(panel.querySelector('.help-btn'), 'the help is the composer\'s').toBeNull();
             const fold = panel.querySelector<HTMLButtonElement>('.log-head .log-fold')!;
             expect(fold.hasAttribute('libgamebtn')).toBe(true);
             expect(panel.querySelector('.input-row .quick-btn')).not.toBeNull();
@@ -2111,6 +2122,9 @@ describe('ChatWidgetComponent — the floor’s log is one panel, bottom-left (o
         expect(ui.chat.panelOpen()).toBe(true);
         expect(ui.panel()!.closest('app-hud-dock')).not.toBeNull();
         expect(ui.panel()!.querySelector('.close-btn')).toBeNull();
+        // The corner arrow is the way out; the info button opens the help.
+        expect(ui.panel()!.querySelector('.log-head .log-fold')).not.toBeNull();
+        expect(ui.panel()!.querySelector('.help-btn')).not.toBeNull();
     });
 
     it('a typed line lands in the log, and the panel stays', async () => {
@@ -2417,5 +2431,260 @@ describe('ChatWidgetComponent — a taller log, within limits (owner 2026-11-10)
         const block = source.slice(source.lastIndexOf('@media (hover: none) and (pointer: coarse) {', at), at + 400);
         expect(block).toMatch(/\.chat-panel\.in-dock \{\s*max-height:\s*var\(--pmd-touch-dock-room, 48dvh\);/);
         expect(block).toMatch(/\.chat-panel\.in-dock \.chat-log \{\s*flex-shrink:\s*1;/);
+    });
+});
+
+/**
+ * Owner playtest 2026-11-14, on main: "when I click out of the chat log, it
+ * doesn't unexpand back to the normal view. and i see no way to collapse, i
+ * see the X button, when I click it, then the expand/collapse arrow button
+ * appears but then it disappears … The expand/collapse icon in the corner
+ * should always be there. No need for an X button on top of that … Can move
+ * the chat help to an info icon where the X button used to be".
+ *
+ * The rules, as states a player is in: the corner arrow exists in every one
+ * of them, a pointer outside the composer puts it away with the draft kept,
+ * and the help is a dialog behind an info button that Esc, B or a click away
+ * shuts without taking the composer with it.
+ */
+describe('ChatWidgetComponent — the corner arrow, the click away and the help (owner playtest 2026-11-14)', () => {
+    const corner = (ui: Awaited<ReturnType<typeof setup>>) =>
+        ui.root.querySelector<HTMLButtonElement>('.log-head button.log-fold');
+    const info = (ui: Awaited<ReturnType<typeof setup>>) =>
+        ui.root.querySelector<HTMLButtonElement>('.help-btn');
+    const help = () => document.getElementById('pmd-chat-help')!;
+    /** A pointer going down on `target`, the way a mouse or a finger does. */
+    const pointerDown = (target: EventTarget) =>
+        target.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+    const turn = () => new Promise(resolve => setTimeout(resolve));
+
+    /** Every rule the widget emitted that matches `el` and would hide it. */
+    function hidingRules(el: Element): string[] {
+        const found: string[] = [];
+        const walk = (list: CSSRuleList) => {
+            for (const rule of Array.from(list)) {
+                if (rule instanceof CSSStyleRule) {
+                    if (
+                        el.matches(rule.selectorText) &&
+                        /visibility:\s*hidden|display:\s*none|opacity:\s*0(?:[;\s]|$)/.test(rule.style.cssText)
+                    )
+                        found.push(rule.selectorText);
+                } else if ('cssRules' in rule) walk((rule as CSSGroupingRule).cssRules);
+            }
+        };
+        for (const sheet of Array.from(document.styleSheets)) {
+            if ((sheet.ownerNode?.textContent ?? '').includes('.talk-open')) walk(sheet.cssRules);
+        }
+        return found;
+    }
+
+    async function composing(scene: string = Scenes.HubWorld) {
+        const ui = await setup(scene);
+        if (scene === Scenes.Dungeon) {
+            ui.store.startDungeon();
+            ui.detect();
+        }
+        ui.press('t');
+        await turn();
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+        return ui;
+    }
+
+    it('keeps the arrow in every state, resting, composing, folded and faded, and the fade never hides it', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            const ui = await setup(Scenes.HubWorld);
+            const expectArrow = (state: string, expanded: 'true' | 'false') => {
+                const arrow = corner(ui);
+                expect(arrow, state).not.toBeNull();
+                expect(arrow!.getAttribute('aria-expanded'), state).toBe(expanded);
+                expect(arrow!.getAttribute('aria-label'), state).toBeTruthy();
+                // A real control in every state: never disabled, never out
+                // of the tab order, never hidden by a state's rule.
+                expect(arrow!.disabled, state).toBe(false);
+                expect(arrow!.getAttribute('tabindex'), state).toBeNull();
+                for (const el of [arrow!, arrow!.parentElement!]) {
+                    expect(hidingRules(el), state).toEqual([]);
+                }
+            };
+
+            expectArrow('resting', 'true');
+
+            ui.press('t');
+            vi.advanceTimersByTime(0);
+            ui.detect();
+            expectArrow('composing', 'true');
+            expect(corner(ui)!.getAttribute('aria-label')).toBe('story.chat.collapse');
+
+            // Composing, the arrow is the way out: the composer goes back to
+            // the resting log.
+            corner(ui)!.click();
+            ui.detect();
+            expect(ui.chat.panelOpen()).toBe(false);
+            expectArrow('resting again', 'true');
+
+            // Resting, it folds and unfolds the log.
+            corner(ui)!.click();
+            ui.detect();
+            expect(ui.panel()!.classList.contains('log-folded')).toBe(true);
+            expectArrow('folded', 'false');
+            corner(ui)!.click();
+            ui.detect();
+            expectArrow('unfolded', 'true');
+
+            // Faded off a floor: the log goes, the arrow stays and says so…
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
+            ui.detect();
+            expect(ui.panel()!.classList.contains('idle')).toBe(true);
+            expectArrow('faded', 'false');
+
+            // …and one press brings the log back.
+            corner(ui)!.click();
+            ui.detect();
+            expect(ui.panel()!.classList.contains('idle')).toBe(false);
+            expectArrow('woken', 'true');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('keeps it on a floor too, where the composer has it as well', async () => {
+        const ui = await composing(Scenes.Dungeon);
+        expect(corner(ui)!.getAttribute('aria-expanded')).toBe('true');
+        corner(ui)!.click();
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(corner(ui)).not.toBeNull();
+    });
+
+    it('puts the composer away on a click or tap outside it, keeps the draft, and gives focus back to the game', async () => {
+        const ui = await composing();
+        const field = ui.input()!;
+        field.value = 'half a thought';
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        ui.detect();
+
+        // Inside the panel is not away: the log, the field, the footer.
+        for (const inside of [ui.panel()!.querySelector('.chat-log')!, field, ui.panel()!]) {
+            pointerDown(inside);
+            ui.detect();
+            expect(ui.chat.panelOpen()).toBe(true);
+        }
+
+        pointerDown(ui.canvas);
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.panel()!.classList.contains('resting')).toBe(true);
+        await turn();
+        expect(document.activeElement).toBe(ui.canvas);
+
+        // The unsent line is still there when the composer comes back.
+        ui.press('t');
+        await turn();
+        ui.detect();
+        expect(ui.input()!.value).toBe('half a thought');
+    });
+
+    it('leaves focus on the control a click away landed on', async () => {
+        const ui = await composing();
+        const elsewhere = document.createElement('button');
+        ui.root.append(elsewhere);
+        pointerDown(elsewhere);
+        elsewhere.focus(); // the browser's own focus move on that press
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        await turn();
+        expect(document.activeElement).toBe(elsewhere);
+    });
+
+    it('does nothing on a click while resting, or while a dialog is up over the composer', async () => {
+        const ui = await setup();
+        pointerDown(ui.canvas);
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+
+        ui.press('t');
+        await turn();
+        ui.detect();
+        ui.modalOpen.set(true);
+        pointerDown(ui.canvas);
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+    });
+
+    it('has no close button beside Send: an info button opens the help as a labelled dialog', async () => {
+        const ui = await composing();
+        expect(ui.root.querySelector('.close-btn')).toBeNull();
+        const button = info(ui)!;
+        expect(button.getAttribute('aria-label')).toBe('story.chat.help');
+        expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+        expect(help().hidden).toBe(true);
+
+        button.click();
+        ui.detect();
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        expect(help().hidden).toBe(false);
+        expect(help().getAttribute('role')).toBe('dialog');
+        const title = document.getElementById(help().getAttribute('aria-labelledby')!);
+        expect(title?.textContent).toContain('story.chat.help');
+        // What used to be the always-on line and the "Chat help" disclosure.
+        expect(help().textContent).toContain('story.chat.hintToggle');
+        expect(help().textContent).toContain('story.chat.sessionNotice');
+        expect(help().textContent).toContain('story.chat.startParty');
+        // A second press on the same button shuts it.
+        button.click();
+        ui.detect();
+        expect(help().hidden).toBe(true);
+    });
+
+    it('shuts the help, and only the help, on Esc, B or a click away inside the panel', async () => {
+        const ui = await composing();
+        const button = info(ui)!;
+
+        // Esc: focus goes back to the info button and the composer stays.
+        button.focus();
+        button.click();
+        ui.detect();
+        help().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        ui.detect();
+        expect(help().hidden).toBe(true);
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(document.activeElement).toBe(button);
+
+        // The pad's B: the help first, the composer on the next press.
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        button.click();
+        ui.detect();
+        pad.press(LibGamepadButton.B);
+        pad.release(LibGamepadButton.B);
+        ui.detect();
+        expect(help().hidden).toBe(true);
+        expect(ui.chat.panelOpen()).toBe(true);
+
+        // A pointer in the help keeps it; one in the panel shuts it alone.
+        button.click();
+        ui.detect();
+        pointerDown(help().querySelector('.notice')!);
+        ui.detect();
+        expect(help().hidden).toBe(false);
+        pointerDown(ui.panel()!.querySelector('.chat-log')!);
+        ui.detect();
+        expect(help().hidden).toBe(true);
+        expect(ui.chat.panelOpen()).toBe(true);
+    });
+
+    it('goes with the composer on a click away outside both', async () => {
+        const ui = await composing();
+        info(ui)!.click();
+        ui.detect();
+        expect(help().hidden).toBe(false);
+        pointerDown(ui.canvas);
+        ui.detect();
+        expect(help().hidden).toBe(true);
+        expect(ui.chat.panelOpen()).toBe(false);
+        // Back in the panel, ready for the next time.
+        expect(ui.panel()!.contains(help())).toBe(true);
     });
 });
