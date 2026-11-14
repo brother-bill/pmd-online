@@ -33,11 +33,10 @@ Codex) is a **generated** full copy: `pnpm run agents:generate`.
   `apps/api-time`, `apps/pmd-online` or an apexbio repo otherwise sees none of
   this file, mounted superproject or not. Those are separate repositories, so
   it is done there.
-- **Submodule copies regenerate themselves** once the staged
-  `deploy/github/sync-submodule-agents-md.yml` is installed with its trigger
-  moved to `main`; until then, regenerate them by hand in each submodule. On a
-  push to `main` changing this file or the generator, it regenerates and merges
-  each submodule's copy on its `main`, and the next pointer bump records it.
+- **Submodule copies regenerate themselves** (`sync-submodule-agents-md.yml`):
+  on a push to `main` changing this file or the generator, it regenerates and
+  merges each submodule's copy on its `main`, and the next pointer bump records
+  it.
   Stale submodule copies in between are expected: `agents:check` only
   *warns*, unless the push itself changes this file, `AGENTS.md` or the
   generator. Then it fails; run `pnpm run agents:generate` (it rewrites the
@@ -109,8 +108,7 @@ its wire changes: every image is a proposed deploy restarting every player. Read
 
 ### apps/mediabot
 Local-first video production desk (Electron + Angular + Python GPU sidecar):
-transcript-driven editing and beat-synced assembly (it supersedes
-`apps/beat-editor`, whose CLI ships as `mediabot-ai`).
+transcript-driven editing and beat-synced assembly.
 **Not a web app**: it owns ffmpeg, the GPU and the filesystem, and the
 sandboxed renderer reaches them through one typed IPC contract
 (`apps/mediabot/shared/bridge.ts`). Read `apps/mediabot/CLAUDE.md` before
@@ -118,12 +116,11 @@ changing anything under it.
 
 ### apps/brobot, apps/brobot-admin-ui, apps/brobot-client
 The Twitch bot (`bro_____bot`), its admin site and its streamer-side client:
-three submodules, all workspace members (`pnpm-workspace.yaml` records when),
-being rebuilt in place from their 2022–2023 code.
+three submodules, all workspace members.
 Charter, architecture, Pokémon-transfer rules and tickets:
 [`brobot/migration-plan.md`](../../guidelines/brobot/migration-plan.md).
-- `apps/brobot`: NestJS API + Twitch chat/EventSub bot. Target: NestJS 11,
-  MikroORM + Postgres (no Prisma), Hetzner instead of AWS EC2/RDS.
+- `apps/brobot`: NestJS 11 API + Twitch chat/EventSub bot, MikroORM +
+  Postgres (no Prisma).
 - `apps/brobot-admin-ui`: public site and admin controls (Angular 21 zoneless,
   `libs/ngx-ui`): commands, leaderboard, team search, battles, OBS overlay.
   Server-side features only.
@@ -165,9 +162,8 @@ git submodule update --init --recursive
 
 `postinstall` sets the following on every `pnpm install`, plus
 `core.hooksPath .githooks` (on GitHub Actions only the last line: a
-self-hosted runner's checkout outlives the job, and the recursion and the
-pre-push hook it left there broke later checkouts and pushes, #1164); without
-pnpm, run them once per clone. They act only on initialized submodules, so a
+self-hosted runner's checkout outlives the job); without pnpm, run them once
+per clone. They act only on initialized submodules, so a
 partial-access checkout is safe, and you normally run nothing after a pull or
 branch switch.
 
@@ -178,11 +174,10 @@ git config fetch.recurseSubmodules on-demand  # fetch submodule commits a pulled
 git config fleet.integrationBranch main       # fleet worktrees are cut from, and PRs target, this
 ```
 
-Work merges into `main` since 2026-09-29
-([`workflow/branching-model.md`](../../guidelines/workflow/branching-model.md); superseded:
-[`workflow/release-train.md`](../../guidelines/workflow/release-train.md)).
+Work merges into `main`
+([`workflow/branching-model.md`](../../guidelines/workflow/branching-model.md)).
 `fleet.integrationBranch` is set anyway: unset, the runner falls back to the old
-integration branch while it exists on origin (deletion due 2026-10-13). The
+integration branch (`develop`) while it exists on origin. The
 runner resolves the branch once per repository for the worktree, commit count
 and PR target; a configured branch missing from origin fails the job.
 Submodules stay unconfigured: theirs is origin's default, their own `main`.
@@ -399,8 +394,8 @@ concurrently with another.** Enforced:
   `migration:pending`, `schema:update --dump`) shows applied and pending.
 
 These run **inside the `dev-api-time` container**, not on the host:
-`.env.development` is not shell-sourceable and the ORM resolves the RDS CA
-bundle from `process.cwd()`; `/workspace` there is a bind mount of the
+`.env.development` is not shell-sourceable, and the container's `DB_*` point
+at the dev stack's own Postgres (`dev-postgres`); `/workspace` there is a bind mount of the
 checkout the dev stack runs from, the fleet clone `~/fleet/singularity` on
 `temple-of-taha-wsl`, and the migration capabilities refuse any other. They call `node_modules/.bin/mikro-orm`, not `pnpm exec` (which
 triggers an install).
@@ -455,8 +450,7 @@ moves at that submodule's next deploy, not with the merge. A merge waits for
 the owner only when the PR ships **audio or copy the owner asked to review**
 and has not seen, carries
 unanswered **Questions for the owner**, or the brief says to check in first.
-Deploys, and approval-gated capabilities touching production, are the owner's
-("agents cannot merge" in older handoffs is outdated).
+Deploys, and approval-gated capabilities touching production, are the owner's.
 
 **Art ships without waiting for the owner** (owner rule, 2026-09-28): it merges
 once checks pass; the owner reviews it in the game. The PR lists the art it
@@ -471,8 +465,8 @@ behind these rules) and `archive/` (superseded docs, indexed by its README).
 
 ## Maintenance
 
-Run `guidelines/update-guidelines.sh` to refresh the Angular and backend docs
-under `guidelines/frontend/` and `guidelines/backend/`.
+Run `guidelines/update-guidelines.sh` to refresh the vendored Angular docs
+under `guidelines/frontend/a11y/` and `guidelines/frontend/angular-guides/`.
 
 
 ---
