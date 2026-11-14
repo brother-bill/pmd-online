@@ -152,13 +152,6 @@ export class HomeVisitStore {
         this.hostTimer = setInterval(() => void this.serveVisitors(), BALANCE.homeVisitHostTickMs);
     }
 
-    /** Test seam and teardown — stops the tick and forgets who we served. */
-    stopHost(): void {
-        if (this.hostTimer) clearInterval(this.hostTimer);
-        this.hostTimer = undefined;
-        this.sentTo.clear();
-    }
-
     /**
      * The editor committed. Anyone standing in the room should see the
      * change (doc 22 §6.1: "again after any editor commit while a visitor is

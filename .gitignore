@@ -1,6 +1,4 @@
 # See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
-scripts/test.py
-scripts/genAtlas
 public/assets
 local-assets
 # Third-party reference text the data generators read. It is other people's

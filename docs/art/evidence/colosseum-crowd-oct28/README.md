@@ -16,7 +16,8 @@ shinies …". The design is in doc 64 §8.2 ("As built"). This folder holds the
 
 ## Frame times
 
-Taken with `scripts/probe-colosseum-crowd.cjs` against the e2e build of
+Taken with `scripts/probe-colosseum-crowd.cjs` (a one-off probe, deleted
+2026-11-14; git history has it) against the e2e build of
 `main` (3d454c81) and of this branch. The Finale is bout 8, card seed 7, an
 exhibition at 1× with the presenter's tier pinned `high`, so the crowd
 stays live the whole bout.

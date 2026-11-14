@@ -124,11 +124,6 @@ const QUAD = (() => {
     return geometry;
 })();
 
-/** The card quad all cards share (x in [-0.5, 0.5], y in [0, 1]); never disposed per card. */
-export function cardQuad(): THREE.BufferGeometry {
-    return QUAD;
-}
-
 export class SpriteCard {
     readonly mesh: THREE.Mesh;
     private readonly uniforms: {

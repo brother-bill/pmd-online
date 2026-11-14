@@ -1471,39 +1471,6 @@ export class DungeonPlayer {
         }
     }
 
-    private parseAnimData(xmlData: any) {
-        const animData: Record<string, unknown> = {};
-        const targetAnims = ['Walk', 'Attack'];
-
-        const anims = xmlData.querySelectorAll('Anim');
-        anims.forEach((anim: Element) => {
-            const name = anim.querySelector('Name')?.textContent;
-
-            if (name && targetAnims.includes(name)) {
-                const frameWidth = parseInt(anim.querySelector('FrameWidth')?.textContent || '0');
-                const frameHeight = parseInt(anim.querySelector('FrameHeight')?.textContent || '0');
-                const durations = Array.from(anim.querySelectorAll('Duration')).map(d =>
-                    parseInt(d.textContent || '0'),
-                );
-
-                animData[name] = {
-                    frameWidth,
-                    frameHeight,
-                    durations,
-                    rushFrame:
-                        parseInt(anim.querySelector('RushFrame')?.textContent || '0') || undefined,
-                    hitFrame:
-                        parseInt(anim.querySelector('HitFrame')?.textContent || '0') || undefined,
-                    returnFrame:
-                        parseInt(anim.querySelector('ReturnFrame')?.textContent || '0') ||
-                        undefined,
-                };
-            }
-        });
-
-        return animData;
-    }
-
     private startAttackAnimation() {
         const gate = this.swingGate?.() ?? 'swing';
         if (gate === 'refuse') {

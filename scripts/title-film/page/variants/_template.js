@@ -1,5 +1,5 @@
 /**
- * A round-2 variation: one file, three exports (see main.js `loadVariant`).
+ * A film variant: one file, three exports (see main.js `loadVariant`).
  *
  *   intro(M, cut)  → { scenes, impacts, preload }   the 19.0 s film (cut `v-<key>`)
  *   title(M, cut)  → { scenes, impacts, preload }   the title screen idling (cut `v-<key>-title`)

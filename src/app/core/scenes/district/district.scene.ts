@@ -2405,11 +2405,6 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         return this.chatLayer?.bubbles;
     }
 
-    /** The emote stage over this map's speakers, for a subclass's own emote hooks. */
-    protected get chatEmotes(): SceneChatLayer['emotes'] | undefined {
-        return this.chatLayer?.emotes;
-    }
-
     /**
      * Who this client sees standing on this map — `__pmdTestApi.worldGhosts()`.
      * The two-client harness's only way to ask a district what it renders;

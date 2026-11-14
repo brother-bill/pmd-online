@@ -15,8 +15,6 @@ import { provideInputGlyphDevice } from '../../../../core/services/input/input-g
  */
 export type HudToolbarButton = 'face';
 
-export const HUD_TOOLBAR_BUTTONS: readonly HudToolbarButton[] = ['face'];
-
 /**
  * The keys that face in place: held Z (or C or R) on a keyboard, held Y on
  * a pad (`FACE_IN_PLACE_KEYS`, `FACE_IN_PLACE_BUTTON`). Neither collides

@@ -1,7 +1,9 @@
 /**
  * Round 3 — "town-r3": the town-diorama, fixed and extended (owner review
- * 2026-10-02). Shared by the cuts v-town-r3*, which differ only in their
- * PLAN (what interrupts the day, and when). Changes from town-diorama.js:
+ * 2026-10-02). Shared by the cuts built on it (town-final.js, town-v5/),
+ * which differ in their PLAN (what interrupts the day, and when). Changes
+ * from round 2's town-diorama.js (deleted with the other round-2 variants;
+ * git history has it):
  *
  *   - Dusk falls earlier (PLAN.dusk) and Ampharos lights only once it has
  *     (PLAN.amph): his lamp used to come on in broad daylight.
@@ -26,9 +28,9 @@
  * title pose, and from there the film IS the title screen (minus the
  * prompt and the footer, which only the title screen draws).
  *
- *   intro(M)     the 19.0 s film (cut v-town-diorama)
- *   title(M)     the title screen idling (cut v-town-diorama-title)
- *   wordmark()   the settled logo for render.mjs --logo town-diorama
+ *   makeIntro(M) the 19.0 s film
+ *   makeTitle(M) the title screen idling
+ *   wordmark()   the settled logo for render.mjs --logo <variant>
  *
  * Both cuts draw through the same `Town` compose code. The title is the
  * film's state at film time 16.5 + t, plus Pelipper's periodic pass, the

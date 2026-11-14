@@ -415,10 +415,6 @@ export class ColosseumPresenter {
         this.speed = speed;
     }
 
-    get currentSpeed(): ColosseumSpeed {
-        return this.speed;
-    }
-
     /** Stop after the beat in flight (leaving the scene). */
     stop(): void {
         this.stopRequested = true;

@@ -1620,16 +1620,6 @@ export class HomeEditorStore {
     // ─── inventory truth (doc 22 §4) ───
 
     /**
-     * Take one copy out of the player's things. The storeroom comes first —
-     * furniture is bulky and that is where the wares counter's deliveries
-     * settle — and the bag is the fallback for a piece just bought.
-     */
-    private async takeFromInventory(itemId: string): Promise<boolean> {
-        if (await this.save.consumeFromStorage(itemId, 1)) return true;
-        return this.save.removeFromBag(itemId, 1);
-    }
-
-    /**
      * Give one copy back, as ONE journalled transfer.
      *
      * Two fixes written in parallel meet here. `takeHomeItem` (PR #187) makes

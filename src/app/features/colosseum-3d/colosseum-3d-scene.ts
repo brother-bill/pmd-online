@@ -363,10 +363,6 @@ export class Colosseum3dScene {
         };
     }
 
-    resetStats(): void {
-        this.cpu.length = 0;
-    }
-
     /** Drawing-buffer px (y down) of a world point. */
     private project(p: THREE.Vector3): { x: number; y: number } {
         const v = this.scratch.copy(p).project(this.camera);

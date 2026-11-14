@@ -11,7 +11,6 @@
  */
 export const NIB_NICKNAME_CHOICE_ID = 'nib-nickname';
 export const NIB_NICKNAMES = ['keepsake', 'tag', 'hey-you'] as const;
-export type NibNicknameId = (typeof NIB_NICKNAMES)[number];
 
 /** A4-7a's beat: Nib's name back (`act4-epilogue.campaign.ts`). */
 export const NIB_NAME_RETURNED_BEAT = 'epilogue.names';

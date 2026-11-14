@@ -95,6 +95,8 @@ run offline.
 |---|---|---|
 | [`measure-sprite-load.ts`](measure-sprite-load.ts) | `measure:sprite-load` | The bytes each sprite animation set costs, downloaded from the live CDN |
 | [`measure-camera-jitter.ts`](measure-camera-jitter.ts) | `measure:camera-jitter` | Camera render jitter, replayed from Phaser's own arithmetic |
+| [`measure-suite-memory.mjs`](measure-suite-memory.mjs) | — | The unit suite's memory (PSS) per worker count; the source of `SUITE_MEMORY` in `vitest.config.ts`: `node scripts/measure-suite-memory.mjs 1 2 3 4` |
+| [`measure-unit-gate.mjs`](measure-unit-gate.mjs) | — | The unit suite the way the bump gate runs it (one worker, a 6 GiB heap, CPU hogs beside it), with per-file heap and per-test time through `vitest-profile-reporter.ts` |
 | [`measure-kitchen.ts`](measure-kitchen.ts) | `measure:kitchen` | The café's tick cost and wire bytes (doc 45 §3.2, §3.7) |
 | [`measure-secondary-terrain.ts`](measure-secondary-terrain.ts) | — | Secondary terrain (water, lava and the like) and its shoreline on 24 fixed-seed floors at four dungeon levels. It imports app code a plain loader cannot resolve, so bundle it first: `node -e "const r=require('node:module').createRequire(require.resolve('@angular/build/package.json')); r('esbuild').buildSync({entryPoints:['scripts/measure-secondary-terrain.ts'],bundle:true,platform:'node',outfile:'/tmp/pmd-terrain-measure.cjs'});"`, then `node /tmp/pmd-terrain-measure.cjs` |
 
@@ -148,20 +150,6 @@ The title screen's intro video, trailer and wordmark. Neither has a
 
 Their READMEs have the end-to-end steps; they need Playwright and ffmpeg.
 
-## Phaser parity (`phaser-parity/`)
-
-Frames from the built game on a frozen clock, compared pixel by pixel
-against the Phaser 3 reference set in
-[`docs/reference/phaser3/`](../docs/reference/phaser3/README.md) (doc 47
-P4-1). No `package.json` script.
-
-| File | Job |
-|---|---|
-| [`phaser-parity/capture.mjs`](phaser-parity/capture.mjs) | One PNG per scene per device pixel ratio: `node scripts/phaser-parity/capture.mjs [--only …] [--dpr …] [--out …]` |
-| [`phaser-parity/diff.mjs`](phaser-parity/diff.mjs) | Diffs a capture against the reference: `node scripts/phaser-parity/diff.mjs <candidate-dir>` |
-| [`phaser-parity/compare.mjs`](phaser-parity/compare.mjs) | The pixel comparison both of them use |
-| [`phaser-parity/determinism.js`](phaser-parity/determinism.js) | The page-side script that makes two captures of a frame identical |
-
 ## Tests of the scripts themselves
 
 | File | Run by |
@@ -172,4 +160,4 @@ P4-1). No `package.json` script.
 | [`patch-notes/patch-notes.test.mjs`](patch-notes/patch-notes.test.mjs) | `test:patch-notes` |
 | [`playwright-ci-policy.test.mjs`](playwright-ci-policy.test.mjs) | `test:e2e-config` (also a step of `pnpm run test`) |
 | [`e2e-build.test.mjs`](e2e-build.test.mjs) | `test:e2e-config` (also a step of `pnpm run test`) |
-| [`beatmap_test.py`](beatmap_test.py) | — (`python3 -m unittest discover -s scripts -p beatmap_test.py`; needs numpy) |
+| [`rhythm-chart/test_build_chart.py`](rhythm-chart/test_build_chart.py) | — (`python3 -m unittest discover -s scripts/rhythm-chart -p 'test_*.py'`; needs [`rhythm-chart/requirements.txt`](rhythm-chart/requirements.txt)) |

@@ -132,11 +132,6 @@ function ofType(pool: readonly string[], type: string): string[] {
     return pool.filter(s => speciesTypes(s).includes(type));
 }
 
-/** Every species a recipe fields. */
-export function recipeSpecies(r: SideRecipe): string[] {
-    return [...r.stars.map(s => s.species), ...r.army];
-}
-
 /** Propose a candidate for `bout` (unsized: the horde count is the knob). */
 export function proposeCandidate(bout: number, rng: () => number): ColosseumCandidate {
     const row: Row = C.ladder[bout]!;
@@ -370,12 +365,6 @@ export function withinCopiesCap(side: readonly ColosseumFighterSpec[]): boolean 
     const counts = new Map<string, number>();
     for (const f of side) counts.set(f.species, (counts.get(f.species) ?? 0) + 1);
     return [...counts.values()].every(n => n <= copiesCap(side.length));
-}
-
-/** Do the two sides share a species? (Never, by construction; the bank spec holds it.) */
-export function sidesOverlap(m: Pick<ColosseumMatchup, 'red' | 'blue'>): boolean {
-    const red = new Set(m.red.map(f => f.species));
-    return m.blue.some(f => red.has(f.species));
 }
 
 export interface GenerateOptions {

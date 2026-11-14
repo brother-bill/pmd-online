@@ -376,11 +376,6 @@ export class StoryDirectorService {
         };
     }
 
-    /** The live story snapshot (beats, clears, witnessed scenes, the clock), for readers outside the director. */
-    storySnapshot(): Promise<StorySnapshot> {
-        return this.snapshot();
-    }
-
     /**
      * Jirachi's Week as it stands (doc 68 §2.6): the square reads it to put
      * Jirachi to sleep on the crossroads stone between scenes, and the story

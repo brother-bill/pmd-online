@@ -1190,11 +1190,6 @@ export class PartySidebarComponent implements OnDestroy {
         return this.assets.getAssetUrl(`icon/${STATUS_META[type].icon}.png`);
     }
 
-    /** How many cards the team section holds (its tab says so). */
-    protected readonly cardCount = computed(
-        () => this.store.allyEntities().length + (this.session.isActive() ? this.session.peers().length : 0),
-    );
-
     /**
      * One-second heartbeat for the wait countdown. A signal, not a raw
      * clock read: this app is zoneless and OnPush, so a `Date.now()` the

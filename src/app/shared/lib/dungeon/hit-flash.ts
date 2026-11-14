@@ -45,8 +45,3 @@ export async function playHitBlink(
         if (i < blinkCount - 1) await wait();
     }
 }
-
-/** How long `playHitBlink` holds a turn, in ms. */
-export function hitBlinkMs(blinkCount = HIT_BLINK_COUNT, intervalMs = HIT_BLINK_INTERVAL_MS): number {
-    return Math.max(0, 2 * blinkCount - 1) * intervalMs;
-}

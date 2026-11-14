@@ -231,11 +231,6 @@ export function affixReach(affix: KitAffix, matchup: ColosseumMatchup, side: Col
     }
 }
 
-/** The species in a matchup, both sides (the title card's names). */
-export function titleSpecies(matchup: ColosseumMatchup): { red: ScoutGroup[]; blue: ScoutGroup[] } {
-    return { red: scoutSide(matchup.red), blue: scoutSide(matchup.blue) };
-}
-
 // ─── The strength readout (owner 2026-10-26: "hard to tell who's winning") ─
 
 export interface SideStrength {

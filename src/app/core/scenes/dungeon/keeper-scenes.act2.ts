@@ -316,7 +316,6 @@ export const RASCAL_REPORT_CHOICE_ID = 'rascal-report';
 /** Nib, a Shuppet: the forgotten toy (doc 68 §1.1). Its name is its own. */
 export const NIB = { species: 'Shuppet', dexNo: 353, name: 'Nib' } as const;
 export const ZANGOOSE = { species: 'Zangoose', dexNo: 335 } as const;
-export const SABLEYE = { species: 'Sableye', dexNo: 302 } as const;
 
 const zangoose = cast('zangoose');
 const nib = cast('nib');
