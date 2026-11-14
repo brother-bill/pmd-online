@@ -9,14 +9,14 @@ browser capture or deployment was performed.
 
 The characterization spec exercises the real functions:
 
-- [home3dPiece/home3dBoxFaces](../../src/app/features/home-3d/home-3d-layout.ts)
+- [home3dPiece/home3dBoxFaces](../../../src/app/features/home-3d/home-3d-layout.ts)
   through an explicit synthetic definition lookup, without changing the registry.
-- [home3dPieceMesh](../../src/app/features/home-3d/home-3d-room.ts), including the
+- [home3dPieceMesh](../../../src/app/features/home-3d/home-3d-room.ts), including the
   hidden-until-loaded path, five-face geometry and generated owned atlas.
-- [home3dBoxPixels/home3dBoxAtlas/home3dFiveFaceBoxGeometry](../../src/app/features/home-3d/home-3d-box.ts):
+- [home3dBoxPixels/home3dBoxAtlas/home3dFiveFaceBoxGeometry](../../../src/app/features/home-3d/home-3d-box.ts):
   source row orientation, the original image's left atlas half, the separately
   generated opaque back in the right half, and top/front/side/back UVs.
-- [home3dOpaqueAt](../../src/app/features/home-3d/home-3d-pick.ts) on real ray
+- [home3dOpaqueAt](../../../src/app/features/home-3d/home-3d-pick.ts) on real ray
   intersections, using the loaded material's texture and alpha threshold.
 
 The source/display conversion is
@@ -53,7 +53,7 @@ and is explicitly excluded.
 
 ## Recovered real-source corroboration
 
-The [lossless fixtures and provenance](../../src/testing/fixtures/held-furniture-renderer-proof/provenance.json)
+The [lossless fixtures and provenance](../../../src/testing/fixtures/held-furniture-renderer-proof/provenance.json)
 contain the rejected private dining candidate and the old rejected cropped
 comparison as unchanged PNG bytes plus exact RGBA data. The spec checks RGBA
 SHA256 values before use. The original PNG hash is

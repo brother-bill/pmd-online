@@ -1,7 +1,7 @@
 # Wild recruit acquisition: the client and the roster binding (ticket 6)
 
 Fleet job 3500, 2026-10-16. This is ticket 6 of
-[`wild-recruit-acquisition-protocol.md`](wild-recruit-acquisition-protocol.md),
+[`wild-recruit-acquisition-protocol.md`](../../handoffs/wild-recruit-acquisition-protocol.md),
 the client half of doc 28 §3.1. No gameplay call site asks for anything
 yet. Ticket 7 wires `onWildRecruit` to it. Until api-time ships the routes
 (ticket 4), every call misses and the recruit is local and unsealed, as it

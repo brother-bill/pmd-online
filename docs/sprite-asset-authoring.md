@@ -19,7 +19,7 @@ The premise that nothing is documented is partly outdated. Read these first:
 - [Decoration objects, §§1 and 3](design/31-decoration-objects.md): inventory,
   palette, prompt workflow and intended art specification.
 - [Town districts, §2](design/32-town-districts.md): painted maps and collision.
-- [September 15 handoff, §4](handoffs/2026-09-15-districts-and-west.md): locations
+- [September 15 handoff, §4](archive/handoffs/2026-09-15-districts-and-west.md): locations
   of the operator's custom-art tools and upload authentication.
 
 The last handoff locates the asset workspace at `~/pokemon-assets` and says

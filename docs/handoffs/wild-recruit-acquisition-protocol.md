@@ -24,7 +24,7 @@ Every number there is a design value until ticket 4 enforces it.
 | `apps/api-time` | `434be53` | yes (fetched 2026-10-16; read from `/workspace/apps/api-time`, which this worktree does not check out) |
 | `libs/pmd-contracts` (superproject) | `da19f7261` | yes |
 
-The audit's prior state ([`guild-register-acquisition-audit.md`](guild-register-acquisition-audit.md))
+The audit's prior state ([`guild-register-acquisition-audit.md`](../archive/handoffs/guild-register-acquisition-audit.md))
 still holds on these commits. There is no run, recruit, slot or pond route.
 `isMintable` covers quiz, partner and raid only. The drain retires generic
 wild requests unposted, and legacy run reports are pruned without a POST.

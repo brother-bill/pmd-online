@@ -476,7 +476,7 @@ Each item the plan named, with where it is:
   paths.
 - `dojo-seal.ts`'s signature checks and `RegistryService.verifyPeerAttestation` were read
   only at their call sites in `parse.ts:2761-2833`; the cryptographic review is the Guild
-  Register audit's (`docs/handoffs/guild-register-acquisition-audit.md`).
+  Register audit's (`docs/archive/handoffs/guild-register-acquisition-audit.md`).
 - `shared/lib/kitchen/kitchen-parse.ts` (the café's eight `ck*` payloads) and
   `spar-betting.ts` were confirmed to exist and to be the only path to state, not read
   line by line.

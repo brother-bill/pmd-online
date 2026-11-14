@@ -117,7 +117,7 @@ in the scrub because it costs nothing there.
 ## What this branch commits
 
 - This document. It is the gate text.
-- `docs/handoffs/2026-10-13-font-candidate.png`: the font comparison (item 2).
+- `docs/archive/handoffs/2026-10-13-font-candidate.png`: the font comparison (item 2).
 - `docs/reference/asset-pipeline/`: the pipeline fix for item 4, with its tests.
 - `docs/reference/history-scrub/scrub-expressions.txt`: the `--replace-text`
   file for item 5.

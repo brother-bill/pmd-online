@@ -66,7 +66,7 @@ within a week. Check the last CI run.
 | Layer | Tech | Purpose |
 |-------|------|---------|
 | UI / HUD | Angular 21 (signals, OnPush) | Overlays, menus, dialogs, status panels |
-| Game Engine | Phaser 4 (4.2.1, exact pin in `package.json`; upgraded from 3.90.0 on 2026-09-25, PR #380 — [doc 47 §14](docs/design/47-phaser-4-upgrade.md)) | Sprites, animation, particles, camera |
+| Game Engine | Phaser 4 (4.2.1, exact pin in `package.json`; upgraded from 3.90.0 on 2026-09-25, PR #380 — [doc 47 §14](docs/archive/design/47-phaser-4-upgrade.md)) | Sprites, animation, particles, camera |
 | Pokemon Data | @pkmn/dex + @pkmn/data | Species, moves, types, abilities (all gens) |
 | Damage Calc | `@smogon/calc/dist/adaptable` (`pmd-damage.ts:7`, the data-free entry since #813; generations come from our own `pmdGenerations`) | Mainline damage engine, PMD-adjusted |
 | State | NgRx Signal Store | Turn state, inventory, weather, explored tiles |
@@ -501,7 +501,7 @@ exists.
   - Cross-Eyed and Transformed stay unbuilt — nothing in this game produces
     them, so doc 30 §1.1 counts them as deliberately omitted, not missing.
   - Rhythm chart tempo (the generator's sub-harmonic, 83.35 BPM —
-    [nine-bullets handoff](docs/handoffs/2026-09-20-nine-bullets.md)): known;
+    [nine-bullets handoff](docs/archive/handoffs/2026-09-20-nine-bullets.md)): known;
     do not hand-edit the chart JSON.
   - Raid scaling for mixed-level parties (the entry below; there is no
     entry gate either).
@@ -517,7 +517,7 @@ exists.
   of Tiny Woods (`dungeon-select-dialog.component.ts:1504`) and nothing
   stops an under-leveled team walking in; the in-game guide says so
   (`features/wiki/wiki.content.ts:989`, `:1827`).
-  [Doc 18](docs/design/18-raid-balance.md) measures the gap and lays out
+  [Doc 18](docs/archive/design/18-raid-balance.md) measures the gap and lays out
   three options; its recommendation was built (#207) and reverted (#239).
   > Owner decision (2026-09-28): **not now — stability first.** A / B / C
   > are not to be built and doc 18 stays as analysis for later. (The

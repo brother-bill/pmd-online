@@ -32,9 +32,9 @@ the 3D shot is the view's dialog.
 
 | | before | after |
 |---|---|---|
-| 2D yard, noon | ![](2026-10-07-home-yard-before-2d-yard-noon.png) | ![](2026-10-07-home-yard-after-2d-yard-noon.png) |
-| 2D yard, 22:00 | ![](2026-10-07-home-yard-before-2d-yard-night.png) | ![](2026-10-07-home-yard-after-2d-yard-night.png) |
-| 3D yard | ![](2026-10-07-home-yard-before-3d-yard.png) | ![](2026-10-07-home-yard-after-3d-yard.png) |
+| 2D yard, noon | ![](2026-10-07-home-yard-before-2d-yard-noon.png) | ![](../../handoffs/2026-10-07-home-yard-after-2d-yard-noon.png) |
+| 2D yard, 22:00 | ![](2026-10-07-home-yard-before-2d-yard-night.png) | ![](../../handoffs/2026-10-07-home-yard-after-2d-yard-night.png) |
+| 3D yard | ![](2026-10-07-home-yard-before-3d-yard.png) | ![](../../handoffs/2026-10-07-home-yard-after-3d-yard.png) |
 | 2D cabin (unchanged) | ![](2026-10-07-home-yard-before-2d-cabin.png) | ![](2026-10-07-home-yard-after-2d-cabin.png) |
 
 The two "before" yard shots are the same picture, because the room had no

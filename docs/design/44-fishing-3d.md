@@ -461,7 +461,7 @@ Phaser 3 has no 3D renderer. Five ways to get one are compared below.
 
 _(corrected 2026-10-12: this was written on 2026-09-23, when the game ran
 Phaser 3.90. It moved to Phaser 4 on 2026-09-25 (`phaser: 4.2.1`,
-`package.json:86`; [doc 47](47-phaser-4-upgrade.md) §14, PR #380), and the
+`package.json:86`; [doc 47](../archive/design/47-phaser-4-upgrade.md) §14, PR #380), and the
 premise still holds: Phaser 4 has no 3D renderer either. Read "Phaser 3"
 below as the engine of the day. Option C is weaker under v4, not stronger:
 v4 removed `Mesh`/`Plane` and the Camera3D/Layer3D plugins (doc 47 §1.1,

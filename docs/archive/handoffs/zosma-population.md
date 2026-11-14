@@ -16,7 +16,7 @@ everywhere. "In town" is dropped, because the Zosma row already shows it as
 "Zosma 23/50". The API fields are unchanged (`totalTrainers`, `online`), and
 only the words a player reads changed.
 
-## Screenshots (`docs/pr-media/zosma-population/`)
+## Screenshots (`docs/archive/pr-media/zosma-population/`)
 
 e2e build, 1280×720, with `/api/pmd/population` and the relay's `/worlds`
 stubbed (`online: 37`, `totalTrainers: 1234`, Zosma 23/50).
