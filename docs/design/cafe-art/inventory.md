@@ -57,6 +57,18 @@ All new art is native 16 px per cell, in `assets/`, on the one palette.
 | `pan` | `Cafe_Pan.None` | `vessel_pan` |
 | `plateClean` / `plateDirty` / `plateStack` | `Cafe_Plate_*` | `plate_clean`, `plate_dirty`, `plate_stack` |
 
+## Timed food and the doneness gauge (`stations/food-art.ts`, `stations/prompts/`)
+
+Owner playtest 2026-11-13: the gauge now has a chip atop the dial that shows the food at its doneness and the stage's word. Until these frames exist, `food-art.ts` paints the food from `DONENESS_LOOKS` (an oval steak, a round hotcake stack) and the chip frame is drawn from the palette. Nothing in that PR is new art. When the frames land, `foodTexture()` returns the atlas frame instead of the painted texture, and both the pan and the chip pick it up.
+
+| Key | Today | New | Notes |
+|---|---|---|---|
+| steak on the pan / plate / chip, five stages | painted oval (`cafe-food-steak-<band>`) | `food_steak_raw`, `food_steak_rare`, `food_steak_medium`, `food_steak_well`, `food_steak_burnt` (12x12 each) | Seen from above, like the pan it sits in (`vessel_pan`). Rare to well done must differ in SHAPE as well as color: more sear marks and a smaller pink center each step, and burnt is charred and curled. The colors are `DONENESS_LOOKS.steak` snapped to the palette's reds and oaks |
+| hotcakes, five stages | painted disc (`cafe-food-hotcakes-<band>`) | `food_hotcakes_batter`, `food_hotcakes_fluffy`, `food_hotcakes_golden`, `food_hotcakes_crispy`, `food_hotcakes_burnt` (12x12) | Batter is a flat pale pour; fluffy, golden and crispy are a stack that browns and firms up; burnt is black-edged |
+| gauge chip frame | drawn: 1 px ink, 1 px honey oak, cream fill, ink tail | optional `hud_chip` 9-slice (6x6, 2 px border) plus `hud_chip_tail` (5x3) | Only if the drawn frame reads wrong next to the HUD's own frames. The border swaps to leaf green (ordered band) and Spinda red (about to burn) in code, so the slice's border must be a separate layer or a tintable gray |
+
+All of these go in the café atlas (`CAFE_ATLAS`, `feature/cafe/<version>/`) through `scripts/build-cafe-art.ts`. They use the 29-color palette and binary alpha, with no baked shadow, and come from the PixelLab pipeline.
+
 ## Dining
 
 | Cell kind | Today | New | Notes |

@@ -8,15 +8,21 @@ import type { KitchenLayerContext } from '../../kitchen-layers';
 import { ROOM_CELL_PX } from '../../restaurant-map';
 import { promptGlyph } from './prompt-glyphs';
 import type { PromptVerb, StationPrompt } from './prompt-model';
-import { boardNotches, stationPrompt, stoveArcs, stoveBands } from './prompt-model';
+import { boardNotches, stationPrompt, stoveArcs } from './prompt-model';
 import type { StoveBands } from './prompt-model';
 import { KITCHEN_TEXT_PX } from '../../kitchen-text';
 import { CAFE_SURFACE_LIFT } from '../../../../../shared/config/restaurant/cafe-furniture';
 import { DONENESS_LOOKS } from '../../../../../shared/config/restaurant/doneness-look';
+import { makeWorldTextReadable, readableGrowth } from '../../../../../shared/lib/canvas-text/screen-text-size';
+import { foodTexture } from '../food-art';
+import { chipLanes, donenessGauge } from './doneness-gauge';
+import type { DonenessGauge } from './doneness-gauge';
 import { ingredientName } from '../../../../../shared/config/recipes.config';
 
 export { boardNotches, platedBandWord, stationPrompt, stoveArcs, stoveBands } from './prompt-model';
 export type { StationPrompt, StoveArcs, StoveBands } from './prompt-model';
+export { chipLanes, donenessGauge, wantedBands } from './doneness-gauge';
+export type { DonenessGauge } from './doneness-gauge';
 
 /**
  * `stations/prompts/` (doc 45 §16.2, §16.3, R13): the stove's three arcs,
@@ -27,14 +33,31 @@ export type { StationPrompt, StoveArcs, StoveBands } from './prompt-model';
  *   the WARNING (amber, "!"). The whole track is drawn faint from the moment
  *   the pot starts, so the window a player is aiming for is visible before
  *   they reach it; the fill runs over it in solid colour.
- * - **A timed dish's ring** (a steak, owner 2026-11-06) is its BANDS instead:
- *   raw, then the dish's three (rare, medium, well done) in their own
- *   colours (`doneness-look.ts`), a white notch at the start of each, and a
- *   red cap where it burns. The track shows every band from the moment the
- *   steak goes on; the fill runs over it in the band's own colour, and a
- *   white pip rides its tip, so "how long until medium" is a distance on
- *   the ring. The band's word is the prompt's (`stationPrompt`), and a tick
- *   sounds at each crossing (`kitchenSoundCues`).
+ * - **A timed dish's gauge** (a steak, hotcakes; owner 2026-11-06, redone
+ *   after the owner's playtest of 2026-11-13: "ugly and hard to tell what
+ *   was going on") is its BANDS instead, and a chip atop them
+ *   (`doneness-gauge.ts`):
+ *   - the dial: raw, then the dish's three bands (rare, medium, well done)
+ *     in their own colours (`doneness-look.ts`) on an ink track, a cream
+ *     divider at the start of each and a red cap where it burns. Bands
+ *     ahead are thin, bands passed are thick, and a cream pip with an ink
+ *     rim rides the tip, so "how long until medium" is a distance on the
+ *     ring. Every band an open order asks for is BRACKETED in brass, inside
+ *     and out — a shape, not only a colour;
+ *   - the chip, centred atop the dial: a cream ticket (ink edge, honey-oak
+ *     border: the café HUD's frame, `cafe-art/style-guide.md`) holding the
+ *     food in the pan as it looks now (`food-art.ts`) and the stage's word
+ *     in bold ink — Raw, Rare, Medium, Well done, Burnt — with a ✓ and a
+ *     green border while it is in an ordered band, and a ! in red with a
+ *     flashing red border once it is about to burn (the stove's own ✓ / !
+ *     stand down for a timed dish). Chips on neighbouring
+ *     stoves step up a lane rather than overlap (`chipLanes`), and the
+ *     faced station's name and prompt stand over the chip (`labelsAbove`).
+ *     The word is held to the readable floor (`makeWorldTextReadable`), so
+ *     a phone's close camera raises it; the phone's Glance keeps the
+ *     picture and drops the word, as it drops the order bubbles.
+ *   A tick sounds at each crossing (`kitchenSoundCues`) and a screen reader
+ *   hears each band (`kitchen-announcements.ts`).
  * - **The board's notches**: one pip per stroke the ingredient needs, lit as
  *   they land — the count, not a clock, because chopping is counted (§16.2).
  * - **The prompt** (`prompt-model.ts`): mark, the player's own glyph for the
@@ -49,6 +72,19 @@ const TOP_RISE = 4;
 const UI_DEPTH = DISTRICT_DEPTHS.stationLabel - 1;
 const RING_R = 7;
 
+/** The chip's text: the café's ink (style guide), Spinda red once burnt. */
+const CHIP_INK = '#282018';
+const CHIP_BURNT = '#a83830';
+/** The food's picture in a chip, world px at the label's authored size. */
+const CHIP_ICON = 9;
+/** Inner padding of a chip, world px, inside its 2 px frame. */
+const CHIP_PAD_X = 1.5;
+const CHIP_PAD_Y = 0.5;
+/** The chip's frame: 1 px ink, then 1 px honey oak (green while on an ordered band). */
+const CHIP_FRAME = 2;
+/** Clear world px between the dial's top and the lowest chip, and between lanes. */
+const CHIP_GAP = 1;
+
 const COLOURS = {
     track: 0x000000,
     cook: 0xffb347,
@@ -59,7 +95,31 @@ const COLOURS = {
     raw: 0xd8dce4,
     bandMark: 0xffffff,
     burn: 0xff4a4a,
+    // The café palette (docs/design/cafe-art/style-guide.md).
+    ink: 0x282018,
+    cream: 0xf8f0c8,
+    oak: 0xa87038,
+    brass: 0xe8b030,
+    leaf: 0x58b858,
+    spindaRed: 0xd85848,
 } as const;
+
+/** One stove's gauge as laid out this frame. */
+interface PlacedGauge {
+    cell: number;
+    gauge: DonenessGauge;
+    /** The chip's box, world px (the frame included). */
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}
+
+/** A stove's chip objects, made the first frame it shows a gauge and reused after. */
+interface ChipObjects {
+    label: Phaser.GameObjects.Text;
+    icon: Phaser.GameObjects.Image;
+}
 
 const MARK_COLOUR: Record<NonNullable<StationPrompt['mark']>, string> = {
     '↑↓': '#7fd3ff',
@@ -77,12 +137,19 @@ export interface PromptsInput {
 export class StationPrompts {
     private readonly g: Phaser.GameObjects.Graphics;
     private readonly label: Phaser.GameObjects.Text;
+    /** The chips' frames, over the ring. */
+    private readonly chipFrames: Phaser.GameObjects.Graphics;
+    /** Stove cell → its chip's text and picture. */
+    private readonly chips = new Map<number, ChipObjects>();
+    /** Stove cell → the top of its chip this frame (`labelsAbove`). */
+    private readonly chipTops = new Map<number, number>();
     private announced: string | null = null;
     private fetchItem = '';
     private fetchText = '';
 
     constructor(private readonly ctx: KitchenLayerContext) {
         this.g = ctx.scene.add.graphics().setDepth(UI_DEPTH + 0.5);
+        this.chipFrames = ctx.scene.add.graphics().setDepth(UI_DEPTH + 1.5);
         this.label = ctx
             .text(0, 0, '', KITCHEN_TEXT_PX.label, { stroke: '#000000', strokeThickness: 2, fontStyle: 'bold' })
             .setOrigin(0.5, 1)
@@ -93,24 +160,38 @@ export class StationPrompts {
     render(state: KitchenState, input: PromptsInput): void {
         this.g.clear();
         const grid = this.ctx.grid;
+        const gauges: { cell: number; gauge: DonenessGauge }[] = [];
         grid.stations.forEach((station, at) => {
             const cell = state.cells[at];
             if (!cell) return;
-            if (station.kind === 'stove') this.drawStove(state, cell.holds[0], station.c);
-            else if (station.kind === 'board') this.drawNotches(state, cell.holds[0], station.c);
+            if (station.kind === 'stove') {
+                const gauge = this.drawStove(state, cell.holds[0], station.c);
+                if (gauge) gauges.push({ cell: station.c, gauge });
+            } else if (station.kind === 'board') this.drawNotches(state, cell.holds[0], station.c);
         });
+        this.drawChips(gauges);
         this.drawPrompt(state, input);
     }
 
-    private drawStove(state: KitchenState, id: number | undefined, c: number): void {
+    /**
+     * Where labels over `cell` start (their bottom edge, world px) when a
+     * doneness chip stands atop it this frame; null when none does.
+     */
+    labelsAbove(cell: number): number | null {
+        const top = this.chipTops.get(cell);
+        return top === undefined ? null : top - 1;
+    }
+
+    /** A stove's ring; a timed dish's gauge is handed back for its chip. */
+    private drawStove(state: KitchenState, id: number | undefined, c: number): DonenessGauge | null {
         const vessel = id === undefined ? undefined : state.items[id];
-        const bands = vessel ? stoveBands(state, vessel) : null;
-        if (bands) {
-            this.drawBands(bands, c);
-            return;
+        const gauge = vessel ? donenessGauge(state, vessel) : null;
+        if (gauge) {
+            if (gauge.ring) this.drawBands(gauge.ring, gauge.wanted, c);
+            return gauge;
         }
         const arcs = vessel ? stoveArcs(state, vessel) : null;
-        if (!arcs) return;
+        if (!arcs) return null;
         const { x, y } = this.centre(c);
         const g = this.g;
         g.lineStyle(3, COLOURS.track, 0.45).strokeCircle(x, y, RING_R);
@@ -122,10 +203,16 @@ export class StationPrompts {
         this.arc(0, Math.min(arcs.at, arcs.done), COLOURS.cook, 1, x, y);
         if (arcs.at > arcs.done) this.arc(arcs.done, Math.min(arcs.at, arcs.warn), COLOURS.done, 1, x, y);
         if (arcs.at > arcs.warn) this.arc(arcs.warn, arcs.at, COLOURS.warn, 1, x, y);
+        return null;
     }
 
-    /** A timed dish's band ring: the track, the fill in each band's colour, a notch per band, the burn cap and the tip. */
-    private drawBands(ring: StoveBands, c: number): void {
+    /**
+     * A timed dish's dial: an ink track; each span (raw, the three bands) in
+     * its colour, thin ahead of the dish and thick behind it; a cream divider
+     * at each band's start and a red cap where it burns; every band an open
+     * order wants bracketed in brass; and the tip, a cream pip with an ink rim.
+     */
+    private drawBands(ring: StoveBands, wanted: readonly number[], c: number): void {
         const look = DONENESS_LOOKS[ring.dish];
         if (!look) return;
         const { x, y } = this.centre(c);
@@ -137,37 +224,156 @@ export class StationPrompts {
             [b1, b2, look.bands[1]],
             [b2, 1, look.bands[2]],
         ];
-        // A dark outline under the band arcs, so each band's own colour reads against the stove.
-        g.lineStyle(5, COLOURS.track, 0.8).strokeCircle(x, y, RING_R);
-        // Ahead of the dish: each band in its colour, a little dimmed and thin.
-        for (const [from, to, colour] of spans) this.arc(from, to, colour, 0.85, x, y, 1.5);
-        // Behind it: the same bands, full and thick — the fill.
+        // The track, in the café's ink, so every band's colour reads against the stove and the pan.
+        g.lineStyle(5, COLOURS.ink, 0.9).strokeCircle(x, y, RING_R);
+        // An ordered band: a brass bracket inside and outside its span.
+        for (const band of wanted) {
+            const [from, to] = spans[band + 1];
+            this.arc(from, to, COLOURS.brass, 1, x, y, 1.25, RING_R + 3);
+            this.arc(from, to, COLOURS.brass, 1, x, y, 1.25, RING_R - 3);
+        }
+        // Ahead of the dish: each band, thin.
+        for (const [from, to, colour] of spans) this.arc(Math.max(from, ring.at), to, colour, 0.9, x, y, 1.5);
+        // Behind it: the same bands, thick — the fill.
         for (const [from, to, colour] of spans) this.arc(from, Math.min(to, ring.at), colour, 1, x, y, 3.5);
-        // Each band's start, marked across the ring.
-        for (const at of ring.bands) this.tick(at, COLOURS.bandMark, x, y);
-        if (ring.burns) this.tick(1, COLOURS.burn, x, y);
+        // Each band's start, a cream divider across the track.
+        for (const at of ring.bands) this.tick(at, COLOURS.cream, x, y, 1);
+        if (ring.burns) this.tick(1, COLOURS.spindaRed, x, y, 2);
         // The tip: where the dish is now.
         const angle = -Math.PI / 2 + ring.at * Math.PI * 2;
-        g.fillStyle(COLOURS.bandMark, 1).fillCircle(x + Math.cos(angle) * RING_R, y + Math.sin(angle) * RING_R, 1.25);
+        const tipX = x + Math.cos(angle) * RING_R;
+        const tipY = y + Math.sin(angle) * RING_R;
+        g.fillStyle(COLOURS.ink, 1).fillCircle(tipX, tipY, 2.25);
+        g.fillStyle(COLOURS.cream, 1).fillCircle(tipX, tipY, 1.5);
+    }
+
+    /**
+     * The chips over every gauge this frame: laid out (`chipLanes`), then
+     * framed, pictured and worded. A chip is made the first frame its stove
+     * shows a gauge and hidden, not destroyed, when it stops.
+     */
+    private drawChips(gauges: readonly { cell: number; gauge: DonenessGauge }[]): void {
+        this.chipFrames.clear();
+        this.chipTops.clear();
+        const glance = this.ctx.glance();
+        const live = new Set<number>();
+        const sized = gauges.map(({ cell, gauge }) => {
+            live.add(cell);
+            const chip = this.chipFor(cell);
+            const word = this.ctx.storyText(gauge.word);
+            const text = `${word}${gauge.onWanted ? ' ✓' : ''}${gauge.warning ? ' !' : ''}`;
+            if (chip.label.text !== text) chip.label.setText(text);
+            const colour = gauge.band >= 3 || gauge.warning ? CHIP_BURNT : CHIP_INK;
+            if (chip.label.style.color !== colour) chip.label.setColor(colour);
+            chip.label.setVisible(!glance);
+            // The picture grows with the word when the readable floor raises it.
+            const icon = CHIP_ICON * readableGrowth(chip.label);
+            const wordW = glance ? 0 : chip.label.displayWidth + 1;
+            const innerH = Math.max(icon, glance ? 0 : chip.label.displayHeight);
+            return {
+                cell,
+                gauge,
+                chip,
+                icon,
+                width: icon + wordW + 2 * (CHIP_PAD_X + CHIP_FRAME),
+                height: innerH + 2 * (CHIP_PAD_Y + CHIP_FRAME),
+            };
+        });
+        const w = this.ctx.grid.w;
+        const lanes = chipLanes(
+            sized.map(({ cell, width }) => ({ x: this.centre(cell).x, width, row: Math.floor(cell / w) })),
+            CHIP_GAP,
+        );
+        const laneH = Math.max(0, ...sized.map(chip => chip.height)) + CHIP_GAP;
+        sized.forEach((one, i) => {
+            const { x, y } = this.centre(one.cell);
+            const bottom = y - RING_R - 3 - CHIP_GAP - lanes[i] * laneH;
+            const placed: PlacedGauge = {
+                cell: one.cell,
+                gauge: one.gauge,
+                left: x - one.width / 2,
+                top: bottom - one.height,
+                width: one.width,
+                height: one.height,
+            };
+            this.drawChip(placed, one.chip, one.icon, lanes[i] === 0, glance);
+            this.chipTops.set(one.cell, placed.top);
+        });
+        for (const [cell, chip] of this.chips) {
+            if (live.has(cell)) continue;
+            if (chip.label.visible) chip.label.setVisible(false);
+            if (chip.icon.visible) chip.icon.setVisible(false);
+        }
+    }
+
+    /** One chip: the frame (and, on the lowest lane, a tail down to its dial), the picture, the word. */
+    private drawChip(at: PlacedGauge, chip: ChipObjects, icon: number, tail: boolean, glance: boolean): void {
+        const f = this.chipFrames;
+        const { left, top, width, height, gauge } = at;
+        const cx = left + width / 2;
+        const bottom = top + height;
+        f.fillStyle(COLOURS.ink, 1).fillRect(left, top, width, height);
+        if (tail) f.fillTriangle(cx - 2.5, bottom - 0.5, cx + 2.5, bottom - 0.5, cx, bottom + CHIP_GAP + 2);
+        f.fillStyle(this.chipBorder(gauge), 1).fillRect(left + 1, top + 1, width - 2, height - 2);
+        f.fillStyle(COLOURS.cream, 1).fillRect(left + CHIP_FRAME, top + CHIP_FRAME, width - 2 * CHIP_FRAME, height - 2 * CHIP_FRAME);
+        const midY = top + height / 2;
+        const iconX = left + CHIP_FRAME + CHIP_PAD_X + icon / 2;
+        const texture = foodTexture(this.ctx.scene, gauge.dish, gauge.band);
+        if (texture) {
+            if (chip.icon.texture.key !== texture) chip.icon.setTexture(texture);
+            chip.icon.setPosition(iconX, midY).setDisplaySize(icon, icon).setVisible(true);
+        } else {
+            chip.icon.setVisible(false);
+        }
+        if (!glance) chip.label.setPosition(iconX + icon / 2 + 1, midY);
+    }
+
+    /**
+     * The chip's inner border: Spinda red about to burn (flashing on the
+     * scene clock, steady under reduced motion), leaf green in an ordered
+     * band, honey oak otherwise. The word's ! and ✓ say the same.
+     */
+    private chipBorder(gauge: DonenessGauge): number {
+        if (gauge.warning) {
+            const on = this.ctx.reducedMotion || Math.floor(this.ctx.scene.time.now / 250) % 2 === 0;
+            return on ? COLOURS.spindaRed : COLOURS.oak;
+        }
+        return gauge.onWanted ? COLOURS.leaf : COLOURS.oak;
+    }
+
+    /** A stove's chip objects, made the first time they are needed. */
+    private chipFor(cell: number): ChipObjects {
+        const made = this.chips.get(cell);
+        if (made) return made;
+        const label = makeWorldTextReadable(
+            // Ink on cream needs no outline: the world text's default navy stroke smeared it.
+            this.ctx.text(0, 0, '', KITCHEN_TEXT_PX.label, { color: CHIP_INK, fontStyle: 'bold', strokeThickness: 0 }),
+        )
+            .setOrigin(0, 0.5)
+            .setDepth(UI_DEPTH + 2.5);
+        const icon = this.ctx.scene.add.image(0, 0, '__DEFAULT').setDepth(UI_DEPTH + 2).setVisible(false);
+        const chip = { label, icon };
+        this.chips.set(cell, chip);
+        return chip;
     }
 
     /** A short radial mark across the ring at `at` of a turn. */
-    private tick(at: number, colour: number, x: number, y: number): void {
+    private tick(at: number, colour: number, x: number, y: number, width: number): void {
         const angle = -Math.PI / 2 + at * Math.PI * 2;
         const cos = Math.cos(angle);
         const sin = Math.sin(angle);
         this.g
-            .lineStyle(1, colour, 1)
+            .lineStyle(width, colour, 1)
             .lineBetween(x + cos * (RING_R - 2.5), y + sin * (RING_R - 2.5), x + cos * (RING_R + 2.5), y + sin * (RING_R + 2.5));
     }
 
-    private arc(from: number, to: number, colour: number, alpha: number, x: number, y: number, width = 2): void {
+    private arc(from: number, to: number, colour: number, alpha: number, x: number, y: number, width = 2, radius = RING_R): void {
         if (to <= from) return;
         const start = -Math.PI / 2;
         this.g
             .lineStyle(width, colour, alpha)
             .beginPath()
-            .arc(x, y, RING_R, start + from * Math.PI * 2, start + to * Math.PI * 2)
+            .arc(x, y, radius, start + from * Math.PI * 2, start + to * Math.PI * 2)
             .strokePath();
     }
 
@@ -206,8 +412,10 @@ export class StationPrompts {
         const compact = this.ctx.compact();
         this.announce(compact ? text : null);
         const { x } = this.centre(input.target);
-        // Above the station's name label (the stations view's, on the cell's top edge, one label tall).
-        const top = Math.floor(input.target / this.ctx.grid.w) * PX - TOP_RISE - 1 - KITCHEN_TEXT_PX.label;
+        // Above the station's name label (the stations view's, on the cell's
+        // top edge — or over the doneness chip there — one label tall).
+        const base = this.labelsAbove(input.target) ?? Math.floor(input.target / this.ctx.grid.w) * PX - TOP_RISE - 1;
+        const top = base - KITCHEN_TEXT_PX.label;
         this.label
             .setText(text)
             .setColor(prompt.mark ? MARK_COLOUR[prompt.mark] : '#ffffff')
@@ -244,6 +452,12 @@ export class StationPrompts {
     destroy(): void {
         this.announce(null);
         this.g.destroy();
+        this.chipFrames.destroy();
+        for (const chip of this.chips.values()) {
+            chip.label.destroy();
+            chip.icon.destroy();
+        }
+        this.chips.clear();
         this.label.destroy();
     }
 }

@@ -44,8 +44,10 @@ export const createStationsLayer: KitchenLayerFactory = context => {
                 if (assets) loadKitchenItemTextures(context.scene, kitchenTextures(state.menu), assets);
             }
             const { target, reach } = input.poll(state, context.grid);
-            view.render(state, prev, alpha, target, reach);
+            // Prompts first: a doneness chip atop a stove decides where the
+            // faced station's name goes over it (`labelsAbove`).
             prompts.render(state, { target, mode: input.mode, gripping: input.gripping() });
+            view.render(state, prev, alpha, target, reach, cell => prompts.labelsAbove(cell));
         },
         filterMove: dir => input.filterMove(dir),
         destroy() {

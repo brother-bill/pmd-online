@@ -6842,7 +6842,11 @@
                 "well": "ウェルダン",
                 "fluffy": "ふわふわ",
                 "golden": "こんがり",
-                "crispy": "カリカリ"
+                "crispy": "カリカリ",
+                "raw": "生",
+                "burnt": "黒焦げ",
+                "batter": "生地",
+                "burntCakes": "黒焦げ"
             }
         },
         "rescue_code": {

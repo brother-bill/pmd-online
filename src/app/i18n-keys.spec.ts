@@ -53,6 +53,7 @@ import { HOME_TIERS } from './shared/config/home.config';
 import { HUB_CAST, HUB_CHATTER, chatterLineKeys } from './shared/config/hub-chatter';
 import { QUICK_CHAT_GROUPS } from './shared/config/quick-chat.config';
 import { DAY_MODIFIER_KINDS, DAYS } from './shared/config/restaurant/days.config';
+import { DONENESS_STAGE_WORDS } from './shared/config/restaurant/doneness-look';
 import {
     CAFE_COSMETICS,
     CAFE_COSMETIC_SLOTS,
@@ -524,8 +525,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.restaurant.day.*.title': one(DAYS.map(day => day.day)),
     'story.restaurant.day.*.rule': one(DAYS.map(day => day.day)),
     'story.restaurant.daycard.orders*': one([1, 2, 3, 4]),
-    // A timed dish's three doneness bands (`DishDef.doneness`): the ticket, the prompt, the coach mark.
-    'story.restaurant.doneness.*': one(RECIPES.flatMap(dish => dish.doneness ?? [])),
+    // A timed dish's three doneness bands (`DishDef.doneness`): the ticket, the prompt, the coach mark;
+    // and the gauge chip's words either side of them (`DonenessLook.rawWord` / `burntWord`).
+    'story.restaurant.doneness.*': one([...RECIPES.flatMap(dish => dish.doneness ?? []), ...DONENESS_STAGE_WORDS]),
     'story.restaurant.coach.*': one(DAY_MODIFIER_KINDS),
     'story.restaurant.quest.*': one(QUEST_POOL.map(quest => quest.id)),
     'story.restaurant.reward.*': one(MILESTONES.map(milestone => milestone.id)),
