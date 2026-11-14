@@ -1,0 +1,331 @@
+/**
+ * Sprite-atlas geometry audit (player report 2026-11-13: Fezandipiti's Idle
+ * frames misaligned).
+ *
+ * The game cuts every animation frame where the sheet's atlas JSON says
+ * (`PokemonSpriteManager.queueAnimationFiles` → Phaser `load.atlas`), so a
+ * JSON left over from an older sheet cuts the new art in the wrong places.
+ * This reads every sprite manifest on the CDN (the Substitute 0000 and dex
+ * 1..1025) and, for every coat and animation the game can load, checks the
+ * Anim and Shadow atlas JSON (and, unless `--no-images`, the PNG's own
+ * header) against the manifest's grid, by `atlasGeometryFaults`, the rule
+ * `atlas-geometry.spec.ts` pins.
+ *
+ * It prints the broken files as a markdown table: those are files for the
+ * asset pipeline to re-publish, never something for the game to work
+ * around. A broken file is one whose JSON does not tile its sheet at the
+ * manifest's frame size; the fix is the JSON regenerated from the current
+ * PNG and AnimData.xml.
+ *
+ * Run:
+ *   pnpm run audit:sprite-atlases                       # markdown to stdout
+ *   pnpm run audit:sprite-atlases -- --species 1016     # one or more dex numbers
+ *   pnpm run audit:sprite-atlases -- --no-images        # JSON vs manifest only
+ *   pnpm run audit:sprite-atlases -- --json             # machine-readable
+ *   pnpm run audit:sprite-atlases -- --json > run.json      # then render it without re-fetching:
+ *   pnpm run audit:sprite-atlases -- --from run.json --out docs/audit/2026-11-14-sprite-atlases.md
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+
+import {
+    atlasGeometryFaults,
+    describeAtlasFaults,
+    type AtlasGeometryFault,
+    type AtlasGridSpec,
+    type AtlasSize,
+    type SpriteAtlasJson,
+} from '../src/app/shared/lib/dungeon/dungeon-player/atlas-geometry.ts';
+
+const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+const MAX_SPRITE_ID = 1025;
+const CONCURRENCY = Number(process.env['AUDIT_CONCURRENCY'] ?? 32);
+const RETRIES = 2;
+
+interface ManifestAnimation extends AtlasGridSpec {
+    files: {
+        Anim?: { image: string; json: string };
+        Shadow?: { image: string; json: string };
+    };
+}
+
+interface Manifest {
+    id: string;
+    name: string;
+    variants: Record<string, { animations: Record<string, ManifestAnimation>; metadata?: { path?: string; name?: string } }>;
+}
+
+interface Finding {
+    dex: string;
+    species: string;
+    variant: string;
+    animation: string;
+    layer: 'Anim' | 'Shadow';
+    json: string;
+    image: string;
+    grid: string;
+    lastModifiedJson: string | null;
+    lastModifiedImage: string | null;
+    /** The JSON's `meta.size`, and the PNG's own (null under `--no-images`). */
+    jsonSize: AtlasSize | null;
+    imageSize: AtlasSize | null;
+    /** The JSON cuts one even grid of its own cell size (whatever that is). */
+    jsonIsGrid: boolean;
+    faults: AtlasGeometryFault[];
+    verdict: Verdict;
+}
+
+/**
+ * Which file is out of step, read off the three that should agree: the PNG
+ * (the art), its atlas JSON (where the game cuts it) and the manifest grid
+ * (AnimData.xml's numbers, which set the frame count and durations).
+ */
+type Verdict = 'json-stale' | 'animdata-stale' | 'all-stale' | 'json-wrong' | 'unmeasured';
+
+const VERDICT_TEXT: Record<Verdict, string> = {
+    'json-stale': 'atlas JSON is older than its PNG: regenerate the JSON from the PNG and AnimData.xml',
+    'animdata-stale': 'JSON matches the PNG, AnimData.xml and manifest.json do not: regenerate those from the sheet',
+    'all-stale': 'the PNG is newer than its JSON, AnimData.xml and manifest.json: regenerate all three',
+    'json-wrong': 'JSON matches the PNG size but cuts it off the grid: regenerate the JSON',
+    unmeasured: 'PNG not measured (--no-images)',
+};
+
+function atlasVerdict(f: Pick<Finding, 'jsonSize' | 'imageSize' | 'jsonIsGrid' | 'faults'>): Verdict {
+    if (!f.imageSize) return 'unmeasured';
+    const jsonMatchesImage = !!f.jsonSize && f.jsonSize.w === f.imageSize.w && f.jsonSize.h === f.imageSize.h;
+    const gridMatchesImage = !f.faults.some(x => x.kind === 'image-size');
+    if (!jsonMatchesImage) return gridMatchesImage ? 'json-stale' : 'all-stale';
+    // The JSON and the PNG are a pair. If the JSON is an even grid of its own
+    // cells, it is the manifest's numbers that describe some other sheet.
+    return f.jsonIsGrid ? 'animdata-stale' : 'json-wrong';
+}
+
+/** Does every frame of `atlas` sit on one even grid of the cell its first frame names? */
+function isEvenGrid(atlas: SpriteAtlasJson): boolean {
+    const entries = Object.entries(atlas.frames);
+    const first = entries.find(([name]) => /_000_000\.png$/.test(name))?.[1]?.frame;
+    if (!first || first.w <= 0 || first.h <= 0) return false;
+    return entries.every(([name, entry]) => {
+        const m = name.match(/_(\d{3})_(\d{3})\.png$/);
+        const r = entry?.frame;
+        return !!m && !!r && r.w === first.w && r.h === first.h &&
+            r.x === Number(m[2]) * first.w && r.y === Number(m[1]) * first.h;
+    });
+}
+
+const args = process.argv.slice(2);
+const flag = (name: string) => args.includes(name);
+const option = (name: string) => {
+    const at = args.indexOf(name);
+    return at >= 0 ? args[at + 1] : undefined;
+};
+const speciesArg: string[] = [];
+for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--species') {
+        for (let j = i + 1; j < args.length && !args[j].startsWith('--'); j++) speciesArg.push(args[j]);
+    }
+}
+const checkImages = !flag('--no-images');
+
+async function withRetry<T>(what: string, run: () => Promise<T | 'retry'>): Promise<T> {
+    for (let attempt = 0; attempt <= RETRIES; attempt++) {
+        try {
+            const result = await run();
+            if (result !== 'retry') return result;
+        } catch {
+            /* a network hiccup: retry */
+        }
+        await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+    }
+    throw new Error(`${what}: no answer after ${RETRIES + 1} tries`);
+}
+
+async function fetchJson<T>(url: string): Promise<{ body: T; lastModified: string | null } | null> {
+    return withRetry(url, async () => {
+        const res = await fetch(url);
+        if (res.status === 404) return null;
+        if (!res.ok) return 'retry';
+        return { body: (await res.json()) as T, lastModified: res.headers.get('last-modified') };
+    });
+}
+
+/** A PNG's size from its IHDR chunk: the first 24 bytes are enough. */
+async function fetchPngSize(url: string): Promise<{ size: AtlasSize; lastModified: string | null } | null> {
+    return withRetry(url, async () => {
+        const res = await fetch(url, { headers: { Range: 'bytes=0-23' } });
+        if (res.status === 404) return null;
+        if (!res.ok) return 'retry';
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        if (bytes.length < 24) return 'retry';
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        return {
+            size: { w: view.getUint32(16), h: view.getUint32(20) },
+            lastModified: res.headers.get('last-modified'),
+        };
+    });
+}
+
+async function pool<T>(items: readonly T[], run: (item: T) => Promise<void>): Promise<void> {
+    let next = 0;
+    await Promise.all(
+        Array.from({ length: CONCURRENCY }, async () => {
+            while (next < items.length) await run(items[next++]);
+        }),
+    );
+}
+
+interface AuditRun {
+    manifests: number;
+    checked: number;
+    findings: Finding[];
+    unreachable: string[];
+}
+
+async function scan(): Promise<AuditRun> {
+    const dexIds = speciesArg.length
+        ? speciesArg.map(id => id.padStart(4, '0'))
+        : ['0000', ...Array.from({ length: MAX_SPRITE_ID }, (_, i) => String(i + 1).padStart(4, '0'))];
+
+    const manifests = new Map<string, Manifest>();
+    await pool(dexIds, async dex => {
+        const got = await fetchJson<Manifest>(`${ASSET_BASE}/sprites/${dex}/manifest.json`);
+        if (got) manifests.set(dex, got.body);
+    });
+
+    interface Job {
+        dex: string;
+        species: string;
+        variant: string;
+        animation: string;
+        layer: 'Anim' | 'Shadow';
+        spec: ManifestAnimation;
+        image: string;
+        json: string;
+    }
+    const jobs: Job[] = [];
+    for (const [dex, manifest] of manifests) {
+        for (const [variantId, variant] of Object.entries(manifest.variants)) {
+            const rel = `sprites/${dex}/${variant.metadata?.path ?? variantId}/`;
+            for (const [animation, spec] of Object.entries(variant.animations)) {
+                // The sprite manager registers nothing for an empty direction list.
+                if (spec.available_directions && spec.available_directions.length === 0) continue;
+                for (const layer of ['Anim', 'Shadow'] as const) {
+                    const file = spec.files[layer];
+                    if (!file) continue;
+                    jobs.push({
+                        dex,
+                        species: manifest.name.replace(/_/g, ' '),
+                        variant: variantId,
+                        animation,
+                        layer,
+                        spec,
+                        image: `${rel}${file.image}`,
+                        json: `${rel}${file.json}`,
+                    });
+                }
+            }
+        }
+    }
+
+    const findings: Finding[] = [];
+    const unreachable: string[] = [];
+    let checked = 0;
+    await pool(jobs, async job => {
+        const [atlas, png] = await Promise.all([
+            fetchJson<SpriteAtlasJson>(`${ASSET_BASE}/${job.json}`),
+            checkImages ? fetchPngSize(`${ASSET_BASE}/${job.image}`) : Promise.resolve(undefined),
+        ]);
+        checked++;
+        if (!atlas) {
+            unreachable.push(job.json);
+            return;
+        }
+        const faults = atlasGeometryFaults(`${job.animation}-${job.layer}`, job.spec, atlas.body, png?.size);
+        if (faults.length === 0) return;
+        findings.push({
+            dex: job.dex,
+            species: job.species,
+            variant: job.variant,
+            animation: job.animation,
+            layer: job.layer,
+            json: job.json,
+            image: job.image,
+            grid: `${job.spec.frame_width}x${job.spec.frame_height} x${job.spec.frame_count}`,
+            lastModifiedJson: atlas.lastModified,
+            lastModifiedImage: png?.lastModified ?? null,
+            jsonSize: atlas.body.meta?.size ?? null,
+            imageSize: png?.size ?? null,
+            jsonIsGrid: isEvenGrid(atlas.body),
+            faults,
+            verdict: 'unmeasured',
+        });
+    });
+
+    return { manifests: manifests.size, checked, findings, unreachable };
+}
+
+const from = option('--from');
+const run: AuditRun = from ? (JSON.parse(readFileSync(from, 'utf8')) as AuditRun) : await scan();
+const { checked, findings, unreachable } = run;
+for (const f of findings) f.verdict = atlasVerdict(f);
+
+const order = (a: Finding, b: Finding) =>
+    a.dex.localeCompare(b.dex) || a.variant.localeCompare(b.variant) ||
+    a.animation.localeCompare(b.animation) || a.layer.localeCompare(b.layer);
+findings.sort(order);
+unreachable.sort();
+
+const day = (stamp: string | null) => (stamp ? new Date(stamp).toISOString().slice(0, 10) : '?');
+
+if (flag('--json')) {
+    console.log(JSON.stringify(run, null, 2));
+} else {
+    const lines: string[] = [
+        `# Sprite atlas geometry audit`,
+        '',
+        `${run.manifests} manifests, ${checked} atlases checked (Anim + Shadow, every coat and animation),` +
+            ` ${checkImages ? 'PNG headers read' : 'PNG headers NOT read (--no-images)'}.`,
+        `${findings.length} atlases break the manifest's grid; ${unreachable.length} atlas JSONs were not on the CDN.`,
+        '',
+        'Rule: `atlasGeometryFaults` (`src/app/shared/lib/dungeon/dungeon-player/atlas-geometry.ts`).',
+        'Every row is an ASSET fix, to re-publish on the CDN; the game cuts frames where the JSON says and does not work around it.',
+        '',
+    ];
+    if (findings.length) {
+        lines.push('## By species', '', '| dex | species | coat | animations (Anim + Shadow unless noted) | which file is stale |', '|---|---|---|---|---|');
+        const groups = new Map<string, Finding[]>();
+        for (const f of findings) {
+            const key = `${f.dex}|${f.species}|${f.variant}|${f.verdict}`;
+            groups.set(key, [...(groups.get(key) ?? []), f]);
+        }
+        for (const [key, rows] of groups) {
+            const [dex, species, variant, verdict] = key.split('|');
+            const anims = new Map<string, Set<string>>();
+            for (const r of rows) anims.set(r.animation, (anims.get(r.animation) ?? new Set()).add(r.layer));
+            const list = [...anims].map(([a, layers]) => (layers.size === 2 ? a : `${a} (${[...layers].join('')} only)`));
+            lines.push(`| ${dex} | ${species} | ${variant} | ${list.join(', ')} | ${VERDICT_TEXT[verdict as Verdict]} |`);
+        }
+        lines.push('', '## Every atlas', '');
+        lines.push('| dex | species | coat | animation | file | grid (manifest) | json size | png size | what is wrong | json modified | png modified |');
+        lines.push('|---|---|---|---|---|---|---|---|---|---|---|');
+        const size = (s: AtlasSize | null) => (s ? `${s.w}x${s.h}` : '?');
+        for (const f of findings) {
+            lines.push(
+                `| ${f.dex} | ${f.species} | ${f.variant} | ${f.animation} | \`${f.json}\` | ${f.grid} |` +
+                    ` ${size(f.jsonSize)} | ${size(f.imageSize)} | ${describeAtlasFaults(f.faults)} |` +
+                    ` ${day(f.lastModifiedJson)} | ${day(f.lastModifiedImage)} |`,
+            );
+        }
+    }
+    if (unreachable.length) {
+        lines.push('', '## Atlas JSONs listed by a manifest but not on the CDN', '');
+        for (const url of unreachable) lines.push(`- \`${url}\``);
+    }
+    const text = lines.join('\n') + '\n';
+    const out = option('--out');
+    if (out) {
+        writeFileSync(out, text);
+        console.log(`wrote ${out}: ${findings.length} broken atlases`);
+    } else {
+        process.stdout.write(text);
+    }
+}

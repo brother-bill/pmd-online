@@ -40,6 +40,7 @@
         "validate:market-items": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-market-items.ts --check",
         "generate:evolution-edges": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-evolution-edges.ts",
         "validate:evolution-edges": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-evolution-edges.ts --check",
+        "audit:sprite-atlases": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-sprite-atlases.ts",
         "audit:sprites": "node --experimental-strip-types scripts/audit-sprite-coverage.ts",
         "audit:sleep-anims": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-sleep-animations.ts",
         "generate:credits": "node --experimental-strip-types scripts/generate-credits.ts",
