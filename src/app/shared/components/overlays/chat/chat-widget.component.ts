@@ -1004,10 +1004,10 @@ const LOG_STICK_EPSILON_PX = 24;
              *
              * Shut, it is a hidden child of the panel. Open, it is lifted
              * into a CDK overlay pane at the end of <body>, outside this
-             * host, so it inherits neither the host's magnified font size nor
-             * its line box: it states both itself (the host's one magnified
-             * size at the HUD body's 0.72, and the chrome's 1.25, see :host),
-             * and every other length in em off it. The panel's own frame and
+             * host, so the pane (pmd-chat-help-pane, styles.scss) carries
+             * the host's one magnified size, and the dialog takes the HUD
+             * body's 0.72em of it and states the chrome's 1.25 line box (see
+             * :host) itself; every other length is in em off that. The panel's own frame and
              * gradient, since it opens over the game as the panel does. The
              * pane is screen space and nothing zooms it, so the 44px touch
              * floors below are real px.
@@ -1023,7 +1023,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 overflow-y: auto;
                 padding: 0.6em 0.75em 0.7em;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                font-size: max(var(--pmd-hud-text-floor, 12px), calc(12px * var(--ui-magnification, 3) * 0.72));
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
                 line-height: 1.25;
                 color: var(--dhud-text);
                 border: max(1px, #{design-em(chrome.$frame-width)}) solid var(--dhud-frame-soft);

@@ -679,6 +679,16 @@ lib-info-tip {
     --lib-info-tip-font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
 }
 
+// The chat's help dialog (chat-widget.component.ts), lifted into an overlay
+// pane at the end of <body> when it opens, so out of reach of the widget's
+// host font. The pane carries that one magnified size instead, and the
+// dialog sizes itself in em off it, as the widget's every other text does
+// off its host (ui-scale.config.spec.ts audits the widget for exactly one
+// px size). Nothing zooms the pane: this is screen space.
+.pmd-chat-help-pane {
+    font-size: max(var(--pmd-hud-text-floor, 12px), calc(12px * var(--ui-magnification, 3)));
+}
+
 // ngx-ui's `lib-game-glyph`, PMD's look (owner 2026-11-03: "nice looking
 // input button logos"; on the lib since audit LIB-04, it was
 // `app-input-glyph`): a light key cap with a deeper bottom edge, so it reads
