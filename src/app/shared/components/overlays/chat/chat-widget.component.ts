@@ -2405,6 +2405,10 @@ export class ChatWidgetComponent {
      * to the resting log (the same as Escape or a click away, the draft
      * kept), and the resting log folds to its newest two lines. Collapsed it
      * expands to the whole log, the faded one brought back.
+     *
+     * At rest it never opens the composer (owner 2026-11-14, asked between
+     * that and this): T, Enter or the field do that, and the arrow keeps the
+     * fold reachable by mouse and touch, not only by the floor's L key.
      */
     protected onCornerPress(): void {
         if (this.chat.panelOpen()) {
