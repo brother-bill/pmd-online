@@ -6764,7 +6764,8 @@
                     "hatch": "ventanilla",
                     "bell": "campanilla",
                     "mop": "fregona y cubo",
-                    "partition": "tabique"
+                    "partition": "tabique",
+                    "plant": "maceta"
                 }
             },
             "a11y": {

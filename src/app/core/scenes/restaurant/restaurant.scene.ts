@@ -14,7 +14,6 @@ import { districtPropDepth } from '../district/district-plumbing';
 import { queueKitchenSfx } from '../../../shared/config/kitchen-sfx.config';
 import {
     CAFE_ATLAS,
-    CAFE_CHEF_TABLE,
     CAFE_STOVE_FPS,
     CAFE_STOVE_FRAMES,
     CAFE_SURFACE_LIFT,
@@ -129,6 +128,7 @@ import {
     restaurantStations,
     roomShape,
     cellCentre,
+    chefTablePiece,
     standOnCell,
     WALL_ROWS_ABOVE,
 } from './restaurant-map';
@@ -147,15 +147,18 @@ function stringParams(params: Record<string, string | number>): Record<string, s
 /** Scene data: which room to draw. Everything is optional — the Grounds' door passes only `from`. */
 export interface RestaurantSceneData {
     from?: string;
-    /** Layout to stand in (R3's lobby picks it). Default: the Diner. */
+    /** Layout to stand in (R3's lobby picks it). Default: the Open Kitchen (`DEFAULT_BLUEPRINT_ID`). */
     blueprintId?: string;
     /** Dungeon whose townsfolk come in as customers. Default: Tiny Woods. */
     paletteDungeon?: string;
     /**
-     * A service the lobby dealt for a DIFFERENT room than the one on screen
-     * (R3): the scene rebuilds in the chosen layout and palette, then starts it.
+     * A service for a DIFFERENT room than the one on screen — the lobby's
+     * dealt start (R3), or Spinda's tutorial shift on its own layout: the
+     * scene rebuilds in that layout and palette, then starts it.
      */
     pendingStart?: KitchenSetup;
+    /** `pendingStart` is Spinda's tutorial shift (§5.3), which runs on its own layout. */
+    pendingTutorial?: boolean;
     /**
      * A party's service already running, to spectate once the room is
      * rebuilt in its layout (§1.2, §3.6) — the run id the chefs answered with.
@@ -375,6 +378,8 @@ export class RestaurantScene extends DistrictScene {
     private leaderVariant: SpriteVariant = {};
     /** A service to start as soon as the rebuilt room is ready (`RestaurantSceneData.pendingStart`). */
     private pendingStart?: KitchenSetup;
+    /** That service is Spinda's tutorial shift (`RestaurantSceneData.pendingTutorial`). */
+    private pendingTutorial = false;
     /** A running service to spectate once the rebuilt room is ready (`RestaurantSceneData.pendingWatch`). */
     private pendingWatch?: string;
     /** The run whose snapshot this client is waiting on, to spectate it. */
@@ -473,6 +478,7 @@ export class RestaurantScene extends DistrictScene {
         this.blueprintId = visit.blueprintId ?? DEFAULT_BLUEPRINT;
         this.palette = paletteFor(visit.paletteDungeon ?? DEFAULT_PALETTE_DUNGEON);
         this.pendingStart = visit.pendingStart;
+        this.pendingTutorial = visit.pendingTutorial === true;
         this.pendingWatch = visit.pendingWatch;
     }
 
@@ -569,13 +575,14 @@ export class RestaurantScene extends DistrictScene {
         if (station.key !== 'chef-table') return;
         this.chefTable?.destroy();
         // The approved chef's table (a ledger on a runner, two cells), feet on
-        // its cells' bottom edge; the hub's drawn table until the atlas is in.
+        // its cells' bottom edge, over the rect the walker collides with
+        // (`chefTablePiece`); the hub's drawn table until the atlas is in.
         if (this.textures.exists(CAFE_ATLAS.key)) {
-            const feetY = point.y + ROOM_CELL_PX / 2;
+            const piece = chefTablePiece(this.layout);
             this.chefTable = this.add
-                .image(point.x, feetY, CAFE_ATLAS.key, CAFE_CHEF_TABLE.frame)
-                .setOrigin(0.5, 1)
-                .setDepth(districtPropDepth(feetY));
+                .image(piece.x, piece.y, CAFE_ATLAS.key, piece.frame)
+                .setOrigin(piece.originX, piece.originY)
+                .setDepth(districtPropDepth(piece.feetY ?? piece.y));
         } else {
             this.chefTable = new TableProp(this, point.x, point.y);
         }
@@ -641,10 +648,12 @@ export class RestaurantScene extends DistrictScene {
         };
         this.onFrame('update', tick);
         const pending = this.pendingStart;
+        const tutorial = this.pendingTutorial;
         const watch = this.pendingWatch;
         this.pendingStart = undefined;
+        this.pendingTutorial = false;
         this.pendingWatch = undefined;
-        if (pending) await this.startService(pending);
+        if (pending) await this.startService(pending, { tutorial });
         else if (watch) await this.watchService(watch);
         else if (this.mapPreview.active()) {
             // A developer map preview (Settings → Developer → Map browser)
@@ -1147,6 +1156,22 @@ export class RestaurantScene extends DistrictScene {
         options: { tutorial?: boolean } = {},
     ): Promise<void> {
         if (this.inService || !this.player?.sprite) return;
+        // A service runs in the room on screen, or not at all: the walker's
+        // colliders, the drawn room and the machine's grid are one layout
+        // (owner playtest 2026-11-13 — Spinda's tutorial shift ran the
+        // Diner's grid under the Open Kitchen's art, so chefs bumped into
+        // counters nobody could see and walked through the ones they could).
+        // Another layout rebuilds the room first, as a dealt start does, and
+        // the service starts once it stands (`pendingStart`).
+        if (setup.blueprintId !== this.blueprintId) {
+            this.restartVisit({
+                blueprintId: setup.blueprintId,
+                paletteDungeon: this.palette.dungeonId,
+                pendingStart: setup,
+                pendingTutorial: options.tutorial === true,
+            } satisfies RestaurantSceneData);
+            return;
+        }
         // Spinda's shift is always a room of one, party or not.
         const solo = options.tutorial === true || soloSetup(setup, this.session.selfId);
         const kitchen = KitchenLink.start(this.kitchenSession, setup, solo);
@@ -1215,11 +1240,11 @@ export class RestaurantScene extends DistrictScene {
         const context = this.layerContext(kitchen, grid);
         this.layerGrid = grid;
         this.layerSelf = kitchen.self;
-        // A resumed run may stand in a re-organised room (§13.4).
-        if (kitchen.state.layout) {
-            this.roomKinds = grid.kinds;
-            this.drawRoom();
-        }
+        // The room is drawn from the grid the machine walks, from the first
+        // frame: a resumed run's re-organised room (§13.4), a slot that is a
+        // stove, the potted plants — whatever a chef collides with is drawn.
+        this.roomKinds = grid.kinds;
+        this.drawRoom();
         this.radio = createRadioLayer(context, this.musicService);
         this.layers = this.buildLayers(kitchen, context, this.radio);
         await this.mountChefs(kitchen.state);

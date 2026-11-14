@@ -1,9 +1,13 @@
 import ATLAS from '../../../../../../docs/design/cafe-art/cdn/feature/cafe/v1/cafe-art.json';
-import { BLUEPRINTS } from '../../../../shared/config/restaurant/blueprints';
-import { LOBBY_ANCHORS, recordsBoardWall, restaurantLayout, roomShape, lobbyWalkable } from '../restaurant-map';
-import { KITCHEN_FLOOR, ROOM_PLANTS, backWallDecor, isKitchenFloor, plantCells, roomArt, thresholdRules } from './room-art';
+import { BLUEPRINTS, DEFAULT_BLUEPRINT_ID, getBlueprint } from '../../../../shared/config/restaurant/blueprints';
+import { compileKitchenGrid, isChefWay } from '../../../../shared/lib/kitchen/kitchen-grid';
+import { layoutOf } from '../../../../shared/lib/kitchen/kitchen-layout';
+import { tutorialSetup } from '../tutorial/tutorial-shift';
+import { LOBBY_ANCHORS, chefTablePiece, recordsBoardWall, restaurantLayout, roomShape, lobbyWalkable } from '../restaurant-map';
+import type { RestaurantLayout } from '../restaurant-map';
+import { KITCHEN_FLOOR, LAYER_DRAWN_KINDS, backWallDecor, isKitchenFloor, roomArt, thresholdRules } from './room-art';
 import type { RoomPiece } from './room-art';
-import { DECOR_FRAMES, decorClashes } from './decor-clearance';
+import { DECOR_FRAMES, collisionClashes, decorClashes, pieceCells } from './decor-clearance';
 
 /**
  * The owner's art bar for the café (2026-11-06: "no clipped sprites,
@@ -95,15 +99,17 @@ describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room in the café ar
             ...layout.blueprint.chefSpawns.map(([x, y]) => y * layout.w + x),
             ...layout.blueprint.queue.map(([x, y]) => y * layout.w + x),
         ]);
-        for (const c of plantCells(shape)) {
-            expect(layout.kinds[c], `plant at ${c}`).toBe('floor');
+        const plants = pieces.filter(p => p.frame === 'plant').map(p => p.cell);
+        expect(plants).toEqual(layout.kinds.flatMap((kind, c) => (kind === 'plant' ? [c] : [])));
+        for (const c of plants) {
+            const [x, y] = [c % layout.w, Math.floor(c / layout.w)];
+            expect(layout.blueprint.rows[y][x], `plant at ${c} stands on floor`).toBe('.');
             expect(busy.has(c), `plant at ${c} is on a walk-up, a spawn or the queue`).toBe(false);
             // Never next to the door either: the doorway's clearance is the queue's.
             const [dx, dy] = [layout.door % layout.w, Math.floor(layout.door / layout.w)];
             expect(Math.max(Math.abs((c % layout.w) - dx), Math.abs(Math.floor(c / layout.w) - dy)), `plant at ${c}`).toBeGreaterThan(1);
             expect(lobbyWalkable(layout, c), `plant at ${c}`).toBe(false);
         }
-        expect(ROOM_PLANTS[id]).toBeDefined();
     });
 
     it('draws the back wall two cells tall: the plaster row above the grid, the wainscot on row 0', () => {
@@ -209,5 +215,116 @@ describe('the café’s decor (#1341’s review: plants on stools, customers ove
         expect(whys(piece('plant', 3, 1, 18, 23))).toContain('a customer sits or queues beside it');
         expect(whys(piece('plant', 12, 12, 18, 23))).toContain('stands on a seat, a table, the runner, the door or the queue');
         expect(whys(piece('plant', 10, 9, 18, 23))).toEqual([]);
+    });
+});
+
+/**
+ * What is drawn and what collides are the same cells (owner playtest
+ * 2026-11-13: "when doing an actual shift, it seemed like the hitboxes
+ * weren't matching the layout"). Every drawn blocker — a wall tile, a
+ * counter, a station, a table, a stool on shift, a plant — stands only on
+ * cells nothing can enter, and every cell nothing can enter has something
+ * drawn on it, for the lobby walker (`lobbyWalkable`, the chef's table in)
+ * and for a chef on shift (`isChefWay` over the machine's grid, the room
+ * drawn from that grid as `RestaurantScene.drawRoom` draws it).
+ */
+describe('the café’s collision is the room that is drawn', () => {
+    /** The shift's room as the scene draws it: the machine's own grid. */
+    function shift(layout: RestaurantLayout, appliances: readonly string[], rows?: readonly string[]) {
+        const blueprint = layout.blueprint;
+        const grid = compileKitchenGrid(blueprint.id, appliances, blueprint.defaultMenu, rows ? { ...layoutOf(blueprint), rows: [...rows] } : undefined);
+        const pieces = roomArt({ ...roomShape(layout), kinds: grid.kinds }, grid.kinds);
+        const room = { w: grid.w, kinds: grid.kinds, solid: (c: number) => !isChefWay(grid.kinds[c]), layerDrawn: LAYER_DRAWN_KINDS };
+        return { grid, pieces, room };
+    }
+
+    describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room', id => {
+        const layout = restaurantLayout(id);
+
+        it('in the lobby: every drawn blocker collides, every collider is drawn (the stools are walked)', () => {
+            const pieces = [...roomArt(roomShape(layout), layout.kinds), chefTablePiece(layout)];
+            const room = { w: layout.w, kinds: layout.kinds, solid: (c: number) => !lobbyWalkable(layout, c), layerDrawn: LAYER_DRAWN_KINDS };
+            expect(collisionClashes(room, pieces, new Set(['stool']))).toEqual([]);
+        });
+
+        it('on shift: every drawn blocker stops a chef, and every cell that stops a chef is drawn', () => {
+            expect(collisionClashes(shift(layout, []).room, shift(layout, []).pieces)).toEqual([]);
+        });
+
+        it('on shift with both slots built (a slot that became a stove or a board)', () => {
+            const { room, pieces } = shift(layout, ['second_stove', 'second_board']);
+            expect(collisionClashes(room, pieces)).toEqual([]);
+        });
+
+        it('on shift, every station a press can reach is a piece standing on its cell', () => {
+            const { grid, pieces } = shift(layout, []);
+            for (const station of grid.stations) {
+                const standing = pieces.filter(p => p.band === 'prop' && pieceCells(p, grid.w).includes(station.c));
+                expect(standing.length, `${station.kind} at ${station.c}`).toBeGreaterThan(0);
+            }
+            // …and nothing stands where a press finds no station but a seat or a plant.
+            for (const piece of pieces.filter(p => p.band === 'prop')) {
+                const kind = grid.kinds[piece.cell];
+                if (kind === 'seat' || kind === 'plant') continue;
+                expect(grid.stationAt[piece.cell], `${piece.frame} at ${piece.cell} (${kind})`).toBeGreaterThanOrEqual(0);
+            }
+        });
+
+        it('walks the same room in the lobby and on shift (one grid: the plants are in both)', () => {
+            const { grid } = shift(layout, []);
+            const slot = (kind: string) => (kind === 'stoveSlot' || kind === 'boardSlot' ? 'counter' : kind);
+            expect(grid.kinds).toEqual(layout.kinds.map(slot));
+        });
+    });
+
+    it('holds for a re-organised room too: a crate moved onto open floor is drawn and solid there', () => {
+        const layout = restaurantLayout('open');
+        const rows = [...layout.blueprint.rows];
+        // The first crate (1,1) to the chef floor at (5,6); the crate row keeps its gap as floor.
+        rows[1] = `${rows[1].slice(0, 1)}.${rows[1].slice(2)}`;
+        rows[6] = `${rows[6].slice(0, 5)}C${rows[6].slice(6)}`;
+        const { room, pieces, grid } = shift(layout, [], rows);
+        expect(grid.kinds[6 * layout.w + 5]).toBe('crate');
+        expect(collisionClashes(room, pieces)).toEqual([]);
+    });
+
+    it('never lets a layout put a piece on a potted plant’s cell, nor lose the plant under one', () => {
+        const blueprint = getBlueprint('open')!;
+        const [x, y] = blueprint.plants![0];
+        const rows = [...blueprint.rows];
+        rows[y] = `${rows[y].slice(0, x)}C${rows[y].slice(x + 1)}`;
+        // A layout saved before the plants were solid keeps its crate; the plant stands aside.
+        const grid = compileKitchenGrid('open', [], blueprint.defaultMenu, { ...layoutOf(blueprint), rows });
+        expect(grid.kinds[y * grid.w + x]).toBe('crate');
+    });
+
+    it('catches the playtest’s bug: the Open Kitchen drawn over the Diner’s grid (Spinda’s tutorial shift)', () => {
+        // What the café did until 2026-11-13: the visit stood in the default
+        // Open Kitchen, and the tutorial ran the machine on the Diner. The
+        // tutorial runs in the room the player walked into now (owner,
+        // 2026-11-14), and any other layout rebuilds the room first
+        // (`service-room.spec.ts`).
+        expect(tutorialSetup({ peer: 'me', species: '0004' }, 1, []).blueprintId).toBe(DEFAULT_BLUEPRINT_ID);
+        const open = restaurantLayout('open');
+        const diner = restaurantLayout('diner');
+        const drawn = roomArt(roomShape(open), open.kinds);
+        const grid = compileKitchenGrid('diner', [], ['steak']);
+        const clashes = collisionClashes(
+            { w: grid.w, kinds: grid.kinds, solid: c => !isChefWay(grid.kinds[c]), layerDrawn: LAYER_DRAWN_KINDS },
+            drawn,
+        ).map(c => c.why);
+        expect(open.w).toBe(diner.w);
+        // The Open Kitchen's short pass (row 4) was drawn with nothing to stop a chef…
+        expect(clashes).toContain('counter_left is drawn on (8, 4) but nothing collides there');
+        // …and the Diner's counter run (row 5) stopped a chef on floor that showed nothing.
+        expect(clashes).toContain('(2, 5) is solid (counter) but nothing is drawn there');
+    });
+
+    it('counts a cell the dining table tucks over as the stool’s, and the chef’s table as two cells', () => {
+        const layout = restaurantLayout('open');
+        const table = roomArt(roomShape(layout), layout.kinds).find(p => p.frame === 'table_flower')!;
+        expect(pieceCells(table, layout.w)).toEqual([table.cell]);
+        const chef = chefTablePiece(layout);
+        expect(pieceCells(chef, layout.w)).toEqual([chef.cell, chef.cell + 1]);
     });
 });

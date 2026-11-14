@@ -8,7 +8,6 @@ import {
     CAFE_COUNTER_RUN,
     CAFE_MOP_STAND,
     CAFE_PIECES,
-    CAFE_PLANT,
     CAFE_RECORDS_PLAQUE,
     CAFE_STEAM_FRAMES,
     CAFE_STOVE_FRAMES,
@@ -48,7 +47,6 @@ describe('café art bindings (the approved concept, one atlas)', () => {
         for (const [key, art] of Object.entries(CAFE_VESSEL_ART)) expectFrame(art, key);
         expectFrame(CAFE_CHEF_TABLE, 'chef table');
         expectFrame(CAFE_RECORDS_PLAQUE, 'records plaque');
-        expectFrame(CAFE_PLANT, 'plant');
         for (const [key, art] of Object.entries(CAFE_MOP_STAND)) expectFrame(art, `mop ${key}`);
         for (const frame of [...CAFE_STOVE_FRAMES, ...CAFE_STEAM_FRAMES]) expect(FRAMES[frame], frame).toBeDefined();
     });
@@ -59,8 +57,9 @@ describe('café art bindings (the approved concept, one atlas)', () => {
             if (item) expect(item.w, kind).toBeLessThanOrEqual(16);
         }
         for (const [kind, art] of Object.entries(CAFE_PIECES)) {
-            // The dining table alone tucks over the stools either side of it.
-            if (kind === 'table') continue;
+            // The dining table tucks over the stools either side of it, and
+            // the potted plant's leaves a pixel past its pot (`room-art.spec.ts`'s `WIDE`).
+            if (kind === 'table' || kind === 'plant') continue;
             expect(art!.w, kind).toBeLessThanOrEqual(16);
         }
     });

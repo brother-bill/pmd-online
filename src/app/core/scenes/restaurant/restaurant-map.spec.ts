@@ -27,7 +27,6 @@ import {
     unitsToWorld,
 } from './restaurant-map';
 import type { RestaurantLayout } from './restaurant-map';
-import { plantCells } from './room/room-art';
 
 /**
  * The café as a map (doc 45 §4.1/§4.2): every launch blueprint compiles into
@@ -184,23 +183,27 @@ describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room', id => {
         }
     });
 
-    it('lets the lobby walk every cell a chef can, bar the chef’s table itself and the potted plants', () => {
+    it('lets the lobby walk every cell a chef can, bar the chef’s table itself', () => {
         const grid = compileKitchenGrid(id, [], BLUEPRINTS.find(b => b.id === id)!.defaultMenu);
         const [tx, ty] = LOBBY_ANCHORS[id].chefTable;
-        // Both are lobby props in dead corners: a chef who ends a service on
-        // one comes back beside it (`nearestLobbyCell`), as under the table.
-        const props = new Set([ty * layout.w + tx, ty * layout.w + tx + 1, ...plantCells({ id, w: layout.w })]);
+        // A lobby prop in a dead corner: a chef who ends a service on it
+        // comes back beside it (`nearestLobbyCell`).
+        const props = new Set([ty * layout.w + tx, ty * layout.w + tx + 1]);
         grid.kinds.forEach((kind, c) => {
             if (!isChefWay(kind)) return;
             expect(lobbyWalkable(layout, c), `chef way ${c}`).toBe(!props.has(c));
         });
     });
 
-    it('brings a chef who ended the service on a plant’s cell back beside it', () => {
-        for (const c of plantCells({ id, w: layout.w })) {
-            const out = nearestLobbyCell(layout, c);
-            expect(out).not.toBe(c);
-            expect(lobbyWalkable(layout, out)).toBe(true);
+    it('stands the potted plants in the way of the walker and of a chef on shift alike (one grid)', () => {
+        const blueprint = BLUEPRINTS.find(b => b.id === id)!;
+        const grid = compileKitchenGrid(id, [], blueprint.defaultMenu);
+        for (const [x, y] of blueprint.plants ?? []) {
+            const c = y * layout.w + x;
+            expect(layout.kinds[c], `plant at ${x},${y}`).toBe('plant');
+            expect(grid.kinds[c], `plant at ${x},${y}`).toBe('plant');
+            expect(lobbyWalkable(layout, c), `plant at ${x},${y}`).toBe(false);
+            expect(isChefWay(grid.kinds[c]), `plant at ${x},${y}`).toBe(false);
         }
     });
 

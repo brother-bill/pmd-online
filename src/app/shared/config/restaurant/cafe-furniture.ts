@@ -93,6 +93,18 @@ export const CAFE_PIECES: Readonly<Partial<Record<CellKind, CafeFrame>>> = {
     radio: { frame: 'station_radio', w: 16, h: 20 },
     table: { frame: 'table_flower', w: 19, h: 20 },
     seat: { frame: 'stool', w: 12, h: 14 },
+    /**
+     * A potted plant (the blueprint's `plants`), in a dining corner nobody
+     * needs: never the path, a walk-up, the arrival, a chef's spawn or the
+     * queue, and never where its leaves (7 px into the cell above) or a
+     * customer rising over it would overlap a seat, a table, the runner or
+     * the doorway (`decor-clearance.ts`, held by `room-art.spec.ts`). The
+     * Diner's and the Split's sat at (1, 6), its leaves over the counter or
+     * partition above and beside the first stool, so it moved to the dining
+     * room's free end, left of the chef's table. The Terrace has none: its
+     * edge is tables, its middle the working kitchen.
+     */
+    plant: { frame: 'plant', w: 18, h: 23 },
     door: { frame: 'door_mat', w: 16, h: 16 },
 };
 
@@ -128,7 +140,6 @@ export const CAFE_VESSEL_ART = {
 /** The lobby's chef's table (two cells) and the records board's plaque. */
 export const CAFE_CHEF_TABLE: CafeFrame = { frame: 'chef_table', w: 32, h: 18 };
 export const CAFE_RECORDS_PLAQUE: CafeFrame = { frame: 'records_plaque', w: 12, h: 14 };
-export const CAFE_PLANT: CafeFrame = { frame: 'plant', w: 18, h: 23 };
 
 /**
  * The counter-run piece for a cell, or undefined for a cell outside the run.
