@@ -1,4 +1,5 @@
-import { beforeEach, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, vi } from 'vitest';
+import { settleTestApiChunkLoads } from '../app/core/services/debug-tools/test-api-chunk-loads';
 import { EventBus } from '../app/shared/events/event-bus';
 import { resetGameplayRng } from '../app/shared/lib/dungeon/rng';
 import { spriteLoadMeter } from '../app/shared/lib/dungeon/dungeon-player/sprite-load-meter';
@@ -112,3 +113,24 @@ beforeEach(() => {
     // \`vi.fn()\` mocks and \`vi.mock\` modules are untouched (vitest 4).
     vi.restoreAllMocks();
 });
+
+/**
+ * A lazy load a test starts ends inside that test.
+ *
+ * Not state to put back but work to wait for: the test API's chunk, which
+ * the real `TEST_API_LOADER` fetches whenever something calls
+ * `DebugToolsService.installTestApi()` in a dev build (`AppComponent`'s
+ * constructor does). Left in flight, it ran on into the next spec files, and
+ * the module fetch it had pending when vitest ended a file was rejected with
+ * `EnvironmentTeardownError` and stayed cached on the module mid-evaluation,
+ * so every later file in that worker importing `test-api.service` collected
+ * 0 tests (pointer-bump gate, run 43561426986, 2026-11-14;
+ * `test-api-chunk-loads.ts` has the mechanism). Waiting here, last of every
+ * test's `afterEach` hooks, makes the fetch impossible to strand. A spec that
+ * does not mean to load the test API provides `TEST_API_LOADER` instead
+ * (`app.component.spec.ts`), and pays nothing. `afterAll` covers a load a
+ * `beforeAll` or a describe body started.
+ * `worker-state-is-per-test.spec.ts` fails if this file stops being loaded.
+ */
+afterEach(() => settleTestApiChunkLoads().then(() => undefined));
+afterAll(() => settleTestApiChunkLoads().then(() => undefined));

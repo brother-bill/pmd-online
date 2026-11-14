@@ -542,6 +542,20 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     leak first with a two-file probe (write in one file, read in the next) —
     `worker-state-is-per-test.spec.ts` is the guard that fails if the setup
     file stops being loaded.
+  - **A lazy `import()` a test starts must end inside that test.** Vitest
+    ends every file by rejecting the worker's pending RPCs (one request per
+    file under `vitest-recycling-pool.ts`), so a module fetch still in
+    flight at a file boundary fails with `EnvironmentTeardownError`. The
+    module mid-evaluation that wanted it keeps that rejection cached for the
+    rest of the worker, and every later file importing it collects 0 tests
+    (run 43561426986, 2026-11-14: `AppComponent`'s un-awaited test API
+    chunk emptied two test-api spec files). The setup file awaits the test
+    API's loads after every test (`test-api-chunk-loads.ts`). A spec that
+    sets off another lazy load awaits its handle (`ChatService.busReady`)
+    or provides a stand-in loader. An error naming a spec that never
+    imports lazily is the norm here: the "recorded callstack" is the
+    LAST file to request the importing chunk, not the one that started the
+    load.
 - **The unit suite's worker count is sized to the cgroup, not the host.**
   Vitest's default pool is `availableParallelism() - 1`, and inside a
   container that is the HOST's cores: the fleet box shows 24 while its cgroup
