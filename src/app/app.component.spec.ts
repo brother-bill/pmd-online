@@ -17,13 +17,17 @@ import { BOOT_SPLASH_ID, OWNS_BOOT_SPLASH } from './core/boot/boot-splash';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from './core/services/asset.service';
 import { BOOT_WATCH_CLOCK, BootWatchService } from './core/services/boot-watch/boot-watch.service';
+import { TEST_API_LOADER } from './core/services/debug-tools/debug-tools.service';
 
 describe('AppComponent', () => {
     const mockAssetService = {
         getAssetUrl: vi.fn((path: string) => `/assets/${path}`),
     };
 
+    const testApiLoader = vi.fn(() => new Promise<never>(() => undefined));
+
     beforeEach(async () => {
+        testApiLoader.mockClear();
         await TestBed.configureTestingModule({
             imports: [AppComponent, RouterModule.forRoot([])],
             providers: [
@@ -38,22 +42,25 @@ describe('AppComponent', () => {
                 // The boot watchdog reads the page's clock, which in a worker
                 // that has run for a while is long past the 8s slow line.
                 { provide: BOOT_WATCH_CLOCK, useValue: () => 0 },
+                // A spec is a dev build, so the constructor's
+                // `installTestApi()` loads the test API at once. The real
+                // loader would fetch its ~1,000-module chunk for nothing
+                // asserted here (the setup file would wait it out after each
+                // test). Left in flight, that load once outlived this file and
+                // emptied two test-api spec files (run 43561426986,
+                // `test-api-chunk-loads.ts`). This one never lands.
+                { provide: TEST_API_LOADER, useValue: testApiLoader },
             ],
         }).compileComponents();
     });
 
-    // Creating the component installs the dev test API on `window`; the next
-    // spec file in this worker would otherwise inherit one bound to a
-    // destroyed injector.
-    afterEach(() => {
-        delete (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi;
-    });
-
-    it('should create the app component', () => {
+    it('should create the app component, asking for the test API in a dev build', () => {
         const fixture = TestBed.createComponent(AppComponent);
         fixture.detectChanges();
         const app = fixture.componentInstance;
         expect(app).toBeTruthy();
+        expect(testApiLoader).toHaveBeenCalledTimes(1);
+        expect((window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi).toBeUndefined();
     });
 
     it('mounts the connection banner, the boot notice and the update prompt, and starts the boot watch', () => {
