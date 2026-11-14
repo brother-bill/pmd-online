@@ -4030,6 +4030,20 @@ export const BALANCE = {
      */
     worldChatReportBurst: 5,
     worldChatReportWindowMs: 25_000,
+    /**
+     * The Zosma café (#4189, doc 75 §2.7): the client reads and sends the
+     * relay's `t: 'cafe'` frames (`WorldRoom.sendCafe`, `ZosmaCafeService`).
+     *
+     * OFF until the relay that reads them is deployed: a relay older than the
+     * café strikes every café frame as malformed (20 strikes a minute is
+     * `bye{abuse}`), the same deploy order as `worldChatReport`. With it off
+     * nothing is sent, a café frame that arrives anyway is dropped, and there
+     * is no Zosma café; the party's own restaurant is untouched either way.
+     * The heartbeat's pace is the contract's
+     * `CAFE_TIMING_MS.activityMinInterval`, which the relay enforces, so it
+     * has no number here.
+     */
+    worldCafe: false as boolean,
     /** Deliberate stick deflection for the on-screen text picker. */
     chatKeyboardStickThreshold: 0.6,
     /** Minimum ms between two local sends (Quick Chat and Team Talk share it). */

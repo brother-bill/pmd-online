@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import { WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
 import type { joinRoom } from 'trystero';
-import { FakeWorldSocket } from '../../../../testing/fake-world-socket';
+import { FakeWorldSocket, fakeCafeState } from '../../../../testing/fake-world-socket';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { partyTag } from '../../../shared/lib/multiplayer/party-tag';
 import { partyTagMark } from '../../../shared/config/party-tag.config';
@@ -617,6 +617,44 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             h.socket().frame({ t: 'refuse', reason: 'full' });
             expect(h.session.worldState()).toEqual({ state: 'refused', reason: 'full' });
             expect(h.session.inWorld()).toBe(false);
+        });
+    });
+
+    describe('the café (#4189, doc 75 §6.1)', () => {
+        function cafeFlag(on: boolean): void {
+            const flags = BALANCE as { worldCafe: boolean };
+            const before = flags.worldCafe;
+            flags.worldCafe = on;
+            onTestFinished(() => void (flags.worldCafe = before));
+        }
+
+        it('forwards the world room’s café state and requests, and drops both with the world', async () => {
+            cafeFlag(true);
+            const h = harness();
+            const heard: unknown[] = [];
+            h.session.onWorldCafe = cafe => heard.push(cafe);
+            await h.enterWorld([], 'restaurant');
+            const state = { ...fakeCafeState(), full: 1 as const };
+            h.socket().frame(state);
+            expect(h.session.worldCafe()).toEqual(state);
+            expect(h.session.sendWorldCafe({ t: 'cafe', op: 'volunteer' })).toBe(true);
+            expect(h.socket().framesOf('cafe')).toEqual([{ t: 'cafe', op: 'volunteer' }]);
+
+            h.session.leaveWorld();
+            expect(h.session.worldCafe()).toBeNull();
+            expect(heard).toEqual([state, null]);
+            expect(h.session.sendWorldCafe({ t: 'cafe', op: 'volunteer' })).toBe(false);
+        });
+
+        it('has no café in a party-only session, even in the restaurant', async () => {
+            cafeFlag(true);
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            h.session.updateLocalStatus({ location: 'restaurant' });
+            await vi.advanceTimersByTimeAsync(0);
+            expect(h.session.worldCafe()).toBeNull();
+            expect(h.session.sendWorldCafe({ t: 'cafe', op: 'volunteer' })).toBe(false);
+            expect(h.party.sent.map(s => s.name)).not.toContain('cafe');
         });
     });
 

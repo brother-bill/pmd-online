@@ -1,7 +1,12 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import type { joinRoom } from 'trystero';
 import {
+    CAFE_DISH_RE,
+    CAFE_LIMITS,
+    CAFE_ROOM,
+    CAFE_TIMING_MS,
     WORLD_ACTIONS,
     WORLD_AWAY_RE,
     WORLD_CAPACITY_MAX,
@@ -13,6 +18,7 @@ import {
     WORLD_PROTOCOL_VERSION,
     WORLD_PUBLIC_ROOMS,
     WORLD_CHAT_TEXT_MAX_CHARS,
+    WorldCafeClientFrameSchema,
     WorldChatKindSchema,
     WorldClientFrameSchema,
     WorldReportFrameSchema,
@@ -20,6 +26,8 @@ import {
     hashString,
     parseWorldClientFrame,
     parseWorldServerFrame,
+    type WorldCafeClientFrame,
+    type WorldCafeServerFrame,
 } from '@singularity/pmd-contracts';
 import {
     JOIN_ROOM,
@@ -27,12 +35,14 @@ import {
     WORLD_ROOM,
 } from '../../../core/services/party/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
+import { ZosmaCafeService } from '../../../core/services/restaurant/zosma-cafe.service';
+import { RECIPES } from '../../config/recipes.config';
 import { DUNGEON_REGISTRY } from '../../config/dungeon-registry';
 import { PRESENCE_LOCATIONS } from '../../config/scene-registry';
 import type { ChatKind } from '../chat/chat-protocol';
 import { worldChatKinds } from '../chat/chat-protocol';
 import { BALANCE } from '../../config/balance.config';
-import { FakeWorldSocket } from '../../../../testing/fake-world-socket';
+import { FakeWorldSocket, fakeCafeState } from '../../../../testing/fake-world-socket';
 import { WorldRoom } from './world-room';
 import { RHYTHM_ACTIONS } from './rhythm-protocol';
 
@@ -479,6 +489,168 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             // Type-level half: a world kind the client does not know fails to compile.
             const kinds: readonly ChatKind[] = WorldChatKindSchema.options;
             expect([...kinds].sort()).toEqual(['e', 'q', 't']);
+        });
+    });
+    describe('the café (#4189, doc 75 §2.8)', () => {
+        function cafeFlag(on: boolean): void {
+            const flags = BALANCE as { worldCafe: boolean };
+            const before = flags.worldCafe;
+            flags.worldCafe = on;
+            onTestFinished(() => void (flags.worldCafe = before));
+        }
+
+        /**
+         * `ZosmaCafeService` over a stand-in party session: every café request
+         * the client can build, recorded as the world room would be handed it.
+         */
+        function cafeClient() {
+            const sent: WorldCafeClientFrame[] = [];
+            const state = signal<WorldCafeServerFrame | null>(null);
+            const self = signal<string | null>('w-me');
+            const party = {
+                worldCafe: state.asReadonly(),
+                worldSelfId: self.asReadonly(),
+                onWorldCafe: undefined as ((cafe: WorldCafeServerFrame | null) => void) | undefined,
+                sendWorldCafe: (frame: WorldCafeClientFrame) => {
+                    sent.push(frame);
+                    return true;
+                },
+            };
+            TestBed.configureTestingModule({ providers: [{ provide: PartySessionService, useValue: party }] });
+            const cafe = TestBed.inject(ZosmaCafeService);
+            const set = (next: WorldCafeServerFrame) => {
+                state.set(next);
+                party.onWorldCafe?.(next);
+            };
+            return { cafe, sent, set };
+        }
+
+        afterEach(() => TestBed.resetTestingModule());
+
+        it('builds every op the contract names, and each one parses as the relay reads it', () => {
+            cafeFlag(true);
+            const { cafe, sent, set } = cafeClient();
+            const menu = ['steak', 'hotcakes', 'apple_slices'];
+            // A visitor, offered the café, with an order placed.
+            set(
+                fakeCafeState({
+                    status: 'offering',
+                    chef: { peer: 'w-bea', since: 1 },
+                    crew: ['w-bea'],
+                    waitlist: ['w-me'],
+                    offer: { peer: 'w-me', until: 9 },
+                    settings: { name: 'Bea', menu, theme: 'check', open: 1 },
+                    orders: [{ id: 'o1', from: 'w-me', dish: 'steak', st: 'placed' }],
+                }),
+            );
+            expect(cafe.withdraw()).toBe(true);
+            expect(cafe.acceptOffer()).toBe(true);
+            expect(cafe.declineOffer()).toBe(true);
+            expect(cafe.requestCrew()).toBe(true);
+            expect(cafe.cancelOrder('o1')).toBe(true);
+            expect(cafe.reportName()).toBe(true);
+            // A visitor of a held café, free to volunteer and order.
+            set(fakeCafeState({ status: 'held', chef: { peer: 'w-bea', since: 1 }, crew: ['w-bea'], settings: { name: 'Bea', menu, theme: 'check', open: 1 } }));
+            expect(cafe.volunteer()).toBe(true);
+            expect(cafe.order('apple_slices')).toBe(true);
+            // A cook.
+            set(fakeCafeState({ status: 'held', chef: { peer: 'w-bea', since: 1 }, crew: ['w-bea', 'w-me'] }));
+            expect(cafe.leaveCrew()).toBe(true);
+            // The head chef, with an order cooking and a cook to remove.
+            set(
+                fakeCafeState({
+                    status: 'held',
+                    chef: { peer: 'w-me', since: 1 },
+                    crew: ['w-me', 'w-cook'],
+                    orders: [{ id: 'o2', from: 'w-amy', dish: 'steak', st: 'cooking' }],
+                }),
+            );
+            expect(cafe.stillCooking()).toBe(true);
+            // The widest name the wire carries: 24 UTF-16 units, three UTF-8 bytes each.
+            expect(cafe.setSettings({ name: '€'.repeat(CAFE_LIMITS.nameMaxChars), menu, theme: 'navy', open: 1 })).toBe(true);
+            expect(cafe.acceptCrew('w-amy')).toBe(true);
+            expect(cafe.removeCrew('w-cook')).toBe(true);
+            expect(cafe.markOrder('o2', 'ready')).toBe(true);
+
+            const ops = WorldCafeClientFrameSchema.options.map(option => option.shape.op.value);
+            expect(new Set(sent.map(frame => frame.op))).toEqual(new Set(ops));
+            const crewActions = sent.flatMap(frame => (frame.op === 'crew' ? [frame.action] : []));
+            expect(crewActions.sort()).toEqual(['accept', 'leave', 'remove', 'request']);
+            for (const frame of sent) {
+                const text = JSON.stringify(frame);
+                expect(byteLength(text)).toBeLessThanOrEqual(WORLD_MAX_FRAME_BYTES);
+                expect(parseWorldClientFrame(text)).toEqual(frame);
+            }
+        });
+
+        it('sends what it builds through WorldRoom unchanged, in the café room only', async () => {
+            cafeFlag(true);
+            const socket = new FakeWorldSocket();
+            const room = new WorldRoom({
+                url: 'wss://world.test',
+                getTicket: () => Promise.resolve('ticket'),
+                build: 'test',
+                createSocket: () => socket,
+            });
+            await vi.waitFor(() => expect(socket.onopen).not.toBeNull());
+            room.setRoom(CAFE_ROOM);
+            socket.open();
+            socket.frame({ t: 'welcome', self: 'me', world: { id: 'zosma', name: 'Zosma', capacity: 50 }, resume: 'r.tok' });
+            const frame: WorldCafeClientFrame = { t: 'cafe', op: 'orderState', order: 'o-1', st: 'served' };
+            expect(room.sendCafe(frame)).toBe(true);
+            expect(socket.framesOf('cafe')).toEqual([frame]);
+            expect(parseWorldClientFrame(JSON.stringify(socket.framesOf('cafe')[0]))).toEqual(frame);
+            await room.leave();
+        });
+
+        it('fits the client’s café numbers inside the contract’s', () => {
+            // The crew is a service's chefs; the name is the R18 sign's.
+            expect(CAFE_LIMITS.crewMax).toBe(BALANCE.restaurant.maxChefs);
+            expect(CAFE_LIMITS.nameMaxChars).toBe(BALANCE.restaurant.run.signMaxChars);
+            // A service's menu fits the café's (§5.1: the client never sends more than a service's).
+            expect(BALANCE.restaurantLobby.menuMax).toBeLessThanOrEqual(CAFE_LIMITS.menuMax);
+            expect(CAFE_LIMITS.ordersPerVisitor).toBe(1);
+            expect(CAFE_TIMING_MS.activityMinInterval).toBeLessThan(CAFE_TIMING_MS.idle);
+            // The café is a public room the client already walks into.
+            expect(WORLD_PUBLIC_ROOMS).toContain(CAFE_ROOM);
+            expect(PRESENCE_LOCATIONS).toContain(CAFE_ROOM);
+        });
+
+        it('names every dish the kitchen cooks in a form the café’s menu carries', () => {
+            for (const dish of RECIPES) expect(dish.id, dish.id).toMatch(CAFE_DISH_RE);
+        });
+
+        it('fits the widest café state the relay can send in one frame the client parses', () => {
+            const peer = (n: number) => `p${String(n).padStart(31, '0')}`;
+            const time = 9_999_999_999_999;
+            const dish = (n: number) => `d${String(n).padStart(31, '0')}`;
+            const widest: WorldCafeServerFrame = {
+                t: 'cafe',
+                full: 1,
+                status: 'offering',
+                chef: { peer: peer(0), since: time, tenureEndsAt: time, lastOrdersAt: time },
+                claimUntil: time,
+                offer: { peer: peer(1), until: time },
+                waitlist: Array.from({ length: CAFE_LIMITS.waitlistMax }, (_, i) => peer(100 + i)),
+                settings: {
+                    name: '€'.repeat(CAFE_LIMITS.nameMaxChars),
+                    menu: Array.from({ length: CAFE_LIMITS.menuMax }, (_, i) => dish(i)),
+                    theme: 't'.repeat(32),
+                    open: 1,
+                },
+                crew: Array.from({ length: CAFE_LIMITS.crewMax }, (_, i) => peer(200 + i)),
+                orders: Array.from({ length: CAFE_LIMITS.ordersMax }, (_, i) => ({
+                    id: `o${String(i).padStart(15, '0')}`,
+                    from: peer(300 + i),
+                    dish: dish(i),
+                    st: 'cooking' as const,
+                })),
+                prompt: { until: time },
+                code: 'c'.repeat(64),
+            };
+            const text = JSON.stringify(widest);
+            expect(byteLength(text)).toBeLessThanOrEqual(WORLD_MAX_FRAME_BYTES);
+            expect(parseWorldServerFrame(text)).toEqual(widest);
         });
     });
 });
