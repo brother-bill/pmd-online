@@ -69,3 +69,10 @@ never captures the walker's keys), and the load is narrowed to Idle and
 widened on demand per animation, the same path a driver's upgrade takes.
 Code: `src/app/shared/lib/debug/sprite-viewer/` (the model and the stage),
 `src/app/shared/components/dialog/sprite-viewer-dialog/` (the dialog).
+
+**For whoever merges the flags into one Dev tools hub:** the viewer has one
+gate, `DebugToolsService.canUseSpriteViewer()` (`spriteViewerAllowed`), and
+one entry, `SpriteViewerEntryComponent` with its `SPRITE_VIEWER_TOOL`
+descriptor (`sprite-viewer-dialog/sprite-viewer-entry.component.ts`). The F3
+menu and Settings both just mount `<app-sprite-viewer-entry>`; a hub lists it
+the same way and changes the gate in that one function.
