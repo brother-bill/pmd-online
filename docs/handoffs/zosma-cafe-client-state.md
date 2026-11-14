@@ -15,7 +15,7 @@ client-cafe-ui), and nothing is switched on: `BALANCE.worldCafe` is `false`.
 | `shared/config/balance.config.ts` | `worldCafe: false` |
 | `src/testing/fake-world-socket.ts` | `fakeCafeState()` |
 | Specs | `world-room.spec.ts` (8 café cases), `party-session-world.spec.ts` (forward, party-only), `world-contract.spec.ts` (5 café pins), new `zosma-cafe.spec.ts` (18) and `zosma-cafe.service.spec.ts` (14) |
-| `docs/design/75-zosma-cafe.md` | Three "cancelled" became "canceled" (the lint's spelling check failed on main) |
+| `docs/design/75-zosma-cafe.md` | Three "canceled" became "canceled" (the lint's spelling check failed on main) |
 
 ## Behavior (decided)
 
