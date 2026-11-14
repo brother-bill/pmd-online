@@ -19,6 +19,7 @@ import type { StationTag } from './core/scenes/restaurant/stations/station-tags'
 import { COACH_STEPS } from './core/scenes/restaurant/tutorial/tutorial-coach';
 import type { RosterOrigin } from './core/services/database/database.service';
 import type { LastRunOutcome } from './core/services/dungeon-run/dungeon-run.service';
+import type { ExitDirection } from './core/scenes/district/district-exit-signs';
 import type { FriendsOutcomeCode } from './core/services/friends/friends.service';
 import type { FriendPlotsOutcomeCode } from './core/services/home/friend-plots.service';
 import type { DeedRefusal } from './core/services/home/home-deeds.service';
@@ -319,6 +320,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'dungeon.status.name.*': one(STATUS_TYPES),
     // The leader panel's weather chip (leader-panel/leader-panel-text.ts).
     'dungeon.hud.weather.*': one(STATUS_WEATHERS),
+    // A way out's compass word for screen readers (district-exit-signs.ts `exitDirectionKey`).
+    'story.district.exit.direction.*': one(members<ExitDirection>()(['left', 'right', 'up', 'down'])),
     // The loading curtain's status line (scene-loading-curtain.component.ts).
     'story.loading.status.*': one(members<LoadingStatus>()(['loading', 'slow', 'offline', 'stalled'])),
     'story.party.tactics.*.label': one(ALLY_TACTICS),

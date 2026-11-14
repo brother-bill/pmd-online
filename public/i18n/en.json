@@ -6810,7 +6810,6 @@
                 "steal": "Run for it!"
             },
             "grid": {
-                "hint": "Move the cursor over a ware for details.",
                 "price": "{{price}} Poké",
                 "stock": "{{count}} in stock",
                 "owned": "you have {{count}}",
@@ -6818,7 +6817,7 @@
                 "cantAfford": "Not enough Poké",
                 "allStuck": "Every one is stuck to your bag",
                 "actions-label": "What to do with {{item}}",
-                "back": "Back"
+                "shortcut": "{{key}} on the shelf: {{action}}"
             },
             "noArt": {
                 "marker": "no art yet"
@@ -7050,6 +7049,16 @@
                         "2": "Shells, driftwood, a lost button... the tide leaves something different every morning.",
                         "name": "Tide Line"
                     }
+                }
+            },
+            "exit": {
+                "prompt": "To {{place}} {{arrow}}",
+                "announce": "The way to {{place}} is here. Keep walking {{direction}} to go.",
+                "direction": {
+                    "left": "west",
+                    "right": "east",
+                    "up": "north",
+                    "down": "south"
                 }
             }
         },
@@ -8031,7 +8040,8 @@
                 "noCook": "no cooking needed",
                 "noChop": "no chop needed",
                 "chopHere": "chop here",
-                "chopDone": "chopped"
+                "chopDone": "chopped",
+                "fetch": "take {{item}}"
             },
             "lobby": {
                 "title": "Chef's table",

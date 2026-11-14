@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { PlotFacts } from '../../core/services/home/camp-3d-walk.service';
+import type { PlotExitFact, PlotFacts } from '../../core/services/home/camp-3d-walk.service';
 import { campBiome, type CampBiome } from '../../shared/config/camp-biome.config';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
@@ -156,9 +156,30 @@ function yardRect(facts: Pick<PlotFacts, 'yard' | 'yardOrigin'>, worldPerPx: num
     };
 }
 
+/**
+ * The bare trail down a way off the camp (owner playtest 2026-11-13), as a
+ * trail row in painting px: from the far end of the road patch, through the
+ * trigger, `CAMP_3D.exit.trailBeyondPx` on into the bank, as wide as the
+ * trigger across within `CAMP_3D.exit.trailHalfWidthPx`.
+ */
+export function exitTrail(exit: PlotExitFact): { points: (readonly [number, number])[]; halfWidth: number } {
+    const { trigger, path, dir } = exit;
+    const horizontal = dir === 'left' || dir === 'right';
+    const { min, max } = CAMP_3D.exit.trailHalfWidthPx;
+    const halfWidth = Math.min(max, Math.max(min, (horizontal ? trigger.h : trigger.w) / 2));
+    const cx = trigger.x + trigger.w / 2;
+    const cy = trigger.y + trigger.h / 2;
+    const beyond = CAMP_3D.exit.trailBeyondPx;
+    const step = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] }[dir];
+    const start: readonly [number, number] = horizontal
+        ? [dir === 'right' ? path.x : path.x + path.w, cy]
+        : [cx, dir === 'down' ? path.y : path.y + path.h];
+    return { points: [start, [cx, cy], [cx + step[0] * beyond, cy + step[1] * beyond]], halfWidth };
+}
+
 export function campWorld(
     field: CampHeightfield,
-    facts: Pick<PlotFacts, 'yard' | 'yardOrigin'>,
+    facts: Pick<PlotFacts, 'yard' | 'yardOrigin' | 'exits'>,
     config: CampWorldConfig = campBiome('forest').world,
 ): CampWorld {
     const { worldPerPx } = field;
@@ -298,7 +319,7 @@ export function campWorld(
     const walkHeightAt = (x: number, z: number): number => (campDistance(x, z) === 0 ? fieldHeight(x, z) : heightAt(x, z));
 
     // The camp's own bare trails, in world units.
-    const trails = (config.trails ?? []).map(t => ({
+    const trails = [...(config.trails ?? []), ...(facts.exits ?? []).map(exitTrail)].map(t => ({
         points: t.points.map(([px, py]) => [px * worldPerPx, py * worldPerPx] as const),
         halfWidth: t.halfWidth * worldPerPx,
     }));

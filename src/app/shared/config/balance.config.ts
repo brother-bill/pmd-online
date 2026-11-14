@@ -4223,6 +4223,36 @@ export const BALANCE = {
      */
     walkUpPromptRadiusPx: 56,
     /**
+     * Every outdoor map's ways out, drawn and named (owner playtest
+     * 2026-11-13: "I can't tell how to return to the pokemon square ... the
+     * hitbox is hard to tell since its invisible"). Read by
+     * `district-exit-signs.ts` (the shapes) and `district-exit-markers.ts`
+     * (the drawing). The walk-up radius above is the exit prompt's too.
+     */
+    exitMarker: {
+        /** How far the road patch runs into the map from the trigger's inner edge, world px. */
+        pathLengthPx: 40,
+        /** The patch is never narrower than one walker across it, world px. */
+        minPathWidthPx: 16,
+        /** One chevron every this many px along the patch. */
+        chevronSpacingPx: 14,
+        /**
+         * A chevron's half width across the road, and its depth along it,
+         * world px. Sized off the first live look (2026-11-13): at 5×4 the
+         * Guild Grounds' chevrons were a blip on its tree band.
+         */
+        chevronHalfWidthPx: 7,
+        chevronDepthPx: 6,
+        /** The gold wash over the road patch and over the trigger (which reads stronger: it is the edge). */
+        pathWashAlpha: 0.2,
+        triggerWashAlpha: 0.35,
+        /** One breath of the marker, ms; under reduced motion it holds at `restAlpha`. Never dimmer than `minAlpha`. */
+        pulseMs: 1400,
+        minAlpha: 0.7,
+        maxAlpha: 1,
+        restAlpha: 0.9,
+    },
+    /**
      * The Stadium's controls card (`club-controls-card.ts`): how long it
      * stays fully up after you walk in (or call it back with `?` / Ⓨ), and
      * how long it then takes to fade. Owner 2026-10-21: it "takes up a lot

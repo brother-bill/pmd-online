@@ -128,10 +128,12 @@ describe('ticket chains', () => {
             ['story.restaurant.hud.step.chopped', false],
         ]);
         expect(String(ticket.steps[0].label.params?.['item'])).toMatch(/^2× /);
-        expect(ticket.chain.map(step => step.label.key)).toEqual(
-            ['crate', 'board', 'pot', 'plate', 'table'].map(tag => `story.restaurant.station.tag.${tag}`),
-        );
-        expect(ticket.next).toEqual({ key: 'story.restaurant.station.tag.crate' });
+        expect(ticket.chain.map(step => step.label.key)).toEqual([
+            'story.restaurant.station.crateOf',
+            ...['board', 'pot', 'plate', 'table'].map(tag => `story.restaurant.station.tag.${tag}`),
+        ]);
+        // The crate step says what to fetch, not just "Crate" (owner playtest 2026-11-13).
+        expect(ticket.next).toEqual({ key: 'story.restaurant.station.crateOf', params: { item: 'Oran Berry' } });
         expect(ticket.done).toBeUndefined();
     });
 
@@ -152,5 +154,18 @@ describe('ticket chains', () => {
         // No knife: crate, pan, plate, table.
         expect(tickets[0].chain.map(step => step.stage)).toEqual(['crate', 'pan', 'plate', 'table']);
         expect(tickets[0].steps.map(step => step.label.params?.['item'])).toEqual(['Steak']);
+        expect(tickets[0].next).toEqual({ key: 'story.restaurant.station.crateOf', params: { item: 'Steak' } });
+    });
+
+    it('the crate step names the next ingredient still in its crate, then plain "Crate" once all are out', () => {
+        const s = kitchen();
+        const crate = (dish: string) => ticketChain(s, getDish(dish)!)[0].label;
+        // Oran Stew: two Oran Berries and a chopped apple. One berry out leaves the second.
+        add(s, { kind: 'ing', itemId: 'oran_berry', via: [] });
+        expect(crate('oran_stew')).toEqual({ key: 'story.restaurant.station.crateOf', params: { item: 'Oran Berry' } });
+        add(s, { kind: 'ing', itemId: 'oran_berry', via: [] });
+        expect(crate('oran_stew')).toEqual({ key: 'story.restaurant.station.crateOf', params: { item: 'Apple' } });
+        add(s, { kind: 'ing', itemId: 'apple_red', via: ['chop'] });
+        expect(crate('oran_stew')).toEqual({ key: 'story.restaurant.station.tag.crate' });
     });
 });

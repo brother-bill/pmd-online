@@ -130,6 +130,22 @@ describe('station prompts (§16.3)', () => {
         expect(stationPrompt(s, grid, at(22, 1), 0, 'toggle', false)?.word).toBe('toggle');
     });
 
+    it('a crate says what is in it while the hands are free (owner 2026-11-13: "which crate is the steak in?")', () => {
+        const s = kitchen();
+        const grid = gridOf(s);
+        const crate = grid.stations[grid.stationAt[at(1, 1)]].crate;
+        expect(crate).not.toBe('');
+        expect(stationPrompt(s, grid, at(1, 1), 0, 'alternate', false)).toEqual({
+            verb: 'interact',
+            mark: null,
+            word: null,
+            item: crate,
+        });
+        // Full hands: nothing to take, nothing said.
+        s.chefs[0].held = put(s, 13, 1, 'apple_red');
+        expect(stationPrompt(s, grid, at(1, 1), 0, 'alternate', false)).toBeNull();
+    });
+
     it('the stove ring is three arcs: cooking, the done window, its last 40% the warning', () => {
         const s = kitchen();
         const grid = gridOf(s);
@@ -254,7 +270,7 @@ describe('the right station, told (R23)', () => {
     });
 
     it('every word a prompt can say has a line in en / es / ja', () => {
-        const words = ['needsPan', 'needsPot', 'needsPress', 'noCook', 'noChop', 'chopHere', 'chopDone', 'chopFirst', 'fry', 'boil'];
+        const words = ['needsPan', 'needsPot', 'needsPress', 'noCook', 'noChop', 'chopHere', 'chopDone', 'chopFirst', 'fry', 'boil', 'fetch'];
         for (const [lang, pack] of packs()) {
             for (const w of words) expect(typeof lookup(pack, `story.restaurant.prompt.${w}`), `${lang} ${w}`).toBe('string');
         }

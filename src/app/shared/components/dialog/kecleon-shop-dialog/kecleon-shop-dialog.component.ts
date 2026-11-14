@@ -24,11 +24,16 @@ import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
 import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
+import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
+import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import type {
     PmdHoverDetail,
     PmdHoverDetailAction,
 } from '../../hover-detail/pmd-hover-detail.directive';
 import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import {
     SHOP_PRICING,
     TERRAIN_WARE_ID,
@@ -88,6 +93,7 @@ import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../lib/dungeon/turn-sy
 import { getPMDSpecies } from '../../../lib/pokemon-data';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { mintId } from '../../../lib/util/mint-id';
 import { wareTileFit } from './shop-shelf-fit';
 import type { WareTileFit } from './shop-shelf-fit';
 
@@ -106,8 +112,8 @@ interface BagRow {
  * All three tabs used to render their own `<ul>` with their own copy of the
  * `(mouseenter)`/`(focus)` hover pair on two controls each. One shape for all
  * of them is what lets the dialog hold ONE windowed list (doc 29 §7b) — and
- * with the list owning the cursor, those six handlers become one
- * `pointerenter` that a tap does not fire. That consolidation is unchanged by
+ * with the list owning the cursor, those six handlers became one `(focus)`.
+ * That consolidation is unchanged by
  * the move to an icon grid (§6c): one shape, one cursor, one rail. Only the
  * shape of a cell changed.
  */
@@ -161,7 +167,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
  * The tabs share ONE list SHAPE and one cursor rather than each owning its
  * own hover state, which is the change doc 29 §7 asked for: the `hovered`
  * signal and the `(mouseenter)`/`(focus)` pair repeated on six controls
- * across three tabs are gone, and the info line reads the LIST's cursor
+ * across three tabs are gone, and the Buy panel reads the LIST's cursor
  * instead. That matters beyond tidiness — a pane driven by hover is a pane a
  * keyboard player never sees change, and the cursor is the one position both
  * input worlds move.
@@ -195,25 +201,38 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
  * model the register uses, not a third one (§7a).
  *
  * **A cell is the icon; the price is its badge**, where storage puts the
- * quantity. Everything a row used to spell out — the name, the price, what
- * is in stock, whether you can afford it, whether the art is a placeholder —
- * follows the CURSOR and not the pointer, from three places:
+ * quantity (a tile, when the whole shelf fits as tiles, adds the name and
+ * the price in words: `shop-shelf-fit.ts`).
  *
- * - every cell's `aria-label`, announced on focus;
- * - the info line in the footer, written by `(focus)` as well as by a mouse
- *   `pointerenter`, so a keyboard and a controller see what a pointer sees;
- * - the action menu the cell opens.
+ * ## One place for a ware's details: the Buy panel (owner, 2026-11-13)
  *
- * Hover is the only one of the three a keyboard cannot reach, which is
- * exactly why it is the only one that is not load-bearing.
+ * > "we shouldn't repeat the item details twice. we should keep the details
+ * > in the Buy panel."
+ *
+ * A hovered ware used to be described four times at once: its tile's
+ * description, a hover card, the footer's info line, and the action menu a
+ * click opened over the grid. Now the panel beside the shelf (under it on a
+ * tall, narrow screen) is the only one, and it shows the CURSOR's ware:
+ *
+ * - the arrows, the d-pad and Tab move the cursor through `(focus)`;
+ * - a click, a tap, Enter or A selects the cell and moves focus onto the
+ *   panel's button, so the next press buys; Escape or B comes back;
+ * - F / Y on a focused cell buys without leaving it (the hover-detail
+ *   directive's shortcut, with its card turned off);
+ * - a mouse passing over a cell moves nothing, so the pointer can travel to
+ *   the panel's button without the panel changing under it.
+ *
+ * Each cell's `aria-label` still says its name, price, stock and any reason,
+ * because that is what a focused control announces; the description is the
+ * panel's alone.
  *
  * **"You can't afford this" is a reason, never a silently dead button.**
- * Sold out and "every copy is stuck" disable the action — and the menu says
+ * Sold out and "every copy is stuck" disable the action — and the panel says
  * which, on the line above it. Being short of Poké does NOT: the Buy button
- * stays live, the shortfall is on the cell's label, in the info line and in
- * the menu, and pressing it gets Kecleon's own refusal in the notice. A
- * control that is dead for a reason nobody stated is the defect §6c's info
- * line exists to prevent.
+ * stays live, the shortfall is on the cell's label and in the panel, and
+ * pressing it gets Kecleon's own refusal in the notice. A control that is
+ * dead for a reason nobody stated is the defect doc 29 §6c set out to
+ * prevent.
  *
  * ## The Wares counter browses by shelf (doc 31 §4 D1)
  *
@@ -230,7 +249,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
  * "which tab am I on" would have got that row wrong.
  *
  * Wares whose art has not been drawn say so (doc 31 §7, W4): the ✎ marker on
- * the cell plus the words in its label and in the info line, marker + word
+ * the cell plus the words in its label and in the Buy panel, marker + word
  * like the sticky one beside it, so a piece that will place as a labelled
  * rectangle is not a surprise you pay Poké for. The flag is the registry's
  * own `placeholder`, read through `isPlaceholderFurniture()` — the same fact
@@ -250,6 +269,9 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
         PmdIconGridDirective,
         PmdCursorRailComponent,
         PmdHoverDetailDirective,
+        PmdScrollShellComponent,
+        PmdDialogScrollDirective,
+        AutoScrollOverflowDirective,
         ItemIconComponent,
     ],
     template: `
@@ -288,19 +310,19 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                  shelf's cell: the highlight would come home and the next Tab
                  into the shelf would not. -->
             @for (shelf of tabKeys; track shelf) { @if (tab() === shelf) {
+            <!-- The shelf and its Buy panel side by side; on a tall, narrow
+                 screen the panel goes under the shelf instead (stacked). -->
             <div
                 class="pane"
                 role="tabpanel"
+                [class.stacked]="nearDetail()"
                 [id]="strip.panelId(shelf)"
                 [attr.aria-labelledby]="strip.tabId(shelf)">
-                <!-- Portrait, narrow: the same pane, ABOVE the shelf, because
-                     the footer is a phone's length away down there (owner,
-                     2026-09-22). One instance at a time — it carries
-                     role="note", and a second copy would be a second thing to
-                     read. Storage makes the identical move. -->
-                @if (nearDetail()) {
-                <div class="info info-top" role="note">{{ infoText() }}</div>
-                }
+                <div class="shelf">
+                <!-- The F / Y shortcut is the hover-detail directive's, with
+                     its card turned OFF (hoverDetailPreview): the Buy panel
+                     beside the grid already shows the cursor's ware, and a
+                     card over the grid would say it all a second time. -->
                 <ul
                     class="grid"
                     ngGrid
@@ -312,16 +334,21 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                     [class.tiles]="tileFit() !== null"
                     [style.--pmd-tile-cols]="tileFit()?.cols"
                     [style.--pmd-tile-h.px]="tileFit()?.height"
-                    [style.--pmd-tile-desc-lines]="tileFit()?.descLines"
                     [appPmdIconGrid]="rows()"
                     [appPmdHoverDetail]="hoverDetail()"
-                    [hoverDetailDisabled]="panelRow() !== null || terrainPickerOpen()"
+                    [hoverDetailPreview]="false"
+                    [hoverDetailDisabled]="terrainPickerOpen()"
                     [ariaLabel]="listLabel()">
                     @for (gridRow of grid.rows(); track gridRow.index) {
                     <li class="grid-row" ngGridRow [rowIndex]="gridRow.index">
                         @for (slot of gridRow.cells; track slot.item.key) {
                         @let item = slot.item;
                         <span class="cell" ngGridCell [colIndex]="slot.column">
+                            <!-- No hover handler: the panel follows the
+                                 cursor, which focus and a press move and a
+                                 pointer passing over does not, so the Buy
+                                 button is reachable by mouse without the
+                                 panel changing on the way to it. -->
                             <button
                                 type="button"
                                 class="icon"
@@ -329,9 +356,8 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                                 [class.blocked]="item.disabled"
                                 ngGridCellWidget
                                 [attr.aria-label]="cellLabel(item)"
-                                (pointerenter)="hoverCell($event, grid, slot.index)"
                                 (focus)="point(slot.index)"
-                                (click)="openPanel(item, slot.index)">
+                                (click)="openPanel(slot.index)">
                                 <!-- The art's box: the whole cell in the
                                      icon grid, a square at the start of a
                                      tile (shop-shelf-fit.ts). -->
@@ -366,17 +392,13 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                                 }
                                 </span>
                                 @if (tileFit()) {
-                                <!-- A tile says what a cell keeps behind the
-                                     cursor. Hidden from the accessibility
-                                     tree: the button's label already says
-                                     all of it, and the same words twice is
-                                     noise. -->
+                                <!-- Name and price only: what the ware
+                                     does is the Buy panel's alone. Hidden
+                                     from the accessibility tree, since the
+                                     button's label already says both. -->
                                 <span class="tile-text" aria-hidden="true">
-                                    <span class="tile-head">
-                                        <span class="tile-name">{{ item.name }}</span>
-                                        <span class="tile-price">{{ t('story.shop.grid.price', { price: item.price }) }}</span>
-                                    </span>
-                                    <span class="tile-desc">{{ describe(item.key) }}</span>
+                                    <span class="tile-name">{{ item.name }}</span>
+                                    <span class="tile-price">{{ t('story.shop.grid.price', { price: item.price }) }}</span>
                                 </span>
                                 } @else {
                                 <!-- The badge storage spends on a quantity: at
@@ -384,8 +406,8 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                                      shelf at a glance is the PRICE. -->
                                 <span class="tag" aria-hidden="true">{{ item.price }}</span>
                                 }
-                                <!-- Marker AND the word — the word is in the
-                                     label and the info line; never colour
+                                <!-- Marker AND the word: the word is in the
+                                     label and the Buy panel; never colour
                                      alone (WCAG 1.4.1). -->
                                 @if (markFor(item); as mark) {
                                 <span class="mark" aria-hidden="true">{{ mark }}</span>
@@ -401,29 +423,36 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                     }
                 </ul>
                 <app-pmd-cursor-rail [list]="grid" />
+                </div>
 
-                @if (panelRow(); as row) {
-                <!-- The action menu, OVER the grid rather than instead of it
-                     (doc 29 §6c): the grid stays mounted, so closing is a
-                     focus move rather than a re-measure, and the card is
-                     absolutely positioned so opening it does not shrink the
-                     box the window was measured against. It cannot live
-                     inside a CELL either — that would make the cell's height
-                     depend on its state, and one taller cell desynchronises
-                     the measured window (doc 29 §6.1). -->
-                <div
+                @if (selected(); as row) {
+                <!-- The Buy panel: the ONE place a ware's details are shown
+                     (owner playtest 2026-11-13). It always shows the cursor's
+                     ware, so arrows, the d-pad, a click and a tap all fill it,
+                     and pressing a cell moves focus onto its button. Not a
+                     live region: the focused cell's label already says the
+                     name, price and stock, and the panel is read by moving
+                     into it. A long description on a short screen (a phone
+                     held sideways) scrolls inside it: the one prose region a
+                     windowed dialog may keep beside its list (doc 29 §8,
+                     dialog-scroll-ownership.spec.ts), so it is the marked
+                     auto-overflow region in a scroll shell, and the pad and
+                     the keyboard reach its bar. -->
+                <app-pmd-scroll-shell
                     class="panel"
-                    role="group"
-                    [attr.aria-label]="panelLabel(row)"
+                    thin
+                    [class.compact]="shortScreen()"
                     (keydown)="onPanelKeydown($event)">
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary" class="panel-close"
-                        [attr.aria-label]="t('story.shop.grid.back')"
-                        (click)="closePanel()">
-                        <span aria-hidden="true">×</span>
-                    </button>
-
+                    <!-- Named by reference: appPmdDialogScroll owns this
+                         host's role and label (a region only while it
+                         overflows) and reads its name from here. -->
+                    <div
+                        class="panel-body"
+                        [attr.aria-labelledby]="panelLabelId"
+                        appAutoScrollOverflow
+                        autoScrollAxis="y"
+                        appPmdDialogScroll>
+                    <span class="sr-only" [id]="panelLabelId">{{ panelLabel(row) }}</span>
                     <div class="panel-head">
                         <span class="thumb large" aria-hidden="true">
                             @if (hasIcon(row.key)) {
@@ -431,6 +460,15 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                                 class="art"
                                 [itemId]="row.key"
                                 (failed)="iconFailed(row.key)" />
+                            } @else if (previewFor(row.key); as preview) {
+                            <svg class="art accessory" aria-hidden="true" focusable="false"
+                                shape-rendering="crispEdges"
+                                [attr.viewBox]="'-2 -2 ' + (preview.w + 4) + ' ' + (preview.h + 4)">
+                                @for (run of preview.runs; track $index) {
+                                <rect [attr.x]="run.x" [attr.y]="run.y" [attr.width]="run.w" height="1"
+                                    [attr.fill]="run.fill" />
+                                }
+                            </svg>
                             } @else {
                             {{ glyphFor(row.key) }}
                             }
@@ -450,33 +488,31 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                             (click)="act(row)">
                             {{ row.action }}
                         </button>
+                        @if (shortcutHint(row); as hint) {
+                        <span class="panel-hint" aria-hidden="true">{{ hint }}</span>
+                        }
                     </div>
-                </div>
+                    </div>
+                </app-pmd-scroll-shell>
                 }
             </div>
             } }
 
             <div class="footer" pmdDialogFooter>
-                <!-- One ROW, not three stacked blocks. Every authored pixel of
-                     chrome is a pixel of grid, and at the desktop pane zoom of
-                     3 the dialog only has ~331 of them to spend (doc 29 §6c).
-                     The info line is what the CURSOR is on, so nobody buys
-                     blind — written by focus as well as by hover. -->
+                <!-- One ROW. Every authored pixel of chrome is a pixel of
+                     grid, and at the desktop pane zoom of 3 the dialog only
+                     has ~331 of them to spend (doc 29 §6c). No info line:
+                     the Buy panel is where a ware's details are. -->
                 <!-- Leaving is the frame's X (and B, and Escape). The Mega
-                     counter on a portrait screen has neither the info line
-                     nor Refresh here, so it draws no empty row. -->
-                @if (!nearDetail() || kind !== 'megas') {
+                     counter has no Refresh, so it draws no empty row. -->
+                @if (kind !== 'megas') {
                 <div class="foot-row">
-                    @if (!nearDetail()) {
-                    <div class="info" role="note">{{ infoText() }}</div>
-                    }
                     <!-- Never disabled and never removed: at the daily cap
                          it says so, and pressing it gets Kecleon's own
                          answer in the notice. A button that vanished
                          under the player's focus after the last refresh
                          would drop focus to the page, and a dead one
                          states no reason (doc 29 §6c). -->
-                    @if (kind !== 'megas') {
                     <div class="actions">
                         <button
                             type="button"
@@ -487,7 +523,6 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                             {{ refreshLabel() }}
                         </button>
                     </div>
-                    }
                 </div>
                 }
                 @if (notice()) {
@@ -569,14 +604,30 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 --pmd-tab-font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
+            /* The shelf and the Buy panel, side by side. */
             .pane {
                 display: flex;
-                flex-direction: column;
+                flex-direction: row;
+                gap: var(--ui-space-4);
                 flex: 1;
                 min-height: 0;
-                /* The positioning context for the action menu below, so
-                   opening it does not take height from the grid. */
-                position: relative;
+            }
+
+            /* Tall and narrow: the panel goes under the shelf, a thumb's
+               reach from it, rather than squeezing it to one column. */
+            .pane.stacked {
+                flex-direction: column;
+            }
+
+            /* The grid's box: whatever the panel leaves. The grid inside
+               takes it all (PmdIconGridDirective host-binds flex: 1 1 0),
+               so the window is measured against this, never the cells. */
+            .shelf {
+                display: flex;
+                flex-direction: column;
+                flex: 1 1 0;
+                min-width: 0;
+                min-height: 0;
             }
 
             /* Aria marks the unselected panels inert but leaves them in flow;
@@ -673,7 +724,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
 
             /* Sold out, or a pile Kecleon will not take. The dimming is the
                THIRD signal — the ✕ marker and the words in the label and the
-               info line are the first two (WCAG 1.4.1). */
+               Buy panel are the first two (WCAG 1.4.1). */
             .icon.blocked {
                 opacity: 0.55;
                 border-style: dashed;
@@ -716,9 +767,8 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 height: var(--pmd-tile-h);
             }
 
-            /* Text from the top, so every tile's name sits on one line
-               across the row whatever its description's length; the art
-               stays centred in its own box. */
+            /* Name over price, from the top; the art stays centred in its
+               own box. */
             .grid.tiles .icon {
                 align-items: flex-start;
                 justify-content: flex-start;
@@ -746,15 +796,9 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 min-width: 0;
             }
 
-            .tile-head {
-                display: flex;
-                align-items: baseline;
-                gap: var(--ui-space-3);
-                min-width: 0;
-            }
-
+            /* One line, then an ellipsis: the whole name is in the label
+               and the Buy panel. */
             .tile-name {
-                flex: 1 1 auto;
                 min-width: 0;
                 overflow: hidden;
                 text-overflow: ellipsis;
@@ -777,25 +821,11 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
             }
 
             .tile-price {
-                flex: 0 0 auto;
                 white-space: nowrap;
                 color: var(--pmd-gold);
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
                 font-variant-numeric: tabular-nums;
-            }
-
-            /* As many lines as the fit made room for, then an ellipsis: the
-               whole sentence is in the label, the info line and the menu. */
-            .tile-desc {
-                display: -webkit-box;
-                -webkit-box-orient: vertical;
-                -webkit-line-clamp: var(--pmd-tile-desc-lines, 1);
-                line-clamp: var(--pmd-tile-desc-lines, 1);
-                overflow: hidden;
-                font-size: max(var(--ui-text-floor, 0px), calc(10.5px * var(--ui-font-scale, 1)));
-                line-height: 1.25;
-                color: rgba(255, 255, 255, 0.82);
             }
 
             /* The stand-in for a ware with no sprite: an emote's own glyph,
@@ -839,19 +869,19 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 line-height: 1;
             }
 
-            /* A card over the grid's lower edge, not a page that replaces
-               it. Absolute, because a flow sibling would shrink the box the
-               window was measured against and re-page the grid underneath
-               every time the menu opened. */
+            /* The Buy panel: a fixed share of the row beside the shelf, so
+               moving the cursor changes its words and never its width (a
+               panel sized to each description would re-measure the grid on
+               every arrow press, doc 29 §6.1). It scrolls when a long
+               description outgrows a short screen, through its scroll
+               shell's bar (see the template). */
             .panel {
-                position: absolute;
-                left: 0;
-                right: 0;
-                bottom: 0;
-                z-index: 2;
-                display: flex;
-                flex-direction: column;
-                gap: var(--ui-space-4);
+                /* The frame hands its padding to a scroll shell as bleed so
+                   a body's bar sits on its border; this shell is inside the
+                   pane, and bleeding would push its border off the dialog. */
+                --pmd-scroll-shell-bleed: 0px;
+                flex: 0 0 clamp(180px, 36%, 280px);
+                min-height: 0;
                 box-sizing: border-box;
                 padding: var(--ui-space-4) calc(10px * var(--ui-chrome, 1));
                 background: rgba(12, 18, 38, 0.98);
@@ -859,19 +889,50 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 border-radius: calc(6px * var(--ui-chrome, 1));
             }
 
-            /* Top-right, out of the content's way, and a real named button:
-               the glyph is aria-hidden and the name is the i18n one. */
-            .panel-close {
-                position: absolute;
-                top: 4px;
-                right: 4px;
-                min-width: var(--ui-target-min, 24px);
-                min-height: var(--ui-target-min, 24px);
+            /* The scroll region (its overflow is appAutoScrollOverflow's). */
+            .panel-body {
                 display: flex;
+                flex-direction: column;
+                gap: var(--ui-space-4);
+                height: 100%;
+                min-height: 0;
+            }
+
+            /* Under the shelf: its own height, with a floor that holds the
+               usual description, so most cursor moves do not resize the
+               shelf above it; a cap keeps the shelf a shelf. */
+            .pane.stacked .panel {
+                flex: 0 0 auto;
+                min-height: 128px;
+                max-height: 50%;
+            }
+
+            /* Short: name and button on one row, the description under them,
+               and no thumbnail (the selected cell already shows the icon). */
+            .panel.compact .panel-body {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                grid-template-areas: 'head actions' 'desc desc';
+                align-content: start;
                 align-items: center;
-                justify-content: center;
-                font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1;
+                gap: var(--ui-space-2) var(--ui-space-4);
+            }
+
+            .panel.compact .panel-head {
+                grid-area: head;
+            }
+
+            .panel.compact .panel-actions {
+                grid-area: actions;
+                margin-top: 0;
+            }
+
+            .panel.compact .panel-desc {
+                grid-area: desc;
+            }
+
+            .panel.compact .thumb {
+                display: none;
             }
 
             .panel-head {
@@ -886,8 +947,8 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 justify-content: center;
                 box-sizing: border-box;
                 flex: 0 0 auto;
-                width: calc(56px * var(--ui-font-scale, 1));
-                height: calc(56px * var(--ui-font-scale, 1));
+                width: calc(40px * var(--ui-font-scale, 1));
+                height: calc(40px * var(--ui-font-scale, 1));
                 border: 1px solid rgba(255, 255, 255, 0.25);
                 border-radius: var(--ui-radius-sm);
                 background: rgba(0, 0, 0, 0.25);
@@ -904,6 +965,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 margin: 0;
                 font-size: calc(15px * var(--ui-font-scale, 1));
                 line-height: 1.1;
+                overflow-wrap: anywhere;
             }
 
             .panel-sub {
@@ -920,17 +982,25 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 opacity: 0.85;
             }
 
+            /* At the panel's foot when there is room for it. */
             .panel-actions {
                 display: flex;
                 flex-wrap: wrap;
+                align-items: center;
                 gap: var(--ui-space-3);
+                margin-top: auto;
+            }
+
+            .panel-hint {
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+                color: var(--pmd-info);
             }
 
             .action {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 /* Stated: screen space re-resolves AND re-rounds 'normal' at
-                   every used font size, and a button whose box varies with
-                   the pane zoom desynchronises the measured window. */
+                   every used font size. */
                 line-height: 1;
                 padding: var(--ui-space-3) var(--ui-space-5);
             }
@@ -943,41 +1013,11 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
             .foot-row {
                 display: flex;
                 align-items: center;
-                /* Portrait moves the "info" pane out of this row; what is left
-                   belongs at the end, where it always was. With the pane
-                   present its "flex: 1 1 auto" fills the row and this has
-                   nothing to do. */
+                /* Refresh belongs at the end, where it always was. */
                 justify-content: flex-end;
                 gap: var(--ui-space-4);
                 /* No rule of its own above it: the frame's foot band draws
                    the divider and the padding (a second hr here doubled it). */
-            }
-
-            /* Two lines reserved, because a ware's preview is its whole
-               description — and reserved rather than content-sized, since the
-               text swaps as the cursor moves and a pane that sized to each
-               description would resize the grid above it on every arrow
-               press. A longer description clips; the same words are on the
-               focused cell's own label and in the action menu. */
-            .info {
-                flex: 1 1 auto;
-                min-width: 0;
-                height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1));
-                overflow: hidden;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
-                color: var(--pmd-info);
-            }
-
-            /* Same pane, same two reserved lines, one row higher up: between
-               the tabs and the shelf, so the words are beside the icons
-               rather than a phone's-length away. "flex: 0 0 auto" keeps it
-               out of the grid's measurement (doc 29 §6.1). */
-            .info.info-top {
-                flex: 0 0 auto;
-                margin-bottom: var(--ui-space-2);
-                padding-bottom: var(--ui-space-2);
-                border-bottom: 1px solid rgba(255, 255, 255, 0.25);
             }
 
             .actions {
@@ -1026,14 +1066,20 @@ export class KecleonShopDialogComponent {
     private readonly daily = inject(DailyCycleService);
 
     private readonly media = inject(PmdPointerMediaService);
+    private readonly inputDevice = inject(InputDeviceService);
     /**
-     * Tall and narrow: the info pane moves out of the footer and sits above
-     * the shelf instead. Not a second pane — the footer's goes in the same
-     * breath (see the template).
+     * Tall and narrow: the Buy panel goes under the shelf rather than
+     * beside it (see the template).
      */
     protected readonly nearDetail = this.media.portraitDetail;
     /** A phone either way up: the Wares shelves scroll in one row there. */
     protected readonly phone = this.media.phone;
+    /**
+     * A short screen (a phone held sideways): the Buy panel drops its
+     * thumbnail and puts the button beside the name, so the name, the price
+     * and the button are all in view without scrolling the panel.
+     */
+    protected readonly shortScreen = this.media.shortScreen;
 
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
     /**
@@ -1122,16 +1168,16 @@ export class KecleonShopDialogComponent {
             : this.say('story.shop.refresh.none-aria'),
     );
 
-    /** The cell whose actions are open; null while the grid is showing. */
-    protected readonly panelRow = signal<ShopRow | null>(null);
+    /** A nested dialog (the ground picker, the Friend Areas) is up. */
     protected readonly terrainPickerOpen = signal(false);
-    private readonly hoverCard = viewChild(PmdHoverDetailDirective);
-    /** Where the cursor was when the menu opened, so closing returns to it. */
-    private panelIndex = 0;
-    /** The cursor, mirrored out of the grid so the info line can read it. */
+    /** The cursor, mirrored out of the grid so the Buy panel can read it. */
     private readonly cursor = signal(0);
+    /** An action is still landing: a second press waits for it. */
+    private acting = false;
+    /** The Buy panel's name, for its scroll region to read by reference. */
+    protected readonly panelLabelId = `shop-panel-${mintId()}`;
 
-    /** The one icon grid: what it points at is what the info line says. */
+    /** The one icon grid: what it points at is what the Buy panel shows. */
     private readonly grid = viewChild<PmdIconGridDirective<ShopRow>>('grid');
 
     /** The same grid's element: its box decides cells or tiles. */
@@ -1395,34 +1441,34 @@ export class KecleonShopDialogComponent {
     });
 
     /**
-     * The cursor cell in words: name, what the icon's badge could not say,
-     * and what the ware actually does. Driven by the grid's CURSOR rather
-     * than by a `hovered` signal a mouse was the only thing that could move —
-     * the pane a keyboard player never saw change was the defect doc 29 §7
-     * filed, and an icon grid makes it worse, since an icon alone says less
-     * than a row ever did.
+     * The ware the Buy panel shows: the CURSOR's, so the arrows, the d-pad,
+     * Tab, a click and a tap all fill the same panel. One place for a ware's
+     * details (owner playtest 2026-11-13):
+     *
+     * > "the item description appears and when hovering the option, the
+     * > description also appears. [...] we shouldn't repeat the item details
+     * > twice. we should keep the details in the Buy panel."
+     *
+     * Before that, one hovered ware was described four times at once: on
+     * its tile, in a hover card, in the footer's info line and, once
+     * clicked, in this panel. The tile, the card and the info line are gone;
+     * a cell's label still says its name, price and stock to a screen
+     * reader, since that is what a focused control has to announce.
      */
-    protected readonly infoText = computed(() => {
+    protected readonly selected = computed<ShopRow | null>(() => {
         const rows = this.rows();
-        if (rows.length === 0) return this.t('story.shop.grid.hint');
-        const row = rows[Math.min(this.cursor(), rows.length - 1)];
-        if (!row) return this.t('story.shop.grid.hint');
-        return `${row.name} — ${this.cellDetail(row)} — ${this.describe(row.key)}`;
+        return rows[Math.min(this.cursor(), rows.length - 1)] ?? null;
     });
 
     /**
-     * The same ware, for the hover popout — off the SAME cursor as
-     * `infoText` and the action menu, which is what makes "the popout says
-     * what the pane says" true by construction rather than by review
-     * (`PmdHoverDetailDirective`; the card's words are `aria-hidden`, so nothing here
-     * is announced a second time).
+     * The selected ware's one move for the F / Y shortcut (owner,
+     * 2026-09-29), which the hover-detail directive runs from a focused
+     * cell. Its card is off here (`hoverDetailPreview`), so these words are
+     * never drawn: the Buy panel is the card.
      */
     protected readonly hoverDetail = computed<PmdHoverDetail | null>(() => {
-        const rows = this.rows();
-        const row = rows[Math.min(this.cursor(), rows.length - 1)];
+        const row = this.selected();
         if (!row) return null;
-        // The menu's one button, as a second door (owner, 2026-09-29): Buy on
-        // the Buy side, Sell on the Sell side — `act`, the same call.
         const action: PmdHoverDetailAction = {
             label: row.action,
             ariaLabel: row.actionAria,
@@ -1430,14 +1476,19 @@ export class KecleonShopDialogComponent {
             primary: true,
             run: () => this.act(row),
         };
-        return {
-            title: row.name,
-            subtitle: this.cellDetail(row),
-            body: this.describe(row.key),
-            iconItemId: this.hasIcon(row.key) ? row.key : undefined,
-            actions: [action],
-        };
+        return { title: row.name, actions: [action] };
     });
+
+    /**
+     * "F on the shelf: Buy", in the current device's words; nothing on
+     * touch, which has no shortcut to name. The hover card used to print
+     * this, and without it nothing would say the shortcut exists.
+     */
+    protected shortcutHint(row: ShopRow): string {
+        if (row.disabled) return '';
+        const key = this.inputDevice.binding(INPUT_ACTIONS.DIALOG_DETAIL_PRIMARY);
+        return key ? this.t('story.shop.grid.shortcut', { key, action: row.action }) : '';
+    }
 
     constructor() {
         this.destroyRef.onDestroy(() => this.shelfObserver?.disconnect());
@@ -1517,7 +1568,7 @@ export class KecleonShopDialogComponent {
      * carries a glyph for exactly this reason (its own registry: "an emote is
      * never mute"), and the Ground row sells a camp, so it gets the one that
      * means "land". Everything else falls through to "?" — and says what it
-     * is in the label, the info line and the menu.
+     * is in the label and the Buy panel.
      */
     /** A Wardrobe row draws its piece's own pixels; nothing else has a preview. */
     protected previewFor(key: string): AccessoryPreview | null {
@@ -1534,7 +1585,7 @@ export class KecleonShopDialogComponent {
 
     /**
      * The corner marker, at most one — a 44px cell has room for one and the
-     * WORDS are all in the label and the info line, so which one wins is a
+     * WORDS are all in the label and the Buy panel, so which one wins is a
      * question of what a player most needs to see from across the grid.
      * Blocked first (there is no point pricing a sold-out row), then the
      * shortfall, then the two ledger marks.
@@ -1555,7 +1606,7 @@ export class KecleonShopDialogComponent {
     /**
      * Why the action is refused, or why it is about to be — in words, which
      * is the whole point: a disabled control with no stated reason is the
-     * defect doc 29 §6c's info line exists to prevent, and "you can't afford
+     * defect doc 29 §6c set out to prevent, and "you can't afford
      * it" is a reason that must NOT disable anything (Kecleon says it
      * himself when you press Buy).
      */
@@ -1567,7 +1618,7 @@ export class KecleonShopDialogComponent {
         return this.short(row) ? this.t('story.shop.grid.cantAfford') : '';
     }
 
-    /** Everything the icon cannot show, for the label, the info line, the menu. */
+    /** Everything the icon cannot show, for the label and the Buy panel. */
     protected cellDetail(row: ShopRow): string {
         const parts = [this.t('story.shop.grid.price', { price: row.price })];
         if (row.showQty) {
@@ -1627,22 +1678,6 @@ export class KecleonShopDialogComponent {
     }
 
     /**
-     * Mouse hover points the cursor (and with it the info line); a TAP does
-     * neither (doc 29 §3.4). `pointerenter` fires for touch too, and a
-     * phantom preview before the tap's own activation is exactly the
-     * double-fire that gate exists to stop.
-     */
-    protected hoverCell(
-        event: PointerEvent,
-        grid: { hover(event: PointerEvent, index: number): void },
-        index: number,
-    ): void {
-        if (event.pointerType !== 'mouse') return;
-        grid.hover(event, index);
-        this.cursor.set(index);
-    }
-
-    /**
      * Tabs share one grid, so the cursor has to come home with them: left
      * where it was it points into a shorter shelf, and the window is derived
      * from the cursor, so it would open on a page that is not there (§3.1
@@ -1651,86 +1686,95 @@ export class KecleonShopDialogComponent {
     protected switchTab(tab: ShopTab): void {
         if (this.tab() === tab) return;
         this.tab.set(tab);
-        this.panelRow.set(null);
         // The grid itself is rebuilt by the tab panel, so this only has to
         // bring the MIRROR home; the new grid starts at cell one and its
         // roving tabindex with it.
         this.cursor.set(0);
     }
 
-    // ─── the action menu ───
-
-    protected openPanel(row: ShopRow, index: number): void {
-        this.panelIndex = index;
-        this.cursor.set(index);
-        this.panelRow.set(row);
-        this.focusPanel();
-    }
+    // ─── the Buy panel ───
 
     /**
-     * The menu takes focus on its first LIVE action — a card that opens with
-     * nothing focused leaves the next Tab restarting at the top of the
-     * dialog. Its × is the fallback, because a sold-out ware's only action is
-     * disabled and a disabled control cannot hold focus: without it, opening
-     * the menu on a sold-out cell would drop focus to `<body>`.
+     * A cell was pressed (a click, a tap, Enter, Space or the pad's A): select
+     * it, and put focus on the panel's button so the next press buys. A ware
+     * whose action is refused (sold out, every copy stuck) keeps focus on its
+     * cell, because a disabled control cannot hold it; the panel says why.
      */
-    private focusPanel(): void {
+    protected openPanel(index: number): void {
+        this.point(index);
+        // The READ phase, the last of a render: ngGrid puts focus back on its
+        // active cell in an afterRenderEffect of the same render a press
+        // causes, and a hook that ran before it lost the focus to it (a mouse
+        // click left focus on the cell, measured in Chromium 2026-11-13).
         afterNextRender(
-            () => {
-                const root = this.host.nativeElement;
-                (
-                    root.querySelector<HTMLElement>('.panel-actions button:not([disabled])') ??
-                    root.querySelector<HTMLElement>('.panel-close')
-                )?.focus();
+            {
+                read: () => {
+                    this.host.nativeElement
+                        .querySelector<HTMLElement>('.panel-actions button:not([disabled])')
+                        ?.focus();
+                },
             },
             { injector: this.injector },
         );
     }
 
-    /**
-     * Back to the grid, with focus on the cell the menu was opened from —
-     * not the first cell of the page (doc 29 §6b).
-     */
-    protected closePanel(): void {
-        const index = this.panelIndex;
-        this.panelRow.set(null);
+    /** Focus back on the selected cell: Escape from the panel, or after a trade. */
+    protected returnToShelf(): void {
+        const index = this.cursor();
         afterNextRender(() => {
             if (!this.terrainPickerOpen()) this.grid()?.restoreCursor(index);
         }, { injector: this.injector });
     }
 
+    private panelHoldsFocus(): boolean {
+        const active = this.host.nativeElement.ownerDocument.activeElement;
+        return !!active && !!this.host.nativeElement.querySelector('.panel')?.contains(active);
+    }
+
     /**
-     * Escape closes the MENU, not the dialog. Stopped rather than only
-     * prevented: the CDK overlay listens for Escape on the document, and a
-     * player closing a menu does not expect the counter to close too.
+     * Escape (and the pad's B) in the panel goes back to the cell, not out of
+     * the counter. Stopped rather than only prevented: the CDK overlay listens
+     * for Escape on the document.
      */
     protected onPanelKeydown(event: KeyboardEvent): void {
         if (event.key !== 'Escape') return;
         event.preventDefault();
         event.stopPropagation();
-        this.closePanel();
+        this.returnToShelf();
     }
 
     // ─── trading ───
 
     /**
      * One cell's action: which counter it is decides what the press means.
-     * The menu closes FIRST — every branch below either refreshes the shelf
-     * under it (so its numbers would be stale) or opens another dialog (so
-     * it would sit behind one), and the outcome is announced in the footer's
-     * notice either way.
+     * The outcome is announced in the footer's notice either way.
+     *
+     * Pressed from the panel, focus STAYS on its button while the same ware
+     * is still there to press again (a second Apple is one more Enter). It
+     * goes back to the shelf when the ware left it (an emote, a Wardrobe
+     * piece, a scroll: the panel would now show the NEXT ware, and a second
+     * Enter must not buy that) or when its button was disabled under focus
+     * (the last copy sold).
      */
     protected async act(row: ShopRow): Promise<void> {
-        // Only a menu that is open closes: from the hover card there is none,
-        // and closing one would put focus back on the cell it LAST opened.
-        if (this.panelRow()) this.closePanel();
-        if (this.tab() === 'sell') {
-            const bagRow = this.pricedBag().find(r => r.itemId === row.key);
-            if (bagRow) await this.sell(bagRow);
-            return;
+        if (this.acting) return;
+        this.acting = true;
+        const fromPanel = this.panelHoldsFocus();
+        try {
+            if (this.tab() === 'sell') {
+                const bagRow = this.pricedBag().find(r => r.itemId === row.key);
+                if (bagRow) await this.sell(bagRow);
+                return;
+            }
+            const entry = this.buyable().find(e => e.itemKey === row.key);
+            if (entry) await this.buy(entry);
+        } finally {
+            this.acting = false;
+            if (fromPanel && !this.destroyRef.destroyed) {
+                const now = this.selected();
+                if (!now || now.key !== row.key || now.disabled) this.returnToShelf();
+            }
         }
-        const entry = this.buyable().find(e => e.itemKey === row.key);
-        if (entry) await this.buy(entry);
     }
 
     protected async buy(entry: ShopStockEntry): Promise<void> {
@@ -1895,11 +1939,10 @@ export class KecleonShopDialogComponent {
      */
     private async buyGround(): Promise<void> {
         if (this.terrainPickerOpen()) return;
-        // The hover action awaits this picker: its top-layer card must leave
-        // immediately and stay disabled while the nested dialog owns input.
+        // The F / Y shortcut awaits this picker, and stays disabled while
+        // the nested dialog owns input.
         const returnIndex = this.cursor();
         this.terrainPickerOpen.set(true);
-        this.hoverCard()?.dismiss();
         try {
             const before = this.terrains.terrain();
             const data: TerrainPickerData = { price: BALANCE.terrainRepickPrice };
@@ -1934,13 +1977,12 @@ export class KecleonShopDialogComponent {
     /**
      * The Friend Areas list (doc 65), nested over the counter the way the
      * ground picker is, and holding the same flag while it is open so the
-     * hover card stays down and the cursor comes home after.
+     * F / Y shortcut stands down and the cursor comes home after.
      */
     private async openFriendAreas(): Promise<void> {
         if (this.terrainPickerOpen()) return;
         const returnIndex = this.cursor();
         this.terrainPickerOpen.set(true);
-        this.hoverCard()?.dismiss();
         try {
             const data: FriendAreasData = { mode: 'shop' };
             const ref = this.dialogs.open<FriendAreasDialogComponent, FriendAreasData>(FriendAreasDialogComponent, {

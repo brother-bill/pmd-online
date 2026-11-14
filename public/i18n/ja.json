@@ -4995,7 +4995,6 @@
                 "steal": "にげる!"
             },
             "grid": {
-                "hint": "カーソルを あわせると くわしく わかる。",
                 "price": "{{price}}ポケ",
                 "stock": "のこり {{count}}",
                 "owned": "てもち {{count}}",
@@ -5003,7 +5002,7 @@
                 "cantAfford": "ポケが たりない",
                 "allStuck": "ぜんぶ かばんに くっついている",
                 "actions-label": "{{item}}を どうする?",
-                "back": "もどる"
+                "shortcut": "たなで {{key}}: {{action}}"
             },
             "noArt": {
                 "marker": "えは まだ"
@@ -5235,6 +5234,16 @@
                         "2": "かいがら、ながれぎ、なくした ボタン…… まいあさ なみが ちがう ものを おいていく。",
                         "name": "なみうちぎわ"
                     }
+                }
+            },
+            "exit": {
+                "prompt": "{{place}}へ {{arrow}}",
+                "announce": "ここから{{place}}へ行けます。{{direction}}へ歩き続けると移動します。",
+                "direction": {
+                    "left": "西",
+                    "right": "東",
+                    "up": "北",
+                    "down": "南"
                 }
             }
         },
@@ -6216,7 +6225,8 @@
                 "noCook": "火はいらないよ",
                 "noChop": "切らなくていい",
                 "chopHere": "ここで切る",
-                "chopDone": "切れた"
+                "chopDone": "切れた",
+                "fetch": "{{item}}をとる"
             },
             "lobby": {
                 "title": "シェフのテーブル",

@@ -4995,7 +4995,6 @@
                 "steal": "¡Salir corriendo!"
             },
             "grid": {
-                "hint": "Mueve el cursor sobre un artículo para ver los detalles.",
                 "price": "{{price}} Poké",
                 "stock": "quedan {{count}}",
                 "owned": "tienes {{count}}",
@@ -5003,7 +5002,7 @@
                 "cantAfford": "No tienes suficientes Poké",
                 "allStuck": "Todos están pegados a tu mochila",
                 "actions-label": "Qué hacer con {{item}}",
-                "back": "Atrás"
+                "shortcut": "{{key}} en el estante: {{action}}"
             },
             "noArt": {
                 "marker": "sin dibujo aún"
@@ -5235,6 +5234,16 @@
                         "2": "Conchas, madera a la deriva, un botón perdido... la marea deja algo distinto cada mañana.",
                         "name": "Línea de marea"
                     }
+                }
+            },
+            "exit": {
+                "prompt": "Hacia {{place}} {{arrow}}",
+                "announce": "Por aquí se va a {{place}}. Sigue caminando hacia el {{direction}} para ir.",
+                "direction": {
+                    "left": "oeste",
+                    "right": "este",
+                    "up": "norte",
+                    "down": "sur"
                 }
             }
         },
@@ -6216,7 +6225,8 @@
                 "noCook": "no se cocina",
                 "noChop": "no hace falta picar",
                 "chopHere": "pica aquí",
-                "chopDone": "picado"
+                "chopDone": "picado",
+                "fetch": "coger {{item}}"
             },
             "lobby": {
                 "title": "Mesa del chef",

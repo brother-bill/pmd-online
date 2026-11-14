@@ -96,6 +96,7 @@ import type { DialogService } from '../../services/dialog/dialog.service';
 import { Home3dWalkService } from '../../services/home/home-3d-walk.service';
 import { Camp3dWalkService } from '../../services/home/camp-3d-walk.service';
 import type { PlotFacts, PlotFrame, PlotSceneSource } from '../../services/home/camp-3d-walk.service';
+import { exitNameOfPromptKey } from '../district/district-exit-signs';
 import { HomeEditorStore } from '../../services/home/home-editor.store';
 import { HomeResidentsDialogComponent } from '../../../shared/components/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../../services/home/home-residents.service';
@@ -2846,6 +2847,12 @@ export class PlotScene extends DistrictScene {
 
     /** Open the anchor named `key`; false when it is not one of the camp's. */
     private openAnchor(key: string): boolean {
+        // The road home, when it is the nearest walk-up (`DistrictScene.updatePrompt`).
+        const exitName = exitNameOfPromptKey(key);
+        if (exitName !== null) {
+            this.leaveBy(exitName);
+            return true;
+        }
         switch (key) {
             case 'door':
                 void this.enterInterior();
@@ -3336,7 +3343,9 @@ export class PlotScene extends DistrictScene {
      * (see `updatePrompt`). Measured to the centre of the cell the search hit.
      */
     private yardPieceNearerThanAnchor(interaction: HomeInteraction, worldX: number, worldY: number): boolean {
-        const anchor = this.promptTargets().find(target => target.key === this.nearestTarget);
+        // The winner may be the road home, which is not one of the camp's anchors.
+        const anchor = this.promptTargets().find(target => target.key === this.nearestTarget) ??
+            (this.exitSignFor(this.nearestTarget) ? this.nearestExitTarget(worldX, worldY) : null);
         if (!anchor) return true;
         const { cell } = interaction.target;
         const topLeft = cellToWorld(this.yardOrigin, cell.x, cell.y);
@@ -5385,6 +5394,7 @@ export class PlotScene extends DistrictScene {
                 ? home3dYardHouse(house, this.doorPoint(), this.loadedHouseVisual(house), this.standingStructure())
                 : null,
             sign: this.anchors.sign ? { ...this.anchors.sign } : null,
+            exits: this.exitSignsHere.map(sign => ({ dir: sign.dir, trigger: { ...sign.trigger }, path: { ...sign.path } })),
         };
     }
 

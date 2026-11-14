@@ -440,6 +440,14 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
             // box, moves the fit without resizing the bounded grid itself.
             const first = this.element.querySelector<HTMLElement>(ROW);
             if (first) observer?.observe(first);
+            // …and so does a cell that changed WIDTH inside a row of the same
+            // height: the Kecleon counter's ware tiles are as tall as its icon
+            // cells, so swapping one for the other resized neither the grid
+            // nor its first row, and the shelf opened with the icon grid's
+            // column count over tiles four times as wide (half of them
+            // clipped) until something else re-measured it (2026-11-13).
+            const firstCell = first?.querySelector<HTMLElement>(CELL);
+            if (firstCell) observer?.observe(firstCell);
             untracked(() => {
                 if (rendered > 0) this.remeasure();
                 // The empty list's one message row is not a row of cells,

@@ -430,6 +430,24 @@ export const CAMP_3D = {
     chatHeadWorld: 28 * (0.5 / 16),
     promptLiftWorld: 0.25,
     /**
+     * A way off the camp (`camp-3d-exits.ts`, owner playtest 2026-11-13: the
+     * road home "in 3d and 2d" could not be found). Its trigger washed gold
+     * on the ground, `wash.lift` over it, with a low gold shaft standing on
+     * its middle (the Spring's `CampLightColumn`, smaller), and a bare trail
+     * down its road patch: half as wide as the trigger across, within
+     * `trailHalfWidthPx`, running `trailBeyondPx` on past it into the bank.
+     */
+    exit: {
+        wash: { colour: 0xffd76a, opacity: 0.4, lift: 0.03 },
+        beacon: {
+            radius: 0.3, height: 3, colour: 0xffd76a,
+            strength: { day: 0.5, golden: 0.55, night: 0.85 },
+            glowRadius: 0,
+        },
+        trailHalfWidthPx: { min: 6, max: 16 },
+        trailBeyondPx: 24,
+    },
+    /**
      * The camera's input (`Camp3dControls`): the zoom keys' and triggers'
      * rate in world units a second, the triggers' dead zone, and a right
      * stick flick — past `stickFlick` along x is a turn, and it must come
@@ -445,8 +463,10 @@ export const CAMP_3D = {
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 139,172 B
-     * (2026-11-05: the Spring's pool and light column, the Snow's snowfall,
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 143,723 B
+     * (2026-11-13: the camp's ways out, `camp-3d-exits.ts`, a trail, a wash
+     * and a shaft per exit; the chunk had grown to within 140 KB before);
+     * 139,172 B (2026-11-05: the Spring's pool and light column, the Snow's snowfall,
      * ground marks and stand-in rocks, the per-camp scenery; 133,279 B on
      * 2026-11-04: the campfire, the camera's clear arm and the foliage
      * fade; 129,226 B on 2026-11-02, #3303 step 7, the grass as its own
@@ -456,5 +476,5 @@ export const CAMP_3D = {
      * never above 175 KB. The spec holds it to that rounding both ways,
      * so a chunk that shrinks a whole step re-records it too.
      */
-    maxGzipBytes: 140 * 1024,
+    maxGzipBytes: 145 * 1024,
 } as const;
