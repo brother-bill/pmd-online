@@ -2,7 +2,6 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
-    ElementRef,
     InjectionToken,
     afterNextRender,
     computed,
@@ -10,6 +9,7 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
+import type { ElementRef } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -498,12 +498,12 @@ interface SheetSweep {
                 width: min(980px, calc(var(--pmd-dialog-room-w, 96dvw) * var(--ui-dialog-zoom-inv, 0.3333)));
             }
             .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-            .locked, .status, .note, .missing, .sweep, .legend, .stats { font-size: 13px; line-height: 1.35; margin: 0; }
+            .locked, .status, .note, .missing, .sweep, .legend, .stats { font-size: 0.8125rem; line-height: 1.35; margin: 0; }
             .layout { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
             .viewer { flex: 1 1 340px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
             .details { flex: 1 1 300px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
             .species-nav { display: flex; align-items: center; gap: 6px; }
-            .species-nav .current { flex: 1; text-align: center; font-size: 14px; line-height: 1.3; }
+            .species-nav .current { flex: 1; text-align: center; font-size: 0.875rem; line-height: 1.3; }
             .stage {
                 width: 100%;
                 aspect-ratio: 4 / 3;
@@ -522,10 +522,10 @@ interface SheetSweep {
             .missing { color: var(--pmd-warn); word-break: break-all; }
             .missing ul, .sweep ul { margin: 4px 0 0; padding-left: 18px; }
             .transport, .toggles, .speeds, .chips, .pager { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-            .group-label { font-size: 13px; line-height: 1.3; margin-right: 4px; }
+            .group-label { font-size: 0.8125rem; line-height: 1.3; margin-right: 4px; }
             .compass-row { display: flex; align-items: center; gap: 8px; }
             .compass { display: grid; grid-template-columns: repeat(3, 44px); grid-auto-rows: 44px; gap: 2px; }
-            .dir { min-width: 44px; min-height: 44px; padding: 0; font-size: 18px; line-height: 1; }
+            .dir { min-width: 44px; min-height: 44px; padding: 0; font-size: 1.125rem; line-height: 1; }
             .legend { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
             .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border: 1px solid #fff; vertical-align: middle; }
             .swatch.box { background: transparent; }
@@ -534,14 +534,14 @@ interface SheetSweep {
             .swatch.body { background: #00ff00; }
             .swatch.left { background: #ff0000; }
             .swatch.right { background: #0000ff; }
-            .section-title { font-size: 15px; line-height: 1.3; margin: 8px 0 2px; color: var(--pmd-gold); }
+            .section-title { font-size: 0.9375rem; line-height: 1.3; margin: 8px 0 2px; color: var(--pmd-gold); }
             .stats { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; }
             .stats dt { opacity: 0.8; }
             .stats dd { margin: 0; word-break: break-word; }
             .flag { color: var(--pmd-warn); }
-            .search { font: inherit; font-size: 14px; line-height: 1.3; padding: 6px 8px; width: 100%; box-sizing: border-box; }
+            .search { font: inherit; font-size: 0.875rem; line-height: 1.3; padding: 6px 8px; width: 100%; box-sizing: border-box; }
             .results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-            .species { width: 100%; text-align: left; font-size: 13px; line-height: 1.25; }
+            .species { width: 100%; text-align: left; font-size: 0.8125rem; line-height: 1.25; }
         `,
     ],
 })
