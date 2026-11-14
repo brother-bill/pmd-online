@@ -1540,6 +1540,7 @@
         "spriteViewer.status.missingTitle": [null,null],
         "spriteViewer.status.noStage": [null,null],
         "spriteViewer.status.ready": [null,null],
+        "spriteViewer.status.readyNoAnimation": [null,null],
         "spriteViewer.title": [null,null],
         "spriteViewer.trait.female": [null,null],
         "spriteViewer.trait.form": [null,null],

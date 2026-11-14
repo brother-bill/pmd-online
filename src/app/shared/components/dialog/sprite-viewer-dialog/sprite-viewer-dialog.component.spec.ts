@@ -250,6 +250,7 @@ describe('loading and missing files', () => {
             },
         });
         expect(byTestId(root, 'sprite-viewer-missing')?.textContent).toContain('404: sprites/0025/manifest.json');
+        expect(byTestId(root, 'sprite-viewer-status')?.textContent?.trim()).toBe('#0025 Pikachu');
         expect(byTestId(root, 'sprite-viewer-animations')).toBeNull();
         expect(byTestId<HTMLButtonElement>(root, 'sprite-viewer-use-leader')?.disabled).toBe(true);
     });

@@ -15418,6 +15418,7 @@
             "loading": "Loading #{{dex}} {{name}}…",
             "loadingAnimation": "Loading {{name}}…",
             "ready": "#{{dex}} {{name}}, {{animation}}",
+            "readyNoAnimation": "#{{dex}} {{name}}",
             "missingTitle": "Missing files",
             "missingFile": "{{status}}: {{file}}",
             "missingNoStatus": "failed: {{file}}",

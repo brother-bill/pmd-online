@@ -273,7 +273,7 @@ interface SheetSweep {
                                         {{ 'spriteViewer.direction.missing' | translate: { direction: (directionKey(direction()) | translate) } }}
                                     </p>
                                 }
-                                @if (overlay()) {
+                                @if (overlay() && current()) {
                                     <ul class="legend" [attr.aria-label]="'spriteViewer.legend.title' | translate">
                                         <li><span class="swatch box" aria-hidden="true"></span>{{ 'spriteViewer.legend.frameBox' | translate }}</li>
                                         <li><span class="swatch anchor" aria-hidden="true"></span>{{ 'spriteViewer.legend.anchor' | translate }}</li>
@@ -652,10 +652,14 @@ export class SpriteViewerDialogComponent {
             case 'ready': {
                 const species = this.selected();
                 if (!species) return '';
+                const animation = this.animation();
+                if (!animation) {
+                    return t('spriteViewer.status.readyNoAnimation', { dex: this.dexLabel(species), name: species.name });
+                }
                 return t('spriteViewer.status.ready', {
                     dex: this.dexLabel(species),
                     name: species.name,
-                    animation: this.animation() ?? '',
+                    animation,
                 });
             }
         }
