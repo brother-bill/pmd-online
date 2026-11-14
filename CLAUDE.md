@@ -652,6 +652,15 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   a dialog. Content inside `@if` blocks cannot reach projection slots.
   `DialogService.open<T, D, R>` types what `closed` emits — pass `R`,
   never cast `closed`.
+- Progression gates: `evaluateGate` (`shared/lib/progression/gate.ts`) over a
+  `buildGateSnapshot` of the save. Zone visiting already has its gate:
+  `ZoneAccessService.canVisit(slug)` reads `ZONE_ACCESS`
+  (`shared/config/zone-access.config.ts`, one explicit row per registry zone,
+  missing rows closed). **Nothing calls it yet on purpose** (owner,
+  2026-11-14): players reach zone maps only as home grounds and previews, and
+  `enterZone` is dev-only. Whatever first lets a player walk into a zone calls
+  `canVisit`; do not write a second zone gate, and do not delete this one as
+  dead code.
 - Grid math: `shared/lib/dungeon/grid-util.ts` (direction tables,
   chebyshev/manhattan, deltaToDir). The pathfinder heuristic is octile —
   not chebyshev — leave it.
