@@ -7129,6 +7129,159 @@
                     "full": "Tu equipo está lleno",
                     "no-answer": "{{name}} no ha respondido"
                 }
+            },
+            "cafe": {
+                "counter": "Mostrador del café",
+                "title": "{{name}}: mostrador del café",
+                "gone": "El café ya no está aquí.",
+                "sign": {
+                    "heading": "El letrero",
+                    "vacant": "Sin jefe de cocina",
+                    "runBy": "Lo lleva {{name}}",
+                    "reconnecting": "Lo lleva {{name}}, reconectando",
+                    "open": "Abierto a pedidos",
+                    "closed": "Cerrado"
+                },
+                "status": {
+                    "vacant": "El café está libre. Ofrécete para llevarlo.",
+                    "claiming": "¡El café está libre! Ofrécete en los próximos {{s}} segundos para entrar en el sorteo.",
+                    "offerYou": "Te ofrecen el café: {{s}} segundos para aceptar.",
+                    "offering": "Le ofrecen el café a {{name}}: quedan {{s}} segundos.",
+                    "grace": "{{name}} perdió la conexión. El café le espera un poco.",
+                    "lastOrders": "¡Últimos pedidos! El café cambia de manos en {{time}}.",
+                    "tenure": "Hay gente esperando: este turno acaba en {{time}}."
+                },
+                "wait": {
+                    "you": "Eres el n.º {{n}} de {{total}} en la cola.",
+                    "count": "En la cola para llevar el café: {{total}}",
+                    "heading": "En la cola",
+                    "youRow": "{{name}} (tú)"
+                },
+                "offer": {
+                    "title": "¿Llevar el café?",
+                    "body": "Te toca ser el jefe de cocina de este café.",
+                    "time": "{{s}} segundos para aceptar.",
+                    "accept": "Aceptar",
+                    "decline": "Rechazar"
+                },
+                "idle": {
+                    "title": "¿Sigues cocinando?",
+                    "body": "Llevas un rato sin hacer nada. El café pasará al siguiente cocinero si no sigues aquí.",
+                    "time": "{{s}} segundos para responder.",
+                    "stay": "Sigo cocinando"
+                },
+                "volunteer": {
+                    "button": "Ofrecerse como jefe de cocina",
+                    "withdraw": "Salir de la cola",
+                    "ineligible": "Haz primero el turno de prueba de Spinda para cocinar aquí. Puedes pedir igualmente."
+                },
+                "crew": {
+                    "ask": "Pedir cocinar",
+                    "asked": "Has pedido cocinar",
+                    "leave": "Dejar el equipo"
+                },
+                "board": {
+                    "heading": "Menú",
+                    "noMenu": "Aún no hay nada en el menú.",
+                    "yours": "Tu {{dish}}: {{state}}.",
+                    "oneAtATime": "Un pedido cada vez.",
+                    "cancel": "Cancelar {{dish}}",
+                    "served": "Ya te han servido {{dish}}. ¡Que aproveche!",
+                    "pick": "Elige un plato",
+                    "order": "Pedir {{dish}}",
+                    "closed": "El café no acepta pedidos ahora mismo.",
+                    "signOpen": "{{name}}: abierto",
+                    "signClosed": "{{name}}: cerrado"
+                },
+                "order": {
+                    "state": {
+                        "placed": "Pedido",
+                        "cooking": "En el fuego",
+                        "ready": "Listo",
+                        "served": "Servido"
+                    }
+                },
+                "orders": {
+                    "heading": "Pedidos ({{n}})",
+                    "empty": "Ahora no hay pedidos.",
+                    "line": "{{dish}} para {{name}}: {{state}}",
+                    "markCooking": "En el fuego",
+                    "markReady": "¡Marchando!",
+                    "markServed": "Servido",
+                    "markCookingAria": "Marcar {{dish}} para {{name}} como en el fuego",
+                    "markReadyAria": "Marcar {{dish}} para {{name}} como listo",
+                    "markServedAria": "Marcar {{dish}} para {{name}} como servido"
+                },
+                "chef": {
+                    "heading": "Tu café",
+                    "isOpen": "Abierto a pedidos.",
+                    "isClosed": "Cerrado a pedidos.",
+                    "openToggle": "Aceptar pedidos",
+                    "nameHint": "El nombre del letrero de este café mientras lo llevas tú.",
+                    "menu": "Menú",
+                    "menuTooFew": "{{n}} elegidos: elige de {{min}} a {{max}} platos.",
+                    "menuFull": "{{n}} elegidos, lo máximo que cabe en un menú.",
+                    "menuCount": "{{n}} elegidos (de {{min}} a {{max}}).",
+                    "theme": "Estilo",
+                    "save": "Poner este menú",
+                    "crew": "Equipo: {{n}} de {{max}}",
+                    "noCrew": "Nadie ha pedido cocinar todavía.",
+                    "cook": "{{name}}, cocinero",
+                    "remove": "Quitar",
+                    "removeAria": "Quitar a {{name}} del equipo",
+                    "asks": "{{name}} pide cocinar",
+                    "accept": "Aceptar",
+                    "acceptAria": "Aceptar a {{name}} en el equipo"
+                },
+                "report": {
+                    "button": "Denunciar el nombre del café",
+                    "title": "¿Denunciar el nombre de este café?",
+                    "body": "El nombre «{{name}}» se enviará a los moderadores para que lo revisen.",
+                    "confirm": "Denunciar",
+                    "cancel": "Cancelar"
+                },
+                "said": {
+                    "volunteered": "Te has ofrecido para llevar el café.",
+                    "withdrew": "Has salido de la cola.",
+                    "accepted": "Has aceptado el café.",
+                    "declined": "Has dejado pasar el café.",
+                    "asked": "Has pedido cocinar.",
+                    "leftCrew": "Has dejado el equipo.",
+                    "ordered": "Pedido hecho.",
+                    "canceled": "Pedido cancelado.",
+                    "marked": "Pedido actualizado.",
+                    "crewAccepted": "{{name}} se ha unido al equipo.",
+                    "crewRemoved": "{{name}} ha dejado el equipo.",
+                    "settings": "Los ajustes del café están puestos.",
+                    "reported": "Gracias. Se ha denunciado el nombre.",
+                    "failed": "No se ha podido enviar. Inténtalo de nuevo."
+                },
+                "news": {
+                    "claiming": "¡El café está libre! Ofrécete en {{s}} segundos.",
+                    "youRun": "Ahora eres el jefe de cocina.",
+                    "newChef": "{{name}} es ahora el jefe de cocina.",
+                    "placed": "Has pedido {{dish}}.",
+                    "cooking": "Tu {{dish}} está en el fuego.",
+                    "ready": "¡Tu {{dish}} está listo!",
+                    "served": "Ya te han servido {{dish}}."
+                },
+                "theme": {
+                    "classic": {
+                        "look": "Toldo rojo y crema, mesas sin mantel"
+                    },
+                    "check": {
+                        "name": "Bistró de Cuadros",
+                        "look": "Toldo rojo y crema, manteles de cuadros"
+                    },
+                    "mint": {
+                        "name": "Café Hoja de Menta",
+                        "look": "Toldo menta, manteles crema lisos"
+                    },
+                    "navy": {
+                        "name": "Café Azul del Puerto",
+                        "look": "Toldo azul marino, manteles de bayas"
+                    }
+                }
             }
         },
         "trade": {

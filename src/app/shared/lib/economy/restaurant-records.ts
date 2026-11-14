@@ -1,4 +1,4 @@
-import { gameDayKey, hashString, healGameDayStamp } from '@singularity/pmd-contracts';
+import { CafeThemeIdSchema, gameDayKey, hashString, healGameDayStamp } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { RECIPES } from '../../config/recipes.config';
 import { BLUEPRINTS } from '../../config/restaurant/blueprints';
@@ -74,6 +74,14 @@ export interface PmdRestaurantRecord {
      * carries. Absent = Spinda's own; never stored empty. `cafe-sign.ts` is the rule.
      */
     cafeName?: string;
+    /**
+     * This player's Zosma café preset (#4189, doc 75 §2.4): the menu and the
+     * theme sent when they take a public café as its head chef. The NAME is
+     * `cafeName`, so a player has one café name. Read defensively; a menu a
+     * service could not cook falls back to the Open Kitchen's at use.
+     */
+    zosmaMenu?: string[];
+    zosmaTheme?: string;
     // ── the run (§13.4) ──
     /** Newest first, at most `checkpointsKept`. */
     runs?: RestaurantCheckpoint[];
@@ -152,7 +160,37 @@ export function restaurantRecordOf(raw: unknown): PmdRestaurantRecord {
     const cafeName = cafeNameOf(raw['cafeName']);
     if (cafeName === undefined) delete record.cafeName;
     else record.cafeName = cafeName;
+    const zosmaMenu = zosmaMenuOf(raw['zosmaMenu']);
+    if (zosmaMenu === undefined) delete record.zosmaMenu;
+    else record.zosmaMenu = zosmaMenu;
+    if (!CafeThemeIdSchema.safeParse(raw['zosmaTheme']).success) delete record.zosmaTheme;
     return record;
+}
+
+/** A stored Zosma menu: distinct dish ids this build has a recipe for, at most a service's worth; else undefined. */
+function zosmaMenuOf(raw: unknown): string[] | undefined {
+    if (!Array.isArray(raw)) return undefined;
+    const known = new Set(RECIPES.map(dish => dish.id));
+    const menu = [...new Set(raw.filter((id): id is string => typeof id === 'string' && known.has(id)))];
+    return menu.length > 0 && menu.length <= BALANCE.restaurantLobby.menuMax ? menu : undefined;
+}
+
+/**
+ * The record with a new Zosma preset (doc 75 §2.4): the menu and the theme a
+ * head chef last set. The name is `renameCafe`'s. A menu `zosmaMenuOf` would
+ * not read back is left out rather than stored half-valid.
+ */
+export function setZosmaPreset(
+    record: PmdRestaurantRecord,
+    preset: { menu: readonly string[]; theme: string },
+): PmdRestaurantRecord {
+    const next: PmdRestaurantRecord = { ...record };
+    const menu = zosmaMenuOf([...preset.menu]);
+    if (menu === undefined) delete next.zosmaMenu;
+    else next.zosmaMenu = menu;
+    if (CafeThemeIdSchema.safeParse(preset.theme).success) next.zosmaTheme = preset.theme;
+    else delete next.zosmaTheme;
+    return next;
 }
 
 /**

@@ -137,6 +137,16 @@ import type { RoomBand, RoomPiece } from './room/room-art';
 import { CafeCamera } from './room/cafe-camera';
 import { playCafeLoop } from './room/cafe-anim';
 import type { RestaurantLayout, RestaurantPalette, RestaurantStationKey } from './restaurant-map';
+import { ZOSMA_COUNTER_KEY, ZOSMA_COUNTER_LABEL_KEY } from './restaurant-map';
+import { ZosmaCafeService } from '../../services/restaurant/zosma-cafe.service';
+import { ZosmaCafePromptsService } from '../../services/restaurant/zosma-cafe-prompts.service';
+import { FeatureGateService } from '../../services/town/feature-gate.service';
+import {
+    ZosmaCafeDialogComponent,
+    type ZosmaCafeDialogData,
+} from '../../../shared/components/dialog/zosma-cafe/zosma-cafe-dialog.component';
+import { cafeIsServing, cafeSignName } from '../../../shared/lib/kitchen/zosma-cafe-view';
+import { makeWorldTextReadable } from '../../../shared/lib/canvas-text/screen-text-size';
 import { ServerClock } from '../../services/clock/server-clock.service';
 
 /** An i18n line's params, as the strings `storyText` takes. */
@@ -367,6 +377,11 @@ export class RestaurantScene extends DistrictScene {
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly tutorialCoach = inject(RestaurantTutorialCoachStore);
     private readonly townClock = inject(TownLightingService);
+    /** The Zosma café (doc 75 §6.2): `null` unless the relay sent this room one. */
+    private readonly zosmaCafe = inject(ZosmaCafeService);
+    /** Built here, as the café room is the only place its offer and idle prompts can come from. */
+    private readonly zosmaPrompts = inject(ZosmaCafePromptsService);
+    private readonly featureGate = inject(FeatureGateService);
     /** The hub clock's phase reads through the player's profile, so always-daytime keeps the café's day crowd. */
     private readonly townProfile = this.townClock.profile({});
 
@@ -463,6 +478,11 @@ export class RestaurantScene extends DistrictScene {
     private pauseClosedAt = 0;
     /** The room while nobody is cooking: the idle crowd and Spinda's rounds (owner 2026-11-06). */
     private ambience?: CafeAmbience;
+    /** The Zosma café's counter board and its sign line, while a café exists (`syncZosmaCounter`). */
+    private zosmaBoard?: Phaser.GameObjects.Graphics;
+    private zosmaSign?: Phaser.GameObjects.Text;
+    /** What the sign line says now, so it is re-rastered only on a change. */
+    private zosmaSignText = '';
     private moveKeys?: {
         left: Phaser.Input.Keyboard.Key[];
         right: Phaser.Input.Keyboard.Key[];
@@ -533,6 +553,9 @@ export class RestaurantScene extends DistrictScene {
         this.padStartWasDown = false;
         this.pauseClosedAt = 0;
         this.ambience = undefined;
+        this.zosmaBoard = undefined;
+        this.zosmaSign = undefined;
+        this.zosmaSignText = '';
     }
 
     /**
@@ -643,6 +666,8 @@ export class RestaurantScene extends DistrictScene {
         this.ambience = this.createAmbience();
         const tick = (_time: number, delta: number) => {
             this.tickService();
+            this.syncZosmaCounter();
+            this.notePadActivity();
             this.ambience?.update(delta, this.roomMode());
             this.cafeCamera?.update();
         };
@@ -870,6 +895,10 @@ export class RestaurantScene extends DistrictScene {
 
     protected override async openStation(key: string): Promise<void> {
         if (this.inService) return;
+        if (key === ZOSMA_COUNTER_KEY) {
+            await this.openZosmaCounter();
+            return;
+        }
         switch (key as RestaurantStationKey) {
             case 'chef-table':
                 await this.openChefTable();
@@ -1102,9 +1131,104 @@ export class RestaurantScene extends DistrictScene {
         return true;
     }
 
-    /** No walk-up prompt over a running kitchen: E and Space belong to the stations then. */
+    /**
+     * No walk-up prompt over a running kitchen: E and Space belong to the
+     * stations then. Between services the Zosma café's counter joins the
+     * walk-ups while the relay has sent this room a café (doc 75 §2.7: no
+     * snapshot, no café UI).
+     */
     protected override promptTargets() {
-        return this.kitchen ? [] : super.promptTargets();
+        if (this.kitchen) return [];
+        const targets = super.promptTargets();
+        if (this.zosmaCafe.cafe() === null) return targets;
+        return [...targets, { key: ZOSMA_COUNTER_KEY, ...this.layout.zosmaCounter }];
+    }
+
+    protected override promptLabel(key: string): string {
+        return key === ZOSMA_COUNTER_KEY ? this.storyText(ZOSMA_COUNTER_LABEL_KEY) : super.promptLabel(key);
+    }
+
+    // ─── the Zosma café (doc 75 §6.2) ───
+
+    /**
+     * The counter, everyone's walk-up into the Zosma café: the sign, the
+     * hand-over, the head chef's panel, the order board
+     * (`ZosmaCafeDialogComponent`). Cooking at all (Volunteer, Ask to cook)
+     * needs the café's Charter row remembered and Spinda's tutorial done
+     * (§2.3); ordering needs neither.
+     */
+    private async openZosmaCounter(): Promise<void> {
+        if (this.zosmaCafe.cafe() === null) return;
+        this.dialogBusy = true;
+        try {
+            const [remembered, record] = await Promise.all([
+                this.featureGate.isRemembered('restaurant'),
+                this.records.load().catch(() => this.records.record()),
+            ]);
+            if (!this.scene.isActive() || this.inService || this.zosmaCafe.cafe() === null) return;
+            const ref = this.dialogService.open<ZosmaCafeDialogComponent, ZosmaCafeDialogData>(ZosmaCafeDialogComponent, {
+                data: { eligible: remembered && record.tutorialDone === true },
+            });
+            await firstValueFrom(ref.closed);
+        } finally {
+            this.dialogBusy = false;
+        }
+    }
+
+    /**
+     * The counter on the floor while a café exists: a small menu board (from
+     * primitives, until the café atlas draws one) at the counter's walk-up,
+     * and over it a readable line with the café's name and Open or Closed in
+     * words. Gone with the café (leaving the world, the flag off, a relay
+     * with no café) and during a service, when the room is the kitchen's.
+     */
+    private syncZosmaCounter(): void {
+        const cafe = this.kitchen ? null : this.zosmaCafe.cafe();
+        if (cafe === null) {
+            this.zosmaBoard?.destroy();
+            this.zosmaBoard = undefined;
+            this.zosmaSign?.destroy();
+            this.zosmaSign = undefined;
+            this.zosmaSignText = '';
+            return;
+        }
+        const at = this.layout.zosmaCounter;
+        if (!this.zosmaBoard) {
+            const g = this.add.graphics().setDepth(districtPropDepth(at.y + ROOM_CELL_PX / 2));
+            g.fillStyle(0x5a3521, 1).fillRect(at.x - 6, at.y - 10, 12, 10);
+            g.fillStyle(0x2f3b33, 1).fillRect(at.x - 5, at.y - 9, 10, 8);
+            g.fillStyle(0xf2f2e8, 1).fillRect(at.x - 3, at.y - 7, 6, 1).fillRect(at.x - 3, at.y - 5, 4, 1).fillRect(at.x - 3, at.y - 3, 5, 1);
+            g.fillStyle(0x5a3521, 1).fillRect(at.x - 5, at.y, 1, 6).fillRect(at.x + 4, at.y, 1, 6);
+            this.zosmaBoard = g;
+        }
+        const sign = cafeSignName(cafe);
+        const name = 'name' in sign ? sign.name : this.storyText(sign.defaultKey);
+        const text = this.storyText(cafeIsServing(cafe) ? 'story.zosma.cafe.board.signOpen' : 'story.zosma.cafe.board.signClosed', {
+            name,
+        });
+        if (!this.zosmaSign) {
+            this.zosmaSign = makeWorldTextReadable(this.addDistrictText(at.x, at.y - 12, '', 6, { color: '#fff3d6', align: 'center' }))
+                .setOrigin(0.5, 1)
+                .setDepth(districtPropDepth(at.y + ROOM_CELL_PX));
+        }
+        if (text !== this.zosmaSignText) {
+            this.zosmaSign.setText(text);
+            this.zosmaSignText = text;
+        }
+    }
+
+    /**
+     * A pad press counts as the head chef being here (doc 75 §2.2): the
+     * café's heartbeat hears keys and pointers on `window` itself, and the
+     * pad only through this. `noteActivity` sends nothing unless this player
+     * is the head chef, and no more often than the relay counts.
+     */
+    private notePadActivity(): void {
+        if (this.zosmaCafe.cafe() === null) return;
+        const pad = activeGamepad();
+        if (!pad) return;
+        const stick = padVector(pad);
+        if (pad.buttons.some(button => button.pressed) || stick.x !== 0 || stick.y !== 0) this.zosmaCafe.noteActivity();
     }
 
     /**
@@ -2089,6 +2213,11 @@ export class RestaurantScene extends DistrictScene {
         this.kitchen = undefined;
         this.chefTable?.destroy();
         this.chefTable = undefined;
+        this.zosmaBoard?.destroy();
+        this.zosmaBoard = undefined;
+        this.zosmaSign?.destroy();
+        this.zosmaSign = undefined;
+        this.zosmaSignText = '';
         this.moveKeys = undefined;
         super.onShutdown();
     }

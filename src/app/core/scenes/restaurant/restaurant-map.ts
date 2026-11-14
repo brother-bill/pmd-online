@@ -122,13 +122,26 @@ export function lobbyWalksOn(kind: CellKind | undefined): boolean {
  * cell beside it (`recordsBoardWall`).
  */
 export const LOBBY_ANCHORS: Readonly<
-    Record<string, { chefTable: [number, number]; spinda: [number, number]; records: [number, number] }>
+    Record<
+        string,
+        { chefTable: [number, number]; spinda: [number, number]; records: [number, number]; zosmaCounter: [number, number] }
+    >
 > = {
-    open: { chefTable: [6, 10], spinda: [17, 10], records: [1, 10] },
-    diner: { chefTable: [17, 10], spinda: [17, 6], records: [1, 10] },
-    split: { chefTable: [17, 10], spinda: [17, 6], records: [1, 10] },
-    terrace: { chefTable: [5, 10], spinda: [16, 10], records: [20, 8] },
+    open: { chefTable: [6, 10], spinda: [17, 10], records: [1, 10], zosmaCounter: [22, 10] },
+    diner: { chefTable: [17, 10], spinda: [17, 6], records: [1, 10], zosmaCounter: [6, 10] },
+    split: { chefTable: [17, 10], spinda: [17, 6], records: [1, 10], zosmaCounter: [6, 10] },
+    terrace: { chefTable: [5, 10], spinda: [16, 10], records: [20, 8], zosmaCounter: [11, 5] },
 };
+
+/**
+ * The Zosma café's counter (#4189, doc 75 §6.2): a walk-up that exists only
+ * while the relay has sent this client a café (`ZosmaCafeService.cafe`), so
+ * it is not one of `restaurantStations` (always mounted) and has no anchor
+ * on the generated map. The scene offers it as an extra prompt target at
+ * `RestaurantLayout.zosmaCounter`.
+ */
+export const ZOSMA_COUNTER_KEY = 'zosma-cafe';
+export const ZOSMA_COUNTER_LABEL_KEY = 'story.zosma.cafe.counter';
 
 /** The lobby's walk-up stations, by key. */
 export type RestaurantStationKey = 'chef-table' | 'spinda' | 'records';
@@ -178,6 +191,8 @@ export interface RestaurantLayout {
     spawnFacing: Direction8;
     /** Walk-up station points (sprite-space anchors, world px). */
     anchors: Record<RestaurantStationKey, MapPoint>;
+    /** The Zosma café's counter (`ZOSMA_COUNTER_KEY`): a floor cell's centre, offered only while a café exists. */
+    zosmaCounter: MapPoint;
     /** The chef's table's footprint — solid in the lobby. */
     chefTable: MapRect;
     /** Every collider the lobby walker meets. */
@@ -353,6 +368,7 @@ export function restaurantLayout(blueprintId: string): RestaurantLayout {
             spinda: cellCentre(w, at(lobby.spinda)),
             records: cellCentre(w, at(lobby.records)),
         },
+        zosmaCounter: cellCentre(w, at(lobby.zosmaCounter)),
         chefTable,
         colliders,
         exit,

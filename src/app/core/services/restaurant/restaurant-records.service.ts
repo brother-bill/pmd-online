@@ -18,6 +18,7 @@ import {
     restaurantRecordForDay,
     restaurantRecordOf,
     settleDay,
+    setZosmaPreset,
     type PmdRestaurantRecord,
     type RestaurantPayout,
 } from '../../../shared/lib/economy/restaurant-records';
@@ -443,6 +444,19 @@ export class RestaurantRecordsService {
             this.crashReports.reportRejection('restaurant/rename-cafe')(error);
             return { ok: false, reason: 'failed' };
         }
+    }
+
+    /**
+     * Keep the menu and theme this player last set as a Zosma café's head
+     * chef (#4189, doc 75 §2.4): what the next café they take starts with.
+     * The name is `renameCafe`'s, the one café name a player has.
+     */
+    async saveZosmaPreset(preset: { menu: readonly string[]; theme: string }): Promise<void> {
+        const record = await this.save.mutateTownRecords(current => {
+            const next = setZosmaPreset(restaurantRecordOf(current.restaurant), preset);
+            return { patch: { restaurant: next }, result: next };
+        });
+        this._record.set(record);
     }
 
     /** Keep a run's checkpoint on this player's save (§13.4) — planning's start, and the doors opening. */
