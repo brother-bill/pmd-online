@@ -521,8 +521,9 @@ needs a human's eyes on the diff).
 [`docs/reference/phaser3/`](../reference/phaser3/README.md) (24 PNGs:
 12 frames at DPR 1 and 2, 1280×720 CSS). That README has the exact
 re-run and diff commands, the pixelmatch settings, the budgets and the
-measured v3-against-v3 noise. The tool is `scripts/phaser-parity/`, on the
-title-capture harness. The frame list is the ticket's plus most of the
+measured v3-against-v3 noise. The tool was `scripts/phaser-parity/`, on the
+title-capture harness (deleted 2026-11-14, the upgrade being complete; git
+history has it). The frame list is the ticket's plus most of the
 list above: title (mask shine mid-sweep), main menu, the square at camera
 zoom 4/2/1 with a teammate's name label, a chat bubble and a hat, a
 district mid-walk under the lerp camera, the café, the Stadium, a dungeon

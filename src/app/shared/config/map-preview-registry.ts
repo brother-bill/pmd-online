@@ -141,7 +141,7 @@ const INTERIORS: readonly MapPreviewEntry[] = [
         target: { kind: 'scene', scene: Scenes.HomeRoom },
         note: "Your own room as saved; a save at home tier 0 shows the tent's room." },
     { id: 'interiors:home-3d', name: 'House in 3D', group: 'interiors', reached: 'Home editor → 3D toggle',
-        target: null, note: 'A three.js overlay over the house, disabled in the shipped build (BALANCE.home3dEnabled).' },
+        target: null, note: 'A three.js overlay over the house (BALANCE.home3dEnabled), not a scene of its own.' },
     { id: 'interiors:hut', name: 'Hut (maps/hut.json)', group: 'interiors', reached: 'Nothing loads it',
         target: null, note: 'An imported map with no scene or code path.' },
     { id: 'interiors:post-office', name: 'Post office (maps/postoffice.json)', group: 'interiors', reached: 'Nothing loads it',

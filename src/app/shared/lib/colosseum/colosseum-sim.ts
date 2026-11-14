@@ -1130,8 +1130,3 @@ export class ColosseumSim {
         };
     }
 }
-
-/** Run one bout to its result (the harness's and the book's unit of work). */
-export function simulateBout(matchup: ColosseumMatchup, seed: number, kits?: ColosseumKits): ColosseumResult {
-    return new ColosseumSim(matchup, { seed, kits }).run();
-}

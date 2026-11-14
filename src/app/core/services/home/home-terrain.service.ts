@@ -164,16 +164,6 @@ export class HomeTerrainService {
         await this.choose(sanitizeBaseTerrain(home.terrain));
     }
 
-    /** Swap the structure on the plot (the operator's two crops, once cut). */
-    async setHouse(id: HouseId): Promise<HouseId> {
-        const house = sanitizeHouseId(id);
-        await this.save.updateHome({ house });
-        this._house.set(house);
-        this.sync.markDirty();
-        this.homes.markDirty();
-        return house;
-    }
-
     /**
      * What actually stands on the plot at this tier: at tier 0 the hero's
      * starter tent (or the plain one), the picked structure from the deed

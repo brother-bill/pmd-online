@@ -803,11 +803,6 @@ export class DungeonHudOverlayComponent {
 
     // ─── HUD focus mode (doc 69 §6.2, ticket H7) ───
 
-    /** True while HUD focus mode holds the keyboard and pad. */
-    focusModeActive(): boolean {
-        return this.store.hudFocusActive();
-    }
-
     /** The group focus mode is on (null outside it). For specs. */
     activeFocusGroup(): HudFocusGroup | null {
         return this.focusGroup;

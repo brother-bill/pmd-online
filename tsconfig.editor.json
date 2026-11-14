@@ -1,6 +1,6 @@
 {
     "extends": "./tsconfig.json",
-    "include": ["src/**/*.ts", "vite.config.ts"],
+    "include": ["src/**/*.ts"],
     "compilerOptions": {},
     "exclude": ["src/**/*.test.ts", "src/**/*.spec.ts"]
 }

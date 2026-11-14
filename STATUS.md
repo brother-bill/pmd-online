@@ -2,7 +2,15 @@
 
 Multiplayer Pokemon Mystery Dungeon game built with Angular 21 + Phaser 4 (4.2.1).
 
-**Last updated: 2026-10-13** (a docs truth pass: the item count under Key
+> **Dated (2026-11-14).** The last full pass over this file was 2026-10-13.
+> On 2026-11-14 only the counts in the next paragraphs, the Architecture
+> table, the Key directories list and the two-player e2e gap were brought up
+> to date; the "Landed", "Completed", "Asset serving" and "Needs the user"
+> sections below are as they stood on 2026-10-13 and have not been
+> re-checked. For anything they say, trust `CLAUDE.md`, the
+> [docs index](docs/design/README.md) and the code over this file.
+
+**Last full pass: 2026-10-13** (a docs truth pass: the item count under Key
 directories, the July "redeploy api-time" warning closed, and the
 two-player e2e gap stated exactly; before it the same day, the player wiki
 brought up to date with the 2026-09-29 → 10-12 landings — see the last
@@ -18,15 +26,21 @@ previous passthrough is
 
 The original 12-document design plan (`docs/design/`, M0–M9) is **fully
 implemented**, plus the post-plan backlog and the roadmap-audit fix campaign
-(below). `docs/design/` is now **62 numbered documents** (01–35, 38–62, where
-three documents share the number 61; recounted 2026-10-16), not 12: docs 12–17 grew out of the plan, 19–28 are the
+(below). `docs/design/` is now **75 numbered documents** (01–35, 38–74, where
+four documents share the number 61; `ls docs/design/[0-9]*.md | wc -l`,
+recounted 2026-11-14), not 12: docs 12–17 grew out of the plan, 19–28 are the
 town-feature set, 29–35 and 38 are later passes, 39 began as a proposal and
 is now built for the floor, dojo-lobby and Play Yard channels (its own Status
 line), 40–49 were added after 2026-09-21, 50–59 after 2026-09-28, and
-60–62 after 2026-10-13 — most of 50–58 are built; the [docs index](docs/design/README.md) carries
+60–74 after 2026-10-13 — most of 50–58 are built; the [docs index](docs/design/README.md) carries
 each one's status. Read each document's **provenance
 line** (added 2026-09-21) before building from it — "written by a fleet job
 as a proposal" is not a decision, and doc 18 is the cautionary tale.
+
+**Spec counts as of 2026-11-14** (`da3523b6`): 1,406 tracked `*.spec.ts`
+files under `src/` (`git ls-files 'src/**/*.spec.ts' | wc -l`) and 65
+Playwright specs under `e2e/tests/` (`ls e2e/tests/*.spec.ts | wc -l`). The
+registry counts in the next paragraph were not recounted.
 
 **Size as of 2026-10-12** (recounted at `82bd3909` by listing the tree and
 loading the registries in a throwaway spec): 819 tracked `*.spec.ts` files
@@ -58,20 +72,21 @@ within a week. Check the last CI run.
 | State | NgRx Signal Store | Turn state, inventory, weather, explored tiles |
 | Persistence | RxDB (Dexie/IndexedDB) | Profile, roster, bag, storage, missions, progress, run quicksave |
 | Sync / API | api-time (NestJS) | Save snapshots, daily board, rescue jobs, auth |
-| Multiplayer | Trystero 0.25 (WebRTC) | Party sessions, floor-host protocol, host-authoritative combat (doc 55) |
+| Multiplayer | Trystero 0.26 (WebRTC) | Party sessions, floor-host protocol, host-authoritative combat (doc 55) |
 | Town world (Zosma) | `apps/pmd-world` (WebSocket relay; client `WorldRoom`, prod `worldUrl` = `wss://world.pmd-online.com` since #557) | Public town presence, Quick Chat, emotes, party invites — fan-out only, never simulates ([doc 50](docs/design/50-zosma-world-server.md)) |
-| 3D views | three.js 0.185 (`shared/lib/three/`) | The home's 3D view, walk mode and editor (`features/home-3d/`, doc 58) and the 3D pond (`features/fishing-3d/`, doc 44); Phaser is parked or stepped headless beside it (`PhaserLoopPark`) |
+| 3D views | three.js 0.185 (`shared/lib/three/`) | The home's 3D view, walk mode and editor (`features/home-3d/`, doc 58) the 3D pond (`features/fishing-3d/`, doc 44), the base camp (`features/camp-3d/`) and the Colosseum (`features/colosseum-3d/`); Phaser is parked or stepped headless beside it (`PhaserLoopPark`) |
 | Dungeon Gen | PIGO-based generator (seeded) | Deterministic floor layout per (runSeed, floor) |
 | Assets | Cloudflare R2 (`assets.tahatime.com`) | Tilesets, sprites, portraits, particles, items — **dev and prod both use this CDN** (see Asset serving) |
 
 **Key directories:**
-- `docs/design/` — the 57 design docs; each cites its milestone, its
+- `docs/design/` — the numbered design docs (75 on 2026-11-14); each cites its milestone, its
   definition of done and (since 2026-09-21) its provenance
 - `src/app/core/scenes/` — Phaser scenes: `boot`, `preloader`, `title`
   (doc 40) and `intro`, `main-menu`, `personality-quiz`, `hub-world`,
   `dungeon`, plus the maps added later — `district` (doc 32, the shared
-  `DistrictScene`), `plot`/`base` (doc 22/33), `club` (doc 35) and
-  `restaurant` (doc 45)
+  `DistrictScene`), `plot`/`base` (doc 22/33), `club` (doc 35),
+  `restaurant` (doc 45), and `beach-intro`, `colosseum`, `map-preview`,
+  `region` and `zone`
 - `src/app/shared/lib/dungeon/turn-system/` — turn engine, combat, status, AI, items
 - `src/app/shared/lib/dungeon/progression/` — XP, level-up, recruitment, rank, evolution
 - `src/app/shared/lib/multiplayer/` — pure floor-host protocol (reducer + validator + hash)
@@ -82,7 +97,7 @@ within a week. Check the last CI run.
   (`dungeon-spawn-tables.generated.ts`, `fishing-pools.generated.ts`)
 - `src/app/core/services/` — save, sync, auth, rescue, party/floor-sync, dungeon-run, test-api
 - `src/testing/goldens/` — the 4 committed JSON golden fixtures (`pnpm test:goldens:update`)
-- `e2e/` — 38 Playwright specs driven through `window.__pmdTestApi`. They run
+- `e2e/` — 65 Playwright specs (2026-11-14) driven through `window.__pmdTestApi`. They run
   from `e2e/` (from the app root, playwright discovers the vitest `*.spec.ts`
   instead) and gate the deploy in CI; **fleet jobs do not run them**
 - `../api-time/src/app-modules/pmd/` — save/board/rescue endpoints (separate submodule)
@@ -470,16 +485,14 @@ exists.
   channel since 2026-09-28 (`TableHost.receive` in `seq-table.ts`, the outbox
   in `table-session.service.ts`). Finding: [audit F6](docs/audit/2026-09-11-p2p-plumbing.md);
   design and per-channel status: [doc 39](docs/design/39-intent-reliability.md)
-- **The P2P party room has no two-player e2e** (Trystero needs the public
-  Nostr signaling relays, which the suite must not depend on). The suite
-  does have one two-player spec, `e2e/tests/zosma-party.spec.ts` (#532):
-  two browser contexts on a local `apps/pmd-world` relay, meeting in Zosma,
-  inviting, sharing a party tag and dancing one Stadium run. It tests the
-  **world relay**, not the P2P room, and cuts the P2P link on purpose — its
-  header says so. Floor sync, co-op combat, tables, spars, trade and Team
-  Talk between two real clients are covered only by unit specs and the
-  combat golden (corrected 2026-10-13: this line used to read "Two-context
-  MP e2e untested", which stopped being true with #532)
+- **The P2P party room has one two-player e2e** (corrected 2026-11-14;
+  this line used to say it had none). `e2e/tests/dojo-seal.spec.ts` pairs
+  two contexts over real WebRTC through a local signaling and TURN relay,
+  and `e2e/network/` runs the WebRTC topology matrix nightly (`CLAUDE.md`,
+  "A real P2P party has one e2e"). `e2e/tests/zosma-party.spec.ts` (#532)
+  tests the **world relay**, not the P2P room. Floor sync, co-op combat,
+  tables, trade and Team Talk between two real clients are still covered
+  only by unit specs and the combat golden
 - **Parked by the owner (2026-09-28), all "not now — stability first".**
   These were open questions; they are decided, and the answer is "not yet":
   - Wands ([doc 30 §1.4](docs/design/30-pmd-feature-gaps.md); passthrough F-H).

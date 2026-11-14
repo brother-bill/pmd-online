@@ -586,10 +586,6 @@ export function getThread(id: string): ThreadDef | undefined {
     return THREADS.find(t => t.id === id);
 }
 
-export function getStoryRoad(id: string): StoryRoadDef | undefined {
-    return STORY_ROADS.find(r => r.id === id);
-}
-
 /** dungeonId → the story road along which it lies, for the few that are on one. */
 const ROAD_BY_DUNGEON: ReadonlyMap<string, StoryRoadDef> = new Map(
     STORY_ROADS.flatMap(road => road.dungeonIds.map(id => [id, road] as const)),

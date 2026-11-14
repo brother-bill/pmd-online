@@ -9,8 +9,6 @@ import type { GridPosition, StatusType } from '../dungeon/turn-system/entity-typ
 
 export type ColosseumSide = 'red' | 'blue';
 
-export const COLOSSEUM_SIDES: readonly ColosseumSide[] = ['red', 'blue'];
-
 export function otherSide(side: ColosseumSide): ColosseumSide {
     return side === 'red' ? 'blue' : 'red';
 }

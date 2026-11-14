@@ -46,10 +46,6 @@ export const CAMP_DRESSING: Partial<Record<TerrainId, readonly CampDressingPiece
 /** The instance id prefix of a dressing piece: never a saved piece's. */
 export const DRESSING_INSTANCE_PREFIX = 'dressing:';
 
-export function isDressingInstance(instanceId: string): boolean {
-    return instanceId.startsWith(DRESSING_INSTANCE_PREFIX);
-}
-
 /** A terrain's dressing, or none where its props are not solid. */
 export function campDressingFor(terrain: TerrainId): readonly CampDressingPiece[] {
     return hasPlotPropColliders(terrain) ? (CAMP_DRESSING[terrain] ?? []) : [];

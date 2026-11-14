@@ -243,11 +243,6 @@ export function pouchCount(pouch: readonly ConsumableStack[] | undefined, item: 
     return pouch?.find(s => s.item === item)?.count ?? 0;
 }
 
-/** Tokens left in the pouch, every kind. */
-export function pouchTotal(pouch: readonly ConsumableStack[] | undefined): number {
-    return (pouch ?? []).reduce((n, s) => n + s.count, 0);
-}
-
 /**
  * The pouch with `stack` in it: onto the stack of the same token, else a
  * new stack, and with every slot taken, in place of stack `replace`. Null

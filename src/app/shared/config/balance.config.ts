@@ -1577,10 +1577,6 @@ export const BALANCE = {
         badDreamsRadius: 2,
         /** Plus / Minus: EoS's "Sp. Atk. is boosted by 50%", as a damage scalar. */
         plusMinusSpecialScalar: 1.5,
-        /** Rivalry: "extra damage to the same gender" — mainline's ±25%. */
-        rivalrySameGenderScalar: 1.25,
-        /** Rivalry: "less to the opposite gender". */
-        rivalryOppositeGenderScalar: 0.75,
         /** Steadfast / Unburden: "movement speed boosted by one stage". */
         speedLevelsPerBoost: 1,
     },

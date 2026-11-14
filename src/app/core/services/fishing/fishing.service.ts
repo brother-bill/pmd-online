@@ -487,16 +487,6 @@ export class FishingService {
         this.pinnedCatches.push(caught);
     }
 
-    /** Today's contest species (Log tab shows it; identical offline). */
-    contestSpeciesToday(): string | null {
-        return (
-            contestSpeciesForDayKey(this.serverClock.gameDay(), {
-                common: FISHING_POOLS.common,
-                uncommon: FISHING_POOLS.uncommon,
-            })?.species ?? null
-        );
-    }
-
     // ─── Landing → save effects ───
 
     private resolveLanding(): Promise<void> {

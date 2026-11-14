@@ -165,11 +165,14 @@ fails until both are on the CDN at the current version. A re-cut bumps
 `BOOT_WORDMARK_VERSION` (`title-registry.ts`), re-runs the export (which
 rewrites the inline copy too), and uploads before the PR can go green.
 
-## Round 3 (2026-10-02): `v-town-r3*`
+## Round 3 (2026-10-02): `page/variants/town-r3/`
 
 The owner picked round 2's **town-diorama** and asked for fixes and
-additions. Round 3 lives in `page/variants/town-r3/` and leaves
-`town-diorama.js` untouched for comparison:
+additions. Round 3 lives in `page/variants/town-r3/`, which the final and
+v5 cuts below are built on. The four rejected round-2 variants
+(`storybook`, `editorial`, `town-diorama`, `descent`) and round 3's own
+review cuts (`v-town-r3`, `-cards`, `-descent`, `-full`, `-title`) were
+deleted on 2026-11-14 with their `film.json` cuts; git history has them.
 
 | file | job |
 |---|---|
@@ -177,15 +180,6 @@ additions. Round 3 lives in `page/variants/town-r3/` and leaves
 | `town-r3/cards.js` | the Job Board insert: the board grows out of the town's Job Board prop and eight notices (gameplay captures) pin onto it, one per beat |
 | `town-r3/magma.js` | the Magma Cavern insert: the dungeon's real animated lava (DTEF frames from the atlas, at 60 / ticks fps), Groudon's roar on 8.11 |
 | `town-r3/crowd.js` | the title screen's crowd: walkers, a chase, standing groups, chat bubbles and emotes, all loop-safe |
-| `variants/town-r3.js`, `-cards.js`, `-descent.js`, `-full.js` | the four cuts: what interrupts the day, and when |
-
-```bash
-node scripts/title-film/render.mjs v-town-r3          # fixes only
-node scripts/title-film/render.mjs v-town-r3-cards    # + Job Board notices 9.08–12.49
-node scripts/title-film/render.mjs v-town-r3-descent  # + Magma Cavern 7.88–11.6
-node scripts/title-film/render.mjs v-town-r3-full     # notices 3.90–7.31, then Magma Cavern
-node scripts/title-film/render.mjs v-town-r3-title    # the looping title screen
-```
 
 What changed, and why:
 
@@ -200,7 +194,7 @@ What changed, and why:
 - **Inserts cover the town; they do not stop it.** The town scene runs the
   whole 19 s underneath, so the afternoon passes behind the notices and the
   cut back lands later in the day.
-- **The title loops.** `v-town-r3-title` is exactly 1859 frames (30.983 s)
+- **The title loops.** Round 3's title is exactly 1859 frames (30.983 s)
   of the 30.99 s title song with no fade. Every periodic motion is snapped to
   a whole number of cycles per loop (`Town.update`'s `q`), every sprite
   animation is time-scaled to fit whole cycles (`Actor.draw`'s loop remap),

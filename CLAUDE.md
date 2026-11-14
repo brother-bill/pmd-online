@@ -47,8 +47,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   - `lint` is `eslint --cache --cache-strategy content`. CONTENT, not mtime,
     because fleet worktrees and CI checkouts reset every mtime.
   - `typecheck` is `tsc --incremental`, one `.tsbuildinfo` per project. tsc
-    tracks its dependency graph, so a changed `.d.ts` (a rebuilt
-    `libs/pmd-contracts/dist`, say) re-checks every importer. No caveat there:
+    tracks its dependency graph, so a changed input (an edited
+    `libs/pmd-contracts/src` file, say) re-checks every importer. No caveat there:
     an error planted in each project, and a changed signature in `src/`
     breaking an importer in `e2e/`, all failed on a warm cache (2026-10-17).
     A repeat warm run over the same error exits 1 rather than 2, which is
@@ -67,10 +67,14 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `src/app/shared/**`, bumps the lockfile or edits `eslint-rules/`, run
     `pnpm exec eslint . --no-cache` (or delete `node_modules/.cache/eslint`)
     before calling it done.
-  - Looks like a cache bug, is not: tsc resolves `@singularity/pmd-contracts`
-    through its built `dist/`, so in a worktree whose `dist` predates a
-    contracts change, typecheck reports "has no exported member" (cached or
-    not) until you run `pnpm run build` in `libs/pmd-contracts/`.
+  - tsc resolves `@singularity/pmd-contracts` from source (`paths` to
+    `libs/pmd-contracts/src`), so typecheck needs no lib build there, and a
+    "has no exported member" error is a real one. The one library the e2e
+    project reads from a build is `@singularity/pmd-capture` (its `exports`
+    point at `dist/`): in a fresh worktree `tsc -p e2e/tsconfig.json`
+    reports TS2307 on `@singularity/pmd-capture/automation` until
+    `pnpm exec turbo run build --filter=@singularity/pmd-capture` has run
+    from the superproject root.
 
 - **Scoped runs while iterating, ONE full suite at the end.** `pnpm run
   test:dir <dir>` is plain vitest on `vitest.dir.config.ts`; `ng test
@@ -167,9 +171,9 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
     `{ page }` (or `{ browser }`) and **says why in its header** (grep
-    `COLD BOOT` — 7 files do, counted 2026-10-17: `ui-scale-probe`'s
+    `COLD BOOT` for the current list; among them `ui-scale-probe`'s
     phone and its two fractional DPRs,
-    `rescue-thanks` and `home-friends` (an account session is read at
+    `home-friends` (an account session is read at
     boot), `zosma-party`'s two players, `dojo-seal`'s two signed-in players
     (each its own save, account, device key and party),
     `slow-leader-sheet`'s empty HTTP cache, and `wiki-navigation`, the
@@ -185,9 +189,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     is a new Angular, RxDB open and Phaser boot over the same IndexedDB,
     and the fixture's next reset walks home from wherever the test ended,
     the main menu included.
-    `persistence` (arrange, then reload), `dungeon-run` (main menu → floor)
-    and `hub-cutscene` (the hub entry after a clear) were cold contexts
-    until 2026-10-17 and are one reload each now; `pit-mode` reloads the
+    `persistence` (arrange, then reload) and `dungeon-run` (main menu →
+    floor) were cold contexts until 2026-10-17 and are one reload each now; `pit-mode` reloads the
     same way. Arrange AFTER the reload when a write would fire something on
     the live square (`markCleared` starts the Team Alakazam beat there).
   - **A save that never took the quiz is not a cold boot either.**
@@ -289,7 +292,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   number `ui-scale.config.spec.ts` already derives, became a unit spec, and
   the PR body maps each deleted assertion to where it lives now. It had
   grown back to 102 tests in 56 files by 2026-10-16, counting each loop's
-  iterations. Before adding one, ask whether the thing
+  iterations (count today's with `ls e2e/tests/*.spec.ts | wc -l`). Before adding one, ask whether the thing
   asserted is the engine's (unit spec, the same seed) or the seam's (real
   input through Phaser's window listeners, a real reload, real layout, a
   CDN atlas on a real clock). Layout is two probes in `ui-scale-probe.spec.ts`
@@ -388,7 +391,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     the tests that did not run. Locally there is no whole-run limit. Locally, and **outside fleet jobs only**:
     `cd e2e && CI=1 PMD_E2E_WORKERS=1 npx playwright test`. The variable is
     `PMD_E2E_WORKERS`, not `CI_WORKERS` (that is the config's constant).
-    A fleet job cannot run Playwright at all: `config/fleet-e2e-guard.mjs`
+    A fleet job cannot run Playwright at all: the superproject's
+    `config/fleet-e2e-guard.mjs`
     refuses at config load, so a budget question there is answered from a
     CI run's table.
 - **The e2e suite runs against a BUILT app, not `ng serve`.**
@@ -444,13 +448,16 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     hub's dev zoom keys and the texture-sweep log. The arcade body outlines,
     district collider outlines, the click logger and the damage trace are
     Dev tools switches now (off by default, `docs/debug-tools.md`).
-- **One timeout, 90s, in `playwright.config.ts` — there are no
-  `test.setTimeout()` calls and new ones do not get added.** 66 of them
+- **One timeout, 90s, in `playwright.config.ts` — `test.setTimeout()`
+  calls do not get added.** One exists, `home-3d.spec.ts`'s 180s camp walk,
+  whose comment carries its measurements; it is the exception to remove,
+  not a precedent. 66 of them
   (211 minutes of declared budget, against a suite averaging 63s a test)
   were deleted on 2026-09-22; every one had been raised by somebody whose
   spec went red. A spec that cannot finish in 90s is a bug to file. The one
-  escape hatch is `test.slow()` (×3) with a comment naming why, and twelve
-  tests have it (counted 2026-10-18): `dojo-seal`, `garden-breeding` (both),
+  escape hatch is `test.slow()` (×3) with a comment naming why (`grep -rn
+  "test.slow()" e2e/tests` for today's list; twelve tests had it on
+  2026-10-18): `dojo-seal`, `garden-breeding` (both),
   `restaurant`, `secondary-terrain`,
   `story-act1`'s beach cold open, `turn-pacing-probe`, `weather-overlay`,
   and since 2026-10-18 `landing-round-trip`, `lugia-finale`,
@@ -485,9 +492,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   - **…and a `waitForTimeout` is a wall-clock assertion with the assertion
     left out.** Thirty-four became nine, then six when the walks became
     warps (2026-09-22), and THREE on 2026-10-16 (`turn-pacing-probe`'s
-    press cadence and `base-terrain`'s 220ms hold). Every survivor is a COMMAND
-    ("hold this key for 220ms") with a comment saying so; nothing waits FOR
-    anything on a timer. `base-terrain`'s hold went on 2026-10-21: a timed
+    press cadence and `base-terrain`'s 220ms hold). Every survivor is meant
+    to be a COMMAND ("hold this key for 220ms") with a comment saying so;
+    nothing waits FOR anything on a timer. `grep -rn waitForTimeout
+    e2e/tests` lists them: today `turn-pacing-probe`'s two and one 2s wait
+    in `zosma-party.spec.ts`, which is not a command and should become a
+    wait on state. `base-terrain`'s hold went on 2026-10-21: a timed
     hold walked ~95px on a runner whose round trips stretched it, and its
     walk now lets go of the key on the walker's position, polled each frame
     in the page (`walkAxis`), measuring and leading the carry past it. The replacements are the vocabulary to reuse:
@@ -604,9 +614,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   - `--runner-config vitest-order-probe.config.ts` REPLACES this config
     rather than adding to it, so a probe run prints `[order-probe]` instead
     and runs one worker by design.
-  - Both configs sit at the app root and both are in `tsconfig.spec.json`'s
-    `include` — a root file outside every tsconfig is one the typed lint
-    refuses to parse and `tsc` never checks. A third config goes there too.
+  - Every vitest config and helper at the app root (`vitest.config.ts`,
+    `vitest-order-probe.config.ts`, `vitest.dir.config.ts`,
+    `vitest.colosseum.config.ts`, `vitest-recycling-pool.ts`,
+    `vitest-profile-reporter.ts`) is in `tsconfig.spec.json`'s `include` —
+    a root file outside every tsconfig is one the typed lint refuses to
+    parse and `tsc` never checks. A new one goes there too.
 - **A backtick inside a `template:` or `styles:` template literal ends it.**
   The rest of the file then parses as code and you get `TS1005: ',' expected`
   / `TS1135` pointing at a line that looks innocent. The usual culprit is a
@@ -874,7 +887,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   snake_case and wrong (a plain Mega flagged `is_shiny`), which is why no
   coat ever switched before 2026-09-30.
   Re-measure with `pnpm run measure:sprite-load` (offline, live CDN) or
-  `__pmdTestApi.spriteLoadStats()` behind `?debug`; `sprite-load-meter.spec.ts`
+  `__pmdTestApi.spriteLoadStats()` (wherever the test API is on: the dev
+  server or the e2e build); `sprite-load-meter.spec.ts`
   locks the per-set numbers against a committed real-byte fixture.
 - Scenes: `BaseScene.onBus()` for EventBus listeners (auto-cleaned;
   raw `EventBus.on` in a scene is a leak), `BaseScene.onFrame()` for an
@@ -887,10 +901,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   map is a `DistrictDescriptor` plus the hooks — never a new copy of
   anchors / object-layer colliders / fixed-zoom lerp camera / crisp world
   text / nearest-within-radius `[E]` prompt / exit zone with walk-into
-  intent / presence + ghosts / click logger. The hub still has its own
-  `onCreate` (H4 rebases it) but calls the same helpers from
-  `district-map.ts` + `district-plumbing.ts`; if you are about to write a
-  second one of those, you are writing a third. One prompt radius for all
+  intent / presence + ghosts / click logger. The hub is a `DistrictScene`
+  too since H4 (`HubWorldScene extends DistrictScene`, no plumbing of its
+  own), on the same helpers from `district-map.ts` +
+  `district-plumbing.ts`; if you are about to write a second one of those,
+  there is no second copy to fall back on. One prompt radius for all
   maps: `BALANCE.walkUpPromptRadiusPx`. Map collision fixtures come from
   `pnpm run emit:map-obstacles <map>`, and `src/testing/station-reach.ts`
   is what proves a station can actually be walked to.
@@ -918,17 +933,18 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `software` row below Low, never a choice: doc 67 §9.2), and a model's tier file comes from
     `modelFileCandidates` (`model-tiers.ts`, the CDN's
     `models/manifest.json`, falling back DOWN). Tiers are derived with
-    `pnpm run models:tiers` (doc 67 §9.1). Only the camp reads it yet; the
-    home, Colosseum and lake still read `ThreeQualitySettingService`.
+    `pnpm run models:tiers` (doc 67 §9.1). The camp reads it, and the
+    home reads it beside `ThreeQualitySettingService`; the Colosseum and
+    the lake still read only the old service.
   - **Renderer lifecycle:** `ThreeStage` (`shared/lib/three/three-stage.ts`,
     doc 67 §3.1): the `WebGLRenderer` behind a protected `createRenderer`
     seam, the RAF loop (dt clamped to 0.1 s, a throw to `onFrameError`),
     `bench`, `resize` with a density cap per quality, the context-loss
     listener and a `dispose` that ends in `forceContextLoss()`. The owner
     fills `stage.scene`, places its camera in `draw`, and frees what it
-    built before `stage.dispose()`. `Home3dScene` composes it; `Camp3dScene`
-    and `LakesideScene` still carry their own copies, and move onto it
-    next. Never write another one. Live actors as billboards are
+    built before `stage.dispose()`. `Home3dScene` composes it; `Camp3dScene`,
+    `LakesideScene` and `colosseum-3d-scene.ts` still carry their own
+    copies, and move onto it next. Never write another one. Live actors as billboards are
     `PmdActorBillboards` (`shared/lib/three/pmd-actor-billboards.ts`).
 - UI tokens: `--pmd-gold`, `--hud-panel-*`, `--pmd-info` / `--pmd-ok` /
   `--pmd-warn` (Phaser text: `PMD_INFO` in `ui-colours.config.ts`) instead of
@@ -986,8 +1002,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `UI_FONT_LINE_HEIGHT` (0.625 — the shipped font's own `(576+64)/1024`) is
   the value for game-font text, and styles.scss applies it to `h2.title`,
   the dialog-heading idiom every dialog shares (`pmdDialogHeader`; the "23
-  dialogs" in `styles.scss:114` was a count taken on 2026-09-17 and is 29
-  files today — don't trust either number, grep the directive). Read that
+  dialogs" in the `src/styles.scss` comment above `h2.title` was a count
+  taken on 2026-09-17 — don't trust it, grep the directive). Read that
   constant's doc
   before widening it: a line whose text contains a glyph Pokemon-MD lacks
   (`💰 × · 🎟 ✨`) is currently sized by the *fallback* face and needs a

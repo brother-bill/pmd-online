@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { calculatePMDDamage, pmdWeatherScalar } from './pmd-damage';
-import { BALANCE } from '../../config/balance.config';
 
 /**
  * PMD pinch abilities (doc 16 / PMD rule): below 25% HP, Torrent doubles
@@ -354,9 +353,8 @@ describe('explicit ability modifiers the calculator cannot reach', () => {
             attackerGender: 'M',
             defenderGender: 'M',
         });
-        expect(same.damage[1]).toBe(
-            Math.floor(inert.damage[1] * BALANCE.abilities.rivalrySameGenderScalar),
-        );
+        // Mainline's same-gender ×1.25, which the calc owns (no BALANCE knob).
+        expect(same.damage[1]).toBe(Math.floor(inert.damage[1] * 1.25));
     });
 
     it('Scrappy lets Normal reach a Ghost without flattening its other type', () => {

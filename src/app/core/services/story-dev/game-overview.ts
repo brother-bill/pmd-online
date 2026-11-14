@@ -34,7 +34,7 @@ import { NORTH_STATIONS } from '../../scenes/district/guild-grounds-stations';
 import { SOUTH_STATIONS } from '../../scenes/district/landing-stations';
 import { SQUARE_STATIONS } from '../../scenes/hub-world/square-stations';
 import type { DistrictStationDef } from '../../scenes/district/district-stations';
-import { STORY_BEAT_DEV_INFO, prettyId } from '../../../shared/lib/story-dev/story-dev-catalog';
+import { prettyId } from '../../../shared/lib/story-dev/story-dev-catalog';
 import type { DialogGroup, StoryPointRow } from '../../../shared/lib/story-dev/story-dev-catalog';
 import { gateBeats, unwrittenGateBeats, writtenBeatIds } from '../../../shared/lib/story-dev/story-timeline';
 
@@ -308,9 +308,4 @@ export function buildGameOverview(input: OverviewInput): OverviewSection[] {
         { id: 'maps', title: 'Maps', count: MAP_PREVIEW_ENTRIES.length, summary: 'Every non-dungeon map, in the map browser', rows: mapRows },
         { id: 'shut', title: 'Doors nothing opens yet', count: shutRows.length, summary: 'Gates no current save can pass', rows: shutRows },
     ];
-}
-
-/** Beat names for rows that only have an id. */
-export function beatTitle(beatId: string): string {
-    return STORY_BEAT_DEV_INFO[beatId]?.title ?? prettyId(beatId);
 }

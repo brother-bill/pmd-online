@@ -25,7 +25,6 @@ import {
     BOOT_WORDMARK_Y,
     MENU_BACKGROUND_KEY,
     TITLE_SCREEN_POSTER_KEY,
-    capturePaintingPath,
     pickMenuBackground,
     shouldSkipIntroForNetwork,
     titleScreenPosterPath,
@@ -190,7 +189,7 @@ export class PreloaderScene extends Scene {
         // The main-menu painting, picked here rather than in MainMenuScene:
         // the menu's first paint used to be a cold CDN fetch, and the title
         // screen's own image was loaded too late as well.
-        const menuPainting = capturePaintingPath('menu') ?? pickMenuBackground();
+        const menuPainting = pickMenuBackground();
         this.load.image(MENU_BACKGROUND_KEY, this.assetService.getAssetUrl(menuPainting));
         // Released once the game is entered (front-door-textures.ts); a
         // return to the menu reloads THIS painting, not a new pick.
