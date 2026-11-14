@@ -76,5 +76,5 @@ client-cafe-ui), and nothing is switched on: `BALANCE.worldCafe` is `false`.
   fix, and the rule tests pass (111). A bare `pnpm exec eslint .` runs out of
   heap at 2 GiB and at 4 GiB on this box. The lint script's 6 GiB is what it
   needs.
-- `pnpm run test`: see the job's final message.
+- `pnpm run test`: exit 0, 1410 test files passed.
 - E2E skipped: a fleet job cannot run Playwright.
