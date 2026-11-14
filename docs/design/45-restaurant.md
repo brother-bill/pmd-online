@@ -2672,15 +2672,17 @@ the lobby walker's colliders are built from (`lobbyWalksOn`: the machine's
 `isChefWay` plus the seats) and what the machine collides a chef with; on
 shift the room is drawn from the machine's own grid from the first frame.
 A service only runs in the room on screen: `startService` rebuilds the
-room for a setup on another layout before it starts, which is what Spinda's
-tutorial shift (the Diner, `BALANCE.restaurant.tutorial`) needs from the
-default Open Kitchen. Until then the tutorial ran the Diner's machine under
-the Open Kitchen's art: the chef stopped at a counter row nobody could see
-and walked through the pass that was drawn. The plants were the other
+room for a setup on another layout before it starts. Spinda's tutorial
+shift ran the Diner's machine under the default Open Kitchen's art, so the
+chef stopped at a counter row nobody could see and walked through the pass
+that was drawn. It runs in the Open Kitchen now (`BALANCE.restaurant.tutorial`;
+owner, 2026-11-14), the room the player walked into, so accepting it never
+changes the room; the two layouts share the back wall's crates, stoves,
+board and rack, so every coach step reads the same. The plants were the other
 drift: drawn and solid in the lobby, but absent from the machine's grid, so
 a chef on shift walked through them. `room-art.spec.ts` holds every layout,
 lobby and shift, to one bar (`collisionClashes`: every drawn blocker
-collides, every solid cell is drawn) and replays the tutorial's room pair.
+collides, every solid cell is drawn) and replays the old tutorial's room pair.
 
 **The camera** (`room/cafe-camera.ts`): `roomZoom` fits the room between
 `HUD_BANDS` (top 150, bottom 72, rail 192 canvas px), the plaster and front

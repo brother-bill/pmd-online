@@ -4922,7 +4922,14 @@ export const BALANCE = {
 
         // ── Spinda's tutorial shift (§5.3) — the unlock scene that writes the café's beat ──
         tutorial: {
-            blueprintId: 'diner',
+            /**
+             * The default room a player walks into (owner, 2026-11-14): the
+             * first shift runs where Spinda asked, with no room change. It
+             * was the Diner, whose grid ran under the Open Kitchen's art
+             * (playtest 2026-11-13). The two share the back wall's crates,
+             * stoves, board and rack, so every coach step reads the same.
+             */
+            blueprintId: 'open',
             /**
              * One dish, the steak (2026-11-06, as day 1 of a run): crate → pan →
              * a plate in its band → serve → bus → wash. It was Apple Slices and

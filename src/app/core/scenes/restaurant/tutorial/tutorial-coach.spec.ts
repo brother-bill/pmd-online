@@ -18,7 +18,7 @@ import { tutorialSetup } from './tutorial-shift';
  * The coach reads any menu, so the board and fry steps are walked on the
  * shift's old two dishes (`OLD_MENU`); the steak walk is the shift as it is.
  *
- * On the Diner: board (13,1), pan (8,1), crates along row 1, rack by the sink.
+ * In the Open Kitchen: board (13,1), pan (8,1), crates along row 1, rack by the sink.
  */
 
 const W = 24;

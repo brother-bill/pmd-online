@@ -12,14 +12,14 @@ import { paletteFor } from './restaurant-map';
 
 /**
  * A service runs in the room on screen, or the room is rebuilt for it first
- * (owner playtest 2026-11-13). Spinda's tutorial shift — the first shift
- * every player works — runs on `BALANCE.restaurant.tutorial.blueprintId`
- * (the Diner), while a visit walks into the default Open Kitchen; it used
- * to start the Diner's machine under the Open Kitchen's art and colliders,
- * so the chef stopped at counters nobody could see and walked through the
- * pass that was drawn. `room-art.spec.ts` replays that room pair; this
- * holds the scene's one gate (`startService`). Driven on a prototype
- * stand-in, as a real scene needs a game.
+ * (owner playtest 2026-11-13). Spinda's tutorial shift, the first shift
+ * every player works, used to run the Diner's machine under the default
+ * Open Kitchen's art and colliders, so the chef stopped at counters nobody
+ * could see and walked through the pass that was drawn. It runs in the
+ * Open Kitchen now, the room the player walked into (owner, 2026-11-14),
+ * and the scene's one gate (`startService`) rebuilds the room for any
+ * setup on another layout. `room-art.spec.ts` replays the old room pair.
+ * Driven on a prototype stand-in, as a real scene needs a game.
  */
 function makeScene(blueprintId: string) {
     const restarts: RestaurantSceneData[] = [];
@@ -46,33 +46,29 @@ function makeScene(blueprintId: string) {
 }
 
 describe('RestaurantScene runs a service only in the room on screen', () => {
-    it('rebuilds the default room into the tutorial’s layout before Spinda’s shift starts', async () => {
+    it('starts Spinda’s shift in the room the player walked into, with no room change', async () => {
         vi.spyOn(KitchenLink, 'start').mockReturnValue({} as KitchenLink);
         const { scene, restarts, entered } = makeScene(DEFAULT_BLUEPRINT_ID);
-        expect(BALANCE.restaurant.tutorial.blueprintId).not.toBe(DEFAULT_BLUEPRINT_ID);
+        expect(BALANCE.restaurant.tutorial.blueprintId).toBe(DEFAULT_BLUEPRINT_ID);
         await (scene as unknown as { offerTutorialFirst(): Promise<boolean> }).offerTutorialFirst();
-        expect(entered).toEqual([]);
-        expect(KitchenLink.start).not.toHaveBeenCalled();
-        expect(restarts).toHaveLength(1);
-        expect(restarts[0]).toMatchObject({
-            blueprintId: BALANCE.restaurant.tutorial.blueprintId,
-            paletteDungeon: 'tiny-woods',
-            pendingTutorial: true,
-        });
-        expect(restarts[0].pendingStart?.blueprintId).toBe(BALANCE.restaurant.tutorial.blueprintId);
+        expect(restarts).toEqual([]);
+        expect(entered).toEqual(['tutorial']);
         vi.restoreAllMocks();
     });
 
-    it('starts the rebuilt room’s pending shift as the tutorial it was', async () => {
+    it('rebuilds the room into a setup’s own layout before it starts, the tutorial flag and all', async () => {
         vi.spyOn(KitchenLink, 'start').mockReturnValue({} as KitchenLink);
-        const first = makeScene(DEFAULT_BLUEPRINT_ID);
-        await (first.scene as unknown as { offerTutorialFirst(): Promise<boolean> }).offerTutorialFirst();
-        const data = first.restarts[0];
+        const { scene, restarts, entered } = makeScene(DEFAULT_BLUEPRINT_ID);
+        const setup: KitchenSetup = { seed: 1, blueprintId: 'diner', menu: ['steak'], chefs: [{ peer: 'me', species: '0004' }] };
+        await scene.startService(setup, { tutorial: true });
+        expect(entered).toEqual([]);
+        expect(KitchenLink.start).not.toHaveBeenCalled();
+        expect(restarts).toEqual([{ blueprintId: 'diner', paletteDungeon: 'tiny-woods', pendingStart: setup, pendingTutorial: true }]);
 
-        const rebuilt = makeScene(BALANCE.restaurant.tutorial.blueprintId);
-        (rebuilt.scene as unknown as { onInit(data: object): void }).onInit(data);
+        const rebuilt = makeScene('diner');
+        (rebuilt.scene as unknown as { onInit(data: object): void }).onInit(restarts[0]);
         const internals = rebuilt.scene as unknown as { pendingStart?: KitchenSetup; pendingTutorial: boolean };
-        expect(internals.pendingStart).toEqual(data.pendingStart);
+        expect(internals.pendingStart).toEqual(setup);
         expect(internals.pendingTutorial).toBe(true);
         await rebuilt.scene.startService(internals.pendingStart!, { tutorial: internals.pendingTutorial });
         expect(rebuilt.restarts).toEqual([]);

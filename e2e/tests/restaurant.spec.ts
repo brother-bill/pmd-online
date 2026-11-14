@@ -67,7 +67,7 @@ interface CafeView {
 const TUTORIAL_SECONDS = 40;
 /** Machine units per cell (`BALANCE.restaurant.cellUnits`). */
 const U = 256;
-/** The Diner's apple crate: row 1, column 1 (`blueprints/diner.json`, the tutorial's menu). */
+/** The Open Kitchen's apple crate: row 1, column 1 (`blueprints/open.json`, the tutorial's room and menu). */
 const APPLE_CRATE = { col: 1, row: 1 };
 /** Wire directions (`KitchenDir`): 1 up, 7 left, 0 stop. */
 const UP = 1;

@@ -1,6 +1,5 @@
 import ATLAS from '../../../../../../docs/design/cafe-art/cdn/feature/cafe/v1/cafe-art.json';
-import { BALANCE } from '../../../../shared/config/balance.config';
-import { BLUEPRINTS, getBlueprint } from '../../../../shared/config/restaurant/blueprints';
+import { BLUEPRINTS, DEFAULT_BLUEPRINT_ID, getBlueprint } from '../../../../shared/config/restaurant/blueprints';
 import { compileKitchenGrid, isChefWay } from '../../../../shared/lib/kitchen/kitchen-grid';
 import { layoutOf } from '../../../../shared/lib/kitchen/kitchen-layout';
 import { tutorialSetup } from '../tutorial/tutorial-shift';
@@ -301,10 +300,13 @@ describe('the café’s collision is the room that is drawn', () => {
 
     it('catches the playtest’s bug: the Open Kitchen drawn over the Diner’s grid (Spinda’s tutorial shift)', () => {
         // What the café did until 2026-11-13: the visit stood in the default
-        // Open Kitchen, and the tutorial ran the machine on the Diner.
+        // Open Kitchen, and the tutorial ran the machine on the Diner. The
+        // tutorial runs in the room the player walked into now (owner,
+        // 2026-11-14), and any other layout rebuilds the room first
+        // (`service-room.spec.ts`).
+        expect(tutorialSetup({ peer: 'me', species: '0004' }, 1, []).blueprintId).toBe(DEFAULT_BLUEPRINT_ID);
         const open = restaurantLayout('open');
         const diner = restaurantLayout('diner');
-        expect(tutorialSetup({ peer: 'me', species: '0004' }, 1, []).blueprintId).toBe(BALANCE.restaurant.tutorial.blueprintId);
         const drawn = roomArt(roomShape(open), open.kinds);
         const grid = compileKitchenGrid('diner', [], ['steak']);
         const clashes = collisionClashes(

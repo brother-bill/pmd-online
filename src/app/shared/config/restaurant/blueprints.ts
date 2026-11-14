@@ -107,11 +107,11 @@ export const BLUEPRINT_MAX_W = 24;
 export const BLUEPRINT_MAX_H = 14;
 
 /**
- * The Open Kitchen leads (R21): the room a player walks into and the lobby's
- * first pick. One room, the kitchen along the back wall, a short pass
+ * The Open Kitchen leads (R21): the room a player walks into, Spinda's
+ * tutorial shift's room and the lobby's first pick. One room, the kitchen along the back wall, a short pass
  * between it and an open dining floor, the door in the street wall. The
  * Diner — the same kitchen behind one long counter — stays as a layout of
- * its own (it is also the tutorial's and every machine golden's room).
+ * its own (it is also every machine golden's room).
  */
 export const BLUEPRINTS: readonly BlueprintDef[] = [OPEN, DINER, SPLIT, TERRACE];
 
