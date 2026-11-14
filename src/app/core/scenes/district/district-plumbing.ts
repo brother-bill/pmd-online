@@ -83,6 +83,12 @@ export const DISTRICT_DEPTHS = {
      * gap — see `LandingScene.createPierDeck`.
      */
     patch: 3,
+    /**
+     * A way out, drawn on the ground (`district-exit-markers.ts`, owner
+     * playtest 2026-11-13): over the painting, its patches and the lighting's
+     * ground bands (4, 5), under the props and everything that stands.
+     */
+    exitMarker: 7,
     /** Set dressing and props; the hub and plot both already use 8. */
     prop: 8,
     /**

@@ -516,6 +516,11 @@ describe('the outdoor plot and the camp 3D view', () => {
             loadedHouseVisual: () => null,
             yardRoom: () => yard,
             dressingStanding: [],
+            // The road home as the 2D map draws it (district-exit-signs.ts).
+            exitSignsHere: [{
+                name: 'hub', to: 'HubWorldScene', dir: 'right', placeKey: 'story.loading.place.hub',
+                trigger: { x: 383, y: 304, w: 8, h: 16 }, path: { x: 343, y: 304, w: 40, h: 16 },
+            }],
         });
         const facts = Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene);
         expect(facts).toEqual({
@@ -526,6 +531,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             dressing: [],
             house: { structure: 'tent', sheet: 'Tent.None', w: 48, h: 48, door: { x: 260, y: 180 } },
             sign: { x: 300, y: 200 },
+            exits: [{ dir: 'right', trigger: { x: 383, y: 304, w: 8, h: 16 }, path: { x: 343, y: 304, w: 40, h: 16 } }],
         });
         // Copies of the scene's points, so the view cannot move the yard.
         expect(facts.yardOrigin).not.toBe(Reflect.get(f.scene, 'yardOrigin'));

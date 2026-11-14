@@ -7050,6 +7050,16 @@
                         "name": "Tide Line"
                     }
                 }
+            },
+            "exit": {
+                "prompt": "To {{place}} {{arrow}}",
+                "announce": "The way to {{place}} is here. Keep walking {{direction}} to go.",
+                "direction": {
+                    "left": "west",
+                    "right": "east",
+                    "up": "north",
+                    "down": "south"
+                }
             }
         },
         "town": {

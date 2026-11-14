@@ -38,6 +38,7 @@ import type { CampPost } from './camp-3d-post';
 import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
 import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts } from './camp-3d-scenery';
 import { CampLightColumn } from './camp-3d-light-column';
+import { CampExits } from './camp-3d-exits';
 import { CampSnowfall } from './camp-3d-snowfall';
 import { CampCloudSea } from './camp-3d-clouds';
 import { CampPond } from './camp-3d-water';
@@ -201,6 +202,8 @@ export class Camp3dScene {
     private readonly waters: readonly CampPond[];
     /** The biome's shaft of light (the Spring's), or none. */
     private readonly lightColumn: CampLightColumn | null;
+    /** The ways off the camp, marked (`PlotFacts.exits`). */
+    private readonly exits: CampExits;
     /** The biome's falling snow (the Snow's), or none. */
     private readonly snowfall: CampSnowfall | null;
     /** The sea of cloud under the Cliff's drop, or none. */
@@ -298,6 +301,9 @@ export class Camp3dScene {
                 built.push(this.lightColumn);
                 this.scene.add(this.lightColumn.mesh);
             }
+            this.exits = new CampExits(this.world, this.facts.exits ?? []);
+            built.push(this.exits);
+            this.scene.add(this.exits.group);
             this.snowfall = biome.snowfall ? new CampSnowfall(biome.snowfall) : null;
             if (this.snowfall) {
                 built.push(this.snowfall);
@@ -568,6 +574,7 @@ export class Camp3dScene {
         this.grass.dispose();
         for (const water of this.waters) water.dispose();
         this.lightColumn?.dispose();
+        this.exits.dispose();
         this.snowfall?.dispose();
         this.clouds?.dispose();
         this.ground.dispose();
@@ -593,6 +600,7 @@ export class Camp3dScene {
             this.look.sky,
             ...this.waters.map(water => water.mesh),
             ...(this.lightColumn ? [this.lightColumn.mesh] : []),
+            ...this.exits.hiddenFromAo,
             ...(this.snowfall ? [this.snowfall.points] : []),
             ...(this.clouds ? [this.clouds.mesh] : []),
             ...this.foliage.hiddenFromAo,
@@ -611,6 +619,7 @@ export class Camp3dScene {
         this.snowfall?.setTint(this.tint);
         for (const water of this.waters) water.setLook(this.look);
         this.lightColumn?.setTime(time);
+        this.exits.setTime(time);
         this.props.setFireTime(time);
         // The billboards were baked under the old light.
         this.foliage.bakeImpostors(this.renderer, this.look.hemi, this.look.sun, this.look.sunDir);
@@ -826,6 +835,7 @@ export class Camp3dScene {
         this.uniforms.uWind.value = this.reducedMotion ? 0 : 1;
         for (const water of this.waters) water.setTime(seconds);
         this.lightColumn?.setClock(seconds);
+        this.exits.setClock(seconds);
         this.clouds?.setClock(seconds);
         // The plot's frame, once: the camera follows its leader, and its
         // actors and pickups are drawn from it.

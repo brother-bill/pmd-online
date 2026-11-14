@@ -1,4 +1,5 @@
 import { effect, Injector } from '@angular/core';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import type { EffectRef } from '@angular/core';
 import { TutorialSkipService } from '../../services/tutorial-skip/tutorial-skip.service';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
@@ -73,6 +74,9 @@ import type {
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './district-map';
 import { nearestWithin, promptPosition } from './district-map';
 import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from './district-descriptor';
+import { DistrictExitMarkers } from './district-exit-markers';
+import type { ExitSign } from './district-exit-signs';
+import { EXIT_ARROWS, exitDirectionKey, exitNameOfPromptKey, exitPromptKey, exitPromptPoint, exitSigns } from './district-exit-signs';
 import { releaseCollider } from './collider-swap';
 import { bindPromptUpdates } from './prompt-lifetime';
 import { InteractEdge } from '../../../shared/lib/input/interact-edge';
@@ -270,6 +274,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected spawnPoint: MapPoint = { x: 0, y: 0 };
     /** Exit rects in play this visit, keyed as on the map's "Exits" layer. */
     protected exitRects = new Map<string, MapRect>();
+    /**
+     * The same exits as the player sees them this visit (`district-exit-signs.ts`):
+     * drawn by `exitMarkers`, offered by the walk-up prompt, handed to a 3D view.
+     */
+    protected exitSignsHere: ExitSign[] = [];
+    private exitMarkers?: DistrictExitMarkers;
+    /** Screen readers hear an exit's prompt once per approach (`announceExitPrompt`). */
+    private readonly exitAnnouncer = inject(LiveAnnouncer);
+    private announcedExit: string | null = null;
 
     protected interactPrompt?: Phaser.GameObjects.Text;
     /**
@@ -683,6 +696,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.playerCollider = undefined;
             this.exitZones = [];
             this.exitOverlaps = [];
+            this.exitMarkers?.destroy();
+            this.exitMarkers = undefined;
+            this.exitSignsHere = [];
+            this.announcedExit = null;
             this.chatterLayer = undefined;
             this.stationPoints.clear();
             this.stationNpcs.clear();
@@ -813,6 +830,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 .setDepth(this.promptDepth)
                 .setVisible(false);
             this.attachExitOverlaps();
+            this.mountExitMarkers(alive);
 
             // The prompt GLUES to the sprite on postupdate — after physics has
             // moved it this frame. Setting it in update() lags one step behind and
@@ -1631,6 +1649,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * the district's `openHubStation`. Runs the REAL handler, gates and all.
      */
     openDebugStation(key: string): Promise<void> {
+        const exitName = exitNameOfPromptKey(key);
+        if (exitName !== null) {
+            this.leaveBy(exitName);
+            return Promise.resolve();
+        }
         if (isInteractableKey(key)) return this.interactWith(key).then(() => undefined);
         return this.openStation(key);
     }
@@ -1641,6 +1664,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected interactWithNearestStation(): void {
         if (!this.nearestTarget || this.dialogBusy || this.cutsceneActive) return;
         if (this.isUiCaptured()) return;
+        // An exit's prompt leaves by it, exactly as walking into it would
+        // (`leaveBy`): the same gates, the same fade.
+        const exitName = exitNameOfPromptKey(this.nearestTarget);
+        if (exitName !== null) {
+            this.leaveBy(exitName);
+            return;
+        }
         // An interactable's key is namespaced (`npc:` / `poi:`), so it is
         // routed here and never reaches a subclass's `openStation`.
         if (isInteractableKey(this.nearestTarget)) {
@@ -2016,20 +2046,112 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.promptAnchor = null;
         const sprite = this.player?.sprite;
         if (!sprite || !this.interactPrompt) return;
+        // A way out competes like any walk-up, measured to the nearest point
+        // of its trigger: nearest wins. Not "stations first": every camp's
+        // road sign stands at the mouth of its road home, and a road that
+        // always yielded to it would never say where it goes (seen live on
+        // the Forest camp, 2026-11-13). The last steps INTO a road are always
+        // nearer the road than anything beside it.
+        const targets = this.promptTargets();
+        const exit = this.nearestExitTarget(sprite.x, sprite.y);
         const nearest = nearestWithin(
             sprite.x,
             sprite.y,
             BALANCE.walkUpPromptRadiusPx,
-            this.promptTargets(),
+            exit ? [...targets, exit] : targets,
         );
         this.nearestTarget = nearest?.key ?? null;
         if (nearest) {
             this.promptAnchor = nearest.onPlayer ? null : { x: nearest.x, y: nearest.y };
-            this.interactPrompt.setText(this.interactionPrompt(this.promptLabel(nearest.key))).setVisible(true);
+            this.interactPrompt.setText(this.interactionPrompt(this.walkUpLabel(nearest.key))).setVisible(true);
         } else {
             this.interactPrompt.setVisible(false);
         }
+        this.announceExitPrompt();
         this.followPrompt();
+    }
+
+    // ─── the ways out, as the player sees them (district-exit-signs.ts) ───
+
+    /** Draw this visit's exits: their signs from the rects the overlaps fire on. */
+    protected mountExitMarkers(alive: () => boolean): void {
+        this.exitMarkers?.destroy();
+        this.exitSignsHere = exitSigns(this.descriptor.exits, this.exitRects, {
+            width: this.map.widthPx,
+            height: this.map.heightPx,
+        });
+        this.exitMarkers = new DistrictExitMarkers(this, this.exitSignsHere, {
+            reducedMotion: this.effectiveReducedMotion(),
+            assetUrl: relative => this.assetService.getAssetUrl(relative),
+            alive,
+        });
+    }
+
+    /**
+     * Whether this map offers its exits as walk-up prompts right now. A
+     * map whose roads are shut for a spell says so here (the café while
+     * its kitchen runs); a road shut by a gate still offers itself, and
+     * walking or pressing into it says why (`canDepart`).
+     */
+    protected exitPromptsShown(): boolean {
+        return true;
+    }
+
+    /** The nearest exit in walk-up reach of (x, y), measured to its trigger; null for none. */
+    protected nearestExitTarget(x: number, y: number): DistrictPromptTarget | null {
+        if (!this.exitSignsHere.length || !this.exitPromptsShown()) return null;
+        return nearestWithin(x, y, BALANCE.walkUpPromptRadiusPx, this.exitSignsHere.map(sign => ({
+            key: exitPromptKey(sign.name),
+            ...exitPromptPoint(sign, x, y),
+        })));
+    }
+
+    /** The sign behind a walk-up key, or undefined when the key is not an exit's. */
+    protected exitSignFor(key: string | null | undefined): ExitSign | undefined {
+        const name = exitNameOfPromptKey(key);
+        return name === null ? undefined : this.exitSignsHere.find(sign => sign.name === name);
+    }
+
+    /** A walk-up's words, WITHOUT the key: an exit's own, else the map's `promptLabel`. */
+    protected walkUpLabel(key: string): string {
+        const sign = this.exitSignFor(key);
+        return sign ? this.exitPromptLabel(sign) : this.promptLabel(key);
+    }
+
+    /** "To Pokémon Square →": where the road goes and which way, the arrow pointing out. */
+    protected exitPromptLabel(sign: ExitSign): string {
+        return this.storyText('story.district.exit.prompt', {
+            place: this.storyText(sign.placeKey),
+            arrow: EXIT_ARROWS[sign.dir],
+        });
+    }
+
+    /**
+     * Say an exit's prompt to a screen reader as it comes into reach — once
+     * per approach, never per frame — in words rather than an arrow glyph.
+     */
+    protected announceExitPrompt(): void {
+        const sign = this.interactPrompt?.visible ? this.exitSignFor(this.nearestTarget) : undefined;
+        const name = sign?.name ?? null;
+        if (name === this.announcedExit) return;
+        this.announcedExit = name;
+        if (!sign) return;
+        void this.exitAnnouncer?.announce(this.storyText('story.district.exit.announce', {
+            place: this.storyText(sign.placeKey),
+            direction: this.storyText(exitDirectionKey(sign.dir)),
+        }), 'polite');
+    }
+
+    /**
+     * Leave by the exit named `name` from its prompt (E / pad X / the touch
+     * deck's button): walking into it does the same. Every gate a walk-in
+     * meets still holds — a shut road still says why — but no walking
+     * direction is asked for, because pressing is the intent.
+     */
+    protected leaveBy(name: string): void {
+        const exit = this.descriptor.exits[name];
+        if (!exit || !this.player?.sprite || !this.mayLeave(name)) return;
+        this.depart(exit);
     }
 
     private followPrompt(): void {
@@ -2053,7 +2175,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     /** Nudge a world label inside the map, on maps that ask for it. */
     protected keepOnMap(label: Phaser.GameObjects.Text): void {
-        if (!this.clampLabelsToMap) return;
+        // An exit's prompt hangs over the map's very edge (the Landing's road
+        // home is its top row), so it is always held on the map.
+        if (!this.clampLabelsToMap && !(label === this.interactPrompt && this.exitSignFor(this.nearestTarget))) return;
         keepLabelOnMap(label, this.map.widthPx, this.map.heightPx);
     }
 
@@ -2093,11 +2217,21 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * every step, so the body is still even while the player holds the key.
      */
     protected maybeDepart(name: string, exit: DistrictExit): void {
-        if (this.departing || this.dialogBusy || this.cutsceneActive) return;
-        if (!this.canDepart(name)) return;
-        if (this.dialogService.hasOpenDialogs()) return;
+        if (!this.mayLeave(name)) return;
         if (!this.player?.isMoving) return;
         if (exit.intent && !this.player.direction.includes(exit.intent)) return;
+        this.depart(exit);
+    }
+
+    /** The gates every way out of a map shares, walked into or pressed. */
+    private mayLeave(name: string): boolean {
+        if (this.departing || this.dialogBusy || this.cutsceneActive) return false;
+        if (!this.canDepart(name)) return false;
+        return !this.dialogService.hasOpenDialogs();
+    }
+
+    /** Go: lock the walker, play the road's column, fade, hand off. */
+    private depart(exit: DistrictExit): void {
         this.departing = true;
         this.player.inputLocked = true;
         // A road out reads as a portal (doc 30 §3.3, A5) — a white column on
@@ -2660,6 +2794,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.sceneDirector = undefined;
         this.districtAmbience?.destroy();
         this.districtAmbience = undefined;
+        this.exitMarkers?.destroy();
+        this.exitMarkers = undefined;
+        this.announcedExit = null;
         this.districtLighting?.destroy();
         this.districtLighting = undefined;
         this.releaseRunStart?.();
