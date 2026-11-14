@@ -79,6 +79,7 @@ describe('expedition loot comes home to the bag', () => {
             dungeonTurnStore: store,
             saveService: save,
             input: {},
+            debugTools: { canUseDevTools: () => false, isOn: () => false },
             onBus: (event: string, handler: () => Promise<void>) => handlers.set(event, handler),
             persistLeader: async () => {},
             crashReports: { reportRejection: () => () => undefined },
@@ -140,6 +141,8 @@ describe('expedition loot comes home to the bag', () => {
         const player = { turnLocked: false };
         const engine = { getPpSnapshot: (id: string) => id === 'hero' ? [13, 7] : [5], getMoveLinks: () => [true] };
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
+            // The developer gate, shut: a player's floor.
+            debugTools: { canUseDevTools: () => false, isOn: () => false },
             run, dungeonTurnStore: store, saveService: save,
             db: { saveGeneration: 0 }, auth: { accountVersion: 0, isSignedIn: () => false },
             tutorialSkip: { register, action: {} }, scene: { isActive: () => true },

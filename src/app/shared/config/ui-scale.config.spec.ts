@@ -1960,7 +1960,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
     };
 
     it('runs bottom to top in the order styles.scss documents, under CDK\'s dialogs', () => {
-        const order = ['hud-readout', 'hud', 'intro', 'dock', 'touch-deck', 'wheel', 'banner', 'full-view', 'boot-notice'];
+        const order = ['hud-readout', 'hud', 'intro', 'dock', 'touch-deck', 'wheel', 'banner', 'full-view', 'dev-tools', 'boot-notice'];
         expect([...scale.keys()]).toEqual(order);
         for (let i = 1; i < order.length; i++) {
             expect(z(order[i]), `${order[i]} over ${order[i - 1]}`).toBeGreaterThan(z(order[i - 1]));
@@ -1968,6 +1968,17 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
         // CDK's overlay container, where every dialog (the story box too)
         // lives, is 1000 and comes later in the document than the app.
         expect(z('boot-notice')).toBeLessThanOrEqual(1000);
+    });
+
+    it('puts the Dev tools hub over every canvas sibling, the chat log included (owner 2026-11-14)', () => {
+        const hub = read('src/app/shared/components/overlays/debug-menu/debug-menu.component.ts');
+        expect(hub).toMatch(/z-index:\s*var\(--pmd-z-dev-tools\b/);
+        expect(z('dev-tools')).toBeGreaterThan(z('dock'));
+        // A sibling of the chat widget, never inside the HUD overlay, whose
+        // host is a stacking context at --pmd-z-hud: in there no z-index
+        // could lift it over the chat log.
+        expect(read('src/app/core/components/phaser-game/phaser-game.component.html')).toContain('<app-debug-menu>');
+        expect(read('src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.html')).not.toContain('app-debug-menu');
     });
 
     it('puts the hub clock on the bottom layer: every other piece of UI paints over it', () => {

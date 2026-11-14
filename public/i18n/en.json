@@ -15485,9 +15485,9 @@
         "story": {
             "browser": "Story browser: jump to any scene",
             "browserHint": "Every story point by act and plot line: Play one, then Back, Replay and Next from its banner. Runs on a throwaway dev save slot; Restore gives your save back.",
-            "resetAll": "Reset story — everything",
-            "resetAct1": "Reset story — Act 1 only",
-            "resetMissions": "Reset missions — every accepted job",
+            "resetAll": "Reset story: everything",
+            "resetAct1": "Reset story: Act 1 only",
+            "resetMissions": "Reset missions: every accepted job",
             "script": "Story script (every scene, playable)",
             "dialogs": "Dialogs (play any in the story box)",
             "flags": "Story flags (edit the record)",

@@ -621,7 +621,7 @@ interface SheetSweep {
             .pad-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; justify-content: center; }
             .pad-row .transport { flex-direction: column; align-items: stretch; flex: 1 1 7em; }
             .compass { display: grid; grid-template-columns: repeat(3, 32px); grid-auto-rows: 32px; gap: 2px; }
-            .dir { min-width: 32px; min-height: 32px; padding: 4px; font-size: 1rem; line-height: 1; }
+            .dir { min-width: 32px; min-height: 32px; padding: 6px; font-size: 1rem; line-height: 1; }
             .legend { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
             .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border: 1px solid #fff; vertical-align: middle; }
             .swatch.box { background: transparent; }

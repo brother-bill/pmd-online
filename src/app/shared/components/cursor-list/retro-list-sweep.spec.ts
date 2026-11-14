@@ -100,7 +100,8 @@ describe('retro-list sweep (doc 29 §7b)', () => {
     const free = SURFACES.filter(s => !s.windows);
 
     it('covers every chooser doc 29 §1 lists (the audit is not scanning a stub)', () => {
-        expect(windowed.length).toBeGreaterThanOrEqual(13);
+        // 12 since 2026-11-14: the ?debug Pokémon picker was folded into the sprite viewer.
+        expect(windowed.length).toBeGreaterThanOrEqual(12);
         // Chat, story prose, and the Town log keep free scrolling.
         expect(free.length).toBeGreaterThanOrEqual(3);
     });

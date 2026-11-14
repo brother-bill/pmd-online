@@ -10,13 +10,14 @@ import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-
  * 2026-10-12, one flag since 2026-11-14: `?dev` or its alias `?debug`, AND a
  * dev build or an admin, decided by `DebugToolsService`, whose own spec holds
  * the who-gets-in matrix): the ESC generator, the N/G floor skips, the
- * species picker, and the onPreload prefetch of the `availablePokemon` list
+ * sprite viewer on V, and the onPreload prefetch of the `availablePokemon` list
  * that only the picker and the free-roam pool use. A production floor
  * neither listens for those keys nor queues those ten manifests, and the
  * leader still loads — through `PokemonLoaderService` — when the prefetch
  * never ran.
  *
- * The hotkeys are BOUND on the URL half alone (nothing listens for a player)
+ * The hotkeys are BOUND on the URL half, or the open gate (the dev server's
+ * build needs no flag); nothing listens for a player
  * and each press asks its Dev tools switch (`isOn`: the stored switch AND the
  * whole gate) at press time, so the flag without the grant, or without the
  * switch, binds them and does nothing. The same actions are hub buttons
@@ -65,22 +66,41 @@ function eventScene(gateOpen = true, switches: readonly string[] = ['generatorKe
 }
 
 describe('the dungeon hotkeys are behind the developer gate and their switches', () => {
-    it('without the flag nothing listens for a debug key, so a press does nothing', () => {
+    it('a player without the flag: nothing listens for a debug key, so a press does nothing', () => {
         withUrl('?seed=4');
-        const { listeners, dialogService } = eventScene();
+        const { listeners, dialogService } = eventScene(false);
         // P belongs to the HUD, and O to the offset overlay (dungeon-player).
-        for (const key of ['ESC', 'N', 'G', 'O', 'P']) expect(listeners.has(`keydown-${key}`)).toBe(false);
+        for (const key of ['ESC', 'N', 'G', 'V', 'O', 'P']) expect(listeners.has(`keydown-${key}`)).toBe(false);
         expect(dialogService.open).not.toHaveBeenCalled();
     });
 
     it.each(['?dev', '?debug'])('%s binds the same keys (the alias is the flag)', flag => {
         withUrl(flag);
         const { listeners } = eventScene();
-        expect([...listeners.keys()].filter(k => /^keydown-(ESC|N|G|O|P)$/.test(k)).sort()).toEqual([
+        expect([...listeners.keys()].filter(k => /^keydown-(ESC|N|G|V|O|P)$/.test(k)).sort()).toEqual([
             'keydown-ESC',
             'keydown-G',
             'keydown-N',
+            'keydown-V',
         ]);
+    });
+
+    it('the dev server (gate open with no flag) binds them too', () => {
+        withUrl('');
+        const { listeners } = eventScene(true);
+        for (const key of ['ESC', 'N', 'G', 'V']) expect(listeners.has(`keydown-${key}`), key).toBe(true);
+    });
+
+    it('V opens the sprite viewer behind the gate, with no switch, and never over another dialog', async () => {
+        withUrl('?dev');
+        const { listeners, dialogService } = eventScene(true, []);
+        dialogService.hasOpenDialogs = () => true;
+        listeners.get('keydown-V')!();
+        await Promise.resolve();
+        expect(dialogService.open).not.toHaveBeenCalled();
+        dialogService.hasOpenDialogs = () => false;
+        listeners.get('keydown-V')!();
+        await vi.waitFor(() => expect(dialogService.open).toHaveBeenCalledOnce());
     });
 
     it('with the switches on, ESC opens the generator (never over another dialog) and N / G skip', () => {
@@ -110,8 +130,8 @@ describe('the dungeon hotkeys are behind the developer gate and their switches',
     it('a player: the flag with the gate shut (no admin grant) does nothing, switches or not', () => {
         withUrl('?debug');
         const { listeners, dialogService, scene, advanced, bossed } = eventScene(false);
-        for (const key of ['ESC', 'N', 'G']) listeners.get(`keydown-${key}`)!();
-        expect(scene.devAction('species')).toBe('gate');
+        for (const key of ['ESC', 'N', 'G', 'V']) listeners.get(`keydown-${key}`)!();
+        expect(scene.devAction('spriteViewer')).toBe('gate');
         expect(scene.devAction('nextFloor')).toBe('gate');
         expect(dialogService.open).not.toHaveBeenCalled();
         expect(advanced()).not.toHaveBeenCalled();
@@ -121,7 +141,7 @@ describe('the dungeon hotkeys are behind the developer gate and their switches',
     it('the hub buttons act behind the gate with no switch on', () => {
         withUrl('?dev');
         const { scene, dialogService, advanced } = eventScene(true, []);
-        expect(scene.devAction('species')).toBeNull();
+        expect(scene.devAction('generator')).toBeNull();
         expect(dialogService.open).toHaveBeenCalledOnce();
         expect(scene.devAction('nextFloor')).toBeNull();
         expect(advanced()).toHaveBeenCalledOnce();

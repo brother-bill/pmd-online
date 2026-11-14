@@ -18,11 +18,10 @@ export const environment = {
      * It exists because the e2e suite is served from an OPTIMISED build, and
      * an optimised build is `ngDevMode: false` by construction (the builder
      * defines it, and its own comment forbids defining it back to true). The
-     * alternative — putting `?debug` on every spec URL — would have changed
-     * how the app PLAYS: `?debug` also rebinds dungeon ESC to the generator
-     * dialog, paints district collider markers and opens the fishing debug
-     * panel. The suite is supposed to play like a player, so the flag turns on
-     * the hooks and nothing else.
+     * alternative — putting `?dev` (or its alias `?debug`) on every spec URL
+     * — would have opened the Dev tools gate (the hub, its hotkeys, the
+     * Colosseum preview). The suite is supposed to play like a player, so
+     * this flag turns on the hooks and nothing else.
      */
     debugHooks: false,
     /**

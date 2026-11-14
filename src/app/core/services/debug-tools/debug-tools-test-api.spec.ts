@@ -9,6 +9,7 @@ import type { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-en
 import {
     ADMIN_ACCESS_PERMISSION,
     DEBUG_TOOLS_DEV_BUILD,
+    DEV_TOOLS_WITHOUT_FLAG,
     DebugToolsService,
     TEST_API_BUILD,
     TEST_API_LOADER,
@@ -85,6 +86,8 @@ function setup({ url, testApiBuild, signedIn = false, admin = false }: Setup) {
             // gate is what is being waited on, and TEST_API_BUILD is the
             // dev/e2e waiver under test.
             { provide: DEBUG_TOOLS_DEV_BUILD, useValue: false },
+            // …and never the dev server, whose gate needs no flag.
+            { provide: DEV_TOOLS_WITHOUT_FLAG, useValue: false },
             { provide: TEST_API_BUILD, useValue: testApiBuild },
             { provide: TEST_API_LOADER, useValue: loader },
             { provide: apiToken, useValue: api },

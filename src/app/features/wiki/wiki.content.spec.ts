@@ -466,7 +466,11 @@ describe('player wiki, the 2026-10-13 refresh', () => {
         // Prove its real runtime gate before excluding that one known row.
         expect(rows.filter(row => row === 'skip')).toHaveLength(1);
         expect(source).toMatch(/key\s*!==\s*['"]skip['"]\s*\|\|\s*this\.tutorialSkip\.eligible\(\)/);
-        const ordinaryRows = rows.filter(row => row !== 'skip');
+        // Dev tools is the developer gate's row (DebugToolsService), never a
+        // player's: prove that gate too before excluding it.
+        expect(rows.filter(row => row === 'devTools')).toHaveLength(1);
+        expect(source).toMatch(/key\s*!==\s*['"]devTools['"]\s*\|\|\s*this\.devTools\.canUseDevTools\(\)/);
+        const ordinaryRows = rows.filter(row => row !== 'skip' && row !== 'devTools');
         expect(ordinaryRows).toEqual(Object.keys(label));
         expect(HUB_MENU_ROWS).toEqual(ordinaryRows.map(row => enText(label[row])));
     });

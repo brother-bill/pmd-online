@@ -24,6 +24,8 @@ function fakeScene() {
     };
     const handlers = new Map<string, (data: unknown) => void>();
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
+        // The developer gate, shut: a player's floor.
+        debugTools: { canUseDevTools: () => false, isOn: () => false },
         objectManager,
         // Only the bus registrations are under test; the keyboard is absent
         input: { keyboard: undefined },
