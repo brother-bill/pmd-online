@@ -122,14 +122,6 @@ interface SheetSweep {
         <app-pmd-dialog-frame [label]="'spriteViewer.label' | translate" scroll="body">
             <div class="head" pmdDialogHeader>
                 <h2 class="title">{{ 'spriteViewer.title' | translate }}</h2>
-                <button
-                    type="button"
-                    libGameBtn
-                    variant="secondary"
-                    data-testid="sprite-viewer-close"
-                    (click)="close()">
-                    {{ 'spriteViewer.close' | translate }}
-                </button>
             </div>
 
             @if (!allowed) {
@@ -165,146 +157,152 @@ interface SheetSweep {
                             </button>
                         </div>
 
-                        <div class="stage" #stageHost data-testid="sprite-viewer-stage"></div>
+                        <div class="viewer-body">
+                            <div class="stage-col">
+                                <div class="stage" #stageHost data-testid="sprite-viewer-stage"></div>
 
-                        <p class="status" role="status" data-testid="sprite-viewer-status">{{ statusText() }}</p>
-                        @if (missing().length > 0) {
-                            <div class="missing" role="alert" data-testid="sprite-viewer-missing">
-                                <strong>{{ 'spriteViewer.status.missingTitle' | translate }}</strong>
-                                <ul>
-                                    @for (file of missing(); track file.url) {
-                                        <li>{{ missingText(file) }}</li>
-                                    }
-                                </ul>
+                                <p class="status" role="status" data-testid="sprite-viewer-status">{{ statusText() }}</p>
+                                @if (missing().length > 0) {
+                                    <div class="missing" role="alert" data-testid="sprite-viewer-missing">
+                                        <strong>{{ 'spriteViewer.status.missingTitle' | translate }}</strong>
+                                        <ul>
+                                            @for (file of missing(); track file.url) {
+                                                <li>{{ missingText(file) }}</li>
+                                            }
+                                        </ul>
+                                    </div>
+                                }
+
                             </div>
-                        }
-
-                        <div class="transport" role="group" [attr.aria-label]="'spriteViewer.transport.play' | translate">
-                            <button
-                                type="button"
-                                libGameBtn
-                                variant="secondary"
-                                data-testid="sprite-viewer-step-back"
-                                [disabled]="!animation()"
-                                (click)="step(-1)">
-                                {{ 'spriteViewer.transport.stepBack' | translate }}
-                            </button>
-                            <button
-                                type="button"
-                                libGameBtn
-                                data-testid="sprite-viewer-play"
-                                [disabled]="!animation()"
-                                (click)="togglePlay()">
-                                {{ (frame().playing ? 'spriteViewer.transport.pause' : 'spriteViewer.transport.play') | translate }}
-                            </button>
-                            <button
-                                type="button"
-                                libGameBtn
-                                variant="secondary"
-                                data-testid="sprite-viewer-step-forward"
-                                [disabled]="!animation()"
-                                (click)="step(1)">
-                                {{ 'spriteViewer.transport.stepForward' | translate }}
-                            </button>
-                        </div>
-                        <div class="toggles">
-                            <button
-                                type="button"
-                                libGameBtn
-                                variant="secondary"
-                                data-testid="sprite-viewer-loop"
-                                [attr.aria-pressed]="loop()"
-                                (click)="setLoop(!loop())">
-                                {{ 'spriteViewer.transport.loop' | translate }}
-                            </button>
-                            <button
-                                type="button"
-                                libGameBtn
-                                variant="secondary"
-                                data-testid="sprite-viewer-shadow"
-                                [attr.aria-pressed]="shadow()"
-                                (click)="setShadow(!shadow())">
-                                {{ 'spriteViewer.transport.shadow' | translate }}
-                            </button>
-                            <button
-                                type="button"
-                                libGameBtn
-                                variant="secondary"
-                                data-testid="sprite-viewer-overlay"
-                                [attr.aria-pressed]="overlay()"
-                                (click)="setOverlay(!overlay())">
-                                {{ 'spriteViewer.transport.overlay' | translate }}
-                            </button>
-                        </div>
-                        <div class="speeds" role="group" [attr.aria-label]="'spriteViewer.transport.speed' | translate">
-                            <span class="group-label" aria-hidden="true">{{ 'spriteViewer.transport.speed' | translate }}</span>
-                            @for (s of speeds; track s) {
-                                <button
-                                    type="button"
-                                    libGameBtn
-                                    variant="secondary"
-                                    [attr.data-testid]="'sprite-viewer-speed-' + s"
-                                    [attr.aria-pressed]="speed() === s"
-                                    (click)="setSpeed(s)">
-                                    {{ 'spriteViewer.transport.speedValue' | translate: { speed: s } }}
-                                </button>
-                            }
-                        </div>
-                        <div class="compass-row">
-                            <span class="group-label" id="sprite-viewer-dir-label">{{ 'spriteViewer.direction.label' | translate }}</span>
-                            <div class="compass" role="group" aria-labelledby="sprite-viewer-dir-label">
-                                @for (dir of compass; track $index) {
-                                    @if (dir) {
+                            <div class="controls">
+                                <div class="transport" role="group" [attr.aria-label]="'spriteViewer.transport.play' | translate">
+                                    <button
+                                        type="button"
+                                        libGameBtn
+                                        variant="secondary"
+                                        data-testid="sprite-viewer-step-back"
+                                        [disabled]="!animation()"
+                                        (click)="step(-1)">
+                                        {{ 'spriteViewer.transport.stepBack' | translate }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        libGameBtn
+                                        data-testid="sprite-viewer-play"
+                                        [disabled]="!animation()"
+                                        (click)="togglePlay()">
+                                        {{ (frame().playing ? 'spriteViewer.transport.pause' : 'spriteViewer.transport.play') | translate }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        libGameBtn
+                                        variant="secondary"
+                                        data-testid="sprite-viewer-step-forward"
+                                        [disabled]="!animation()"
+                                        (click)="step(1)">
+                                        {{ 'spriteViewer.transport.stepForward' | translate }}
+                                    </button>
+                                </div>
+                                <div class="toggles">
+                                    <button
+                                        type="button"
+                                        libGameBtn
+                                        variant="secondary"
+                                        data-testid="sprite-viewer-loop"
+                                        [attr.aria-pressed]="loop()"
+                                        (click)="setLoop(!loop())">
+                                        {{ 'spriteViewer.transport.loop' | translate }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        libGameBtn
+                                        variant="secondary"
+                                        data-testid="sprite-viewer-shadow"
+                                        [attr.aria-pressed]="shadow()"
+                                        (click)="setShadow(!shadow())">
+                                        {{ 'spriteViewer.transport.shadow' | translate }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        libGameBtn
+                                        variant="secondary"
+                                        data-testid="sprite-viewer-overlay"
+                                        [attr.aria-pressed]="overlay()"
+                                        (click)="setOverlay(!overlay())">
+                                        {{ 'spriteViewer.transport.overlay' | translate }}
+                                    </button>
+                                </div>
+                                <div class="speeds" role="group" [attr.aria-label]="'spriteViewer.transport.speed' | translate">
+                                    <span class="group-label" aria-hidden="true">{{ 'spriteViewer.transport.speed' | translate }}</span>
+                                    @for (s of speeds; track s) {
                                         <button
                                             type="button"
                                             libGameBtn
                                             variant="secondary"
-                                            class="dir"
-                                            [attr.data-testid]="'sprite-viewer-dir-' + dir"
-                                            [attr.aria-label]="directionKey(dir) | translate"
-                                            [attr.aria-pressed]="direction() === dir"
-                                            (click)="setDirection(dir)">
-                                            <span aria-hidden="true">{{ arrow(dir) }}</span>
+                                            [attr.data-testid]="'sprite-viewer-speed-' + s"
+                                            [attr.aria-pressed]="speed() === s"
+                                            (click)="setSpeed(s)">
+                                            {{ 'spriteViewer.transport.speedValue' | translate: { speed: s } }}
                                         </button>
-                                    } @else {
-                                        <span class="dir-gap" aria-hidden="true"></span>
                                     }
+                                </div>
+                                <div class="compass-row">
+                                    <span class="group-label" id="sprite-viewer-dir-label">{{ 'spriteViewer.direction.label' | translate }}</span>
+                                    <div class="compass" role="group" aria-labelledby="sprite-viewer-dir-label">
+                                        @for (dir of compass; track $index) {
+                                            @if (dir) {
+                                                <button
+                                                    type="button"
+                                                    libGameBtn
+                                                    variant="secondary"
+                                                    class="dir"
+                                                    [attr.data-testid]="'sprite-viewer-dir-' + dir"
+                                                    [attr.aria-label]="directionKey(dir) | translate"
+                                                    [attr.aria-pressed]="direction() === dir"
+                                                    (click)="setDirection(dir)">
+                                                    <span aria-hidden="true">{{ arrow(dir) }}</span>
+                                                </button>
+                                            } @else {
+                                                <span class="dir-gap" aria-hidden="true"></span>
+                                            }
+                                        }
+                                    </div>
+                                </div>
+                                @if (directionMissing()) {
+                                    <p class="note">
+                                        {{ 'spriteViewer.direction.missing' | translate: { direction: (directionKey(direction()) | translate) } }}
+                                    </p>
                                 }
+                                @if (overlay()) {
+                                    <ul class="legend" [attr.aria-label]="'spriteViewer.legend.title' | translate">
+                                        <li><span class="swatch box" aria-hidden="true"></span>{{ 'spriteViewer.legend.frameBox' | translate }}</li>
+                                        <li><span class="swatch anchor" aria-hidden="true"></span>{{ 'spriteViewer.legend.anchor' | translate }}</li>
+                                        @if (current()?.hasOffsets) {
+                                            <li><span class="swatch head" aria-hidden="true"></span>{{ 'spriteViewer.legend.head' | translate }}</li>
+                                            <li><span class="swatch body" aria-hidden="true"></span>{{ 'spriteViewer.legend.body' | translate }}</li>
+                                            <li><span class="swatch left" aria-hidden="true"></span>{{ 'spriteViewer.legend.leftHand' | translate }}</li>
+                                            <li><span class="swatch right" aria-hidden="true"></span>{{ 'spriteViewer.legend.rightHand' | translate }}</li>
+                                        } @else {
+                                            <li>{{ 'spriteViewer.legend.noOffsets' | translate }}</li>
+                                        }
+                                    </ul>
+                                }
+                                <div class="leader">
+                                    <button
+                                        type="button"
+                                        libGameBtn
+                                        variant="secondary"
+                                        data-testid="sprite-viewer-use-leader"
+                                        aria-describedby="sprite-viewer-leader-hint"
+                                        [disabled]="leaderBlock() !== null"
+                                        (click)="useAsLeader()">
+                                        {{ 'spriteViewer.leader.use' | translate }}
+                                    </button>
+                                    <p class="note" id="sprite-viewer-leader-hint">
+                                        {{ (leaderBlock() ?? 'spriteViewer.leader.hint') | translate }}
+                                    </p>
+                                </div>
                             </div>
-                        </div>
-                        @if (directionMissing()) {
-                            <p class="note">
-                                {{ 'spriteViewer.direction.missing' | translate: { direction: (directionKey(direction()) | translate) } }}
-                            </p>
-                        }
-                        @if (overlay()) {
-                            <ul class="legend" [attr.aria-label]="'spriteViewer.legend.title' | translate">
-                                <li><span class="swatch box" aria-hidden="true"></span>{{ 'spriteViewer.legend.frameBox' | translate }}</li>
-                                <li><span class="swatch anchor" aria-hidden="true"></span>{{ 'spriteViewer.legend.anchor' | translate }}</li>
-                                @if (current()?.hasOffsets) {
-                                    <li><span class="swatch head" aria-hidden="true"></span>{{ 'spriteViewer.legend.head' | translate }}</li>
-                                    <li><span class="swatch body" aria-hidden="true"></span>{{ 'spriteViewer.legend.body' | translate }}</li>
-                                    <li><span class="swatch left" aria-hidden="true"></span>{{ 'spriteViewer.legend.leftHand' | translate }}</li>
-                                    <li><span class="swatch right" aria-hidden="true"></span>{{ 'spriteViewer.legend.rightHand' | translate }}</li>
-                                } @else {
-                                    <li>{{ 'spriteViewer.legend.noOffsets' | translate }}</li>
-                                }
-                            </ul>
-                        }
-                        <div class="leader">
-                            <button
-                                type="button"
-                                libGameBtn
-                                variant="secondary"
-                                data-testid="sprite-viewer-use-leader"
-                                aria-describedby="sprite-viewer-leader-hint"
-                                [disabled]="leaderBlock() !== null"
-                                (click)="useAsLeader()">
-                                {{ 'spriteViewer.leader.use' | translate }}
-                            </button>
-                            <p class="note" id="sprite-viewer-leader-hint">
-                                {{ (leaderBlock() ?? 'spriteViewer.leader.hint') | translate }}
-                            </p>
                         </div>
                     </section>
 
@@ -497,10 +495,13 @@ interface SheetSweep {
                 display: block;
                 width: min(980px, calc(var(--pmd-dialog-room-w, 96dvw) * var(--ui-dialog-zoom-inv, 0.3333)));
             }
-            .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+            .head { display: flex; align-items: center; gap: 8px; }
             .locked, .status, .note, .missing, .sweep, .legend, .stats { font-size: 0.8125rem; line-height: 1.35; margin: 0; }
             .layout { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
-            .viewer { flex: 1 1 340px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+            .viewer { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+            .viewer-body { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+            .stage-col { flex: 0 1 300px; display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
+            .controls { flex: 1 1 280px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
             .details { flex: 1 1 300px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
             .species-nav { display: flex; align-items: center; gap: 6px; }
             .species-nav .current { flex: 1; text-align: center; font-size: 0.875rem; line-height: 1.3; }
@@ -524,8 +525,8 @@ interface SheetSweep {
             .transport, .toggles, .speeds, .chips, .pager { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
             .group-label { font-size: 0.8125rem; line-height: 1.3; margin-right: 4px; }
             .compass-row { display: flex; align-items: center; gap: 8px; }
-            .compass { display: grid; grid-template-columns: repeat(3, 44px); grid-auto-rows: 44px; gap: 2px; }
-            .dir { min-width: 44px; min-height: 44px; padding: 0; font-size: 1.125rem; line-height: 1; }
+            .compass { display: grid; grid-template-columns: repeat(3, 40px); grid-auto-rows: 40px; gap: 2px; }
+            .dir { min-width: 40px; min-height: 40px; padding: 0; font-size: 1.125rem; line-height: 1; }
             .legend { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
             .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border: 1px solid #fff; vertical-align: middle; }
             .swatch.box { background: transparent; }
@@ -698,10 +699,6 @@ export class SpriteViewerDialogComponent {
             expectedWidth: check.expected.width,
             expectedHeight: check.expected.height,
         };
-    }
-
-    protected close(): void {
-        this.dialogRef.close();
     }
 
     protected setQuery(query: string): void {

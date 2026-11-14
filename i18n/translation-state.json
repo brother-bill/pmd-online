@@ -1473,7 +1473,6 @@
         "spriteViewer.check.run": [null,null],
         "spriteViewer.check.running": [null,null],
         "spriteViewer.check.unloaded": [null,null],
-        "spriteViewer.close": [null,null],
         "spriteViewer.direction.down": [null,null],
         "spriteViewer.direction.down-left": [null,null],
         "spriteViewer.direction.down-right": [null,null],

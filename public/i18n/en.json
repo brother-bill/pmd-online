@@ -15315,7 +15315,6 @@
     "spriteViewer": {
         "title": "Sprite viewer",
         "label": "Sprite viewer: any species, any animation",
-        "close": "Close",
         "locked": "The sprite viewer is a developer tool. It opens in a dev build, or in production for an admin account with ?debug or ?dev in the address.",
         "openFromMenu": "Sprite viewer (any species)",
         "settingsLabel": "Sprite viewer",
