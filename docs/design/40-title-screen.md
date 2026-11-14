@@ -360,7 +360,7 @@ for.
 
 Every shared boot recipe passes it:
 
-- `e2e/helpers/app-url.ts` — `APP_URL` / `appUrl({...})`, the one URL specs
+- `e2e/helpers/app-url.ts` (since moved to `@singularity/pmd-capture/automation`) — `APP_URL` / `appUrl({...})`, the one URL specs
   boot on. All 53 specs that navigated now import it; none of them changed
   what they assert;
 - `scripts/probe-*.cjs` — `?debug&title=0`;

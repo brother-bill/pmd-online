@@ -51,11 +51,6 @@ for (const call of PERSPECTIVE_BATCH.calls) {
     }
 }
 
-/** Whether `asset` is one of the 2026-10-06 redraws' sheets. */
-export function isFrontRedraw(asset: string): boolean {
-    return REDRAWN_ASSETS.has(asset);
-}
-
 /**
  * Whether `asset` is a sheet drawn at 2/3 to the nearest px rather than padded to a multiple of 3: the
  * 2026-10-06 redraws and the selected 2026-10 perspective picks.

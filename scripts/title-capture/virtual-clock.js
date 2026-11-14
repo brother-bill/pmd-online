@@ -136,7 +136,7 @@
          *
          * `at` (ms of `performance.now()`) freezes it at that instant instead
          * — a jump FORWARD, so it must be later than now. The Phaser parity
-         * capture uses it because a scene's update gets the raw frame
+         * capture (removed 2026-11-14) used it because a scene's update gets the raw frame
          * timestamp, and anything drawn off `sin(time)` (the Stadium's
          * spotlights) is only the same picture twice if that absolute number
          * is. Timers that fall due inside the jump run on the first advance.

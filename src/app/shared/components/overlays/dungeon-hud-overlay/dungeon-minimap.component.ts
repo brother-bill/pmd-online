@@ -21,13 +21,6 @@ import type { MinimapSize } from '../../../../core/services/ui-settings/dungeon-
 const PIXELS_PER_TILE = 6;
 const MAX_WIDTH = 600;
 const MAX_HEIGHT = 400;
-/**
- * The SMALL size's box (doc 69 §3 [C]), design px. The canvas still paints
- * at 6px a tile up to the large size's 600x400 (no rendering change); small
- * only caps how big the plate draws it, so a typical 56x32 floor (336x192)
- * is pixel for pixel and only a big floor is scaled down to fit.
- */
-export const MINIMAP_SMALL_BOX = { width: 360, height: 240 } as const;
 /** Player-dot blink cadence. */
 const BLINK_MS = 450;
 /** Explored WALL fill. */

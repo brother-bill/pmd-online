@@ -290,10 +290,6 @@ export function kitEffects(pieces: readonly KitPiece[] | undefined): KitEffect[]
     return (pieces ?? []).flatMap(p => p.effects ?? []);
 }
 
-export function hasEffect(pieces: readonly KitPiece[] | undefined, kind: KitEffectKind): boolean {
-    return kitEffects(pieces).some(e => e.kind === kind);
-}
-
 /** What a side's kit adds up to, after the caps — the thing the fighters get. */
 export interface KitTotals {
     atkPct: number;

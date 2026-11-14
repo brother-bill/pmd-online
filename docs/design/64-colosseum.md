@@ -2380,8 +2380,8 @@ they aren't animated that well (very choppy)"):
   shader. Each stand's cheer comes from `cheerWave` (when it began, from
   where, how big), so a 3D body hops when its 2D twin does.
 - **Evidence.** `docs/art/evidence/colosseum-crowd-oct28/` holds the 1440p
-  screenshots and the before/after frame times
-  (`scripts/probe-colosseum-crowd.cjs`).
+  screenshots and the before/after frame times (taken with a one-off
+  probe, `scripts/probe-colosseum-crowd.cjs`, deleted 2026-11-14).
 - **Reactions** (`onMoment`):
   - a cheer ripples out from a super-effective hit at 0.45 px/ms, two
     parabolic hops a body, 3 + 6 × the moment's share high (`cheerHop`);

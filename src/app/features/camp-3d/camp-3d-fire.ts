@@ -212,10 +212,6 @@ export class CampFire {
         return changed;
     }
 
-    get isAlive(): boolean {
-        return this.alive;
-    }
-
     setTimeOfDay(time: CampTimeOfDay): void {
         this.factor = CAMP_3D.fire.timeFactor[time];
         this.glow.material.opacity = CAMP_3D.fire.glow.opacity * Math.min(1, this.factor);

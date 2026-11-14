@@ -4,6 +4,12 @@
 > as an archive. The game moved to Phaser 4 on 2026-09-25 (`phaser: 4.2.1`,
 > PR #380; see [doc 47](../../design/47-phaser-4-upgrade.md)), so these
 > frames show the old renderer. Do not use them as current references.
+>
+> **The tooling is gone (2026-11-14).** `scripts/phaser-parity/` was deleted
+> once the upgrade was complete, and so was the capture-only
+> `window.__parityConfig` hook in `title-registry.ts`. The commands below
+> are the record of how these frames were taken and diffed; they no longer
+> run. Git history has the scripts (last present at `da3523b6`).
 
 The visual-parity baseline for the Phaser 4 upgrade: every scene the upgrade
 touches, taken on **Phaser 3.90.0** from the built game on a frozen clock,
@@ -11,7 +17,7 @@ at DPR 1 and DPR 2. P4-2 and every upgrade PR re-run the capture on their
 branch and diff against these files. A renderer change is judged by
 pixels, not by eye. Why it exists: [doc 47 §6](../../design/47-phaser-4-upgrade.md).
 
-The tooling is `scripts/phaser-parity/` (`capture.mjs`, `diff.mjs`,
+The tooling was `scripts/phaser-parity/` (`capture.mjs`, `diff.mjs`,
 `compare.mjs`, `determinism.js`). It is built on the title-capture harness
 (`scripts/title-capture/lib.mjs`, `virtual-clock.js`), not a second one.
 `manifest.json` here records the exact build, browser and parameters, plus

@@ -37,9 +37,6 @@
             "@singularity/ngx-auth": [
                 "libs/ngx-auth/src/index.ts"
             ],
-            "@singularity/ngx-sky": [
-                "libs/ngx-sky/src/index.ts"
-            ],
             "@singularity/ngx-ui": [
                 "libs/ngx-ui/src/index.ts"
             ],

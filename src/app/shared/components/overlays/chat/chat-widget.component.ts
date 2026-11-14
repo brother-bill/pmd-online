@@ -1804,9 +1804,6 @@ export class ChatWidgetComponent {
             : this.t('story.chat.hintToggle', { key });
     });
 
-    /** The template's `aria-keyshortcuts`, from the same constant as the hint. */
-    protected readonly keyLabel = CHAT_KEY_LABEL;
-
     /** Only the latest peer line is spoken, never the combat transcript. */
     protected readonly announcement = signal('');
     private followLatest = true;

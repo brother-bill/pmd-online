@@ -13,8 +13,6 @@ import { BALANCE } from '../../../config/balance.config';
 
 export type RhythmNudgeAct = 'shake' | 'cheer';
 
-export const RHYTHM_NUDGE_ACTS: readonly RhythmNudgeAct[] = ['shake', 'cheer'];
-
 export interface RhythmNudgeConfig {
     shakeCooldownMs: number;
     anyCooldownMs: number;

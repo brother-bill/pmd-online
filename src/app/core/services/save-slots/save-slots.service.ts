@@ -80,8 +80,6 @@ export class SaveSlotsService {
     /** The slot this page plays (fixed until the reload a switch ends in). */
     readonly active: SaveSlotId = activeSaveSlot();
     readonly pointer = this._pointer.asReadonly();
-    /** The first campaign is finished in the save this page plays. */
-    readonly campaignComplete = this._campaignComplete.asReadonly();
     readonly switching = this._switching.asReadonly();
 
     readonly secondUnlocked = computed(() =>

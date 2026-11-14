@@ -21,7 +21,7 @@ async function loadFonts() {
 }
 
 /**
- * Round-2 variations live one per file, `variants/<key>.js`, exporting
+ * Variants live one per file, `variants/<key>.js`, exporting
  * `intro(M, cut)` (the 19 s film) and `title(M, cut)` (the title screen
  * idling, for review). Cuts `v-<key>` and `v-<key>-title` load them.
  */

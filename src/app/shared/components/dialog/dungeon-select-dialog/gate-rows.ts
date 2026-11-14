@@ -8,7 +8,7 @@ import {
     rankBand,
 } from '../../../config/dungeon-registry';
 import type { RegionDef, ThreadDef } from '../../../config/regions.config';
-import { REGIONS, placementFor, threadsInRegion } from '../../../config/regions.config';
+import { placementFor, threadsInRegion } from '../../../config/regions.config';
 import type { LockReason } from '../../../lib/progression/unlock';
 import { lockReasonLabel } from '../../../lib/progression/lock-reason-label';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_NAME } from '../../../config/pit-config';
@@ -262,26 +262,4 @@ export function regionContents(ctx: GateRowContext, region: RegionDef): GateRow[
         }
     }
     return out;
-}
-
-/**
- * Every region, each followed (when expanded) by its contents: the flat
- * gate's list without the specials. Built flat because the cursor list
- * windows over a flat list and numbers it absolutely.
- */
-export function regionRows(ctx: GateRowContext): GateRow[] {
-    const out: GateRow[] = [];
-    for (const region of REGIONS) {
-        const open = ctx.isRegionArrived(region.id);
-        const expanded = ctx.isExpanded(region.id, open);
-        out.push(regionRow(ctx, region, open, expanded));
-        if (expanded) out.push(...regionContents(ctx, region));
-    }
-    return out;
-}
-
-/** The dungeon this row enters, or null for a group row or a shut door. */
-export function enterableDef(row: GateRow | null | undefined): DungeonDef | null {
-    if (!row || row.kind !== 'dungeon' || !row.unlocked) return null;
-    return row.def;
 }

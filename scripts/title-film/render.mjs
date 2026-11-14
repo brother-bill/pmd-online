@@ -24,7 +24,7 @@ import { CACHE_DIR, FILM, HERE, OUT_DIR, ffmpegBin, loadChromium, run } from './
 import { buildSong } from './audio.mjs';
 
 const argv = process.argv.slice(2);
-/** Flags that take a value — so `--logo storybook` is not read as the cut name. */
+/** Flags that take a value — so `--logo town-final` is not read as the cut name. */
 const VALUED = new Set(['--from', '--to', '--stills', '--step', '--workers', '--fps', '--blur', '--shutter', '--logo', '--dpr']);
 const cutName = argv.find((a, i) => !a.startsWith('--') && !VALUED.has(argv[i - 1])) ?? 'intro';
 const flag = (name, dflt) => {
