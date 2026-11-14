@@ -526,7 +526,7 @@ interface SheetSweep {
             .group-label { font-size: 0.8125rem; line-height: 1.3; margin-right: 4px; }
             .compass-row { display: flex; align-items: center; gap: 8px; }
             .compass { display: grid; grid-template-columns: repeat(3, 40px); grid-auto-rows: 40px; gap: 2px; }
-            .dir { min-width: 40px; min-height: 40px; padding: 0; font-size: 1.125rem; line-height: 1; }
+            .dir { min-width: 40px; min-height: 40px; padding: 6px; font-size: 1.125rem; line-height: 1; }
             .legend { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
             .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border: 1px solid #fff; vertical-align: middle; }
             .swatch.box { background: transparent; }
