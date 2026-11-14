@@ -139,6 +139,24 @@ describe('ZosmaCafeChefPanelComponent', () => {
         expect(applied).toEqual([{ ...SETTINGS, menu: ['hotcakes', 'apple_slices', 'oran_stew'], theme: 'mint' }]);
     });
 
+    it('keeps a menu being picked when a frame changes something else, and follows a new menu from the relay', () => {
+        const { fixture, menuOptions, note } = renderPanel();
+        menuOptions()[3].click();
+        fixture.detectChanges();
+        expect(note()).toBe('4 chosen (3 to 5).');
+        // An order arrived: the relay sent a whole new state, same settings.
+        fixture.componentRef.setInput('settings', { ...SETTINGS, menu: [...SETTINGS.menu] });
+        fixture.detectChanges();
+        expect(note()).toBe('4 chosen (3 to 5).');
+        fixture.componentRef.setInput('settings', { ...SETTINGS, menu: ['oran_stew', 'dream_juice', 'steak'] });
+        fixture.detectChanges();
+        expect(menuOptions().filter(o => o.getAttribute('aria-selected') === 'true').map(o => o.dataset['value'])).toEqual([
+            'steak',
+            'oran_stew',
+            'dream_juice',
+        ]);
+    });
+
     it('offers only owned themes, each described in words', () => {
         const { themeOptions } = renderPanel({ owned: ['classic'] });
         expect(themeOptions()).toHaveLength(1);

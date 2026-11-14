@@ -290,6 +290,11 @@ export class ZosmaCafeChefPanelComponent {
     private readonly menuMin = BALANCE.restaurantLobby.menuMin;
     private readonly menuMax = BALANCE.restaurantLobby.menuMax;
 
+    /** The café's menu and theme as one value, so a frame that changes neither changes nothing. */
+    private readonly settingsKey = computed(() => {
+        const { menu, theme } = this.settings();
+        return `${menu.join(',')}|${theme}|${this.unlocked().join(',')}`;
+    });
     protected readonly menuDraft = signal<string[]>([]);
     protected readonly themeDraft = signal<string[]>([]);
 
@@ -338,12 +343,15 @@ export class ZosmaCafeChefPanelComponent {
     private readonly themeList = viewChild<ElementRef<HTMLElement>>('themeList');
 
     constructor() {
-        // The drafts follow what the relay has, whenever that changes (on
-        // walking up, and after "Put up this menu" comes back).
+        // The drafts follow the café's menu and theme when THEY change (on
+        // walking up, and after "Put up this menu" comes back). Keyed on
+        // their values: every relay frame is a whole new state object, and
+        // an order arriving must not wipe a menu the chef is picking.
         effect(() => {
-            const settings = this.settings();
-            const unlocked = this.unlocked();
+            this.settingsKey();
             untracked(() => {
+                const settings = this.settings();
+                const unlocked = this.unlocked();
                 this.menuDraft.set(settings.menu.filter(dish => unlocked.includes(dish)));
                 this.themeDraft.set([this.ownedThemes().includes(settings.theme) ? settings.theme : zosmaCafeTheme(undefined).id]);
             });

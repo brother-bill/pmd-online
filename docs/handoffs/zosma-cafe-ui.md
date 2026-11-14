@@ -69,6 +69,10 @@ and Report café name. Nothing is switched on: `BALANCE.worldCafe` is still
   the theme's translated default, since the contract has no empty name.
 - **The preset on taking the café** keeps `open` as the café has it (the
   relay resets a vacant café to closed), so a new head chef opens when ready.
+- **The chef's menu draft survives unrelated frames.** Every relay frame is
+  a whole new state object, so the panel re-reads its drafts only when the
+  café's menu, theme or the unlocked dishes change by value; an order
+  arriving mid-pick keeps the pick.
 - **Ask to cook is remembered on this client** ("Asked to cook", disabled)
   until the player's role or the head chef changes: the relay tells only the
   head chef who asked.
@@ -134,5 +138,7 @@ and Report café name. Nothing is switched on: `BALANCE.worldCafe` is still
 - `pnpm run test:dir` over the café's folders, the restaurant scene,
   `shared/components/dialog`, `i18n-keys`, `ui-scale.config` and
   `world-contract`: 167 files, 2711 tests, green.
-- `pnpm run test`: see the PR body for the full suite's result.
+- `pnpm run test`: exit 0, 1418 files, 25463 tests passed (17 skipped), on the
+  first commit. The chef panel's draft fix after it (below) re-ran
+  `test:dir` over `zosma-cafe/` (35 tests), lint and typecheck.
 - E2E skipped: a fleet job cannot run Playwright.
