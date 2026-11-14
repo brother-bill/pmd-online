@@ -298,7 +298,7 @@ in the contract (`WORLD_CAFE`, §2.8). Numbers the client acts on live in
     the offer passes to the next person, and the returning player keeps
     their place at the front for the next vacancy.
 - **Tenure cap, only while someone waits.** After 15 min, a 2-minute "last
-  orders" countdown, then the next offer. The countdown is cancelled if the
+  orders" countdown, then the next offer. The countdown is canceled if the
   waitlist empties. With nobody waiting there is no cap. **Decided (this
   doc):** the outgoing head chef holds the role until the offer is accepted,
   so the café is never left without a chef by a handover. If every waiting
@@ -389,7 +389,7 @@ and a sign slot. A theme is a named pair of those plus a default-name key.
   `cooking` and `served` itself, and `ready` ("Order up!") is a crew button.
   Decided (this doc): the crew may also put a `cooking` order back to
   `queued`, which is how an unserved guest outlives the end of a service.
-- **Cancelled**:
+- **Canceled**:
   - by the visitor, before cooking;
   - when the visitor leaves the room, or is still away after a 20 s
     disconnect grace (decided here, the same grace as the role);
@@ -584,7 +584,7 @@ frames, deterministic on every client and covered by the hash:
   - The guest **never storms off**, the patience assist's 0 rule.
   - Its `Order` carries **`mult: 0`**: no pay or tip into the shift
     (§2.6), and it never counts as lost.
-- **`guestGone { o }`**: the order was cancelled (the visitor left, say).
+- **`guestGone { o }`**: the order was canceled (the visitor left, say).
   The guest leaves without counting a loss, and a plate already made for it
   stays where it is.
 - **Only the sim host injects.** It does so during `service` (not
