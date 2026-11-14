@@ -5,6 +5,7 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
 import {
     ADMIN_ACCESS_PERMISSION,
     DEBUG_TOOLS_DEV_BUILD,
+    DEV_TOOLS_WITHOUT_FLAG,
     DebugToolsService,
     devToolsAllowed,
 } from './debug-tools.service';
@@ -44,6 +45,8 @@ function withUrl(search: string): void {
 interface Setup {
     url: string;
     devBuild: boolean;
+    /** The dev server's build (`ng serve`); every other setup is the e2e build or production. */
+    devServer?: boolean;
     signedIn: boolean;
     /** What `/admin/rbac/me` answers: its permission list, or a status. */
     rbac?: string[] | number;
@@ -56,7 +59,7 @@ function json(body: unknown, status = 200): Response {
     });
 }
 
-async function setup({ url, devBuild, signedIn, rbac = [] }: Setup) {
+async function setup({ url, devBuild, devServer = false, signedIn, rbac = [] }: Setup) {
     withUrl(url);
     const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
         const path = String(input);
@@ -73,6 +76,7 @@ async function setup({ url, devBuild, signedIn, rbac = [] }: Setup) {
     TestBed.configureTestingModule({
         providers: [
             { provide: DEBUG_TOOLS_DEV_BUILD, useValue: devBuild },
+            { provide: DEV_TOOLS_WITHOUT_FLAG, useValue: devServer },
             { provide: PmdAuthService, useValue: fakeSession(signedIn) },
         ],
     });
@@ -96,19 +100,22 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-describe('devToolsAllowed — the one rule: flag AND (non-production build OR admin)', () => {
+describe('devToolsAllowed — the one rule: the dev server, or flag AND (non-production build OR admin)', () => {
     it.each([
-        // flag, devBuild, admin → allowed
-        [false, false, false, false],
-        [false, false, true, false],
-        [false, true, false, false],
-        [false, true, true, false],
-        [true, false, false, false],
-        [true, false, true, true],
-        [true, true, false, true],
-        [true, true, true, true],
-    ])('flag=%s devBuild=%s admin=%s → %s', (flag, devBuild, admin, allowed) => {
-        expect(devToolsAllowed({ flag, devBuild, admin })).toBe(allowed);
+        // devServer, flag, devBuild, admin → allowed
+        [false, false, false, false, false],
+        [false, false, false, true, false],
+        [false, false, true, false, false],
+        [false, false, true, true, false],
+        [false, true, false, false, false],
+        [false, true, false, true, true],
+        [false, true, true, false, true],
+        [false, true, true, true, true],
+        // The dev server (always a non-production build) needs no flag.
+        [true, false, true, false, true],
+        [true, true, true, false, true],
+    ])('devServer=%s flag=%s devBuild=%s admin=%s → %s', (devServer, flag, devBuild, admin, allowed) => {
+        expect(devToolsAllowed({ devServer, flag, devBuild, admin })).toBe(allowed);
     });
 });
 
@@ -199,7 +206,17 @@ describe('DebugToolsService in a production build', () => {
     });
 });
 
-describe('DebugToolsService in a dev build', () => {
+describe('DebugToolsService in the dev server\'s build (ng serve)', () => {
+    it('opens with no flag and nobody signed in, every switch still off, and no request is made', async () => {
+        const { tools, rbacCalls } = await setup({ url: '', devBuild: true, devServer: true, signedIn: false });
+        expect(tools.canUseDevTools()).toBe(true);
+        expect(tools.openHub()).toBe(true);
+        for (const id of DEV_TOOL_TOGGLES) expect(tools.isOn(id), id).toBe(false);
+        expect(rbacCalls()).toHaveLength(0);
+    });
+});
+
+describe('DebugToolsService in the e2e build (non-production, optimised)', () => {
     it.each(['?dev', '?debug'])('%s → on with nobody signed in, and no request is made', async url => {
         const { tools, rbacCalls } = await setup({ url, devBuild: true, signedIn: false });
         expect(tools.canUseDevTools()).toBe(true);
@@ -213,9 +230,10 @@ describe('DebugToolsService in a dev build', () => {
         expect(tools.hubOpen()).toBe(false);
     });
 
-    it('the real build flag: the spec build is not production', () => {
+    it('the real build flags: the spec build is not production, and is a dev-mode build', () => {
         TestBed.resetTestingModule();
         expect(TestBed.inject(DEBUG_TOOLS_DEV_BUILD)).toBe(true);
+        expect(TestBed.inject(DEV_TOOLS_WITHOUT_FLAG)).toBe(true);
     });
 });
 

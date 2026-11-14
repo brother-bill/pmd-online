@@ -38,6 +38,7 @@ import { TOUCH_DEVICE_QUERY } from '../../services/touch-device/touch-device.ser
 import { DungeonMoveWheelComponent } from '../../../shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component';
 import { TouchControlsComponent } from '../../../shared/components/overlays/touch-controls/touch-controls.component';
 import { ChatWidgetComponent } from '../../../shared/components/overlays/chat/chat-widget.component';
+import { DebugMenuComponent } from '../../../shared/components/overlays/debug-menu/debug-menu.component';
 import { HudDockComponent } from '../../../shared/components/overlays/hud-dock/hud-dock.component';
 import { RestaurantCompactHudComponent } from '../../../shared/components/overlays/restaurant/hud/restaurant-compact-hud.component';
 import { EmoteWheelComponent } from '../../../shared/components/overlays/emote-wheel/emote-wheel.component';
@@ -86,6 +87,7 @@ import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeo
         TouchControlsComponent,
         DungeonMoveWheelComponent,
         ChatWidgetComponent,
+        DebugMenuComponent,
         HudDockComponent,
         RestaurantCompactHudComponent,
         EmoteWheelComponent,

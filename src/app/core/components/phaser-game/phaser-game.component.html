@@ -108,6 +108,13 @@
 @if (home3d.isOpen()) {
     <app-home-3d-overlay></app-home-3d-overlay>
 }
+<!-- The Dev tools hub (F3): every scene, behind the developer gate (renders
+     nothing otherwise). A canvas sibling, not inside the HUD overlay, whose
+     host is a stacking context at --pmd-z-hud: in there the chat log (45)
+     painted over it. Here it is --pmd-z-dev-tools, above every sibling. -->
+@if (uiOverlayReady()) {
+    <app-debug-menu></app-debug-menu>
+}
 <!-- "Send a report" from the keyboard or a pad (F8 / SELECT by default,
      remappable in Controls). Mounted once, here, because the shortcut
      outlives every scene; it renders nothing. Behind the overlay gate so

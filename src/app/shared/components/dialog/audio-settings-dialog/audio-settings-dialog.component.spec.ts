@@ -18,7 +18,7 @@ import { BuildVersionService } from '../../../../core/services/build-version/bui
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
-import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
+import { DEV_TOOLS_WITHOUT_FLAG, DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
 import { scopePhaserKeyboardCapture } from '../../../lib/input/scope-phaser-keyboard';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
 import { CreditsDialogComponent } from '../credits-dialog/credits-dialog.component';
@@ -37,10 +37,6 @@ const strings = en.story.settings.interface;
 const languageStrings = en.story.settings.language;
 const devStrings = en.story.settings.dev;
 
-/** The developer gate (`?dev` and an admin) as the dialog sees it. */
-let devSettingsOpen = false;
-/** What the dialog's Dev tools button asked of the hub. */
-const openHub = vi.fn(() => true);
 
 @Component({ selector: 'app-minecraft-link-row', standalone: true, template: '' })
 class MinecraftLinkRowStubComponent {}
@@ -71,7 +67,6 @@ function configureSettings(
             { provide: ChatService, useValue: { chatEnabled: signal(false) } },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), resolving: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
             { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
-            { provide: DebugToolsService, useValue: { canUseDevTools: () => devSettingsOpen, openHub } },
             // The save slots section reads the save and the run (its own spec covers it).
             { provide: SaveSlotsService, useValue: saveSlotsStub() },
         ],
@@ -192,66 +187,35 @@ describe('Settings Always daytime', () => {
 });
 
 /**
- * Settings → Developer (owner, 2026-10-20; one hub since 2026-11-14): for an
- * admin under the flag only, and now one button into the Dev tools hub,
- * which holds the rows that were here (the time of day, the browsers, the
- * sprite viewer, the save-slot unlock). It never asks the CDN for anything.
+ * No developer rows in Settings (owner 2026-11-14): every developer tool is
+ * in the Dev tools hub, so Settings shows none of them, gate open or not.
  */
-describe('Settings developer section', () => {
+describe('Settings has no developer section', () => {
     let events: Subject<{ type: string; action: string }>;
     let dialogs: DialogService;
-    let fetchMock: ReturnType<typeof vi.fn>;
-
-    async function open(status: number): Promise<void> {
-        fetchMock = vi.fn(async () => new Response(null, { status }));
-        vi.stubGlobal('fetch', fetchMock);
-        events = new Subject();
-        configureSettings(vi.fn(), events);
-        dialogs = TestBed.inject(DialogService);
-        dialogs.open(AudioSettingsDialogComponent);
-        await settle();
-    }
-
-    async function settle(): Promise<void> {
-        await TestBed.inject(ApplicationRef).whenStable();
-        for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0));
-        await TestBed.inject(ApplicationRef).whenStable();
-    }
 
     afterEach(() => {
-        devSettingsOpen = false;
-        openHub.mockClear();
         dialogs.closeAll();
         events.complete();
         TestBed.resetTestingModule();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         vi.restoreAllMocks();
-        vi.unstubAllGlobals();
     });
 
-    it('is not there without the gate, and nothing is asked of the CDN', async () => {
-        await open(200);
-        expect(document.querySelector('[data-testid="open-dev-tools"]')).toBeNull();
+    it('with the developer gate open, still no developer row or Dev tools button', async () => {
+        events = new Subject();
+        configureSettings(vi.fn(), events);
+        TestBed.overrideProvider(DEV_TOOLS_WITHOUT_FLAG, { useValue: true });
+        expect(TestBed.inject(DebugToolsService).canUseDevTools()).toBe(true);
+        dialogs = TestBed.inject(DialogService);
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(document.querySelector('app-audio-settings-dialog')).not.toBeNull();
         expect(document.body.textContent).not.toContain(devStrings['title']);
-        expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it('behind the gate: one described Dev tools button, which closes Settings and opens the hub', async () => {
-        devSettingsOpen = true;
-        await open(200);
-        expect(document.body.textContent).toContain(devStrings['title']);
-        // The rows that moved into the hub are not here any more.
         for (const id of ['dev-time-of-day', 'dev-save-slot-unlock']) expect(document.getElementById(id), id).toBeNull();
-        for (const id of ['open-map-browser', 'open-story-browser', 'open-sprite-viewer']) {
+        for (const id of ['open-dev-tools', 'open-map-browser', 'open-story-browser', 'open-sprite-viewer']) {
             expect(document.querySelector(`[data-testid="${id}"]`), id).toBeNull();
         }
-        const button = document.querySelector<HTMLButtonElement>('[data-testid="open-dev-tools"]')!;
-        expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe(devStrings['openHint']);
-        expect(fetchMock).not.toHaveBeenCalled();
-        button.click();
-        await settle();
-        expect(openHub).toHaveBeenCalledOnce();
-        expect(document.querySelector('app-audio-settings-dialog')).toBeNull();
     });
 });
 

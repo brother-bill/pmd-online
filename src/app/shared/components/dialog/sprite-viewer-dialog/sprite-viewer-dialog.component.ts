@@ -15,6 +15,9 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { SpriteViewerLiveComponent, SpriteViewerPortraitsComponent } from './sprite-viewer-extras.component';
+import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PmdTabStripComponent, type PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -84,6 +87,20 @@ const DIRECTION_KEYS: Readonly<Record<Direction8, string>> = {
     'down-left': 'spriteViewer.direction.down-left',
 };
 
+/** The tabs beside the stage, in order. */
+export type SpriteViewerTab = 'animations' | 'variants' | 'species' | 'playback' | 'numbers' | 'portraits' | 'floor';
+
+/** Each tab's label; literal keys, so the i18n spec finds every one. */
+const TAB_KEYS: Readonly<Record<SpriteViewerTab, string>> = {
+    animations: 'spriteViewer.tabs.animations',
+    variants: 'spriteViewer.tabs.variants',
+    species: 'spriteViewer.tabs.species',
+    playback: 'spriteViewer.tabs.playback',
+    numbers: 'spriteViewer.tabs.numbers',
+    portraits: 'spriteViewer.tabs.portraits',
+    floor: 'spriteViewer.tabs.floor',
+};
+
 type ViewerStatus =
     | { kind: 'booting' }
     | { kind: 'loading'; species: SpriteViewerSpecies }
@@ -116,9 +133,17 @@ interface SheetSweep {
     selector: 'app-sprite-viewer-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
+    imports: [
+        LibGameButtonDirective,
+        PmdDialogFrameComponent,
+        PmdDialogScrollDirective,
+        PmdTabStripComponent,
+        TranslatePipe,
+        SpriteViewerPortraitsComponent,
+        SpriteViewerLiveComponent,
+    ],
     template: `
-        <app-pmd-dialog-frame [label]="'spriteViewer.label' | translate" scroll="body">
+        <app-pmd-dialog-frame [label]="'spriteViewer.label' | translate" scroll="child">
             <div class="head" pmdDialogHeader>
                 <h2 class="title">{{ 'spriteViewer.title' | translate }}</h2>
             </div>
@@ -128,6 +153,13 @@ interface SheetSweep {
                     {{ 'spriteViewer.locked' | translate }}
                 </p>
             } @else {
+                <!-- Owner 2026-11-14: the lists were below the stage and had
+                     to be scrolled to. Now the stage and its transport and
+                     direction controls are a column that never scrolls, and
+                     everything to choose from is a TAB beside it, each panel
+                     scrolling on its own: picking an animation or a variant
+                     can never move the preview out of sight. On a narrow
+                     pane the stage column pins to the top instead. -->
                 <div class="layout">
                     <section class="viewer" [attr.aria-label]="'spriteViewer.title' | translate">
                         <div class="species-nav">
@@ -156,8 +188,6 @@ interface SheetSweep {
                             </button>
                         </div>
 
-                        <div class="viewer-body">
-                            <div class="stage-col">
                                 <div class="stage" #stageHost data-testid="sprite-viewer-stage"></div>
 
                                 <p class="status" role="status" data-testid="sprite-viewer-status">{{ statusText() }}</p>
@@ -172,8 +202,7 @@ interface SheetSweep {
                                     </div>
                                 }
 
-                            </div>
-                            <div class="controls">
+                                <div class="pad-row">
                                 <div class="transport" role="group" [attr.aria-label]="'spriteViewer.transport.play' | translate">
                                     <button
                                         type="button"
@@ -202,6 +231,158 @@ interface SheetSweep {
                                         {{ 'spriteViewer.transport.stepForward' | translate }}
                                     </button>
                                 </div>
+                                <div class="compass-row">
+                                    <span class="group-label" id="sprite-viewer-dir-label">{{ 'spriteViewer.direction.label' | translate }}</span>
+                                    <div class="compass" role="group" aria-labelledby="sprite-viewer-dir-label">
+                                        @for (dir of compass; track $index) {
+                                            @if (dir) {
+                                                <button
+                                                    type="button"
+                                                    libGameBtn
+                                                    variant="secondary"
+                                                    class="dir"
+                                                    [attr.data-testid]="'sprite-viewer-dir-' + dir"
+                                                    [attr.aria-label]="directionKey(dir) | translate"
+                                                    [attr.aria-pressed]="direction() === dir"
+                                                    (click)="setDirection(dir)">
+                                                    <span aria-hidden="true">{{ arrow(dir) }}</span>
+                                                </button>
+                                            } @else {
+                                                <span class="dir-gap" aria-hidden="true"></span>
+                                            }
+                                        }
+                                    </div>
+                                </div>
+                                @if (directionMissing()) {
+                                    <p class="note">
+                                        {{ 'spriteViewer.direction.missing' | translate: { direction: (directionKey(direction()) | translate) } }}
+                                    </p>
+                                }
+                                </div>
+                    </section>
+
+                    <section class="side">
+                        <app-pmd-tab-strip
+                            #strip="pmdTabStrip"
+                            class="tabs"
+                            data-testid="sprite-viewer-tabs"
+                            [tabs]="tabs()"
+                            [selected]="tab()"
+                            (selectedChange)="tab.set($event)"
+                            [ariaLabel]="'spriteViewer.tabs.label' | translate" />
+                        <div
+                            class="panel"
+                            role="tabpanel"
+                            appPmdDialogScroll
+                            [id]="strip.panelId(tab())"
+                            [attr.aria-labelledby]="strip.tabId(tab())">
+                            @switch (tab()) {
+                                @case ('animations') {
+                        @if (manifest()) {
+                            <h3 class="section-title">{{ 'spriteViewer.animations.title' | translate: { count: animations().length } }}</h3>
+                            <div class="chips" data-testid="sprite-viewer-animations">
+                                @for (a of animations(); track a.name) {
+                                    <button
+                                        type="button"
+                                        libGameBtn
+                                        variant="secondary"
+                                        [attr.data-testid]="'sprite-viewer-anim-' + a.name"
+                                        [attr.aria-pressed]="animation() === a.name"
+                                        (click)="selectAnimation(a.name)">
+                                        {{ 'spriteViewer.animations.row' | translate: { name: a.name, frames: a.frameCount } }}
+                                    </button>
+                                } @empty {
+                                    <p class="note">{{ 'spriteViewer.animations.none' | translate }}</p>
+                                }
+                            </div>
+                        }
+
+                                }
+                                @case ('variants') {
+                        @if (variants().length > 0) {
+                            <h3 class="section-title">{{ 'spriteViewer.variants.title' | translate }}</h3>
+                            <div class="chips">
+                                @for (v of variants(); track v.id) {
+                                    <button
+                                        type="button"
+                                        libGameBtn
+                                        variant="secondary"
+                                        [attr.data-testid]="'sprite-viewer-variant-' + v.id"
+                                        [attr.aria-pressed]="variantId() === v.id"
+                                        (click)="selectVariant(v)">
+                                        {{ v.label ?? ('spriteViewer.variants.base' | translate) }}
+                                    </button>
+                                }
+                            </div>
+                        }
+
+                                    @if (variants().length === 0) {
+                                        <p class="note">{{ 'spriteViewer.variants.none' | translate }}</p>
+                                    }
+                                }
+                                @case ('species') {
+                        <h3 class="section-title">
+                            <label for="sprite-viewer-search">{{ 'spriteViewer.search.label' | translate }}</label>
+                        </h3>
+                        <input
+                            id="sprite-viewer-search"
+                            type="search"
+                            class="search"
+                            data-testid="sprite-viewer-search"
+                            aria-describedby="sprite-viewer-results"
+                            [value]="query()"
+                            (input)="setQuery($any($event.target).value)" />
+                        <p class="note" id="sprite-viewer-results" aria-live="polite">
+                            {{ 'spriteViewer.search.results' | translate: { count: results().length } }}
+                            @if (pages() > 1) {
+                                · {{ 'spriteViewer.search.page' | translate: { page: page() + 1, pages: pages() } }}
+                            }
+                        </p>
+                        <ul class="results" data-testid="sprite-viewer-results">
+                            @for (s of pageRows(); track s.id) {
+                                <li>
+                                    <button
+                                        type="button"
+                                        libGameBtn
+                                        variant="secondary"
+                                        class="species"
+                                        [attr.data-testid]="'sprite-viewer-species-' + s.id"
+                                        [attr.aria-pressed]="selected()?.id === s.id"
+                                        (click)="selectSpecies(s)">
+                                        {{ 'spriteViewer.species.row' | translate: { dex: dexLabel(s), name: s.name } }}
+                                        @if (!s.spriteFolder) {
+                                            <span class="note">({{ 'spriteViewer.search.noFolder' | translate }})</span>
+                                        }
+                                    </button>
+                                </li>
+                            } @empty {
+                                <li class="note">{{ 'spriteViewer.search.none' | translate }}</li>
+                            }
+                        </ul>
+                        @if (pages() > 1) {
+                            <div class="pager">
+                                <button
+                                    type="button"
+                                    libGameBtn
+                                    variant="secondary"
+                                    data-testid="sprite-viewer-prev-page"
+                                    [disabled]="page() === 0"
+                                    (click)="turnPage(-1)">
+                                    {{ 'spriteViewer.search.prevPage' | translate }}
+                                </button>
+                                <button
+                                    type="button"
+                                    libGameBtn
+                                    variant="secondary"
+                                    data-testid="sprite-viewer-next-page"
+                                    [disabled]="page() >= pages() - 1"
+                                    (click)="turnPage(1)">
+                                    {{ 'spriteViewer.search.nextPage' | translate }}
+                                </button>
+                            </div>
+                        }
+                                }
+                                @case ('playback') {
                                 <div class="toggles">
                                     <button
                                         type="button"
@@ -245,33 +426,6 @@ interface SheetSweep {
                                         </button>
                                     }
                                 </div>
-                                <div class="compass-row">
-                                    <span class="group-label" id="sprite-viewer-dir-label">{{ 'spriteViewer.direction.label' | translate }}</span>
-                                    <div class="compass" role="group" aria-labelledby="sprite-viewer-dir-label">
-                                        @for (dir of compass; track $index) {
-                                            @if (dir) {
-                                                <button
-                                                    type="button"
-                                                    libGameBtn
-                                                    variant="secondary"
-                                                    class="dir"
-                                                    [attr.data-testid]="'sprite-viewer-dir-' + dir"
-                                                    [attr.aria-label]="directionKey(dir) | translate"
-                                                    [attr.aria-pressed]="direction() === dir"
-                                                    (click)="setDirection(dir)">
-                                                    <span aria-hidden="true">{{ arrow(dir) }}</span>
-                                                </button>
-                                            } @else {
-                                                <span class="dir-gap" aria-hidden="true"></span>
-                                            }
-                                        }
-                                    </div>
-                                </div>
-                                @if (directionMissing()) {
-                                    <p class="note">
-                                        {{ 'spriteViewer.direction.missing' | translate: { direction: (directionKey(direction()) | translate) } }}
-                                    </p>
-                                }
                                 @if (overlay() && current()) {
                                     <ul class="legend" [attr.aria-label]="'spriteViewer.legend.title' | translate">
                                         <li><span class="swatch box" aria-hidden="true"></span>{{ 'spriteViewer.legend.frameBox' | translate }}</li>
@@ -301,11 +455,8 @@ interface SheetSweep {
                                         {{ (leaderBlock() ?? 'spriteViewer.leader.hint') | translate }}
                                     </p>
                                 </div>
-                            </div>
-                        </div>
-                    </section>
-
-                    <section class="details">
+                                }
+                                @case ('numbers') {
                         @if (current(); as a) {
                             <h3 class="section-title">{{ 'spriteViewer.stats.title' | translate }}</h3>
                             <dl class="stats" data-testid="sprite-viewer-stats">
@@ -385,102 +536,20 @@ interface SheetSweep {
                             }
                         }
 
-                        @if (variants().length > 0) {
-                            <h3 class="section-title">{{ 'spriteViewer.variants.title' | translate }}</h3>
-                            <div class="chips">
-                                @for (v of variants(); track v.id) {
-                                    <button
-                                        type="button"
-                                        libGameBtn
-                                        variant="secondary"
-                                        [attr.data-testid]="'sprite-viewer-variant-' + v.id"
-                                        [attr.aria-pressed]="variantId() === v.id"
-                                        (click)="selectVariant(v)">
-                                        {{ v.label ?? ('spriteViewer.variants.base' | translate) }}
-                                    </button>
+                                    @if (!current()) {
+                                        <p class="note">{{ 'spriteViewer.stats.none' | translate }}</p>
+                                    }
                                 }
-                            </div>
-                        }
-
-                        @if (manifest()) {
-                            <h3 class="section-title">{{ 'spriteViewer.animations.title' | translate: { count: animations().length } }}</h3>
-                            <div class="chips" data-testid="sprite-viewer-animations">
-                                @for (a of animations(); track a.name) {
-                                    <button
-                                        type="button"
-                                        libGameBtn
-                                        variant="secondary"
-                                        [attr.data-testid]="'sprite-viewer-anim-' + a.name"
-                                        [attr.aria-pressed]="animation() === a.name"
-                                        (click)="selectAnimation(a.name)">
-                                        {{ 'spriteViewer.animations.row' | translate: { name: a.name, frames: a.frameCount } }}
-                                    </button>
-                                } @empty {
-                                    <p class="note">{{ 'spriteViewer.animations.none' | translate }}</p>
+                                @case ('portraits') {
+                                    @if (selected(); as sp) {
+                                        <app-sprite-viewer-portraits [speciesId]="sp.id" [variantId]="variantId()" />
+                                    }
                                 }
-                            </div>
-                        }
-
-                        <h3 class="section-title">
-                            <label for="sprite-viewer-search">{{ 'spriteViewer.search.label' | translate }}</label>
-                        </h3>
-                        <input
-                            id="sprite-viewer-search"
-                            type="search"
-                            class="search"
-                            data-testid="sprite-viewer-search"
-                            aria-describedby="sprite-viewer-results"
-                            [value]="query()"
-                            (input)="setQuery($any($event.target).value)" />
-                        <p class="note" id="sprite-viewer-results" aria-live="polite">
-                            {{ 'spriteViewer.search.results' | translate: { count: results().length } }}
-                            @if (pages() > 1) {
-                                · {{ 'spriteViewer.search.page' | translate: { page: page() + 1, pages: pages() } }}
+                                @case ('floor') {
+                                    <app-sprite-viewer-live [animation]="animation()" [direction]="direction()" />
+                                }
                             }
-                        </p>
-                        <ul class="results" data-testid="sprite-viewer-results">
-                            @for (s of pageRows(); track s.id) {
-                                <li>
-                                    <button
-                                        type="button"
-                                        libGameBtn
-                                        variant="secondary"
-                                        class="species"
-                                        [attr.data-testid]="'sprite-viewer-species-' + s.id"
-                                        [attr.aria-pressed]="selected()?.id === s.id"
-                                        (click)="selectSpecies(s)">
-                                        {{ 'spriteViewer.species.row' | translate: { dex: dexLabel(s), name: s.name } }}
-                                        @if (!s.spriteFolder) {
-                                            <span class="note">({{ 'spriteViewer.search.noFolder' | translate }})</span>
-                                        }
-                                    </button>
-                                </li>
-                            } @empty {
-                                <li class="note">{{ 'spriteViewer.search.none' | translate }}</li>
-                            }
-                        </ul>
-                        @if (pages() > 1) {
-                            <div class="pager">
-                                <button
-                                    type="button"
-                                    libGameBtn
-                                    variant="secondary"
-                                    data-testid="sprite-viewer-prev-page"
-                                    [disabled]="page() === 0"
-                                    (click)="turnPage(-1)">
-                                    {{ 'spriteViewer.search.prevPage' | translate }}
-                                </button>
-                                <button
-                                    type="button"
-                                    libGameBtn
-                                    variant="secondary"
-                                    data-testid="sprite-viewer-next-page"
-                                    [disabled]="page() >= pages() - 1"
-                                    (click)="turnPage(1)">
-                                    {{ 'spriteViewer.search.nextPage' | translate }}
-                                </button>
-                            </div>
-                        }
+                        </div>
                     </section>
                 </div>
             }
@@ -496,17 +565,42 @@ interface SheetSweep {
             }
             .head { display: flex; align-items: center; gap: 8px; }
             .locked, .status, .note, .missing, .sweep, .legend, .stats { font-size: 0.8125rem; line-height: 1.35; margin: 0; }
-            .layout { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
-            .viewer { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-            .viewer-body { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
-            .stage-col { flex: 0 1 240px; display: flex; flex-direction: column; gap: 6px; min-width: 180px; }
-            .controls { flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-            .details { flex: 1 1 300px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+            /* Two columns, side by side at every pane width the game gives
+               it (1366x768 leaves ~600 pane px): the stage and its
+               controls, and beside it what to show (variants, animations)
+               FIRST, then the numbers, portraits, the live floor and the
+               species search. Nothing the owner picks with is below the
+               stage any more. */
+            /* The stage column never scrolls; the tab panel beside it does
+               (scroll="child", the panel is the one appPmdDialogScroll). */
+            .layout {
+                display: grid;
+                grid-template-columns: minmax(170px, 2fr) minmax(220px, 3fr);
+                gap: 12px;
+                align-items: stretch;
+                flex: 1;
+                min-height: 0;
+            }
+            .viewer { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
+            .side { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
+            .panel { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
+            /* A narrow pane (a phone held upright): one column, the stage
+               pinned on top and the tabs under it, the panel still the only
+               thing that scrolls. */
+            @media (max-aspect-ratio: 1/1) {
+                .layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+                .stage { max-height: 30dvh; }
+            }
             .species-nav { display: flex; align-items: center; gap: 6px; }
             .species-nav .current { flex: 1; text-align: center; font-size: 0.875rem; line-height: 1.3; }
+            /* Square, sized off the pane's height (a laptop's 768px leaves
+               ~330 pane px), so the stage, the frame buttons and the
+               compass all fit the column that never scrolls. */
             .stage {
-                width: 100%;
-                aspect-ratio: 4 / 3;
+                height: min(220px, calc(var(--pmd-dialog-room-h, 90dvh) * var(--ui-dialog-zoom-inv, 0.3333) * 0.32));
+                aspect-ratio: 1 / 1;
+                max-width: 100%;
+                align-self: center;
                 background: #2b3550;
                 border: 2px solid #4a5a7a;
                 border-radius: 4px;
@@ -523,9 +617,11 @@ interface SheetSweep {
             .missing ul, .sweep ul { margin: 4px 0 0; padding-left: 18px; }
             .transport, .toggles, .speeds, .chips, .pager { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
             .group-label { font-size: 0.8125rem; line-height: 1.3; margin-right: 4px; }
-            .compass-row { display: flex; align-items: center; gap: 8px; }
-            .compass { display: grid; grid-template-columns: repeat(3, 40px); grid-auto-rows: 40px; gap: 2px; }
-            .dir { min-width: 40px; min-height: 40px; padding: 6px; font-size: 1.125rem; line-height: 1; }
+            .compass-row { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+            .pad-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; justify-content: center; }
+            .pad-row .transport { flex-direction: column; align-items: stretch; flex: 1 1 7em; }
+            .compass { display: grid; grid-template-columns: repeat(3, 32px); grid-auto-rows: 32px; gap: 2px; }
+            .dir { min-width: 32px; min-height: 32px; padding: 4px; font-size: 1rem; line-height: 1; }
             .legend { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
             .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border: 1px solid #fff; vertical-align: middle; }
             .swatch.box { background: transparent; }
@@ -559,6 +655,21 @@ export class SpriteViewerDialogComponent {
     protected readonly allowed = this.tools.canUseDevTools();
 
     protected readonly speeds = SPRITE_VIEWER_SPEEDS;
+
+    /** The tab beside the stage; Animations first, since that is what a sprite is picked for. */
+    protected readonly tab = signal<SpriteViewerTab>('animations');
+    /** The strip, with the counts that say there is more to see before you switch. */
+    protected readonly tabs = computed<readonly PmdTab<SpriteViewerTab>[]>(() =>
+        (Object.keys(TAB_KEYS) as SpriteViewerTab[]).map(key => ({
+            key,
+            label: this.t(TAB_KEYS[key]),
+            badge:
+                key === 'animations' ? this.animations().length
+                : key === 'variants' ? this.variants().length
+                : key === 'species' ? this.results().length
+                : undefined,
+        })),
+    );
     protected readonly compass = COMPASS;
 
     private readonly species = spriteViewerSpecies(allPokemonList);

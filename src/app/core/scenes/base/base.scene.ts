@@ -6,6 +6,7 @@ import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
 import { Scenes } from '../../../shared/enums/scenes';
 import { LoggerService } from '../../services/logger/logger.service';
+import { DebugToolsService } from '../../services/debug-tools/debug-tools.service';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { SceneLoadingService } from '../../services/scene/scene-loading.service';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -32,6 +33,7 @@ export class BaseScene extends Scene {
     protected readonly logger = inject(LoggerService);
     /** Where a caught failure goes: `.catch(this.crashReports.reportRejection('<where>'))`. */
     protected readonly crashReports = inject(CrashReportService);
+    private readonly physicsDebugGate = inject(DebugToolsService, { optional: true });
     /**
      * The loading curtain every handoff puts down and every arrival lifts
      * (doc 66). Optional only for the specs that build a scene on a bare
@@ -172,6 +174,21 @@ export class BaseScene extends Scene {
         if (this.debugLifecycleFailure !== undefined) throw this.debugLifecycleFailure;
     }
 
+    /**
+     * Arcade physics' body outlines: built in a dev build (the game config's
+     * `debug: isDevMode()`), DRAWN only while Dev tools → Maps → Collider
+     * markers is on (owner 2026-11-14: opening the tools turns no overlay
+     * on). Read at each scene entry, like the district markers.
+     */
+    private applyPhysicsDebug(): void {
+        const world = (this as { physics?: { world?: { drawDebug: boolean; debugGraphic?: { clear(): void } } } })
+            .physics?.world;
+        if (!world) return;
+        const on = this.physicsDebugGate?.isOn('colliderMarkers') ?? false;
+        world.drawDebug = on;
+        if (!on) world.debugGraphic?.clear();
+    }
+
     create(data?: object): void {
         this.logger.info('CREATE');
         this.reportDebugLifecycle('create');
@@ -180,6 +197,7 @@ export class BaseScene extends Scene {
         // cost", which is a per-entry question, so re-entering opens a new
         // one rather than adding to the old.
         spriteLoadMeter.beginScope(this.scene.key);
+        this.applyPhysicsDebug();
         this.sceneLoading?.markCreated(this.scene.key);
         const ready = this.debugVisitReady;
         this.debugVisitReady = undefined;

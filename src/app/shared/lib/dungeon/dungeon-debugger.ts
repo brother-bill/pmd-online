@@ -1,13 +1,19 @@
 import type { Scene } from 'phaser';
 import { DungeonConfig } from '../../config/dungeon.config';
 import type { LoggerService } from '../../../core/services/logger/logger.service';
-import type { DebugToolsService } from '../../../core/services/debug-tools/debug-tools.service';
+import type { DevToolToggle } from '../../../core/services/debug-tools/dev-tool-toggles';
 
 /**
- * The Dev tools switches a dungeon overlay reads (`DebugToolsService`): the
- * switch AND the gate, and a flip for the overlay's own hotkey.
+ * The Dev tools switches a dungeon overlay reads (`DebugToolsService`'s
+ * `isOn` and `flipToggle`): the switch AND the gate, and a flip for the
+ * overlay's own hotkey. An interface here rather than a `Pick` of the
+ * service, so this file never pulls the service's graph into whatever
+ * imports it (the scripts project does).
  */
-export type DevToolSwitches = Pick<DebugToolsService, 'isOn' | 'flipToggle'>;
+export interface DevToolSwitches {
+    isOn(id: DevToolToggle): boolean;
+    flipToggle(id: DevToolToggle): boolean;
+}
 
 /**
  * The tile grid and coordinate hover (Dev tools → Dungeon → Tile grid).

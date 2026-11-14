@@ -47,6 +47,20 @@ export const DEBUG_TOOLS_DEV_BUILD = new InjectionToken<boolean>('DEBUG_TOOLS_DE
 });
 
 /**
+ * Whether this is the dev server's build (`ng serve`, `isDevMode()`), which
+ * opens the Dev tools with no flag at all (owner 2026-11-14: "it opens and
+ * works from F3 in a dev build with no flag"). The e2e build is optimised,
+ * so `isDevMode()` is false there and it needs the flag like production
+ * does, which keeps the suite playing like a player. Harmless because
+ * opening the gate turns no noisy tool on: every overlay and hotkey is a
+ * switch, off by default. A token so a spec can stand in either build.
+ */
+export const DEV_TOOLS_WITHOUT_FLAG = new InjectionToken<boolean>('DEV_TOOLS_WITHOUT_FLAG', {
+    providedIn: 'root',
+    factory: () => isDevMode() && !environment.production,
+});
+
+/**
  * Whether `__pmdTestApi` goes up at boot with no flag: a dev build, or the
  * e2e build (`environment.debugHooks`), which is optimised and so is not
  * `isDevMode()`. Any other build opens it only behind
@@ -85,6 +99,8 @@ export const TEST_API_LOADER = new InjectionToken<() => Promise<ProviderToken<Lo
 export interface DevToolsGate {
     /** The page was opened with `?dev` or its alias `?debug` (`devFlag()`). */
     readonly flag: boolean;
+    /** The dev server's build: see {@link DEV_TOOLS_WITHOUT_FLAG}. */
+    readonly devServer: boolean;
     /** A non-production build: see {@link DEBUG_TOOLS_DEV_BUILD}. */
     readonly devBuild: boolean;
     /** The signed-in account holds {@link ADMIN_ACCESS_PERMISSION}. */
@@ -93,13 +109,13 @@ export interface DevToolsGate {
 
 /**
  * THE rule for every developer tool (owner, 2026-10-12, made one rule on
- * 2026-11-14): the developer flag is in the URL AND (this is a
- * non-production build OR the player is a signed-in admin). A dev build
- * plays like production until the flag is asked for; a player with the flag
- * and no admin role gets nothing.
+ * 2026-11-14): the dev server's build, with or without the flag; otherwise
+ * the developer flag is in the URL AND (this is a non-production build, the
+ * e2e build, OR the player is a signed-in admin). A player with the flag and
+ * no admin role gets nothing.
  */
 export function devToolsAllowed(gate: DevToolsGate): boolean {
-    return gate.flag && (gate.devBuild || gate.admin);
+    return gate.devServer || (gate.flag && (gate.devBuild || gate.admin));
 }
 
 /** The slice of `GET /admin/rbac/me` this reads. */
@@ -141,6 +157,7 @@ interface RbacMe {
 export class DebugToolsService {
     private readonly auth = inject(PmdAuthService);
     private readonly devBuild = inject(DEBUG_TOOLS_DEV_BUILD);
+    private readonly devServer = inject(DEV_TOOLS_WITHOUT_FLAG);
     private readonly testApiBuild = inject(TEST_API_BUILD);
     private readonly loadTestApiChunk = inject(TEST_API_LOADER);
     private readonly testApiHooks = inject(TestApiHooks);
@@ -181,6 +198,7 @@ export class DebugToolsService {
     canUseDevTools(): boolean {
         return devToolsAllowed({
             flag: devFlag(),
+            devServer: this.devServer,
             devBuild: this.devBuild,
             admin: this._admin(),
         });

@@ -1,14 +1,13 @@
 import { test, expect } from '../helpers/fixtures';
-import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
 import type { Page } from '@playwright/test';
 
 /**
- * Dev tools → Maps → Map browser (owner, 2026-10-22; reached from Settings →
- * Developer → Dev tools since 2026-11-14): a chain of previews, and Return,
+ * Dev tools → Maps → Map browser (owner, 2026-10-22; reached from F3 since
+ * 2026-11-14): a chain of previews, and Return,
  * with the save unchanged at the end.
  *
  * What only a browser shows is the seam: the developer gate read off the
- * live URL (`?dev`), the Settings button into the hub, the hub's button, the
+ * live URL (`?dev`), F3 and the hub's button, the
  * dialog, the banner, each real
  * scene entry staged over real IndexedDB, and the save as the cloud would
  * see it (`exportSave`, the blob `SyncService` pushes) before and after.
@@ -59,11 +58,11 @@ async function setDevQuery(page: Page, on: boolean): Promise<void> {
     }, on);
 }
 
-async function openSettingsMapBrowser(page: Page): Promise<void> {
-    await openHubMenu(page);
-    await hubMenuRow(page, 'Settings').click();
-    // Settings → Developer → Dev tools, then the hub's button.
-    await page.getByTestId('open-dev-tools').click();
+async function openMapBrowser(page: Page): Promise<void> {
+    // F3 opens the Dev tools hub (behind `?dev` in this build), then the
+    // hub's button. The hub's listener is the overlay's: wait for it.
+    await expect(page.locator('app-debug-menu')).toBeAttached();
+    await page.keyboard.press('F3');
     await expect(page.getByTestId('dev-tools-hub')).toBeVisible();
     await page.getByTestId('open-map-browser').click();
     await expect(page.locator('app-map-browser-dialog')).toBeVisible();
@@ -78,7 +77,7 @@ test.describe('the developer map browser', () => {
             const before = await exportSave(page);
             const beats = await page.evaluate(() => (window as any).__pmdTestApi.getStoryRecord());
 
-            await openSettingsMapBrowser(page);
+            await openMapBrowser(page);
             for (const [index, { id, scene }] of PREVIEWS.entries()) {
                 if (index > 0) {
                     await page.getByTestId('map-preview-browse').click();

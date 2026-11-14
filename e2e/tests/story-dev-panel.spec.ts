@@ -1,16 +1,15 @@
 import { test, expect } from '../helpers/fixtures';
-import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
 import type { Locator, Page } from '@playwright/test';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../../src/app/shared/lib/story/campaigns';
 
 /**
  * Dev tools → Story → Story browser (owner, 2026-10-26): the panel opens
- * from Settings → Developer → Dev tools behind `?dev`, jumps to story points across Act 1 and the
+ * from F3 → Dev tools behind `?dev`, jumps to story points across Act 1 and the
  * Square on the dev save slot, and Restore gives the real save back
  * unchanged.
  *
  * What only a browser shows is the seam: the gate read off the live URL, the
- * Settings button into the hub, the hub's row and the lazy dialog, each jump's whole save write over real
+ * F3 into the hub, the hub's row and the lazy dialog, each jump's whole save write over real
  * IndexedDB with Phaser asleep, and the restore (`exportSave`, the blob the
  * cloud would get) before and after. The story line itself, its dependency
  * chains and the overview's counts are unit-pinned in
@@ -75,10 +74,10 @@ async function setDevQuery(page: Page, on: boolean): Promise<void> {
 }
 
 async function openStoryBrowser(page: Page): Promise<Locator> {
-    await openHubMenu(page);
-    await hubMenuRow(page, 'Settings').click();
-    // Settings → Developer → Dev tools, then the hub's button.
-    await page.getByTestId('open-dev-tools').click();
+    // F3 opens the Dev tools hub (behind `?dev` in this build), then the
+    // hub's button. The hub's listener is the overlay's: wait for it.
+    await expect(page.locator('app-debug-menu')).toBeAttached();
+    await page.keyboard.press('F3');
     await expect(page.getByTestId('dev-tools-hub')).toBeVisible();
     await page.getByTestId('open-story-browser').click();
     const panel = page.locator('app-story-dev-dialog');

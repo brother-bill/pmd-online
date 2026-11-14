@@ -1,14 +1,14 @@
 /**
  * The dungeon's Dev tools buttons (Dev tools → Dungeon and → Pokémon), which
  * are also its hotkeys: `nextFloor` (N) and `bossFloor` (G) behind the
- * floor-skip switch, `generator` (ESC) behind its own switch, and `species`
- * (the prototype species picker), which has no key.
+ * floor-skip switch, `generator` (ESC) behind its own switch, and
+ * `spriteViewer` (V, the gate alone: it opens a tool and changes nothing).
  *
  * The hub reaches them through the live scene's `devAction`, so a button
  * works with a pad or a touch screen and with no switch on: a click is an
  * explicit ask, a hotkey is not.
  */
-export type DungeonDevAction = 'nextFloor' | 'bossFloor' | 'generator' | 'species';
+export type DungeonDevAction = 'nextFloor' | 'bossFloor' | 'generator' | 'spriteViewer';
 
 /** Why a dungeon button did nothing. */
 export type DungeonDevRefusal = 'gate' | 'not-in-dungeon' | 'no-run' | 'boss-floor';

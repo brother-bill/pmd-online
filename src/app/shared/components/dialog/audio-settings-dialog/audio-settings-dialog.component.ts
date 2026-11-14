@@ -11,7 +11,6 @@ import { AudioSettingsService } from '../../../../core/services/audio-settings/a
 import { RhythmCalibrationService } from '../../../../core/services/rhythm/rhythm-calibration.service';
 import { BALANCE } from '../../../config/balance.config';
 import { UiSettingsService, type ReadLogAloud } from '../../../../core/services/ui-settings/ui-settings.service';
-import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
 import type { AuthProviderName } from '@singularity/contracts';
@@ -309,28 +308,9 @@ import {
             <!-- Video (#3531): the 3D views' quality, per device. -->
             <app-video-settings-section />
 
-            <!-- Developer (owner, 2026-10-20; one hub since 2026-11-14): the
-                 one way in from Settings to the Dev tools hub, which holds
-                 every developer tool (the time of day, the story and map
-                 browsers, the sprite viewer and the save-slot unlock that
-                 were rows here). Behind the developer gate
-                 (DebugToolsService.canUseDevTools); a player never meets it. -->
-            @if (devTools.canUseDevTools()) {
-                <h2 class="title controls-title">{{ t('story.settings.dev.title') }}</h2>
-                <div class="row chat-row">
-                    <span id="dev-tools-label">{{ t('devTools.title') }}</span>
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary"
-                        data-testid="open-dev-tools"
-                        aria-labelledby="dev-tools-label"
-                        aria-describedby="dev-tools-hint"
-                        (click)="openDevTools()">
-                        {{ t('devTools.open') }}
-                    </button>
-                </div>
-                <p id="dev-tools-hint" class="chat-hint">{{ t('story.settings.dev.openHint') }}</p>
-            }
+            <!-- No developer rows here (owner 2026-11-14): every developer
+                 tool is in the Dev tools hub (F3, the main menu's corner, the
+                 Tab menu's Dev tools row). -->
 
             @if (chat.chatEnabled()) {
                 <h2 class="title controls-title">{{ t('story.chat.settingsTitle') }}</h2>
@@ -697,7 +677,6 @@ export class AudioSettingsDialogComponent {
     protected readonly rhythmTimingMax = BALANCE.stadiumClock.calibrationMaxMs;
     protected readonly rhythmTimingStep = BALANCE.stadiumClock.calibrationStepMs;
     protected readonly uiSettings = inject(UiSettingsService);
-    protected readonly devTools = inject(DebugToolsService);
     protected readonly chat = inject(ChatService);
     protected readonly buildVersion = inject(BuildVersionService);
     private readonly trans = inject(TranslationService);
@@ -960,12 +939,6 @@ export class AudioSettingsDialogComponent {
     protected onReduceMotionToggle(event: Event): void {
         this.uiSettings.setReduceMotion((event.target as HTMLInputElement).checked);
         this.blip();
-    }
-
-    /** Developer → Dev tools: Settings closes, so the hub has the screen and the pad. */
-    protected openDevTools(): void {
-        this.dialogRef.close();
-        this.devTools.openHub();
     }
 
     protected onAlwaysDaytimeToggle(event: Event): void {

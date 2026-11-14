@@ -53,7 +53,7 @@ import { DialogService } from '../../services/dialog/dialog.service';
 import { StorySayService } from '../../services/dialog/story-say.service';
 import { JournalService } from '../../services/journal/journal.service';
 import { DialogDungeonGeneratorComponent } from '../../../shared/components/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
-import { DialogPokemonSelectorComponent } from '../../../shared/components/dialog/pokemon-selector-dialog/pokemon-selector-dialog.component';
+import { openSpriteViewer } from '../../services/sprite-viewer/open-sprite-viewer';
 import { inject, signal } from '@angular/core';
 import { MenuControllerService } from '../../services/menu/menu-controller.service';
 import { BaseScene } from '../index';
@@ -4632,7 +4632,8 @@ export class DungeonScene extends BaseScene {
         // the full gate (an admin under the flag) at press time, so a grant
         // that lands after this floor was built still counts. The same
         // actions are buttons in the hub (`devAction`), switch or no switch.
-        const devHotkeys = devFlag();
+        // (The dev server's build opens the gate with no flag, so it binds too.)
+        const devHotkeys = devFlag() || this.debugTools.canUseDevTools();
         const debugPress = (id: 'generatorKey' | 'floorSkipKeys'): boolean =>
             this.debugTools.isOn(id) && !this.dialogService.hasOpenDialogs();
 
@@ -4649,9 +4650,16 @@ export class DungeonScene extends BaseScene {
             });
         }
 
-        // The species picker has no hotkey: it sat on O, which the offset
-        // overlay also answers (both fired on one press). It is a Dev tools
-        // button (`devAction('species')`).
+        // V: the sprite viewer, the one sprite tool (it replaced the old
+        // species picker, which sat on O with the offset overlay, so one
+        // press did both). It opens a tool and changes nothing on the floor,
+        // so it needs the gate and no switch, like F3.
+        if (devHotkeys) {
+            this.input.keyboard?.on('keydown-V', () => {
+                if (!this.debugTools.canUseDevTools() || this.dialogService.hasOpenDialogs()) return;
+                this.devAction('spriteViewer');
+            });
+        }
 
         // Debug floor-skip hotkeys (testing boss cutscenes without the
         // grind): N = next floor, G = jump straight to the boss floor.
@@ -5701,8 +5709,8 @@ export class DungeonScene extends BaseScene {
 
     /**
      * A Dev tools button pressed while this floor is up (or its hotkey):
-     * `nextFloor` (N), `bossFloor` (G), `generator` (ESC) and `species`
-     * (the prototype species picker). Behind the developer gate; resolves
+     * `nextFloor` (N), `bossFloor` (G), `generator` (ESC) and `spriteViewer`
+     * (V). Behind the developer gate; resolves
      * to why it did nothing, or null when it acted.
      */
     devAction(action: DungeonDevAction): DungeonDevRefusal | null {
@@ -5727,8 +5735,8 @@ export class DungeonScene extends BaseScene {
             case 'generator':
                 this.openDungeonGenerator();
                 return null;
-            case 'species':
-                this.openPokemonSelector();
+            case 'spriteViewer':
+                this.openSpriteViewerHere();
                 return null;
         }
     }
@@ -5743,25 +5751,14 @@ export class DungeonScene extends BaseScene {
         );
     }
 
-    private openPokemonSelector() {
-        this.dialogService.open(
-            DialogPokemonSelectorComponent,
-            {
-                data: {
-                    currentPokemonId: this.currentPokemonId,
-                    allPokemonList,
-                    loader: this.pokemonLoader,
-                    scene: this,
-                    // NEW: pass dungeon props
-                    currentMapName: this.currentMapName,
-                },
-                // No pane size — the dialog root sizes itself (full screen by
-                // default, user-resizable with the size persisted)
-            },
-            // Screen-space dialog: sized in real px, opts out of the
-            // canvas-follow zoom (--ui-magnification) which would push it off
-            { scaled: false },
-        );
+    /**
+     * The sprite viewer (Dev tools → Pokémon), the one sprite tool: the old
+     * `?debug` Pokémon picker it replaced swapped the leader, played
+     * animations and particles on it and changed the tileset, and the
+     * viewer's "Use as leader" and its live panel do each of those now.
+     */
+    private openSpriteViewerHere(): void {
+        void openSpriteViewer(this.dialogService, this.debugTools);
     }
 
     private async switchPokemon(pokemonId: string): Promise<void> {

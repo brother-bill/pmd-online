@@ -6298,8 +6298,7 @@
                 "title": "Developer",
                 "timeLabel": "Time of day",
                 "timeLive": "Live clock",
-                "timeHint": "Pins the town’s light to an hour (New York time) on this device only, to check dusk and night. Live clock follows the real time again; a reload does too.",
-                "openHint": "Story and map browsers, the sprite viewer, resets, dungeon overlays, the time of day and more."
+                "timeHint": "Pins the town’s light to an hour (New York time) on this device only, to check dusk and night. Live clock follows the real time again; a reload does too."
             },
             "audio": {
                 "rhythmTiming": "Rhythm timing",
@@ -15338,7 +15337,8 @@
         },
         "variants": {
             "title": "Variants",
-            "base": "Base"
+            "base": "Base",
+            "none": "This species has only its base coat."
         },
         "trait": {
             "shiny": "shiny",
@@ -15404,7 +15404,8 @@
             "sheetBad": "{{width}} x {{height}} px, expected {{expectedWidth}} x {{expectedHeight}} (frame size x {{frames}} frames x {{directions}} directions)",
             "sheetPending": "not loaded yet",
             "durationsBad": "{{durations}} durations for {{frames}} frames",
-            "file": "File"
+            "file": "File",
+            "none": "Pick an animation to see its numbers."
         },
         "check": {
             "run": "Check every sheet",
@@ -15430,6 +15431,36 @@
             "hint": "Swaps your dungeon leader to this species and coat (the O swap), so you can walk and attack with it.",
             "notInDungeon": "Enter a dungeon first: the leader swap is a dungeon tool.",
             "notLoaded": "Load a species with a manifest first."
+        },
+        "portraits": {
+            "title": "Portraits ({{count}})",
+            "loading": "Loading portraits…",
+            "none": "No portraits for this species.",
+            "from": "Shown from variant {{variant}} (this coat has none of its own)."
+        },
+        "live": {
+            "title": "On the dungeon floor",
+            "notInDungeon": "On a dungeon floor, this plays the animation and particles on your leader and changes the tileset.",
+            "play": "Play {{animation}} on the leader",
+            "particles": "Particles ({{count}}): search",
+            "once": "Once",
+            "timed": "2 s",
+            "toward": "3 tiles",
+            "noParticles": "No particle matches.",
+            "tileset": "Dungeon tileset: search",
+            "tilesetChecking": "Checking {{name}}…",
+            "tilesetMissing": "{{name}} has no atlas on the CDN.",
+            "tilesetApplied": "Floor redrawn on {{name}}."
+        },
+        "tabs": {
+            "label": "What to show",
+            "animations": "Animations",
+            "variants": "Variants",
+            "species": "Species",
+            "playback": "Playback",
+            "numbers": "Numbers",
+            "portraits": "Portraits",
+            "floor": "Floor"
         }
     },
     "devTools": {
@@ -15452,11 +15483,16 @@
             "session": "Session"
         },
         "story": {
-            "browser": "Story browser",
-            "browserHint": "Every act, cutscene, quest and dialog: play one, jump to any story point, edit flags. Runs on a throwaway dev save slot.",
+            "browser": "Story browser: jump to any scene",
+            "browserHint": "Every story point by act and plot line: Play one, then Back, Replay and Next from its banner. Runs on a throwaway dev save slot; Restore gives your save back.",
             "resetAll": "Reset story — everything",
             "resetAct1": "Reset story — Act 1 only",
-            "resetMissions": "Reset missions — every accepted job"
+            "resetMissions": "Reset missions — every accepted job",
+            "script": "Story script (every scene, playable)",
+            "dialogs": "Dialogs (play any in the story box)",
+            "flags": "Story flags (edit the record)",
+            "overview": "Game overview and coverage",
+            "resets": "Resets"
         },
         "maps": {
             "browser": "Map browser",
@@ -15465,8 +15501,7 @@
             "zoneBrowserHint": "Dev and e2e builds only."
         },
         "pokemon": {
-            "species": "Species picker (prototype)",
-            "speciesHint": "Swaps the leader to one of the prototype species. On a dungeon floor only."
+            "viewerHint": "Any species, coat and animation, its portraits, and on a floor: the leader swap, particles and the tileset. On a floor, press"
         },
         "progress": {
             "reset": "Reset dungeon progression",
@@ -15509,7 +15544,7 @@
             "damageTrace": "Damage trace",
             "damageTraceHint": "Lists every hit on a floor: raw damage, tuned damage and HP left.",
             "colliderMarkers": "Collider markers",
-            "colliderMarkersHint": "Outlines colliders and placeholders on town maps and logs map clicks. Applies on the next map entry.",
+            "colliderMarkersHint": "Outlines every collider (physics bodies, map placeholders) and logs map clicks. Applies on the next map entry.",
             "netcodeLog": "Netcode log",
             "netcodeLogHint": "Prints the [MPSync] lines to the console. window.__mpDebug in the console overrides it."
         },

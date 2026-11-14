@@ -93,9 +93,9 @@ const MARKED_REGION_TAG = /<[a-z][\w-]*\s[^>]*?\bappPmdDialogScroll\b[^>]*>/g;
  * Named rather than inferred, so a windowed dialog that grows a scroller by
  * accident still fails the windowed rule.
  */
-const CHOOSER_BESIDE_PROSE = new Set([
-    // The ?debug species list beside the chosen Pokémon's details.
-    'pokemon-selector-dialog/pokemon-selector-dialog.component.ts',
+const CHOOSER_BESIDE_PROSE = new Set<string>([
+    // Empty since 2026-11-14: its one member, the ?debug Pokémon picker,
+    // was folded into the sprite viewer and deleted.
 ]);
 
 /**

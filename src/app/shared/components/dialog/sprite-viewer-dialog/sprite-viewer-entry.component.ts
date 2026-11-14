@@ -53,7 +53,9 @@ export const SPRITE_VIEWER_TOOL = {
     styles: [
         `
             :host { display: contents; }
-            .entry { font: inherit; text-align: left; }
+            /* The host list's entry: full width, its font, wrapped, never
+               clipped, so it sizes like the Dev tools hub's other buttons. */
+            .entry { font: inherit; text-align: left; width: 100%; min-height: 24px; height: auto; white-space: normal; }
             .hint { margin: 4px 0 0; font-size: 0.8125rem; line-height: 1.35; opacity: 0.85; }
         `,
     ],

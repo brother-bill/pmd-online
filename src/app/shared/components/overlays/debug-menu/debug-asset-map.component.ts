@@ -182,7 +182,7 @@ const MOODS_STORAGE_KEY = 'pmd-debug-music-moods';
             .map-panel {
                 position: fixed;
                 top: 12px;
-                left: 264px;
+                left: var(--dev-hub-right, 264px);
                 right: 12px;
                 bottom: 12px;
                 z-index: 10001;

@@ -867,6 +867,16 @@ export class DungeonGroundMenuComponent {
         ];
         if (this.canRest()) rows.push(groundRow('Rest (save & leave)', () => this.doRest()));
         if (this.canMega()) rows.push(groundRow('Mega Evolve', () => this.doMegaEvolve()));
+        // The Dev tools hub (owner 2026-11-14): the pad's and touch's way in
+        // on a floor, behind the developer gate (F3 is the keyboard's).
+        if (this.debugTools.canUseDevTools()) {
+            rows.push(
+                groundRow(this.t('devTools.open'), () => {
+                    this.closeMenu();
+                    this.debugTools.openHub();
+                }),
+            );
+        }
         if (this.tutorialSkip.eligible()) {
             rows.push(
                 groundRow(this.t('story.tutorial.skip.label'), () => this.skipTutorial(), {

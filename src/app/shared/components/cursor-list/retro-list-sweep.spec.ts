@@ -78,7 +78,6 @@ const SURFACES: readonly Surface[] = [
     { name: 'home-residents-dialog', file: `${DIALOGS}/home-residents-dialog/home-residents-dialog.component.ts`, windows: true },
     { name: 'hub-menu.component', file: `${OVERLAYS}/hub-menu/hub-menu.component.ts`, windows: true },
     { name: 'home-editor', docCell: '`home-editor` palette', file: `${OVERLAYS}/home-editor/home-editor.component.ts`, windows: true },
-    { name: 'pokemon-selector-dialog', file: `${DIALOGS}/pokemon-selector-dialog/pokemon-selector-dialog.component.ts`, windows: true, keepsProse: true },
     { name: 'trade-post-dialog', file: `${DIALOGS}/trade-post-dialog/trade-post-dialog.component.ts`, windows: true },
     // §8: the surfaces that keep free scrolling ON PURPOSE. Listed here so
     // "finishing the migration" by converting the combat log fails loudly.

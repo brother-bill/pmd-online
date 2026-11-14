@@ -62,7 +62,7 @@ import {
 } from '../../../../core/services/debug-tools/dungeon-dev-actions';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
-import { openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
+import { type StoryDevTab, openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
 import { spriteLoadMeter } from '../../../lib/dungeon/dungeon-player/sprite-load-meter';
 import { SpriteViewerEntryComponent } from '../../dialog/sprite-viewer-dialog/sprite-viewer-entry.component';
 import { SaveSlotsDevRowComponent } from '../../dialog/audio-settings-dialog/save-slots-dev-row.component';
@@ -204,10 +204,28 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
 
                 <section aria-labelledby="dev-sec-story">
                     <h3 class="debug-section" id="dev-sec-story">{{ t('devTools.section.story') }}</h3>
-                    <button type="button" libGameBtn variant="secondary" data-testid="open-story-browser" (click)="openStoryBrowser()">
+                    <!-- The first thing in the hub (owner 2026-11-14: switching
+                         between story scenes, stepping back and forward and
+                         choosing plot lines "is important"). The browser's
+                         Story tab lists every point by act and plot line;
+                         its banner then steps Back / Replay / Next. -->
+                    <button type="button" libGameBtn class="lead" data-testid="open-story-browser" aria-describedby="dev-story-hint" (click)="openStoryBrowser('story')">
                         {{ t('devTools.story.browser') }}
                     </button>
-                    <p class="hint">{{ t('devTools.story.browserHint') }}</p>
+                    <p class="hint" id="dev-story-hint">{{ t('devTools.story.browserHint') }}</p>
+                    <button type="button" libGameBtn variant="secondary" (click)="openStoryBrowser('script')">
+                        {{ t('devTools.story.script') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="openStoryBrowser('dialogs')">
+                        {{ t('devTools.story.dialogs') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="openStoryBrowser('flags')">
+                        {{ t('devTools.story.flags') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="openStoryBrowser('overview')">
+                        {{ t('devTools.story.overview') }}
+                    </button>
+                    <h4 class="debug-subsection">{{ t('devTools.story.resets') }}</h4>
                     <button type="button" libGameBtn variant="secondary" (click)="run('Story reset (all)', resetStoryAll)">
                         {{ t('devTools.story.resetAll') }}
                     </button>
@@ -242,10 +260,10 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                          sprite code (owner request 2026-11-14). A CDK dialog,
                          so the hub closes as it opens. -->
                     <app-sprite-viewer-entry [hint]="false" (opened)="steppedAside()" />
-                    <button type="button" libGameBtn variant="secondary" aria-describedby="dev-species-hint" (click)="dungeon('species')">
-                        {{ t('devTools.pokemon.species') }}
-                    </button>
-                    <p class="hint" id="dev-species-hint">{{ t('devTools.pokemon.speciesHint') }}</p>
+                    <p class="hint">
+                        {{ t('devTools.pokemon.viewerHint') }}
+                        <kbd class="hotkey" [attr.aria-label]="t('devTools.hotkey', { key: 'V' })">V</kbd>
+                    </p>
                 </section>
 
                 <section aria-labelledby="dev-sec-progress">
@@ -422,45 +440,57 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
     `,
     styles: [
         `
+            /* A canvas sibling (phaser-game.component.html): nothing scales
+               it, so ONE font size is magnified off --ui-magnification and
+               every other length is em off it (ui-scale.config.ts). 13.5px
+               at 1080p. The panel's width is a length the side panels
+               (asset map, zone browser, gallery) read, so they sit to its
+               right at any magnification. */
             :host {
                 position: fixed;
                 top: 0;
                 left: 0;
-                z-index: 10000;
+                z-index: var(--pmd-z-dev-tools, 950);
+                font-size: max(12px, calc(4.5px * var(--ui-magnification, 3)));
+                --dev-hub-width: calc(19 * max(12px, calc(4.5px * var(--ui-magnification, 3))));
+                --dev-hub-right: calc(24px + var(--dev-hub-width));
             }
 
-            /* Screen space beside the canvas, at a fixed 240px so the asset
-               map and zone browser (left: 264px) sit to its right. */
             .debug-panel {
                 position: fixed;
                 top: 12px;
                 left: 12px;
-                width: 240px;
+                width: var(--dev-hub-width);
+                max-width: calc(100vw - 24px);
                 box-sizing: border-box;
                 background: rgba(10, 14, 26, 0.96);
                 border: 2px solid #4a5a7a;
                 border-radius: 6px;
-                padding: 10px;
+                padding: 0.75em;
                 font-family: monospace;
-                font-size: 13px;
                 line-height: 1.35;
                 color: #d8e0f0;
                 display: flex;
                 flex-direction: column;
-                gap: 4px;
+                gap: 0.3em;
                 pointer-events: auto;
                 /* Taller than any viewport: without a scroll region the last
                    sections sat off the bottom, out of reach of a pointer.
-                   The host is a sibling of .overlay-wrapper, not inside it,
-                   so this is real screen px and the viewport is the bound. */
+                   This is real screen px and the viewport is the bound. */
                 max-height: calc(100dvh - 24px);
                 overflow-y: auto;
             }
 
+            /* Every entry the same: full width, the panel's own font, text
+               left and wrapped, never clipped. The sprite viewer's entry is
+               its own component and says the same in its own styles. */
             .debug-panel button {
                 font: inherit;
                 text-align: left;
                 min-height: 24px;
+                width: 100%;
+                white-space: normal;
+                height: auto;
             }
 
             section {
@@ -479,11 +509,12 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
 
             .debug-title h2 {
                 margin: 0;
-                font-size: 15px;
+                font-size: 1.15em;
                 color: #ffd76a;
             }
 
-            .debug-title .close {
+            .debug-panel .debug-title .close {
+                width: auto;
                 margin-left: auto;
             }
 
@@ -494,7 +525,7 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
             .hint {
                 margin: 0 0 2px;
                 color: #aab4c8;
-                font-size: 12px;
+                font-size: 0.9em;
             }
 
             /* The asset-base override is invisible once the URL is gone —
@@ -516,13 +547,13 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                 margin: 8px 0 0;
                 color: #c8d0e0;
                 text-transform: uppercase;
-                font-size: 12px;
+                font-size: 0.9em;
                 letter-spacing: 0.08em;
             }
 
             .debug-subsection {
                 margin: 6px 0 0;
-                font-size: 12px;
+                font-size: 0.9em;
                 color: #c8d0e0;
             }
 
@@ -758,10 +789,10 @@ export class DebugMenuComponent {
         this.close();
     }
 
-    /** Story → Story browser: the hub closes, so the browser has the screen. */
-    protected openStoryBrowser(): void {
+    /** Story → the story browser on one of its tabs: the hub closes, so the browser has the screen. */
+    protected openStoryBrowser(tab: StoryDevTab): void {
         this.close();
-        void openStoryDevPanel(this.dialogs);
+        void openStoryDevPanel(this.dialogs, { tab });
     }
 
     /** Maps → Map browser: the hub closes, so the preview has the screen. */
@@ -775,7 +806,7 @@ export class DebugMenuComponent {
 
     /**
      * A dungeon button (`dungeon-dev-actions.ts`): next floor, boss floor,
-     * the generator, the species picker. Off a floor it says so; one that
+     * the generator. Off a floor it says so; one that
      * opens a dialog closes the hub so the dialog has the pad.
      */
     protected dungeon(action: DungeonDevAction): void {
@@ -785,7 +816,7 @@ export class DebugMenuComponent {
             this.status.set(`✖ ${this.t(REFUSAL_KEYS[refusal])}`);
             return;
         }
-        if (action === 'generator' || action === 'species') {
+        if (action === 'generator' || action === 'spriteViewer') {
             this.close();
             return;
         }

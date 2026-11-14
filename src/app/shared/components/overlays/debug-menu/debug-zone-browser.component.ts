@@ -232,7 +232,7 @@ type Detail =
     styles: [
         `
             .zb-panel {
-                position: fixed; top: 12px; left: 264px; right: 12px; bottom: 12px; z-index: 10001;
+                position: fixed; top: 12px; left: var(--dev-hub-right, 264px); right: 12px; bottom: 12px; z-index: 10001;
                 background: rgba(10, 14, 26, 0.97); border: 2px solid #4a5a7a; border-radius: 6px;
                 padding: 10px; font-family: monospace; font-size: 12px; color: #d8e0f0;
                 display: flex; flex-direction: column; gap: 6px; pointer-events: auto;
