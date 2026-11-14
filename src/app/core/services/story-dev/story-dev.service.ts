@@ -77,7 +77,7 @@ export type StoryDevRefusal =
     | 'cancelled';
 
 export const STORY_DEV_REFUSALS: Readonly<Record<StoryDevRefusal, string>> = {
-    gate: 'The story browser needs ?dev and an admin account.',
+    gate: 'The story browser needs ?dev (or ?debug) and an admin account.',
     backup: 'Could not park your real save in this browser (storage full or blocked), so the dev slot was not opened.',
     busy: 'Still working on the last action.',
     'no-scene': 'No scene is up yet.',
@@ -165,7 +165,7 @@ const SCENE_WAIT_MS = 60_000;
 const ELAPSED_TICK_MS = 1_000;
 
 /**
- * Settings → Developer → Story browser (owner, 2026-10-26): play any
+ * Dev tools → Story → Story browser (owner, 2026-10-26): play any
  * cutscene or dialog, jump to any story point, step a beat at a time and edit
  * the flags, all on a throwaway dev slot.
  *
@@ -256,9 +256,9 @@ export class StoryDevService {
 
     private cachedTimeline: StoryTimeline | null = null;
 
-    /** The developer-settings gate (`DebugToolsService.canUseDevSettings`). */
+    /** The developer gate (`DebugToolsService.canUseDevTools`). */
     available(): boolean {
-        return this.tools.canUseDevSettings();
+        return this.tools.canUseDevTools();
     }
 
     /** Why no jump can start right now (the panel says it beside the action), or null. */

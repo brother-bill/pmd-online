@@ -13,7 +13,7 @@ import type { MapPreviewEntry, MapPreviewGroup } from '../../../config/map-previ
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 const REFUSALS: Readonly<Record<MapPreviewRefusal, string>> = {
-    gate: 'The map browser needs ?dev and an admin account.',
+    gate: 'The map browser needs ?dev (or ?debug) and an admin account.',
     'no-target': 'This map cannot be previewed safely (see its note).',
     'no-scene': 'No scene is up yet.',
     origin: 'Start a preview from the square, a district, your plot or your house — not mid-run or mid-scene.',
@@ -28,7 +28,7 @@ interface MapBrowserSection {
 }
 
 /**
- * Settings → Developer → Map browser (owner, 2026-10-22): every non-dungeon
+ * Dev tools → Maps → Map browser (owner, 2026-10-22): every non-dungeon
  * map in the game (`MAP_PREVIEW_ENTRIES`), searchable and grouped, each row
  * a button that teleports into a no-save PREVIEW (`MapPreviewService`).
  * Rows that cannot be previewed safely stay listed, disabled, with why.

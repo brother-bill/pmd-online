@@ -139,8 +139,9 @@ export default defineConfig({
      * The suite used to boot the development configuration (`optimization:
      * false`, `sourceMap: true`), so all ~120 page loads in a run re-parsed
      * an unminified Phaser bundle. The `e2e` configuration is production
-     * optimisation plus `environment.debugHooks`, so `__pmdTestApi` and the F3
-     * menu still install (see `src/environments/environment.e2e.ts`). It
+     * optimisation plus `environment.debugHooks`, so `__pmdTestApi` still
+     * installs (see `src/environments/environment.e2e.ts`); the F3 Dev tools
+     * hub wants `?dev`, which the specs about it add. It
      * builds into `dist/apps/pmd-online-e2e`, deliberately NOT the production
      * output the deploy workflow publishes.
      *

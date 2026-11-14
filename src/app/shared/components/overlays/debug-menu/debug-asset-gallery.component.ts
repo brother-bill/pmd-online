@@ -228,7 +228,7 @@ const KIND_LABELS: Record<GalleryKind, string> = {
             :host {
                 position: fixed;
                 top: 12px;
-                left: 264px;
+                left: var(--dev-hub-right, 264px);
                 width: 440px;
                 bottom: 12px;
                 z-index: 10001;

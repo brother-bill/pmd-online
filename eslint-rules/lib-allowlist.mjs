@@ -80,10 +80,6 @@ export const LIB_ALLOWLIST = {
             count: 6,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },
-        'src/app/shared/components/overlays/debug-menu/debug-menu.component.ts': {
-            count: 28,
-            reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
-        },
         'src/app/shared/components/overlays/debug-menu/debug-zone-browser.component.ts': {
             count: 6,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
@@ -204,10 +200,6 @@ export const LIB_ALLOWLIST = {
         },
         'src/app/shared/components/overlays/debug-menu/debug-asset-gallery.component.ts': {
             count: 1,
-            reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
-        },
-        'src/app/shared/components/overlays/debug-menu/debug-menu.component.ts': {
-            count: 2,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },
         'src/app/shared/components/overlays/debug-menu/debug-zone-browser.component.ts': {

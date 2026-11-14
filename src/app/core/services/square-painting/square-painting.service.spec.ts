@@ -44,7 +44,7 @@ function make(): SquarePaintingService {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
-            { provide: DebugToolsService, useValue: { canUseDevSettings: () => gateOpen } },
+            { provide: DebugToolsService, useValue: { canUseDevTools: () => gateOpen } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
         ],
     });

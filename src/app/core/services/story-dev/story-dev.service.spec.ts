@@ -215,7 +215,7 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
-            { provide: DebugToolsService, useValue: { canUseDevSettings: () => true } },
+            { provide: DebugToolsService, useValue: { canUseDevTools: () => true } },
             { provide: CrashReportService, useValue: crashReports },
             { provide: SceneService, useValue: { getCurrentScene: () => scene } },
             { provide: SyncService, useValue: { buildSaveBlob: async () => ({ profile: {}, roster: [], savedAt: 'now' }) } },

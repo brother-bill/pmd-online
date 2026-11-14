@@ -1414,6 +1414,7 @@ function stagingHarness(hooks: {
         districtLabels: new Set(),
         clearInteractables: vi.fn(),
         hubMenu: { setSceneGate: () => () => {} },
+        debugTools: { canUseDevTools: () => false, isOn: () => false },
         musicService: { play: vi.fn() },
         ensureGroundSurfaceAssets: vi.fn(async () => {}),
         adoptMap: (mounted: MountedDistrictMap) => {

@@ -656,7 +656,7 @@ export class RestaurantScene extends DistrictScene {
         if (pending) await this.startService(pending, { tutorial });
         else if (watch) await this.watchService(watch);
         else if (this.mapPreview.active()) {
-            // A developer map preview (Settings → Developer → Map browser)
+            // A developer map preview (Dev tools → Maps → Map browser)
             // shows the dining room only: no title card, no service.
         } else {
             // Walking in is the title card (§16.5); a room rebuilt for a dealt

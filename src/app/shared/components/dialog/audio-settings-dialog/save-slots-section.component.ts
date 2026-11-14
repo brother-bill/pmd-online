@@ -28,7 +28,7 @@ const BLOCK_KEYS: Record<SaveSlotSwitchBlock, string> = {
 /**
  * Settings → Save slots (owner 2026-11-03): the two saves, which one is in
  * use, and the way to the other. Slot 2 shows as locked, with what opens it,
- * until the first campaign is finished (or Settings → Developer opens it).
+ * until the first campaign is finished (or Dev tools → Time and previews opens it).
  *
  * A row per slot in a list named by the heading, each with its state in
  * words; the one action per row is a real `libGameBtn`, and the switch is

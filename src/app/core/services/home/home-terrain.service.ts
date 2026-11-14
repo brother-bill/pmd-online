@@ -111,7 +111,7 @@ export class HomeTerrainService {
 
     /**
      * The descriptor-carrying row, resolved with the default. A developer
-     * map preview of a camp (Settings → Developer → Map browser) stands the
+     * map preview of a camp (Dev tools → Maps → Map browser) stands the
      * plot on THAT ground for the preview's length without touching the
      * save, which still says the player's own pick (`terrain()`).
      */

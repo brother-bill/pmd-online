@@ -21,6 +21,7 @@ import { AssetService } from '../../services/asset.service';
 import { SaveService } from '../../services/save/save.service';
 import { DialogService } from '../../services/dialog/dialog.service';
 import { SignInDialogComponent } from '../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
+import { DebugToolsService } from '../../services/debug-tools/debug-tools.service';
 import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { MusicService } from '../../services/music/music.service';
 import { GraphicsNoticeService } from '../../services/graphics-notice/graphics-notice.service';
@@ -41,6 +42,7 @@ export class MainMenuScene extends BaseScene {
     private readonly assetService = inject(AssetService);
     private readonly saveService = inject(SaveService);
     private readonly dialogService = inject(DialogService);
+    private readonly devTools = inject(DebugToolsService);
     private readonly music = inject(MusicService);
     private readonly storyState = inject(StoryStateService);
     private readonly homeArrival = inject(HomeArrivalService);
@@ -109,6 +111,20 @@ export class MainMenuScene extends BaseScene {
                 },
             },
         ];
+        // Dev tools (owner 2026-11-14): the touch and pad way to the hub from
+        // here (F3 is the keyboard's), behind the developer gate. Read once,
+        // at the menu's build: a production admin whose grant lands after it
+        // uses F3, or the Tab menu's row once in town.
+        if (this.devTools.canUseDevTools()) {
+            mainMenuOptions.push({
+                label: this.trans.instant('devTools.open'),
+                description: this.trans.instant('devTools.openHint'),
+                action: () => {
+                    this.playSfx('menuClick');
+                    this.devTools.openHub();
+                },
+            });
+        }
         // Keyboard + gamepad navigation is now driven by the ngx-ui
         // <lib-game-menu> component via LibGamepadService, so we no longer
         // need to wire up the Phaser-bound InputManagerService here.

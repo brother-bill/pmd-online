@@ -1,5 +1,5 @@
 /**
- * The story as one ordered line (Settings → Developer → Story browser).
+ * The story as one ordered line (Dev tools → Story → Story browser).
  *
  * Built from the real registries every time it is asked for: the campaign
  * registry's beats and gates (doc 35), the dungeon registry's unlock chain

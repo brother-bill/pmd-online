@@ -1,5 +1,5 @@
 import { isDevMode } from '@angular/core';
-import { debugQuery } from '../../debug/debug-query';
+import { devFlag } from '../../debug/debug-query';
 
 /**
  * What one scene entry asked the CDN for, in sprite files.
@@ -10,7 +10,8 @@ import { debugQuery } from '../../debug/debug-query';
  * queues files — so it sees every caller (loader service, HubWorldPlayer,
  * cutscene stage) without any of them knowing it exists.
  *
- * Dev builds always; production only with `?debug`, the same opt-in as
+ * Dev builds always; production only with the developer flag (`?dev`, or
+ * its alias `?debug`), the same opt-in as
  * `__pmdTestApi` and the floor-skip hotkeys. Disabled, every method is a
  * couple of early returns.
  *
@@ -85,9 +86,9 @@ class SpriteLoadMeter {
 
     /**
      * Turn the meter on. Called once at startup; pass a value to force it
-     * (the specs do), omit it for the standard dev-or-?debug gate.
+     * (the specs do), omit it for the standard dev-build-or-flag gate (`?dev`, or its alias `?debug`).
      */
-    install(enabled = isDevMode() || debugQuery()): void {
+    install(enabled = isDevMode() || devFlag()): void {
         this.enabled = enabled;
     }
 

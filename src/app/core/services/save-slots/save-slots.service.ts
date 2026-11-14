@@ -120,7 +120,7 @@ export class SaveSlotsService {
         if (complete && !this._pointer().unlocked) this.store({ ...this._pointer(), unlocked: true });
     }
 
-    /** Settings → Developer: open (or close again) slot 2 without finishing the campaign. */
+    /** Dev tools → Time and previews: open (or close again) slot 2 without finishing the campaign. */
     setDevUnlocked(on: boolean): boolean {
         return this.store({ ...this._pointer(), devUnlocked: on });
     }

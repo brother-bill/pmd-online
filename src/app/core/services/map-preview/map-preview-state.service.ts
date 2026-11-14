@@ -2,7 +2,7 @@ import { Injectable, computed, signal } from '@angular/core';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 
 /**
- * What a developer map preview (Settings → Developer → Map browser) is
+ * What a developer map preview (Dev tools → Maps → Map browser) is
  * showing right now, and nothing else: no dependencies, so the services the
  * preview has to quieten (`StoryDirectorService`, `SyncService`,
  * `HomeTerrainService`) can read it without a cycle through

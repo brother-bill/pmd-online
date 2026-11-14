@@ -160,7 +160,7 @@ export class BeachIntroScene extends BaseScene {
         // would find the scene still CREATING and mount nothing.
         this.events.once(Phaser.Scenes.Events.CREATE, () => void this.mountSea(lighting));
 
-        // A developer map preview (Settings → Developer → Map browser) shows
+        // A developer map preview (Dev tools → Maps → Map browser) shows
         // the stage lit and empty: no cast, no script, nothing recorded.
         if (this.previewOnly) {
             this.cover.setAlpha(0);

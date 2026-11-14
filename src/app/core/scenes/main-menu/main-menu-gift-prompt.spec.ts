@@ -10,6 +10,8 @@ vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).
 function scene() {
     const promptOnMenu = vi.fn();
     const menu = Object.assign(Object.create(MainMenuScene.prototype), {
+        // The developer gate, shut: a player's floor.
+        devTools: { canUseDevTools: () => false, isOn: () => false },
         trans: { instant: (key: string) => key },
         menuController: { openMenu: vi.fn() },
         add: { image: vi.fn(() => ({ width: 1920, height: 1080, setScale: vi.fn() })) },

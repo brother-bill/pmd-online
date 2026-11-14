@@ -505,7 +505,7 @@ export class SyncService {
      */
     async pushSnapshot(): Promise<boolean> {
         if (this.offerOpen()) return false;
-        // Never mid-preview (Settings → Developer → Map browser): the save
+        // Never mid-preview (Dev tools → Maps → Map browser): the save
         // on disk may be a previewed map's, and it is put back on Return.
         // The checkpoint is held, not dropped: it runs as the preview ends.
         if (this.mapPreview.active()) {

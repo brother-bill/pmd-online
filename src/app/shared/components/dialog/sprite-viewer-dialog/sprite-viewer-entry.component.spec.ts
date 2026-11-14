@@ -7,8 +7,8 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SpriteViewerEntryComponent } from './sprite-viewer-entry.component';
 
 /**
- * The sprite viewer's one entry (F3, Settings, a future Dev tools hub): it
- * shows only behind `canUseSpriteViewer()`, and tells its host once the
+ * The sprite viewer's one entry (the Dev tools hub's Pokémon section): it
+ * shows only behind `canUseDevTools()`, and tells its host once the
  * viewer has opened.
  */
 function mount(allowed: boolean, hint = true) {
@@ -16,7 +16,7 @@ function mount(allowed: boolean, hint = true) {
     TestBed.configureTestingModule({
         imports: [SpriteViewerEntryComponent],
         providers: [
-            { provide: DebugToolsService, useValue: { canUseSpriteViewer: () => allowed } },
+            { provide: DebugToolsService, useValue: { canUseDevTools: () => allowed } },
             { provide: DialogService, useValue: { open } },
             { provide: TranslationService, useValue: keyEchoTranslation() },
         ],

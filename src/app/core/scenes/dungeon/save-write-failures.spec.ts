@@ -60,6 +60,7 @@ describe('a dungeon save write that rejects', () => {
             run,
             dungeonTurnStore: store,
             input: {},
+            debugTools: { canUseDevTools: () => false, isOn: () => false },
             onBus: (event: string, handler: () => Promise<void>) => handlers.set(event, handler),
             // The REAL persistLeader, down to its write.
             persistLeader: DungeonScene.prototype['persistLeader'],

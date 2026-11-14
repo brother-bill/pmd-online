@@ -1,7 +1,28 @@
 import type { Scene } from 'phaser';
 import { DungeonConfig } from '../../config/dungeon.config';
 import type { LoggerService } from '../../../core/services/logger/logger.service';
+import type { DevToolToggle } from '../../../core/services/debug-tools/dev-tool-toggles';
 
+/**
+ * The Dev tools switches a dungeon overlay reads (`DebugToolsService`'s
+ * `isOn` and `flipToggle`): the switch AND the gate, and a flip for the
+ * overlay's own hotkey. An interface here rather than a `Pick` of the
+ * service, so this file never pulls the service's graph into whatever
+ * imports it (the scripts project does).
+ */
+export interface DevToolSwitches {
+    isOn(id: DevToolToggle): boolean;
+    flipToggle(id: DevToolToggle): boolean;
+}
+
+/**
+ * The tile grid and coordinate hover (Dev tools → Dungeon → Tile grid).
+ *
+ * Built only behind the developer gate. What it shows is the hub's
+ * `tileGrid` switch, off by default: the hub's checkbox and the backtick
+ * hotkey flip the same switch, and {@link sync} (each frame, from the scene)
+ * draws or clears it, so a flip in the hub applies on the floor at once.
+ */
 export class DungeonDebugger {
     private debugGraphics: Phaser.GameObjects.Graphics;
     private debugEnabled = false;
@@ -11,6 +32,7 @@ export class DungeonDebugger {
     constructor(
         private scene: Scene,
         private readonly logger: Pick<LoggerService, 'debug'>,
+        private readonly switches: DevToolSwitches,
     ) {
         // Create graphics
         this.debugGraphics = scene.add.graphics();
@@ -30,22 +52,32 @@ export class DungeonDebugger {
         this.coordsText.setScrollFactor(0);
         this.coordsText.setVisible(false);
 
-        // Toggle on backtick (`) — the conventional debug-console key. It
-        // used to be 'D', which now drives WASD movement, so every step
-        // right flashed this grid on/off.
+        // Backtick (`), the conventional debug-console key, flips the hub's
+        // switch. It used to be 'D', which now drives WASD movement, so every
+        // step right flashed this grid on/off.
         scene.input.keyboard?.addKey('BACKTICK').on('down', () => {
-            this.debugEnabled = !this.debugEnabled;
-            if (this.debugEnabled) {
-                this.drawDebugGrid();
-                this.setupHoverDebug();
-                this.coordsText.setVisible(true);
-            } else {
-                this.debugGraphics.clear();
-                this.hoverGraphics.clear();
-                this.coordsText.setVisible(false);
-            }
-            this.logger.debug('Debug mode:', this.debugEnabled ? 'ON' : 'OFF');
+            this.switches.flipToggle('tileGrid');
+            this.sync();
         });
+        // Once, not per switch-on: a listener added on every flip piled up.
+        this.setupHoverDebug();
+        this.sync();
+    }
+
+    /** Draw or clear the grid to match the switch. Cheap when nothing changed. */
+    sync(): void {
+        const on = this.switches.isOn('tileGrid');
+        if (on === this.debugEnabled) return;
+        this.debugEnabled = on;
+        if (on) {
+            this.drawDebugGrid();
+            this.coordsText.setVisible(true);
+        } else {
+            this.debugGraphics.clear();
+            this.hoverGraphics.clear();
+            this.coordsText.setVisible(false);
+        }
+        this.logger.debug('Tile grid:', on ? 'ON' : 'OFF');
     }
 
     private drawDebugGrid() {

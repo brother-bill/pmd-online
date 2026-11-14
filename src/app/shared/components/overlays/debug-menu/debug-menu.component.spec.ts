@@ -1,6 +1,6 @@
 import { TranslationService } from '@singularity/ngx-utils';
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
-import { enableProdMode, isDevMode, signal } from '@angular/core';
+import { computed, enableProdMode, isDevMode, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../../../environments/environment';
@@ -18,7 +18,10 @@ import { ProgressionService } from '../../../../core/services/progression/progre
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
-import { DebugMenuComponent } from './debug-menu.component';
+import { DebugMenuComponent, HUB_TOGGLES } from './debug-menu.component';
+import { DEV_TOOL_TOGGLES, type DevToolToggle } from '../../../../core/services/debug-tools/dev-tool-toggles';
+import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
+import { SaveSlotsService } from '../../../../core/services/save-slots/save-slots.service';
 
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
@@ -42,17 +45,50 @@ function productionBuild(debugHooks: boolean): void {
     environment.debugHooks = debugHooks;
 }
 
-async function openMenu(admin: boolean) {
+/**
+ * `DebugToolsService` as the hub reads it: the gate, the hub's open state and
+ * the switches, over a gate the test sets.
+ */
+function fakeTools(gateOpen: boolean) {
+    const gate = signal(gateOpen);
+    const hub = signal(false);
+    const toggles = signal<Partial<Record<DevToolToggle, boolean>>>({});
+    const tools = {
+        gate,
+        canUseDevTools: () => gate(),
+        hubOpen: computed(() => hub() && gate()),
+        openHub: () => {
+            if (!gate()) return false;
+            hub.set(true);
+            return true;
+        },
+        closeHub: () => hub.set(false),
+        toggleHub: () => (hub() ? (hub.set(false), true) : tools.openHub()),
+        stored: (id: DevToolToggle) => toggles()[id] === true,
+        isOn: (id: DevToolToggle) => gate() && toggles()[id] === true,
+        setToggle: (id: DevToolToggle, on: boolean) => {
+            if (!gate()) return false;
+            toggles.update(t => ({ ...t, [id]: on }));
+            return true;
+        },
+    };
+    return tools;
+}
+
+async function openMenu(gateOpen = true) {
     const galleryOpen = signal(false);
+    const tools = fakeTools(gateOpen);
     TestBed.configureTestingModule({
         imports: [DebugMenuComponent],
         providers: [
             { provide: InputDeviceService, useValue: { choose: (keyboard: string) => keyboard } },
-            { provide: AssetService, useValue: { getBaseOverride: () => null, getAssetUrl: (key: string) => key } },
+            { provide: AssetService, useValue: { getBaseOverride: () => null, getAssetUrl: (key: string) => `https://cdn.test/${key}` } },
             { provide: AssetGalleryService, useValue: { open: galleryOpen, setOpen: (v: boolean) => galleryOpen.set(v) } },
-            { provide: DebugToolsService, useValue: { canUseDebugTools: signal(admin), canUseSpriteViewer: signal(true) } },
+            { provide: DebugToolsService, useValue: tools },
             { provide: SceneService, useValue: { getCurrentScene: () => undefined } },
-            // The sprite viewer's entry reads its label through it.
+            { provide: TownLightingService, useValue: { pinnedHour: signal(undefined), setDevHour: vi.fn() } },
+            { provide: SaveSlotsService, useValue: { pointer: signal({ devUnlocked: false }) } },
+            // Every label is a key: the echo makes them readable here.
             { provide: TranslationService, useValue: keyEchoTranslation() },
             // The live Garden panel reads the layout and the garden's day as it mounts.
             { provide: GardenService, useValue: { debugRain: signal('seeded'), today: async () => '2026-11-04' } },
@@ -66,16 +102,98 @@ async function openMenu(admin: boolean) {
     await TestBed.compileComponents();
     const fixture = TestBed.createComponent(DebugMenuComponent);
     fixture.detectChanges();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F3' }));
+    const f3 = new KeyboardEvent('keydown', { key: 'F3', cancelable: true });
+    document.dispatchEvent(f3);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const buttons = () => [...el.querySelectorAll<HTMLButtonElement>('.debug-btn')];
-    const zoneButton = () => buttons().find(b => b.textContent?.includes('Zone browser'));
-    return { fixture, el, buttons, zoneButton, galleryOpen };
+    const buttons = () => [...el.querySelectorAll<HTMLButtonElement>('.debug-panel button')];
+    const button = (key: string) => buttons().find(b => b.textContent?.trim() === key);
+    const zoneButton = () => button('devTools.maps.zoneBrowser');
+    return { fixture, el, buttons, button, zoneButton, galleryOpen, tools, f3 };
 }
 
-describe('debug menu: the zone browser gate', () => {
-    it('is closed to a production admin under ?debug, though the menu opens', async () => {
+describe('the Dev tools hub: who gets it', () => {
+    it('a player (gate shut): F3 is the browser\'s and nothing renders', async () => {
+        const { el, f3 } = await openMenu(false);
+        expect(f3.defaultPrevented).toBe(false);
+        expect(el.querySelector('.debug-panel')).toBeNull();
+    });
+
+    it('behind the open gate F3 opens it, with every section and a Close button', async () => {
+        const { el, f3, button } = await openMenu(true);
+        expect(f3.defaultPrevented).toBe(true);
+        expect(el.querySelector('[data-testid="dev-tools-hub"]')).not.toBeNull();
+        expect([...el.querySelectorAll('.debug-section')].map(h => h.textContent?.trim())).toEqual([
+            'devTools.section.story',
+            'devTools.section.maps',
+            'devTools.section.pokemon',
+            'devTools.section.progress',
+            'devTools.section.home',
+            'devTools.section.dungeon',
+            'devTools.section.time',
+            'devTools.section.network',
+            'devTools.section.session',
+        ]);
+        for (const id of ['open-story-browser', 'open-map-browser', 'open-sprite-viewer', 'dev-time-live']) {
+            expect(el.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();
+        }
+        expect(button('devTools.close')).toBeDefined();
+    });
+
+    it('closes with its Close button, with Escape, and with F3 again', async () => {
+        const { fixture, el, button, tools } = await openMenu(true);
+        button('devTools.close')!.click();
+        fixture.detectChanges();
+        expect(el.querySelector('.debug-panel')).toBeNull();
+
+        tools.openHub();
+        fixture.detectChanges();
+        el.querySelector('.debug-panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        fixture.detectChanges();
+        expect(el.querySelector('.debug-panel')).toBeNull();
+
+        tools.openHub();
+        fixture.detectChanges();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F3' }));
+        fixture.detectChanges();
+        expect(el.querySelector('.debug-panel')).toBeNull();
+    });
+});
+
+describe('the Dev tools hub: its switches', () => {
+    it('lists every switch once, off by default, each with its hotkey where it has one', async () => {
+        expect(HUB_TOGGLES.map(t => t.id).sort()).toEqual([...DEV_TOOL_TOGGLES].sort());
+        const { el } = await openMenu(true);
+        for (const row of HUB_TOGGLES) {
+            const box = el.querySelector<HTMLInputElement>(`[data-testid="dev-toggle-${row.id}"]`);
+            expect(box, row.id).not.toBeNull();
+            expect(box!.checked, row.id).toBe(false);
+            const kbd = box!.closest('label')!.querySelector('kbd');
+            expect(kbd?.textContent ?? null, row.id).toBe(row.hotkey);
+        }
+    });
+
+    it('a checkbox sets the switch', async () => {
+        const { fixture, el, tools } = await openMenu(true);
+        const box = el.querySelector<HTMLInputElement>('[data-testid="dev-toggle-colliderMarkers"]')!;
+        box.click();
+        fixture.detectChanges();
+        expect(tools.isOn('colliderMarkers')).toBe(true);
+        box.click();
+        fixture.detectChanges();
+        expect(tools.isOn('colliderMarkers')).toBe(false);
+    });
+
+    it('a dungeon button off a floor says so, and changes nothing', async () => {
+        const { fixture, el, button } = await openMenu(true);
+        button('devTools.dungeon.nextFloor')!.click();
+        fixture.detectChanges();
+        expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.refusal.not-in-dungeon');
+    });
+});
+
+describe('the Dev tools hub: the zone browser gate', () => {
+    it('is closed to a production admin, though the hub opens', async () => {
         productionBuild(false);
         const { el, buttons, zoneButton } = await openMenu(true);
         expect(el.querySelector('.debug-panel')).not.toBeNull();
@@ -85,7 +203,7 @@ describe('debug menu: the zone browser gate', () => {
 
     it('is open in the e2e build (debugHooks)', async () => {
         productionBuild(true);
-        const { zoneButton } = await openMenu(false);
+        const { zoneButton } = await openMenu(true);
         expect(zoneButton()).toBeDefined();
     });
 
@@ -93,7 +211,7 @@ describe('debug menu: the zone browser gate', () => {
         const fetchMap = vi.fn<typeof fetch>(async () => new Response('', { status: 404 }));
         vi.stubGlobal('fetch', fetchMap);
         expect(isDevMode()).toBe(true);
-        const { fixture, el, buttons, zoneButton, galleryOpen } = await openMenu(false);
+        const { fixture, el, button, zoneButton, galleryOpen } = await openMenu(true);
         galleryOpen.set(true);
         zoneButton()!.click();
         fixture.detectChanges();
@@ -102,21 +220,21 @@ describe('debug menu: the zone browser gate', () => {
         expect(el.querySelector('app-debug-zone-browser')).not.toBeNull();
         expect(galleryOpen()).toBe(false);
 
-        buttons().find(b => b.textContent?.includes('Asset map'))!.click();
+        button('devTools.assets.map')!.click();
         fixture.detectChanges();
         expect(el.querySelector('app-debug-zone-browser')).toBeNull();
         expect(el.querySelector('app-debug-asset-map')).not.toBeNull();
     });
 });
 
-describe('debug menu: keys inside it', () => {
-    it('keeps Tab and the walker keys in the menu, and lets F3 out to close it', async () => {
-        const { fixture, el } = await openMenu(false);
+describe('the Dev tools hub: keys inside it', () => {
+    it('keeps Tab and the walker keys in the hub, and lets F3 out to close it', async () => {
+        const { fixture, el } = await openMenu(true);
         const heard: string[] = [];
         const listen = (event: KeyboardEvent) => heard.push(event.key);
         document.addEventListener('keydown', listen);
         try {
-            const button = el.querySelector<HTMLButtonElement>('.debug-btn')!;
+            const button = el.querySelector<HTMLButtonElement>('.debug-panel button')!;
             for (const key of ['Tab', ' ', 'ArrowDown', 'F3']) {
                 button.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
             }
@@ -130,14 +248,14 @@ describe('debug menu: keys inside it', () => {
 
     it('carries the sprite viewer entry, the one way into it', async () => {
         productionBuild(true);
-        const { el } = await openMenu(false);
+        const { el } = await openMenu(true);
         expect(el.querySelector('app-sprite-viewer-entry [data-testid="open-sprite-viewer"]')?.textContent?.trim()).toBe(
             'spriteViewer.openFromMenu',
         );
     });
 
     it('carries the live Garden panel', async () => {
-        const { el } = await openMenu(false);
+        const { el } = await openMenu(true);
         expect(el.querySelector('app-debug-garden-panel [role="group"][aria-label="Garden controls"]')).not.toBeNull();
     });
 });

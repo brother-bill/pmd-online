@@ -430,17 +430,20 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   - That build is optimized, so **`isDevMode()` is false inside it** — the
     builder defines `ngDevMode: false` whenever script optimization is on and
     its own comment forbids defining it back. `environment.debugHooks` (only
-    `environment.e2e.ts` sets it) is what re-opens the two gates the suite
-    needs: `__pmdTestApi` and the F3 menu. `environment.spec.ts` pins that the
-    shipped build never carries it.
-  - Do **not** reach for `?debug` to fix a missing hook. It also rebinds
-    dungeon ESC to the generator dialog, paints district collider markers and
-    opens the fishing debug panel — the suite is supposed to play like a
-    player. Add the gate to `environment.debugHooks` instead.
-  - Everything still `isDevMode()`-only is therefore OFF for the suite:
-    arcade physics debug bodies, district collider outlines and the click
-    logger, the hub's dev zoom keys, the F3 damage trace. No spec asserts on
-    any of them; if you add one that needs one, the flag is the way in.
+    `environment.e2e.ts` sets it) is what re-opens the gate the suite
+    needs: `__pmdTestApi` (and the asset gallery panel it opens). The F3 Dev
+    tools hub is NOT on it: in the e2e build the hub wants `?dev`.
+    `environment.spec.ts` pins that the shipped build never carries it.
+  - Do **not** reach for `?dev` (or its alias `?debug`) to fix a missing
+    hook. It opens the Dev tools gate (the hub, its hotkeys, the Colosseum
+    preview) — the suite is supposed to play like a player. Add the gate to
+    `environment.debugHooks` instead. A spec whose subject IS a dev tool adds
+    `?dev` with `history.replaceState` and takes it off again
+    (`story-act1`'s F3 test, `map-browser`, `story-dev-panel`).
+  - Everything still `isDevMode()`-only is therefore OFF for the suite: the
+    hub's dev zoom keys and the texture-sweep log. The arcade body outlines,
+    district collider outlines, the click logger and the damage trace are
+    Dev tools switches now (off by default, `docs/debug-tools.md`).
 - **One timeout, 90s, in `playwright.config.ts` — there are no
   `test.setTimeout()` calls and new ones do not get added.** 66 of them
   (211 minutes of declared budget, against a suite averaging 63s a test)
@@ -1108,5 +1111,9 @@ bug, because it hand-rolled its buttons and focus CSS. So:
   above and obeyed it. `git add -A` (not `-a`, which stages only tracked
   files) and commit before you finish, and report `git status --porcelain` in
   the handoff.
-- Dev server: `ng serve --port 4201`; debug hotkeys and generators are
-  gated behind `?debug`.
+- Dev server: `ng serve --port 4201`. Every developer tool is the Dev
+  tools hub (F3, or the Dev tools row of the main, town and dungeon menus),
+  one gate `DebugToolsService.canUseDevTools()`: the dev server opens it with
+  no flag; the e2e build wants `?dev` (`?debug` is an alias); production wants
+  `?dev` and an admin. Overlays and hotkeys are switches in the hub, off by
+  default. Settings has no developer rows. Table: `docs/debug-tools.md`.

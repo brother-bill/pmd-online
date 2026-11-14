@@ -1,6 +1,6 @@
 /**
  * What the story browser lists, built from the registries
- * (Settings → Developer → Story browser, owner 2026-10-26: "i am not sure
+ * (Dev tools → Story → Story browser, owner 2026-10-26: "i am not sure
  * what our game has to offer as a whole and I need to start testing
  * everything + dialogs").
  *

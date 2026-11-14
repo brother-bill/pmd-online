@@ -12,7 +12,7 @@ export const MAP_PREVIEW_PAD_BUTTONS = { browse: LibGamepadButton.L3, back: LibG
 const PAD = { BROWSE: 'mapPreviewBrowse', BACK: 'mapPreviewReturn' } as const;
 
 /**
- * The developer map preview's banner (Settings → Developer → Map browser):
+ * The developer map preview's banner (Dev tools → Maps → Map browser):
  * up for as long as a preview is, saying which map this is and that nothing
  * is saved, with the two ways on — another map, or Return to where the
  * preview started. Screen space, a sibling of the canvas like the rejoin

@@ -39,7 +39,7 @@ function fakeScene() {
         // ── what onCreate reads ──
         unstuck: { register: () => () => {} },
         cameras: { main: { setAlpha: vi.fn(), setZoom: vi.fn(), zoom: 1 } },
-        debugTools: { canUseDebugTools: () => false },
+        debugTools: { canUseDevTools: () => false, isOn: () => false },
         currentMapName: 'TinyWoods',
         run: { peekResumeFloor: () => null },
         buildDungeon: vi.fn(async () => undefined),

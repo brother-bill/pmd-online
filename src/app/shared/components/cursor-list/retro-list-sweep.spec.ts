@@ -78,7 +78,6 @@ const SURFACES: readonly Surface[] = [
     { name: 'home-residents-dialog', file: `${DIALOGS}/home-residents-dialog/home-residents-dialog.component.ts`, windows: true },
     { name: 'hub-menu.component', file: `${OVERLAYS}/hub-menu/hub-menu.component.ts`, windows: true },
     { name: 'home-editor', docCell: '`home-editor` palette', file: `${OVERLAYS}/home-editor/home-editor.component.ts`, windows: true },
-    { name: 'pokemon-selector-dialog', file: `${DIALOGS}/pokemon-selector-dialog/pokemon-selector-dialog.component.ts`, windows: true, keepsProse: true },
     { name: 'trade-post-dialog', file: `${DIALOGS}/trade-post-dialog/trade-post-dialog.component.ts`, windows: true },
     // §8: the surfaces that keep free scrolling ON PURPOSE. Listed here so
     // "finishing the migration" by converting the combat log fails loudly.
@@ -101,7 +100,8 @@ describe('retro-list sweep (doc 29 §7b)', () => {
     const free = SURFACES.filter(s => !s.windows);
 
     it('covers every chooser doc 29 §1 lists (the audit is not scanning a stub)', () => {
-        expect(windowed.length).toBeGreaterThanOrEqual(13);
+        // 12 since 2026-11-14: the ?debug Pokémon picker was folded into the sprite viewer.
+        expect(windowed.length).toBeGreaterThanOrEqual(12);
         // Chat, story prose, and the Town log keep free scrolling.
         expect(free.length).toBeGreaterThanOrEqual(3);
     });

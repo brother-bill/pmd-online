@@ -8,8 +8,8 @@ import { advanceReadyLine } from '../helpers/tutorial-story';
  * plea on the same beach, with no square in between (owner, 2026-10-17:
  * beach → plea → run-off → tutorial B1F → … → rescue found → square). A
  * player who closes the game on the plea comes back to the plea alone: the
- * next Play never replays the cold open, and never shows the square. The F3
- * debug menu resets story/progression/levels on demand.
+ * next Play never replays the cold open, and never shows the square. The
+ * Dev tools hub (F3) resets story/progression/levels on demand.
  *
  * Both tests run on the shared page (`helpers/fixtures.ts`). The cold open
  * is the FIRST thing Play does on a save that owes it, which is the thing
@@ -22,8 +22,10 @@ import { advanceReadyLine } from '../helpers/tutorial-story';
  * carries what `tutorial-rescue.spec.ts`'s
  * own cold boot used to assert about the same arrangement — the beach hands
  * straight to the plea, before any home welcome. The F3 test decides nothing
- * a boot does: `environment.debugHooks` keeps F3 on in the e2e build, and
- * the fixture's `resetGame` puts back the story and progression it wipes.
+ * a boot does: the e2e build is a non-production build, so `?dev` (added
+ * with `history.replaceState`, no reload, and taken off again) is the whole
+ * gate, and the fixture's `resetGame` puts back the story and progression it
+ * wipes.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -140,33 +142,47 @@ test.describe('f3 debug menu', () => {
             });
         });
 
-        // The test API installs before the scene overlay mounts its document
-        // key listener. Wait for that listener's component before sending F3.
-        await expect(page.locator('app-debug-menu')).toBeAttached();
-        await page.keyboard.press('F3');
-        const panel = page.locator('.debug-panel');
-        await expect(panel).toBeVisible();
+        // The hub is behind the one developer gate: in this non-production
+        // build that is the flag alone, read off the live URL on every press.
+        await page.evaluate(() => {
+            const url = new URL(window.location.href);
+            url.searchParams.set('dev', '');
+            history.replaceState(history.state, '', url);
+        });
+        try {
+            // The test API installs before the scene overlay mounts its document
+            // key listener. Wait for that listener's component before sending F3.
+            await expect(page.locator('app-debug-menu')).toBeAttached();
+            await page.keyboard.press('F3');
+            const panel = page.locator('.debug-panel');
+            await expect(panel).toBeVisible();
 
-        await page.getByRole('button', { name: /reset story — everything/i }).click();
-        await expect(panel.locator('.debug-status')).toContainText('✔');
-        await page.getByRole('button', { name: /reset dungeon progression/i }).click();
+            await page.getByRole('button', { name: /reset story: everything/i }).click();
+            await expect(panel.locator('.debug-status')).toContainText('✔');
+            await page.getByRole('button', { name: /reset dungeon progression/i }).click();
 
-        await page.waitForFunction(
-            async () => {
-                const api = (window as any).__pmdTestApi;
-                const [record, flags] = await Promise.all([
-                    api.getStoryRecord(),
-                    api.getStoryFlags(),
-                ]);
-                const beatsGone = !record || Object.keys(record.beats ?? {}).length === 0;
-                const flagsGone = Object.keys(flags ?? {}).length === 0;
-                return beatsGone && flagsGone && api.highestUnlockedIndex() === 1;
-            },
-            { timeout: 15_000 },
-        );
-
-        // F3 closes it again
-        await page.keyboard.press('F3');
-        await expect(panel).toBeHidden();
+            await page.waitForFunction(
+                async () => {
+                    const api = (window as any).__pmdTestApi;
+                    const [record, flags] = await Promise.all([
+                        api.getStoryRecord(),
+                        api.getStoryFlags(),
+                    ]);
+                    const beatsGone = !record || Object.keys(record.beats ?? {}).length === 0;
+                    const flagsGone = Object.keys(flags ?? {}).length === 0;
+                    return beatsGone && flagsGone && api.highestUnlockedIndex() === 1;
+                },
+                { timeout: 15_000 },
+            );
+            // F3 closes it again
+            await page.keyboard.press('F3');
+            await expect(panel).toBeHidden();
+        } finally {
+            await page.evaluate(() => {
+                const url = new URL(window.location.href);
+                url.searchParams.delete('dev');
+                history.replaceState(history.state, '', url);
+            });
+        }
     });
 });

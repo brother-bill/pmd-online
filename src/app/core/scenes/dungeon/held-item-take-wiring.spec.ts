@@ -23,6 +23,8 @@ function standIn(over: Record<string, unknown> = {}) {
     const updateRosterEntry = vi.fn(async () => undefined);
     const submitIntent = vi.fn();
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
+        // The developer gate, shut: a player's floor.
+        debugTools: { canUseDevTools: () => false, isOn: () => false },
         onBus: (event: string, fn: (data: unknown) => void) => void handlers.set(event, fn),
         events: { on: () => undefined, once: () => undefined },
         input: { keyboard: undefined },

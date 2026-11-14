@@ -452,11 +452,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected readonly resolvesDescriptorLate: boolean = false;
 
     /**
-     * Placeholder markers and the click logger show only behind the
-     * debug-tools gate (an admin under `?debug`).
+     * Placeholder markers and the click logger show only while Dev tools →
+     * Maps → Collider markers is on (off by default, behind the developer
+     * gate). Read as each map is built, so a flip applies on the next entry.
      */
     protected get debugMarkers(): boolean {
-        return this.debugTools.canUseDebugTools();
+        return this.debugTools.isOn('colliderMarkers');
     }
 
     // ─── preload ───
@@ -586,7 +587,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             const ledger = districtTextureLedger(this.textures);
             ledger.declarePrefixes(this.scene.key, this.districtTexturePrefixes());
             const plan = sweepDistrictTextures(this);
-            if (isDevMode() || this.debugTools.canUseDebugTools()) {
+            if (isDevMode() || this.debugTools.canUseDevTools()) {
                 const resident = textureRows(this.textures).reduce((sum, row) => sum + row.bytes, 0);
                 console.info(formatTextureSweep(this.scene.key, plan, resident));
             }
@@ -749,7 +750,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.arrivedFrom = from;
             const mounted = mountDistrictMap(this, this.descriptor, json, {
                 from,
-                debug: isDevMode(),
+                debug: this.debugMarkers,
             });
             // A subclass may refuse a map that mounted without what it needs
             // (a native home's painting or supports). Admission precedes the
@@ -813,7 +814,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // reads key STATE, so only a shared gate can stop it).
             this.player.isUiCaptured = () => this.isUiCaptured();
 
-            if (isDevMode()) this.setupClickLogger();
+            if (this.debugMarkers) this.setupClickLogger();
 
             await this.onDistrictCreate();
             if (!alive()) return;

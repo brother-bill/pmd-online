@@ -118,7 +118,8 @@ const MIME = {
  * Serve a built app with an SPA fallback, on an ephemeral port. The e2e
  * build (`pnpm run e2e:build`) is the one to serve: it is optimised, and it
  * carries `environment.debugHooks`, so `__pmdTestApi` is there WITHOUT
- * `?debug` — which would paint district collider markers into the film.
+ * the dev flag (`?dev` / `?debug`), whose Dev tools could paint district
+ * collider markers into the film if their switch were on.
  */
 export async function serveStatic(root) {
     if (!existsSync(join(root, 'index.html'))) {

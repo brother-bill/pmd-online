@@ -5,20 +5,21 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
 import {
     ADMIN_ACCESS_PERMISSION,
     DEBUG_TOOLS_DEV_BUILD,
+    DEV_TOOLS_WITHOUT_FLAG,
     DebugToolsService,
-    debugToolsAllowed,
-    devSettingsAllowed,
-    spriteViewerAllowed,
+    devToolsAllowed,
 } from './debug-tools.service';
+import { DEV_TOOL_TOGGLES, DEV_TOOL_TOGGLES_KEY, readDevToolToggles } from './dev-tool-toggles';
+import { mplog } from '../../../shared/lib/multiplayer/mp-debug';
 
 /**
- * Who gets the developer tools (owner, 2026-10-12): the dungeon's P species
- * swap and the rest of the debug hotkeys, the F3 menu, placeholder markers,
- * the tile grid. BOTH must hold — the page is in debug mode (`?debug`) AND
+ * Who gets the developer tools (owner, 2026-10-12; one flag and one gate
+ * since 2026-11-14): the Dev tools hub and everything in it. BOTH must hold —
+ * the page carries the developer flag (`?dev`, or its alias `?debug`) AND
  * the signed-in account is an admin, as api-time's `GET /admin/rbac/me`
  * answers it (`admin:access`, the permission client-time's `/admin` opens
  * on). A non-production build waives the admin half only, so local work
- * needs no sign-in and still plays like production until `?debug`.
+ * needs no sign-in and still plays like production until the flag.
  *
  * The service is driven over a stubbed `fetch` for `/admin/rbac/me`, and a
  * session that is `PmdAuthService` as the game reads it: a user once the
@@ -44,6 +45,8 @@ function withUrl(search: string): void {
 interface Setup {
     url: string;
     devBuild: boolean;
+    /** The dev server's build (`ng serve`); every other setup is the e2e build or production. */
+    devServer?: boolean;
     signedIn: boolean;
     /** What `/admin/rbac/me` answers: its permission list, or a status. */
     rbac?: string[] | number;
@@ -56,7 +59,7 @@ function json(body: unknown, status = 200): Response {
     });
 }
 
-async function setup({ url, devBuild, signedIn, rbac = [] }: Setup) {
+async function setup({ url, devBuild, devServer = false, signedIn, rbac = [] }: Setup) {
     withUrl(url);
     const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
         const path = String(input);
@@ -73,6 +76,7 @@ async function setup({ url, devBuild, signedIn, rbac = [] }: Setup) {
     TestBed.configureTestingModule({
         providers: [
             { provide: DEBUG_TOOLS_DEV_BUILD, useValue: devBuild },
+            { provide: DEV_TOOLS_WITHOUT_FLAG, useValue: devServer },
             { provide: PmdAuthService, useValue: fakeSession(signedIn) },
         ],
     });
@@ -96,40 +100,53 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-describe('debugToolsAllowed — the rule', () => {
+describe('devToolsAllowed — the one rule: the dev server, or flag AND (non-production build OR admin)', () => {
     it.each([
-        // debugMode, devBuild, admin → allowed
-        [true, false, false, false],
-        [false, false, true, false],
-        [true, false, true, true],
-        [true, true, false, true],
-        [false, true, false, false],
-        [false, true, true, false],
-    ])('debugMode=%s devBuild=%s admin=%s → %s', (debugMode, devBuild, admin, allowed) => {
-        expect(debugToolsAllowed({ debugMode, devBuild, admin })).toBe(allowed);
+        // devServer, flag, devBuild, admin → allowed
+        [false, false, false, false, false],
+        [false, false, false, true, false],
+        [false, false, true, false, false],
+        [false, false, true, true, false],
+        [false, true, false, false, false],
+        [false, true, false, true, true],
+        [false, true, true, false, true],
+        [false, true, true, true, true],
+        // The dev server (always a non-production build) needs no flag.
+        [true, false, true, false, true],
+        [true, true, true, false, true],
+    ])('devServer=%s flag=%s devBuild=%s admin=%s → %s', (devServer, flag, devBuild, admin, allowed) => {
+        expect(devToolsAllowed({ devServer, flag, devBuild, admin })).toBe(allowed);
     });
 });
 
 describe('DebugToolsService in a production build', () => {
-    it('signed out + ?debug → off, and nothing is asked of /admin/rbac/me', async () => {
-        const { tools, rbacCalls } = await setup({ url: '?debug', devBuild: false, signedIn: false });
-        expect(tools.canUseDebugTools()).toBe(false);
+    it.each(['?dev', '?debug'])('signed out + %s → off, and nothing is asked of /admin/rbac/me', async url => {
+        const { tools, rbacCalls } = await setup({ url, devBuild: false, signedIn: false });
+        expect(tools.canUseDevTools()).toBe(false);
         expect(rbacCalls()).toHaveLength(0);
     });
 
-    it('signed in, not an admin + ?debug → off', async () => {
-        const { tools, rbacCalls } = await setup({
-            url: '?debug',
-            devBuild: false,
-            signedIn: true,
-            rbac: ['wiki:moderate'],
-        });
+    it.each(['?dev', '?debug'])('a player (signed in, not an admin) + %s → refused everything', async url => {
+        const { tools, rbacCalls } = await setup({ url, devBuild: false, signedIn: true, rbac: ['wiki:moderate'] });
         expect(rbacCalls()).toHaveLength(1);
         expect(tools.admin()).toBe(false);
-        expect(tools.canUseDebugTools()).toBe(false);
+        expect(tools.canUseDevTools()).toBe(false);
+        // …the hub stays shut, and no switch can be turned on.
+        expect(tools.openHub()).toBe(false);
+        expect(tools.hubOpen()).toBe(false);
+        expect(tools.setToggle('tileGrid', true)).toBe(false);
+        expect(tools.isOn('tileGrid')).toBe(false);
+        expect(localStorage.getItem(DEV_TOOL_TOGGLES_KEY)).toBeNull();
     });
 
-    it('admin without ?debug → off, and a player boot never makes the request', async () => {
+    it('a player with a switch stored by an earlier session still reads it as off', async () => {
+        localStorage.setItem(DEV_TOOL_TOGGLES_KEY, JSON.stringify({ colliderMarkers: true }));
+        const { tools } = await setup({ url: '?dev', devBuild: false, signedIn: true, rbac: [] });
+        expect(tools.stored('colliderMarkers')).toBe(true);
+        expect(tools.isOn('colliderMarkers')).toBe(false);
+    });
+
+    it('admin without the flag → off, and a player boot never makes the request', async () => {
         const { tools, rbacCalls } = await setup({
             url: '?seed=4',
             devBuild: false,
@@ -137,161 +154,166 @@ describe('DebugToolsService in a production build', () => {
             rbac: [ADMIN_ACCESS_PERMISSION],
         });
         expect(rbacCalls()).toHaveLength(0);
-        expect(tools.canUseDebugTools()).toBe(false);
+        expect(tools.canUseDevTools()).toBe(false);
     });
 
-    it('admin + ?debug → on, asked with the cookie session', async () => {
-        const { tools, rbacCalls } = await setup({
-            url: '?debug',
-            devBuild: false,
-            signedIn: true,
-            rbac: [ADMIN_ACCESS_PERMISSION],
-        });
-        expect(tools.admin()).toBe(true);
-        expect(tools.canUseDebugTools()).toBe(true);
-        const [, init] = rbacCalls()[0];
-        expect(init?.credentials).toBe('include');
-        expect(new Headers(init?.headers).has('Authorization')).toBe(false);
-    });
-
-    it('…and closes the moment the admin signs out', async () => {
-        const { auth, tools } = await setup({
-            url: '?debug',
-            devBuild: false,
-            signedIn: true,
-            rbac: [ADMIN_ACCESS_PERMISSION],
-        });
-        expect(tools.canUseDebugTools()).toBe(true);
-        auth.signOut();
-        TestBed.tick();
-        expect(tools.canUseDebugTools()).toBe(false);
-    });
-
-    it('a failed /admin/rbac/me grants nothing', async () => {
-        const { tools, rbacCalls } = await setup({
-            url: '?debug',
-            devBuild: false,
-            signedIn: true,
-            rbac: 500,
-        });
-        expect(rbacCalls()).toHaveLength(1);
-        expect(tools.canUseDebugTools()).toBe(false);
-    });
-});
-
-describe('DebugToolsService in a dev build', () => {
-    it('?debug → on with nobody signed in, and no request is made', async () => {
-        const { tools, rbacCalls } = await setup({ url: '?debug', devBuild: true, signedIn: false });
-        expect(tools.canUseDebugTools()).toBe(true);
-        expect(rbacCalls()).toHaveLength(0);
-    });
-
-    it('without ?debug it still plays like production → off', async () => {
-        const { tools } = await setup({ url: '', devBuild: true, signedIn: false });
-        expect(tools.canUseDebugTools()).toBe(false);
-    });
-
-    it('the real build flag: the spec build is not production', () => {
-        TestBed.resetTestingModule();
-        expect(TestBed.inject(DEBUG_TOOLS_DEV_BUILD)).toBe(true);
-    });
-});
-
-/**
- * The developer SETTINGS (owner, 2026-10-20): Settings rows that preview work
- * not yet the default — the native-density square first. `?dev` AND a
- * signed-in admin; `?debug` does not open them and they do not open the
- * debug tools.
- */
-describe('devSettingsAllowed — the rule', () => {
-    it.each([
-        // devMode, devBuild, admin → allowed
-        [true, false, false, false],
-        [false, false, true, false],
-        [true, false, true, true],
-        [true, true, false, true],
-        [false, true, true, false],
-    ])('devMode=%s devBuild=%s admin=%s → %s', (devMode, devBuild, admin, allowed) => {
-        expect(devSettingsAllowed({ devMode, devBuild, admin })).toBe(allowed);
-    });
-});
-
-describe('DebugToolsService.canUseDevSettings in a production build', () => {
-    it('admin + ?dev → on, and the debug tools stay shut', async () => {
+    it('admin + ?dev → on, asked with the cookie session', async () => {
         const { tools, rbacCalls } = await setup({
             url: '?dev',
             devBuild: false,
             signedIn: true,
             rbac: [ADMIN_ACCESS_PERMISSION],
         });
-        expect(rbacCalls()).toHaveLength(1);
-        expect(tools.canUseDevSettings()).toBe(true);
-        expect(tools.canUseDebugTools()).toBe(false);
+        expect(tools.admin()).toBe(true);
+        expect(tools.canUseDevTools()).toBe(true);
+        const [, init] = rbacCalls()[0];
+        expect(init?.credentials).toBe('include');
+        expect(new Headers(init?.headers).has('Authorization')).toBe(false);
     });
 
-    it('signed in, not an admin + ?dev → off', async () => {
-        const { tools } = await setup({ url: '?dev', devBuild: false, signedIn: true, rbac: ['wiki:moderate'] });
-        expect(tools.canUseDevSettings()).toBe(false);
+    it('?debug is the same flag: an admin under either gets the same answer, by the same one request', async () => {
+        for (const url of ['?dev', '?debug', '?debug&dev']) {
+            const { tools, rbacCalls } = await setup({ url, devBuild: false, signedIn: true, rbac: [ADMIN_ACCESS_PERMISSION] });
+            expect(tools.canUseDevTools(), url).toBe(true);
+            expect(rbacCalls(), url).toHaveLength(1);
+        }
     });
 
-    it('signed out + ?dev → off, with no request', async () => {
-        const { tools, rbacCalls } = await setup({ url: '?dev', devBuild: false, signedIn: false });
-        expect(tools.canUseDevSettings()).toBe(false);
-        expect(rbacCalls()).toHaveLength(0);
-    });
-
-    it('admin + ?debug alone → off: ?debug is not ?dev', async () => {
-        const { tools } = await setup({
-            url: '?debug',
+    it('…and closes the moment the admin signs out, hub included', async () => {
+        const { auth, tools } = await setup({
+            url: '?dev',
             devBuild: false,
             signedIn: true,
             rbac: [ADMIN_ACCESS_PERMISSION],
         });
-        expect(tools.canUseDebugTools()).toBe(true);
-        expect(tools.canUseDevSettings()).toBe(false);
+        expect(tools.openHub()).toBe(true);
+        expect(tools.hubOpen()).toBe(true);
+        auth.signOut();
+        TestBed.tick();
+        expect(tools.canUseDevTools()).toBe(false);
+        expect(tools.hubOpen()).toBe(false);
+    });
+
+    it('a failed /admin/rbac/me grants nothing', async () => {
+        const { tools, rbacCalls } = await setup({
+            url: '?dev',
+            devBuild: false,
+            signedIn: true,
+            rbac: 500,
+        });
+        expect(rbacCalls()).toHaveLength(1);
+        expect(tools.canUseDevTools()).toBe(false);
+    });
+});
+
+describe('DebugToolsService in the dev server\'s build (ng serve)', () => {
+    it('opens with no flag and nobody signed in, every switch still off, and no request is made', async () => {
+        const { tools, rbacCalls } = await setup({ url: '', devBuild: true, devServer: true, signedIn: false });
+        expect(tools.canUseDevTools()).toBe(true);
+        expect(tools.openHub()).toBe(true);
+        for (const id of DEV_TOOL_TOGGLES) expect(tools.isOn(id), id).toBe(false);
+        expect(rbacCalls()).toHaveLength(0);
+    });
+});
+
+describe('DebugToolsService in the e2e build (non-production, optimised)', () => {
+    it.each(['?dev', '?debug'])('%s → on with nobody signed in, and no request is made', async url => {
+        const { tools, rbacCalls } = await setup({ url, devBuild: true, signedIn: false });
+        expect(tools.canUseDevTools()).toBe(true);
+        expect(rbacCalls()).toHaveLength(0);
+    });
+
+    it('without the flag it still plays like production → off, hub shut', async () => {
+        const { tools } = await setup({ url: '', devBuild: true, signedIn: false });
+        expect(tools.canUseDevTools()).toBe(false);
+        expect(tools.toggleHub()).toBe(false);
+        expect(tools.hubOpen()).toBe(false);
+    });
+
+    it('the real build flags: the spec build is not production, and is a dev-mode build', () => {
+        TestBed.resetTestingModule();
+        expect(TestBed.inject(DEBUG_TOOLS_DEV_BUILD)).toBe(true);
+        expect(TestBed.inject(DEV_TOOLS_WITHOUT_FLAG)).toBe(true);
     });
 });
 
 /**
- * The sprite viewer (owner request 2026-11-14), reached from the F3 menu and
- * from Settings under `?dev`: a dev or e2e build opens it with no flag, as it
- * opens the F3 menu; production wants a signed-in admin under either flag.
- * A player, with or without a flag, never gets it.
+ * The hub's switches (owner 2026-11-14): opening the flag turns none of the
+ * noisy tools on. Each is off until switched on, and is remembered per
+ * browser, fail-soft.
  */
-describe('spriteViewerAllowed — the rule', () => {
-    it.each([
-        // debugMode, devMode, devBuild, admin → allowed
-        [false, false, true, false, true],
-        [false, false, false, false, false],
-        [true, false, false, false, false],
-        [false, true, false, false, false],
-        [false, false, false, true, false],
-        [true, false, false, true, true],
-        [false, true, false, true, true],
-    ])('debug=%s dev=%s devBuild=%s admin=%s → %s', (debugMode, devMode, devBuild, admin, allowed) => {
-        expect(spriteViewerAllowed({ debugMode, devMode, devBuild, admin })).toBe(allowed);
-    });
-});
-
-describe('DebugToolsService.canUseSpriteViewer', () => {
-    it('a player in production, even with both flags → off', async () => {
-        const { tools } = await setup({ url: '?debug&dev', devBuild: false, signedIn: true, rbac: [] });
-        expect(tools.canUseSpriteViewer()).toBe(false);
+describe('the Dev tools switches', () => {
+    it('every switch is off by default, with the gate open', async () => {
+        const { tools } = await setup({ url: '?dev', devBuild: true, signedIn: false });
+        for (const id of DEV_TOOL_TOGGLES) {
+            expect(tools.stored(id), id).toBe(false);
+            expect(tools.isOn(id), id).toBe(false);
+        }
     });
 
-    it('signed out in production + ?dev → off, with no request', async () => {
-        const { tools, rbacCalls } = await setup({ url: '?dev', devBuild: false, signedIn: false });
-        expect(tools.canUseSpriteViewer()).toBe(false);
-        expect(rbacCalls()).toHaveLength(0);
+    it('a switch turned on persists into the next session in this browser', async () => {
+        const first = await setup({ url: '?dev', devBuild: true, signedIn: false });
+        expect(first.tools.setToggle('floorSkipKeys', true)).toBe(true);
+        expect(first.tools.flipToggle('tileGrid')).toBe(true);
+        expect(first.tools.isOn('floorSkipKeys')).toBe(true);
+
+        const next = await setup({ url: '?debug', devBuild: true, signedIn: false });
+        expect(next.tools.isOn('floorSkipKeys')).toBe(true);
+        expect(next.tools.isOn('tileGrid')).toBe(true);
+        expect(next.tools.isOn('colliderMarkers')).toBe(false);
+
+        expect(next.tools.flipToggle('tileGrid')).toBe(false);
+        const third = await setup({ url: '?dev', devBuild: true, signedIn: false });
+        expect(third.tools.isOn('tileGrid')).toBe(false);
+        expect(third.tools.isOn('floorSkipKeys')).toBe(true);
     });
 
-    it('an admin in production under ?dev → on', async () => {
-        const { tools } = await setup({ url: '?dev', devBuild: false, signedIn: true, rbac: [ADMIN_ACCESS_PERMISSION] });
-        expect(tools.canUseSpriteViewer()).toBe(true);
+    it('a switch is off again the moment the flag leaves the URL', async () => {
+        const { tools } = await setup({ url: '?dev', devBuild: true, signedIn: false });
+        tools.setToggle('damageTrace', true);
+        withUrl('');
+        expect(tools.isOn('damageTrace')).toBe(false);
+        expect(tools.stored('damageTrace')).toBe(true);
     });
 
-    it('a dev build, no flag, signed out → on', async () => {
-        const { tools } = await setup({ url: '', devBuild: true, signedIn: false });
-        expect(tools.canUseSpriteViewer()).toBe(true);
+    it('a browser that refuses storage keeps the switch for the session, and never throws', async () => {
+        const { tools } = await setup({ url: '?dev', devBuild: true, signedIn: false });
+        const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new Error('QuotaExceededError');
+        });
+        try {
+            expect(tools.setToggle('netcodeLog', true)).toBe(true);
+            expect(tools.isOn('netcodeLog')).toBe(true);
+        } finally {
+            setItem.mockRestore();
+        }
+    });
+
+    it('a broken or foreign stored record reads as every switch off', () => {
+        const store = (raw: string | null) => ({ getItem: () => raw });
+        for (const raw of [null, '', 'not json', '[true]', '"x"', JSON.stringify({ tileGrid: 'yes', other: true })]) {
+            expect(Object.values(readDevToolToggles(store(raw))).every(v => v === false), String(raw)).toBe(true);
+        }
+        const throwing = { getItem: () => { throw new Error('denied'); } };
+        expect(readDevToolToggles(throwing).tileGrid).toBe(false);
+    });
+
+    it('the netcode log follows its switch', async () => {
+        const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        try {
+            const { tools } = await setup({ url: '?dev', devBuild: true, signedIn: false });
+            mplog('probe', 1);
+            expect(log).not.toHaveBeenCalled();
+            tools.setToggle('netcodeLog', true);
+            TestBed.tick();
+            mplog('probe', 2);
+            expect(log).toHaveBeenCalledOnce();
+            tools.setToggle('netcodeLog', false);
+            TestBed.tick();
+            mplog('probe', 3);
+            expect(log).toHaveBeenCalledOnce();
+        } finally {
+            log.mockRestore();
+        }
     });
 });

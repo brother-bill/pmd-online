@@ -1,20 +1,131 @@
 # Developer tools: how to open them
 
-How to reach the game's developer tools on a local run. The gates are
-`DebugToolsService` (`src/app/core/services/debug-tools/`); a player never
-meets any of them.
+Every developer tool is in one place, the **Dev tools hub** (F3), behind
+one flag and one gate (owner 2026-11-14: "combine dev/debug flags so its
+more manageable"). Settings has no developer rows. A player never meets
+any of it.
 
-## The two flags
+## The flag and the gate
 
-| Flag | Opens | Production build |
+`?dev` is the flag. `?debug` is an alias that means exactly the same thing
+(old bookmarks, docs and scripts keep working); both are read in one
+function, `devFlag()` (`src/app/shared/lib/debug/debug-query.ts`).
+
+The gate is one rule, `DebugToolsService.canUseDevTools()`
+(`src/app/core/services/debug-tools/`):
+
+> the dev server's build (`ng serve`), with or without the flag; otherwise
+> the flag is in the URL **AND** (a non-production build, i.e. the e2e
+> build, **OR** a signed-in admin)
+
+| Build | No flag | `?dev` / `?debug` |
 |---|---|---|
-| `?debug` | The dungeon hotkeys (ESC generator, N/G floor skips, O species swap, the O offset overlay), the F3 menu, district collider markers | Only for a signed-in admin |
-| `?dev` | Settings → Developer (time of day, map browser, story browser, save slots, sprite viewer) | Only for a signed-in admin |
+| `ng serve` (dev) | open | open |
+| e2e build | shut | open |
+| production, player | shut | shut |
+| production, signed-in admin | shut | open |
 
-A dev build (`ng serve`) and the e2e build open the F3 menu with no flag at
-all. `?debug` is still needed there for the dungeon hotkeys, and `?dev` for
-the Developer section of Settings. Both flags can be given at once:
-`http://localhost:4201/?debug&dev`.
+"Admin" is api-time's `admin:access` permission, read from
+`GET /admin/rbac/me`, which is only asked in a production build opened with
+the flag. A player with the flag and no admin role gets nothing: no hub, no
+hotkeys, no switches, and no test-API chunk download.
+
+Opening the gate turns **no** noisy tool on. Everything that changes how the
+game plays or looks is a switch in the hub, off by default and remembered in
+this browser (`localStorage` key `pmd.devTools.toggles.v1`; a browser that
+refuses storage keeps the choice for the session). A stored switch reads as
+off whenever the gate is shut.
+
+## Opening the hub
+
+**Locally** (from `apps/pmd-online/`, `ng serve --port 4201`): open
+`http://localhost:4201/` (no flag needed on the dev server), then:
+
+- **keyboard:** press **F3** anywhere (F3, Escape or the hub's Close button
+  close it);
+- **touch or pad:** the **Dev tools** row of the main menu, of the town's
+  Tab / START menu, or of the dungeon's ground menu.
+
+**In production:** sign in with an admin account and add `?dev` to the
+address (`https://pmd-online.com/?dev`), then the same ways in. The main
+menu's row is decided when the menu is built, so if the admin grant lands
+after that, use F3 or the town menu's row.
+
+Inside the hub the d-pad or the arrow keys walk the controls, A / Enter /
+Space press one, and B / Escape / F3 close it. While it is up the walker and
+the menus underneath stay still, and it is drawn over every other piece of
+the HUD, the chat log included (`--pmd-z-dev-tools`).
+
+## Every tool
+
+| Tool | Where | Hotkey |
+|---|---|---|
+| The hub itself | F3; the Dev tools row of the main menu, the town menu, the dungeon ground menu | F3 |
+| **Story browser**: every story point by act and plot line; Play one, then Back / Replay / Next from its banner; a throwaway dev save slot, Restore gives the save back | Dev tools → Story (first entry) | — |
+| Story script, dialogs, story flags, game overview and coverage (the browser's other tabs) | Dev tools → Story | — |
+| Reset story (everything / Act 1), reset missions | Dev tools → Story → Resets | — |
+| Map browser (preview any town, camp, interior, story stage, arena) | Dev tools → Maps | — |
+| Zone browser (dev and e2e builds only) | Dev tools → Maps | — |
+| Collider markers: physics bodies, district outlines and placeholders, the click logger (switch; next map entry) | Dev tools → Maps | — |
+| **Sprite viewer**: any species, coat and animation, portraits, and on a floor the leader swap, animations and particles on the leader, and the tileset | Dev tools → Pokémon | V on a dungeon floor |
+| Dungeon progression reset, mark next / every dungeon cleared, max rank | Dev tools → Progress and economy | — |
+| Team levels (reset to 5, +10, Lv 50), rest the team, +1,000 / +100,000 Poké | Dev tools → Progress and economy | — |
+| Plot, every home deed, furniture, swatches | Dev tools → Home and garden | — |
+| Garden kit, starter garden, advance a day, sleep a night, live garden controls | Dev tools → Home and garden | — |
+| Next floor / boss floor (buttons; on a floor) | Dev tools → Dungeon | N / G, while the Floor-skip keys switch is on |
+| Dungeon generator (button; on a floor) | Dev tools → Dungeon | Esc on a floor, while the Generator on Esc switch is on |
+| Tile grid and hovered tile's coordinates (switch) | Dev tools → Dungeon | `` ` `` flips the switch |
+| Offset points overlay on the leader (switch) | Dev tools → Dungeon | O flips the switch |
+| Damage trace (switch) | Dev tools → Dungeon | — |
+| Time of day (pin the town's light to an hour) | Dev tools → Time and previews | — |
+| Open Slot 2 now (second save slot) | Dev tools → Time and previews | — |
+| Netcode log (switch; `window.__mpDebug` in the console overrides it) | Dev tools → Network and assets | — |
+| Sprite load meter (read-out; on at boot in a dev build or with the flag) | Dev tools → Network and assets | — |
+| Asset base and the `?assets=<url>` staging override (stated at the top while one is in force) | Dev tools → Network and assets | — |
+| Asset map, asset gallery, render graph (to the console and clipboard) | Dev tools → Network and assets | — |
+| Reload, wipe save | Dev tools → Session | — |
+| `?square-v5-base=<url>` (a local square v5 export) | URL, behind the gate | — |
+| Colosseum preview (Marowak's Colosseum before it opens to players) | open behind the gate | — |
+
+The dungeon hotkeys only listen behind the flag or the open gate, and each
+only acts while its switch is on (V needs no switch: it opens a tool and
+changes nothing on the floor). Every hotkey's action is also a button, so a
+pad or a touch screen reaches all of them.
+
+## What is not behind the gate
+
+`__pmdTestApi` and the e2e hooks are opened by a separate switch,
+`isDevMode() || environment.debugHooks` (a dev build, or the e2e build),
+which needs no flag; in production the test API loads only behind the gate.
+The asset gallery panel also renders under that switch, because the e2e
+suite opens it through `__pmdTestApi.gallery`. The square's dev zoom keys
+and the texture-sweep log stay `isDevMode()` only.
+
+## What changed on 2026-11-14
+
+- `?dev` and `?debug` are one flag, and `canUseDebugTools`,
+  `canUseDevSettings` and `canUseSpriteViewer` are one method,
+  `canUseDevTools`. The dev server opens it with no flag; the e2e build and
+  production need the flag, as before.
+- Settings has no developer section. Its rows (time of day, map browser,
+  story browser, sprite viewer, save slot) are in the hub, and the hub has
+  menu rows for touch and pad.
+- The tile grid, offset points, floor skips, the generator on Esc, collider
+  markers (and Phaser's arcade body outlines, which every dev build drew),
+  the netcode log and the damage trace were on whenever their flag or a dev
+  build was; each is now a switch, off by default.
+- The hub was inside the HUD overlay, whose stacking context let the chat
+  log paint over it. It is a sibling of the canvas now, over everything.
+- **Deleted** as duplicates or dead: the old `?debug` Pokémon picker
+  (`pokemon-selector-dialog`; everything it did that the sprite viewer did
+  not, portraits, particles and the tileset, moved into the viewer, and V
+  opens the viewer); the species picker's O hotkey (O also flipped the
+  offset overlay, so one press did both); the damage trace's F3 binding (F3
+  also opened the debug menu) and the store's `damageTraceEnabled` flag that
+  only F3 set; the netcode log's own `?debug` URL test; the Settings rows;
+  and the map browser's note about a "Square v3 preview" row that no longer
+  exists. The tile grid also stopped adding one more pointer listener every
+  time it was switched on.
 
 ## Sprite viewer
 
@@ -22,16 +133,17 @@ Pick any species and play any of its animations, drawn by the game's own
 sprite code (`PokemonSpriteManager` and `PMDAnimationDriver`, the same pair
 every scene uses), so a bug in either shows up here too.
 
-**Open it** (from `apps/pmd-online/`, `ng serve --port 4201`):
+**Open it:** Dev tools → Pokémon → **Sprite viewer (any species)**, or V
+on a dungeon floor.
 
-- **F3 menu:** open `http://localhost:4201/`, press **F3** anywhere, then
-  **Sprite viewer (any species)** under Assets.
-- **Settings:** open `http://localhost:4201/?dev`, open Settings (the hub
-  menu's Settings, or the main menu's), scroll to **Developer** and press
-  **Open** beside **Sprite viewer**. This is the way in with a pad or a touch
-  screen, which have no F3.
-- **Production:** sign in with an admin account and add `?debug` (then F3)
-  or `?dev` (then Settings).
+**Layout** (owner 2026-11-14: the lists were below the stage and had to be
+scrolled to): the stage, the frame buttons and the direction compass are a
+column that never scrolls. Beside it are tabs, each with a count where it
+has one: **Animations**, **Variants**, **Species**, **Playback** (loop,
+shadow, overlay, speed, Use as leader), **Numbers** (sizes, durations, the
+sheet check), **Portraits** and **Floor**. Only the open tab's panel
+scrolls, so picking never moves the stage. On a pane taller than it is
+wide, the stage column sits on top and the tabs under it.
 
 **What it does:**
 
@@ -61,18 +173,17 @@ every scene uses), so a bug in either shows up here too.
 - **Missing files:** a manifest or atlas that fails to load is named with its
   status (`404: sprites/0514/manifest.json`).
 - **Use as leader:** in a dungeon, swaps the leader to the species and coat
-  shown (the O swap's own event) and closes the viewer, so walking and
-  attacking can be tried. Outside a dungeon the button is off and says why.
+  shown (`POKEMON_CHANGED`) and closes the viewer, so walking and attacking
+  can be tried. Outside a dungeon the button is off and says why.
+- **Portraits:** every portrait (emotion) the species has for the coat
+  shown, or the base coat's when it has none of its own (said so).
+- **Floor** (on a dungeon floor): play the animation on the leader, play any
+  particle on the leader (once, for 2 s, or 3 tiles toward the facing), and
+  redraw the floor on another dungeon tileset, checked against the CDN
+  first. These came from the old `?debug` Pokémon picker.
 
 The viewer is its own small Phaser game inside the dialog (input off, so it
 never captures the walker's keys), and the load is narrowed to Idle and
 widened on demand per animation, the same path a driver's upgrade takes.
 Code: `src/app/shared/lib/debug/sprite-viewer/` (the model and the stage),
 `src/app/shared/components/dialog/sprite-viewer-dialog/` (the dialog).
-
-**For whoever merges the flags into one Dev tools hub:** the viewer has one
-gate, `DebugToolsService.canUseSpriteViewer()` (`spriteViewerAllowed`), and
-one entry, `SpriteViewerEntryComponent` with its `SPRITE_VIEWER_TOOL`
-descriptor (`sprite-viewer-dialog/sprite-viewer-entry.component.ts`). The F3
-menu and Settings both just mount `<app-sprite-viewer-entry>`; a hub lists it
-the same way and changes the gate in that one function.

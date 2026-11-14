@@ -120,7 +120,7 @@ async function mount(opts: { allowed: boolean; configure?: (stage: FakeStage) =>
     TestBed.configureTestingModule({
         imports: [SpriteViewerDialogComponent, TranslateModule.forRoot()],
         providers: [
-            { provide: DebugToolsService, useValue: { canUseSpriteViewer: () => opts.allowed } },
+            { provide: DebugToolsService, useValue: { canUseDevTools: () => opts.allowed } },
             { provide: SPRITE_VIEWER_STAGE_LOADER, useValue: loads },
             { provide: AssetService, useValue: { getAssetUrl: (rel: string) => `https://cdn.test/${rel}` } },
             { provide: SceneService, useValue: { currentScene: scene.asReadonly() } },
@@ -154,6 +154,16 @@ async function settle(): Promise<void> {
 const byTestId = <T extends HTMLElement = HTMLElement>(root: HTMLElement, id: string) =>
     root.querySelector<T>(`[data-testid="${id}"]`);
 
+/** The tabs beside the stage, by label. */
+const tabButtons = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('[data-testid="sprite-viewer-tabs"] [role="tab"]')];
+
+async function showTab(root: HTMLElement, label: string): Promise<void> {
+    const tab = tabButtons(root).find(b => b.textContent?.includes(label));
+    if (!tab) throw new Error(`no tab ${label}`);
+    tab.click();
+    await settle();
+}
+
 afterEach(() => {
     TestBed.resetTestingModule();
     document.body.innerHTML = '';
@@ -186,12 +196,14 @@ describe('the manifest becomes the animation list', () => {
         expect(buttons.map(b => b.textContent?.trim())).toEqual(['Walk (4)', 'Idle (3)']);
         expect(stage()?.calls).toContain('play Idle down');
         expect(byTestId(root, 'sprite-viewer-anim-Idle')?.getAttribute('aria-pressed')).toBe('true');
+        await showTab(root, 'Numbers');
         expect(byTestId(root, 'sprite-viewer-stats')?.textContent).toContain('24 x 40 px');
         expect(byTestId(root, 'sprite-viewer-stats')?.textContent).toContain('45 ticks, 750 ms');
     });
 
     it('lists the variants, and a pick switches the stage to it', async () => {
         const { root, stage } = await mount({ allowed: true });
+        await showTab(root, 'Variants');
         expect(byTestId(root, 'sprite-viewer-variant-0000')?.textContent?.trim()).toBe('Base');
         byTestId(root, 'sprite-viewer-variant-0000/0001')!.click();
         await settle();
@@ -202,6 +214,7 @@ describe('the manifest becomes the animation list', () => {
         const { root, stage } = await mount({ allowed: true });
         byTestId(root, 'sprite-viewer-dir-up-left')!.click();
         byTestId(root, 'sprite-viewer-step-forward')!.click();
+        await showTab(root, 'Playback');
         byTestId(root, 'sprite-viewer-loop')!.click();
         byTestId(root, 'sprite-viewer-speed-0.25')!.click();
         byTestId(root, 'sprite-viewer-overlay')!.click();
@@ -214,9 +227,41 @@ describe('the manifest becomes the animation list', () => {
     });
 });
 
+/**
+ * Owner 2026-11-14: the lists were below the stage and had to be scrolled to.
+ * Everything to choose from is a tab beside the stage now, each named with
+ * how many it holds, and switching tabs never takes the stage away.
+ */
+describe('the tabs beside the stage', () => {
+    it('names every tab, Animations first and open, with the counts that say there is more', async () => {
+        const { root } = await mount({ allowed: true });
+        expect(tabButtons(root).map(b => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+            'Animations 2',
+            'Variants 2',
+            'Species 1026',
+            'Playback',
+            'Numbers',
+            'Portraits',
+            'Floor',
+        ]);
+        expect(tabButtons(root)[0].getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('the stage and its frame and direction controls stay on every tab', async () => {
+        const { root } = await mount({ allowed: true });
+        for (const label of ['Variants', 'Species', 'Playback', 'Numbers', 'Animations']) {
+            await showTab(root, label);
+            for (const id of ['sprite-viewer-stage', 'sprite-viewer-play', 'sprite-viewer-dir-down']) {
+                expect(byTestId(root, id), `${label}: ${id}`).not.toBeNull();
+            }
+        }
+    });
+});
+
 describe('the sheet-size check', () => {
     it('a sheet of frame x frames x directions reads as expected', async () => {
         const { root } = await mount({ allowed: true });
+        await showTab(root, 'Numbers');
         expect(byTestId(root, 'sprite-viewer-sheet')?.textContent).toContain('72 x 320 px, as expected');
     });
 
@@ -224,11 +269,13 @@ describe('the sheet-size check', () => {
         const { root } = await mount({ allowed: true });
         byTestId(root, 'sprite-viewer-anim-Walk')!.click();
         await settle();
+        await showTab(root, 'Numbers');
         expect(byTestId(root, 'sprite-viewer-sheet')?.textContent).toContain('130 x 320 px, expected 128 x 320');
     });
 
     it('"Check every sheet" loads them all and lists the ones that are off', async () => {
         const { root, stage } = await mount({ allowed: true });
+        await showTab(root, 'Numbers');
         byTestId(root, 'sprite-viewer-check-all')!.click();
         await settle();
         expect(stage()?.calls).toContain('loadAll');
@@ -252,6 +299,7 @@ describe('loading and missing files', () => {
         expect(byTestId(root, 'sprite-viewer-missing')?.textContent).toContain('404: sprites/0025/manifest.json');
         expect(byTestId(root, 'sprite-viewer-status')?.textContent?.trim()).toBe('#0025 Pikachu');
         expect(byTestId(root, 'sprite-viewer-animations')).toBeNull();
+        await showTab(root, 'Playback');
         expect(byTestId<HTMLButtonElement>(root, 'sprite-viewer-use-leader')?.disabled).toBe(true);
     });
 });
@@ -259,6 +307,7 @@ describe('loading and missing files', () => {
 describe('Use as leader', () => {
     it('is off outside a dungeon, and says why', async () => {
         const { root } = await mount({ allowed: true });
+        await showTab(root, 'Playback');
         const button = byTestId<HTMLButtonElement>(root, 'sprite-viewer-use-leader')!;
         expect(button.disabled).toBe(true);
         expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toContain(
@@ -270,6 +319,7 @@ describe('Use as leader', () => {
         const { root, scene, close } = await mount({ allowed: true });
         scene.set({ scene: { key: Scenes.Dungeon } });
         await settle();
+        await showTab(root, 'Playback');
         const swaps: unknown[] = [];
         const listener = (data: unknown) => swaps.push(data);
         EventBus.on(AppEvents.POKEMON_CHANGED, listener);

@@ -10,7 +10,7 @@ export interface StoryDevPanelData {
 }
 
 /**
- * Open Settings → Developer → Story browser. The dialog is a lazy chunk:
+ * Open Dev tools → Story → Story browser. The dialog is a lazy chunk:
  * it carries the whole overview (every station table, persona and quest),
  * which no player needs.
  */

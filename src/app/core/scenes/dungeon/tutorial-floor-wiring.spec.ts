@@ -47,6 +47,8 @@ function fixture() {
     let seed = 42;
     let device: InputDevice = 'keyboard';
     const scene = Object.assign(Object.create(DungeonScene.prototype), {
+        // The developer gate, shut: a player's floor.
+        debugTools: { canUseDevTools: () => false, isOn: () => false },
         onBus: (event: string, handler: (data: { x: number; y: number; itemKey: string; count: number }) => unknown) => {
             handlers.set(event, [...handlers.get(event) ?? [], handler]);
         },

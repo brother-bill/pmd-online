@@ -24,6 +24,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
 import { TeamLogDialogComponent } from '../../dialog/team-log-dialog/team-log-dialog.component';
 import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../dialog/party-status-dialog/party-status-dialog.component';
@@ -84,7 +85,7 @@ const PAD_ACTIONS = {
  * be skipped, so the rows are indexed by key, never by a number that would
  * shift under it.
  */
-const MAIN_ROWS = ['bag', 'moves', 'team', 'online', 'wiki', 'settings', 'skip'] as const;
+const MAIN_ROWS = ['bag', 'moves', 'team', 'online', 'wiki', 'settings', 'devTools', 'skip'] as const;
 type MainRow = (typeof MAIN_ROWS)[number];
 
 /** The Team page's rows after the party, in order. */
@@ -305,6 +306,18 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 (click)="openAudioSettings()">
                 {{ t('story.hub_menu.settings') }}
             </button>
+            <!-- The Dev tools hub (owner 2026-11-14): the pad's and the touch
+                 deck's way in, behind the developer gate (F3 is the keyboard's). -->
+            @if (devTools.canUseDevTools()) {
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item"
+                data-testid="hub-menu-dev-tools"
+                [class.selected]="selectedIndex() === row('devTools')"
+                (mouseenter)="selectIndex(row('devTools'))"
+                (click)="openDevTools()">
+                {{ t('devTools.open') }}
+            </button>
+            }
             @if (tutorialSkip.eligible()) {
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
@@ -583,6 +596,7 @@ export class HubMenuComponent {
     protected readonly tutorialSkip = inject(TutorialSkipControlsService);
     private readonly sceneService = inject(SceneService);
     private readonly dialogService = inject(DialogService);
+    protected readonly devTools = inject(DebugToolsService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
     private readonly injector = inject(Injector);
@@ -620,7 +634,11 @@ export class HubMenuComponent {
         return zosmaShown(true, this.injector.get(PartySessionService).worldState());
     });
     protected readonly mainRows = computed<readonly MainRow[]>(() =>
-        MAIN_ROWS.filter(key => key !== 'skip' || this.tutorialSkip.eligible()),
+        MAIN_ROWS.filter(
+            key =>
+                (key !== 'skip' || this.tutorialSkip.eligible()) &&
+                (key !== 'devTools' || this.devTools.canUseDevTools()),
+        ),
     );
     protected readonly onlineRows = computed<readonly OnlineRow[]>(() =>
         ONLINE_ROWS.filter(key => key !== 'zosma' || this.zosmaShown()),
@@ -1064,6 +1082,12 @@ export class HubMenuComponent {
         this.dialogService.open(AudioSettingsDialogComponent);
     }
 
+    /** Dev tools: the menu closes, so the hub has the pad. */
+    protected openDevTools(): void {
+        this.closeMenu();
+        this.devTools.openHub();
+    }
+
     /** Show off a move in the square — animated locally, replayed on ghosts. */
     protected useMove(moveName: string): void {
         this.hubMenu.onUseMove?.(moveName);
@@ -1159,6 +1183,7 @@ export class HubMenuComponent {
                 case 'wiki': return this.openWiki();
                 case 'skip': return this.skipTutorial();
                 case 'settings': return this.openAudioSettings();
+                case 'devTools': return this.openDevTools();
             }
             return;
         }

@@ -6,17 +6,22 @@ import { PokemonSpriteManager } from '../../../shared/lib/dungeon/dungeon-player
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
 
 /**
- * The dungeon's prototype tools stay behind the debug-tools gate (doc 59
- * "Not in scope"; owner 2026-10-12: an admin under `?debug`, decided by
- * `DebugToolsService`, whose own spec holds the who-gets-in matrix): the P
- * species-swap selector, and the onPreload prefetch of the `availablePokemon`
- * list that only it and the free-roam pool use. A production floor neither
- * listens for P nor queues those ten manifests, and the leader still loads —
- * through `PokemonLoaderService` — when the prefetch never ran.
+ * The dungeon's developer tools stay behind the one developer gate (owner
+ * 2026-10-12, one flag since 2026-11-14: `?dev` or its alias `?debug`, AND a
+ * dev build or an admin, decided by `DebugToolsService`, whose own spec holds
+ * the who-gets-in matrix): the ESC generator, the N/G floor skips, the
+ * sprite viewer on V, and the onPreload prefetch of the `availablePokemon` list
+ * that only the picker and the free-roam pool use. A production floor
+ * neither listens for those keys nor queues those ten manifests, and the
+ * leader still loads — through `PokemonLoaderService` — when the prefetch
+ * never ran.
  *
- * The hotkeys are BOUND on the URL half alone (nothing listens for a player)
- * and ask the whole gate at press time, so `?debug` without the grant binds
- * them and opens nothing.
+ * The hotkeys are BOUND on the URL half, or the open gate (the dev server's
+ * build needs no flag); nothing listens for a player
+ * and each press asks its Dev tools switch (`isOn`: the stored switch AND the
+ * whole gate) at press time, so the flag without the grant, or without the
+ * switch, binds them and does nothing. The same actions are hub buttons
+ * (`devAction`), which need the gate and no switch.
  *
  * The scene is the prototype over a fake, as `trap-draw.spec.ts` does.
  */
@@ -32,7 +37,7 @@ function withUrl(search: string): void {
 afterEach(() => withUrl(''));
 
 /** The scene's keyboard, recording which `keydown-*` events got a listener. */
-function eventScene(gateOpen = true) {
+function eventScene(gateOpen = true, switches: readonly string[] = ['generatorKey', 'floorSkipKeys']) {
     const listeners = new Map<string, Call>();
     const dialogService = { hasOpenDialogs: () => false, open: vi.fn() };
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
@@ -43,7 +48,10 @@ function eventScene(gateOpen = true) {
             },
         },
         dialogService,
-        debugTools: { canUseDebugTools: () => gateOpen },
+        debugTools: {
+            canUseDevTools: () => gateOpen,
+            isOn: (id: string) => gateOpen && switches.includes(id),
+        },
         onBus: vi.fn(),
         run: { isActive: () => true, onBossFloor: () => false, dungeon: () => undefined },
         performFloorAdvance: vi.fn(),
@@ -51,49 +59,92 @@ function eventScene(gateOpen = true) {
     // The G key's boss arena goes through the scene's boss floor (boss-floor.ts).
     Object.assign((scene as unknown as { bossFloor: object }).bossFloor, { enterBossFloor: vi.fn() });
     method('setupEventHandlers').call(scene);
-    return { listeners, dialogService, scene };
+    const priv = scene as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    const advanced = () => priv['performFloorAdvance'];
+    const bossed = () => (priv['bossFloor'] as unknown as Record<string, ReturnType<typeof vi.fn>>)['enterBossFloor'];
+    return { listeners, dialogService, scene, advanced, bossed };
 }
 
-describe('the O species swap is behind the debug-tools gate (P is the HUD team fold, doc 69 §6.2)', () => {
-    it('without ?debug nothing listens for O, so a press opens nothing', () => {
+describe('the dungeon hotkeys are behind the developer gate and their switches', () => {
+    it('a player without the flag: nothing listens for a debug key, so a press does nothing', () => {
         withUrl('?seed=4');
-        const { listeners, dialogService } = eventScene();
-        expect(listeners.has('keydown-O')).toBe(false);
-        // P belongs to the HUD now, debug or not: the scene never binds it.
-        expect(listeners.has('keydown-P')).toBe(false);
-        // The rest of the debug row sits behind the same gate.
-        for (const key of ['ESC', 'N', 'G']) expect(listeners.has(`keydown-${key}`)).toBe(false);
+        const { listeners, dialogService } = eventScene(false);
+        // P belongs to the HUD, and O to the offset overlay (dungeon-player).
+        for (const key of ['ESC', 'N', 'G', 'V', 'O', 'P']) expect(listeners.has(`keydown-${key}`)).toBe(false);
         expect(dialogService.open).not.toHaveBeenCalled();
     });
 
-    it('under ?debug O opens the selector, and never on top of another dialog', () => {
-        withUrl('?debug');
-        const { listeners, dialogService } = eventScene();
-        expect(listeners.has('keydown-P')).toBe(false);
-        const press = listeners.get('keydown-O');
-        expect(press).toBeDefined();
+    it.each(['?dev', '?debug'])('%s binds the same keys (the alias is the flag)', flag => {
+        withUrl(flag);
+        const { listeners } = eventScene();
+        expect([...listeners.keys()].filter(k => /^keydown-(ESC|N|G|V|O|P)$/.test(k)).sort()).toEqual([
+            'keydown-ESC',
+            'keydown-G',
+            'keydown-N',
+            'keydown-V',
+        ]);
+    });
 
+    it('the dev server (gate open with no flag) binds them too', () => {
+        withUrl('');
+        const { listeners } = eventScene(true);
+        for (const key of ['ESC', 'N', 'G', 'V']) expect(listeners.has(`keydown-${key}`), key).toBe(true);
+    });
+
+    it('V opens the sprite viewer behind the gate, with no switch, and never over another dialog', async () => {
+        withUrl('?dev');
+        const { listeners, dialogService } = eventScene(true, []);
         dialogService.hasOpenDialogs = () => true;
-        press!();
+        listeners.get('keydown-V')!();
+        await Promise.resolve();
         expect(dialogService.open).not.toHaveBeenCalled();
-
         dialogService.hasOpenDialogs = () => false;
-        press!();
-        expect(dialogService.open).toHaveBeenCalledOnce();
+        listeners.get('keydown-V')!();
+        await vi.waitFor(() => expect(dialogService.open).toHaveBeenCalledOnce());
     });
 
-    it('under ?debug with the gate shut (no admin grant), no debug key does anything', () => {
-        withUrl('?debug');
-        const { listeners, dialogService, scene } = eventScene(false);
-        for (const key of ['ESC', 'O', 'N', 'G']) {
-            const press = listeners.get(`keydown-${key}`);
-            expect(press).toBeDefined();
-            press!();
-        }
+    it('with the switches on, ESC opens the generator (never over another dialog) and N / G skip', () => {
+        withUrl('?dev');
+        const { listeners, dialogService, advanced, bossed } = eventScene();
+        dialogService.hasOpenDialogs = () => true;
+        listeners.get('keydown-ESC')!();
         expect(dialogService.open).not.toHaveBeenCalled();
-        const priv = scene as unknown as Record<string, ReturnType<typeof vi.fn>>;
-        expect(priv['performFloorAdvance']).not.toHaveBeenCalled();
-        expect((priv['bossFloor'] as unknown as Record<string, ReturnType<typeof vi.fn>>)['enterBossFloor']).not.toHaveBeenCalled();
+        dialogService.hasOpenDialogs = () => false;
+        listeners.get('keydown-ESC')!();
+        expect(dialogService.open).toHaveBeenCalledOnce();
+        listeners.get('keydown-N')!();
+        expect(advanced()).toHaveBeenCalledOnce();
+        listeners.get('keydown-G')!();
+        expect(bossed()).toHaveBeenCalledOnce();
+    });
+
+    it('the flag with the switches off (the default): no debug key does anything', () => {
+        withUrl('?dev');
+        const { listeners, dialogService, advanced, bossed } = eventScene(true, []);
+        for (const key of ['ESC', 'N', 'G']) listeners.get(`keydown-${key}`)!();
+        expect(dialogService.open).not.toHaveBeenCalled();
+        expect(advanced()).not.toHaveBeenCalled();
+        expect(bossed()).not.toHaveBeenCalled();
+    });
+
+    it('a player: the flag with the gate shut (no admin grant) does nothing, switches or not', () => {
+        withUrl('?debug');
+        const { listeners, dialogService, scene, advanced, bossed } = eventScene(false);
+        for (const key of ['ESC', 'N', 'G', 'V']) listeners.get(`keydown-${key}`)!();
+        expect(scene.devAction('spriteViewer')).toBe('gate');
+        expect(scene.devAction('nextFloor')).toBe('gate');
+        expect(dialogService.open).not.toHaveBeenCalled();
+        expect(advanced()).not.toHaveBeenCalled();
+        expect(bossed()).not.toHaveBeenCalled();
+    });
+
+    it('the hub buttons act behind the gate with no switch on', () => {
+        withUrl('?dev');
+        const { scene, dialogService, advanced } = eventScene(true, []);
+        expect(scene.devAction('generator')).toBeNull();
+        expect(dialogService.open).toHaveBeenCalledOnce();
+        expect(scene.devAction('nextFloor')).toBeNull();
+        expect(advanced()).toHaveBeenCalledOnce();
     });
 });
 
@@ -117,7 +168,7 @@ function spriteScene(gateOpen: boolean) {
         currentPokemonId: '0004',
         leaderEntry: undefined,
         leaderAnimations: () => ['Idle', 'Walk'],
-        debugTools: { canUseDebugTools: () => gateOpen },
+        debugTools: { canUseDevTools: () => gateOpen, isOn: () => false },
     }) as unknown as DungeonScene;
     const priv = scene as unknown as Record<string, unknown>;
     const manifestLoads = () =>
@@ -125,7 +176,7 @@ function spriteScene(gateOpen: boolean) {
     return { fake, scene, priv, loadPokemon, manifestLoads };
 }
 
-describe('the availablePokemon prefetch is behind the debug-tools gate', () => {
+describe('the availablePokemon prefetch is behind the developer gate', () => {
     it('gate shut: a floor build queues none of those manifests', () => {
         const { scene, priv, manifestLoads } = spriteScene(false);
         method('resetSpriteCache').call(scene);

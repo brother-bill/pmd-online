@@ -1,3 +1,4 @@
+import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
 import { signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { TutorialSkipControlsService } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
@@ -80,9 +81,13 @@ function harness(options: {
     galleryOpen?: () => boolean;
     /** A phone held upright (the sheet); false when absent. */
     portrait?: WritableSignal<boolean>;
+    /** The developer gate is open (the Dev tools row). */
+    devTools?: boolean;
 }) {
     const pad = options.pad ?? new Subject<{ type: string; action: string }>();
     TestBed.configureTestingModule({ providers: [
+        // A player's menu: the developer gate shut, so no Dev tools row.
+        { provide: DebugToolsService, useValue: { canUseDevTools: () => options.devTools ?? false, openHub: vi.fn(() => true) } },
         { provide: SaveService, useValue: {
             getProfile: async () => ({ teamName: 'Team', rankPoints: options.rankPoints ?? 0 }),
             getBag: async () => options.bag ?? [{ itemId: 'oran-berry', qty: 1 }],
@@ -489,6 +494,24 @@ describe('hub menu — the main page', () => {
             }
             expect(openDialog).not.toHaveBeenCalledWith(TeamManagementDialogComponent);
             await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('behind the developer gate: a Dev tools row after Settings, which closes the menu and opens the hub', async () => {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), devTools: true });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.detectChanges();
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.detectChanges();
+            expect(mainLabels(root)).toEqual([...MAIN_LABELS, 'devTools.open']);
+            root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-dev-tools"]')!.click();
+            fixture.detectChanges();
+            expect(TestBed.inject(DebugToolsService).openHub).toHaveBeenCalledOnce();
+            expect(root.querySelector('.ground-menu')).toBeNull();
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();

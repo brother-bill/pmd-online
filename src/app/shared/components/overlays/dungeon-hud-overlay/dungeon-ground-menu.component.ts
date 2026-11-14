@@ -867,6 +867,16 @@ export class DungeonGroundMenuComponent {
         ];
         if (this.canRest()) rows.push(groundRow('Rest (save & leave)', () => this.doRest()));
         if (this.canMega()) rows.push(groundRow('Mega Evolve', () => this.doMegaEvolve()));
+        // The Dev tools hub (owner 2026-11-14): the pad's and touch's way in
+        // on a floor, behind the developer gate (F3 is the keyboard's).
+        if (this.debugTools.canUseDevTools()) {
+            rows.push(
+                groundRow(this.t('devTools.open'), () => {
+                    this.closeMenu();
+                    this.debugTools.openHub();
+                }),
+            );
+        }
         if (this.tutorialSkip.eligible()) {
             rows.push(
                 groundRow(this.t('story.tutorial.skip.label'), () => this.skipTutorial(), {
@@ -1237,11 +1247,12 @@ export class DungeonGroundMenuComponent {
             this.toggleMenu();
             return;
         }
-        // ESC opens the menu for players too (Tab isn't discoverable); behind
-        // the debug-tools gate the scene owns ESC for the dungeon-generator
+        // ESC opens the menu for players too (Tab isn't discoverable); with
+        // Dev tools → Dungeon → "Generator on ESC" switched on (behind the
+        // developer gate) the scene owns ESC for the dungeon-generator
         // dialog. With a pick buffered for the next prompt, ESC takes that
         // back first.
-        const sceneOwnsEscape = this.debugTools.canUseDebugTools();
+        const sceneOwnsEscape = this.debugTools.isOn('generatorKey');
         if (
             event.key === 'Escape' &&
             this.menuState() === 'closed' &&

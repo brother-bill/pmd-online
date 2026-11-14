@@ -244,6 +244,15 @@ async function openClient(browser, tag, starter) {
     });
     page.on('pageerror', e => say(tag, `!! pageerror ${String(e).slice(0, 200)}`));
 
+    // The boss scenario presses G, a Dev tools hotkey that is off until its
+    // switch is on (`pmd.devTools.toggles.v1`, `dev-tool-toggles.ts`), so the
+    // switch is stored before the page boots. The flag itself is `?debug`
+    // (an alias of `?dev`).
+    if (!STADIUM_DANCE) {
+        await context.addInitScript(() => {
+            localStorage.setItem('pmd.devTools.toggles.v1', JSON.stringify({ floorSkipKeys: true }));
+        });
+    }
     // Dance uses the normal dev / environment.debugHooks gate, never ?debug.
     await page.goto(`${URL}/?${STADIUM_DANCE ? '' : 'debug=1&'}title=0`, { waitUntil: 'domcontentloaded' });
     await until(page, () => window.__pmdTestApi !== undefined, {
@@ -952,8 +961,9 @@ async function rejoinAfterReload(c) {
  * `EntityGrid` refusing the stack, and the losers being shoved somewhere
  * else ("A teammate got there first!").
  *
- * Both clients jump to the arena with the `G` debug hotkey (`?debug`, the
- * same key a human uses to skip the grind), click the cutscene through, and
+ * Both clients jump to the arena with the `G` debug hotkey (`?debug` and
+ * the hub's floor-skip switch, the same key a human uses to skip the
+ * grind), click the cutscene through, and
  * then answer the three questions the report is made of: are they on
  * different tiles, do the two clients AGREE about which tiles, and did
  * anyone get displaced getting there.

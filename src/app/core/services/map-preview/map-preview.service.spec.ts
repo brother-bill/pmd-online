@@ -44,7 +44,7 @@ function make(opts: { gate?: boolean; origin?: string } = {}) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
-            { provide: DebugToolsService, useValue: { canUseDevSettings: () => opts.gate ?? true } },
+            { provide: DebugToolsService, useValue: { canUseDevTools: () => opts.gate ?? true } },
             { provide: SceneService, useValue: { getCurrentScene: () => scene } },
             { provide: SyncService, useValue: { buildSaveBlob: async () => ({ ...save, savedAt: 'now' }) } },
             { provide: SaveService, useValue: { importBlob } },

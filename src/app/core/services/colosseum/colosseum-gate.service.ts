@@ -8,7 +8,7 @@ import { DebugToolsService } from '../debug-tools/debug-tools.service';
  * `BALANCE.colosseum.playerOpen` is the launch switch, on since the owner
  * opened the arena to players (2026-11-04). With it off, a player meets
  * neither Hitmonchan's arena gate nor the building behind him. An admin
- * under `?dev` (`DebugToolsService.canUseDevSettings`) sees both either way,
+ * under `?dev` (`DebugToolsService.canUseDevTools`) sees both either way,
  * and the e2e suite opens it through `__pmdTestApi.colosseumGate`. Past this
  * gate, the dojo's own Gate (the `dojo` town feature) decides who may enter.
  */
@@ -19,7 +19,7 @@ export class ColosseumGateService {
 
     /** May this session see the Colosseum's ways in? */
     open(): boolean {
-        return BALANCE.colosseum.playerOpen || this.testOpen() || this.tools.canUseDevSettings();
+        return BALANCE.colosseum.playerOpen || this.testOpen() || this.tools.canUseDevTools();
     }
 
     /** Test hook (`__pmdTestApi.colosseumGate`): open or close it for this session. */
