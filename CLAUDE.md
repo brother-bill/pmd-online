@@ -430,9 +430,10 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   - That build is optimized, so **`isDevMode()` is false inside it** — the
     builder defines `ngDevMode: false` whenever script optimization is on and
     its own comment forbids defining it back. `environment.debugHooks` (only
-    `environment.e2e.ts` sets it) is what re-opens the two gates the suite
-    needs: `__pmdTestApi` and the F3 menu. `environment.spec.ts` pins that the
-    shipped build never carries it.
+    `environment.e2e.ts` sets it) is what re-opens the gate the suite
+    needs: `__pmdTestApi` (and the asset gallery panel it opens). The F3 Dev
+    tools hub is NOT on it: in the e2e build the hub wants `?dev`.
+    `environment.spec.ts` pins that the shipped build never carries it.
   - Do **not** reach for `?dev` (or its alias `?debug`) to fix a missing
     hook. It opens the Dev tools gate (the hub, its hotkeys, the Colosseum
     preview) — the suite is supposed to play like a player. Add the gate to

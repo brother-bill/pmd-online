@@ -9,7 +9,7 @@ export const environment = {
     // CORS to allow dev origins — see STATUS.md "needs the user".
     assetBaseUrl: 'https://assets.tahatime.com',
     /**
-     * Install the debug hooks (`__pmdTestApi`, the F3 menu) without `?debug`.
+     * Install the debug hooks (`__pmdTestApi`) without the dev flag.
      *
      * Only the `e2e` build configuration sets this. A dev build does not need
      * it — `isDevMode()` already opens the same gates — and a production build

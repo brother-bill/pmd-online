@@ -4,7 +4,7 @@ import { environment as prod } from './environment.prod';
 import { environment as e2e } from './environment.e2e';
 
 /**
- * `debugHooks` opens `__pmdTestApi` and the F3 menu on a build where
+ * `debugHooks` opens `__pmdTestApi` on a build where
  * `isDevMode()` is false. That is exactly what the e2e build wants and
  * exactly what a shipped build must not have, and the difference between
  * the two is one boolean in a file nobody reads twice — so it is pinned

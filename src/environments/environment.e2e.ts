@@ -7,10 +7,10 @@
  *
  * - `production: false` leaves the logger at DEBUG, so the console a spec
  *   reads is the console it read under `ng serve`.
- * - `debugHooks: true` re-opens the two gates an optimised build closes —
- *   `__pmdTestApi` and the F3 debug menu — which are `isDevMode()`-gated and
- *   would otherwise need `?debug` on every URL. See `environment.ts` for why
- *   `?debug` was the wrong lever.
+ * - `debugHooks: true` re-opens the gate an optimised build closes —
+ *   `__pmdTestApi` — which is `isDevMode()`-gated and would otherwise need
+ *   the dev flag on every URL. See `environment.ts` for why the flag was
+ *   the wrong lever. (The F3 Dev tools hub wants `?dev` in this build.)
  *
  * The build itself is optimised (minified, no source maps), which is the
  * reason this configuration exists at all: the suite used to run against
