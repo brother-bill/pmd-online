@@ -112,6 +112,22 @@ export function devSettingsAllowed(gate: DevSettingsGate): boolean {
     return gate.devMode && (gate.devBuild || gate.admin);
 }
 
+/** What the sprite viewer is decided on: either flag, the build, the admin grant. */
+export interface SpriteViewerGate extends DebugToolsGate {
+    /** The page was opened with `?dev` (`devQuery()`). */
+    readonly devMode: boolean;
+}
+
+/**
+ * THE rule for the sprite viewer (owner request 2026-11-14), reached from
+ * the F3 menu and from Settings under `?dev`: a dev or e2e build opens it,
+ * as it opens the F3 menu, with no flag at all; a production build opens it
+ * only for a signed-in admin under `?debug` or `?dev`. A player never does.
+ */
+export function spriteViewerAllowed(gate: SpriteViewerGate): boolean {
+    return gate.devBuild || ((gate.debugMode || gate.devMode) && gate.admin);
+}
+
 /** The slice of `GET /admin/rbac/me` this reads. */
 interface RbacMe {
     permissions?: unknown;
@@ -191,6 +207,20 @@ export class DebugToolsService {
      */
     canUseDevSettings(): boolean {
         return devSettingsAllowed({
+            devMode: devQuery(),
+            devBuild: this.devBuild,
+            admin: this._admin(),
+        });
+    }
+
+    /**
+     * May the sprite viewer be opened right now (`spriteViewerAllowed`)? A
+     * signal read, like `canUseDevSettings`, so a button asking it re-renders
+     * when `/admin/rbac/me` lands.
+     */
+    canUseSpriteViewer(): boolean {
+        return spriteViewerAllowed({
+            debugMode: debugQuery(),
             devMode: devQuery(),
             devBuild: this.devBuild,
             admin: this._admin(),

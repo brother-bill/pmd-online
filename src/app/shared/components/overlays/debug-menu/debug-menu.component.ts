@@ -40,7 +40,10 @@ import {
     renderGraphNodeCount,
 } from '../../../lib/rendering/render-graph';
 import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
-import { copyText } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, copyText } from '@singularity/ngx-ui';
+import { TranslatePipe } from '@ngx-translate/core';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { openSpriteViewer } from '../../../../core/services/sprite-viewer/open-sprite-viewer';
 
 /**
  * F3 debug menu (user request): one-click resets for story progression,
@@ -67,7 +70,14 @@ const GARDEN_KIT_CANS = 3;
 @Component({
     selector: 'app-debug-menu',
     standalone: true,
-    imports: [DebugAssetMapComponent, DebugAssetGalleryComponent, DebugZoneBrowserComponent, DebugGardenPanelComponent],
+    imports: [
+        DebugAssetMapComponent,
+        DebugAssetGalleryComponent,
+        DebugZoneBrowserComponent,
+        DebugGardenPanelComponent,
+        LibGameButtonDirective,
+        TranslatePipe,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '(document:keydown.F3)': 'onToggle($event)',
@@ -175,6 +185,20 @@ const GARDEN_KIT_CANS = 3;
                 <button type="button" class="debug-btn" (click)="toggleGallery()">
                     {{ gallery.open() ? 'Close asset gallery' : 'Asset gallery (play any sheet)' }}
                 </button>
+                <!-- Any species, any animation, through the game's own
+                     sprite code (owner request 2026-11-14). A CDK dialog, so
+                     the menu closes as it opens. -->
+                @if (debugTools.canUseSpriteViewer()) {
+                    <button
+                        type="button"
+                        libGameBtn
+                        variant="secondary"
+                        class="debug-lib-btn"
+                        data-testid="debug-open-sprite-viewer"
+                        (click)="openSpriteViewer()">
+                        {{ 'spriteViewer.openFromMenu' | translate }}
+                    </button>
+                }
                 <!-- Dev and e2e builds only: NOT the admin-under-?debug path
                      that opens the rest of this menu in production. -->
                 @if (zoneBrowserAllowed) {
@@ -328,6 +352,12 @@ const GARDEN_KIT_CANS = 3;
                 background: #402030;
             }
 
+            /* The one ngx-ui button in this panel keeps the panel's size. */
+            .debug-lib-btn {
+                font: inherit;
+                text-align: left;
+            }
+
             .debug-status {
                 margin-top: 6px;
                 color: #9fe8a8;
@@ -348,7 +378,8 @@ export class DebugMenuComponent {
     protected readonly gallery = inject(AssetGalleryService);
     private readonly garden = inject(GardenService);
     private readonly scenes = inject(SceneService);
-    private readonly debugTools = inject(DebugToolsService);
+    protected readonly debugTools = inject(DebugToolsService);
+    private readonly dialogs = inject(DialogService);
 
     /** Top of the rank ladder — named on the button so the two never drift. */
     protected readonly topRank = RANK_TIERS[RANK_TIERS.length - 1];
@@ -452,6 +483,13 @@ export class DebugMenuComponent {
         } catch (error) {
             this.status.set(`✖ Render graph: ${error instanceof Error ? error.message : String(error)}`);
         }
+    }
+
+    /** F3 → Sprite viewer: the menu steps aside for the dialog. */
+    protected openSpriteViewer(): void {
+        this.wipeArmed.set(false);
+        this.open.set(false);
+        void openSpriteViewer(this.dialogs, this.debugTools);
     }
 
     onToggle(event: Event): void {

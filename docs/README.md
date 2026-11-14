@@ -22,6 +22,7 @@ test, [`CLAUDE.md`](../CLAUDE.md).
 
 | File | What it is |
 |---|---|
+| [`debug-tools.md`](debug-tools.md) | How to open the developer tools locally: the `?debug` and `?dev` flags, the F3 menu, and the sprite viewer (any species, any animation). |
 | [`asset-cdn.md`](asset-cdn.md) | The runtime asset CDN: its topology, pointing the game at another asset origin, CORS, and a debugging checklist for assets that do not load. |
 | [`asset-pipeline.md`](asset-pipeline.md) | The runbook for updating the CDN from upstream sprite and tileset sources. |
 | [`asset-attribution.md`](asset-attribution.md) | The shipped attribution records and their known gaps. |

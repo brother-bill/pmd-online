@@ -15311,5 +15311,124 @@
         "body": "Your save was closed by another tab or the browser, so nothing since {{time}} has been saved. Reload to keep playing.",
         "note": "This can happen when the game is opened in another tab or when the browser clears site data. Reloading reopens your save as it was at {{time}}.",
         "reload": "Reload"
+    },
+    "spriteViewer": {
+        "title": "Sprite viewer",
+        "label": "Sprite viewer: any species, any animation",
+        "close": "Close",
+        "locked": "The sprite viewer is a developer tool. It opens in a dev build, or in production for an admin account with ?debug or ?dev in the address.",
+        "openFromMenu": "Sprite viewer (any species)",
+        "settingsLabel": "Sprite viewer",
+        "settingsOpen": "Open",
+        "settingsHint": "Pick any species and play any of its animations, frame by frame, in any direction, drawn by the game's own sprite code.",
+        "search": {
+            "label": "Search by name or dex number",
+            "results": "{{count}} species",
+            "none": "No species matches.",
+            "prevPage": "Previous page",
+            "nextPage": "Next page",
+            "page": "Page {{page}} of {{pages}}",
+            "noFolder": "no sprite folder in the last CDN audit"
+        },
+        "species": {
+            "row": "#{{dex}} {{name}}",
+            "prev": "Previous dex number",
+            "next": "Next dex number",
+            "current": "Showing #{{dex}} {{name}}"
+        },
+        "variants": {
+            "title": "Variants",
+            "base": "Base"
+        },
+        "trait": {
+            "shiny": "shiny",
+            "mega": "mega",
+            "female": "female",
+            "form": "form"
+        },
+        "animations": {
+            "title": "Animations ({{count}})",
+            "row": "{{name}} ({{frames}})",
+            "none": "This variant's manifest lists no animations."
+        },
+        "transport": {
+            "play": "Play",
+            "pause": "Pause",
+            "stepBack": "Previous frame",
+            "stepForward": "Next frame",
+            "loop": "Loop",
+            "shadow": "Shadow",
+            "overlay": "Overlay",
+            "speed": "Speed",
+            "speedValue": "{{speed}}x"
+        },
+        "direction": {
+            "label": "Direction",
+            "down": "Down",
+            "down-right": "Down right",
+            "right": "Right",
+            "up-right": "Up right",
+            "up": "Up",
+            "up-left": "Up left",
+            "left": "Left",
+            "down-left": "Down left",
+            "missing": "This animation has no {{direction}} row; the game draws the nearest one."
+        },
+        "legend": {
+            "title": "Overlay key",
+            "frameBox": "Frame box",
+            "anchor": "Anchor: the point the game places",
+            "head": "Head (black)",
+            "body": "Body (green)",
+            "leftHand": "Left hand (red)",
+            "rightHand": "Right hand (blue)",
+            "noOffsets": "This animation has no offset data."
+        },
+        "stats": {
+            "title": "Numbers",
+            "animation": "Animation",
+            "frameSize": "Frame size",
+            "frameSizeValue": "{{width}} x {{height}} px",
+            "frameCount": "Frames",
+            "directions": "Directions",
+            "durations": "Durations (ticks of 1/60 s)",
+            "total": "{{ticks}} ticks, {{ms}} ms",
+            "currentFrame": "Current frame",
+            "currentFrameValue": "{{index}} of {{count}}",
+            "currentFrameNone": "none drawn",
+            "loops": "Loops in the game",
+            "yes": "yes",
+            "no": "no",
+            "sheet": "Sheet",
+            "sheetOk": "{{width}} x {{height}} px, as expected",
+            "sheetBad": "{{width}} x {{height}} px, expected {{expectedWidth}} x {{expectedHeight}} (frame size x {{frames}} frames x {{directions}} directions)",
+            "sheetPending": "not loaded yet",
+            "durationsBad": "{{durations}} durations for {{frames}} frames",
+            "file": "File"
+        },
+        "check": {
+            "run": "Check every sheet",
+            "running": "Loading every sheet of this variant…",
+            "ok": "All {{count}} sheets measure frame size x frames x directions.",
+            "bad": "{{bad}} of {{count}} sheets do not match:",
+            "row": "{{name}}: {{width}} x {{height}}, expected {{expectedWidth}} x {{expectedHeight}}",
+            "unloaded": "{{name}}: did not load"
+        },
+        "status": {
+            "booting": "Starting the preview…",
+            "loading": "Loading #{{dex}} {{name}}…",
+            "loadingAnimation": "Loading {{name}}…",
+            "ready": "#{{dex}} {{name}}, {{animation}}",
+            "missingTitle": "Missing files",
+            "missingFile": "{{status}}: {{file}}",
+            "missingNoStatus": "failed: {{file}}",
+            "noStage": "The preview could not start: {{reason}}"
+        },
+        "leader": {
+            "use": "Use as leader",
+            "hint": "Swaps your dungeon leader to this species and coat (the O swap), so you can walk and attack with it.",
+            "notInDungeon": "Enter a dungeon first: the leader swap is a dungeon tool.",
+            "notLoaded": "Load a species with a manifest first."
+        }
     }
 }

@@ -235,6 +235,7 @@ describe('Settings developer section', () => {
         await open(200);
         expect(document.getElementById('dev-time-of-day')).toBeNull();
         expect(document.body.textContent).not.toContain(devStrings['title']);
+        expect(document.querySelector('[data-testid="open-sprite-viewer"]')).toBeNull();
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
@@ -243,6 +244,9 @@ describe('Settings developer section', () => {
         await open(200);
         expect(document.body.textContent).toContain(devStrings['title']);
         expect(document.getElementById('dev-time-of-day')).not.toBeNull();
+        // The sprite viewer's row, described like its neighbours.
+        const viewer = document.querySelector<HTMLButtonElement>('[data-testid="open-sprite-viewer"]');
+        expect(document.getElementById(viewer!.getAttribute('aria-describedby')!)).not.toBeNull();
         expect(squareRadios()).toHaveLength(0);
         expect(fetchMock).not.toHaveBeenCalled();
     });

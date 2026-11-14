@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, a
 import { DialogRef } from '@angular/cdk/dialog';
 import { MapBrowserDialogComponent } from '../map-browser-dialog/map-browser-dialog.component';
 import { openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
+import { openSpriteViewer } from '../../../../core/services/sprite-viewer/open-sprite-viewer';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { SaveSlotsSectionComponent } from './save-slots-section.component';
@@ -377,6 +378,18 @@ import {
                     Every act, cutscene, quest and dialog: play one, jump to any story point, edit flags, mark what you reviewed.
                     Runs on a throwaway dev save slot.
                 </p>
+                <div class="row chat-row">
+                    <span id="sprite-viewer-label">{{ t('spriteViewer.settingsLabel') }}</span>
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary"
+                        data-testid="open-sprite-viewer"
+                        aria-describedby="sprite-viewer-hint"
+                        (click)="openSpriteViewer()">
+                        {{ t('spriteViewer.settingsOpen') }}
+                    </button>
+                </div>
+                <p id="sprite-viewer-hint" class="chat-hint">{{ t('spriteViewer.settingsHint') }}</p>
                 <app-save-slots-dev-row />
             }
 
@@ -1014,6 +1027,12 @@ export class AudioSettingsDialogComponent {
     protected openMapBrowser(): void {
         this.dialogRef.close();
         this.dialogs.open(MapBrowserDialogComponent);
+    }
+
+    /** Settings → Developer → Sprite viewer; Settings closes so the viewer has the screen. */
+    protected openSpriteViewer(): void {
+        this.dialogRef.close();
+        void openSpriteViewer(this.dialogs, this.devSettings);
     }
 
     protected openStoryBrowser(): void {
