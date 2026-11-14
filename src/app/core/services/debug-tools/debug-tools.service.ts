@@ -22,6 +22,7 @@ import {
     writeDevToolToggles,
 } from './dev-tool-toggles';
 import { spriteLoadMeter } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
+import { trackTestApiChunkLoad } from './test-api-chunk-loads';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
@@ -91,7 +92,10 @@ export const TEST_API_LOADER = new InjectionToken<() => Promise<ProviderToken<Lo
     'TEST_API_LOADER',
     {
         providedIn: 'root',
-        factory: () => async () => (await import('../test-api/test-api.service')).TestApiService,
+        // Tracked so the unit suite can await a load a spec started
+        // (`test-api-chunk-loads.ts` says why); the app never waits on it.
+        factory: () => () =>
+            trackTestApiChunkLoad(import('../test-api/test-api.service').then(module => module.TestApiService)),
     },
 );
 
