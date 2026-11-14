@@ -15,6 +15,11 @@ settled six calls for the owner (party and world held at once, invite on a
 player, chat split, embark/away, return, one cap value); every call this
 run made beyond those is marked **Decided (#1114)** with its reason._
 
+_Amended 2026-11-14 by fleet job 6076 (#4189's first child, **docs only**):
+the relay holds one café per world, in memory only ([doc 75](75-zosma-cafe.md)).
+§6, §10.1 and §14 changed, each marked **(doc 75)**. Nothing is built yet.
+The contract, relay and client tickets come from #4189._
+
 > **Owner vision (2026-09-29):** "one server process that allows players to
 > join a public room with all of each other. Instead of p2p, it would try to
 > hold 50 connections at once. The world server would be full (can give it a
@@ -255,7 +260,9 @@ its acceptance bar is p95 relay latency under 50 ms and RSS under 150 MB with
   target, room) and, for two actions, one field each: it stamps `name` on
   `presence` (§9) and reads `k` on `chat` (§10.4). Everything else in a payload
   is opaque, bounded by a byte cap, and validated by the **receiving client's
-  unchanged `parse*`**, exactly as P2P does today.
+  unchanged `parse*`**, exactly as P2P does today. **(doc 75)** One exception
+  to "holds nothing": the café below. It still simulates no game. It
+  arbitrates one role and keeps a small order book.
 - **The allow-list is the phase gate.** `WORLD_ACTIONS` in the contract
   lists, for each phase, which of `PartySessionService`'s 38 actions may ride
   the world and as which kind. The server drops anything else and counts a
@@ -303,6 +310,44 @@ its acceptance bar is p95 relay latency under 50 ms and RSS under 150 MB with
   P2P. A relay adds nothing to them in phase 1. Forming a party *in* the
   world and launching from it is phase 1 (§7a, #1114). The party's own
   traffic still never touches the relay; only the invite does.
+- **The café: one per world, held by the relay, in memory only (doc 75).**
+  - **What it holds.** pmd-world holds one café per public world: its head
+    chef, waitlist, crew, settings (name, menu, theme, open) and order book,
+    plus the crew's party code. It lives in memory, and a restart wipes it
+    like every session.
+  - **The wire.** A `{ t: 'cafe' }` client frame carries ops. It is a frame
+    type of its own, not a `WORLD_ACTIONS` msg, because the relay acts on
+    it. The relay answers with a snapshot to a player entering the
+    `restaurant` room and deltas on the tick to that room only. An offer,
+    the crew's party code and the idle prompt go to one connection. The name
+    is held to 24 characters and run through `filterChatText` on the relay,
+    as free text is (§10.4).
+  - **The kitchen stays P2P.** The relay never carries `ck*` or `tbl*`: the
+    crew cooks over its own party room, whose share code the relay mints and
+    hands only to the crew (doc 75 §3.1–§3.2). A keyframe `ckSnap`, 7.5 KB,
+    would not fit this relay's 4 KB frame cap anyway.
+  - **Why the relay awards the role, and not P2P or api-time.** The award
+    must order volunteers who arrive together, see who is present, idle or
+    disconnected, and hold a tenure clock, among strangers who share no
+    room but the world.
+    - P2P cannot do it fairly. The `restaurant` room's visitors are not
+      peers of each other: no P2P room holds them all, so there is nothing
+      to run `electHost()` over. If there were, the lowest-peer-id rule is
+      not a fair award (Trystero ids are random per session, and a client can
+      reconnect until it draws a low one). Every client's own clock and its
+      view of who volunteered first differ by its latency. And any client can
+      lie about all of it, with no one to arbitrate.
+    - api-time is not in the live loop (CLAUDE.md: "no server in THIS
+      loop"). It cannot see room membership, idle input or a dropped socket
+      without a second presence channel, and its durable state is the wrong
+      home for a role that should vanish on a restart.
+    - The relay is the one process that already sees every connection in
+      the room, holds one authenticated `sub` per connection (one connection
+      per account), has the single clock every deadline needs, and can draw
+      a crypto-random order.
+  - **Deploy order:** the relay first, as with `rhythm`. An older relay
+    strikes the unknown frame, and an older client drops the unknown server
+    frame, which costs it nothing.
 
 ## §7 The client seam
 
@@ -785,6 +830,19 @@ The client already knows its own pseudonym (`PlayerAliasService`,
     sender, about 3–4/s steady (the state heartbeat at 1/s, its own score
     update every 500 ms, hello answers), and a join costs about 10 at once
     (5 clock replies, the state, a row update).
+  - `cafe`: 2/s, burst 8 (doc 75). One bucket for every café op.
+    - The busiest sender is the kitchen's sim host, marking `cooking` and
+      `served` for at most 12 orders over a four-minute service, beside a
+      head chef's settings and crew calls. The burst covers a menu, a theme
+      and a crew accept pressed together.
+    - The activity signal is at most one every 10 s
+      (`WORLD_CAFE.actMinIntervalMs`), and the client keeps under it on its
+      own.
+    - A café name report spends the `report` bucket, not this one.
+    - An op from a player not in the `restaurant` room, or one their role
+      does not allow (a visitor's `set`, a cook's `order`), is dropped
+      without a strike: a role can change between a press and its arrival.
+    - A malformed op is a strike, like any malformed frame.
 - **Strikes:** an unknown action, a malformed frame or an over-budget send
   each counts one. 20 in a minute ends the connection with `bye{abuse}`.
 - **`WORLD_BANNED_USER_IDS`** (config store) is checked on `hello` and on
@@ -1027,11 +1085,14 @@ The contract also exports:
 | Port, health | `8080`; `/health` (population per world), `/version`, `/worlds` |
 | Hostname | `world.pmd-online.com` (proxied CNAME to the `singularity-prod` tunnel) |
 | k8s | namespace `pmd-world`, region `eu`, replicas 1, `Recreate`, 64Mi/192Mi |
-| Env (config store `pmd-world`/`prod`) | `PMD_WORLD_TICKET_SECRET` (secret), `WORLD_RESUME_SECRET` (secret), `WORLD_NAMES`, `WORLD_CAPACITY`, `WORLD_MAX_WORLDS`, `WORLD_OPEN`, `WORLD_ALLOWED_ORIGINS`, `WORLD_BANNED_USER_IDS`, `WORLD_CHAT_KINDS`, `PORT`, `LOG_LEVEL`, `SENTRY_DSN` (optional; unset or empty sends nothing; errors only) |
+| Env (config store `pmd-world`/`prod`) | `PMD_WORLD_TICKET_SECRET` (secret), `WORLD_RESUME_SECRET` (secret), `WORLD_NAMES`, `WORLD_CAPACITY`, `WORLD_MAX_WORLDS`, `WORLD_OPEN`, `WORLD_ALLOWED_ORIGINS`, `WORLD_BANNED_USER_IDS`, `WORLD_BANS_FILE` (a re-read file of banned ids, audit WORLD-02), `WORLD_CHAT_KINDS`, `PORT`, `LOG_LEVEL`, `SENTRY_DSN` (optional; unset or empty sends nothing; errors only) |
+| Env, the café (doc 75) | `WORLD_CAFE` (`on` / `off`, default `on`; `off` sends no café snapshot, so clients show no café and the P2P party restaurant is untouched). `WORLD_CAFE_NAMES` (`free` / `preset`, default `free`; `preset` ignores every head chef's name and sends `''`, which clients draw as the theme's default name). `WORLD_CAFE_MIN_ACCOUNT_AGE_H` (hours, default `0` = off; needs a `ca` ticket claim that does not exist yet, doc 75 §5.4, so a non-zero value without it refuses to boot) |
 | api-time env | `PMD_WORLD_TICKET_SECRET`, `PMD_WORLD_ALLOWLIST` |
 | Client | `environment.worldUrl` (`wss://world.pmd-online.com`; the directory is the same host over https) |
 | Client BALANCE (#1114) | `partyMaxPlayers` (8), `partyInviteTimeoutMs` (30 000) |
+| Client BALANCE (doc 75) | `worldCafe` (the client's switch), `cafeActivityMinIntervalMs` (10 000, equal to `WORLD_CAFE.actMinIntervalMs`), `cafeMeal` (price, wage, daily wage cap, floors, buffs) |
 | Client wire (#1114) | party presence `wid`; world presence `pt`; world actions `pInvite`, `pInviteRe`; localStorage `pmd.world.rejoin` |
+| Contract and wire (doc 75) | client and server frame `t: 'cafe'`; `WORLD_CAFE` (the café's timings and bounds), `WORLD_CAFE_THEMES`, the café dish-id pattern; budget `cafe` |
 
 ## §15 Phased rollout
 
