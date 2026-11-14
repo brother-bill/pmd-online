@@ -106,7 +106,7 @@ candidates:
   and one-native-pixel outline (doc's target `#635A63`). No isometric diamond,
   vanishing point or visible side face. At most one native pixel of transparent
   padding below contact; no external pixel pools or painted ground halos.
-- [2026-10-07 yard handoff](../../handoffs/2026-10-07-home-yard-outdoors.md),
+- [2026-10-07 yard handoff](../../archive/handoffs/2026-10-07-home-yard-outdoors.md),
   with copied noon, night and 3D evidence: the house stands on its door over
   the camp's own ground, including in the outdoor editor.
 

@@ -1140,7 +1140,7 @@ The B3D ids are #3303's children. The PR numbers are pmd-online's.
 | — | #3531 | this job | Settings → Video (presets, Auto, Advanced, caps), the tier manifest and fallback, live tier swap, prefetch, `models:tiers` (§9.1) |
 | — | #3519 | — | Authored scenery: 15 `scenery_*` slots (placeholder), `CAMP_SCENERY` for the Forest, `CampScenery`, the forest's keep-out, the dev/e2e model preview, and the map's PMDO phantom walls removed with their guard (§5.1, §5.2) |
 
-Handoffs: `docs/handoffs/pmd-camp-3d-view-mount.md` (B3D-10, this repo), and
+Handoffs: `docs/archive/handoffs/pmd-camp-3d-view-mount.md` (B3D-10, this repo), and
 the superproject's `docs/handoffs/pmd-camp-3d-slice-renderer.md` (B3D-9).
 
 ## §13 Found while writing

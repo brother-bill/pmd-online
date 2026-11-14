@@ -1,5 +1,5 @@
 {
-  "doc": "docs/design/47-phaser-4-upgrade.md §6 (P4-1)",
+  "doc": "docs/archive/design/47-phaser-4-upgrade.md §6 (P4-1)",
   "takenAt": "2026-09-25T03:26:02.654Z",
   "build": {
     "phaser": "3.90.0",

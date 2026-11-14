@@ -8,7 +8,7 @@ I measured it in a browser first (the `verify` probe on the e2e build; daily
 tab with the Trade Post notice, the wrongness cancellation and its talk
 button, and seven feature notices; 2560x1440 and 844x390). The details are
 in the component doc ("Two stacked sections") and in
-`docs/pr-media/3392-bulletin-board/`.
+`docs/archive/pr-media/3392-bulletin-board/`.
 
 - **The #1239 shape did nothing in the game.** `libStackedSections` /
   `libStackedSection` are styled by ngx-ui's `components()` mixin, and the

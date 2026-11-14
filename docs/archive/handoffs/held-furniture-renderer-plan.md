@@ -33,10 +33,10 @@ splitting the piece cannot preserve its silhouette or contact.
 | Correctly authored whole-piece turnaround | Artist controls lamp/trophy/glass and base contact in one image; fewer attachment lifecycle seams | Genuine cardinal views at consistent scale/contact; remains a billboard with painted depth, rather than volumetric glass. Needs original-2D preservation and explicit 3D-only selection. No inferred aquarium side, asymmetric mirror or box cut through a raised object. |
 
 The current turnaround has two independent operations:
-[`turnaroundFrame`](../../src/app/shared/lib/home/furniture-3d-kind.ts) selects
+[`turnaroundFrame`](../../../src/app/shared/lib/home/furniture-3d-kind.ts) selects
 `rot*2` for eight frames, `rot` for four, or `rot%2` plus a mirror for two.
-[`home3dTurnaroundArt`](../../src/app/features/home-3d/home-3d-art.ts) crops that
-frame; [`Home3dRoom.faceView`](../../src/app/features/home-3d/home-3d-room.ts)
+[`home3dTurnaroundArt`](../../../src/app/features/home-3d/home-3d-art.ts) crops that
+frame; [`Home3dRoom.faceView`](../../../src/app/features/home-3d/home-3d-room.ts)
 rotates the resulting card to camera yaw. Yaw does **not** choose a side view.
 Do not alter this global rule to invent held-piece views. Two-frame mirroring is
 unsuitable for asymmetric lamps/trophies; preserve it for existing users only.
@@ -53,15 +53,15 @@ The following links are relative to this repository, not host-only review paths.
 
 | Inspected source | Existing contract / spec evidence |
 |---|---|
-| [`FurnitureDef`](../../src/app/shared/config/furniture-registry.ts), [`furniture3dKind`](../../src/app/shared/lib/home/furniture-3d-kind.ts) | `art`, `feet`, `boxTop`, `turnaround`, `view3d` are distinct from footprint and rotations. Layer wins, then override, turnaround, box cut, card. [`kind specs`](../../src/app/shared/lib/home/furniture-3d-kind.spec.ts) pin precedence, art prerequisites and frame mapping; [`registry specs`](../../src/app/shared/config/furniture-registry.spec.ts) constrain art/placements. |
-| [`home3dFurnitureArt` / `home3dTurnaroundArt`](../../src/app/features/home-3d/home-3d-art.ts) | Plain PNG or manifest frame region; animated art with no manifest returns null. [`layout specs`](../../src/app/features/home-3d/home-3d-layout.spec.ts) cover missing art, strip cropping, mirrors, placement-selected frames and ghost facing. A source rectangle does not establish attachment separation. |
-| [`home3dPiece` / `home3dPieceTop`](../../src/app/features/home-3d/home-3d-layout.ts) | Layout converts display pixels once using `HOME_3D_WORLD_PER_PX`; boxes pivot at footprint center, cards at bottom-center. Name chips currently use box height or card height, not a composite union. Layout specs cover feet, surface hosts, cuts, turns and unchanged pilot override. |
-| [`home3dPieceMesh` / `Home3dRoom`](../../src/app/features/home-3d/home-3d-room.ts), [`box builder`](../../src/app/features/home-3d/home-3d-box.ts) | One mesh per placement today. `tintPiece` and `fadePiece` update only root material. `standingPieces` is instanceId→Mesh; `pieceKey` accounts for box/turnaround rotation. [`box specs`](../../src/app/features/home-3d/home-3d-box.spec.ts) cover generated atlas ownership and late loads; [`scene specs`](../../src/app/features/home-3d/home-3d-scene.spec.ts) cover removal, shadow/ghost disposal, light, highlight, fade, rotation and rebuild. [`room specs`](../../src/app/features/home-3d/home-3d-room.spec.ts) concern required yard-support readiness, not accepted furniture completeness. |
-| [`Home3dCursor`](../../src/app/features/home-3d/home-3d-cursor.ts) | Shares mesh builder; ghost key includes kind, size, mirror and relevant rotation; appearance uses ghost opacity and camera-facing card logic. Scene/layout specs prove box and turnaround ghost behavior. A composite needs art identity in its key and all-leaf appearance. |
-| [`Home3dPicker` / `home3dOpaqueAt`](../../src/app/features/home-3d/home-3d-pick.ts) | Nonrecursive raycast (`intersectObject(mesh, false)`), nearest opaque hit, exact-root identity lookup. Samples UV-transformed alpha against material opacity/alphaTest. Unreadable/no-map art falls back to solid bounds. [`pick specs`](../../src/app/features/home-3d/home-3d-pick.spec.ts) cover six camera stops, alpha gaps, nearest hits, loading/removed pieces and fallback bounds. |
-| [`Home3dOccluders`](../../src/app/features/home-3d/home-3d-see-through.ts) | Also nonrecursive; same alpha predicate; excludes subject ids, aims at footprint plus subject middle/top bounds. Scene specs cover fade and redraw. A Group alone would not be pickable or occlude. |
-| [`view component`](../../src/app/features/home-3d/home-3d-view.component.ts), [`scene`](../../src/app/features/home-3d/home-3d-scene.ts) | Room `artFor().furniture` and cursor/ghost computed art independently call `home3dFurnitureArt`. Both must resolve the same composite descriptor. [`view specs`](../../src/app/features/home-3d/home-3d-view.component.spec.ts) cover walk/visitor room wiring, ghost selection, chip top, highlight and pending view retirement; scene specs cover room rebuild and yaw propagation. |
-| [`PmdAssetTextures`](../../src/app/shared/lib/three/pmd-asset-textures.ts), [`disposeObject`](../../src/app/shared/lib/three/dispose-object.ts) | Cache owns source/region textures, nearest filtering, sRGB, no mipmaps; late cache completion after cache disposal destroys its texture. `disposeObject` traverses geometry/materials, deliberately leaves cached textures alive. No dedicated specs for these two files currently; placement atlas disposal is exercised by box/scene specs. |
+| [`FurnitureDef`](../../../src/app/shared/config/furniture-registry.ts), [`furniture3dKind`](../../../src/app/shared/lib/home/furniture-3d-kind.ts) | `art`, `feet`, `boxTop`, `turnaround`, `view3d` are distinct from footprint and rotations. Layer wins, then override, turnaround, box cut, card. [`kind specs`](../../../src/app/shared/lib/home/furniture-3d-kind.spec.ts) pin precedence, art prerequisites and frame mapping; [`registry specs`](../../../src/app/shared/config/furniture-registry.spec.ts) constrain art/placements. |
+| [`home3dFurnitureArt` / `home3dTurnaroundArt`](../../../src/app/features/home-3d/home-3d-art.ts) | Plain PNG or manifest frame region; animated art with no manifest returns null. [`layout specs`](../../../src/app/features/home-3d/home-3d-layout.spec.ts) cover missing art, strip cropping, mirrors, placement-selected frames and ghost facing. A source rectangle does not establish attachment separation. |
+| [`home3dPiece` / `home3dPieceTop`](../../../src/app/features/home-3d/home-3d-layout.ts) | Layout converts display pixels once using `HOME_3D_WORLD_PER_PX`; boxes pivot at footprint center, cards at bottom-center. Name chips currently use box height or card height, not a composite union. Layout specs cover feet, surface hosts, cuts, turns and unchanged pilot override. |
+| [`home3dPieceMesh` / `Home3dRoom`](../../../src/app/features/home-3d/home-3d-room.ts), [`box builder`](../../../src/app/features/home-3d/home-3d-box.ts) | One mesh per placement today. `tintPiece` and `fadePiece` update only root material. `standingPieces` is instanceId→Mesh; `pieceKey` accounts for box/turnaround rotation. [`box specs`](../../../src/app/features/home-3d/home-3d-box.spec.ts) cover generated atlas ownership and late loads; [`scene specs`](../../../src/app/features/home-3d/home-3d-scene.spec.ts) cover removal, shadow/ghost disposal, light, highlight, fade, rotation and rebuild. [`room specs`](../../../src/app/features/home-3d/home-3d-room.spec.ts) concern required yard-support readiness, not accepted furniture completeness. |
+| [`Home3dCursor`](../../../src/app/features/home-3d/home-3d-cursor.ts) | Shares mesh builder; ghost key includes kind, size, mirror and relevant rotation; appearance uses ghost opacity and camera-facing card logic. Scene/layout specs prove box and turnaround ghost behavior. A composite needs art identity in its key and all-leaf appearance. |
+| [`Home3dPicker` / `home3dOpaqueAt`](../../../src/app/features/home-3d/home-3d-pick.ts) | Nonrecursive raycast (`intersectObject(mesh, false)`), nearest opaque hit, exact-root identity lookup. Samples UV-transformed alpha against material opacity/alphaTest. Unreadable/no-map art falls back to solid bounds. [`pick specs`](../../../src/app/features/home-3d/home-3d-pick.spec.ts) cover six camera stops, alpha gaps, nearest hits, loading/removed pieces and fallback bounds. |
+| [`Home3dOccluders`](../../../src/app/features/home-3d/home-3d-see-through.ts) | Also nonrecursive; same alpha predicate; excludes subject ids, aims at footprint plus subject middle/top bounds. Scene specs cover fade and redraw. A Group alone would not be pickable or occlude. |
+| [`view component`](../../../src/app/features/home-3d/home-3d-view.component.ts), [`scene`](../../../src/app/features/home-3d/home-3d-scene.ts) | Room `artFor().furniture` and cursor/ghost computed art independently call `home3dFurnitureArt`. Both must resolve the same composite descriptor. [`view specs`](../../../src/app/features/home-3d/home-3d-view.component.spec.ts) cover walk/visitor room wiring, ghost selection, chip top, highlight and pending view retirement; scene specs cover room rebuild and yaw propagation. |
+| [`PmdAssetTextures`](../../../src/app/shared/lib/three/pmd-asset-textures.ts), [`disposeObject`](../../../src/app/shared/lib/three/dispose-object.ts) | Cache owns source/region textures, nearest filtering, sRGB, no mipmaps; late cache completion after cache disposal destroys its texture. `disposeObject` traverses geometry/materials, deliberately leaves cached textures alive. No dedicated specs for these two files currently; placement atlas disposal is exercised by box/scene specs. |
 
 ## Required accepted-art record and coordinates
 
@@ -129,15 +129,15 @@ needs a composite. `dining_table` → `Dining_Table_V2.None` (a box) and
 `winter_present` → `Winter_Present_Front.None` (a card) came first, in #1030. Then
 `desk_study`, `trophy_shelf` and `aquarium` → their `_Front` sheets, hand-edited
 boxes with rotations 4 (see
-[the redraw doc](../art/perspective-redraw-2026-10.md), "2026-10-16" and
+[the redraw doc](../../art/perspective-redraw-2026-10.md), "2026-10-16" and
 "2026-10-19"). The rows below record the state on 2026-10-15. The contract above
 stays the plan for any future piece whose raised parts cannot ride a box cut.
 
-Authorities: [`baseline registry`](../art/perspective-redraw-2026-10/acceptance/baseline-registry.json),
-[current registry](../../src/app/shared/config/furniture-registry.ts),
-[manifest fixture](../../src/testing/fixtures/objects-manifest.json),
-[`shortlist`](../art/perspective-redraw-2026-10/shortlist.json) and
-[retained review](../art/perspective-redraw-2026-10/review.md).
+Authorities: [`baseline registry`](../../art/perspective-redraw-2026-10/acceptance/baseline-registry.json),
+[current registry](../../../src/app/shared/config/furniture-registry.ts),
+[manifest fixture](../../../src/testing/fixtures/objects-manifest.json),
+[`shortlist`](../../art/perspective-redraw-2026-10/shortlist.json) and
+[retained review](../../art/perspective-redraw-2026-10/review.md).
 Original names/sizes below are recoverable metadata, not verified source bytes.
 No original standalone PNG for these five was recovered from tracked files in
 this checkout; their PNG hashes remain **unknown**, and must be recovered before
@@ -152,15 +152,15 @@ accepted-art integration. No inaccessible host-side review proves availability.
 | `winter_present`; 1×1, rotations 1, no surface slots declared | `Winter_Present.None.png`; 24×27 → 16×18 | `Winter_Present_Front.None/02.png` candidate is explicitly rejected; not an accepted clean base | No accepted separate bow alpha or genuine replacement cardinal set. Runner N/A | Original hash unknown. Rejected candidate SHA-256 below; HELD after Stage rejection flattened gift/bow. |
 
 Retained candidate families are under
-[`candidates`](../art/perspective-redraw-2026-10/candidates/); their existence does
+[`candidates`](../../art/perspective-redraw-2026-10/candidates/); their existence does
 not make them clean bases. Verified rejected winter candidate SHA-256:
 `9b05da358e08e4a8f51559a01f042a4bc273dca6bb865dc9dd9160fb9904df1b`.
-The [rejected captures](../art/perspective-redraw-2026-10/acceptance/rejected/)
+The [rejected captures](../../art/perspective-redraw-2026-10/acceptance/rejected/)
 remain evidence of failure. This is the complete five-piece hold inventory;
 none has a complete accepted composite or replacement turnaround package.
 
 The accepted seventeen are a separate baseline, identified by
-[`publication.json`](../art/perspective-redraw-2026-10/acceptance/publication.json)
+[`publication.json`](../../art/perspective-redraw-2026-10/acceptance/publication.json)
 (file SHA-256 `4bbfecfe532a4501f5efd9bd840a6831aa6bd0e836c0e61bcea21b50a6dd4c34`)
 and the review. Preserve those entries and originals; do not infer current CDN
 publication from a staged publication record. The baseline registry file hash is
@@ -249,8 +249,8 @@ assumption before implementing the new path:
 
 Shared-file overlaps with **#2451/#2452/#2453** include registry/manifest fixtures,
 room/scene/view/cursor wiring and evidence capture. The recoverable
-[house brief](../art/house-redraw-2015/brief.md) and
-[budget dependency record](../art/house-redraw-2015/budget.json) identify those as
+[house brief](../../art/house-redraw-2015/brief.md) and
+[budget dependency record](../../art/house-redraw-2015/budget.json) identify those as
 serial downstream house lanes; their detailed scopes are not established here.
 Serialize all shared paths after checking their actual leases/heads, then rebase
 and revalidate the combined tree. Do not take over house day/night/door, façade,
@@ -283,7 +283,7 @@ Include overlapping furniture and actors so glass/depth/occlusion failures canno
 hide in isolated renders. Reject floating contacts, flattened raised parts,
 duplicated painted parts, sliding anchors, phantom sides or incomplete composites.
 
-[`capture-home-3d-perspective.cjs`](../../scripts/capture-home-3d-perspective.cjs)
+[`capture-home-3d-perspective.cjs`](../../../scripts/capture-home-3d-perspective.cjs)
 is a starting point: its `shot()` checks existing filenames and its ledger resume
 reads previous results without a tree fingerprint. A future leased change must
 namespace captures by the frozen evidence fingerprint, validate it before any

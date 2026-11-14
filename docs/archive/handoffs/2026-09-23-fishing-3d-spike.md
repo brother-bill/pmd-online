@@ -5,7 +5,7 @@
 > water and an orbit camera. A wrangle phase is followed by a timing bar,
 > and the catch leaps out of the water. *How do 2D sprites look right in 3D?*
 
-- **Design:** [doc 44](../design/44-fishing-3d.md). It is a proposal. Nine
+- **Design:** [doc 44](../../design/44-fishing-3d.md). It is a proposal. Nine
   decisions (D1–D9) are left to the owner, collected in §11, each with a
   recommendation.
 - **Spike:** `/?fishing3d=1`. The code is

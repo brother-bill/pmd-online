@@ -22,9 +22,9 @@ singularity @ `ee1533f5`). Phaser references are to tag
 [`v4.2.1`](https://github.com/phaserjs/phaser/tree/v4.2.1) unless marked
 **v3** (= the installed `node_modules/phaser` 3.90.0).
 
-Links: [doc 44](44-fishing-3d.md) (the three.js lake) ·
-`docs/handoffs/2026-09-17-hub-motion-and-water.md` (hub jitter) ·
-`docs/handoffs/2026-09-15-districts-and-west.md` (#108, the clock) ·
+Links: [doc 44](../../design/44-fishing-3d.md) (the three.js lake) ·
+`docs/archive/handoffs/2026-09-17-hub-motion-and-water.md` (hub jitter) ·
+`docs/archive/handoffs/2026-09-15-districts-and-west.md` (#108, the clock) ·
 Phaser [migration guide](https://github.com/phaserjs/phaser/blob/master/changelog/v4/4.0/MIGRATION-GUIDE.md) ·
 [4.0.0 changelog](https://github.com/phaserjs/phaser/blob/master/changelog/v4/4.0/CHANGELOG-v4.0.0.md) ·
 [4.1.0](https://github.com/phaserjs/phaser/blob/master/changelog/v4/4.1/CHANGELOG-v4.1.0.md) ·
@@ -228,7 +228,7 @@ patch, but it is unproven; P4-2 proves it or kills the plan.
 | `shared/lib/rendering/camera-pixel-grid.ts:170-195` | wraps `camera.preRender`; toggles `roundPixels`, snaps scroll, writes `renderRoundPixels` | **changes behavior** — written against v3's `Math.floor(sx)`; the thing it compensates for no longer happens |
 | `shared/lib/rendering/camera-jitter-model.ts:8,16` | models v3 `Camera.js:489` and `TransformMatrix.js:926` | **changes behavior** — must be re-derived from v4's `preRender` and vertex rounding |
 
-The hub-jitter evidence (`docs/handoffs/2026-09-17-hub-motion-and-water.md`:
+The hub-jitter evidence (`docs/archive/handoffs/2026-09-17-hub-motion-and-water.md`:
 twelve 317ms steps → a 48px snap through a wall, fixed by
 `stepDistrictPhysics`; "15 stationary frames out of 24" at 144Hz with a
 fixed 60Hz step) is about *physics stepping*, which v4 leaves alone. The
@@ -518,7 +518,7 @@ a script, not an e2e spec (a browser test has to need a browser — this one
 needs a human's eyes on the diff).
 
 **P4-1 landed (2026-09-25, fleet job #1311).** The frames are in
-[`docs/reference/phaser3/`](../reference/phaser3/README.md) (24 PNGs:
+[`docs/reference/phaser3/`](../../reference/phaser3/README.md) (24 PNGs:
 12 frames at DPR 1 and 2, 1280×720 CSS). That README has the exact
 re-run and diff commands, the pixelmatch settings, the budgets and the
 measured v3-against-v3 noise. The tool was `scripts/phaser-parity/`, on the
@@ -570,12 +570,12 @@ the first thing built on v4.
 | Id | Title | Pri | Size | Depends on | Touches |
 |---|---|---|---|---|---|
 | **P4-0** | **Explicit `Phaser` imports and a lint ban on the global (on v3, now)** — the 36 runtime sites in 11 files of §2.7 get a value import; a lint rule (e.g. `no-restricted-globals` for `Phaser`, or a `no-restricted-syntax` selector on value-position identifiers) fails the next one while leaving the 69 type-only files alone — the ticket proves the rule catches all 36 and none of the type uses. Independent of D1 (D2) — **landed 2026-09-24** (`fb468162`, PR #374; `eslint-rules/no-global-phaser.mjs`) | P1 | S | — | the 11 files listed in §2.7; `eslint.config.*` (the one rule) |
-| **P4-1** | Visual-parity reference frames on v3 (§6) — **landed 2026-09-25** (`docs/reference/phaser3/`) | P1 | M | — | `scripts/title-capture/**` (a scene-list mode) or `scripts/phaser-parity/**`; `docs/design/47-phaser-4-upgrade.md` (results) |
+| **P4-1** | Visual-parity reference frames on v3 (§6) — **landed 2026-09-25** (`docs/reference/phaser3/`) | P1 | M | — | `scripts/title-capture/**` (a scene-list mode) or `scripts/phaser-parity/**`; `docs/archive/design/47-phaser-4-upgrade.md` (results) |
 | **P4-2** | Renderer seam on v4: rebuild `device-pixel-canvas` as a parent transform / custom `Camera` render node (§2.1); port `world-text-probe`. **Go/no-go gate:** the P4-1 text frames match — **landed 2026-09-25** (`65dc2174`, PR #380; §14) | P1 | L | P4-0, P4-1 | `src/app/shared/lib/canvas-text/device-pixel-canvas*.ts`, `world-text-probe.ts`, `phaser-game.component.ts` (the install line only), `package.json` (on the branch) |
 | **P4-3** | Pixel snapping on v4: `canvas-text` snapping via `vertexRoundMode`, `camera-pixel-grid`, `camera-jitter-model` re-derived from v4 `Camera#preRender`; re-measure the 2026-09-17 hub numbers — **landed 2026-09-25** (`e63f2655`, PR #380; §14) | P1 | M | P4-2 | `src/app/shared/lib/canvas-text/canvas-text*.ts`, `speech-bubble*.ts`, `src/app/shared/lib/rendering/**`, `core/scenes/district/district-plumbing.ts` (`followWithFixedZoom` only) |
 | **P4-4** | Removed and changed APIs: title shine → `filters.internal.addMask`; accessory atlas → `textures.createCanvas`; darkness layer `render()`; weather TileSprite + the test-API reads; the 8 types-only errors — **landed 2026-09-25** (`dd033c4a`, PR #380; §14) | P2 | M | P4-2 | `core/scenes/title/title.scene.ts`, `…/pokemon-accessory-rig.ts`, `…/visibility/darkness-layer.ts`, `…/weather/weather-overlay.ts`, `test-api.service.ts` (TileSprite reads only), `restaurant-facade.ts`, `dungeon-player.ts` (`:1060-1070` only), `animation-on-demand.spec.ts` |
 | **P4-5** | Test doubles and retired patches: `phaser.mock.ts` / `phaser-scene.fake.ts` to v4's shape (`TintModes`, `filters`); retire `patchPhaserGamepadPlugin` (upstreamed), keeping its spec as a guard on the real prototype — **landed 2026-09-25** (`8ea2c198`, PR #380; §14) | P2 | S | P4-2 | `src/testing/phaser*.ts`, `src/app/shared/lib/input/patch-phaser-gamepad*.ts`, `phaser-game.component.ts` (the patch line only) |
-| **P4-6** | The bump: exact pin (D5), the monorepo lockfile, config review (`roundPixels: true` stays explicit — v4's default flipped), first boot under SwiftShader, the full e2e suite, P4-1 frames diffed, a soak on the deployed build before release — **landed 2026-09-25** (`65dc2174` pinned 4.2.1, verification `40ebb281`, PR #380; §14) | P1 | M | P4-3, P4-4, P4-5 | `package.json`, singularity `pnpm-lock.yaml` (the pointer bump carries it), `docs/design/47-phaser-4-upgrade.md` |
+| **P4-6** | The bump: exact pin (D5), the monorepo lockfile, config review (`roundPixels: true` stays explicit — v4's default flipped), first boot under SwiftShader, the full e2e suite, P4-1 frames diffed, a soak on the deployed build before release — **landed 2026-09-25** (`65dc2174` pinned 4.2.1, verification `40ebb281`, PR #380; §14) | P1 | M | P4-3, P4-4, P4-5 | `package.json`, singularity `pnpm-lock.yaml` (the pointer bump carries it), `docs/archive/design/47-phaser-4-upgrade.md` |
 | **P4-7** | Use the one real debugging gain: an F3 entry and `__pmdTestApi.renderGraph()` over `renderNodes.setDebug` / `debugToString` — **landed 2026-09-27** (`shared/lib/rendering/render-graph.ts`; soak waived by the owner the same day). The API returns the raw dump; the F3 button logs it with identical consecutive siblings folded (` ×N`), because a hub frame is 1,851 nodes and folds to 21 lines. A root with nothing under it is a frame that drew nothing (the hub camera sits at alpha 0 while it fades in), not a broken capture | P3 | S | P4-6 | the F3 menu component, `test-api.service.ts` (one hook) |
 
 Total: 1 L, 4 M, 3 S. P4-0 is worth doing even if D1 is "do not go".

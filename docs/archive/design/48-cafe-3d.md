@@ -9,9 +9,9 @@
 > what stayed, and the balance re-check. This document is kept as the
 > record of how the view worked; nothing below describes the code any more.
 
-_Owner brief, 2026-09-25. This document follows [doc 44](44-fishing-3d.md),
+_Owner brief, 2026-09-25. This document follows [doc 44](../../design/44-fishing-3d.md),
 whose lake established the three.js lifecycle and camera, and
-[doc 45](45-restaurant.md), whose pure 20 Hz kitchen is the game. The first
+[doc 45](../../design/45-restaurant.md), whose pure 20 Hz kitchen is the game. The first
 slice described here ships with this document behind `BALANCE.cafe3dEnabled`._
 
 ## Goal

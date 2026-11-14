@@ -562,5 +562,5 @@ no existing entry changed):
   exempts them from the animated-strip check, the way it exempts turnarounds.
 
 With these, all 22 pieces of the batch ship their redraw. The renderer plan in
-[`held-furniture-renderer-plan.md`](../handoffs/held-furniture-renderer-plan.md)
+[`held-furniture-renderer-plan.md`](../archive/handoffs/held-furniture-renderer-plan.md)
 now has no live piece waiting on it.
