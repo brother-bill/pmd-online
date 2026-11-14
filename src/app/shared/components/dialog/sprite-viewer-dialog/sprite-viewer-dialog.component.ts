@@ -500,8 +500,8 @@ interface SheetSweep {
             .layout { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
             .viewer { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
             .viewer-body { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
-            .stage-col { flex: 0 1 300px; display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
-            .controls { flex: 1 1 280px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+            .stage-col { flex: 0 1 240px; display: flex; flex-direction: column; gap: 6px; min-width: 180px; }
+            .controls { flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
             .details { flex: 1 1 300px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
             .species-nav { display: flex; align-items: center; gap: 6px; }
             .species-nav .current { flex: 1; text-align: center; font-size: 0.875rem; line-height: 1.3; }

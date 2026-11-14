@@ -352,9 +352,11 @@ class PhaserSpriteViewerStage implements SpriteViewerStage {
         g.lineStyle(1 / zoom, FRAME_BOX_COLOR, 0.9);
         g.strokeRect(body.x - w / 2, body.y - h / 2, w, h);
 
-        g.lineStyle(1 / zoom, ANCHOR_COLOR, 1);
-        g.lineBetween(body.x - 3, body.y, body.x + 3, body.y);
-        g.lineBetween(body.x, body.y - 3, body.x, body.y + 3);
+        // Two screen px thick and five world px long: the anchor sits under
+        // the body point, and a hairline there was lost in the sprite.
+        g.lineStyle(2 / zoom, ANCHOR_COLOR, 1);
+        g.lineBetween(body.x - 5, body.y, body.x + 5, body.y);
+        g.lineBetween(body.x, body.y - 5, body.x, body.y + 5);
 
         const offsets = manager.getFrameOffsetData(this.animation, body.texture.key);
         const index = this.frameIndex();
