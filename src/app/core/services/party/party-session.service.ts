@@ -14,7 +14,15 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { environment } from '../../../../environments/environment';
 import { distinctUntilChanged, map } from 'rxjs';
 import { WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
-import type { Mission, TurnCredentials, WorldRefuseReason, WorldPayload, WorldRosterEntry } from '@singularity/pmd-contracts';
+import type {
+    Mission,
+    TurnCredentials,
+    WorldCafeClientFrame,
+    WorldCafeServerFrame,
+    WorldRefuseReason,
+    WorldPayload,
+    WorldRosterEntry,
+} from '@singularity/pmd-contracts';
 import { getRelaySockets, joinRoom, selfId } from 'trystero';
 import type { DataPayload, JoinRoomConfig, MessageAction, Room, TurnServerConfig } from 'trystero';
 import {
@@ -896,6 +904,7 @@ export class PartySessionService {
     /** World-room peers, keyed by world peer id, as parsed full presence. */
     private readonly _worldPeers = signal<ReadonlyMap<string, PeerPresence>>(new Map());
     private readonly _worldRoster = signal<readonly WorldRosterEntry[]>([]);
+    private readonly _worldCafe = signal<WorldCafeServerFrame | null>(null);
     private sendWorldPresenceAction?: (payload: Record<string, string | number>) => void;
     private sendWorldChatAction?: (payload: ChatPayload) => void;
     private sendWorldEmoteAction?: (payload: { move: string }) => void;
@@ -927,6 +936,19 @@ export class PartySessionService {
      * away, ourselves included (`worldSelfId`). Aliases only, never team names.
      */
     readonly worldRoster = this._worldRoster.asReadonly();
+    /**
+     * The Zosma café's latest state (doc 75 §2.1, `WorldRoom.cafe`): only
+     * while we stand in its room in a world, behind `BALANCE.worldCafe`;
+     * `null` otherwise, and always `null` in a party-only session.
+     * `ZosmaCafeService` is its reader.
+     */
+    readonly worldCafe = this._worldCafe.asReadonly();
+    /**
+     * Called with each café state as it lands (after `worldCafe` has moved),
+     * and with `null` when the café is forgotten. One listener, as with
+     * `onPartyInvite`: `ZosmaCafeService`, which reads the transitions.
+     */
+    onWorldCafe?: (cafe: WorldCafeServerFrame | null) => void;
 
     /**
      * A world peer sent us their party's code (§7a.2). The payload is parsed;
@@ -2060,6 +2082,9 @@ export class PartySessionService {
         room.onRoster = roster => {
             if (isCurrentWorld()) this._worldRoster.set(roster);
         };
+        room.onCafe = cafe => {
+            if (isCurrentWorld()) this.setWorldCafe(cafe);
+        };
         room.onStatus = status => {
             if (isCurrentWorld()) this.worldStatusChanged(room, status);
         };
@@ -2143,6 +2168,15 @@ export class PartySessionService {
      */
     reportWorldLine(worldPeerId: string, line: string): boolean {
         return this.worldRoom?.report(worldPeerId, line) ?? false;
+    }
+
+    /**
+     * Send one café request through the world room (doc 75 §2,
+     * `WorldRoom.sendCafe`). False when there is no world, or the frame did
+     * not leave. The relay answers with the café's next state, never a reply.
+     */
+    sendWorldCafe(frame: WorldCafeClientFrame): boolean {
+        return this.worldRoom?.sendCafe(frame) ?? false;
     }
 
     /** The party member a world peer id belongs to (their presence `wid`), or null — chat dedupe (§7a.4). */
@@ -2232,6 +2266,7 @@ export class PartySessionService {
         this.worldEpoch += 1;
         this.eventLog.system('world', 'leave');
         room.onStatus = room.onRoster = room.onPeerJoin = room.onPeerLeave = null;
+        room.onCafe = null;
         if (this.worldTouch) clearInterval(this.worldTouch);
         this.worldTouch = undefined;
         this.releaseWorldAwayPin();
@@ -2253,7 +2288,14 @@ export class PartySessionService {
         this._worldId.set(null);
         this._worldPeers.set(new Map());
         this._worldRoster.set([]);
+        this.setWorldCafe(null);
         this.setWorldIdInPresence('');
+    }
+
+    private setWorldCafe(cafe: WorldCafeServerFrame | null): void {
+        if (cafe === null && this._worldCafe() === null) return;
+        this._worldCafe.set(cafe);
+        this.onWorldCafe?.(cafe);
     }
 
     private releaseWorldAwayPin(): void {

@@ -1,3 +1,4 @@
+import type { WorldCafeServerFrame } from '@singularity/pmd-contracts';
 import type { WorldSocket } from '../app/shared/lib/multiplayer/world-room';
 
 /**
@@ -48,4 +49,22 @@ export class FakeWorldSocket implements WorldSocket {
     framesOf(t: string): Record<string, unknown>[] {
         return this.sent.filter(frame => frame['t'] === t);
     }
+}
+
+/**
+ * A café state as the relay sends it (`WorldCafeServerFrameSchema`, doc 75
+ * §2.1): vacant and closed unless `overrides` say otherwise. The menu is
+ * three real recipes, so it is one a service could cook.
+ */
+export function fakeCafeState(overrides: Partial<WorldCafeServerFrame> = {}): WorldCafeServerFrame {
+    return {
+        t: 'cafe',
+        status: 'vacant',
+        chef: null,
+        waitlist: [],
+        settings: { name: "Spinda's Café", menu: ['steak', 'hotcakes', 'apple_slices'], theme: 'spinda', open: 0 },
+        crew: [],
+        orders: [],
+        ...overrides,
+    };
 }

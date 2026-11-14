@@ -1,9 +1,11 @@
 import { signal, type Signal } from '@angular/core';
 import {
+    CAFE_ROOM,
     WORLD_ACTIONS,
     WORLD_MAX_FRAME_BYTES,
     WORLD_PROTOCOL_VERSION,
     WorldAwaySchema,
+    WorldCafeClientFrameSchema,
     WorldPayloadSchema,
     WorldReportFrameSchema,
     WorldRoomKeySchema,
@@ -11,6 +13,8 @@ import {
     utf8,
     type WorldActionSpec,
     type WorldByeReason,
+    type WorldCafeClientFrame,
+    type WorldCafeServerFrame,
     type WorldClientFrame,
     type WorldPayload,
     type WorldPhase,
@@ -54,6 +58,9 @@ import { BALANCE } from '../../config/balance.config';
  *    reconnecting, parked, closed with a reason.
  *  - `report(peer, line)`: the one client frame that is not room traffic
  *    (audit WORLD-03), a free-text line reported to the relay's log.
+ *  - `cafe` (a signal) and `onCafe`, and `sendCafe(frame)`: the Zosma café
+ *    (#4189, doc 75 §2), the one state the relay holds. Its `t: 'cafe'`
+ *    frames ride only `CAFE_ROOM`, and only behind `BALANCE.worldCafe`.
  *
  * The phase allow-list (`WORLD_ACTIONS`) is enforced HERE, on send: an action
  * outside it is inert, so party-only traffic never reaches the socket. The
@@ -178,6 +185,8 @@ export class WorldRoom implements Room {
     onStatus: ((status: WorldRoomStatus) => void) | null = null;
     /** Called after every `roster` frame has been applied. */
     onRoster: ((roster: readonly WorldRosterEntry[]) => void) | null = null;
+    /** Called with every café frame kept, and with `null` when the café is forgotten. */
+    onCafe: ((cafe: WorldCafeServerFrame | null) => void) | null = null;
 
     private readonly _status = signal<WorldRoomStatus>({ state: 'connecting' });
     readonly status: Signal<WorldRoomStatus> = this._status.asReadonly();
@@ -185,6 +194,15 @@ export class WorldRoom implements Room {
     /** The world roster (§13): every peer in this world, ourselves included, in arrival order. */
     readonly roster: Signal<readonly WorldRosterEntry[]> = this._roster.asReadonly();
     private readonly rosterEntries = new Map<string, WorldRosterEntry>();
+    private readonly _cafe = signal<WorldCafeServerFrame | null>(null);
+    /**
+     * The café's latest state (doc 75 §2.1), or `null`: not in `CAFE_ROOM`,
+     * `BALANCE.worldCafe` off, or a relay that has sent none (off, or older
+     * than the café). Every server frame carries the whole state, so the
+     * latest one IS the café; it is kept across a reconnect (the relay sends
+     * a fresh one on re-entering the room) and forgotten on a room change.
+     */
+    readonly cafe: Signal<WorldCafeServerFrame | null> = this._cafe.asReadonly();
 
     private readonly kinds: ReadonlyMap<string, WorldActionSpec>;
     private readonly createSocket: (url: string) => WorldSocket;
@@ -261,6 +279,8 @@ export class WorldRoom implements Room {
             ? away
             : null;
         if (key === this.room && nextAway === this.away) return;
+        // The café belongs to its room: leaving it forgets the state at once.
+        if (key !== this.room) this.setCafe(null);
         this.room = key;
         this.away = nextAway;
         if (this.welcomed) {
@@ -288,6 +308,22 @@ export class WorldRoom implements Room {
     report(peer: string, line: string): boolean {
         if (!BALANCE.worldChatReport || this.closed || !this.welcomed || peer === this.self) return false;
         const parsed = WorldReportFrameSchema.safeParse({ t: 'report', peer, line: line.trim() });
+        return parsed.success && this.sendFrame(parsed.data);
+    }
+
+    /**
+     * Send one café request (doc 75 §2, `WorldCafeClientFrameSchema`). The
+     * relay answers with the café's next state, never with a reply, so true
+     * means only that the frame left: welcomed, standing in `CAFE_ROOM`, and
+     * the frame passed the contract. Who may send which op is the relay's
+     * rule; the caller (`ZosmaCafeService`) gates on its own role first.
+     *
+     * Behind `BALANCE.worldCafe`, because a relay older than the café strikes
+     * the frame as malformed (the same deploy order as `report`).
+     */
+    sendCafe(frame: WorldCafeClientFrame): boolean {
+        if (!BALANCE.worldCafe || this.closed || !this.welcomed || this.room !== CAFE_ROOM) return false;
+        const parsed = WorldCafeClientFrameSchema.safeParse(frame);
         return parsed.success && this.sendFrame(parsed.data);
     }
 
@@ -475,6 +511,7 @@ export class WorldRoom implements Room {
         this.members.clear();
         this.rosterEntries.clear();
         this._roster.set([]);
+        this.setCafe(null);
         this.setStatus({ state: 'closed', reason });
     }
 
@@ -532,6 +569,9 @@ export class WorldRoom implements Room {
                 return;
             case 'roster':
                 this.rosterFrame(frame);
+                return;
+            case 'cafe':
+                this.cafeFrame(frame);
                 return;
         }
     }
@@ -620,6 +660,22 @@ export class WorldRoom implements Room {
         const roster = [...this.rosterEntries.values()];
         this._roster.set(roster);
         this.onRoster?.(roster);
+    }
+
+    /**
+     * The café's state, kept only while we stand in its room with the flag
+     * on: a frame for a room we have just left (in flight across the `room`
+     * change) is not the café we are in.
+     */
+    private cafeFrame(frame: WorldCafeServerFrame): void {
+        if (!BALANCE.worldCafe || this.room !== CAFE_ROOM) return;
+        this.setCafe(frame);
+    }
+
+    private setCafe(cafe: WorldCafeServerFrame | null): void {
+        if (cafe === null && this._cafe() === null) return;
+        this._cafe.set(cafe);
+        this.onCafe?.(cafe);
     }
 
     private deliverPresence(id: string): void {

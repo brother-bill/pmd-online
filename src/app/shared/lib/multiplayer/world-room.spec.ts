@@ -1,7 +1,7 @@
 import { WORLD_PROTOCOL_VERSION } from '@singularity/pmd-contracts';
 import type { DataPayload } from 'trystero';
 import { BALANCE } from '../../config/balance.config';
-import { FakeWorldSocket as FakeSocket } from '../../../../testing/fake-world-socket';
+import { FakeWorldSocket as FakeSocket, fakeCafeState } from '../../../../testing/fake-world-socket';
 import { WorldRoom, WorldTicketRefusal, worldRoomKeyFor, type WorldRoomStatus } from './world-room';
 
 /**
@@ -62,7 +62,7 @@ function harness(getTicket = vi.fn(() => Promise.resolve('ticket-1'))) {
     }
     const socket = (): FakeSocket => sockets.at(-1)!;
     /** Connect, get welcomed, and stand in `key` with `peers` already there. */
-    async function openIn(key: 'hub' | 'north' | null, peers: { id: string; d: object }[] = []) {
+    async function openIn(key: 'hub' | 'north' | 'restaurant' | null, peers: { id: string; d: object }[] = []) {
         await vi.advanceTimersByTimeAsync(0);
         room.setRoom(key);
         socket().open();
@@ -264,6 +264,116 @@ describe('WorldRoom (doc 50 §7)', () => {
             await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
             await h.room.leave();
             expect(h.room.report('alice', 'mean words')).toBe(false);
+        });
+    });
+
+    describe('the café (#4189, doc 75 §2)', () => {
+        function cafeFlag(on: boolean): void {
+            const flags = BALANCE as { worldCafe: boolean };
+            const before = flags.worldCafe;
+            flags.worldCafe = on;
+            onTestFinished(() => void (flags.worldCafe = before));
+        }
+
+        const HELD = fakeCafeState({ status: 'held', chef: { peer: 'alice', since: 1 }, crew: ['alice'] });
+
+        it('keeps the latest café frame in the restaurant, and tells onCafe', async () => {
+            cafeFlag(true);
+            const h = harness();
+            const heard: unknown[] = [];
+            h.room.onCafe = cafe => heard.push(cafe);
+            await h.openIn('restaurant');
+            h.socket().frame({ ...fakeCafeState(), full: 1 });
+            expect(h.room.cafe()).toEqual({ ...fakeCafeState(), full: 1 });
+            h.socket().frame(HELD);
+            expect(h.room.cafe()).toEqual(HELD);
+            expect(heard).toEqual([{ ...fakeCafeState(), full: 1 }, HELD]);
+        });
+
+        it('sends a café request in the restaurant, and returns whether it left', async () => {
+            cafeFlag(true);
+            const h = harness();
+            await h.openIn('restaurant');
+            expect(h.room.sendCafe({ t: 'cafe', op: 'volunteer' })).toBe(true);
+            expect(h.room.sendCafe({ t: 'cafe', op: 'order', dish: 'steak' })).toBe(true);
+            expect(h.socket().framesOf('cafe')).toEqual([
+                { t: 'cafe', op: 'volunteer' },
+                { t: 'cafe', op: 'order', dish: 'steak' },
+            ]);
+        });
+
+        it('sends nothing outside the restaurant, before welcome, or for a frame the contract refuses', async () => {
+            cafeFlag(true);
+            const h = harness();
+            await vi.advanceTimersByTimeAsync(0);
+            h.room.setRoom('restaurant');
+            h.socket().open();
+            expect(h.room.sendCafe({ t: 'cafe', op: 'volunteer' })).toBe(false);
+            h.socket().frame(WELCOME);
+            expect(h.room.sendCafe({ t: 'cafe', op: 'order', dish: 'Not A Dish!' })).toBe(false);
+            expect(h.room.sendCafe({ t: 'cafe', op: 'crew', action: 'accept' })).toBe(false);
+            h.room.setRoom('hub');
+            expect(h.room.sendCafe({ t: 'cafe', op: 'volunteer' })).toBe(false);
+            expect(h.socket().framesOf('cafe')).toEqual([]);
+        });
+
+        it('forgets the café on leaving its room, and drops a frame that lands after', async () => {
+            cafeFlag(true);
+            const h = harness();
+            const heard: unknown[] = [];
+            h.room.onCafe = cafe => heard.push(cafe);
+            await h.openIn('restaurant');
+            h.socket().frame(HELD);
+            h.room.setRoom('hub');
+            expect(h.room.cafe()).toBeNull();
+            expect(heard).toEqual([HELD, null]);
+            // In flight across the room change: not the café we stand in.
+            h.socket().frame(HELD);
+            expect(h.room.cafe()).toBeNull();
+        });
+
+        it('keeps the café across a reconnect, then takes the relay’s fresh one', async () => {
+            cafeFlag(true);
+            const h = harness();
+            await h.openIn('restaurant');
+            h.socket().frame(HELD);
+            h.socket().drop();
+            expect(h.room.cafe()).toEqual(HELD);
+            await vi.advanceTimersByTimeAsync(longestWait);
+            h.socket().open();
+            h.socket().frame(WELCOME);
+            const fresh = { ...fakeCafeState(), full: 1 as const };
+            h.socket().frame(fresh);
+            expect(h.room.cafe()).toEqual(fresh);
+        });
+
+        it('forgets the café when the room closes', async () => {
+            cafeFlag(true);
+            const h = harness();
+            await h.openIn('restaurant');
+            h.socket().frame(HELD);
+            await h.room.leave();
+            expect(h.room.cafe()).toBeNull();
+            expect(h.room.sendCafe({ t: 'cafe', op: 'volunteer' })).toBe(false);
+        });
+
+        it('drops a café frame with an op or field the contract does not know', async () => {
+            cafeFlag(true);
+            const h = harness();
+            await h.openIn('restaurant');
+            h.socket().frame({ ...HELD, status: 'brewing' });
+            h.socket().frame({ ...HELD, orders: [{ id: 'o1', from: 'amy', dish: 'steak', st: 'burnt' }] });
+            expect(h.room.cafe()).toBeNull();
+        });
+
+        it('with BALANCE.worldCafe off, neither keeps a café nor sends one: an older relay strikes the frame', async () => {
+            cafeFlag(false);
+            const h = harness();
+            await h.openIn('restaurant');
+            h.socket().frame(HELD);
+            expect(h.room.cafe()).toBeNull();
+            expect(h.room.sendCafe({ t: 'cafe', op: 'volunteer' })).toBe(false);
+            expect(h.socket().framesOf('cafe')).toEqual([]);
         });
     });
 
