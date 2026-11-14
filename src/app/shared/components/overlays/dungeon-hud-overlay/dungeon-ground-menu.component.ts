@@ -1237,11 +1237,12 @@ export class DungeonGroundMenuComponent {
             this.toggleMenu();
             return;
         }
-        // ESC opens the menu for players too (Tab isn't discoverable); behind
-        // the debug-tools gate the scene owns ESC for the dungeon-generator
+        // ESC opens the menu for players too (Tab isn't discoverable); with
+        // Dev tools → Dungeon → "Generator on ESC" switched on (behind the
+        // developer gate) the scene owns ESC for the dungeon-generator
         // dialog. With a pick buffered for the next prompt, ESC takes that
         // back first.
-        const sceneOwnsEscape = this.debugTools.canUseDebugTools();
+        const sceneOwnsEscape = this.debugTools.isOn('generatorKey');
         if (
             event.key === 'Escape' &&
             this.menuState() === 'closed' &&

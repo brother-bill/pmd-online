@@ -11,7 +11,7 @@ describe('ColosseumGateService: the launch switch', () => {
     beforeEach(() => {
         devSettings = false;
         TestBed.configureTestingModule({
-            providers: [{ provide: DebugToolsService, useValue: { canUseDevSettings: () => devSettings } }],
+            providers: [{ provide: DebugToolsService, useValue: { canUseDevTools: () => devSettings } }],
         });
     });
 

@@ -84,9 +84,9 @@ export class TownLightingService {
     }
 
     /**
-     * Settings → Developer → "Time of day" (owner 2026-10-22, square v4: test
+     * Dev tools → Time and previews → "Time of day" (owner 2026-10-22, square v4: test
      * the lamps at dusk on prod). The caller is the gate: that row exists only
-     * behind `DebugToolsService.canUseDevSettings` (`?dev` and an admin), so
+     * behind `DebugToolsService.canUseDevTools` (`?dev` and an admin), so
      * unlike the console hook this works in a production build. Memory only;
      * `undefined` returns to the server clock.
      */

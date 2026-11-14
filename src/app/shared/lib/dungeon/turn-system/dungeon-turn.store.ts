@@ -168,7 +168,6 @@ export interface DungeonTurnState {
     floorLit: boolean;
     /** Dev-only damage tuning traces (doc 01 tuning workflow). */
     damageTraces: DamageTrace[];
-    damageTraceEnabled: boolean;
     /** Distinct-item bag slots allowed (team rank, doc 04). */
     bagCap: number;
     /** True while the ground menu owns input — gameplay polling must pause. */
@@ -293,7 +292,6 @@ const initialState: DungeonTurnState = {
     floorDarkness: 'none' as DarknessLevel,
     floorLit: false,
     damageTraces: [],
-    damageTraceEnabled: false,
     bagCap: 16,
     groundMenuOpen: false,
     hudFocusActive: false,
@@ -430,9 +428,6 @@ export const DungeonTurnStore = signalStore(
             patchState(store, s => ({
                 damageTraces: [...s.damageTraces, trace].slice(-MAX_DAMAGE_TRACES),
             }));
-        },
-        toggleDamageTrace() {
-            patchState(store, s => ({ damageTraceEnabled: !s.damageTraceEnabled }));
         },
         advanceTurn() {
             patchState(store, s => ({ turnNumber: s.turnNumber + 1 }));

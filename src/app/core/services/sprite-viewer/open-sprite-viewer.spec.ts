@@ -12,13 +12,13 @@ describe('openSpriteViewer', () => {
 
     it('refuses a player: nothing opens', async () => {
         const d = dialogs();
-        await expect(openSpriteViewer(d as unknown as DialogService, { canUseSpriteViewer: () => false })).resolves.toBe(false);
+        await expect(openSpriteViewer(d as unknown as DialogService, { canUseDevTools: () => false })).resolves.toBe(false);
         expect(d.open).not.toHaveBeenCalled();
     });
 
     it('opens the dialog behind the gate', async () => {
         const d = dialogs();
-        await expect(openSpriteViewer(d as unknown as DialogService, { canUseSpriteViewer: () => true })).resolves.toBe(true);
+        await expect(openSpriteViewer(d as unknown as DialogService, { canUseDevTools: () => true })).resolves.toBe(true);
         expect(d.open).toHaveBeenCalledWith(SpriteViewerDialogComponent);
     });
 
@@ -26,7 +26,7 @@ describe('openSpriteViewer', () => {
         const d = dialogs();
         const answers = [true, false];
         await expect(
-            openSpriteViewer(d as unknown as DialogService, { canUseSpriteViewer: () => answers.shift() ?? false }),
+            openSpriteViewer(d as unknown as DialogService, { canUseDevTools: () => answers.shift() ?? false }),
         ).resolves.toBe(false);
         expect(d.open).not.toHaveBeenCalled();
     });

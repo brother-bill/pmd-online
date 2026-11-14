@@ -6298,7 +6298,8 @@
                 "title": "Developer",
                 "timeLabel": "Time of day",
                 "timeLive": "Live clock",
-                "timeHint": "Pins the town’s light to an hour (New York time) on this device only, to check dusk and night. Live clock follows the real time again; a reload does too."
+                "timeHint": "Pins the town’s light to an hour (New York time) on this device only, to check dusk and night. Live clock follows the real time again; a reload does too.",
+                "openHint": "Story and map browsers, the sprite viewer, resets, dungeon overlays, the time of day and more."
             },
             "audio": {
                 "rhythmTiming": "Rhythm timing",
@@ -15315,7 +15316,7 @@
     "spriteViewer": {
         "title": "Sprite viewer",
         "label": "Sprite viewer: any species, any animation",
-        "locked": "The sprite viewer is a developer tool. It opens in a dev build, or in production for an admin account with ?debug or ?dev in the address.",
+        "locked": "The sprite viewer is a developer tool. It opens with ?dev (or ?debug) in the address: in a dev build, or in production for an admin account.",
         "openFromMenu": "Sprite viewer (any species)",
         "settingsLabel": "Sprite viewer",
         "settingsOpen": "Open",
@@ -15429,6 +15430,111 @@
             "hint": "Swaps your dungeon leader to this species and coat (the O swap), so you can walk and attack with it.",
             "notInDungeon": "Enter a dungeon first: the leader swap is a dungeon tool.",
             "notLoaded": "Load a species with a manifest first."
+        }
+    },
+    "devTools": {
+        "title": "Dev tools",
+        "open": "Dev tools",
+        "openHint": "Every developer tool in one place: story, maps, Pokémon, progress, home, dungeon, time and network.",
+        "close": "Close",
+        "closeKeys": "F3 or Esc closes",
+        "closePad": "Ⓑ closes",
+        "hotkey": "Hotkey {{key}}",
+        "section": {
+            "story": "Story",
+            "maps": "Maps",
+            "pokemon": "Pokémon",
+            "progress": "Progress and economy",
+            "home": "Home and garden",
+            "dungeon": "Dungeon",
+            "time": "Time and previews",
+            "network": "Network and assets",
+            "session": "Session"
+        },
+        "story": {
+            "browser": "Story browser",
+            "browserHint": "Every act, cutscene, quest and dialog: play one, jump to any story point, edit flags. Runs on a throwaway dev save slot.",
+            "resetAll": "Reset story — everything",
+            "resetAct1": "Reset story — Act 1 only",
+            "resetMissions": "Reset missions — every accepted job"
+        },
+        "maps": {
+            "browser": "Map browser",
+            "browserHint": "Preview every town, camp, interior, story stage and arena without saving anything.",
+            "zoneBrowser": "Zone browser (paintings + maps)",
+            "zoneBrowserHint": "Dev and e2e builds only."
+        },
+        "pokemon": {
+            "species": "Species picker (prototype)",
+            "speciesHint": "Swaps the leader to one of the prototype species. On a dungeon floor only."
+        },
+        "progress": {
+            "reset": "Reset dungeon progression",
+            "clearNext": "Mark next dungeon cleared",
+            "clearAll": "Mark every dungeon cleared",
+            "maxRank": "Rank up to {{rank}}",
+            "resetLevels": "Reset team levels to 5",
+            "levelUp10": "Team +10 levels",
+            "level50": "Set team to Lv 50",
+            "rest": "Rest team (full PP)",
+            "money1k": "+1,000 Poké",
+            "money100k": "+100,000 Poké"
+        },
+        "home": {
+            "plot": "Unlock the plot (campsite)",
+            "deeds": "Buy every home deed (→ yard)",
+            "furniture": "Grant every furniture piece",
+            "swatches": "Grant starter wall / floor swatches",
+            "gardenKit": "Grant flower beds + watering can",
+            "plant": "Plant a starter garden (needs the plot open)",
+            "advanceDay": "Advance the garden one day",
+            "sleep": "Sleep a night (once per real day)",
+            "gardenLive": "Garden (live)"
+        },
+        "dungeon": {
+            "onFloorOnly": "These buttons act on a dungeon floor only, with or without the switches below.",
+            "nextFloor": "Next floor",
+            "bossFloor": "Boss floor",
+            "generator": "Dungeon generator"
+        },
+        "toggle": {
+            "tileGrid": "Tile grid",
+            "tileGridHint": "Draws the floor's tile grid and the hovered tile's coordinates.",
+            "offsetOverlay": "Offset points",
+            "offsetOverlayHint": "Dims the leader and plots its frame's offset points: head, body and hands.",
+            "floorSkipKeys": "Floor-skip keys",
+            "floorSkipKeysHint": "While on, N goes to the next floor and G to the boss floor.",
+            "generatorKey": "Generator on Esc",
+            "generatorKeyHint": "While on, Esc on a floor opens the dungeon generator instead of the ground menu.",
+            "damageTrace": "Damage trace",
+            "damageTraceHint": "Lists every hit on a floor: raw damage, tuned damage and HP left.",
+            "colliderMarkers": "Collider markers",
+            "colliderMarkersHint": "Outlines colliders and placeholders on town maps and logs map clicks. Applies on the next map entry.",
+            "netcodeLog": "Netcode log",
+            "netcodeLogHint": "Prints the [MPSync] lines to the console. window.__mpDebug in the console overrides it."
+        },
+        "network": {
+            "meterOn": "Sprite load meter: on. Read it with __pmdTestApi.spriteLoadStats().",
+            "meterOff": "Sprite load meter: off. A dev build, or the flag at boot, turns it on."
+        },
+        "assets": {
+            "override": "Assets → {{base}}",
+            "clear": "Clear and reload",
+            "baseHint": "Assets come from {{base}}. Add ?assets=<url> to use a staging server (remembered; ?assets= clears it).",
+            "map": "Asset map (items, music, …)",
+            "gallery": "Asset gallery (play any sheet)",
+            "renderGraph": "Render graph (next frame → console)"
+        },
+        "session": {
+            "reload": "Reload page (apply resets)",
+            "wipe": "Wipe save",
+            "wipeArmed": "Press again to WIPE SAVE"
+        },
+        "refusal": {
+            "gate": "Dev tools are closed.",
+            "not-in-dungeon": "Only on a dungeon floor.",
+            "no-run": "No run is active.",
+            "boss-floor": "Already on the boss floor."
         }
     }
 }

@@ -45,7 +45,7 @@ export function formatTownTime(instant: Date, lang: string): string {
  *
  * One source with the sky. The instant is `TownLightingService.now()` — the
  * same call the outdoor lighting samples, so it is `ServerClock`'s server
- * time, and a developer's pinned hour (Settings → Developer → Time of day)
+ * time, and a developer's pinned hour (Dev tools → Time and previews → Time of day)
  * moves the clock with the lamps. It is shown at New York civil time, the
  * zone the lighting reads (#1453), because a local-time clock would tell a
  * player in London it is morning under a night sky. The phase is

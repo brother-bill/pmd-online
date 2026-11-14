@@ -2,11 +2,25 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import {
     ChangeDetectionStrategy,
     Component,
+    ElementRef,
+    Injector,
+    afterNextRender,
     computed,
+    effect,
     inject,
     isDevMode,
     signal,
+    untracked,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+    LibGameButtonDirective,
+    LibGameCheckboxDirective,
+    LibGameChoiceDirective,
+    LibGameRangeDirective,
+    copyText,
+} from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
 import {
     ASSET_BASE_OVERRIDE_KEY,
     AssetService,
@@ -40,31 +54,89 @@ import {
     renderGraphNodeCount,
 } from '../../../lib/rendering/render-graph';
 import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
-import { copyText } from '@singularity/ngx-ui';
+import type { DevToolToggle } from '../../../../core/services/debug-tools/dev-tool-toggles';
+import {
+    type DungeonDevAction,
+    type DungeonDevRefusal,
+    runDungeonDevAction,
+} from '../../../../core/services/debug-tools/dungeon-dev-actions';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
+import { openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
+import { spriteLoadMeter } from '../../../lib/dungeon/dungeon-player/sprite-load-meter';
 import { SpriteViewerEntryComponent } from '../../dialog/sprite-viewer-dialog/sprite-viewer-entry.component';
+import { SaveSlotsDevRowComponent } from '../../dialog/audio-settings-dialog/save-slots-dev-row.component';
 
 /**
- * F3 debug menu (user request): one-click resets for story progression,
- * dungeon progression and team levels, plus small conveniences — the
- * button UI over the same operations `__pmdTestApi` exposes. Available in
- * dev builds always, in the `e2e` build via `environment.debugHooks`, and in
- * prod with ?debug (the test-api gate). Most resets take effect on the NEXT
- * scene entry; the Reload button is the honest "apply now".
+ * The Dev tools hub (owner 2026-11-14: "combine dev/debug flags so its more
+ * manageable"): every developer tool in one panel, in sections. It was the
+ * F3 debug menu, and the `?dev` rows of Settings; both are here now.
  *
- * It also goes the OTHER way (owner request 2026-09-20): a fresh local save
- * cannot reach base building at all — the plot is a story grant, the rooms
- * are bank-priced deeds and the palette is whatever furniture you own — so
- * there is a "Base building" block that fast-forwards to that state, plus
- * levels / money / rank / clears for getting to late-game content without
- * playing to it. Every one of those writes through the SAME service method
- * the earned path uses; none of them reach into RxDB directly, and none of
- * them delete player data.
+ * **Reached** by F3, by Settings → Developer → Dev tools, and by the main
+ * menu's corner button (or the pad's Select there), whenever the one gate is
+ * open (`DebugToolsService.canUseDevTools()`: `?dev`, or its alias
+ * `?debug`, AND a non-production build or a signed-in admin). While it is up
+ * it claims the pad (`DialogService.claimInput`): the d-pad and the arrow
+ * keys walk its controls, A / Enter / Space press one, B / Escape / F3
+ * close it, and nothing under it walks or opens.
+ *
+ * **Switches**: the overlays and hotkeys that change how the game plays or
+ * looks are checkboxes here (`dev-tool-toggles.ts`), off by default and
+ * remembered per browser; each is listed with its hotkey. Opening the flag
+ * turns none of them on.
+ *
+ * The resets and grants are the button UI over the same operations
+ * `__pmdTestApi` exposes. Most take effect on the NEXT scene entry; Reload
+ * is the honest "apply now". It also goes the OTHER way (owner request
+ * 2026-09-20): a fresh local save cannot reach base building at all, so
+ * Home and garden fast-forwards to that state, plus levels / money / rank /
+ * clears for getting to late-game content without playing to it. Every one
+ * of those writes through the SAME service method the earned path uses; none
+ * of them reach into RxDB directly, and none of them delete player data.
  */
 
 /** Ceiling for the debug level jumps (the series' own cap). */
 const MAX_TEAM_LEVEL = 100;
 /** Watering cans the garden kit hands over — enough not to think about it. */
 const GARDEN_KIT_CANS = 3;
+
+/** One switch as the hub lists it: its name, what it does and its hotkey, as keys. */
+interface HubToggle {
+    readonly id: DevToolToggle;
+    readonly labelKey: string;
+    readonly hintKey: string;
+    /** The key that flips it, shown beside it, or null. */
+    readonly hotkey: string | null;
+}
+
+/** The Dungeon section's switches, in the order they are listed. */
+const DUNGEON_TOGGLES: readonly HubToggle[] = [
+    { id: 'tileGrid', labelKey: 'devTools.toggle.tileGrid', hintKey: 'devTools.toggle.tileGridHint', hotkey: '`' },
+    { id: 'offsetOverlay', labelKey: 'devTools.toggle.offsetOverlay', hintKey: 'devTools.toggle.offsetOverlayHint', hotkey: 'O' },
+    { id: 'floorSkipKeys', labelKey: 'devTools.toggle.floorSkipKeys', hintKey: 'devTools.toggle.floorSkipKeysHint', hotkey: 'N / G' },
+    { id: 'generatorKey', labelKey: 'devTools.toggle.generatorKey', hintKey: 'devTools.toggle.generatorKeyHint', hotkey: 'Esc' },
+    { id: 'damageTrace', labelKey: 'devTools.toggle.damageTrace', hintKey: 'devTools.toggle.damageTraceHint', hotkey: null },
+];
+
+const MAPS_TOGGLES: readonly HubToggle[] = [
+    { id: 'colliderMarkers', labelKey: 'devTools.toggle.colliderMarkers', hintKey: 'devTools.toggle.colliderMarkersHint', hotkey: null },
+];
+
+const NETWORK_TOGGLES: readonly HubToggle[] = [
+    { id: 'netcodeLog', labelKey: 'devTools.toggle.netcodeLog', hintKey: 'devTools.toggle.netcodeLogHint', hotkey: null },
+];
+
+/** What a dungeon button says when it did nothing. */
+const REFUSAL_KEYS: Readonly<Record<DungeonDevRefusal, string>> = {
+    gate: 'devTools.refusal.gate',
+    'not-in-dungeon': 'devTools.refusal.not-in-dungeon',
+    'no-run': 'devTools.refusal.no-run',
+    'boss-floor': 'devTools.refusal.boss-floor',
+};
+
+/** Every switch the hub lists, for the spec that holds it to `DEV_TOOL_TOGGLES`. */
+export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TOGGLES, ...NETWORK_TOGGLES];
+
 @Component({
     selector: 'app-debug-menu',
     standalone: true,
@@ -74,6 +146,12 @@ const GARDEN_KIT_CANS = 3;
         DebugZoneBrowserComponent,
         DebugGardenPanelComponent,
         SpriteViewerEntryComponent,
+        SaveSlotsDevRowComponent,
+        LibGameButtonDirective,
+        LibGameCheckboxDirective,
+        LibGameChoiceDirective,
+        LibGameRangeDirective,
+        NgTemplateOutlet,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
@@ -81,140 +159,244 @@ const GARDEN_KIT_CANS = 3;
         '(keydown)': 'keepKeys($event)',
     },
     template: `
-        @if (open()) {
-            <div class="debug-panel" role="dialog" aria-label="Debug menu">
+        <ng-template #toggleRows let-rows>
+            @for (row of rows; track row.id) {
+                <label libGameChoice class="toggle-row">
+                    <input
+                        type="checkbox"
+                        libGameCheckbox
+                        [attr.data-testid]="'dev-toggle-' + row.id"
+                        [attr.aria-describedby]="'dev-toggle-hint-' + row.id"
+                        [checked]="tools.stored(row.id)"
+                        (change)="onSwitch(row.id, $event)" />
+                    <span class="toggle-label">{{ t(row.labelKey) }}</span>
+                    @if (row.hotkey) {
+                        <kbd class="hotkey" [attr.aria-label]="t('devTools.hotkey', { key: row.hotkey })">{{ row.hotkey }}</kbd>
+                    }
+                </label>
+                <p class="hint" [id]="'dev-toggle-hint-' + row.id">{{ t(row.hintKey) }}</p>
+            }
+        </ng-template>
+
+        @if (tools.hubOpen()) {
+            <div
+                class="debug-panel"
+                role="dialog"
+                aria-modal="false"
+                aria-labelledby="dev-tools-title"
+                data-testid="dev-tools-hub">
                 <div class="debug-title">
-                    DEBUG <span class="hint">{{ inputDevice.choose('(F3 to close)', '') }}</span>
+                    <h2 id="dev-tools-title" tabindex="-1" data-lib-focus-target>{{ t('devTools.title') }}</h2>
+                    <span class="hint-inline">{{ inputDevice.choose(t('devTools.closeKeys'), t('devTools.closePad')) }}</span>
+                    <button type="button" libGameBtn variant="secondary" class="close" (click)="close()">
+                        {{ t('devTools.close') }}
+                    </button>
                 </div>
 
                 @if (assetOverride(); as base) {
                     <div class="debug-override" role="status">
-                        assets → {{ base }}
-                        <button type="button" class="debug-link" (click)="clearAssetOverride()">
-                            clear &amp; reload
+                        {{ t('devTools.assets.override', { base: base }) }}
+                        <button type="button" libGameBtn variant="secondary" (click)="clearAssetOverride()">
+                            {{ t('devTools.assets.clear') }}
                         </button>
                     </div>
                 }
 
-                <div class="debug-section">Story</div>
-                <button type="button" class="debug-btn" (click)="run('Story reset (all)', resetStoryAll)">
-                    Reset story — everything
-                </button>
-                <button type="button" class="debug-btn" (click)="run('Story reset (Act 1)', resetStoryAct1)">
-                    Reset story — Act 1 only
-                </button>
-                <button type="button" class="debug-btn" (click)="run('Missions reset', resetMissions)">
-                    Reset missions — every accepted job
-                </button>
-
-                <div class="debug-section">Progression</div>
-                <button type="button" class="debug-btn" (click)="run('Dungeon progress reset', resetProgress)">
-                    Reset dungeon progression
-                </button>
-                <button type="button" class="debug-btn" (click)="run('Cleared next dungeon', clearNextDungeon)">
-                    Mark next dungeon cleared
-                </button>
-                <button type="button" class="debug-btn" (click)="run('All dungeons cleared', clearAllDungeons)">
-                    Mark every dungeon cleared
-                </button>
-                <button type="button" class="debug-btn" (click)="run('Rank maxed', maxRank)">
-                    Rank up to {{ topRank.name }}
-                </button>
-
-                <div class="debug-section">Team</div>
-                <button type="button" class="debug-btn" (click)="run('Team reset to Lv 5', resetLevels)">
-                    Reset team levels to 5
-                </button>
-                <button type="button" class="debug-btn" (click)="run('Team +10 levels', levelUp10)">
-                    Team +10 levels
-                </button>
-                <button type="button" class="debug-btn" (click)="run('Team set to Lv 50', setLevel50)">
-                    Set team to Lv 50
-                </button>
-                <button type="button" class="debug-btn" (click)="run('Team rested', restTeam)">
-                    Rest team (full PP)
-                </button>
-                <button type="button" class="debug-btn" (click)="run('+1,000 Poké', addMoney)">
-                    +1,000 Poké
-                </button>
-                <button type="button" class="debug-btn" (click)="run('+100,000 Poké', addBigMoney)">
-                    +100,000 Poké
-                </button>
-
-                <div class="debug-section">Base building</div>
-                <button type="button" class="debug-btn" (click)="run('Plot granted', unlockPlot)">
-                    Unlock the plot (campsite)
-                </button>
-                <button type="button" class="debug-btn" (click)="run('Deeds bought', buyAllDeeds)">
-                    Buy every home deed (→ yard)
-                </button>
-                <button type="button" class="debug-btn" (click)="run('Furniture granted', grantFurniture)">
-                    Grant every furniture piece
-                </button>
-                <button type="button" class="debug-btn" (click)="run('Swatches granted', grantSwatches)">
-                    Grant starter wall / floor swatches
-                </button>
-
-                <div class="debug-section">Garden</div>
-                <button type="button" class="debug-btn" (click)="run('Garden kit granted', grantGardenKit)">
-                    Grant flower beds + watering can
-                </button>
-                <button type="button" class="debug-btn" (click)="run('Starter garden planted', plantGarden)">
-                    Plant a starter garden (needs the plot open)
-                </button>
-                <button type="button" class="debug-btn" (click)="run('Garden day advanced', advanceGardenDay)">
-                    Advance the garden one day
-                </button>
-                <button type="button" class="debug-btn" (click)="run('Night slept', sleepNight)">
-                    Sleep a night (once per real day)
-                </button>
-                <!-- Live controls + readout (owner 2026-11-04): applies at once,
-                     in the 2D plot and the 3D camp alike. -->
-                <div class="debug-section">Garden (live)</div>
-                <app-debug-garden-panel />
-
-                <div class="debug-section">Assets</div>
-                <button type="button" class="debug-btn" (click)="toggleAssetMap()">
-                    {{ assetMapOpen() ? 'Close asset map' : 'Asset map (items / music / …)' }}
-                </button>
-                <!-- The map's moving half (doc 30 §4): every sheet PLAYED in
-                     the hub at game scale, which a table of <img> cannot do. -->
-                <button type="button" class="debug-btn" (click)="toggleGallery()">
-                    {{ gallery.open() ? 'Close asset gallery' : 'Asset gallery (play any sheet)' }}
-                </button>
-                <!-- Any species, any animation, through the game's own
-                     sprite code (owner request 2026-11-14). A CDK dialog, so
-                     the menu closes as it opens. -->
-                <app-sprite-viewer-entry [hint]="false" (opened)="spriteViewerOpened()" />
-                <!-- Dev and e2e builds only: NOT the admin-under-?debug path
-                     that opens the rest of this menu in production. -->
-                @if (zoneBrowserAllowed) {
-                    <button type="button" class="debug-btn" (click)="toggleZoneBrowser()">
-                        {{ zoneBrowserOpen() ? 'Close zone browser' : 'Zone browser (paintings + maps)' }}
+                <section aria-labelledby="dev-sec-story">
+                    <h3 class="debug-section" id="dev-sec-story">{{ t('devTools.section.story') }}</h3>
+                    <button type="button" libGameBtn variant="secondary" data-testid="open-story-browser" (click)="openStoryBrowser()">
+                        {{ t('devTools.story.browser') }}
                     </button>
-                }
+                    <p class="hint">{{ t('devTools.story.browserHint') }}</p>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Story reset (all)', resetStoryAll)">
+                        {{ t('devTools.story.resetAll') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Story reset (Act 1)', resetStoryAct1)">
+                        {{ t('devTools.story.resetAct1') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Missions reset', resetMissions)">
+                        {{ t('devTools.story.resetMissions') }}
+                    </button>
+                </section>
 
-                <!-- Doc 47 P4-7: one frame's render-node tree, the same
-                     capture as __pmdTestApi.renderGraph(), with repeated
-                     siblings folded. Too long for a 240px panel, so it goes
-                     to the console and the clipboard and the status line
-                     says how big it was, and whether the clipboard took it. -->
-                <div class="debug-section">Renderer</div>
-                <button type="button" class="debug-btn" (click)="dumpRenderGraph()">
-                    Render graph (next frame → console)
-                </button>
+                <section aria-labelledby="dev-sec-maps">
+                    <h3 class="debug-section" id="dev-sec-maps">{{ t('devTools.section.maps') }}</h3>
+                    <button type="button" libGameBtn variant="secondary" data-testid="open-map-browser" (click)="openMapBrowser()">
+                        {{ t('devTools.maps.browser') }}
+                    </button>
+                    <p class="hint">{{ t('devTools.maps.browserHint') }}</p>
+                    <!-- Dev and e2e builds only (zoneDevToolsOpen): NOT the
+                         admin-in-production path that opens the rest. -->
+                    @if (zoneBrowserAllowed) {
+                        <button type="button" libGameBtn variant="secondary" [attr.aria-pressed]="zoneBrowserOpen()" (click)="toggleZoneBrowser()">
+                            {{ t('devTools.maps.zoneBrowser') }}
+                        </button>
+                        <p class="hint">{{ t('devTools.maps.zoneBrowserHint') }}</p>
+                    }
+                    <ng-container *ngTemplateOutlet="toggleRows; context: { $implicit: mapsToggles }" />
+                </section>
 
-                <div class="debug-section">Session</div>
-                <button type="button" class="debug-btn" (click)="reload()">Reload page (apply resets)</button>
-                <button type="button"
-                    class="debug-btn danger"
-                    (click)="wipeArmed() ? run('Save wiped', wipeSave) : wipeArmed.set(true)">
-                    {{ wipeArmed() ? 'Click again to WIPE SAVE' : 'Wipe save (dev only)' }}
-                </button>
+                <section aria-labelledby="dev-sec-pokemon">
+                    <h3 class="debug-section" id="dev-sec-pokemon">{{ t('devTools.section.pokemon') }}</h3>
+                    <!-- Any species, any animation, through the game's own
+                         sprite code (owner request 2026-11-14). A CDK dialog,
+                         so the hub closes as it opens. -->
+                    <app-sprite-viewer-entry [hint]="false" (opened)="steppedAside()" />
+                    <button type="button" libGameBtn variant="secondary" aria-describedby="dev-species-hint" (click)="dungeon('species')">
+                        {{ t('devTools.pokemon.species') }}
+                    </button>
+                    <p class="hint" id="dev-species-hint">{{ t('devTools.pokemon.speciesHint') }}</p>
+                </section>
 
-                @if (status(); as s) {
-                    <div class="debug-status" role="status">{{ s }}</div>
-                }
+                <section aria-labelledby="dev-sec-progress">
+                    <h3 class="debug-section" id="dev-sec-progress">{{ t('devTools.section.progress') }}</h3>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Dungeon progress reset', resetProgress)">
+                        {{ t('devTools.progress.reset') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Cleared next dungeon', clearNextDungeon)">
+                        {{ t('devTools.progress.clearNext') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('All dungeons cleared', clearAllDungeons)">
+                        {{ t('devTools.progress.clearAll') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Rank maxed', maxRank)">
+                        {{ t('devTools.progress.maxRank', { rank: topRank.name }) }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Team reset to Lv 5', resetLevels)">
+                        {{ t('devTools.progress.resetLevels') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Team +10 levels', levelUp10)">
+                        {{ t('devTools.progress.levelUp10') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Team set to Lv 50', setLevel50)">
+                        {{ t('devTools.progress.level50') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Team rested', restTeam)">
+                        {{ t('devTools.progress.rest') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('+1,000 Poké', addMoney)">
+                        {{ t('devTools.progress.money1k') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('+100,000 Poké', addBigMoney)">
+                        {{ t('devTools.progress.money100k') }}
+                    </button>
+                </section>
+
+                <section aria-labelledby="dev-sec-home">
+                    <h3 class="debug-section" id="dev-sec-home">{{ t('devTools.section.home') }}</h3>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Plot granted', unlockPlot)">
+                        {{ t('devTools.home.plot') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Deeds bought', buyAllDeeds)">
+                        {{ t('devTools.home.deeds') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Furniture granted', grantFurniture)">
+                        {{ t('devTools.home.furniture') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Swatches granted', grantSwatches)">
+                        {{ t('devTools.home.swatches') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Garden kit granted', grantGardenKit)">
+                        {{ t('devTools.home.gardenKit') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Starter garden planted', plantGarden)">
+                        {{ t('devTools.home.plant') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Garden day advanced', advanceGardenDay)">
+                        {{ t('devTools.home.advanceDay') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="run('Night slept', sleepNight)">
+                        {{ t('devTools.home.sleep') }}
+                    </button>
+                    <!-- Live controls + readout (owner 2026-11-04): applies at
+                         once, in the 2D plot and the 3D camp alike. -->
+                    <h4 class="debug-subsection">{{ t('devTools.home.gardenLive') }}</h4>
+                    <app-debug-garden-panel />
+                </section>
+
+                <section aria-labelledby="dev-sec-dungeon">
+                    <h3 class="debug-section" id="dev-sec-dungeon">{{ t('devTools.section.dungeon') }}</h3>
+                    <p class="hint">{{ t('devTools.dungeon.onFloorOnly') }}</p>
+                    <button type="button" libGameBtn variant="secondary" (click)="dungeon('nextFloor')">
+                        {{ t('devTools.dungeon.nextFloor') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="dungeon('bossFloor')">
+                        {{ t('devTools.dungeon.bossFloor') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" (click)="dungeon('generator')">
+                        {{ t('devTools.dungeon.generator') }}
+                    </button>
+                    <ng-container *ngTemplateOutlet="toggleRows; context: { $implicit: dungeonToggles }" />
+                </section>
+
+                <section aria-labelledby="dev-sec-time">
+                    <h3 class="debug-section" id="dev-sec-time">{{ t('devTools.section.time') }}</h3>
+                    <label class="range-label" for="dev-time-of-day">{{ t('story.settings.dev.timeLabel') }}</label>
+                    <div class="range-row">
+                        <input
+                            id="dev-time-of-day"
+                            type="range"
+                            libGameRange
+                            min="0"
+                            max="23.5"
+                            step="0.5"
+                            aria-describedby="dev-time-hint"
+                            [attr.aria-valuetext]="devHourClock() ?? t('story.settings.dev.timeLive')"
+                            [value]="lighting.pinnedHour() ?? 12"
+                            (input)="onDevHour($event)" />
+                        <span class="readout" aria-hidden="true">{{ devHourClock() ?? t('story.settings.dev.timeLive') }}</span>
+                    </div>
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary"
+                        data-testid="dev-time-live"
+                        aria-describedby="dev-time-hint"
+                        [disabled]="lighting.pinnedHour() === undefined"
+                        (click)="onDevHourLive()">
+                        {{ t('story.settings.dev.timeLive') }}
+                    </button>
+                    <p id="dev-time-hint" class="hint">{{ t('story.settings.dev.timeHint') }}</p>
+                    <app-save-slots-dev-row />
+                </section>
+
+                <section aria-labelledby="dev-sec-network">
+                    <h3 class="debug-section" id="dev-sec-network">{{ t('devTools.section.network') }}</h3>
+                    <ng-container *ngTemplateOutlet="toggleRows; context: { $implicit: networkToggles }" />
+                    <p class="hint" data-testid="dev-sprite-meter">
+                        {{ t(spriteMeterOn ? 'devTools.network.meterOn' : 'devTools.network.meterOff') }}
+                    </p>
+                    <p class="hint">{{ t('devTools.assets.baseHint', { base: assetBase }) }}</p>
+                    <button type="button" libGameBtn variant="secondary" [attr.aria-pressed]="assetMapOpen()" (click)="toggleAssetMap()">
+                        {{ t('devTools.assets.map') }}
+                    </button>
+                    <!-- The map's moving half (doc 30 §4): every sheet PLAYED
+                         in the hub at game scale, which a table of img
+                         elements cannot do. -->
+                    <button type="button" libGameBtn variant="secondary" [attr.aria-pressed]="gallery.open()" (click)="toggleGallery()">
+                        {{ t('devTools.assets.gallery') }}
+                    </button>
+                    <!-- Doc 47 P4-7: one frame's render-node tree, the same
+                         capture as __pmdTestApi.renderGraph(), with repeated
+                         siblings folded. Too long for the panel, so it goes
+                         to the console and the clipboard, and the status line
+                         says how big it was and whether the clipboard took it. -->
+                    <button type="button" libGameBtn variant="secondary" (click)="dumpRenderGraph()">
+                        {{ t('devTools.assets.renderGraph') }}
+                    </button>
+                </section>
+
+                <section aria-labelledby="dev-sec-session">
+                    <h3 class="debug-section" id="dev-sec-session">{{ t('devTools.section.session') }}</h3>
+                    <button type="button" libGameBtn variant="secondary" (click)="reload()">{{ t('devTools.session.reload') }}</button>
+                    <button type="button"
+                        libGameBtn variant="secondary"
+                        class="danger"
+                        (click)="wipeArmed() ? run('Save wiped', wipeSave) : wipeArmed.set(true)">
+                        {{ t(wipeArmed() ? 'devTools.session.wipeArmed' : 'devTools.session.wipe') }}
+                    </button>
+                </section>
+
+                <div class="debug-status" role="status">{{ status() }}</div>
             </div>
             @if (assetMapOpen()) {
                 <app-debug-asset-map (closed)="assetMapOpen.set(false)" />
@@ -228,13 +410,13 @@ const GARDEN_KIT_CANS = 3;
                 }
             }
         }
-        <!-- OUTSIDE the F3 block on purpose. The gallery gates the square's
+        <!-- OUTSIDE the hub block on purpose. The gallery gates the square's
              own input while it is up (the walker must not run off while the
              owner types in the filter box), so it has to be closed by its own
-             Close button — tucking it inside @if (open()) would let F3 hide
+             Close button — tucking it inside the hub block would let F3 hide
              it with the gate still on. It is also the one panel worth keeping
-             open with the menu dismissed. -->
-        @if (enabled() && gallery.open()) {
+             open with the hub dismissed. -->
+        @if (galleryAllowed() && gallery.open()) {
             <app-debug-asset-gallery />
         }
     `,
@@ -247,46 +429,81 @@ const GARDEN_KIT_CANS = 3;
                 z-index: 10000;
             }
 
+            /* Screen space beside the canvas, at a fixed 240px so the asset
+               map and zone browser (left: 264px) sit to its right. */
             .debug-panel {
                 position: fixed;
                 top: 12px;
                 left: 12px;
                 width: 240px;
-                background: rgba(10, 14, 26, 0.94);
+                box-sizing: border-box;
+                background: rgba(10, 14, 26, 0.96);
                 border: 2px solid #4a5a7a;
                 border-radius: 6px;
                 padding: 10px;
                 font-family: monospace;
-                font-size: 12px;
+                font-size: 13px;
+                line-height: 1.35;
                 color: #d8e0f0;
                 display: flex;
                 flex-direction: column;
                 gap: 4px;
                 pointer-events: auto;
-                /* 1152px tall on a 1280x720 page (measured 2026-09-27):
-                   without a scroll region the Renderer and Session buttons
-                   sat off the bottom, out of reach of a pointer. The host
-                   is a sibling of .overlay-wrapper, not inside it, so this
-                   is real screen px and the viewport is the bound. */
+                /* Taller than any viewport: without a scroll region the last
+                   sections sat off the bottom, out of reach of a pointer.
+                   The host is a sibling of .overlay-wrapper, not inside it,
+                   so this is real screen px and the viewport is the bound. */
                 max-height: calc(100dvh - 24px);
                 overflow-y: auto;
             }
 
+            .debug-panel button {
+                font: inherit;
+                text-align: left;
+                min-height: 24px;
+            }
+
+            section {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+
             .debug-title {
-                font-weight: bold;
-                color: #ffd76a;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                gap: 6px;
                 margin-bottom: 2px;
             }
 
+            .debug-title h2 {
+                margin: 0;
+                font-size: 15px;
+                color: #ffd76a;
+            }
+
+            .debug-title .close {
+                margin-left: auto;
+            }
+
+            .hint-inline {
+                color: #aab4c8;
+            }
+
             .hint {
-                font-weight: normal;
-                color: #8892a8;
+                margin: 0 0 2px;
+                color: #aab4c8;
+                font-size: 12px;
             }
 
             /* The asset-base override is invisible once the URL is gone —
                and a forgotten one means judging the WRONG assets, so it is
                stated in the header, not buried in a section. */
             .debug-override {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
                 border: 1px solid #7a6a3a;
                 background: #2a2412;
                 border-radius: 4px;
@@ -295,48 +512,57 @@ const GARDEN_KIT_CANS = 3;
                 word-break: break-all;
             }
 
-            .debug-link {
-                display: block;
-                margin-top: 2px;
-                background: none;
-                border: none;
-                padding: 0;
-                color: #9fc8ff;
-                font: inherit;
-                text-decoration: underline;
-                cursor: pointer;
-            }
-
             .debug-section {
-                margin-top: 6px;
-                color: #8892a8;
+                margin: 8px 0 0;
+                color: #c8d0e0;
                 text-transform: uppercase;
-                font-size: 10px;
+                font-size: 12px;
                 letter-spacing: 0.08em;
             }
 
-            .debug-btn {
-                background: #1c2438;
-                border: 1px solid #3a4a6a;
-                border-radius: 4px;
-                color: inherit;
+            .debug-subsection {
+                margin: 6px 0 0;
+                font-size: 12px;
+                color: #c8d0e0;
+            }
+
+            .toggle-row {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                min-height: 24px;
+            }
+
+            .toggle-label {
+                flex: 1;
+            }
+
+            .hotkey {
                 font: inherit;
-                text-align: left;
-                padding: 5px 8px;
-                cursor: pointer;
+                padding: 0 4px;
+                border: 1px solid #6a7a9a;
+                border-radius: 3px;
+                color: #ffd76a;
             }
 
-            .debug-btn:hover {
-                background: #263352;
+            .range-row {
+                display: flex;
+                align-items: center;
+                gap: 6px;
             }
 
-            .debug-btn.danger {
-                border-color: #7a3a3a;
-                color: #ff9a9a;
+            .range-row input {
+                flex: 1;
             }
 
-            .debug-btn.danger:hover {
-                background: #402030;
+            .readout {
+                min-width: 5ch;
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .danger {
+                color: #ffb4b4;
             }
 
             .debug-status {
@@ -359,23 +585,30 @@ export class DebugMenuComponent {
     protected readonly gallery = inject(AssetGalleryService);
     private readonly garden = inject(GardenService);
     private readonly scenes = inject(SceneService);
-    private readonly debugTools = inject(DebugToolsService);
+    protected readonly tools = inject(DebugToolsService);
+    private readonly dialogs = inject(DialogService);
+    private readonly translations = inject(TranslationService);
+    protected readonly lighting = inject(TownLightingService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly injector = inject(Injector);
 
     /** Top of the rank ladder — named on the button so the two never drift. */
     protected readonly topRank = RANK_TIERS[RANK_TIERS.length - 1];
 
+    protected readonly dungeonToggles = DUNGEON_TOGGLES;
+    protected readonly mapsToggles = MAPS_TOGGLES;
+    protected readonly networkToggles = NETWORK_TOGGLES;
+
     /**
-     * The debug-tools gate (an admin under `?debug`), plus the two build
-     * flags that open the menu with no `?debug` at all: a dev build and the
-     * e2e build's `debugHooks`. Both are false in a production build by
-     * construction (`environment.spec.ts`), so there it is the gate alone.
-     * Computed, because the admin grant lands a round trip after boot.
+     * The asset gallery's own render gate. It is opened from the hub, and in
+     * the e2e build by `__pmdTestApi.gallery.open` with no flag, so it also
+     * renders under the e2e-hooks switch (`isDevMode() || debugHooks`),
+     * which this change leaves alone.
      */
-    protected readonly enabled = computed(
-        () => isDevMode() || environment.debugHooks || this.debugTools.canUseDebugTools(),
+    protected readonly galleryAllowed = computed(
+        () => isDevMode() || environment.debugHooks || this.tools.canUseDevTools(),
     );
 
-    protected readonly open = signal(false);
     protected readonly status = signal<string | null>(null);
     protected readonly wipeArmed = signal(false);
     protected readonly assetMapOpen = signal(false);
@@ -383,13 +616,68 @@ export class DebugMenuComponent {
 
     /**
      * The zone browser's own gate (`zoneDevToolsOpen`): a dev build or the
-     * e2e build's `debugHooks`, and never `canUseDebugTools()` alone — an
-     * admin under `?debug` in production gets the menu but not this panel.
+     * e2e build's `debugHooks`, and never the developer gate alone — an
+     * admin in production gets the hub but not this panel.
      */
     protected readonly zoneBrowserAllowed = zoneDevToolsOpen();
 
     /** The staging base in force (doc 30 §3.4), or null for the real CDN. */
     protected readonly assetOverride = signal(this.assets.getBaseOverride());
+    /** The base every asset is read from right now. */
+    protected readonly assetBase = this.assets.getAssetUrl('').replace(/\/+$/, '');
+    /** The sprite load meter is decided once, at boot (a dev build, or the flag). */
+    protected readonly spriteMeterOn = spriteLoadMeter.isEnabled();
+
+    /** Where focus was before the hub opened, to hand it back on close. */
+    private returnFocus: HTMLElement | null = null;
+
+    constructor() {
+        // While the hub is up it holds the pad and the walker (a fixed panel,
+        // not a CDK pane, so it says so itself): the d-pad walks its
+        // controls, B closes it, and nothing underneath moves or opens.
+        effect(onCleanup => {
+            if (!this.tools.hubOpen()) return;
+            const release = untracked(() => {
+                this.returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                const claim = this.dialogs.claimInput({ element: this.host.nativeElement, cancel: () => this.close() });
+                const modal = this.dialogs.holdModal();
+                return () => {
+                    claim();
+                    modal();
+                };
+            });
+            // Focus starts on the hub's heading once it has rendered, so the
+            // keyboard and the pad begin inside it.
+            afterNextRender(
+                () => this.host.nativeElement.querySelector<HTMLElement>('#dev-tools-title')?.focus(),
+                { injector: this.injector },
+            );
+            onCleanup(() => {
+                release();
+                this.assetMapOpen.set(false);
+                this.zoneBrowserOpen.set(false);
+                this.wipeArmed.set(false);
+                this.status.set(null);
+                const back = this.returnFocus;
+                this.returnFocus = null;
+                if (back?.isConnected) back.focus();
+            });
+        });
+    }
+
+    protected t(key: string, params?: Record<string, unknown>): string {
+        return this.translations.instant(key, params) as string;
+    }
+
+    protected close(): void {
+        this.tools.closeHub();
+    }
+
+    /** A switch's checkbox. */
+    protected onSwitch(id: DevToolToggle, event: Event): void {
+        const box = event.target as HTMLInputElement;
+        if (!this.tools.setToggle(id, box.checked)) box.checked = this.tools.stored(id);
+    }
 
     /**
      * The two asset panels and the zone browser share the column to the
@@ -453,7 +741,7 @@ export class DebugMenuComponent {
         try {
             const graph = await captureRenderGraph(game);
             const compact = compactRenderGraph(graph);
-            console.info(`[Debug menu] render graph, one frame:\n${compact}`);
+            console.info(`[Dev tools] render graph, one frame:\n${compact}`);
             const copied = await copyText(compact, document);
             this.status.set(
                 `✔ Render graph: ${renderGraphNodeCount(graph)} nodes in ` +
@@ -465,30 +753,82 @@ export class DebugMenuComponent {
         }
     }
 
-    /** F3 → Sprite viewer opened: the menu steps aside for the dialog. */
-    protected spriteViewerOpened(): void {
-        this.wipeArmed.set(false);
-        this.open.set(false);
+    /** A dialog opened from the hub (sprite viewer, a browser): the hub steps aside for it. */
+    protected steppedAside(): void {
+        this.close();
     }
 
-    onToggle(event: Event): void {
-        if (!this.enabled()) return;
-        event.preventDefault(); // browser default F3 = find
-        this.open.update(v => !v);
-        this.wipeArmed.set(false);
-        this.status.set(null);
+    /** Story → Story browser: the hub closes, so the browser has the screen. */
+    protected openStoryBrowser(): void {
+        this.close();
+        void openStoryDevPanel(this.dialogs);
+    }
+
+    /** Maps → Map browser: the hub closes, so the preview has the screen. */
+    protected async openMapBrowser(): Promise<void> {
+        this.close();
+        const { MapBrowserDialogComponent } = await import(
+            '../../dialog/map-browser-dialog/map-browser-dialog.component'
+        );
+        this.dialogs.open(MapBrowserDialogComponent);
     }
 
     /**
-     * Keys pressed INSIDE the menu are the menu's (owner 2026-11-04, testing
-     * the garden over the 3D camp): Tab moves between its buttons instead of
+     * A dungeon button (`dungeon-dev-actions.ts`): next floor, boss floor,
+     * the generator, the species picker. Off a floor it says so; one that
+     * opens a dialog closes the hub so the dialog has the pad.
+     */
+    protected dungeon(action: DungeonDevAction): void {
+        this.wipeArmed.set(false);
+        const refusal = runDungeonDevAction(this.scenes.getCurrentScene(), action);
+        if (refusal) {
+            this.status.set(`✖ ${this.t(REFUSAL_KEYS[refusal])}`);
+            return;
+        }
+        if (action === 'generator' || action === 'species') {
+            this.close();
+            return;
+        }
+        this.status.set(`✔ ${this.t(action === 'nextFloor' ? 'devTools.dungeon.nextFloor' : 'devTools.dungeon.bossFloor')}`);
+    }
+
+    /** The pinned hour as a clock (19:30); null on the live clock. */
+    protected devHourClock(): string | null {
+        const hour = this.lighting.pinnedHour();
+        if (hour === undefined) return null;
+        const whole = Math.floor(hour);
+        return `${String(whole).padStart(2, '0')}:${hour - whole >= 0.5 ? '30' : '00'}`;
+    }
+
+    protected onDevHour(event: Event): void {
+        this.lighting.setDevHour(Number((event.target as HTMLInputElement).value));
+    }
+
+    protected onDevHourLive(): void {
+        this.lighting.setDevHour(undefined);
+    }
+
+    /** F3: open or close the hub, wherever focus is. Behind a closed gate F3 is the browser's. */
+    onToggle(event: Event): void {
+        if (!this.tools.canUseDevTools()) return;
+        event.preventDefault(); // browser default F3 = find
+        this.tools.toggleHub();
+    }
+
+    /**
+     * Keys pressed INSIDE the hub are the hub's (owner 2026-11-04, testing
+     * the garden over the 3D camp): Tab moves between its controls instead of
      * opening the town menu (a document listener), and SPACE / ENTER / the
      * arrows do not also reach the walker (Phaser listens on the window).
-     * F3 and Escape go on, so the menu still closes. The 3D camera's own
+     * Escape closes it; F3 goes on to the toggle above. The 3D camera's own
      * keys are heard in the capture phase and are not affected.
      */
     protected keepKeys(event: KeyboardEvent): void {
-        if (event.key === 'F3' || event.key === 'Escape') return;
+        if (event.key === 'F3') return;
+        if (event.key === 'Escape' && this.tools.hubOpen()) {
+            event.preventDefault();
+            this.close();
+        }
         event.stopPropagation();
     }
 

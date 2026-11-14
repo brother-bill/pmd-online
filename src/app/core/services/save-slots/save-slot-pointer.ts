@@ -49,7 +49,7 @@ export interface SaveSlotPointer {
      * over in slot 2 never locks it again.
      */
     readonly unlocked: boolean;
-    /** The developer override (Settings → Developer) opened it, not the campaign. */
+    /** The developer override (Dev tools → Time and previews) opened it, not the campaign. */
     readonly devUnlocked: boolean;
     /** Slots this device has ever booted into, for "Empty" versus "Saved". */
     readonly started: readonly SaveSlotId[];

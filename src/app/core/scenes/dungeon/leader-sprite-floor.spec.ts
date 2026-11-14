@@ -164,7 +164,7 @@ function harness(manifest: PokemonManifest, state: Record<string, unknown> = {})
         currentPokemonId: GROUDON,
         leaderEntry: entry({ shiny: true }),
         dungeonRenderer: { getDataManager: () => ({ getTileAt: () => ({ type: 2 }) }) },
-        debugTools: { canUseDebugTools: () => false },
+        debugTools: { canUseDevTools: () => false, isOn: () => false },
         dungeonTurnStore: {
             dungeonActive: () => false,
             floorNumber: () => 1,

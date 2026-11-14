@@ -1,7 +1,9 @@
 /**
- * Netcode debug logging (doc 10). Enabled by the ?debug URL param (same
- * opt-in as the test API / floor-skip hotkeys) or at runtime from the
- * console via `window.__mpDebug = true` (set false to silence again).
+ * Netcode debug logging (doc 10). Switched on by the Dev tools hub's
+ * "Netcode log" switch (`DebugToolsService`, off by default and remembered
+ * per browser, through {@link setMpLogConsole}), or at runtime from the
+ * console via `window.__mpDebug = true` (set false to silence again), which
+ * wins over the switch.
  *
  * Every line is prefixed `[MPSync:<tag>]` with a session-relative ms
  * timestamp, so two clients' logs can be pasted side by side and lined up.
@@ -14,7 +16,12 @@
  */
 
 const origin = Date.now();
-let urlEnabled: boolean | null = null;
+let consoleOn = false;
+
+/** The hub's switch: print `mplog` lines to the console. */
+export function setMpLogConsole(on: boolean): void {
+    consoleOn = on;
+}
 
 /** Where `mplog` lines and `sid()` ids go besides the console. */
 export interface MpLogSink {
@@ -41,12 +48,7 @@ export function attachMpLogSink(next: MpLogSink): () => void {
 function enabled(): boolean {
     const w = typeof window !== 'undefined' ? (window as { __mpDebug?: boolean }) : undefined;
     if (w?.__mpDebug !== undefined) return w.__mpDebug === true;
-    if (urlEnabled === null) {
-        urlEnabled =
-            typeof window !== 'undefined' &&
-            /[?&]debug(?:[=&]|$)/.test(window.location?.search ?? '');
-    }
-    return urlEnabled;
+    return consoleOn;
 }
 
 export function mplog(tag: string, ...args: unknown[]): void {

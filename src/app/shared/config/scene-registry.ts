@@ -132,7 +132,7 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
     // is concerned: the hero has no team, no bag and no party to talk to
     // yet, and a chat pill over the first scene of the story is noise.
     { key: Scenes.BeachIntro, world: false },
-    // A developer's look at a backdrop (Settings → Developer → Map browser):
+    // A developer's look at a backdrop (Dev tools → Maps → Map browser):
     // not a place a party can stand, and nothing to tell a peer about.
     { key: Scenes.MapPreview, world: false },
     {

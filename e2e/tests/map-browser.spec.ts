@@ -3,18 +3,20 @@ import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
 import type { Page } from '@playwright/test';
 
 /**
- * Settings → Developer → Map browser (owner, 2026-10-22): a chain of
- * previews, and Return, with the save unchanged at the end.
+ * Dev tools → Maps → Map browser (owner, 2026-10-22; reached from Settings →
+ * Developer → Dev tools since 2026-11-14): a chain of previews, and Return,
+ * with the save unchanged at the end.
  *
  * What only a browser shows is the seam: the developer gate read off the
- * live URL (`?dev`), the Settings row, the dialog, the banner, each real
+ * live URL (`?dev`), the Settings button into the hub, the hub's button, the
+ * dialog, the banner, each real
  * scene entry staged over real IndexedDB, and the save as the cloud would
  * see it (`exportSave`, the blob `SyncService` pushes) before and after.
  * The inventory, the routes and the restore rules are unit-pinned in
  * `map-preview-registry.spec.ts` and `map-preview.service.spec.ts`.
  *
  * `?dev` is added with `history.replaceState` rather than a reload:
- * `devQuery()` reads the live URL on every call, and a reload would cost
+ * `devFlag()` reads the live URL on every call, and a reload would cost
  * the shared page a boot. It is taken off again at the end.
  */
 
@@ -60,6 +62,9 @@ async function setDevQuery(page: Page, on: boolean): Promise<void> {
 async function openSettingsMapBrowser(page: Page): Promise<void> {
     await openHubMenu(page);
     await hubMenuRow(page, 'Settings').click();
+    // Settings → Developer → Dev tools, then the hub's button.
+    await page.getByTestId('open-dev-tools').click();
+    await expect(page.getByTestId('dev-tools-hub')).toBeVisible();
     await page.getByTestId('open-map-browser').click();
     await expect(page.locator('app-map-browser-dialog')).toBeVisible();
 }

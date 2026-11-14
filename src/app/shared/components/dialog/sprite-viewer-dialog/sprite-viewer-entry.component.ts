@@ -7,8 +7,8 @@ import { openSpriteViewer } from '../../../../core/services/sprite-viewer/open-s
 
 /**
  * What a list of developer tools needs to show the sprite viewer: its id,
- * its name and hint as i18n keys, and the one component that opens it. A
- * future Dev tools hub lists this rather than knowing the viewer's insides.
+ * its name and hint as i18n keys, and the one component that opens it. The
+ * Dev tools hub lists this rather than knowing the viewer's insides.
  */
 export const SPRITE_VIEWER_TOOL = {
     id: 'sprite-viewer',
@@ -17,14 +17,13 @@ export const SPRITE_VIEWER_TOOL = {
 } as const;
 
 /**
- * THE way into the sprite viewer: the F3 menu and Settings → Developer both
- * mount this, and so would a Dev tools hub. It renders nothing unless
- * `DebugToolsService.canUseSpriteViewer()` (the viewer's one gate) is open,
- * and opening goes through `openSpriteViewer`, which asks the same gate.
+ * THE way into the sprite viewer: the Dev tools hub mounts this. It renders
+ * nothing unless `DebugToolsService.canUseDevTools()` (the developer gate)
+ * is open, and opening goes through `openSpriteViewer`, which asks the same
+ * gate.
  *
- * `opened` fires once the viewer is up, so the host can step aside (the F3
- * panel hides, Settings closes). `hint` shows the one-line description
- * under the button; the F3 panel is too narrow for it.
+ * `opened` fires once the viewer is up, so the host can step aside (the hub
+ * closes). `hint` shows the one-line description under the button.
  *
  * Not imported by the dialog, and the dialog is not imported here: the
  * viewer stays a lazy chunk.
@@ -35,7 +34,7 @@ export const SPRITE_VIEWER_TOOL = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective],
     template: `
-        @if (tools.canUseSpriteViewer()) {
+        @if (tools.canUseDevTools()) {
             <button
                 type="button"
                 libGameBtn

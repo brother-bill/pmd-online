@@ -1,13 +1,9 @@
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
-import { MapBrowserDialogComponent } from '../map-browser-dialog/map-browser-dialog.component';
-import { openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
-import { SpriteViewerEntryComponent } from '../sprite-viewer-dialog/sprite-viewer-entry.component';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { SaveSlotsSectionComponent } from './save-slots-section.component';
-import { SaveSlotsDevRowComponent } from './save-slots-dev-row.component';
 import { UnstuckRowComponent } from '../../overlays/dungeon-hud-overlay/unstuck-row.component';
 import { VideoSettingsSectionComponent } from './video-settings-section.component';
 import { AccountSettingsSectionComponent } from './account-settings-section.component';
@@ -16,7 +12,6 @@ import { RhythmCalibrationService } from '../../../../core/services/rhythm/rhyth
 import { BALANCE } from '../../../config/balance.config';
 import { UiSettingsService, type ReadLogAloud } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
-import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
 import type { AuthProviderName } from '@singularity/contracts';
@@ -75,7 +70,6 @@ import {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        SpriteViewerEntryComponent,
         LibGameButtonDirective,
         LibGameRangeDirective,
         LibGameChoiceDirective,
@@ -84,7 +78,6 @@ import {
         PmdDialogFrameComponent,
         MinecraftLinkRowComponent,
         SaveSlotsSectionComponent,
-        SaveSlotsDevRowComponent,
         UnstuckRowComponent,
         VideoSettingsSectionComponent,
         AccountSettingsSectionComponent,
@@ -316,72 +309,27 @@ import {
             <!-- Video (#3531): the 3D views' quality, per device. -->
             <app-video-settings-section />
 
-            <!-- Developer settings (owner, 2026-10-20): previews of work that
-                 is not the default yet, for an admin under ?dev only
-                 (DebugToolsService.canUseDevSettings). A player never meets
-                 this section. -->
-            @if (devSettings.canUseDevSettings()) {
+            <!-- Developer (owner, 2026-10-20; one hub since 2026-11-14): the
+                 one way in from Settings to the Dev tools hub, which holds
+                 every developer tool (the time of day, the story and map
+                 browsers, the sprite viewer and the save-slot unlock that
+                 were rows here). Behind the developer gate
+                 (DebugToolsService.canUseDevTools); a player never meets it. -->
+            @if (devTools.canUseDevTools()) {
                 <h2 class="title controls-title">{{ t('story.settings.dev.title') }}</h2>
-                <div class="row">
-                    <label for="dev-time-of-day">{{ t('story.settings.dev.timeLabel') }}</label>
-                    <input
-                        id="dev-time-of-day"
-                        type="range"
-                        libGameRange
-                        min="0"
-                        max="23.5"
-                        step="0.5"
-                        aria-describedby="dev-time-hint"
-                        [attr.aria-valuetext]="devHourClock() ?? t('story.settings.dev.timeLive')"
-                        [value]="lighting.pinnedHour() ?? 12"
-                        (input)="onDevHour($event)" />
-                    <span class="pct" aria-hidden="true">{{ devHourClock() ?? t('story.settings.dev.timeLive') }}</span>
-                </div>
-                <div class="scale-actions">
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary"
-                        data-testid="dev-time-live"
-                        aria-describedby="dev-time-hint"
-                        [disabled]="lighting.pinnedHour() === undefined"
-                        (click)="onDevHourLive()">
-                        {{ t('story.settings.dev.timeLive') }}
-                    </button>
-                </div>
-                <p id="dev-time-hint" class="chat-hint">{{ t('story.settings.dev.timeHint') }}</p>
-                <!-- Developer-only, so English inline (no i18n keys). -->
                 <div class="row chat-row">
-                    <span id="map-browser-label">Map browser</span>
+                    <span id="dev-tools-label">{{ t('devTools.title') }}</span>
                     <button
                         type="button"
                         libGameBtn variant="secondary"
-                        data-testid="open-map-browser"
-                        aria-describedby="map-browser-hint"
-                        (click)="openMapBrowser()">
-                        Open
+                        data-testid="open-dev-tools"
+                        aria-labelledby="dev-tools-label"
+                        aria-describedby="dev-tools-hint"
+                        (click)="openDevTools()">
+                        {{ t('devTools.open') }}
                     </button>
                 </div>
-                <p id="map-browser-hint" class="chat-hint">
-                    Preview every town, camp, interior, story stage and arena without saving anything.
-                </p>
-                <div class="row chat-row">
-                    <span id="story-browser-label">Story browser</span>
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary"
-                        data-testid="open-story-browser"
-                        aria-describedby="story-browser-hint"
-                        (click)="openStoryBrowser()">
-                        Open
-                    </button>
-                </div>
-                <p id="story-browser-hint" class="chat-hint">
-                    Every act, cutscene, quest and dialog: play one, jump to any story point, edit flags, mark what you reviewed.
-                    Runs on a throwaway dev save slot.
-                </p>
-                <!-- The sprite viewer's one entry (its own gate inside). -->
-                <app-sprite-viewer-entry (opened)="dialogRef.close()" />
-                <app-save-slots-dev-row />
+                <p id="dev-tools-hint" class="chat-hint">{{ t('story.settings.dev.openHint') }}</p>
             }
 
             @if (chat.chatEnabled()) {
@@ -749,7 +697,7 @@ export class AudioSettingsDialogComponent {
     protected readonly rhythmTimingMax = BALANCE.stadiumClock.calibrationMaxMs;
     protected readonly rhythmTimingStep = BALANCE.stadiumClock.calibrationStepMs;
     protected readonly uiSettings = inject(UiSettingsService);
-    protected readonly devSettings = inject(DebugToolsService);
+    protected readonly devTools = inject(DebugToolsService);
     protected readonly chat = inject(ChatService);
     protected readonly buildVersion = inject(BuildVersionService);
     private readonly trans = inject(TranslationService);
@@ -1014,33 +962,10 @@ export class AudioSettingsDialogComponent {
         this.blip();
     }
 
-    /** Settings → Developer → Map browser: closes Settings, so the preview has the screen. */
-    protected openMapBrowser(): void {
+    /** Developer → Dev tools: Settings closes, so the hub has the screen and the pad. */
+    protected openDevTools(): void {
         this.dialogRef.close();
-        this.dialogs.open(MapBrowserDialogComponent);
-    }
-
-    protected openStoryBrowser(): void {
-        this.dialogRef.close();
-        void openStoryDevPanel(this.dialogs);
-    }
-
-    protected readonly lighting = inject(TownLightingService);
-
-    /** The pinned hour as a clock (19:30); null on the live clock. */
-    protected devHourClock(): string | null {
-        const hour = this.lighting.pinnedHour();
-        if (hour === undefined) return null;
-        const whole = Math.floor(hour);
-        return `${String(whole).padStart(2, '0')}:${hour - whole >= 0.5 ? '30' : '00'}`;
-    }
-
-    protected onDevHour(event: Event): void {
-        this.lighting.setDevHour(Number((event.target as HTMLInputElement).value));
-    }
-
-    protected onDevHourLive(): void {
-        this.lighting.setDevHour(undefined);
+        this.devTools.openHub();
     }
 
     protected onAlwaysDaytimeToggle(event: Event): void {

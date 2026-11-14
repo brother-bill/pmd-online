@@ -1,6 +1,6 @@
 import { Injectable, isDevMode } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { debugQuery } from '../../shared/lib/debug/debug-query';
+import { devFlag } from '../../shared/lib/debug/debug-query';
 
 /**
  * localStorage key holding the asset-base override (doc 30 §3.4). Set with
@@ -31,7 +31,7 @@ function normalizeBase(value: string): string {
  * Resolve the asset base from the environment plus the debug override.
  *
  * Pure so the gate is testable without a `vi.mock('@angular/core')`: the
- * one thing this MUST get right is that a production build with no `?debug`
+ * one thing this MUST get right is that a production build with no flag (`?dev`, alias `?debug`)
  * ignores the override completely — including a `pmd-asset-base` left in
  * localStorage by an earlier dev session on the same origin. A stale key
  * silently pointing a real player's client at `localhost:8788` would be a
@@ -51,7 +51,7 @@ export function resolveAssetBase(opts: {
 }): AssetBaseResolution {
     const fallback = normalizeBase(opts.fallback ?? '');
     const params = new URLSearchParams(opts.search);
-    if (!opts.devMode && !debugQuery(opts.search)) return { base: fallback, override: null };
+    if (!opts.devMode && !devFlag(opts.search)) return { base: fallback, override: null };
 
     const param = params.get('assets');
     if (param !== null) {
@@ -110,7 +110,7 @@ export class AssetService {
 
     /**
      * The staging base in force, or null when assets come from the
-     * configured CDN. The F3 debug menu renders this so an override can
+     * configured CDN. The Dev tools hub renders this so an override can
      * never be forgotten about.
      */
     getBaseOverride(): string | null {

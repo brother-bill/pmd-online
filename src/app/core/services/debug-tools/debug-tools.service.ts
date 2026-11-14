@@ -1,6 +1,7 @@
 import {
     DestroyRef,
     Injectable,
+    computed,
     InjectionToken,
     Injector,
     type ProviderToken,
@@ -11,7 +12,15 @@ import {
     untracked,
 } from '@angular/core';
 import { environment } from '../../../../environments/environment';
-import { debugQuery, devQuery } from '../../../shared/lib/debug/debug-query';
+import { devFlag } from '../../../shared/lib/debug/debug-query';
+import { setMpLogConsole } from '../../../shared/lib/multiplayer/mp-debug';
+import {
+    type DevToolToggle,
+    type DevToolToggleState,
+    devToolStorage,
+    readDevToolToggles,
+    writeDevToolToggles,
+} from './dev-tool-toggles';
 import { spriteLoadMeter } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
@@ -38,7 +47,7 @@ export const DEBUG_TOOLS_DEV_BUILD = new InjectionToken<boolean>('DEBUG_TOOLS_DE
 });
 
 /**
- * Whether `__pmdTestApi` goes up at boot with no `?debug`: a dev build, or the
+ * Whether `__pmdTestApi` goes up at boot with no flag: a dev build, or the
  * e2e build (`environment.debugHooks`), which is optimised and so is not
  * `isDevMode()`. Any other build opens it only behind
  * {@link debugToolsAllowed}. A token so a spec can stand in either build.
@@ -58,7 +67,7 @@ export interface LoadableTestApi extends TestApiHookSink {
  *
  * The ONE reference to `test-api.service.ts` outside its own folder, and a
  * dynamic `import()`, so the ~4,800-line file is a lazy chunk that only a dev
- * build, the e2e build or an admin under `?debug` ever downloads.
+ * build, the e2e build or an admin under the flag ever downloads.
  * `test-api-chunk.spec.ts` holds that. It resolves the service's TOKEN, not
  * an instance: the chunk lands a moment later, and only the caller knows
  * whether its injector is still alive by then. A token so a spec can count
@@ -73,9 +82,9 @@ export const TEST_API_LOADER = new InjectionToken<() => Promise<ProviderToken<Lo
 );
 
 /** What the gate is decided on. */
-export interface DebugToolsGate {
-    /** The page was opened with `?debug` (`debugQuery()`). */
-    readonly debugMode: boolean;
+export interface DevToolsGate {
+    /** The page was opened with `?dev` or its alias `?debug` (`devFlag()`). */
+    readonly flag: boolean;
     /** A non-production build: see {@link DEBUG_TOOLS_DEV_BUILD}. */
     readonly devBuild: boolean;
     /** The signed-in account holds {@link ADMIN_ACCESS_PERMISSION}. */
@@ -83,49 +92,14 @@ export interface DebugToolsGate {
 }
 
 /**
- * THE rule for the developer tools (owner, 2026-10-12): debug mode is on AND
- * the player is a signed-in admin. A non-production build waives the admin
- * half and keeps the `?debug` half, so a dev build plays like production
- * until `?debug` is asked for, exactly as it did before the admin half.
+ * THE rule for every developer tool (owner, 2026-10-12, made one rule on
+ * 2026-11-14): the developer flag is in the URL AND (this is a
+ * non-production build OR the player is a signed-in admin). A dev build
+ * plays like production until the flag is asked for; a player with the flag
+ * and no admin role gets nothing.
  */
-export function debugToolsAllowed(gate: DebugToolsGate): boolean {
-    return gate.debugMode && (gate.devBuild || gate.admin);
-}
-
-/** What the developer settings are decided on: `?dev` instead of `?debug`. */
-export interface DevSettingsGate {
-    /** The page was opened with `?dev` (`devQuery()`). */
-    readonly devMode: boolean;
-    readonly devBuild: boolean;
-    readonly admin: boolean;
-}
-
-/**
- * THE rule for the developer settings (owner, 2026-10-20): `?dev` in the URL
- * AND a signed-in admin — the same shape as {@link debugToolsAllowed}, and a
- * non-production build waives the admin half for the same reason. These are
- * Settings rows that preview art or layout the owner has not made the
- * default (the square v3 preview), so a player never sees
- * one and a stored choice behind a closed gate is ignored.
- */
-export function devSettingsAllowed(gate: DevSettingsGate): boolean {
-    return gate.devMode && (gate.devBuild || gate.admin);
-}
-
-/** What the sprite viewer is decided on: either flag, the build, the admin grant. */
-export interface SpriteViewerGate extends DebugToolsGate {
-    /** The page was opened with `?dev` (`devQuery()`). */
-    readonly devMode: boolean;
-}
-
-/**
- * THE rule for the sprite viewer (owner request 2026-11-14), reached from
- * the F3 menu and from Settings under `?dev`: a dev or e2e build opens it,
- * as it opens the F3 menu, with no flag at all; a production build opens it
- * only for a signed-in admin under `?debug` or `?dev`. A player never does.
- */
-export function spriteViewerAllowed(gate: SpriteViewerGate): boolean {
-    return gate.devBuild || ((gate.debugMode || gate.devMode) && gate.admin);
+export function devToolsAllowed(gate: DevToolsGate): boolean {
+    return gate.flag && (gate.devBuild || gate.admin);
 }
 
 /** The slice of `GET /admin/rbac/me` this reads. */
@@ -134,12 +108,18 @@ interface RbacMe {
 }
 
 /**
- * The single gate for every developer tool: the dungeon's debug hotkeys
- * (ESC generator, P species swap, N/G floor skips), the tile-grid overlay,
- * the O offset-point overlay, district placeholder markers and click logger,
- * the F3 debug menu, and `__pmdTestApi` in a production build — which is
- * loaded from here, as its own chunk, once the gate opens
+ * The single gate for every developer tool, and the Dev tools hub's state.
+ *
+ * Behind {@link canUseDevTools}: the hub itself (F3, Settings → Dev tools,
+ * the main menu's corner button), every tool listed in it (the story and map
+ * browsers, the sprite viewer, the dungeon's debug hotkeys and overlays,
+ * district collider markers, the time-of-day pin, the square's local art
+ * folder, the Colosseum preview), and `__pmdTestApi` in a production build,
+ * which is loaded from here as its own chunk once the gate opens
  * ({@link DebugToolsService.installTestApi}).
+ *
+ * The hub's switches (`dev-tool-toggles.ts`) live here too, so a scene
+ * and the hub read one state: {@link isOn} is the stored switch AND the gate.
  *
  * ## Where "admin" comes from
  *
@@ -150,8 +130,8 @@ interface RbacMe {
  * existing cookie session, keyed to `PmdAuthService.user()`: each signed-in
  * user starts one load, and signing out drops the grant at once.
  *
- * It is only asked when it can matter — a production build opened with
- * `?debug` or `?dev` — so a player's boot never makes the request at all.
+ * It is only asked when it can matter, a production build opened with the
+ * flag, so a player's boot never makes the request at all.
  *
  * A failed load grants nothing. Nothing here is a security boundary (the
  * tools change only the player's own local game); it keeps them out of a
@@ -174,57 +154,90 @@ export class DebugToolsService {
     /** The signed-in account is an admin, as `/admin/rbac/me` answered. */
     readonly admin = this._admin.asReadonly();
 
+    private readonly _toggles = signal<DevToolToggleState>(readDevToolToggles(devToolStorage()));
+    private readonly _hubOpen = signal(false);
+
     constructor() {
         inject(DestroyRef).onDestroy(() => (this.destroyed = true));
         effect(() => {
             const userId = this.auth.user()?.id ?? null;
             untracked(() => {
                 this._admin.set(false);
-                if (userId !== null && !this.devBuild && (debugQuery() || devQuery())) {
+                if (userId !== null && !this.devBuild && devFlag()) {
                     void this.loadAdmin(userId);
                 }
             });
         });
+        // Netcode console logging follows its switch (and the gate).
+        effect(() => setMpLogConsole(this.isOn('netcodeLog')));
     }
 
     /**
-     * May the developer tools be used right now? Reads the URL and the admin
-     * grant on every call, so a handler that asks at press time is never
-     * holding an answer from before `/admin/rbac/me` landed.
+     * May the developer tools be used right now ({@link devToolsAllowed})?
+     * Reads the URL on every call and the admin grant as a signal, so a
+     * template asking it re-renders when `/admin/rbac/me` lands, and a
+     * handler that asks at press time is never holding an older answer.
      */
-    canUseDebugTools(): boolean {
-        return debugToolsAllowed({
-            debugMode: debugQuery(),
+    canUseDevTools(): boolean {
+        return devToolsAllowed({
+            flag: devFlag(),
             devBuild: this.devBuild,
             admin: this._admin(),
         });
     }
 
-    /**
-     * May the developer settings be shown right now (`devSettingsAllowed`)?
-     * A signal read, so a template asking it re-renders when
-     * `/admin/rbac/me` lands; the URL half is read on every call.
-     */
-    canUseDevSettings(): boolean {
-        return devSettingsAllowed({
-            devMode: devQuery(),
-            devBuild: this.devBuild,
-            admin: this._admin(),
-        });
+    // ─── the hub's switches ───
+
+    /** Is switch `id` on? Its stored value AND the gate: a closed gate reads every switch as off. */
+    isOn(id: DevToolToggle): boolean {
+        const stored = this._toggles()[id];
+        return stored && this.canUseDevTools();
     }
 
-    /**
-     * May the sprite viewer be opened right now (`spriteViewerAllowed`)? A
-     * signal read, like `canUseDevSettings`, so a button asking it re-renders
-     * when `/admin/rbac/me` lands.
-     */
-    canUseSpriteViewer(): boolean {
-        return spriteViewerAllowed({
-            debugMode: debugQuery(),
-            devMode: devQuery(),
-            devBuild: this.devBuild,
-            admin: this._admin(),
-        });
+    /** The stored value alone, for the hub's checkbox. */
+    stored(id: DevToolToggle): boolean {
+        return this._toggles()[id];
+    }
+
+    /** Set switch `id` and remember it in this browser. Refused (false) behind a closed gate. */
+    setToggle(id: DevToolToggle, on: boolean): boolean {
+        if (!this.canUseDevTools()) return false;
+        const next = { ...this._toggles(), [id]: on };
+        this._toggles.set(next);
+        // Fail-soft: a browser that refuses storage keeps it for the session.
+        writeDevToolToggles(devToolStorage(), next);
+        return true;
+    }
+
+    /** Flip switch `id` (a hotkey); resolves to its new value, or false behind a closed gate. */
+    flipToggle(id: DevToolToggle): boolean {
+        if (!this.setToggle(id, !this._toggles()[id])) return false;
+        return this._toggles()[id];
+    }
+
+    // ─── the hub ───
+
+    /** Is the Dev tools hub up? Never true behind a closed gate. */
+    readonly hubOpen = computed(() => this._hubOpen() && this.canUseDevTools());
+
+    /** Open the hub (F3, Settings → Dev tools, the main menu's corner). False behind a closed gate. */
+    openHub(): boolean {
+        if (!this.canUseDevTools()) return false;
+        this._hubOpen.set(true);
+        return true;
+    }
+
+    closeHub(): void {
+        this._hubOpen.set(false);
+    }
+
+    /** F3: open or close. */
+    toggleHub(): boolean {
+        if (this.hubOpen()) {
+            this.closeHub();
+            return true;
+        }
+        return this.openHub();
     }
 
     /**
@@ -234,9 +247,9 @@ export class DebugToolsService {
      * - A dev or e2e build ({@link TEST_API_BUILD}) loads it at once. The
      *   sprite meter is switched on synchronously first, so the first scene
      *   entry is measured even though the chunk lands a moment later.
-     * - Any other build loads it only behind {@link canUseDebugTools}: an
-     *   admin under `?debug`, whose grant lands a round trip after boot, so
-     *   this waits for it. Without `?debug` there is nothing to wait for, and
+     * - Any other build loads it only behind {@link canUseDevTools}: an
+     *   admin under the flag, whose grant lands a round trip after boot, so
+     *   this waits for it. Without the flag there is nothing to wait for, and
      *   the chunk is never fetched.
      *
      * Either way the API is attached to `TestApiHooks` once installed, and
@@ -248,10 +261,10 @@ export class DebugToolsService {
             this.loadTestApi();
             return;
         }
-        if (!debugQuery()) return;
+        if (!devFlag()) return;
         const gate = effect(
             () => {
-                if (!this.canUseDebugTools()) return;
+                if (!this.canUseDevTools()) return;
                 untracked(() => this.loadTestApi(() => gate.destroy()));
             },
             { injector: this.injector },

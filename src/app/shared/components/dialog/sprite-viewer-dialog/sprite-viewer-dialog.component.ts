@@ -98,15 +98,14 @@ interface SheetSweep {
 }
 
 /**
- * F3 → Sprite viewer, and Settings → Developer → Sprite viewer (owner
- * request 2026-11-14). Pick any species the game names, any variant its
+ * Dev tools → Pokémon → Sprite viewer (owner request 2026-11-14). Pick any species the game names, any variant its
  * manifest has, and any animation it declares; play, loop, pause, step a
  * frame at a time, turn it, slow it down. The numbers beside it are the
  * manifest's and the loaded sheet's, and a sheet that does not measure
  * frame size x frames x directions is flagged.
  *
  * The drawing is the game's own (`sprite-viewer-stage.ts`), never a second
- * renderer. Behind `DebugToolsService.canUseSpriteViewer`: a player who
+ * renderer. Behind `DebugToolsService.canUseDevTools`: a player who
  * reaches this some other way gets a locked notice and no stage.
  *
  * Keyboard and pad come from `DialogService`: arrows / the d-pad walk the
@@ -557,7 +556,7 @@ export class SpriteViewerDialogComponent {
         this.translations.instant(key, params) as string;
 
     /** The gate, read once: a closed one renders the notice and boots nothing. */
-    protected readonly allowed = this.tools.canUseSpriteViewer();
+    protected readonly allowed = this.tools.canUseDevTools();
 
     protected readonly speeds = SPRITE_VIEWER_SPEEDS;
     protected readonly compass = COMPASS;

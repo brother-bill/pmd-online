@@ -19,7 +19,6 @@ import { ChatService } from '../../../../core/services/chat/chat.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
-import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
 import { scopePhaserKeyboardCapture } from '../../../lib/input/scope-phaser-keyboard';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
 import { CreditsDialogComponent } from '../credits-dialog/credits-dialog.component';
@@ -38,8 +37,10 @@ const strings = en.story.settings.interface;
 const languageStrings = en.story.settings.language;
 const devStrings = en.story.settings.dev;
 
-/** The developer-settings gate (`?dev` and an admin) as the dialog sees it. */
+/** The developer gate (`?dev` and an admin) as the dialog sees it. */
 let devSettingsOpen = false;
+/** What the dialog's Dev tools button asked of the hub. */
+const openHub = vi.fn(() => true);
 
 @Component({ selector: 'app-minecraft-link-row', standalone: true, template: '' })
 class MinecraftLinkRowStubComponent {}
@@ -70,7 +71,7 @@ function configureSettings(
             { provide: ChatService, useValue: { chatEnabled: signal(false) } },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), resolving: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
             { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
-            { provide: DebugToolsService, useValue: { canUseDevSettings: () => devSettingsOpen, canUseSpriteViewer: () => devSettingsOpen } },
+            { provide: DebugToolsService, useValue: { canUseDevTools: () => devSettingsOpen, openHub } },
             // The save slots section reads the save and the run (its own spec covers it).
             { provide: SaveSlotsService, useValue: saveSlotsStub() },
         ],
@@ -191,10 +192,10 @@ describe('Settings Always daytime', () => {
 });
 
 /**
- * Settings → Developer (owner, 2026-10-20; the time of day 2026-10-22): the
- * section exists for an admin under `?dev` only. Its square picker went when
- * square v5 became every player's square (owner 2026-10-23): there is no
- * square to choose any more, so the section never asks the CDN for one.
+ * Settings → Developer (owner, 2026-10-20; one hub since 2026-11-14): for an
+ * admin under the flag only, and now one button into the Dev tools hub,
+ * which holds the rows that were here (the time of day, the browsers, the
+ * sprite viewer, the save-slot unlock). It never asks the CDN for anything.
  */
 describe('Settings developer section', () => {
     let events: Subject<{ type: string; action: string }>;
@@ -213,18 +214,15 @@ describe('Settings developer section', () => {
 
     async function settle(): Promise<void> {
         await TestBed.inject(ApplicationRef).whenStable();
-        // The probe's HEADs, then the render that shows what they said.
         for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0));
         await TestBed.inject(ApplicationRef).whenStable();
     }
 
-    const squareRadios = () => document.querySelectorAll('[name="pmd-square-preview"]');
-
     afterEach(() => {
         devSettingsOpen = false;
+        openHub.mockClear();
         dialogs.closeAll();
         events.complete();
-        TestBed.inject(TownLightingService).setDevHour(undefined);
         TestBed.resetTestingModule();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         vi.restoreAllMocks();
@@ -233,43 +231,27 @@ describe('Settings developer section', () => {
 
     it('is not there without the gate, and nothing is asked of the CDN', async () => {
         await open(200);
-        expect(document.getElementById('dev-time-of-day')).toBeNull();
+        expect(document.querySelector('[data-testid="open-dev-tools"]')).toBeNull();
         expect(document.body.textContent).not.toContain(devStrings['title']);
-        expect(document.querySelector('[data-testid="open-sprite-viewer"]')).toBeNull();
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('for an admin under ?dev: the section, with no square picker and no square asked of the CDN', async () => {
+    it('behind the gate: one described Dev tools button, which closes Settings and opens the hub', async () => {
         devSettingsOpen = true;
         await open(200);
         expect(document.body.textContent).toContain(devStrings['title']);
-        expect(document.getElementById('dev-time-of-day')).not.toBeNull();
-        // The sprite viewer's one entry, with its description.
-        const viewer = document.querySelector<HTMLButtonElement>('[data-testid="open-sprite-viewer"]');
-        expect(document.getElementById(viewer!.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe('spriteViewer.settingsHint');
-        expect(squareRadios()).toHaveLength(0);
+        // The rows that moved into the hub are not here any more.
+        for (const id of ['dev-time-of-day', 'dev-save-slot-unlock']) expect(document.getElementById(id), id).toBeNull();
+        for (const id of ['open-map-browser', 'open-story-browser', 'open-sprite-viewer']) {
+            expect(document.querySelector(`[data-testid="${id}"]`), id).toBeNull();
+        }
+        const button = document.querySelector<HTMLButtonElement>('[data-testid="open-dev-tools"]')!;
+        expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe(devStrings['openHint']);
         expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it('the time of day: a described slider that pins the town clock, and a button back to the live clock', async () => {
-        devSettingsOpen = true;
-        await open(200);
-        const lighting = TestBed.inject(TownLightingService);
-        const slider = document.querySelector<HTMLInputElement>('#dev-time-of-day')!;
-        const live = document.querySelector<HTMLButtonElement>('[data-testid="dev-time-live"]')!;
-        expect(slider.labels?.[0].textContent?.trim()).toBe(devStrings['timeLabel']);
-        expect(document.getElementById(slider.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe(devStrings['timeHint']);
-        expect(slider.getAttribute('aria-valuetext')).toBe(devStrings['timeLive']);
-        expect(live.disabled).toBe(true);
-        slider.value = '19.5';
-        slider.dispatchEvent(new Event('input'));
+        button.click();
         await settle();
-        expect(lighting.pinnedHour()).toBe(19.5);
-        expect(slider.getAttribute('aria-valuetext')).toBe('19:30');
-        expect(live.disabled).toBe(false);
-        live.click();
-        await settle();
-        expect(lighting.pinnedHour()).toBeUndefined();
+        expect(openHub).toHaveBeenCalledOnce();
+        expect(document.querySelector('app-audio-settings-dialog')).toBeNull();
     });
 });
 

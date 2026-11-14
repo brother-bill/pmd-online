@@ -83,13 +83,13 @@
 @if (uiOverlayReady()) {
     <app-gift-prompt></app-gift-prompt>
 }
-<!-- The developer map preview (Settings → Developer → Map browser): which
+<!-- The developer map preview (Dev tools → Maps → Map browser): which
      map this is, Maps and Return. Renders nothing outside a preview, and a
      preview only exists behind the developer-settings gate. -->
 @if (uiOverlayReady()) {
     <app-map-preview-banner></app-map-preview-banner>
 }
-<!-- The story browser's dev save slot (Settings → Developer → Story
+<!-- The story browser's dev save slot (Dev tools → Story → Story
      browser): up while the real save is parked, with the panel, the next
      point and Restore. Renders nothing outside the slot. -->
 @if (uiOverlayReady()) {

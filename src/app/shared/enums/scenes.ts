@@ -49,7 +49,7 @@ export enum Scenes {
     Colosseum = 'ColosseumScene',
     /**
      * A developer map preview of a painting with no walkable map of its own
-     * (a boss arena's backdrop, a story stage): Settings → Developer → Map
+     * (a boss arena's backdrop, a story stage): Dev tools → Maps → Map
      * browser, behind the developer-settings gate. Never reached in play.
      */
     MapPreview = 'MapPreviewScene',

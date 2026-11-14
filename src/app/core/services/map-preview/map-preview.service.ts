@@ -55,8 +55,8 @@ export const MAP_PREVIEW_ORIGINS: ReadonlySet<string> = new Set<string>([
 export type MapPreviewRefusal = 'gate' | 'no-target' | 'no-scene' | 'origin' | 'busy';
 
 /**
- * The developer map browser's teleport (Settings → Developer → Map browser,
- * owner 2026-10-22). Behind the developer-settings gate (`?dev` and an
+ * The developer map browser's teleport (Dev tools → Maps → Map browser,
+ * owner 2026-10-22). Behind the developer gate (`?dev` and an
  * admin; a dev build waives the admin half), like the square v3 preview.
  *
  * ## The no-persistence guarantee, in two layers
@@ -99,9 +99,9 @@ export class MapPreviewService {
     /** Did the last Return have to put the save back? (A diagnostic: it should not.) */
     readonly lastRestored = this._lastRestored.asReadonly();
 
-    /** The developer-settings gate (`DebugToolsService.canUseDevSettings`). */
+    /** The developer gate (`DebugToolsService.canUseDevTools`). */
     available(): boolean {
-        return this.tools.canUseDevSettings();
+        return this.tools.canUseDevTools();
     }
 
     /** Could a preview start from the scene on screen right now? */

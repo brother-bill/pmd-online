@@ -120,7 +120,7 @@ async function mount(opts: { allowed: boolean; configure?: (stage: FakeStage) =>
     TestBed.configureTestingModule({
         imports: [SpriteViewerDialogComponent, TranslateModule.forRoot()],
         providers: [
-            { provide: DebugToolsService, useValue: { canUseSpriteViewer: () => opts.allowed } },
+            { provide: DebugToolsService, useValue: { canUseDevTools: () => opts.allowed } },
             { provide: SPRITE_VIEWER_STAGE_LOADER, useValue: loads },
             { provide: AssetService, useValue: { getAssetUrl: (rel: string) => `https://cdn.test/${rel}` } },
             { provide: SceneService, useValue: { currentScene: scene.asReadonly() } },

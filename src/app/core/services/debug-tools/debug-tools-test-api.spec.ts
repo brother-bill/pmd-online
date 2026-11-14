@@ -242,7 +242,7 @@ describe('DebugToolsService.installTestApi — a production build', () => {
         await settle();
         user.set({ id: 7, email: 'a@example.com' });
         await settle();
-        expect(tools.canUseDebugTools()).toBe(true);
+        expect(tools.canUseDevTools()).toBe(true);
         expect(loader).toHaveBeenCalledTimes(1);
         expect(api.install).toHaveBeenCalledTimes(1);
     });

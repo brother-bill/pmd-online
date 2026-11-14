@@ -196,7 +196,7 @@ export class StoryStateService {
 
     /**
      * Take one beat back out of the record, with its flat mirror flag. The
-     * story browser's flag editor (Settings → Developer → Story browser) is
+     * story browser's flag editor (Dev tools → Story → Story browser) is
      * the only caller: a played beat is never un-played in the game, and the
      * editor only ever runs on its throwaway dev slot.
      */

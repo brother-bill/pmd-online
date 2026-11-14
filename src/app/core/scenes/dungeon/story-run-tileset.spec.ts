@@ -51,7 +51,7 @@ function fakeScene(def: DungeonDef) {
         resolveFirstClearCap: () => new Promise(() => {}),
         unstuck: { register: () => () => {} },
         cameras: { main: { setAlpha: vi.fn() } },
-        debugTools: { canUseDebugTools: () => false },
+        debugTools: { canUseDevTools: () => false, isOn: () => false },
         buildDungeon,
     }) as unknown as DungeonScene;
     const phases = scene as unknown as { onPreload(): Promise<void>; onCreate(): Promise<void> };

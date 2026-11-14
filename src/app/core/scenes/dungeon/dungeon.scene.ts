@@ -405,7 +405,8 @@ import type {
     SparResultChoice,
     SparResultData,
 } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
-import { debugQuery } from '../../../shared/lib/debug/debug-query';
+import { devFlag } from '../../../shared/lib/debug/debug-query';
+import type { DungeonDevAction, DungeonDevRefusal } from '../../services/debug-tools/dungeon-dev-actions';
 import { DebugToolsService } from '../../services/debug-tools/debug-tools.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { BossFloor, type BossFloorHost } from './boss-floor';
@@ -1299,12 +1300,13 @@ export class DungeonScene extends BaseScene {
         // not even the first frame leaks; revealed after initTurnSystem.
         this.cameras.main.setAlpha(0);
 
-        // Tile-grid + coordinate-hover dev tool: the debug-tools gate (an
-        // admin under ?debug), and off the gameplay keys (its toggle used to
-        // sit on 'D', which is now WASD movement — pressing right toggled a
-        // red grid over the floor)
-        if (this.debugTools.canUseDebugTools()) {
-            this.dungeonDebugger = new DungeonDebugger(this, this.logger);
+        // Tile-grid + coordinate-hover dev tool: built behind the developer
+        // gate, drawn only while Dev tools → Dungeon → Tile grid is on (its
+        // hotkey is backtick; it used to sit on 'D', which is now WASD
+        // movement — pressing right toggled a red grid over the floor)
+        if (this.debugTools.canUseDevTools()) {
+            this.dungeonDebugger = new DungeonDebugger(this, this.logger, this.debugTools);
+            this.onFrame('update', () => this.dungeonDebugger?.sync());
         }
         this.objectManager = new DungeonObjectManager(this);
         this.dungeonState = new DungeonStateManager();
@@ -4624,63 +4626,43 @@ export class DungeonScene extends BaseScene {
     }
 
     private setupEventHandlers() {
-        // Debug hotkeys: bound only under ?debug (dev builds must play like
-        // prod unless debugging is explicitly requested), and each press
-        // asks the full gate — an admin under ?debug — at press time, so a
-        // grant that lands after this floor was built still counts.
-        const debugHotkeys = debugQuery();
-        const debugPress = (): boolean =>
-            this.debugTools.canUseDebugTools() && !this.dialogService.hasOpenDialogs();
+        // Debug hotkeys: bound only under the developer flag (dev builds must
+        // play like prod unless the tools are explicitly asked for), and each
+        // press asks its Dev tools switch, which is off by default and reads
+        // the full gate (an admin under the flag) at press time, so a grant
+        // that lands after this floor was built still counts. The same
+        // actions are buttons in the hub (`devAction`), switch or no switch.
+        const devHotkeys = devFlag();
+        const debugPress = (id: 'generatorKey' | 'floorSkipKeys'): boolean =>
+            this.debugTools.isOn(id) && !this.dialogService.hasOpenDialogs();
 
         // ESC: for players it opens the ground menu (same as Tab — the
-        // ground-menu component owns that binding); the dungeon-generator
-        // debug dialog stays behind the debug-tools gate.
-        if (debugHotkeys) {
+        // ground-menu component owns that binding); with "Generator on ESC"
+        // on, the dungeon-generator dialog instead.
+        if (devHotkeys) {
             this.input.keyboard?.on('keydown-ESC', () => {
                 // Never stack on an already-open dialog (ESC both closes CDK
                 // dialogs and reaches Phaser — without the guard one press
                 // closed the old dialog AND opened a fresh generator)
-                if (!debugPress()) return;
-                this.dialogService.open(
-                    DialogDungeonGeneratorComponent,
-                    { data: { dungeon: this.dungeonGenerationResult } },
-                    // Legacy screen-space dialog: sized in real px, pre-dates the
-                    // canvas-follow zoom — scaling pushes it off-screen
-                    { scaled: false },
-                );
+                if (!debugPress('generatorKey')) return;
+                this.openDungeonGenerator();
             });
         }
 
-        // O: the species-swap selector, a prototype tool — behind the same
-        // gate as ESC's generator and the floor skips (doc 59 "Not in scope").
-        // It was P until P became the HUD's team-card fold (doc 69 §6.2,
-        // `dhud.fold-party`).
-        if (debugHotkeys) {
-            this.input.keyboard?.on('keydown-O', () => {
-                if (!debugPress()) return;
-                this.openPokemonSelector();
-            });
-        }
+        // The species picker has no hotkey: it sat on O, which the offset
+        // overlay also answers (both fired on one press). It is a Dev tools
+        // button (`devAction('species')`).
 
         // Debug floor-skip hotkeys (testing boss cutscenes without the
         // grind): N = next floor, G = jump straight to the boss floor.
-        if (debugHotkeys) {
+        if (devHotkeys) {
             this.input.keyboard?.on('keydown-N', () => {
-                if (!debugPress()) return;
-                if (this.run.isActive() && !this.run.onBossFloor()) {
-                    void this.performFloorAdvance();
-                }
+                if (!debugPress('floorSkipKeys')) return;
+                this.devAction('nextFloor');
             });
             this.input.keyboard?.on('keydown-G', () => {
-                if (!debugPress()) return;
-                if (this.run.isActive() && !this.run.onBossFloor()) {
-                    // Land like the legit path: stairs on the LAST regular
-                    // floor — enterBossFloor's advanceFloor() then puts the
-                    // arena at floors+1, same as playing through
-                    const def = this.run.dungeon();
-                    if (def) this.dungeonTurnStore.jumpToFloor(def.floors);
-                    void this.bossFloor.enterBossFloor();
-                }
+                if (!debugPress('floorSkipKeys')) return;
+                this.devAction('bossFloor');
             });
         }
 
@@ -5653,7 +5635,7 @@ export class DungeonScene extends BaseScene {
         for (const owned of this.ownedManagers) owned.destroy();
         this.ownedManagers = [];
         this.pokemonManagers.clear();
-        if (this.debugTools.canUseDebugTools()) this.preloadDebugRoster();
+        if (this.debugTools.canUseDevTools()) this.preloadDebugRoster();
     }
 
     /**
@@ -5715,6 +5697,50 @@ export class DungeonScene extends BaseScene {
         });
         if (loaded && baseCoat) this.pokemonManagers.set(this.currentPokemonId, loaded);
         return loaded;
+    }
+
+    /**
+     * A Dev tools button pressed while this floor is up (or its hotkey):
+     * `nextFloor` (N), `bossFloor` (G), `generator` (ESC) and `species`
+     * (the prototype species picker). Behind the developer gate; resolves
+     * to why it did nothing, or null when it acted.
+     */
+    devAction(action: DungeonDevAction): DungeonDevRefusal | null {
+        if (!this.debugTools.canUseDevTools()) return 'gate';
+        switch (action) {
+            case 'nextFloor':
+            case 'bossFloor': {
+                if (!this.run.isActive()) return 'no-run';
+                if (this.run.onBossFloor()) return 'boss-floor';
+                if (action === 'nextFloor') {
+                    void this.performFloorAdvance();
+                    return null;
+                }
+                // Land like the legit path: stairs on the LAST regular
+                // floor — enterBossFloor's advanceFloor() then puts the
+                // arena at floors+1, same as playing through
+                const def = this.run.dungeon();
+                if (def) this.dungeonTurnStore.jumpToFloor(def.floors);
+                void this.bossFloor.enterBossFloor();
+                return null;
+            }
+            case 'generator':
+                this.openDungeonGenerator();
+                return null;
+            case 'species':
+                this.openPokemonSelector();
+                return null;
+        }
+    }
+
+    private openDungeonGenerator(): void {
+        this.dialogService.open(
+            DialogDungeonGeneratorComponent,
+            { data: { dungeon: this.dungeonGenerationResult } },
+            // Legacy screen-space dialog: sized in real px, pre-dates the
+            // canvas-follow zoom — scaling pushes it off-screen
+            { scaled: false },
+        );
     }
 
     private openPokemonSelector() {
@@ -9840,7 +9866,7 @@ export class DungeonScene extends BaseScene {
             this.dungeonRenderer.getDataManager(),
             this.logger,
             this.leaderDriver(),
-            this.debugTools.canUseDebugTools(),
+            this.debugTools.canUseDevTools() ? this.debugTools : null,
         );
         return this.player;
     }

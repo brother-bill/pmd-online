@@ -2645,7 +2645,7 @@ export class HubWorldScene extends DistrictScene {
     }
 
     private async performHubEntryFlow(): Promise<void> {
-        // A developer map preview (Settings → Developer → Map browser) shows
+        // A developer map preview (Dev tools → Maps → Map browser) shows
         // the square as a place: no follow, no repairs, no gifts, no grants,
         // no story and no team-name prompt — nothing that writes the save.
         if (this.mapPreview.active()) return;

@@ -30,7 +30,7 @@ function readBackupRaw(): string | null {
 }
 
 /**
- * The story browser's throwaway save slot (Settings → Developer → Story
+ * The story browser's throwaway save slot (Dev tools → Story → Story
  * browser), as state with no dependencies, so the services it has to
  * quieten (`SyncService`, `UnlockLedgerService`, `RegistryService`,
  * `StoryDirectorService`) can read it without a cycle through

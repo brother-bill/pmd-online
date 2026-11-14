@@ -40,7 +40,7 @@ interface Neighbour {
 }
 
 /**
- * The story browser's dev-slot banner (Settings → Developer → Story
+ * The story browser's dev-slot banner (Dev tools → Story → Story
  * browser): up for as long as the real save is parked, so nobody forgets
  * they are playing a throwaway copy. It names the point the slot was put
  * at and carries the ways on: the panel, the previous point, replay this

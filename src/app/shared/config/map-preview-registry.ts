@@ -6,7 +6,7 @@ import { ZONE_REGISTRY } from './zone-registry';
 
 /**
  * Every non-dungeon map the game can show, for the developer map browser
- * (Settings → Developer → Map browser, owner 2026-10-22: "teleport/preview
+ * (Dev tools → Maps → Map browser, owner 2026-10-22: "teleport/preview
  * all the different kinds of maps we have … base camps, cutscene maps, boss
  * maps, quest maps").
  *
@@ -103,7 +103,7 @@ function zoneName(slug: string): string {
 const TOWN: readonly MapPreviewEntry[] = [
     { id: 'town:square', name: 'Treasure Town square', group: 'town', reached: 'Play / any road home',
         target: { kind: 'scene', scene: Scenes.HubWorld },
-        note: 'Draws the v3 square when Settings → Developer → Square v3 preview is on.' },
+        note: 'Draws square v5, or a local v5 export given with ?square-v5-base= under the dev flag.' },
     { id: 'town:guild-grounds', name: 'Guild Grounds (north road)', group: 'town', reached: 'Square → north road',
         target: { kind: 'scene', scene: Scenes.DistrictNorth } },
     { id: 'town:landing', name: 'The Landing (south road)', group: 'town', reached: 'Square → south road',

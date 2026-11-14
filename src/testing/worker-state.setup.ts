@@ -74,7 +74,7 @@ beforeEach(() => {
     // with somebody else's saved preferences.
     if (typeof localStorage !== 'undefined') localStorage.clear();
 
-    // …and ONE location. `debugQuery`, `shouldShowTitle`, the asset base and
+    // …and ONE location. `devFlag`, `shouldShowTitle`, the asset base and
     // the auth/Twitch callback readers all read the live URL, so a
     // \`?title=0\` or \`?debug\` a spec put there (and did not take off, or
     // took off only at the end of a test that then failed) is the next

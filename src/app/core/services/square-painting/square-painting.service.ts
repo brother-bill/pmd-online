@@ -37,7 +37,7 @@ export type SquareTestChoice = 'v5' | 'shipped';
  * square before it (`5327.png`, `SQUARE_LAYOUT`) loads instead — the scene's
  * `pickSquareLayout`.
  *
- * For art iteration an admin under `?dev` (`DebugToolsService.canUseDevSettings`)
+ * For art iteration an admin under `?dev` (`DebugToolsService.canUseDevTools`)
  * can point v5 at a local export folder with `?square-v5-base=<url>`; behind
  * a closed gate a stored base is ignored, so a stale base never reaches a
  * player's square.
@@ -63,7 +63,7 @@ export class SquarePaintingService {
 
     /** May the local folder override be used? `?dev` and an admin (or a test). */
     private devGate(): boolean {
-        return this.testGate || this.tools.canUseDevSettings();
+        return this.testGate || this.tools.canUseDevTools();
     }
 
     /** Should this entry try square v5? Yes, unless it is known missing or a test chose the shipped square. */

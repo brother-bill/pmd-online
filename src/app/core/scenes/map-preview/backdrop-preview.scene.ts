@@ -57,7 +57,7 @@ export function backdropTextureKey(image: string): string {
 
 /**
  * A developer map preview of a painting that has no walkable map of its own
- * (Settings → Developer → Map browser): a boss arena's backdrop, a story
+ * (Dev tools → Maps → Map browser): a boss arena's backdrop, a story
  * stage's painting. It draws the painting and a free camera, and nothing
  * else — no walker, no story, no fight, no save read or write. Return is
  * the preview banner's (`MapPreviewService.returnFromPreview`).

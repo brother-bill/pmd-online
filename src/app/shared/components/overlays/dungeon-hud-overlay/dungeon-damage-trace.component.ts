@@ -1,24 +1,23 @@
-import { ChangeDetectionStrategy, Component, inject, isDevMode } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
+import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
 /**
- * Dev-only damage tuning overlay (design doc 01 tuning workflow).
- * Toggled with F3 while in a dungeon; prints per hit:
+ * Damage tuning overlay (design doc 01 tuning workflow): Dev tools → Dungeon
+ * → Damage trace, a switch that is off by default (it was F3 in a dev build,
+ * which also opened the debug menu). Prints per hit:
  * raw calc damage → post-tuning damage → HP remaining.
  */
 @Component({
     selector: 'app-dungeon-damage-trace',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: {
-        '(window:keydown.f3)': 'onToggle($event)',
-    },
     imports: [AutoScrollOverflowDirective],
     template: `
-        @if (devMode && store.damageTraceEnabled()) {
+        @if (tools.isOn('damageTrace')) {
         <div class="trace-panel" aria-hidden="true">
-            <div class="trace-title">dmg trace (F3)</div>
+            <div class="trace-title">dmg trace</div>
             @for (trace of store.damageTraces(); track $index) {
             <div class="trace-row" appAutoScrollLine [class.tuned]="trace.rawDamage !== trace.tunedDamage">
                 <span class="turn">T{{ trace.turn }}</span>
@@ -81,11 +80,5 @@ import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-ove
 })
 export class DungeonDamageTraceComponent {
     protected readonly store = inject(DungeonTurnStore);
-    protected readonly devMode = isDevMode();
-
-    onToggle(event: Event): void {
-        if (!this.devMode) return;
-        event.preventDefault();
-        this.store.toggleDamageTrace();
-    }
+    protected readonly tools = inject(DebugToolsService);
 }

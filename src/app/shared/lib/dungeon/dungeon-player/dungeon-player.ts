@@ -26,6 +26,7 @@ import { HIT_BLINK_COUNT, HIT_BLINK_INTERVAL_MS, playHitBlink } from '../hit-fla
 import { followDungeonLeader } from '../../rendering/camera-pixel-grid';
 import { prefersReducedMotion } from '../../motion/reduced-motion';
 import type { LoggerService } from '../../../../core/services/logger/logger.service';
+import type { DevToolSwitches } from '../dungeon-debugger';
 
 interface MovementInput {
     dx: number;
@@ -249,8 +250,11 @@ export class DungeonPlayer {
         /** The scene's logger; this class is built outside an injection context. */
         private readonly logger: Pick<LoggerService, 'debug'>,
         private animationDriver?: IDungeonAnimationDriver,
-        /** The scene's `DebugToolsService.canUseDebugTools()` at build time. */
-        private readonly debugTools = false,
+        /**
+         * The Dev tools switches, when the developer gate was open at build
+         * time (`DebugToolsService.canUseDevTools()`); null for a player.
+         */
+        private readonly devTools: DevToolSwitches | null = null,
     ) {
         this.dataManager = dungeonDataManager;
         this.currentGridPosition = { x: startX, y: startY };
@@ -1408,13 +1412,18 @@ export class DungeonPlayer {
     }
 
     /**
-     * The O-key offset-point overlay (dims the walker, plots its frame
-     * offsets). Debug-tools gate only (an admin under `?debug`, passed in as
-     * `debugTools`): outside it nothing is built and O is not captured, so a
+     * The offset-point overlay (Dev tools → Dungeon → Offset points: dims the
+     * walker, plots its frame offsets). Built only behind the developer gate
+     * (`devTools`): outside it nothing is built and O is not captured, so a
      * player's O press does nothing and reaches the page.
+     *
+     * What it shows is the hub's `offsetOverlay` switch, off by default. O
+     * flips the same switch as the hub's checkbox, and each drawn frame
+     * re-reads it (`syncOffsetOverlay`), so a flip in the hub applies at once.
      */
     private setupDebug() {
-        if (!this.debugTools) return;
+        if (!this.devTools) return;
+        const devTools = this.devTools;
         this.debugGraphics = this.scene.add.graphics();
         this.offsetPointsGraphics = this.scene.add.graphics();
         this.debugGraphics.setDepth(1000);
@@ -1431,25 +1440,35 @@ export class DungeonPlayer {
         this.debugText.setDepth(1001);
         this.debugText.setVisible(false);
 
-        // Toggle offset points with O key. Kept in `keyBindings` so it
-        // detaches with the rest when a rebuilt player replaces this one.
+        // O flips the switch. Kept in `keyBindings` so it detaches with the
+        // rest when a rebuilt player replaces this one.
         const key = this.scene.input.keyboard?.addKey('O');
-        if (!key) return;
-        const toggle = () => {
-            this.showOffsetPoints = !this.showOffsetPoints;
-            if (!this.showOffsetPoints) {
-                this.sprite.setAlpha(1);
-                this.shadow.setAlpha(1);
-                this.offsetPointsGraphics?.clear();
-                this.debugText?.setVisible(false);
-            } else {
-                this.sprite.setAlpha(0.3);
-                this.shadow.setAlpha(0.3);
-                this.debugText?.setVisible(true);
-            }
-        };
-        key.on('down', toggle);
-        this.keyBindings.push({ key, event: 'down', handler: toggle });
+        if (key) {
+            const toggle = () => {
+                devTools.flipToggle('offsetOverlay');
+                this.syncOffsetOverlay();
+            };
+            key.on('down', toggle);
+            this.keyBindings.push({ key, event: 'down', handler: toggle });
+        }
+        this.syncOffsetOverlay();
+    }
+
+    /** Match the overlay to the hub's switch. */
+    private syncOffsetOverlay(): void {
+        const on = this.devTools?.isOn('offsetOverlay') ?? false;
+        if (on === this.showOffsetPoints) return;
+        this.showOffsetPoints = on;
+        if (!on) {
+            this.sprite.setAlpha(1);
+            this.shadow.setAlpha(1);
+            this.offsetPointsGraphics?.clear();
+            this.debugText?.setVisible(false);
+        } else {
+            this.sprite.setAlpha(0.3);
+            this.shadow.setAlpha(0.3);
+            this.debugText?.setVisible(true);
+        }
     }
 
     private parseAnimData(xmlData: any) {
@@ -1571,6 +1590,7 @@ export class DungeonPlayer {
     }
 
     private drawOffsetPoints() {
+        if (this.devTools) this.syncOffsetOverlay();
         if (!this.showOffsetPoints || !this.offsetPointsGraphics) return;
 
         // Which anim are we showing?

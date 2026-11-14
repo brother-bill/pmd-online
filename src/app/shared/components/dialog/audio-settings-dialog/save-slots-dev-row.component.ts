@@ -3,7 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { SaveSlotsService } from '../../../../core/services/save-slots/save-slots.service';
 
 /**
- * Settings → Developer → Open Slot 2 now (owner 2026-11-03: "so I can quickly
+ * Dev tools → Time and previews → Open Slot 2 now (owner 2026-11-03: "so I can quickly
  * test a new player experience while keeping my save"). Opens the second save
  * slot without finishing the first campaign; Settings → Save slots then
  * offers "Start a new adventure" there, and switching back is the same

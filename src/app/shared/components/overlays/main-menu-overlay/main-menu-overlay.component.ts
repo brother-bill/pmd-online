@@ -12,13 +12,14 @@ import { BuildVersionService } from '../../../../core/services/build-version/bui
 import { Scenes } from '../../../enums/scenes';
 
 import { MenuOverlayComponent } from '../../menu/menu-overlay/menu-overlay.component';
+import { DevToolsCornerComponent } from './dev-tools-corner.component';
 
 @Component({
     selector: 'app-main-menu-overlay',
     templateUrl: 'main-menu-overlay.component.html',
     styleUrls: ['./main-menu-overlay.component.scss'],
     standalone: true,
-    imports: [CommonModule, MenuOverlayComponent],
+    imports: [CommonModule, MenuOverlayComponent, DevToolsCornerComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainMenuOverlayComponent implements OnDestroy {
