@@ -236,6 +236,15 @@ export class PokemonSpriteManager {
         await this.initialize(variant);
     }
 
+    /**
+     * The manifest as loaded, or null before `initialize()` read it (or when
+     * it 404'd). For the sprite viewer, which lists what it declares; a
+     * render path asks the narrower getters below.
+     */
+    getManifest(): Readonly<PokemonManifest> | null {
+        return this.manifest;
+    }
+
     /** Manifest species name — for dev diagnostics, not for display. */
     getSpeciesLabel(): string {
         return this.manifest?.name ?? this.pokemonId;

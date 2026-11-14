@@ -1,3 +1,5 @@
+import { TranslationService } from '@singularity/ngx-utils';
+import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
 import { enableProdMode, isDevMode, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -48,8 +50,10 @@ async function openMenu(admin: boolean) {
             { provide: InputDeviceService, useValue: { choose: (keyboard: string) => keyboard } },
             { provide: AssetService, useValue: { getBaseOverride: () => null, getAssetUrl: (key: string) => key } },
             { provide: AssetGalleryService, useValue: { open: galleryOpen, setOpen: (v: boolean) => galleryOpen.set(v) } },
-            { provide: DebugToolsService, useValue: { canUseDebugTools: signal(admin) } },
+            { provide: DebugToolsService, useValue: { canUseDebugTools: signal(admin), canUseSpriteViewer: signal(true) } },
             { provide: SceneService, useValue: { getCurrentScene: () => undefined } },
+            // The sprite viewer's entry reads its label through it.
+            { provide: TranslationService, useValue: keyEchoTranslation() },
             // The live Garden panel reads the layout and the garden's day as it mounts.
             { provide: GardenService, useValue: { debugRain: signal('seeded'), today: async () => '2026-11-04' } },
             { provide: HomeEditorStore, useValue: { rooms: signal([]) } },
@@ -122,6 +126,14 @@ describe('debug menu: keys inside it', () => {
         } finally {
             document.removeEventListener('keydown', listen);
         }
+    });
+
+    it('carries the sprite viewer entry, the one way into it', async () => {
+        productionBuild(true);
+        const { el } = await openMenu(false);
+        expect(el.querySelector('app-sprite-viewer-entry [data-testid="open-sprite-viewer"]')?.textContent?.trim()).toBe(
+            'spriteViewer.openFromMenu',
+        );
     });
 
     it('carries the live Garden panel', async () => {

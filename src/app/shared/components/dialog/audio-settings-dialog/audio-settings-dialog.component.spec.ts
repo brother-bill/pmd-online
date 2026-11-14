@@ -70,7 +70,7 @@ function configureSettings(
             { provide: ChatService, useValue: { chatEnabled: signal(false) } },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), resolving: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
             { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
-            { provide: DebugToolsService, useValue: { canUseDevSettings: () => devSettingsOpen } },
+            { provide: DebugToolsService, useValue: { canUseDevSettings: () => devSettingsOpen, canUseSpriteViewer: () => devSettingsOpen } },
             // The save slots section reads the save and the run (its own spec covers it).
             { provide: SaveSlotsService, useValue: saveSlotsStub() },
         ],
@@ -235,6 +235,7 @@ describe('Settings developer section', () => {
         await open(200);
         expect(document.getElementById('dev-time-of-day')).toBeNull();
         expect(document.body.textContent).not.toContain(devStrings['title']);
+        expect(document.querySelector('[data-testid="open-sprite-viewer"]')).toBeNull();
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
@@ -243,6 +244,9 @@ describe('Settings developer section', () => {
         await open(200);
         expect(document.body.textContent).toContain(devStrings['title']);
         expect(document.getElementById('dev-time-of-day')).not.toBeNull();
+        // The sprite viewer's one entry, with its description.
+        const viewer = document.querySelector<HTMLButtonElement>('[data-testid="open-sprite-viewer"]');
+        expect(document.getElementById(viewer!.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe('spriteViewer.settingsHint');
         expect(squareRadios()).toHaveLength(0);
         expect(fetchMock).not.toHaveBeenCalled();
     });

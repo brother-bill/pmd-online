@@ -8,6 +8,7 @@ import {
     DebugToolsService,
     debugToolsAllowed,
     devSettingsAllowed,
+    spriteViewerAllowed,
 } from './debug-tools.service';
 
 /**
@@ -248,5 +249,49 @@ describe('DebugToolsService.canUseDevSettings in a production build', () => {
         });
         expect(tools.canUseDebugTools()).toBe(true);
         expect(tools.canUseDevSettings()).toBe(false);
+    });
+});
+
+/**
+ * The sprite viewer (owner request 2026-11-14), reached from the F3 menu and
+ * from Settings under `?dev`: a dev or e2e build opens it with no flag, as it
+ * opens the F3 menu; production wants a signed-in admin under either flag.
+ * A player, with or without a flag, never gets it.
+ */
+describe('spriteViewerAllowed — the rule', () => {
+    it.each([
+        // debugMode, devMode, devBuild, admin → allowed
+        [false, false, true, false, true],
+        [false, false, false, false, false],
+        [true, false, false, false, false],
+        [false, true, false, false, false],
+        [false, false, false, true, false],
+        [true, false, false, true, true],
+        [false, true, false, true, true],
+    ])('debug=%s dev=%s devBuild=%s admin=%s → %s', (debugMode, devMode, devBuild, admin, allowed) => {
+        expect(spriteViewerAllowed({ debugMode, devMode, devBuild, admin })).toBe(allowed);
+    });
+});
+
+describe('DebugToolsService.canUseSpriteViewer', () => {
+    it('a player in production, even with both flags → off', async () => {
+        const { tools } = await setup({ url: '?debug&dev', devBuild: false, signedIn: true, rbac: [] });
+        expect(tools.canUseSpriteViewer()).toBe(false);
+    });
+
+    it('signed out in production + ?dev → off, with no request', async () => {
+        const { tools, rbacCalls } = await setup({ url: '?dev', devBuild: false, signedIn: false });
+        expect(tools.canUseSpriteViewer()).toBe(false);
+        expect(rbacCalls()).toHaveLength(0);
+    });
+
+    it('an admin in production under ?dev → on', async () => {
+        const { tools } = await setup({ url: '?dev', devBuild: false, signedIn: true, rbac: [ADMIN_ACCESS_PERMISSION] });
+        expect(tools.canUseSpriteViewer()).toBe(true);
+    });
+
+    it('a dev build, no flag, signed out → on', async () => {
+        const { tools } = await setup({ url: '', devBuild: true, signedIn: false });
+        expect(tools.canUseSpriteViewer()).toBe(true);
     });
 });

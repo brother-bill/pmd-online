@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, a
 import { DialogRef } from '@angular/cdk/dialog';
 import { MapBrowserDialogComponent } from '../map-browser-dialog/map-browser-dialog.component';
 import { openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
+import { SpriteViewerEntryComponent } from '../sprite-viewer-dialog/sprite-viewer-entry.component';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { SaveSlotsSectionComponent } from './save-slots-section.component';
@@ -74,6 +75,7 @@ import {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        SpriteViewerEntryComponent,
         LibGameButtonDirective,
         LibGameRangeDirective,
         LibGameChoiceDirective,
@@ -377,6 +379,8 @@ import {
                     Every act, cutscene, quest and dialog: play one, jump to any story point, edit flags, mark what you reviewed.
                     Runs on a throwaway dev save slot.
                 </p>
+                <!-- The sprite viewer's one entry (its own gate inside). -->
+                <app-sprite-viewer-entry (opened)="dialogRef.close()" />
                 <app-save-slots-dev-row />
             }
 

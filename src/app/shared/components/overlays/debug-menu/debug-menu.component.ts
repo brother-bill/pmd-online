@@ -41,6 +41,7 @@ import {
 } from '../../../lib/rendering/render-graph';
 import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
 import { copyText } from '@singularity/ngx-ui';
+import { SpriteViewerEntryComponent } from '../../dialog/sprite-viewer-dialog/sprite-viewer-entry.component';
 
 /**
  * F3 debug menu (user request): one-click resets for story progression,
@@ -67,7 +68,13 @@ const GARDEN_KIT_CANS = 3;
 @Component({
     selector: 'app-debug-menu',
     standalone: true,
-    imports: [DebugAssetMapComponent, DebugAssetGalleryComponent, DebugZoneBrowserComponent, DebugGardenPanelComponent],
+    imports: [
+        DebugAssetMapComponent,
+        DebugAssetGalleryComponent,
+        DebugZoneBrowserComponent,
+        DebugGardenPanelComponent,
+        SpriteViewerEntryComponent,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '(document:keydown.F3)': 'onToggle($event)',
@@ -175,6 +182,10 @@ const GARDEN_KIT_CANS = 3;
                 <button type="button" class="debug-btn" (click)="toggleGallery()">
                     {{ gallery.open() ? 'Close asset gallery' : 'Asset gallery (play any sheet)' }}
                 </button>
+                <!-- Any species, any animation, through the game's own
+                     sprite code (owner request 2026-11-14). A CDK dialog, so
+                     the menu closes as it opens. -->
+                <app-sprite-viewer-entry [hint]="false" (opened)="spriteViewerOpened()" />
                 <!-- Dev and e2e builds only: NOT the admin-under-?debug path
                      that opens the rest of this menu in production. -->
                 @if (zoneBrowserAllowed) {
@@ -452,6 +463,12 @@ export class DebugMenuComponent {
         } catch (error) {
             this.status.set(`✖ Render graph: ${error instanceof Error ? error.message : String(error)}`);
         }
+    }
+
+    /** F3 → Sprite viewer opened: the menu steps aside for the dialog. */
+    protected spriteViewerOpened(): void {
+        this.wipeArmed.set(false);
+        this.open.set(false);
     }
 
     onToggle(event: Event): void {
