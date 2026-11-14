@@ -590,3 +590,43 @@ describe('PmdIconGridDirective — external pages', () => {
         expect(box.style.getPropertyValue('--pmd-icon-inset')).toBe('');
     });
 });
+
+/**
+ * What the grid watches to know its fit moved. The grid box and its first
+ * row were all it watched, and a consumer that swapped its cells for wider
+ * ones of the same height (the Kecleon counter's ware tiles) changed
+ * neither, so the window kept its old column count (2026-11-13).
+ */
+describe('PmdIconGridDirective — what it re-measures on', () => {
+    const observed: Element[] = [];
+
+    beforeEach(async () => {
+        observed.length = 0;
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                observe(target: Element): void {
+                    observed.push(target);
+                }
+                disconnect(): void {
+                    observed.length = 0;
+                }
+                unobserve(): void {}
+            },
+        );
+        await TestBed.configureTestingModule({ imports: [IconHostComponent] }).compileComponents();
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('watches the grid, its first row and its first cell', () => {
+        const fixture = TestBed.createComponent(IconHostComponent);
+        fixture.detectChanges();
+        TestBed.tick();
+        const root = fixture.nativeElement as HTMLElement;
+        expect(observed).toContain(root.querySelector('.igrid'));
+        expect(observed).toContain(root.querySelector('.irow'));
+        expect(observed).toContain(root.querySelector('.icell'));
+        fixture.destroy();
+    });
+});

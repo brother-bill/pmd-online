@@ -106,7 +106,7 @@ scrolling, and paging it would be worse than the scrollbar.
 | Surface | Scroller | Kind | Answer |
 |---|---|---|---|
 | `set-out-dialog` | `.place-list` | chooser | **cursor list — shipped, §6** (the gate; the §6 prototype `dungeon-select-dialog` was retired 2026-11-03, doc 69) |
-| `kecleon-shop-dialog` | `.grid` | chooser | **icon grid — shipped, §6c** (a cursor list first, §7b). A cell is the ware's icon with its PRICE as the badge; all three tabs still share ONE list, and the name, the stock, the shortfall and the description follow its cursor into the label and the info line |
+| `kecleon-shop-dialog` | `.grid` | chooser | **icon grid — shipped, §6c** (a cursor list first, §7b). A cell is the ware's icon with its PRICE as the badge; all three tabs still share ONE list, and the name, the stock and the shortfall follow its cursor into the label, and everything (the description included) into the Buy panel beside the grid, the one place it is drawn (§6g) |
 | `hub-menu.component` | `.menu-scroll` | chooser | **cursor list — shipped, §7b.** Bag + Moves share one list; Bag measures its window, while the bounded four-move set renders together in a content-sized panel; the overlay keeps its own key/pad handling and the directive owns the cursor, so this is still ONE roving model |
 | `rescue-reward-dialog` | body region | chooser | **cursor list — shipped, §7b.** One control a row; a small pick, so the definite box is the `.pane`'s and the panel stays content-sized |
 | `dojo-dialog` | `.tab-panel` | chooser (one tab of three) | **cursor list — shipped, §7b.** Only Mazes is a chooser; Belts & Prizes has nothing pressable, so `[scroll]` is bound — `none` on the ladder, `body` on the reading tabs |
@@ -1115,7 +1115,7 @@ The sweep that produced the adopter list:
 | surface | mechanism | done |
 |---|---|---|
 | Kangaskhan storage (`storage-dialog`, bag + vault) | icon grid → footer `.info` pane | ✅ popout + portrait pane |
-| Kecleon counter (`kecleon-shop-dialog`, all shelves) | icon grid → footer `.info` pane | ✅ popout + portrait pane |
+| Kecleon counter (`kecleon-shop-dialog`, all shelves) | icon grid → Buy panel beside it (under it in portrait) | ✅ no popout and no info pane since 2026-11-13: the panel IS the detail (§6g); F / Y kept |
 | Home residents (`home-residents-dialog`) | icon grid → footer `.info` pane | ✅ popout + portrait pane |
 | Hub Tab menu Bag/Moves (`hub-menu`) | cursor list → `.menu-info` DIRECTLY under the list | n/a — already adjacent, and it is a Phaser-canvas overlay in DESIGN space that deliberately never moves DOM focus (§3.3) |
 | Dungeon ground menu (`dungeon-ground-menu`) | cursor list → `.menu-info` directly under the list | n/a — same shape, same reason |
@@ -1338,6 +1338,41 @@ this is not that ticket.
 the box before it is run again.
 
 ---
+
+## §6g The Kecleon counter: one Buy panel, no popout (2026-11-13)
+
+The owner, playtesting the counter:
+
+> "the item description appears and when hovering the option, the
+> description also appears. not sure if the description is available on
+> mobile (i think the panel should open up when tapped so it can buy on
+> mobile), but we shouldn't repeat the item details twice. we should keep
+> the details in the Buy panel."
+
+Reproduced at 1920x1080: one hovered ware was described FOUR times at once:
+its tile's description line (the tile fit of 2026-11-04), this section's
+popout with its own Buy button, the footer's info line, and the action menu
+a click opened over the grid. On a phone the tap did open the menu, but the
+info line repeated it above the shelf (portrait) or in the footer
+(landscape), and in landscape the menu covered the whole shelf with its top
+cut off.
+
+So the counter dropped three of them. The Buy panel stands BESIDE the grid
+(under it on a portrait screen), always showing the cursor's ware: the
+arrows, the d-pad and Tab fill it through `(focus)`, and a click, a tap,
+Enter or A selects the cell and puts focus on the panel's button. Escape or
+B comes back to the cell. A pointer passing over a cell moves nothing, so
+the mouse can travel to Buy without the panel changing on the way. A tile
+keeps its name and price but no description. The popout directive stays on
+the grid with `hoverDetailPreview` false, which keeps F / Y (buy the focused
+ware without leaving the shelf) and draws no card. The panel prints the
+shortcut beside its button, since the card used to. Storage and the
+residents keep the popout and the pane: their owner asks were about those
+grids, and nobody has asked for this there.
+
+The panel is the windowed dialog's one kept prose region (§8): a
+description longer than a sideways phone's panel scrolls in an
+`app-pmd-scroll-shell`, marked `appPmdDialogScroll`.
 
 ## §7a Which pattern a dialog picks
 
@@ -1563,7 +1598,7 @@ from §3.4 wherever the dialog previews a row on hover.
 | Dialog | Pattern | Why |
 |---|---|---|
 | `storage-dialog` | cursor list ×2 | One control a row. First consumer of §3.3's two mechanisms *together*: the L1/R1 registration is refcounted (the bag's teardown must not unregister the vault's) and each pad subscription is filtered by `contains(activeElement)` (or one L1 turns both pages). The locked bin is a flag on a vault row, not a third list |
-| `kecleon-shop-dialog` | icon grid ×1, three tabs (cursor list until 2026-09-20, §6c) | The three tabs share ONE list over one cell shape, which is what retires the `hovered` signal §7 named: the info line reads the list's CURSOR, so it finally moves for a keyboard player. Switching tabs sends the cursor home — a cursor left in a shorter shelf points at nothing, and the grid's page is derived from it |
+| `kecleon-shop-dialog` | icon grid ×1, three tabs (cursor list until 2026-09-20, §6c) | The three tabs share ONE list over one cell shape, which is what retires the `hovered` signal §7 named: the detail reads the list's CURSOR (the info line then, the Buy panel since §6g), so it finally moves for a keyboard player. Switching tabs sends the cursor home — a cursor left in a shorter shelf points at nothing, and the grid's page is derived from it |
 | `rescue-reward-dialog` | cursor list ×1 | One control a row. The dialog where a 92dvh panel would have been wrong: it is a three-item pick interrupting a run. `pageSize="auto"` needs a box that is not derived from its own rows, and *definite* is the whole requirement — so the `.pane` states the height and the panel stays content-sized around it. That idiom is the one for every small chooser in this sweep |
 | `team-log-dialog` | **neither** | The one dialog in this sweep that §7a sends to its THIRD row, and the table above was wrong about it. A Charter row is a `<button>` with no click handler and `cursor: default` — it exists so the roving walk has somewhere to land while you read — so a cursor there would select nothing (§8's first reason). It also cannot overflow (eight fixed entries), so windowing would ADD a rail and a "Page 1 / 1" to a list that fits, and a 210-character hint cannot be made uniform without clamping text that no page could then reach. It stops declaring a scroller of its own; the body keeps it |
 | `trade-post-dialog` | cursor list ×5 across three of five tabs | The dialog where §7a's table has to be read per TAB rather than per dialog. Stall, Vault and Imports are name + detail + one button, so they window. The Market counter is a sortable `<table>` with a keyset pager — it already answers this document's complaint, because its page is a place you are told you are on, and its aria-sorted headers are semantics a `role="list"` cannot carry. The Parcels desk has rows with Accept **and** Decline, which §7a sends to the Aria grid, not here. So `[scroll]` is bound, and the two that are not choosers keep the frame's body scroll. The wallet folded into the Vault list's first row: a second 44px rail for one line of Poké is the trade §2 makes once. **Parcels is the one outstanding row of this sweep — see §7b's note below.** |

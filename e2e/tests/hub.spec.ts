@@ -42,9 +42,10 @@ test.describe('hub stations (doc 08)', () => {
 
         // Buy: the seeded daily rotation always stocks 6–10 entries.
         //
-        // TWO presses since the shop became an icon grid: open the ware's cell,
-        // then press the action in the panel that opens over the grid. Same
-        // shape as the storage dialog below, and the cell is addressed by role
+        // TWO presses since the shop became an icon grid: select the ware's
+        // cell, then press the action in the Buy panel beside the grid (the
+        // one place a ware's details are, owner 2026-11-13). The cell is
+        // addressed by role
         // and accessible name for the same reason — an icon grid is only
         // addressable at all if its cells are labelled, so this locator doubles
         // as a fence on that.

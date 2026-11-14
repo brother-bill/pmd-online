@@ -220,6 +220,17 @@ export class PmdHoverDetailDirective {
      */
     readonly hoverDetailDisabled = input(false);
 
+    /**
+     * False: the shortcuts without the card. Y / F still runs the focused
+     * cell's primary action, but nothing pops out over the grid — for a
+     * dialog whose own detail pane already follows the cursor, where a card
+     * would only say the same words a second time (the Kecleon counter's
+     * Buy panel, owner playtest 2026-11-13: "we shouldn't repeat the item
+     * details twice"). X / R and Tab have no card to go into there, so they
+     * keep their ordinary meanings.
+     */
+    readonly hoverDetailPreview = input(true);
+
     private readonly destroyRef = inject(DestroyRef);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly documentRef = inject(DOCUMENT);
@@ -338,7 +349,9 @@ export class PmdHoverDetailDirective {
             this.panel?.setInput('actionsLabel', label);
         });
         effect(() => {
-            if (this.hoverDetailDisabled() || !this.media.finePointer()) this.dismiss();
+            if (this.hoverDetailDisabled() || !this.hoverDetailPreview() || !this.media.finePointer()) {
+                this.dismiss();
+            }
         });
 
         const holders = padHolders.get(this.gamepad) ?? 0;
@@ -728,6 +741,7 @@ export class PmdHoverDetailDirective {
 
     private scheduleOpen(cell: HTMLElement): void {
         this.clearTimer('openTimer');
+        if (!this.hoverDetailPreview()) return;
         this.openTimer = setTimeout(() => {
             this.openTimer = null;
             if (this.anchor === cell) this.show(cell);
@@ -736,7 +750,7 @@ export class PmdHoverDetailDirective {
 
     /** Open (or re-anchor) the card against `cell`, now. */
     private show(cell: HTMLElement): void {
-        if (this.hoverDetailDisabled() || !this.media.finePointer()) return;
+        if (this.hoverDetailDisabled() || !this.hoverDetailPreview() || !this.media.finePointer()) return;
         if (this.detail() === null) return;
         if (!this.host.contains(cell)) return;
         const element = this.ensurePanel();

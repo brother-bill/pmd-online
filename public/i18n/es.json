@@ -4995,7 +4995,6 @@
                 "steal": "¡Salir corriendo!"
             },
             "grid": {
-                "hint": "Mueve el cursor sobre un artículo para ver los detalles.",
                 "price": "{{price}} Poké",
                 "stock": "quedan {{count}}",
                 "owned": "tienes {{count}}",
@@ -5003,7 +5002,7 @@
                 "cantAfford": "No tienes suficientes Poké",
                 "allStuck": "Todos están pegados a tu mochila",
                 "actions-label": "Qué hacer con {{item}}",
-                "back": "Atrás"
+                "shortcut": "{{key}} en el estante: {{action}}"
             },
             "noArt": {
                 "marker": "sin dibujo aún"

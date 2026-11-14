@@ -34,7 +34,7 @@ import { WardrobeOwnershipService } from '../../../../core/services/wardrobe/war
 import type { PmdTownRecords } from '../../../../core/services/database/database.service';
 import type { TownRecordsMutation } from '../../../../core/services/save/save.service';
 import { rankForRp } from '../../../lib/dungeon/progression';
-import { getItemDef } from '../../../config/item-registry';
+import { describeItem, getItemDef } from '../../../config/item-registry';
 
 /** The shop's day — what `DailyCycleService` would resolve. */
 const TODAY = '2026-09-27';
@@ -50,9 +50,10 @@ const TODAY = '2026-09-27';
  * - switching tabs sends the cursor home, because a cursor left in a shorter
  *   shelf points at nothing and the grid's page is derived from it;
  * - every cell says in WORDS what the icon cannot — the name, the price, the
- *   stock, and the reason it cannot be pressed — on the cell's own label, in
- *   the info line under the grid, and in the menu the cell opens. "Not
- *   enough Poké" in particular must never be a dead control (§6c).
+ *   stock, and the reason it cannot be pressed — on the cell's own label and
+ *   in the Buy panel beside the grid, the one place a ware's details are
+ *   shown (owner playtest 2026-11-13). "Not enough Poké" in particular must
+ *   never be a dead control (§6c).
  *
  * jsdom has no layout, so `appPmdIconGrid` cannot measure a window and the
  * `BALANCE.iconGrid*` fallbacks stand — which is what keeps the counts here
@@ -132,12 +133,17 @@ describe('KecleonShopDialogComponent', () => {
         return cells(el)[at].querySelector<HTMLButtonElement>('button')!;
     }
 
-    /** Open one cell's action menu — the only way to trade now. */
+    /** Press one cell: it is selected and the panel's button takes focus. */
     async function openCell(el: HTMLElement, at: number): Promise<void> {
         cellButton(el, at).click();
         fixture.detectChanges();
         await fixture.whenStable();
     }
+
+    const panelTitle = (el: HTMLElement): string =>
+        el.querySelector('.panel .panel-title')!.textContent!.trim();
+    const panelButton = (el: HTMLElement): HTMLButtonElement =>
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!;
 
     /** A pointer event jsdom can build, carrying the type the gate reads. */
     function pointerEnter(target: Element, pointerType: string): void {
@@ -146,7 +152,6 @@ describe('KecleonShopDialogComponent', () => {
         target.dispatchEvent(event);
     }
 
-    const info = (el: HTMLElement): string => el.querySelector('.info')!.textContent!.trim();
 
     /**
      * One shelf's grid exists at a time — the tabs share ONE list in the
@@ -246,9 +251,9 @@ describe('KecleonShopDialogComponent', () => {
     /**
      * An icon alone says less than a row ever did, so the name, the price and
      * the stock have to be somewhere a keyboard can reach: the cell's own
-     * label, and the info line that `(focus)` writes as well as hover.
+     * label, and the Buy panel, which follows the cursor that `(focus)` moves.
      */
-    it('names every cell in words, and the info line follows the cursor', async () => {
+    it('names every cell in words, and the Buy panel follows the cursor', async () => {
         const el = await render();
         clickTab(el, 'Sell');
         const label = cellButton(el, 0).getAttribute('aria-label')!;
@@ -258,80 +263,102 @@ describe('KecleonShopDialogComponent', () => {
         // The badge on the icon is the price, not the count.
         expect(cellButton(el, 0).querySelector('.tag')!.textContent!.trim()).toMatch(/^\d+$/);
 
-        const first = info(el);
-        expect(first).toContain('oran-berry');
+        // The panel is up before anything is pressed: the cursor's ware.
+        expect(panelTitle(el)).toBe('oran-berry');
         cellButton(el, 1).focus();
         fixture.detectChanges();
-        expect(info(el)).not.toBe(first);
-        expect(info(el)).toContain('apple');
-    });
-
-    /** A tap must not fire a hover-preview before its own activation (§3.4). */
-    it('previews a ware for a mouse, never for a tap', async () => {
-        const el = await render();
-        clickTab(el, 'Sell');
-        const before = info(el);
-
-        pointerEnter(cellButton(el, 1), 'touch');
-        fixture.detectChanges();
-        expect(info(el)).toBe(before);
-
-        pointerEnter(cellButton(el, 1), 'mouse');
-        fixture.detectChanges();
-        expect(info(el)).not.toBe(before);
+        expect(panelTitle(el)).toBe('apple');
+        expect(el.querySelector('.panel-desc')!.textContent).toBe(describeItem('apple'));
     });
 
     /**
-     * The register's Info/Give lesson (§6b): the actions belong in a panel
-     * OVER the grid, not inside a cell whose height would then depend on its
-     * state. Escape closes that panel — not the counter.
+     * Owner playtest 2026-11-13: "we shouldn't repeat the item details twice.
+     * we should keep the details in the Buy panel." The description used to
+     * be on the tile, in a hover card, in the footer's info line and in the
+     * panel at once; now the panel is the only place it is drawn.
      */
-    it('opens the actions as a menu over the grid, and closes it without closing the shop', async () => {
+    it('draws a ware’s description once, in the Buy panel, and opens no hover card', async () => {
+        const el = await render();
+        const first = cellButton(el, 0);
+        first.focus();
+        fixture.detectChanges();
+        const key = (fixture.componentInstance as unknown as { selected(): { key: string } }).selected().key;
+        const description = describeItem(key);
+        expect(description.length).toBeGreaterThan(0);
+        const occurrences = (el.textContent ?? '').split(description).length - 1;
+        expect(occurrences).toBe(1);
+        expect(el.querySelector('.panel-desc')!.textContent).toBe(description);
+        expect(el.querySelector('.info')).toBeNull();
+        expect(el.querySelector('.tile-desc')).toBeNull();
+        // The F / Y shortcut stays; its card does not.
+        const hover = fixture.debugElement.query(By.directive(PmdHoverDetailDirective));
+        expect(hover.injector.get(PmdHoverDetailDirective).hoverDetailPreview()).toBe(false);
+    });
+
+    /**
+     * A pointer passing over a cell changes nothing: the panel follows the
+     * cursor, so a mouse can travel to the panel's Buy button without the
+     * panel switching to whatever it crossed, and a tap never pre-selects
+     * before its own press (doc 29 §3.4).
+     */
+    it('keeps the panel on the selected ware while a pointer passes over others', async () => {
+        const el = await render();
+        clickTab(el, 'Sell');
+        pointerEnter(cellButton(el, 1), 'mouse');
+        pointerEnter(cellButton(el, 1), 'touch');
+        cellButton(el, 1).dispatchEvent(new Event('pointerover', { bubbles: true }));
+        fixture.detectChanges();
+        expect(panelTitle(el)).toBe('oran-berry');
+    });
+
+    /**
+     * A tap or a click on a cell is how a phone reads a ware and buys it: the
+     * cell is selected, the panel shows it, and focus is on its button so
+     * the next press (or Enter) trades. Escape there goes back to the cell,
+     * not out of the counter, and the panel stays.
+     */
+    it('selects a pressed cell into the panel, focuses its button, and Escape comes back', async () => {
         const el = await render();
         clickTab(el, 'Sell');
         await openCell(el, 0);
-        expect(el.querySelector('.panel')).not.toBeNull();
-        // The grid is still there to go back to.
+        expect(el.querySelectorAll('.panel')).toHaveLength(1);
+        // The grid is still there beside it.
         expect(el.querySelectorAll('.grid')).toHaveLength(1);
-        expect(el.querySelector('.panel-title')!.textContent!.trim()).toBe('oran-berry');
-        expect(el.querySelector('.panel-actions button')!.textContent!.trim()).toBe('Sell');
+        expect(panelTitle(el)).toBe('oran-berry');
+        expect(panelButton(el).textContent!.trim()).toBe('Sell');
+        expect(document.activeElement).toBe(panelButton(el));
 
-        el.querySelector('.panel')!.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-        );
+        panelButton(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         fixture.detectChanges();
         await fixture.whenStable();
-        expect(el.querySelector('.panel')).toBeNull();
         expect(TestBed.inject(DialogRef).close).not.toHaveBeenCalled();
-
-        // …and the × does the same thing.
-        await openCell(el, 0);
-        el.querySelector<HTMLButtonElement>('.panel-close')!.click();
-        fixture.detectChanges();
-        await fixture.whenStable();
-        expect(el.querySelector('.panel')).toBeNull();
+        expect(document.activeElement).toBe(cellButton(el, 0));
+        expect(panelTitle(el)).toBe('oran-berry');
     });
 
-    it('sells through the menu and says so', async () => {
+    it('sells through the panel, says so, and keeps focus there while there is more', async () => {
         const save = TestBed.inject(SaveService);
         const remove = vi.spyOn(save, 'removeFromBag');
         const earn = vi.spyOn(save, 'earnMoney');
         const el = await render();
         clickTab(el, 'Sell');
         await openCell(el, 0);
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        panelButton(el).click();
         await settle();
         expect(remove).toHaveBeenCalledWith('oran-berry', 1);
         expect(earn).toHaveBeenCalled();
         expect(el.querySelector('.notice')!.textContent).toContain('Sold');
+        // Still twelve berries in the (stubbed) bag: one more press sells one more.
+        expect(document.activeElement).toBe(panelButton(el));
+        expect(panelTitle(el)).toBe('oran-berry');
     });
 
     /**
-     * The hover card's move (owner, 2026-09-29) is the menu's one button:
-     * F / Y on a focused cell runs the same `act`, without the menu — and a
-     * pile the menu refuses, the card refuses too.
+     * The hover card's move (owner, 2026-09-29) survives the card: F / Y on a
+     * focused cell runs the panel's button, focus stays on the cell — and a
+     * pile the panel refuses, the shortcut refuses too.
      */
-    it('sells the focused ware on F, the card’s primary, without opening the menu', async () => {
+    it('sells the focused ware on F without leaving the shelf', async () => {
         const save = TestBed.inject(SaveService);
         const remove = vi.spyOn(save, 'removeFromBag');
         const el = await render();
@@ -349,8 +376,18 @@ describe('KecleonShopDialogComponent', () => {
         f(0);
         await settle();
         expect(remove).toHaveBeenCalledWith('oran-berry', 1);
-        expect(el.querySelector('.panel')).toBeNull();
+        expect(document.activeElement).toBe(cellButton(el, 0));
         expect(el.querySelector('.notice')!.textContent).toContain('Sold');
+    });
+
+    /** The shortcut is named where the button is, in the device's words. */
+    it('names the F shortcut beside the button, and not for a refused one', async () => {
+        const el = await render();
+        clickTab(el, 'Sell');
+        expect(el.querySelector('.panel-hint')!.textContent).toContain('story.shop.grid.shortcut');
+        cellButton(el, 1).focus();
+        fixture.detectChanges();
+        expect(el.querySelector('.panel-hint')).toBeNull();
     });
 
     /**
@@ -367,9 +404,13 @@ describe('KecleonShopDialogComponent', () => {
         expect(stuck.querySelector('.mark')!.textContent!.trim()).toBe('✕');
         expect(stuck.getAttribute('aria-label')).toContain('story.shop.grid.allStuck');
 
+        // A real press focuses the cell first (jsdom's click() does not).
+        stuck.focus();
         await openCell(el, 1);
-        expect(el.querySelector<HTMLButtonElement>('.panel-actions button')!.disabled).toBe(true);
+        expect(panelButton(el).disabled).toBe(true);
         expect(el.querySelector('.panel-sub')!.textContent).toContain('story.shop.grid.allStuck');
+        // A disabled button cannot hold focus, so the press leaves it on the cell.
+        expect(document.activeElement).toBe(stuck);
     });
 
     /**
@@ -389,10 +430,10 @@ describe('KecleonShopDialogComponent', () => {
         expect(broke.classList.contains('blocked')).toBe(false);
         expect(broke.querySelector('.mark')!.textContent!.trim()).toBe('⚠');
         expect(broke.getAttribute('aria-label')).toContain('story.shop.grid.cantAfford');
-        expect(info(el)).toContain('story.shop.grid.cantAfford');
+        expect(el.querySelector('.panel-sub')!.textContent).toContain('story.shop.grid.cantAfford');
 
         await openCell(el, 0);
-        const buy = el.querySelector<HTMLButtonElement>('.panel-actions button')!;
+        const buy = panelButton(el);
         expect(buy.disabled).toBe(false);
         buy.click();
         await settle();
@@ -499,8 +540,8 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         cellLabels(el).some(label => label.startsWith(`${tinyWoodsWallName}, `));
 
     it.each([
-        ['hover', 'cancelled'], ['hover', 'changed'], ['inline', 'cancelled'], ['inline', 'changed'],
-    ] as const)('keeps the %s action card out of the %s terrain picker, then returns to its cell', async (route, outcome) => {
+        ['shortcut', 'cancelled'], ['shortcut', 'changed'], ['panel', 'cancelled'], ['panel', 'changed'],
+    ] as const)('stands the %s route down while the %s terrain picker is open, then returns to its cell', async (route, outcome) => {
         money = 10_000;
         const media = TestBed.inject(PmdPointerMediaService);
         vi.spyOn(media, 'finePointer').mockReturnValue(true);
@@ -515,36 +556,40 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         const button = cell.querySelector<HTMLButtonElement>('button')!;
         button.focus();
         fixture.detectChanges();
-        hover.enterActions(cell);
-        expect(hover.isOpen()).toBe(true);
-        if (route === 'inline') {
+        const open = vi.spyOn(dialog, 'open').mockImplementation(
+            () => ({ closed, close: vi.fn() }) as unknown as ReturnType<DialogService['open']>,
+        );
+        let pending: Promise<void>;
+        if (route === 'panel') {
             button.click();
             fixture.detectChanges();
-            expect(el.querySelector('.panel')).not.toBeNull();
+            await fixture.whenStable();
+            el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+            pending = new Promise(resolve => setTimeout(resolve, 0));
+        } else {
+            const action = (fixture.componentInstance as unknown as { hoverDetail(): { actions: { run(): unknown }[] } }).hoverDetail().actions[0];
+            pending = action.run() as Promise<void>;
         }
-        const open = vi.spyOn(dialog, 'open').mockImplementation(() => {
-            expect(hover.isOpen()).toBe(false);
-            return { closed, close: vi.fn() } as unknown as ReturnType<DialogService['open']>;
-        });
-        const action = (fixture.componentInstance as unknown as { hoverDetail(): { actions: { run(): unknown }[] } }).hoverDetail().actions[0];
-        const pending = action.run() as Promise<void>;
         fixture.detectChanges();
-        hover.enterActions(cell);
+        // No card, ever, and a second F while the picker is up does nothing.
         expect(hover.isOpen()).toBe(false);
+        hover.runPrimary();
+        expect(open).toHaveBeenCalledTimes(1);
         expect(open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ data: { price: BALANCE.terrainRepickPrice } }));
         expect(restore).not.toHaveBeenCalled();
         if (outcome === 'changed') vi.spyOn(TestBed.inject(HomeTerrainService), 'terrain').mockReturnValue('snow');
         closed.next(undefined);
         closed.complete();
         await pending;
+        await new Promise(resolve => setTimeout(resolve, 0));
         fixture.detectChanges();
+        await fixture.whenStable();
         expect(el.querySelector('.notice')!.textContent).toContain(outcome === 'changed' ? 'story.home.terrain.ware.moved' : 'story.home.terrain.ware.kept');
         expect(restore).toHaveBeenCalledWith(0);
-        hover.enterActions(cell);
-        expect(hover.isOpen()).toBe(true);
+        expect(hover.isOpen()).toBe(false);
     });
 
-    it('retires a real hover action when shop destruction closes its owned terrain picker', async () => {
+    it('retires the F action when shop destruction closes its owned terrain picker', async () => {
         money = 10_000;
         vi.spyOn(TestBed.inject(PmdPointerMediaService), 'finePointer').mockReturnValue(true);
         const el = await render();
@@ -558,8 +603,6 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         const cell = el.querySelector<HTMLElement>('[role="gridcell"]')!;
         cell.querySelector<HTMLButtonElement>('button')!.focus();
         fixture.detectChanges();
-        hover.enterActions(cell);
-        expect(hover.isOpen()).toBe(true);
         // Exercise the shared async action wrapper, not only buyGround():
         // it previously registered afterNextRender after this view died.
         hover.runPrimary();
@@ -932,7 +975,7 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
             expect(labels[i]).toContain(`"price":${entry.buyPrice}`);
         });
         expect(cells(el)[0].querySelector('svg.accessory rect')).not.toBeNull();
-        expect(el.querySelector('.info')?.textContent).toContain('story.shop.wardrobe.info');
+        expect(el.querySelector('.panel-desc')?.textContent).toContain('story.shop.wardrobe.info');
     });
 
     it('buys a piece into the wardrobe, never the bag, and takes it off the shelf for good', async () => {
@@ -950,6 +993,11 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
         expect(TestBed.inject(WardrobeOwnershipService).owned().has(first.id)).toBe(true);
         expect(el.querySelector('.notice')!.textContent).toContain('story.shop.wardrobe.bought');
         expect(cells(el)).toHaveLength(today.length - 1);
+        // The piece left the shelf, so the panel now shows the NEXT one, and
+        // focus went back to the shelf: a second Enter must not buy that.
+        await fixture.whenStable();
+        expect(el.querySelector('.panel .panel-title')!.textContent).toContain(`story.wardrobe.${pieceOf(1).id}`);
+        expect(document.activeElement).toBe(cells(el)[0]);
 
         el = await openWardrobe();
         expect(cells(el).map(b => b.getAttribute('aria-label')).join()).not.toContain(`story.wardrobe.${first.id},`);

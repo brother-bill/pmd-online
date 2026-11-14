@@ -4995,7 +4995,6 @@
                 "steal": "にげる!"
             },
             "grid": {
-                "hint": "カーソルを あわせると くわしく わかる。",
                 "price": "{{price}}ポケ",
                 "stock": "のこり {{count}}",
                 "owned": "てもち {{count}}",
@@ -5003,7 +5002,7 @@
                 "cantAfford": "ポケが たりない",
                 "allStuck": "ぜんぶ かばんに くっついている",
                 "actions-label": "{{item}}を どうする?",
-                "back": "もどる"
+                "shortcut": "たなで {{key}}: {{action}}"
             },
             "noArt": {
                 "marker": "えは まだ"
