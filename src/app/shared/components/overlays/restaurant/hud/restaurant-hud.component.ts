@@ -340,6 +340,10 @@ import type { HudText } from './restaurant-hud.model';
             }
 
             /* ── the top bar ── */
+            /* The panel is 112px over a 20px frame, so its content box is
+               72px tall. The emblem gets the same 8px of cream on the left
+               as above and below it, so the logo never touches the frame's
+               red trim. */
             .brand {
                 position: absolute;
                 top: 36px;
@@ -349,11 +353,11 @@ import type { HudText } from './restaurant-hud.model';
                 display: flex;
                 align-items: center;
                 gap: 16px;
-                padding: 0 12px 0 4px;
+                padding: 0 12px 0 8px;
             }
             .emblem {
-                width: 64px;
-                height: 62px;
+                width: 58px;
+                height: 56px;
                 flex: none;
             }
             .cafe-name {
@@ -412,10 +416,11 @@ import type { HudText } from './restaurant-hud.model';
                 text-decoration: underline;
                 color: var(--cafe-parchment);
             }
+            /* Hung under the name panel, flush with its left edge. */
             .day-badge {
                 position: absolute;
                 top: 156px;
-                left: calc(50% - 738px);
+                left: calc(50% - 762px);
             }
             .score {
                 position: absolute;

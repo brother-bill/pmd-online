@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantHudStore } from '../hud/restaurant-hud.store';
 import { dayCardOf, NESTED_PARAMS } from './restaurant-day-card.model';
@@ -14,16 +15,24 @@ import type { DayCardText } from './restaurant-day-card.model';
  * none` whole so it can never eat a tap meant for the touch deck; the badge
  * is the one thing on it a player may press, so it — and only it — opts
  * back in.
+ *
+ * The badge is ngx-ui's game button, so its focus ring and hover are the
+ * library's (`.lib-game-focus-strong` on the wrap: it sits over the busy
+ * room), and Enter and Space press it natively. Its resting fill and edge
+ * are the HUD panel's.
  */
 @Component({
     selector: 'app-restaurant-day-badge',
     standalone: true,
+    imports: [LibGameButtonDirective],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (card(); as c) {
-            <div class="badge-wrap" (mouseenter)="hover.set(true)" (mouseleave)="hover.set(false)">
+            <div class="badge-wrap lib-game-focus-strong" (mouseenter)="hover.set(true)" (mouseleave)="hover.set(false)">
                 <button
                     type="button"
+                    libGameBtn
+                    variant="secondary"
                     class="badge"
                     [attr.aria-expanded]="open()"
                     aria-controls="restaurant-day-rule"
@@ -57,6 +66,9 @@ import type { DayCardText } from './restaurant-day-card.model';
                 flex-direction: column;
                 align-items: center;
             }
+            /* The HUD panel's resting look. The library's hover, press and
+               focus ring are state rules that outweigh this class, so they
+               still draw over it. */
             .badge {
                 display: flex;
                 align-items: center;
@@ -67,22 +79,31 @@ import type { DayCardText } from './restaurant-day-card.model';
                 border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
                 border-radius: 4px;
                 color: #fff;
-                font: inherit;
+                font-family: inherit;
                 font-size: calc(16px * var(--ui-font-scale, 1));
                 line-height: 1.2;
                 text-shadow: inherit;
-                cursor: pointer;
             }
+            /* The glyph is drawn at 20 design px times the font scale (3 in
+               design space, so 60px) in a 36px box, so its line box is taller
+               than the box. At line-height 1.2 the game font's short content
+               area (0.625 em) then sat 10px below the middle: the day-2
+               question mark, measured in Chromium. 0.625 is the game font's
+               own box (UI_FONT_LINE_HEIGHT), and it centres a Pokemon-MD glyph
+               to within 1px at every font size measured (20 to 60px). The
+               other glyphs are drawn by a fallback face that changes with the
+               platform, so no one number centres those exactly. */
             .glyph {
                 display: inline-grid;
                 place-items: center;
+                flex: none;
                 width: 36px;
                 height: 36px;
                 border: 2px solid var(--pmd-gold, #f8d030);
                 border-radius: 4px;
                 color: var(--pmd-gold, #f8d030);
                 font-size: calc(20px * var(--ui-font-scale, 1));
-                line-height: 1.2;
+                line-height: 0.625;
             }
             .rule {
                 position: absolute;
