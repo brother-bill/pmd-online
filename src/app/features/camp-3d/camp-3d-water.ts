@@ -64,7 +64,7 @@ void main() {
     vec3 n = waterNormal(vWorld, dist);
     vec3 v = normalize(cameraPosition - vWorld);
     vec3 col = mix(uShallow, uDeep, smoothstep(0.0, uFullDepth, depth));
-    float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+    float fres = pow(clamp(1.0 - dot(n, v), 0.0, 1.0), 3.0);
     vec3 r = reflect(-v, n);
     r.y = abs(r.y);
     col = mix(col, skyGradient(r), fres * 0.45);
