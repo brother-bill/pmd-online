@@ -363,6 +363,61 @@ describe('the checkpoint (§13.4, §16.6)', () => {
         }
     });
 
+    it('a checkpoint saved on the Diner or the Open Kitchen before their sinks were unboxed still loads and plays (#4264 item 5)', () => {
+        // The launch rows as they shipped until #4264 item 5: the crate at
+        // (21,1) boxing the sink in, and (22,4) floor. A run saved then is
+        // these rows; it has to parse (`validateLayout` re-runs on load),
+        // resume and open on today's build, with the sink where it was.
+        const OLD_ROWS: Record<string, readonly string[]> = {
+            diner: [
+                '########################',
+                '#CCCCCCSSZJPPBBYCCCCCCK#',
+                '#.....................R#',
+                '#.....................X#',
+                '#......................#',
+                '#PPPPPPPPP....PPPPPPPPP#',
+                '#......................#',
+                '#.sTs.sTs.sTs..........#',
+                '#.,,,,,,,,,,,,,,,,,,,,,D',
+                '#.sTs.sTs.sTs..........#',
+                '#.....................M#',
+                '########################',
+            ],
+            open: [
+                '########################',
+                '#CCCCCCSSZJPPBBYCCCCCCK#',
+                '#.....................R#',
+                '#.....................X#',
+                '#.......PPPPPPPP.......#',
+                '#......................#',
+                '#......................#',
+                '#.sTs.sTs......sTs.sTs.#',
+                '#.,,,,,,,,,,,,,,,,,,,,.#',
+                '#.sTs.......,......sTs.#',
+                '#...........,..........#',
+                '#...........,.........M#',
+                '############D###########',
+            ],
+        };
+        for (const [blueprintId, rows] of Object.entries(OLD_ROWS)) {
+            const blueprint = getBlueprint(blueprintId)!;
+            expect(blueprint.rows, `${blueprintId} has moved on from its old rows`).not.toEqual(rows);
+            const base = checkpointOf(planningOn(3), META)!;
+            const saved: RestaurantCheckpoint = {
+                ...base,
+                blueprintId,
+                layout: { rows: [...rows], vessels: layoutOf(blueprint).vessels },
+            };
+            const parsed = parseRestaurantCheckpoint(JSON.parse(JSON.stringify(saved)));
+            expect(parsed, blueprintId).toEqual(saved);
+            const resumed = initKitchen({ ...SETUP, blueprintId, resume: parsed! });
+            expect(resumed.layout!.rows, blueprintId).toEqual(rows);
+            const opened = stepKitchen(resumed, [host({ kind: 'open', roster: [CHEF] })]);
+            expect(opened.phase, blueprintId).not.toBe('planning');
+            expect(parseKitchenState(JSON.parse(JSON.stringify(opened))), blueprintId).toEqual(opened);
+        }
+    });
+
     it('a party continues the host\'s copy — or the proposer\'s, if the host has none', () => {
         const a = checkpointOf(planningOn(6), META)!;
         const b = { ...checkpointOf(planningOn(4), META)!, savedAt: 99 };

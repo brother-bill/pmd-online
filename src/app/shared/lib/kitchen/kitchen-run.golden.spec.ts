@@ -47,7 +47,12 @@ const SETUP: KitchenSetup = {
 
 const META = { savedAt: 1_790_000_000_000, palette: { tileset: 'tiny_woods', variant: 'a' } };
 
-/** The Diner with the counter at (1,5) moved into the gap at (10,5). */
+/**
+ * The Diner with the counter at (1,5) moved into the gap at (10,5), drawn on
+ * the Diner's rows from BEFORE #4264 item 5 (the sink at (22,1) boxed in by
+ * the crate at (21,1)), so days 2 and 3 are a run saved on the old room and
+ * resumed on today's: kept that way on purpose.
+ */
 const MOVED = [
     '########################',
     '#CCCCCCSSZJPPBBYCCCCCCK#',
@@ -122,6 +127,11 @@ const MOVED = [
  * dishes in the same bands for the same takings. The final hash is taken in
  * day 4's planning, whose menu has a pan dish beside the timed ones, so the
  * room it furnishes (the authored pots and pans) is the one it always was.
+ *
+ * Checked, not moved, by the straight-on stations (#4264 item 5: the Diner's
+ * crate at (21,1) is floor now, and that crate stands at (22,4)). Day 1 plays
+ * the new room and lands on the same ledger row. Days 2 and 3 play `MOVED`,
+ * which keeps the old rows, so the till and the final hash stand.
  */
 const GOLDEN = {
     // 607 − 150 (the plate rack) + 565 + 549.

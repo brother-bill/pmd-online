@@ -13,10 +13,10 @@ import { compileKitchenGrid } from './kitchen-grid';
  *      0         1         2
  *      012345678901234567890123
  *   0  ########################
- *   1  #CCCCCCSSZJPPBBYCCCCCCK#
+ *   1  #CCCCCCSSZJPPBBYCCCCC.K#
  *   2  #.....................R#
  *   3  #.....................X#
- *   4  #......................#
+ *   4  #.....................C#
  *   5  #PPPPPPPPP....PPPPPPPPP#
  *   6  #......................#
  *   7  #.sTs.sTs.sTs..........#
