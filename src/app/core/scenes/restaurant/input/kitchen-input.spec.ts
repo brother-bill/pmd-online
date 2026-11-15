@@ -270,9 +270,9 @@ describe('KitchenInputMachine', () => {
     it('washes at the sink on a held Work', () => {
         const input = new KitchenInputMachine(0);
         const seq = { q: 0 };
-        // Up-right from (21,2): the sink on (22,1) is nearer the probe than
-        // the crate above or the rack to the right.
-        let s = stand(kitchen(), 21, 2, 2);
+        // Straight on, facing right from (21,1) — floor since #4264 item 5,
+        // when the crate that boxed the sink in moved to (22,4).
+        let s = stand(kitchen(), 21, 1, 3);
         const grid = gridOf(s);
         s.cells[grid.stationAt[at(22, 1)]].count = 1;
         expect(facingTarget(grid, s.chefs[0])).toBe(at(22, 1));

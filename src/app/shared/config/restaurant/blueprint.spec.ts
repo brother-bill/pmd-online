@@ -101,6 +101,29 @@ describe.each(BLUEPRINTS.map(b => [b.id, b] as const))('blueprint %s', (id, blue
         expect(grid.chefSpawns.length).toBe(BALANCE.restaurant.maxChefs);
     });
 
+    it('gives every station a chef-floor cell straight beside it, never only a diagonal one (#4264 item 5)', () => {
+        // A corner station reached only diagonally works (cafe-targeting's
+        // diagonal rule covers a player's own layout), but the rooms we ship
+        // let a chef walk up and face every station square on. Not a
+        // `validateLayout` rule on purpose: it runs on checkpoint load, and a
+        // player's saved corner sink must keep loading.
+        for (const upgrades of [[], ALL_APPLIANCES]) {
+            const g = compileKitchenGrid(id, upgrades, blueprint.defaultMenu);
+            const boxedIn = g.stations
+                .filter(station => {
+                    const x = station.c % g.w;
+                    const y = Math.floor(station.c / g.w);
+                    return ![[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => {
+                        const nx = x + dx;
+                        const ny = y + dy;
+                        return nx >= 0 && nx < g.w && ny >= 0 && ny < g.h && isChefFloor(g.kinds[ny * g.w + nx]);
+                    });
+                })
+                .map(station => `${station.kind} at ${station.c % g.w},${Math.floor(station.c / g.w)}`);
+            expect(boxedIn, `${id} with [${upgrades.join(', ')}]`).toEqual([]);
+        }
+    });
+
     it('walks a chef from every spawn to every table, across the customers\' aisle where that is shorter', () => {
         const floorOnly = (c: number) => isChefFloor(grid.kinds[c]);
         const way = (c: number) => isChefWay(grid.kinds[c]);

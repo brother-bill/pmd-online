@@ -95,10 +95,19 @@ const SETUP = {
  * takings 1381 (1119), tips 250 (263), fifteen buses (ten), and the service
  * makes 3★ (2★). Still one burn. The tick-5000 hash is new because the
  * service now reaches it.
+ *
+ * Re-pinned by the straight-on stations (#4264 item 5): the Diner's sink at
+ * (22,1) was boxed in by a crate and its rack, reachable only on the
+ * diagonal, so the crate at (21,1) became floor and that crate moved to
+ * (22,4) under the bin. It is the twelfth crate in scan order before and
+ * after (empty on this menu), but it now scans after the sink, rack and bin,
+ * so `cells` (parallel to the station list) hash differently from the first
+ * tick. The service PLAYED the same: the same score to the last tally field
+ * and the same closing tick. Only the hashes moved.
  */
 const GOLDEN = {
     tick: 5994,
-    hash: 1004261700,
+    hash: 1784321777,
     score: {
         takings: 1381,
         tips: 250,
@@ -117,7 +126,7 @@ const GOLDEN = {
             critic: 0,
         },
     },
-    hashes: { 1000: 3085289033, 2000: 409793638, 3000: 3825124229, 4000: 2868815790, 5000: 1059590270 },
+    hashes: { 1000: 4215413238, 2000: 2604748873, 3000: 251892382, 4000: 1265908509, 5000: 631678769 },
 };
 
 interface Played {
