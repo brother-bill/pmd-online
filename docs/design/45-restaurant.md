@@ -2650,9 +2650,10 @@ lot better"): a wood café in the hub's GBA Mystery Dungeon language, one
 29-color palette, 16 px cells. This section is how the game draws it.
 
 **One atlas on the CDN.** `pnpm run build:cafe-art` (`scripts/build-cafe-art.ts`,
-pure in `scripts/assets/cafe-art.ts`) turns the 72 approved PNGs into
-`feature/cafe/v1/cafe-art.{png,json}` (every room piece, each frame extruded a
-pixel), `feature/cafe/v1/facade.png` and `feature/cafe/v1/ui/*.png` (the HUD's
+pure in `scripts/assets/cafe-art.ts`) turns the 72 approved PNGs, and since v2 the ten
+timed-food frames, into
+`feature/cafe/v2/cafe-art.{png,json}` (every room piece, each frame extruded a
+pixel), `feature/cafe/v2/facade.png` and `feature/cafe/v2/ui/*.png` (the HUD's
 frames and icons), staged under `docs/design/cafe-art/cdn/` in the CDN's
 layout. It also draws, in the palette, what the concept listed as missing:
 the stove's two ember frames, three frames of pot steam, the mop and bucket

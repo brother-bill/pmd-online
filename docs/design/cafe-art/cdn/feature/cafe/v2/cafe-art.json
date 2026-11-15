@@ -280,6 +280,206 @@
     "h": 16
    }
   },
+  "food_hotcakes_batter": {
+   "frame": {
+    "x": 79,
+    "y": 53,
+    "w": 12,
+    "h": 12
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 12
+   }
+  },
+  "food_hotcakes_burnt": {
+   "frame": {
+    "x": 93,
+    "y": 53,
+    "w": 12,
+    "h": 12
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 12
+   }
+  },
+  "food_hotcakes_crispy": {
+   "frame": {
+    "x": 107,
+    "y": 53,
+    "w": 12,
+    "h": 12
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 12
+   }
+  },
+  "food_hotcakes_fluffy": {
+   "frame": {
+    "x": 121,
+    "y": 53,
+    "w": 12,
+    "h": 12
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 12
+   }
+  },
+  "food_hotcakes_golden": {
+   "frame": {
+    "x": 135,
+    "y": 53,
+    "w": 12,
+    "h": 12
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 12
+   }
+  },
+  "food_steak_burnt": {
+   "frame": {
+    "x": 149,
+    "y": 53,
+    "w": 12,
+    "h": 12
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 12
+   }
+  },
+  "food_steak_medium": {
+   "frame": {
+    "x": 163,
+    "y": 53,
+    "w": 12,
+    "h": 12
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 12
+   }
+  },
+  "food_steak_rare": {
+   "frame": {
+    "x": 177,
+    "y": 53,
+    "w": 12,
+    "h": 12
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 12
+   }
+  },
+  "food_steak_raw": {
+   "frame": {
+    "x": 191,
+    "y": 53,
+    "w": 12,
+    "h": 12
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 12
+   }
+  },
+  "food_steak_well": {
+   "frame": {
+    "x": 205,
+    "y": 53,
+    "w": 12,
+    "h": 12
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 12
+   }
+  },
   "item_bell": {
    "frame": {
     "x": 15,
@@ -302,7 +502,7 @@
   },
   "item_board": {
    "frame": {
-    "x": 93,
+    "x": 233,
     "y": 53,
     "w": 16,
     "h": 11
@@ -1122,7 +1322,7 @@
   },
   "steam_0": {
    "frame": {
-    "x": 126,
+    "x": 266,
     "y": 53,
     "w": 8,
     "h": 10
@@ -1142,7 +1342,7 @@
   },
   "steam_1": {
    "frame": {
-    "x": 136,
+    "x": 276,
     "y": 53,
     "w": 8,
     "h": 10
@@ -1162,7 +1362,7 @@
   },
   "steam_2": {
    "frame": {
-    "x": 146,
+    "x": 286,
     "y": 53,
     "w": 8,
     "h": 10
@@ -1242,7 +1442,7 @@
   },
   "vessel_pan": {
    "frame": {
-    "x": 156,
+    "x": 296,
     "y": 53,
     "w": 11,
     "h": 9
@@ -1262,7 +1462,7 @@
   },
   "vessel_pot": {
    "frame": {
-    "x": 111,
+    "x": 251,
     "y": 53,
     "w": 13,
     "h": 11
@@ -1382,7 +1582,7 @@
   },
   "wall_menu": {
    "frame": {
-    "x": 79,
+    "x": 219,
     "y": 53,
     "w": 12,
     "h": 12
@@ -1443,7 +1643,7 @@
  },
  "meta": {
   "app": "pmd-online scripts/build-cafe-art.ts",
-  "version": "v1",
+  "version": "v2",
   "image": "cafe-art.png",
   "format": "RGBA8888",
   "size": {

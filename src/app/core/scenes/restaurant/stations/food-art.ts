@@ -19,8 +19,8 @@ export interface FoodArt {
  * carries it; otherwise a texture painted the first time it is asked for,
  * from `DONENESS_LOOKS`: a steak is an oval with its fat edge (sear marks
  * once it is past raw), hotcakes a round stack. The painted one stays the
- * fallback while the atlas loads, and for an atlas version without the food
- * frames (v1, until the PixelLab frames are in).
+ * fallback while the atlas loads, and for an atlas without the food frames
+ * (v1 had none; v2 carries all ten).
  *
  * One picture for every place the food is shown — on the pan, on a plate, in
  * a chef's hands, in a crate (`stations-view.ts`) and in the doneness

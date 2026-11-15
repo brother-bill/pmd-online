@@ -1,4 +1,4 @@
-import ATLAS from '../../../../../docs/design/cafe-art/cdn/feature/cafe/v1/cafe-art.json';
+import ATLAS from '../../../../../docs/design/cafe-art/cdn/feature/cafe/v2/cafe-art.json';
 import { getDish } from '../recipes.config';
 import { DONENESS_LOOKS } from './doneness-look';
 import type { CellKind } from './blueprints';
@@ -25,7 +25,7 @@ import type { CafeFrame } from './cafe-furniture';
 /**
  * The café draws the owner-approved set (2026-11-06) from ONE atlas the art
  * build writes (`scripts/build-cafe-art.ts` → `docs/design/cafe-art/cdn/`,
- * uploaded as `feature/cafe/v1/`). Every frame named here must be in the
+ * uploaded as `feature/cafe/v2/`). Every frame named here must be in the
  * committed atlas at the size the room anchors it by, or a piece would draw
  * stretched or not at all.
  */
@@ -39,10 +39,10 @@ function expectFrame(art: CafeFrame, label: string): void {
 
 describe('café art bindings (the approved concept, one atlas)', () => {
     it('points at the versioned atlas the art build writes', () => {
-        expect(CAFE_ATLAS.image).toBe(`feature/cafe/v1/${ATLAS.meta.image}`);
-        expect(CAFE_ATLAS.json).toBe('feature/cafe/v1/cafe-art.json');
+        expect(CAFE_ATLAS.image).toBe(`feature/cafe/v2/${ATLAS.meta.image}`);
+        expect(CAFE_ATLAS.json).toBe('feature/cafe/v2/cafe-art.json');
         expect(CAFE_ATLAS.key).toBe(`cafe-art-${ATLAS.meta.version}`);
-        expect(CAFE_UI_PATH).toBe('feature/cafe/v1/ui');
+        expect(CAFE_UI_PATH).toBe('feature/cafe/v2/ui');
     });
 
     it('finds every piece, counter, appliance, vessel and plate in the atlas at its own size', () => {
@@ -95,15 +95,14 @@ describe('the timed food frames (steak and hotcakes, five stages each)', () => {
         expect(cafeFoodFrame('salad', 0)).toBeNull();
     });
 
-    // The v1 atlas has none of them (they wait on the PixelLab pipeline, and
-    // until then `foodTexture()` paints the food). When they land, a new
-    // atlas version carries all ten at 12x12: half a set would show a
-    // sprite at one stage and a painted oval at the next.
-    it('is in the committed atlas as a whole set at 12x12, or not at all', () => {
+    // The v2 atlas carries all ten (v1 had none, and `foodTexture()` painted
+    // the food). A missing frame would show a sprite at one stage and a
+    // painted oval at the next, and one at another size would draw stretched.
+    it('has every one of the ten frames in the committed atlas, each 12x12', () => {
         const all = Object.values(CAFE_FOOD_FRAMES).flat();
-        const present = all.filter(frame => FRAMES[frame]);
-        expect([0, all.length]).toContain(present.length);
-        for (const frame of present) {
+        expect(all).toHaveLength(10);
+        for (const frame of all) {
+            expect(FRAMES[frame], `${frame} is not in the atlas`).toBeDefined();
             expect({ w: FRAMES[frame].frame.w, h: FRAMES[frame].frame.h }, frame).toEqual({ w: CAFE_FOOD_FRAME_PX, h: CAFE_FOOD_FRAME_PX });
         }
     });

@@ -6,7 +6,7 @@ import { buildCafeArt } from './assets/cafe-art.ts';
 /**
  * `pnpm run build:cafe-art` — Spinda's Café art for the CDN, from the
  * approved concept (`docs/design/cafe-art/assets/`) into
- * `docs/design/cafe-art/cdn/`, laid out as the CDN is (`feature/cafe/v1/…`).
+ * `docs/design/cafe-art/cdn/`, laid out as the CDN is (`feature/cafe/<version>/…`).
  * `--check` writes nothing and fails when a committed file is out of date.
  *
  * Publishing is the operator's (`docs/asset-cdn.md`): copy `cdn/feature/cafe`

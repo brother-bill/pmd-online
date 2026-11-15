@@ -5,7 +5,10 @@ import type { Rgba } from './png.ts';
  * Spinda's Café art, built for the CDN (doc 45 §4.2, the owner-approved
  * concept in `docs/design/cafe-art/`, 2026-11-06).
  *
- * In: the 72 PNGs of `docs/design/cafe-art/assets/`, exactly as approved.
+ * In: the 72 PNGs of `docs/design/cafe-art/assets/`, exactly as approved,
+ * and since v2 the ten timed-food frames (`food_<dish>_<stage>`, 12×12, the
+ * steak and the hotcakes at their five doneness stages) from the PixelLab
+ * pipeline (`docs/design/cafe-art/pixellab-ids.md`).
  * Out, under `feature/cafe/<version>/`:
  *
  * - `cafe-art.png` + `cafe-art.json` — ONE Phaser atlas (JSON hash) of every
@@ -30,7 +33,7 @@ import type { Rgba } from './png.ts';
  * the build without touching the disk and `build-cafe-art.ts` writes them.
  */
 
-export const CAFE_ART_VERSION = 'v1';
+export const CAFE_ART_VERSION = 'v2';
 
 /** The style guide's 29 colours. Every pixel the build writes is one of them. */
 export const CAFE_PALETTE: readonly string[] = [
@@ -51,6 +54,8 @@ const ATLAS_PIECES: readonly string[] = [
     'crate_empty',
     'door_mat', 'door_post',
     'floor_kitchen',
+    'food_hotcakes_batter', 'food_hotcakes_burnt', 'food_hotcakes_crispy', 'food_hotcakes_fluffy', 'food_hotcakes_golden',
+    'food_steak_burnt', 'food_steak_medium', 'food_steak_rare', 'food_steak_raw', 'food_steak_well',
     'item_bell', 'item_board', 'item_press', 'item_rack', 'item_radio',
     'plant',
     'plate_clean', 'plate_dirty', 'plate_stack',

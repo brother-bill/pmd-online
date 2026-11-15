@@ -8,7 +8,7 @@ import { RestaurantTitleComponent } from './restaurant-title.component';
 import type { RestaurantTitleData } from './restaurant-title.model';
 
 /**
- * The title card's emblem is a CDN file (`feature/cafe/v1/ui/emblem_32.png`).
+ * The title card's emblem is a CDN file (`feature/cafe/v2/ui/emblem_32.png`).
  * Until it is there, or while the CDN is down, the card must not show the
  * browser's broken-image box beside the café's name (#1341's review): it
  * draws Spinda's face in vectors instead.
@@ -35,7 +35,7 @@ describe('RestaurantTitleComponent', () => {
     it('shows the emblem image from the café’s CDN folder', () => {
         const { host } = render();
         const img = host.querySelector<HTMLImageElement>('img.emblem');
-        expect(img?.src).toBe('https://cdn.test/feature/cafe/v1/ui/emblem_32.png');
+        expect(img?.src).toBe('https://cdn.test/feature/cafe/v2/ui/emblem_32.png');
         expect(img?.alt).toBe('');
         expect(host.querySelector('[data-testid="cafe-emblem-fallback"]')).toBeNull();
     });
