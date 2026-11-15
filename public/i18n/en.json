@@ -8967,6 +8967,159 @@
                     "full": "Your party is full",
                     "no-answer": "No answer from {{name}}"
                 }
+            },
+            "cafe": {
+                "counter": "Café counter",
+                "title": "{{name}}: café counter",
+                "gone": "The café isn't here any more.",
+                "sign": {
+                    "heading": "The sign",
+                    "vacant": "No head chef",
+                    "runBy": "Run by {{name}}",
+                    "reconnecting": "Run by {{name}}, reconnecting",
+                    "open": "Open for orders",
+                    "closed": "Closed"
+                },
+                "status": {
+                    "vacant": "The café is free. Volunteer to run it.",
+                    "claiming": "The café is free! Volunteer in the next {{s}} seconds to be in the draw.",
+                    "offerYou": "The café is offered to you: {{s}} seconds to accept.",
+                    "offering": "The café is offered to {{name}}: {{s}} seconds left.",
+                    "grace": "{{name}} lost their connection. The café waits a little for them.",
+                    "lastOrders": "Last orders! The café changes hands in {{time}}.",
+                    "tenure": "Someone is waiting: this turn ends in {{time}}."
+                },
+                "wait": {
+                    "you": "You're #{{n}} of {{total}} in line.",
+                    "count": "In line to run the café: {{total}}",
+                    "heading": "In line",
+                    "youRow": "{{name}} (you)"
+                },
+                "offer": {
+                    "title": "Run the café?",
+                    "body": "It's your turn to be this café's head chef.",
+                    "time": "{{s}} seconds to accept.",
+                    "accept": "Accept",
+                    "decline": "Decline"
+                },
+                "idle": {
+                    "title": "Still cooking?",
+                    "body": "You haven't done anything for a while. The café passes to the next chef unless you're still here.",
+                    "time": "{{s}} seconds to answer.",
+                    "stay": "Still cooking"
+                },
+                "volunteer": {
+                    "button": "Volunteer as head chef",
+                    "withdraw": "Leave the line",
+                    "ineligible": "Work Spinda's tutorial shift first to cook here. You can still order."
+                },
+                "crew": {
+                    "ask": "Ask to cook",
+                    "asked": "Asked to cook",
+                    "leave": "Leave the crew"
+                },
+                "board": {
+                    "heading": "Menu",
+                    "noMenu": "Nothing on the menu yet.",
+                    "yours": "Your {{dish}}: {{state}}.",
+                    "oneAtATime": "One order at a time.",
+                    "cancel": "Cancel the {{dish}}",
+                    "served": "Your {{dish}} was served. Enjoy!",
+                    "pick": "Pick a dish",
+                    "order": "Order {{dish}}",
+                    "closed": "The café isn't taking orders right now.",
+                    "signOpen": "{{name}}: open",
+                    "signClosed": "{{name}}: closed"
+                },
+                "order": {
+                    "state": {
+                        "placed": "Ordered",
+                        "cooking": "Cooking",
+                        "ready": "Ready",
+                        "served": "Served"
+                    }
+                },
+                "orders": {
+                    "heading": "Orders ({{n}})",
+                    "empty": "No orders right now.",
+                    "line": "{{dish}} for {{name}}: {{state}}",
+                    "markCooking": "Cooking",
+                    "markReady": "Order up!",
+                    "markServed": "Served",
+                    "markCookingAria": "Mark {{dish}} for {{name}} as cooking",
+                    "markReadyAria": "Mark {{dish}} for {{name}} as ready",
+                    "markServedAria": "Mark {{dish}} for {{name}} as served"
+                },
+                "chef": {
+                    "heading": "Your café",
+                    "isOpen": "Open for orders.",
+                    "isClosed": "Closed to orders.",
+                    "openToggle": "Take orders",
+                    "nameHint": "The name on this café's sign while you run it.",
+                    "menu": "Menu",
+                    "menuTooFew": "{{n}} chosen: pick {{min}} to {{max}} dishes.",
+                    "menuFull": "{{n}} chosen, the most a menu holds.",
+                    "menuCount": "{{n}} chosen ({{min}} to {{max}}).",
+                    "theme": "Theme",
+                    "save": "Put up this menu",
+                    "crew": "Crew: {{n}} of {{max}}",
+                    "noCrew": "Nobody has asked to cook yet.",
+                    "cook": "{{name}}, cook",
+                    "remove": "Remove",
+                    "removeAria": "Remove {{name}} from the crew",
+                    "asks": "{{name}} asks to cook",
+                    "accept": "Take on",
+                    "acceptAria": "Take {{name}} onto the crew"
+                },
+                "report": {
+                    "button": "Report café name",
+                    "title": "Report this café's name?",
+                    "body": "The name “{{name}}” goes to the moderators to review.",
+                    "confirm": "Report",
+                    "cancel": "Cancel"
+                },
+                "said": {
+                    "volunteered": "You volunteered to run the café.",
+                    "withdrew": "You left the line.",
+                    "accepted": "You took the café.",
+                    "declined": "You let the café pass.",
+                    "asked": "You asked to cook.",
+                    "leftCrew": "You left the crew.",
+                    "ordered": "Order placed.",
+                    "canceled": "Order canceled.",
+                    "marked": "Order updated.",
+                    "crewAccepted": "{{name}} joined the crew.",
+                    "crewRemoved": "{{name}} left the crew.",
+                    "settings": "The café's settings are up.",
+                    "reported": "Thanks. The name was reported.",
+                    "failed": "That didn't go through. Try again."
+                },
+                "news": {
+                    "claiming": "The café is free! Volunteer within {{s}} seconds.",
+                    "youRun": "You're the head chef now.",
+                    "newChef": "{{name}} is the head chef now.",
+                    "placed": "Your {{dish}} is ordered.",
+                    "cooking": "Your {{dish}} is cooking.",
+                    "ready": "Your {{dish}} is ready!",
+                    "served": "Your {{dish}} was served."
+                },
+                "theme": {
+                    "classic": {
+                        "look": "Red and cream awning, bare tables"
+                    },
+                    "check": {
+                        "name": "Gingham Bistro",
+                        "look": "Red and cream awning, checked tablecloths"
+                    },
+                    "mint": {
+                        "name": "Mint Leaf Café",
+                        "look": "Mint awning, plain cream tablecloths"
+                    },
+                    "navy": {
+                        "name": "Harbor Blue Café",
+                        "look": "Navy awning, berry tablecloths"
+                    }
+                }
             }
         },
         "trade": {

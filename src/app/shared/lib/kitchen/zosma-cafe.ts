@@ -68,7 +68,8 @@ export function cafeMenu(cafe: CafeState): readonly string[] {
 /** This player's order: the open one, else the latest served one still listed, else `null`. */
 export function cafeMyOrder(cafe: CafeState, self: string): CafeOrder | null {
     const mine = cafe.orders.filter(order => order.from === self);
-    return mine.find(isOpenOrder) ?? mine.at(-1) ?? null;
+    // Not `.at(-1)`: the app project's lib predates ES2022.
+    return mine.find(isOpenOrder) ?? mine[mine.length - 1] ?? null;
 }
 
 /**

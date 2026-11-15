@@ -23,6 +23,7 @@ import {
     recordsBoardWall,
     restaurantStations,
     roomZoom,
+    cellCentre,
     standOnCell,
     unitsToWorld,
 } from './restaurant-map';
@@ -181,6 +182,29 @@ describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room', id => {
                 `${station.key} would prompt on arrival`,
             ).toBeGreaterThanOrEqual(RADIUS);
         }
+    });
+
+    it('puts the Zosma café counter on reachable floor, apart from every walk-up and out of range of the arrival', () => {
+        const flood = lobbyFlood(layout);
+        const [x, y] = LOBBY_ANCHORS[id].zosmaCounter;
+        const cell = y * layout.w + x;
+        expect(layout.kinds[cell]).toBe('floor');
+        expect(flood.has(cell)).toBe(true);
+        expect(cell).not.toBe(layout.door);
+        expect(layout.zosmaCounter).toEqual(cellCentre(layout.w, cell));
+        for (const station of restaurantStations(layout)) {
+            expect(
+                Math.hypot(station.x - layout.zosmaCounter.x, station.y - layout.zosmaCounter.y),
+                `counter–${station.key}`,
+            ).toBeGreaterThanOrEqual(64);
+        }
+        expect(Math.hypot(layout.zosmaCounter.x - layout.spawn.x, layout.zosmaCounter.y - layout.spawn.y)).toBeGreaterThanOrEqual(
+            RADIUS,
+        );
+        // Standing on its cell puts the walker in reach of its prompt.
+        const stand = standOnCell(layout.w, cell);
+        expect(Math.hypot(stand.x - layout.zosmaCounter.x, stand.y - layout.zosmaCounter.y)).toBeLessThan(RADIUS);
+        expect(overlaps({ x: stand.x - 8, y: stand.y - 8, w: 16, h: 16 }, layout.exit)).toBe(false);
     });
 
     it('lets the lobby walk every cell a chef can, bar the chef’s table itself', () => {

@@ -11,6 +11,7 @@ import {
     renameCafe,
     restaurantRecordForDay,
     restaurantRecordOf,
+    setZosmaPreset,
     settleDay,
     starGrantItem,
     unlockedDishes,
@@ -164,6 +165,23 @@ describe('restaurant records (doc 45 §7.3, §16.4)', () => {
         // A stored name no sign would hang reads as the default, not as a broken record.
         expect(restaurantRecordOf({ v: 1, cafeName: 'x'.repeat(40) })).not.toHaveProperty('cafeName');
         expect(restaurantRecordOf({ v: 1, cafeName: 7 })).not.toHaveProperty('cafeName');
+    });
+
+    it('keeps a Zosma café preset (doc 75 §2.4): read clean across a reload, nothing half-valid stored', () => {
+        const kept = setZosmaPreset(emptyRestaurantRecord(), { menu: ['steak', 'oran_stew', 'dream_juice'], theme: 'mint' });
+        expect(reload(kept)).toMatchObject({ zosmaMenu: ['steak', 'oran_stew', 'dream_juice'], zosmaTheme: 'mint' });
+        // A dish with no recipe and a repeat are dropped; a menu longer than a service's is not kept.
+        expect(restaurantRecordOf({ v: 1, zosmaMenu: ['steak', 'steak', 'mystery', 4, 'hotcakes'] }).zosmaMenu).toEqual([
+            'steak',
+            'hotcakes',
+        ]);
+        const tooMany = ['steak', 'hotcakes', 'apple_slices', 'oran_stew', 'sitrus_sizzle', 'dream_juice'];
+        expect(restaurantRecordOf({ v: 1, zosmaMenu: tooMany })).not.toHaveProperty('zosmaMenu');
+        expect(setZosmaPreset(kept, { menu: [], theme: 'Not A Theme!' })).not.toHaveProperty('zosmaMenu');
+        expect(setZosmaPreset(kept, { menu: [], theme: 'Not A Theme!' })).not.toHaveProperty('zosmaTheme');
+        expect(restaurantRecordOf({ v: 1, zosmaTheme: 9 })).not.toHaveProperty('zosmaTheme');
+        // The name stays the sign's own field.
+        expect(setZosmaPreset({ ...emptyRestaurantRecord(), cafeName: 'Bolt' }, { menu: [], theme: 'mint' }).cafeName).toBe('Bolt');
     });
 
     it('unlocks dishes by café level', () => {
