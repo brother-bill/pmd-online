@@ -135,10 +135,11 @@ keep. The local numbers are `WIKI_COMMENTS.requestTimeoutMs` and
 
 ## Thumbs up / down (`wiki-votes/`)
 
-Votes on comments (#4263, complaint 3), against `wiki-votes.ts` in
-`@singularity/pmd-contracts`: `PUT …/vote` casts or changes the viewer's vote,
-`DELETE …/vote` takes it back, and both answer the target's tally
-(`WikiVoteTallySchema`, the viewer's own vote counted in, `mine` for which).
+Votes on comments and on patch notes (#4263, complaint 3), against
+`wiki-votes.ts` in `@singularity/pmd-contracts`: `PUT …/vote` casts or changes
+the viewer's vote, `DELETE …/vote` takes it back, and both answer the target's
+tally (`WikiVoteTallySchema`, the viewer's own vote counted in, `mine` for
+which).
 
 - **`WikiVotesService` is the transport**, on `pmdRequest` with
   `WIKI_COMMENTS.requestTimeoutMs`. It takes a `WikiVoteTarget`,
@@ -149,10 +150,11 @@ Votes on comments (#4263, complaint 3), against `wiki-votes.ts` in
   each turned into a line by the literal table `WIKI_VOTE_REFUSAL_KEYS` so
   `validate:story-keys` sees every key.
 - **`WikiVoteComponent` is the control.** Two `libGameBtn variant="secondary"`
-  toggles in a `role="group"` named for whose comment it is. Pressed is
-  `aria-pressed` (ngx-ui's selected look) and a glyph that fills, never color
-  alone; each button's name carries its count ("Thumbs up: 3"). Pressing the
-  pressed thumb removes the vote, the other one switches it.
+  toggles in a `role="group"` named for whose comment it is
+  (`story.wiki.votes.commentGroup`) or which note (`noteGroup`, the note's
+  title). Pressed is `aria-pressed` (ngx-ui's selected look) and a glyph that
+  fills, never color alone; each button's name carries its count ("Thumbs up:
+  3"). Pressing the pressed thumb removes the vote, the other one switches it.
 - **Server-authoritative.** No count is predicted. A press waits for the
   tally, which `tallyChange` writes into the row's `votes` (root, reply, or a
   reply standing in for a deleted opener); a refusal changes nothing, so
@@ -164,6 +166,16 @@ Votes on comments (#4263, complaint 3), against `wiki-votes.ts` in
 - **Who can press.** A guest, and the author on their own comment, see the
   counts as text with the same names and no buttons. A row with no `votes`
   (a server older than the contract) shows no votes at all, not zeros.
+- **On a patch note** the control sits under the note's meta line, before
+  its body, on `{ kind: 'patch_note', tag }`, with the same rules, less the
+  "own" case: nobody here wrote a patch note, so every signed-in player can
+  press. The panel keeps the server's tallies beside its notes (a vote does
+  not re-render every note's markdown) and hands each one to
+  `PatchNotesService.recordVotes`, which writes it into the kept first page
+  (below), so the next visit to the tab draws the count the server has now.
+  Outcomes and refusals go into the panel's own status line once nothing is
+  loading. Signing in or out on the page reads the notes again, as the
+  comments do, since every note's `mine` changes.
 - Strings are `story.wiki.votes.*` in all three packs.
 
 ## Comments | Patch notes (`wiki-discussion/`, `wiki-patch-notes/`)
@@ -193,19 +205,23 @@ chip. Posting sends `gameVersion` from `BuildVersionService`, omitted for
 shown and then kept (`preserveContent` on both `ngTabPanel`s), so switching
 back neither rebuilds it nor re-reads it. `PatchNotesService` keeps the first
 page of notes for the life of the page (a failed read is not kept, the same
-rule as `listReleases`); once the Comments filter's release walk has read its
-own first page, that page — at the contract's ceiling, with the server's real
-cursor after it — is the first page, and a walk still in flight is shared
-rather than asked twice. The discussion warms that read on mount, and the
-Patch notes panel draws a page already in hand (`firstPageInHand`) in its
-first render. When it cannot, the panels' container holds the outgoing
-panel's height as a `min-height` until the incoming panel has settled —
-notes, the empty line or the unreachable line — so the section never shrinks
-under the reader; the hold is let go in one step, with no transition. In the
-Comments tab a patch-filter change keeps the old rows on screen with
-`aria-busy="true"` until the new page replaces them (the read serial still
-lets only the last choice land); if that read fails the old rows go, since
-they belong to another patch, and the retry line takes their place.
+rule as `listReleases`) and for ONE viewer: the tally on each note carries the
+viewer's `mine`, so a kept page is answered only while the same player is
+reading (guest, or the same account; a page kept before the profile answered
+takes the account's id once it does), and anyone else reads it again. Once the
+Comments filter's release walk has read its own first page, that page — at the
+contract's ceiling, with the server's real cursor after it — is the first
+page, and a walk still in flight is shared rather than asked twice. The
+discussion warms that read on mount, and the Patch notes panel draws a page
+already in hand (`firstPageInHand`) in its first render. When it cannot, the
+panels' container holds the outgoing panel's height as a `min-height` until
+the incoming panel has settled — notes, the empty line or the unreachable line
+— so the section never shrinks under the reader; the hold is let go in one
+step, with no transition. In the Comments tab a patch-filter change keeps the
+old rows on screen with `aria-busy="true"` until the new page replaces them
+(the read serial still lets only the last choice land); if that read fails the
+old rows go, since they belong to another patch, and the retry line takes
+their place.
 
 ## Rendering and accessibility
 

@@ -7785,6 +7785,7 @@
             },
             "votes": {
                 "commentGroup": "Votes on the comment by {{name}}",
+                "noteGroup": "Votes on the patch note {{title}}",
                 "up": "Thumbs up: {{count}}",
                 "down": "Thumbs down: {{count}}",
                 "castUp": "You gave this a thumbs up.",

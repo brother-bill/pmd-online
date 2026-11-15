@@ -4,7 +4,9 @@
 -->
 <div class="wiki-patch-notes" [attr.lang]="lang">
     <p class="intro">{{ t('story.wiki.patchNotes.intro') }}</p>
-    <p class="notice" role="status">@if (loading()) { {{ t('story.wiki.patchNotes.loading') }} }</p>
+    <p class="notice" role="status">
+        @if (loading()) { {{ t('story.wiki.patchNotes.loading') }} } @else { {{ notice() }} }
+    </p>
 
     @if (rendered().length > 0) {
     <ol class="note-list">
@@ -20,6 +22,21 @@
                         published(entry.note.publishedAt)
                     }}</time>
                 </p>
+                <!--
+                    No tally from the server (one older than votes): no votes
+                    at all, rather than a row of zeros that would be a guess.
+                    A guest sees the counts without buttons.
+                -->
+                @if (votesOn(entry.note); as votes) {
+                <app-wiki-vote
+                    class="votes"
+                    [target]="{ kind: 'patch_note', tag: entry.note.tag }"
+                    [tally]="votes"
+                    [label]="t('story.wiki.votes.noteGroup', { title: entry.note.title })"
+                    [canVote]="signedIn()"
+                    (tallyChange)="onVoted(entry.note.tag, $event)"
+                    (announce)="announce($event)" />
+                }
                 @if (entry.hasDetails) {
                 <div class="note-body" [innerHTML]="entry.html"></div>
                 } @else {

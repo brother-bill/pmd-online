@@ -5970,6 +5970,7 @@
             },
             "votes": {
                 "commentGroup": "{{name}} さんのコメントへの評価",
+                "noteGroup": "パッチノート「{{title}}」への評価",
                 "up": "高評価：{{count}}",
                 "down": "低評価：{{count}}",
                 "castUp": "高評価しました。",

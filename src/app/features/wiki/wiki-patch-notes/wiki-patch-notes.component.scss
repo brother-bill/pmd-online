@@ -67,6 +67,13 @@ h3 {
     font-variant-numeric: tabular-nums;
 }
 
+// The thumbs sit on their own line under the meta line, before the body.
+.votes {
+    display: flex;
+    width: fit-content;
+    margin-bottom: 0.75rem;
+}
+
 // The body is [innerHTML], so its elements carry none of this component's
 // encapsulation attributes — ::ng-deep, scoped under .note-body, is how these
 // rules reach them without leaking to the rest of the page.
