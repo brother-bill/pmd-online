@@ -6026,7 +6026,7 @@
                 },
                 "3": {
                     "title": "Apagón",
-                    "rule": "Los fogones se apagan dos veces. Ollas y sartenes se detienen hasta que vuelve la luz."
+                    "rule": "Los fogones se apagan dos veces. Lo que hay en ellos se detiene hasta que vuelve la luz."
                 },
                 "4": {
                     "title": "El crítico",
@@ -6227,7 +6227,11 @@
                 "noChop": "no hace falta picar",
                 "chopHere": "pica aquí",
                 "chopDone": "picado",
-                "fetch": "coger {{item}}"
+                "fetch": "coger {{item}}",
+                "cook": "cocinar",
+                "emptyStove": "fogón: trae comida",
+                "bringPlate": "trae un plato",
+                "needsStove": "necesita un fogón libre"
             },
             "lobby": {
                 "title": "Mesa del chef",
@@ -6431,7 +6435,7 @@
                 "done": "¡Gracias, Spinda!",
                 "pitch": {
                     "0": "¡Oh! Una cara nueva, y justo a tiempo. Viene la hora de comer y hoy estoy torpísima.",
-                    "1": "Un minuto, un plato: filete. Toma el pedido, coge un filete de su caja y ponlo en la sartén del fogón. Luego emplátalo cuando esté como dice el ticket: poco hecho, al punto o muy hecho.",
+                    "1": "Un minuto, un plato: filete. Toma el pedido, coge un filete de su caja y ponlo directamente en el fogón. Luego emplátalo cuando esté como dice el ticket: poco hecho, al punto o muy hecho.",
                     "2": "Y cuando terminen, trae el plato y friégalo: ¡sin platos limpios no hay servicio!"
                 },
                 "title": "¿Ayudas a Spinda?",
@@ -6447,14 +6451,15 @@
                     "plate": "Emplátalo: con las manos libres coge un plato del escurridor y pulsa {{interact}} sobre la comida.",
                     "pan": "¡Esto se fríe! Llévalo a la sartén del fogón y pulsa {{interact}} para echarlo.",
                     "frying": "Se está friendo. El anillo se llena: retíralo en la franja verde ✓. El ámbar ! avisa de que se va a quemar.",
-                    "panDone": "✓ ¡Listo! Con un plato en la mano, pulsa {{interact}} sobre la olla o sartén lista para recoger la comida. Luego llévala a la mesa.",
+                    "panDone": "✓ ¡Listo! Con un plato en la mano, pulsa {{interact}} sobre la olla, la sartén o el fogón listo para recoger la comida. Luego llévala a la mesa.",
                     "serve": "Sírvelo: lleva el plato a la mesa que lo pidió y pulsa {{interact}}.",
                     "bus": "Ya han comido: pulsa {{interact}} en la mesa para recoger el plato sucio.",
                     "wash": "A fregar: deja los platos sucios en el fregadero con {{interact}} y friega con {{work}}.",
                     "hintKeys": "Intro o un clic para ocultar",
                     "hintPad": "Ⓐ para ocultar",
                     "hintTouch": "Un toque para ocultar",
-                    "band": "Se está haciendo. El anillo marca Poco hecho, Al punto y Muy hecho, con un tic en cada uno. Coge un plato y pulsa {{interact}} sobre la sartén cuando coincida con el ticket."
+                    "band": "Se está haciendo. El anillo marca Poco hecho, Al punto y Muy hecho, con un tic en cada uno. Coge un plato y pulsa {{interact}} sobre el fogón cuando coincida con el ticket.",
+                    "stove": "¡Esto va directo al fogón! Llévalo a un fogón libre y pulsa {{interact}} para ponerlo."
                 }
             },
             "spinda": {
@@ -6780,7 +6785,8 @@
                 "burnt": "¡El fogón {{stove}} se está quemando!",
                 "vessel": {
                     "pot": "olla",
-                    "pan": "sartén"
+                    "pan": "sartén",
+                    "food": "comida"
                 },
                 "outageWarn": "Las luces parpadean: se acerca un apagón.",
                 "outage": "¡Apagón! Los fogones están apagados.",
@@ -6830,15 +6836,15 @@
             },
             "coach": {
                 "picky": "¡Un cliente quisquilloso! Cuando cambie su pedido, prepara el plato nuevo. El anterior aún puede servir a otra mesa que lo haya pedido.",
-                "outage": "Las luces parpadean: los fogones están a punto de apagarse. Ollas y sartenes se detienen hasta que vuelva la luz; la tabla y la prensa siguen funcionando.",
+                "outage": "Las luces parpadean: los fogones están a punto de apagarse. Lo que hay en ellos se detiene hasta que vuelva la luz; la tabla y la prensa siguen funcionando.",
                 "critic": "¡Ha llegado el crítico! Paga cinco veces más, pero perderlo cuenta como dos clientes perdidos. Atiéndelo primero.",
                 "courses": "Esta mesa quiere un segundo plato: volverán a llamarte después de comer. Es un plato más que fregar.",
                 "rush": "¡Hay una multitud en la puerta! Cocina por adelantado mientras puedas. Tras la avalancha llega la calma.",
                 "spills": "¡Un charco! Los cocineros que lo pisan van a media velocidad. Friégalo o espera a que se seque.",
                 "shortage": "Hoy hay poco {{item}}: su caja muestra cuántos quedan. Pelipper trae más a mitad del servicio.",
                 "offMenu": "Alguien quiere un plato que no está en el menú: paga el doble si lo cocinas. Si no, pedirá algo del menú.",
-                "timedFirst": "¡{{dish}}! Ponlo en la sartén y mira el anillo: {{b0}}, luego {{b1}}, luego {{b2}}, con un tic en cada uno. Con un plato en la mano, retíralo en la franja que pide el ticket. Si tarda demasiado, se quema.",
-                "timedNext": "Nuevo hoy: {{dish}}. La misma sartén, el mismo anillo, sus propias franjas: {{b0}}, {{b1}}, {{b2}}. El ticket dice cuál."
+                "timedFirst": "¡{{dish}}! Ponlo directamente en un fogón y mira el anillo: {{b0}}, luego {{b1}}, luego {{b2}}, con un tic en cada uno. Con un plato en la mano, retíralo en la franja que pide el ticket. Si tarda demasiado, se quema.",
+                "timedNext": "Nuevo hoy: {{dish}}. El mismo fogón, el mismo anillo, sus propias franjas: {{b0}}, {{b1}}, {{b2}}. El ticket dice cuál."
             },
             "doneness": {
                 "rare": "Poco hecho",

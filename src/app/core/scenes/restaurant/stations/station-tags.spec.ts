@@ -47,6 +47,14 @@ describe('station tags (R23)', () => {
         expect(tagAt(at(7, 1))).toBe('pan');
     });
 
+    it('a steak straight on a stove (#4264 item 3) leaves it saying Stove', () => {
+        const { s, grid, tagAt } = diner();
+        const id = s.nextId++;
+        s.items[id] = { id, kind: 'ing', itemId: 'steak', via: [], progress: 30 };
+        s.cells[grid.stationAt[at(8, 1)]].holds = [id];
+        expect(tagAt(at(8, 1))).toBe('stove');
+    });
+
     it('tags every kitchen station, and none of the furniture', () => {
         const { tagAt, grid } = diner();
         expect(tagAt(at(10, 1))).toBe('press');

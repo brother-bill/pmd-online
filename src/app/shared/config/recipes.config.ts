@@ -13,14 +13,17 @@
  * not declared: see `shared/lib/kitchen/kitchen-recipes.ts`.
  *
  * **Timed dishes** (owner 2026-11-06) are the café's simplest: ONE
- * ingredient, straight from its crate into a pan, and nothing else — what it
- * becomes is only how long it stays on the heat. Each has three doneness
+ * ingredient, straight from its crate onto the heat, and nothing else — what
+ * it becomes is only how long it stays there. Their recipe says `pan`, but
+ * since #4264 item 3 (owner: "just let people cook using the stove
+ * immediately") they cook straight on a bare stove (`griddleDish` in
+ * `kitchen-machine.ts`), or in an empty pan on a day that has pans. Each has three doneness
  * bands (`doneness`: a steak's rare, medium and well done) and burns past the
  * last; a customer orders one band, and the ticket says which. The band
  * times are `BALANCE.restaurant.doneness[id]`. Steak is the first (day 1
  * cooks nothing else), Hotcakes the second, and a new simple dish is one more
- * row of this shape: a pan, one ingredient, three band names and a row of
- * seconds.
+ * row of this shape: a pan step, one ingredient, three band names and a row
+ * of seconds.
  */
 
 import { getItemDef } from './item-registry';

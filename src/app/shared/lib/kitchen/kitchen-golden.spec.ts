@@ -95,6 +95,10 @@ const SETUP = {
  * takings 1381 (1119), tips 250 (263), fifteen buses (ten), and the service
  * makes 3★ (2★). Still one burn. The tick-5000 hash is new because the
  * service now reaches it.
+ *
+ * Checked, NOT re-pinned, for steak and hotcakes cooking straight on the
+ * stove (#4264 item 3): this menu has no timed dish, so its pot and pan are
+ * where they always were and nothing cooks differently.
  */
 const GOLDEN = {
     tick: 5994,

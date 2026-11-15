@@ -1,9 +1,9 @@
 import { BALANCE } from '../../../../config/balance.config';
-import { dishIngredients, dishTexture, getDish, ingredientName, isCookedStep } from '../../../../config/recipes.config';
+import { dishIngredients, dishTexture, getDish, ingredientName, isCookedStep, isTimedDish } from '../../../../config/recipes.config';
 import { getItemDef } from '../../../../config/item-registry';
 import { CAFE_UI_PATH } from '../../../../config/restaurant/cafe-furniture';
 import type { DishDef, IngredientStep } from '../../../../config/recipes.config';
-import { dayOf, isCooked, patienceStage } from '../../../../lib/kitchen/kitchen-machine';
+import { dayOf, isCooked, isHeatHolder, patienceStage, vesselTimer } from '../../../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../lib/kitchen/kitchen-machine';
 import { dishKeys, ingredientKey, sameMultiset, vesselKey } from '../../../../lib/kitchen/kitchen-recipes';
 import { lostLimit, upgradeRow } from '../../../../lib/kitchen/kitchen-run';
@@ -84,9 +84,10 @@ export interface HudTicketStep {
  * A station a dish passes through, in order (R23): crate → board → the
  * vessel → plate → the table. The names are the stations' own world labels
  * (`story.restaurant.station.tag.*`), so the card says "Pan" and so does the
- * stove the pan is on.
+ * stove the pan is on. A timed dish's cooking stage is `stove`: it cooks
+ * straight on one (#4264 item 3), and the card says "Stove".
  */
-export type HudStage = 'crate' | 'board' | 'pot' | 'pan' | 'press' | 'plate' | 'table';
+export type HudStage = 'crate' | 'board' | 'pot' | 'pan' | 'stove' | 'press' | 'plate' | 'table';
 
 export interface HudChainStep {
     stage: HudStage;
@@ -149,6 +150,8 @@ export const HUD_STAGE_ICONS: Readonly<Record<HudStage, string>> = {
     board: `${CAFE_UI_PATH}/hud_icon_knife.png`,
     pot: `${CAFE_UI_PATH}/hud_icon_pot.png`,
     pan: `${CAFE_UI_PATH}/hud_icon_pan.png`,
+    // No stove icon was drawn; the flame is the heat the dish cooks on.
+    stove: `${CAFE_UI_PATH}/hud_icon_flame.png`,
     press: `${CAFE_UI_PATH}/hud_icon_press.png`,
     plate: `${CAFE_UI_PATH}/hud_icon_plate.png`,
     table: `${CAFE_UI_PATH}/hud_icon_table.png`,
@@ -287,7 +290,9 @@ export function dishChain(dish: DishDef): HudStage[] {
     const out: HudStage[] = ['crate'];
     if (dishIngredients(dish).some(step => step.via.includes('chop'))) out.push('board');
     for (const component of dish.components) {
-        if (isCookedStep(component) && !out.includes(component.vessel)) out.push(component.vessel);
+        if (!isCookedStep(component)) continue;
+        const stage: HudStage = isTimedDish(dish) ? 'stove' : component.vessel;
+        if (!out.includes(stage)) out.push(stage);
     }
     if (dish.served === 'plate') out.push('plate');
     out.push('table');
@@ -320,6 +325,17 @@ function stageReached(state: KitchenState, dish: DishDef, stage: HudStage): bool
                 const done = (item.kind === stage && isCooked(item, state)) || ((item.kind === 'mix' || item.kind === 'bottle') && item.vessel === stage);
                 return done && sameMultiset(contentKeys(state, item), keys);
             });
+        }
+        case 'stove': {
+            // A timed dish: cooked into a band wherever it is cooking, or already off the heat.
+            const component = dish.components.find(isCookedStep);
+            if (!component || !isCookedStep(component)) return false;
+            const keys = component.of.map(step => ingredientKey(step.item, step.via));
+            return items.some(item =>
+                item.kind === 'mix'
+                    ? item.vessel === component.vessel && sameMultiset(contentKeys(state, item), keys)
+                    : isHeatHolder(item) && isCooked(item, state) && vesselTimer(state, item)?.dish === dish.id,
+            );
         }
         case 'plate': {
             const keys = dishKeys(dish);

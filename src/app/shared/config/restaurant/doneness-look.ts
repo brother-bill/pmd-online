@@ -2,8 +2,8 @@ import { getDish } from '../recipes.config';
 
 /**
  * What a timed dish LOOKS like at each doneness band (owner 2026-11-06): the
- * colour the food on the pan turns, the stove ring's band arcs, and the
- * swatch on the order ticket — one table, so the pan, the ring and the
+ * colour the food on the stove turns, the stove ring's band arcs, and the
+ * swatch on the order ticket — one table, so the food, the ring and the
  * ticket can never disagree about what "medium" is.
  *
  * Colour is never the only signal (doc 45 §6.3): the ring marks each band's
@@ -15,7 +15,7 @@ import { getDish } from '../recipes.config';
  */
 
 export interface DonenessLook {
-    /** Before the first band: raw on the pan. */
+    /** Before the first band: raw on the stove. */
     raw: number;
     /** The three bands, earliest first (`DishDef.doneness` order). */
     bands: readonly [number, number, number];

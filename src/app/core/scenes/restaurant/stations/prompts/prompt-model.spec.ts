@@ -195,6 +195,52 @@ describe('station prompts (§16.3)', () => {
         s.assists = { ...s.assists, burn: 2 };
         expect(stoveBands(s, pan)?.burns).toBe(false);
     });
+
+    it('a steak straight on a bare stove (#4264 item 3): what it is for, "cook", its bands — and "bring a plate", never "take off"', () => {
+        const s = initKitchen({ seed: 7, blueprintId: 'diner', menu: ['steak'], chefs: [{ peer: 'me', species: '0025' }], countdownSeconds: 0 });
+        s.schedule = [];
+        const grid = gridOf(s);
+        // A steak-only day: the stoves are bare, and say what they are for.
+        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toEqual({ verb: null, mark: null, word: 'emptyStove' });
+        const steak = s.nextId++;
+        s.items[steak] = { id: steak, kind: 'ing', itemId: 'steak', via: [], progress: 0 };
+        s.chefs[0].held = steak;
+        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toEqual({ verb: 'interact', mark: null, word: 'cook' });
+        s.chefs[0].held = -1;
+        s.cells[grid.stationAt[at(8, 1)]].holds = [steak];
+        const food = s.items[steak];
+        const row = R.doneness['steak'];
+        const [, medium] = row.bandSeconds.map(sec => sec * R.tickHz);
+        expect(stoveBands(s, food)).toMatchObject({ dish: 'steak', at: 0, band: -1 });
+        expect(stoveArcs(s, food)).toBeNull();
+        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toEqual({ verb: null, mark: null, word: 'cooking' });
+        food.progress = medium;
+        // Empty hands cannot lift it: the stove asks for a plate.
+        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toEqual({ verb: null, mark: '✓', word: 'bringPlate', band: 'medium' });
+        const plate = s.nextId++;
+        s.items[plate] = { id: plate, kind: 'plate', contents: [], progress: 0 };
+        s.chefs[0].held = plate;
+        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toEqual({ verb: 'interact', mark: '✓', word: 'plate', band: 'medium' });
+        // Burnt: the smoke says it (no word), as for a pan.
+        s.chefs[0].held = -1;
+        food.burnt = true;
+        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toBeNull();
+    });
+
+    it('a menu with no timed dish: a bare stove says nothing, and a steak at a pot wants a free stove', () => {
+        const s = kitchen();
+        const grid = gridOf(s);
+        const pan = s.cells[grid.stationAt[at(8, 1)]];
+        pan.holds = [];
+        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toBeNull();
+        const t = initKitchen({ seed: 7, blueprintId: 'diner', menu: ['steak', 'oran_stew'], chefs: [{ peer: 'me', species: '0025' }], countdownSeconds: 0 });
+        const steak = t.nextId++;
+        t.items[steak] = { id: steak, kind: 'ing', itemId: 'steak', via: [], progress: 0 };
+        t.chefs[0].held = steak;
+        expect(stationPrompt(t, gridOf(t), at(7, 1), 0, 'hold', false)).toEqual({ verb: null, mark: '!', word: 'needsStove' });
+        // The empty pan beside it still fries it, as before.
+        expect(stationPrompt(t, gridOf(t), at(8, 1), 0, 'hold', false)).toEqual({ verb: 'interact', mark: null, word: 'fry' });
+    });
 });
 
 /**

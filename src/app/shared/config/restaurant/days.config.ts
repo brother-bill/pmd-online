@@ -20,7 +20,8 @@ import { dishSteps, getDish } from '../recipes.config';
  * day one"). Day 1 is a gentle first shift for one new chef: three and a half
  * minutes, a slow trickle of customers who wait 1.75× as long, no modifier —
  * and STEAK and nothing else (the owner's design the same day: "a steak is
- * easy. you put it on the pan, and wait"). Day 2 adds the second timed dish,
+ * easy. you put it on the pan, and wait"; since #4264 item 3 it goes
+ * straight on the stove, no pan at all). Day 2 adds the second timed dish,
  * Hotcakes; days 3 and 4 add the menu's simplest one and then two dishes
  * beside them, and only from day 5 does the café cook its whole menu, with
  * its chopping, stews and juice (`dishes`, `orders`). The grace comes off
@@ -135,7 +136,7 @@ export const DAYS: readonly DayDef[] = [
         icon: 'day-outage',
         arrivalScale: 0.8,
         patienceMult: 1.25,
-        // The pans beside the menu's simplest dish: a second stove does not
+        // The timed dishes beside the menu's simplest dish: a second stove does not
         // help (both go out); a dish that needs no stove does.
         dishes: ['steak', 'hotcakes'],
         orders: { dishes: 1, maxTier: 0 },

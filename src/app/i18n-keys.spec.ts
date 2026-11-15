@@ -534,7 +534,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.restaurant.reward.accessory.*': one(MILESTONES.flatMap(milestone => milestone.accessories)),
     'story.restaurant.cosmetic.*': one(CAFE_COSMETICS.map(cosmetic => cosmetic.id)),
     'story.restaurant.cosmetic.slot.*': one(CAFE_COSMETIC_SLOTS),
-    'story.restaurant.a11y.vessel.*': one(['pot', 'pan']),
+    'story.restaurant.a11y.vessel.*': one(['pot', 'pan', 'food']),
     'story.restaurant.hud.held.*': one(['pot', 'pan', 'plate', 'bottle', 'mix', 'mop']),
     'story.restaurant.hud.step.*': one(['chopped', 'raw']),
     'story.restaurant.hud.watching.**': one(['spectator', 'parked'], ['', 'Next']),
