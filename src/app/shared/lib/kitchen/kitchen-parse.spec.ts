@@ -99,6 +99,20 @@ describe('kitchen-parse — intents and frames', () => {
         expect(parseTickInput({ h: { kind: 'explode' } })).toBeNull();
     });
 
+    it("parses the Zosma café's guest inputs field by field (doc 75 §3.5)", () => {
+        const guest = { h: { kind: 'guest', o: 'a1_B-', dish: 'oran_stew', sp: 'Mr. Mime' } };
+        const gone = { h: { kind: 'guestGone', o: 'a1_B-' } };
+        expect(parseTickInput(wire(guest))).toEqual(guest);
+        expect(parseTickInput(wire(gone))).toEqual(gone);
+        expect(parseTickInput({ h: { ...guest.h, o: '' } })).toBeNull();
+        expect(parseTickInput({ h: { ...guest.h, o: 'x'.repeat(17) } })).toBeNull();
+        expect(parseTickInput({ h: { ...guest.h, o: 'no spaces' } })).toBeNull();
+        expect(parseTickInput({ h: { ...guest.h, dish: 'rare_candy' } })).toBeNull();
+        expect(parseTickInput({ h: { ...guest.h, sp: '' } })).toBeNull();
+        expect(parseTickInput({ h: { kind: 'guest', o: 'a1', dish: 'oran_stew' } })).toBeNull();
+        expect(parseTickInput({ h: { kind: 'guestGone', o: 7 } })).toBeNull();
+    });
+
     it('parses ckIntent and refuses a bad run id, sender or seq', () => {
         const ok = { run: 'ck1a2b', from: 2, seq: 1, i: { kind: 'wk', on: 1, c: 37 } };
         expect(parseCkIntent(wire(ok))).toEqual(ok);
@@ -250,6 +264,28 @@ describe('kitchen-parse — snapshots', () => {
         refuses(s => (s['nextId'] = 1));
         refuses(s => (s['chefs'][0].work = 0));
         refuses(s => (s['orders'] = [{ ...(s['orders'][0] ?? {}), table: 0 }]));
+    });
+
+    it("round-trips a service with Zosma café guests, and refuses a forged guest record (doc 75 §3.5)", () => {
+        let s = initKitchen({ ...SETUP, countdownSeconds: 1 });
+        while (s.phase !== 'service') s = stepKitchen(s, []);
+        s = stepKitchen(s, [{ h: { kind: 'guest', o: 'g1', dish: 'oran_stew', sp: 'Pikachu' } }]);
+        for (let i = 0; i < 20; i++) s = stepKitchen(s, []);
+        expect(s.guests).toEqual([expect.objectContaining({ o: 'g1', st: 'in' })]);
+        expect(s.customers.some(g => g.guest === 'g1')).toBe(true);
+        expect(parseKitchenState(wire(s))).toEqual(s);
+
+        const copy = (mutate: (raw: Record<string, any>) => void) => {
+            const raw = wire(s) as Record<string, any>;
+            mutate(raw);
+            return parseKitchenState(raw);
+        };
+        expect(copy(raw => (raw['guests'][0].st = 'dancing'))).toBeNull();
+        expect(copy(raw => (raw['guests'][0].dish = 'wonder_parfait'))).toBeNull();
+        expect(copy(raw => raw['guests'].push({ ...raw['guests'][0] }))).toBeNull();
+        expect(copy(raw => (raw['customers'].find((g: { guest?: string }) => g.guest).guest = 'bad id'))).toBeNull();
+        // Only a one-day service seats guests.
+        expect(copy(raw => (raw['guests'] = 'x'))).toBeNull();
     });
 
     it('never throws, whatever it is handed', () => {

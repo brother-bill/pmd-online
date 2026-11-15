@@ -269,6 +269,8 @@ export interface CustomerState {
     rush?: true;
     /** 2 once a Big Appetites group is on its second course. */
     course?: 2;
+    /** A Zosma café guest (doc 75 §3.5): the relay's order id. Never storms off, scores nothing. */
+    guest?: string;
 }
 
 export interface Order {
@@ -287,6 +289,31 @@ export interface Order {
     done?: number;
     /** A timed dish once served: how many bands off it was (0 exact, 1, 2). */
     miss?: number;
+    /** A Zosma café guest's ticket: the relay's order id. Pays nothing into the shift (doc 75 §2.6). */
+    guest?: string;
+}
+
+/**
+ * Where a Zosma café guest is in this service (doc 75 §3.5), the state the
+ * crew's clients read to move the relay's order on:
+ *
+ * - `in`: walked in, queued or seated, not yet fed (the relay's `cooking`);
+ * - `plated`: their dish is on their table (`ready`);
+ * - `ate`: they ate it and left, or the service closed while they ate (`served`);
+ * - `gone`: the relay dropped the order before they were fed (`guestGone`).
+ *
+ * Kept for the whole service, whatever happens to the customer, so a host
+ * who takes over mid-service reads what has already happened.
+ */
+export type GuestStage = 'in' | 'plated' | 'ate' | 'gone';
+
+export interface GuestRecord {
+    /** The relay's order id. */
+    o: string;
+    dish: string;
+    /** The customer group carrying them. */
+    group: number;
+    st: GuestStage;
 }
 
 export interface ScoreState {
@@ -353,6 +380,12 @@ export interface KitchenState {
     radio?: RadioState;
     /** Rainy-day puddles on chef floor (§14 day 7) — state, replayed like walls. */
     puddles?: Puddle[];
+    /**
+     * The Zosma café's guests this service, in the order they walked in
+     * (doc 75 §3.5). Absent until the first one, so a service without guests
+     * hashes exactly as before (the goldens).
+     */
+    guests?: GuestRecord[];
 }
 
 // ─── constants, in ticks ───
@@ -1131,6 +1164,12 @@ function applyHostInput(s: KitchenState, grid: KitchenGrid, h: KitchenHostInput)
         case 'next':
             if (s.phase === 'ended' && s.run) nextDay(s);
             return;
+        case 'guest':
+            admitGuest(s, grid, h.o, h.dish, h.sp);
+            return;
+        case 'guestGone':
+            dismissGuest(s, grid, h.o);
+            return;
     }
     // Everything else is a planning change, and only a run plans.
     if (s.phase !== 'planning' || !s.run) return;
@@ -1677,6 +1716,13 @@ function useTable(s: KitchenState, chef: ChefState, at: number): boolean {
                 pay: 0,
                 tip: 0,
             };
+            if (group.guest !== undefined) {
+                guestOrderDish(order, member.dish);
+                order.guest = group.guest;
+                s.orders.push(order);
+                tier = Math.max(tier, getDish(member.dish)?.tier ?? 0);
+                continue;
+            }
             orderDish(s, order, member.dish);
             const mult = group.critic
                 ? modOf(def!, 'critic')?.payMult
@@ -1784,7 +1830,9 @@ function deliver(s: KitchenState, group: CustomerState, order: Order, itemId: nu
     if (s.orders.every(o => o.group !== group.id || o.served)) {
         group.phase = 'eating';
         group.timer = secs(R.eatSeconds);
-        if (group.course !== 2) {
+        if (group.guest !== undefined) {
+            setGuestStage(s, group.guest, 'plated');
+        } else if (group.course !== 2) {
             for (const member of group.members) {
                 s.score.tally.species[member.species] = (s.score.tally.species[member.species] ?? 0) + 1;
             }
@@ -1829,9 +1877,12 @@ function serve(s: KitchenState, group: CustomerState, order: Order, band?: numbe
     const left = group.patienceMax > 0 ? group.patience / group.patienceMax : 1;
     const miss = order.done === undefined ? 0 : donenessMiss(order.done, band ?? order.done);
     const share = R.donenessPayByMiss[miss] ?? 0;
-    const base = (basePay * s.score.combo * special * (order.mult ?? 1) * share) / 10;
     order.served = true;
     if (order.done !== undefined) order.miss = miss;
+    // A guest scores nothing (doc 75 §2.6, §4.2): no pay, no tip, no combo,
+    // no dish count, so a shift's stars and takings are its NPCs' alone.
+    if (order.guest !== undefined) return;
+    const base = (basePay * s.score.combo * special * (order.mult ?? 1) * share) / 10;
     order.pay = Math.round(base);
     order.tip = Math.round(base * R.tipFraction * left);
     s.score.takings += order.pay + order.tip;
@@ -2107,6 +2158,8 @@ function advanceCustomers(s: KitchenState, grid: KitchenGrid): void {
                 break;
             case 'ordered':
                 if (s.run?.today) changeOrders(s, group);
+                // A guest never storms off (doc 75 §3.5): they wait for their dish.
+                if (group.guest !== undefined) break;
                 group.patience -= 1;
                 if (group.patience <= 0) {
                     if (relaxed) group.patience = 1;
@@ -2115,6 +2168,7 @@ function advanceCustomers(s: KitchenState, grid: KitchenGrid): void {
                 break;
             case 'queue':
             case 'waiting':
+                if (group.guest !== undefined) break;
                 group.patience -= 1;
                 if (group.patience <= 0) {
                     if (relaxed) group.patience = 1;
@@ -2125,7 +2179,10 @@ function advanceCustomers(s: KitchenState, grid: KitchenGrid): void {
                 group.timer -= 1;
                 if (group.timer <= 0) {
                     if (group.members.some(m => m.next !== undefined)) secondCourse(s, group);
-                    else leaveTable(s, grid, group);
+                    else {
+                        if (group.guest !== undefined) setGuestStage(s, group.guest, 'ate');
+                        leaveTable(s, grid, group);
+                    }
                 }
                 break;
             case 'leaving':
@@ -2370,6 +2427,62 @@ function leaveTable(s: KitchenState, grid: KitchenGrid, group: CustomerState): v
     }
 }
 
+// ─── the Zosma café's guests (doc 75 §3.5) ───
+
+/** The doneness band a guest asks for: the middle one, with no draw (doc 75 §3.5). */
+const GUEST_BAND = 1;
+
+/** A guest's ticket: the dish, and for a timed dish the middle band, taking nothing from the RNG. */
+function guestOrderDish(order: Order, dish: string): void {
+    order.dish = dish;
+    if (isTimedDish(getDish(dish))) order.done = GUEST_BAND;
+    else delete order.done;
+}
+
+function setGuestStage(s: KitchenState, o: string, st: GuestStage): void {
+    const record = s.guests?.find(guest => guest.o === o);
+    if (record) record.st = st;
+}
+
+/**
+ * A visitor's order walks in as a group of one (doc 75 §3.5), through
+ * `arrive()` as any customer does, so they queue when no table is free.
+ * Refused (a no-op on every client) outside a one-day service's `service`
+ * phase, for a dish today's recipes cannot cook, for an order already seen
+ * this service, past `guestsMax`, and at a door so full that a customer
+ * would be turned away: a guest is never a lost customer, and the host
+ * simply offers them again on a later tick.
+ */
+function admitGuest(s: KitchenState, grid: KitchenGrid, o: string, dish: string, species: string): void {
+    if (s.run || s.phase !== 'service') return;
+    if (!cookMenu(s).includes(dish)) return;
+    const guests = s.guests ?? [];
+    if (guests.length >= R.guestsMax || guests.some(guest => guest.o === o)) return;
+    const queued = s.customers.filter(g => g.phase === 'queue').length;
+    if (queued >= grid.queue.length && !grid.tables.some(t => tableFree(s, grid, t, 1))) return;
+    arrive(s, grid, { tick: s.tick, size: 1, species: [species], order: [dish] });
+    const group = s.customers[s.customers.length - 1];
+    group.guest = o;
+    s.guests = [...guests, { o, dish, group: group.id, st: 'in' }];
+}
+
+/**
+ * The relay no longer lists order `o`: a guest not yet fed gets up and
+ * leaves, counted as nobody's loss and breaking no combo. A plate already
+ * made for them stays wherever it is; one already on their table means they
+ * are eating, and they finish.
+ */
+function dismissGuest(s: KitchenState, grid: KitchenGrid, o: string): void {
+    const record = s.guests?.find(guest => guest.o === o);
+    if (!record || record.st !== 'in') return;
+    record.st = 'gone';
+    const group = s.customers.find(g => g.id === record.group);
+    if (!group || group.phase === 'leaving') return;
+    s.orders = s.orders.filter(order => order.group !== group.id || order.served);
+    leaveTable(s, grid, group);
+    requeue(s, grid);
+}
+
 // ─── parking (§3.6) ───
 
 /** The grace ran out: whatever the chef held goes to the nearest free counter. */
@@ -2399,6 +2512,8 @@ function releaseHeld(s: KitchenState, grid: KitchenGrid, c: number): void {
 
 function closeService(s: KitchenState, grid: KitchenGrid): void {
     s.phase = 'ended';
+    // A guest whose dish reached the table has had their meal, eaten or not.
+    for (const guest of s.guests ?? []) if (guest.st === 'plated') guest.st = 'ate';
     s.chefs.forEach((chef, c) => {
         chef.move = 0;
         stopWork(s, grid, c);

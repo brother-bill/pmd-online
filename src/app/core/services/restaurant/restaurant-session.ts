@@ -457,6 +457,13 @@ export class KitchenSession {
      */
     host(input: KitchenHostInput): boolean {
         if (!this.isHost || this.disposed) return false;
+        // A Zosma café guest the next frame already carries is not queued twice
+        // (doc 75 §3.5): the café's driver offers what it sees on every step.
+        if (input.kind === 'guest' || input.kind === 'guestGone') {
+            const same = input.kind;
+            const o = input.o;
+            if (this.hostInputs.some(queued => queued.kind === same && queued.o === o)) return true;
+        }
         this.hostInputs.push(input);
         return true;
     }

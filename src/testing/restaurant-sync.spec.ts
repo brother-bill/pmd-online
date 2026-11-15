@@ -13,7 +13,18 @@ import { LoopbackKitchenTransport } from '../app/core/services/restaurant/kitche
 import type { KitchenMessage } from '../app/core/services/restaurant/kitchen-transport';
 import { KitchenAutopilot } from '../app/shared/lib/kitchen/kitchen-autopilot';
 import type { RandomChefTally } from './restaurant-sync.harness';
-import { FakeKitchenRoom, SyncRig, fetchSomething, hostTick, iaCount, randomChef } from './restaurant-sync.harness';
+import {
+    FakeCafeRelay,
+    FakeKitchenRoom,
+    SyncRig,
+    cafeKitchen,
+    fetchSomething,
+    guestInputs,
+    hostTick,
+    iaCount,
+    randomChef,
+    widOf,
+} from './restaurant-sync.harness';
 
 /**
  * The café's sync (doc 45 §8.2): three `KitchenSession`s in one lossy fake
@@ -494,6 +505,154 @@ describe('restaurant sync — a run between days (§13.2, §16.6)', () => {
             .flatMap(input => ('c' in input && input.c === 1 && input.i.kind === 'st' ? [input.i.d] : []));
         expect(strokes).toEqual([1, 5, 1]);
     });
+});
+
+describe("restaurant sync — the Zosma café's guests (doc 75 §3.5)", () => {
+    // The easy tier-0 card under relaxed patience, cooked by the crew bot on
+    // every client (the run case above): a crew that actually feeds people.
+    const MENU = ['apple_slices', 'dream_juice', 'sitrus_sizzle'];
+    const cafeSetup = (serviceSeconds = 90): KitchenSetup => ({
+        ...setup(serviceSeconds, 75_0305),
+        menu: MENU,
+        assists: { patience: 3, speed: 0, burn: 0 },
+    });
+
+    /** Three crew chefs cooking over the lossy room, each with the app's café driver. */
+    function crewRig(seed: number, relay: FakeCafeRelay, start: KitchenSetup): SyncRig {
+        const room = new FakeKitchenRoom({ seed, drop: { ckIntent: 0.2, ckFrame: 0.1 } });
+        const rig = new SyncRig(room);
+        const cafe = cafeKitchen(rig, relay);
+        for (const chef of CHEFS) {
+            const session = rig.add(chef.peer, { setup: start }, cafe);
+            const pilot = new KitchenAutopilot();
+            session.onApplied = state => pilot.applied(state, session);
+        }
+        return rig;
+    }
+
+    // The crew bot presses up to the last tick, and a one-day service frames
+    // nothing once it has closed, so its last few presses are never acked:
+    // `ended`'s empty outbox is the random chef's promise, not the bot's.
+    const closed = (rig: SyncRig, ids: readonly string[]) => () =>
+        ids.every(id => rig.session(id).current()?.phase === 'ended');
+    const guestsOf = (rig: SyncRig, id: string) => rig.session(id).current()?.guests ?? [];
+    const allServed = (relay: FakeCafeRelay, ids: readonly string[]) => () =>
+        ids.every(id => relay.stateOf(id) === 'served');
+    /** Every guest input a chain of frames carried for order `o`. */
+    const injected = (frames: readonly CkFramePayload[], o: string) =>
+        guestInputs(frames).filter(h => h.kind === 'guest' && h.o === o).length;
+
+    it('a head-chef handover mid-shift moves neither the sim nor its order states; the marks move to a cook', () => {
+        // The head chef ('w-aaa') is also the lowest id, so the kitchen host:
+        // the case where the role and the sim sit on one client.
+        const relay = new FakeCafeRelay(widOf('aaa'), [widOf('bbb'), widOf('ccc')], MENU);
+        const start = cafeSetup();
+        const rig = crewRig(12, relay, start);
+        const ids = CHEFS.map(chef => chef.peer);
+        const orders = [relay.place('w-v1', 'apple_slices'), relay.place('w-v2', 'sitrus_sizzle')];
+
+        // Both guests are in the sim, and the relay has heard it.
+        expect(rig.runUntil(() => orders.every(o => relay.stateOf(o) === 'cooking'), 30_000)).toBe(true);
+        const before = guestsOf(rig, 'bbb').map(guest => ({ ...guest }));
+        expect(before.map(guest => guest.o)).toEqual(orders);
+        const movesBefore = relay.moves.length;
+
+        // The café passes to a visitor off the waitlist; 'aaa' stays in the
+        // room and in the party, a visitor now, still cooking this service.
+        relay.handOver('w-v9');
+        const late = relay.place('w-v3', 'dream_juice');
+        expect(rig.runUntil(allServed(relay, [...orders, late]), 200_000)).toBe(true);
+
+        // The sim never moved: one host the whole shift, no host change in any frame.
+        for (const id of ids) expect(rig.session(id).stats().hostId).toBe('aaa');
+        expect(rig.room.framesBy.get('bbb')).toBeUndefined();
+        const frames = rig.room.framesBy.get('aaa')!;
+        expect(frames.flatMap(frame => frame.in).some(input => isHostInput(input) && input.h.kind === 'hostChanged')).toBe(false);
+        // The guests the sim held at the handover are the same guests after it.
+        const after = guestsOf(rig, 'bbb');
+        expect(after.slice(0, 2).map(guest => ({ o: guest.o, group: guest.group, dish: guest.dish }))).toEqual(
+            before.map(guest => ({ o: guest.o, group: guest.group, dish: guest.dish })),
+        );
+        expect(after.map(guest => guest.st)).toEqual(['ate', 'ate', 'ate']);
+        for (const o of [...orders, late]) expect(injected(frames, o)).toBe(1);
+        // Every move after the handover came from a cook, and the relay took
+        // every move it was sent: 'aaa' sent none once it was a visitor.
+        const since = relay.moves.slice(movesBefore);
+        expect(since.length).toBeGreaterThan(0);
+        expect(since.every(move => move.from === widOf('bbb'))).toBe(true);
+        expect(relay.moves.every(move => move.taken)).toBe(true);
+        // …and every client still shares one state, the replay of the host's frames.
+        expect(rig.runUntil(closed(rig, ids), 150_000)).toBe(true);
+        const [a, ...rest] = hashes(rig, ids);
+        for (const h of rest) expect(h).toBe(a);
+        expect(replay(start, frames)).toBe(a);
+        for (const id of ids) expect(rig.session(id).stats().desyncs).toBe(0);
+    }, 60_000);
+
+    it('a cook leaving mid-shift: the next-lowest hosts on, injects no guest twice, and every order is still served', () => {
+        // 'aaa' is a cook, and the kitchen host; 'bbb' runs the café.
+        const relay = new FakeCafeRelay(widOf('bbb'), [widOf('aaa'), widOf('ccc')], MENU);
+        const start = cafeSetup();
+        const rig = crewRig(13, relay, start);
+        const first = [relay.place('w-v1', 'apple_slices'), relay.place('w-v2', 'dream_juice')];
+        expect(rig.runUntil(() => first.every(o => relay.stateOf(o) === 'cooking'), 30_000)).toBe(true);
+
+        // The cook's tab closes: the party loses them and the relay their seat.
+        rig.drop('aaa');
+        relay.leaveCrew(widOf('aaa'));
+        const later = relay.place('w-v3', 'sitrus_sizzle');
+        const ids = ['bbb', 'ccc'];
+        expect(rig.runUntil(allServed(relay, [...first, later]), 200_000)).toBe(true);
+        expect(rig.runUntil(closed(rig, ids), 150_000)).toBe(true);
+
+        expect(rig.session('bbb').stats().isHost).toBe(true);
+        expect(rig.session('ccc').stats().hostId).toBe('bbb');
+        const mine = rig.room.framesBy.get('bbb')!;
+        const chain = [...rig.room.framesBy.get('aaa')!.filter(frame => frame.s < mine[0].s), ...mine];
+        // The guests 'aaa' let in stayed in: the new host read them off its own state.
+        for (const o of [...first, later]) expect(injected(chain, o)).toBe(1);
+        expect(guestsOf(rig, 'ccc').map(guest => guest.st)).toEqual(['ate', 'ate', 'ate']);
+        const [b, c] = hashes(rig, ids);
+        expect(c).toBe(b);
+        expect(replay(start, chain)).toBe(b);
+        for (const id of ids) expect(rig.session(id).stats().desyncs).toBe(0);
+        // Only the crew marked: nothing from the cook who left once they had.
+        expect(relay.moves.every(move => move.taken)).toBe(true);
+    }, 60_000);
+
+    it('an order the relay cancels walks out of the sim on every client, as nobody\'s loss', () => {
+        const relay = new FakeCafeRelay(widOf('aaa'), [widOf('bbb'), widOf('ccc')], MENU);
+        const start = cafeSetup(60);
+        const rig = crewRig(14, relay, start);
+        const ids = CHEFS.map(chef => chef.peer);
+        const [kept, cancelled] = [relay.place('w-v1', 'apple_slices'), relay.place('w-v2', 'apple_slices')];
+
+        // The moment the second guest is in the host's sim, its visitor leaves the room.
+        expect(rig.runUntil(() => guestsOf(rig, 'aaa').some(guest => guest.o === cancelled), 30_000)).toBe(true);
+        relay.cancel(cancelled);
+        const gone = (id: string) => () => guestsOf(rig, id).find(guest => guest.o === cancelled)?.st === 'gone';
+        expect(rig.runUntil(() => ids.every(id => gone(id)()), 10_000)).toBe(true);
+        expect(rig.runUntil(allServed(relay, [kept]), 200_000)).toBe(true);
+        expect(rig.runUntil(closed(rig, ids), 150_000)).toBe(true);
+
+        for (const id of ids) {
+            const state = rig.session(id).current()!;
+            expect(state.customers.some(group => group.guest === cancelled)).toBe(false);
+            expect(state.orders.some(order => order.guest === cancelled)).toBe(false);
+            expect(state.guests!.map(guest => [guest.o, guest.st])).toEqual([
+                [kept, 'ate'],
+                [cancelled, 'gone'],
+            ]);
+        }
+        const frames = rig.room.framesBy.get('aaa')!;
+        expect(guestInputs(frames).filter(h => h.kind === 'guestGone')).toEqual([{ kind: 'guestGone', o: cancelled }]);
+        // Nothing marked the cancelled order after it was gone.
+        expect(relay.moves.filter(move => move.order === cancelled).every(move => move.st === 'cooking')).toBe(true);
+        const [a, ...rest] = hashes(rig, ids);
+        for (const h of rest) expect(h).toBe(a);
+        expect(replay(start, frames)).toBe(a);
+        for (const id of ids) expect(rig.session(id).stats().desyncs).toBe(0);
+    }, 60_000);
 });
 
 describe('nextRoster — who sits when the doors open (§3.6, §13.3)', () => {

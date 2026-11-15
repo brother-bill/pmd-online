@@ -14,6 +14,8 @@ import type {
     CustomerMember,
     CustomerPhase,
     CustomerState,
+    GuestRecord,
+    GuestStage,
     KitchenAssists,
     KitchenChefSeat,
     KitchenItem,
@@ -104,6 +106,10 @@ const MAX_COUNT = 64;
 const MAX_SPECIES = 64;
 
 const RUN_ID = /^ck[0-9a-z]{1,8}$/;
+/** A Zosma café order id, as the relay assigns it (`CafeOrderIdSchema`'s pattern). */
+const GUEST_ORDER_ID = /^[A-Za-z0-9_-]{1,16}$/;
+/** Guests one service remembers (doc 75 §3.5): far past a four-minute service's door. */
+const MAX_GUESTS = BALANCE.restaurant.guestsMax;
 /** A run's id (§16.6) — distinct from the per-service `ck` id. */
 const RESTAURANT_RUN_ID = /^rn[0-9a-z]{1,8}$/;
 const MAX_UNLOCKED_DISHES = 32;
@@ -157,6 +163,9 @@ const bad = <T>(value: T | null | undefined): value is null => value === null;
 
 const runId = (value: unknown): string | null =>
     typeof value === 'string' && RUN_ID.test(value) ? value : null;
+
+const guestOrderId = (value: unknown): string | null =>
+    typeof value === 'string' && GUEST_ORDER_ID.test(value) ? value : null;
 
 const seq = (value: unknown): number | null => int(value, 0, MAX_SEQ);
 const cell = (value: unknown): number | null => int(value, 0, MAX_CELL - 1);
@@ -284,6 +293,17 @@ function parseHostInput(raw: unknown): KitchenHostInput | null {
         case 'paused': {
             const on = int(raw['on'], 0, 1) as 0 | 1 | null;
             return on === null ? null : { kind, on };
+        }
+        // ── the Zosma café's guests (doc 75 §3.5) ──
+        case 'guest': {
+            const o = guestOrderId(raw['o']);
+            const dish = dishId(raw['dish']);
+            const sp = id(raw['sp']);
+            return o === null || dish === null || sp === null ? null : { kind, o, dish, sp };
+        }
+        case 'guestGone': {
+            const o = guestOrderId(raw['o']);
+            return o === null ? null : { kind, o };
         }
         default:
             return null;
@@ -799,10 +819,11 @@ function parseCustomer(raw: unknown, menu: readonly string[], tables: number): C
     const critic = optional(raw['critic'], marker);
     const rush = optional(raw['rush'], marker);
     const course = optional(raw['course'], v => (v === 2 ? (2 as const) : null));
+    const guest = optional(raw['guest'], guestOrderId);
     if (
         groupId === null || phase === null || members === null || members.length < 1 ||
         table === null || patience === null || patienceMax === null || timer === null || angry === null ||
-        bad(critic) || bad(rush) || bad(course)
+        bad(critic) || bad(rush) || bad(course) || bad(guest)
     ) {
         return null;
     }
@@ -810,6 +831,7 @@ function parseCustomer(raw: unknown, menu: readonly string[], tables: number): C
     if (critic !== undefined) group.critic = critic;
     if (rush !== undefined) group.rush = rush;
     if (course !== undefined) group.course = course;
+    if (guest !== undefined) group.guest = guest;
     return group;
 }
 
@@ -862,10 +884,11 @@ function parseOrder(raw: unknown, menu: readonly string[], stations: number): Or
     const mult = optional(raw['mult'], v => int(v, 1, 100));
     const done = optional(raw['done'], band);
     const miss = optional(raw['miss'], band);
+    const guest = optional(raw['guest'], guestOrderId);
     if (
         orderId === null || group === null || table === null || dish === null ||
         placed === null || served === null || pay === null || tip === null || bad(mult) ||
-        bad(done) || bad(miss)
+        bad(done) || bad(miss) || bad(guest)
     ) {
         return null;
     }
@@ -873,7 +896,20 @@ function parseOrder(raw: unknown, menu: readonly string[], stations: number): Or
     if (mult !== undefined) order.mult = mult;
     if (done !== undefined) order.done = done;
     if (miss !== undefined) order.miss = miss;
+    if (guest !== undefined) order.guest = guest;
     return order;
+}
+
+const GUEST_STAGES: readonly GuestStage[] = ['in', 'plated', 'ate', 'gone'];
+
+/** One Zosma café guest's record (doc 75 §3.5). */
+function parseGuest(raw: unknown, menu: readonly string[]): GuestRecord | null {
+    if (!isRecord(raw)) return null;
+    const o = guestOrderId(raw['o']);
+    const dish = oneOf(raw['dish'], menu);
+    const group = itemRef(raw['group']);
+    const st = oneOf(raw['st'], GUEST_STAGES);
+    return o === null || dish === null || group === null || st === null ? null : { o, dish, group, st };
 }
 
 /** `Record<string, number>` of counts, keys passing `key`. */
@@ -962,6 +998,12 @@ function parseStateUnsafe(raw: unknown): KitchenState | null {
     const radio = optional(raw['radio'], parseRadio);
     const puddles = optional(raw['puddles'], v => list(v, MAX_CELL, parsePuddle));
     if (bad(run) || bad(radio) || bad(puddles)) return null;
+    // Only a one-day service seats guests (doc 75 §3.5).
+    const guests = optional(raw['guests'], v =>
+        run === undefined ? list(v, MAX_GUESTS, g => parseGuest(g, menu)) : null,
+    );
+    if (bad(guests)) return null;
+    if (guests !== undefined && !unique(guests.map(guest => guest.o))) return null;
     // The dishes today's recipe rules accept: the menu (or the day's own), and an off-menu request.
     const cooking = cookMenu({ menu, run });
     const grid = compileKitchenGrid(blueprintId, appliances, cooking, layout);
@@ -1057,5 +1099,6 @@ function parseStateUnsafe(raw: unknown): KitchenState | null {
     if (layout !== undefined) state.layout = layout;
     if (radio !== undefined) state.radio = radio;
     if (puddles !== undefined) state.puddles = puddles;
+    if (guests !== undefined) state.guests = guests;
     return state;
 }

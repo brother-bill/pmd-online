@@ -4045,6 +4045,24 @@ export const BALANCE = {
      */
     worldCafe: false as boolean,
     /**
+     * The Zosma café's kitchen (#4189, doc 75 §3.5): the crew's shift cooking
+     * the relay's orders (`zosma-cafe-kitchen.ts`, `ZosmaCafeKitchenService`).
+     *
+     *  - `markMinIntervalMs`: one crew client sends the order moves, at most
+     *    one a this often. The relay's café budget is 2 frames a second
+     *    (burst 6) and a frame past it is a strike, so this leaves the head
+     *    chef's heartbeat and their own presses room inside it.
+     *  - `markRetryMs`: a move the relay has not shown back this long after
+     *    it left goes again (a lost frame, a reconnect).
+     *  - `guestSpecies`: who walks in when the visitor's leader is unknown
+     *    (no presence yet): the café's own Spinda.
+     */
+    worldCafeKitchen: {
+        markMinIntervalMs: 600,
+        markRetryMs: 3_000,
+        guestSpecies: 'Spinda',
+    },
+    /**
      * A Zosma café meal (#4189, doc 75 §2.6, §4.3, §4.4): what a dish costs
      * the visitor, what the crew earns for it, and what eating it does. The
      * ONE tuning surface for café meals; `cafe-meals.config.ts` only says
@@ -4695,6 +4713,12 @@ export const BALANCE = {
         maxCatchUpTicks: 4,
         /** Chef seats at the lobby table (Overcooked's number, §1.2). */
         maxChefs: 4,
+        /**
+         * Zosma café guests one service remembers (doc 75 §3.5): the relay's
+         * book holds 12 open orders, so a four-minute service never comes
+         * near it; it bounds a snapshot's `guests` against a forged one.
+         */
+        guestsMax: 32,
         /** The 3-2-1 before the lights come up. */
         countdownSeconds: 3,
         /** A service when the blueprint does not say (§1.3). */

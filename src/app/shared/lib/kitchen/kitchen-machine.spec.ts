@@ -801,6 +801,140 @@ describe('kitchen machine — customers (§1.3, §2.6)', () => {
     });
 });
 
+describe("kitchen machine — the Zosma café's guests (doc 75 §3.5)", () => {
+    const guest = (o: string, dish = 'apple_slices', sp = 'Spinda'): TickInput => ({ h: { kind: 'guest', o, dish, sp } });
+    const gone = (o: string): TickInput => ({ h: { kind: 'guestGone', o } });
+
+    /** A quiet service already in `service`, every table free. */
+    function serving(overrides: Partial<KitchenSetup> = {}): KitchenState {
+        let s = quiet(overrides);
+        while (s.phase !== 'service') s = stepKitchen(s, []);
+        return s;
+    }
+
+    function plateOf(s: KitchenState, c: number, itemId: string): void {
+        const plate = give(s, c, { kind: 'plate', contents: [], progress: 0 });
+        const food = s.nextId++;
+        s.items[food] = { id: food, ...ing(itemId, true) };
+        s.items[plate].contents = [food];
+    }
+
+    it('walks in as a group of one, is fed like anyone, and scores nothing: no pay, no tip, no combo, no count', () => {
+        let s = serving();
+        const score = structuredClone(s.score);
+        s = stepKitchen(s, [guest('g1', 'apple_slices', 'Mr. Mime')]);
+        expect(s.guests).toEqual([{ o: 'g1', dish: 'apple_slices', group: s.customers[0].id, st: 'in' }]);
+        expect(s.customers[0]).toMatchObject({ guest: 'g1', members: [{ species: 'Mr. Mime', dish: 'apple_slices' }] });
+
+        while (s.customers[0].phase !== 'waiting') s = stepKitchen(s, []);
+        const [tx, ty] = atTable(s, 0);
+        s = stepKitchen(s, [ia(0, tx, ty)]);
+        expect(s.orders).toMatchObject([{ dish: 'apple_slices', guest: 'g1', served: false }]);
+
+        // Never storms off, however long the kitchen takes.
+        s = run(s, (R.patience.food + R.patience.foodPerTier) * R.tickHz + 20);
+        expect(s.phase).toBe('service');
+        expect(s.customers[0].phase).toBe('ordered');
+        expect(s.score.lost).toBe(0);
+
+        plateOf(s, 0, 'apple_red');
+        s = stepKitchen(s, [ia(0, tx, ty)]);
+        expect(s.customers[0].phase).toBe('eating');
+        expect(s.orders[0]).toMatchObject({ served: true, pay: 0, tip: 0 });
+        expect(s.guests![0].st).toBe('plated');
+        expect(s.score).toEqual(score);
+
+        s = run(s, R.eatSeconds * R.tickHz);
+        expect(s.customers[0].phase).toBe('leaving');
+        expect(s.guests![0].st).toBe('ate');
+        while (s.customers.length > 0) s = stepKitchen(s, []);
+        // The record outlives the customer, so a new host reads what happened.
+        expect(s.guests).toEqual([expect.objectContaining({ o: 'g1', st: 'ate' })]);
+    });
+
+    it('asks a timed dish in the middle band, and takes nothing from the RNG to do it', () => {
+        let s = serving({ menu: ['steak', 'apple_slices', 'oran_stew'] });
+        s = stepKitchen(s, [guest('g1', 'steak')]);
+        while (s.customers[0].phase !== 'waiting') s = stepKitchen(s, []);
+        const [tx, ty] = atTable(s, 0);
+        const took = stepKitchen(s, [ia(0, tx, ty)]);
+        const idle = stepKitchen(s, []);
+        expect(took.orders).toMatchObject([{ dish: 'steak', done: 1, guest: 'g1' }]);
+        expect(took.rng).toBe(idle.rng);
+    });
+
+    it('is refused, the same on every client, outside service, off the menu, twice, in a run, or at a full door', () => {
+        const countdown = initKitchen(setup({ countdownSeconds: 3 }));
+        expect(stepKitchen(countdown, [guest('g1')]).guests).toBeUndefined();
+
+        let s = serving();
+        expect(stepKitchen(s, [guest('g1', 'steak')]).guests).toBeUndefined();
+        s = stepKitchen(s, [guest('g1'), guest('g1')]);
+        expect(s.guests).toHaveLength(1);
+        expect(s.customers).toHaveLength(1);
+
+        let last = serving();
+        while (last.phase !== 'lastOrders') last = stepKitchen(last, []);
+        expect(stepKitchen(last, [guest('g2')]).guests).toBeUndefined();
+
+        let full = serving();
+        const grid = gridOf(full);
+        for (const t of grid.tables) full.cells[t].count = 1;
+        full.schedule = Array.from({ length: grid.queue.length }, () => ({
+            tick: full.tick + 1,
+            size: 1,
+            species: ['Bidoof'],
+            order: ['apple_slices'],
+        }));
+        full.nextArrival = 0;
+        full = stepKitchen(full, []);
+        expect(full.customers.filter(g => g.phase === 'queue')).toHaveLength(grid.queue.length);
+        const refused = stepKitchen(full, [guest('g3')]);
+        expect(refused.guests).toBeUndefined();
+        expect(refused.score.lost).toBe(full.score.lost);
+    });
+
+    it('guestGone walks out a guest not yet fed, as nobody\'s loss, and leaves a fed one eating', () => {
+        let s = serving();
+        s.score.combo = 13;
+        s = stepKitchen(s, [guest('g1'), guest('g2')]);
+        while (s.customers.some(g => g.phase !== 'waiting')) s = stepKitchen(s, []);
+        const [tx, ty] = atTable(s, 0, 0);
+        s = stepKitchen(s, [ia(0, tx, ty)]);
+        plateOf(s, 0, 'apple_red');
+        s = stepKitchen(s, [ia(0, tx, ty)]);
+        expect(s.guests!.map(g => g.st)).toEqual(['plated', 'in']);
+
+        s = stepKitchen(s, [gone('g1'), gone('g2')]);
+        expect(s.guests!.map(g => g.st)).toEqual(['plated', 'gone']);
+        expect(s.customers.find(g => g.guest === 'g1')!.phase).toBe('eating');
+        expect(s.customers.find(g => g.guest === 'g2')!.phase).toBe('leaving');
+        expect(s.score).toMatchObject({ lost: 0, combo: 13 });
+        // Gone is gone: the same order id never walks in again this service.
+        expect(stepKitchen(s, [guest('g2')]).guests).toHaveLength(2);
+    });
+
+    it('a guest whose dish reached the table has eaten when the doors close', () => {
+        let s = serving({ serviceSeconds: 60 });
+        s = stepKitchen(s, [guest('g1')]);
+        while (s.customers[0].phase !== 'waiting') s = stepKitchen(s, []);
+        const [tx, ty] = atTable(s, 0);
+        s = stepKitchen(s, [ia(0, tx, ty)]);
+        plateOf(s, 0, 'apple_red');
+        s = stepKitchen(s, [ia(0, tx, ty)]);
+        expect(s.guests![0].st).toBe('plated');
+        s.clock.end = s.tick + 1;
+        s = stepKitchen(s, []);
+        expect(s.phase).toBe('ended');
+        expect(s.guests![0].st).toBe('ate');
+    });
+
+    it('a service with no guest carries no guests field, so its hash is what it always was', () => {
+        const s = run(serving(), 200);
+        expect('guests' in s).toBe(false);
+    });
+});
+
 describe('kitchen machine — parking (§3.6)', () => {
     it('park stops a chef and ignores its intents; resume brings it back', () => {
         let s = quiet();
