@@ -62,3 +62,44 @@
 | mop 16x24 | `7a745f89-2855-4688-9730-47a065dea08b` | Misaligned sheet; the mop has no art yet |
 | chair 16x24 | `8c0aab5f-3092-4983-9def-e11f471b5546` | Job failed (410); not charged |
 | facade v1 | `4348e52c-405b-4277-afa2-11dad570b70a` | The guild-tree style reference leaked into the picture as a white tree |
+
+## Timed food frames (2026-11-15, ticket #4283, atlas v2)
+
+The steak and the hotcakes at their five doneness stages, 12x12 each (`food_<dish>_<stage>`, `inventory.md` "Timed food and the doneness gauge"). A preview of the ten as shipped, with a red-green color-blind simulation under each row, is `food-frames.png`.
+
+**Generations used: 140** (balance went from 647 to 507 subscription generations; $0 of paid credit): 14 `create_image_pro` calls at 16x16, 10 generations and 64 candidates each.
+
+**Every call:** 16x16, transparent, `style_copy` outline + detail + shading from the style reference, and a sub-palette of `style-guide.md`'s 29 hexes (ink and oak for all; the reds and creams for the steak; the creams and brass for the hotcakes; no metal, green or water).
+
+**Style reference** (an upload, kept for 3 days, so expired by 2026-11-18): `upload:c92a06b3-6e51-4854-8200-5499234cee79`, the same crop of `feature/district/north-v3.png` at (196,380)-(640,560) as the 2026-11-06 set.
+
+**The canvas cannot be smaller than 16x16, and the model does not obey a size in the prompt.** "About 11 pixels wide" gave 12 px pieces for some subjects and 14 px for others (every rare steak and every hotcake stack). So three picks are 14 px wide and were cut to 12 by dropping whole columns or rows from the middle of a flat run, never by scaling.
+
+| Frame | Job id | Pick | Clean-up beyond the common steps |
+|---|---|---|---|
+| `food_steak_raw` | `2320a923-ba5d-40de-b100-f89e9a7858ba` | 33 (12x10) | — |
+| `food_steak_rare` | `c260cec8-b2a0-43f8-9c27-2cfa8bea7a46` | 16 (14x10) | columns 2 and 11 of its bounding box dropped (12x10) |
+| `food_steak_medium` | `0199e0a3-7d8d-4b77-9cb8-379dbff1e7aa` | 10 (10x9) | — |
+| `food_steak_well` | `4e7986f1-0247-4f63-926e-d8d5f3a98632` | 33 (10x10) | — |
+| `food_steak_burnt` | `32f733fd-f76d-42c7-8873-c16c7da0953e` | 10 (11x10) | — |
+| `food_hotcakes_batter` | `0cd175ca-c860-46ad-8f7e-5617b9c587df` | 12 (12x11) | — |
+| `food_hotcakes_fluffy` | `88c6574a-7637-490f-bd36-5f06daff230c` | 34 (12x10) | — |
+| `food_hotcakes_golden` | `352a1b96-1684-4822-92b1-cec4981d210c` | 16 (14x14) | columns 3 and 10 and rows 5 and 12 dropped (12x12) |
+| `food_hotcakes_crispy` | `e2bda4a1-2b43-4e48-af9c-81e241315a15` | 62 (14x12) | columns 3 and 10 dropped (12x12) |
+| `food_hotcakes_burnt` | `01027dce-4de1-4ce9-8267-6ae1ab551e83` | 38 (11x10) | — |
+
+**Common clean-up, by script, the same for all ten:** alpha thresholded to 0 or 255; cropped to the bounding box; every pixel snapped to the nearest of the 29 palette colors (the calls were already palette-locked, so this moved nothing); every opaque pixel that touches transparency repainted ink `#282018` (the candidates came back outlined in `#483830` or oak, and the style guide's outer edge is ink); centered on a 12x12 canvas. No pixel was drawn by hand. No candidate had a baked shadow.
+
+**How the stages differ without color:**
+
+- Steak: raw is the widest oval with a fat rim and no marks; rare is a squarer cut with a pale rim and ONE diagonal sear line; medium is smaller, has lost its pale rim and carries scattered sear dots; well done is a compact round with a full grid of grill marks; burnt is a solid dark lump with a jagged outline.
+- Hotcakes: batter is a pale flat pour with an uneven edge; fluffy is one thick cake with a speckled top over a pale side; golden is a three-layer stack with seam lines; crispy is the same stack gone dark, with a broken crust on top; burnt is a black crumbled round with notches in its edge.
+
+### Generated and rejected (kept so they are not paid for twice)
+
+| Name | Job id | Why rejected |
+|---|---|---|
+| steak medium, first run | `07525f41-ace7-42fa-a2d3-2ab74140ba42` | Every candidate 14 px wide; the set spans raw to well done at random, so it was no use as one stage |
+| steak rare, first run | `09cf3b7c-14fe-4bb8-8993-c6fe8bc92f2f` | 14 px wide and edged in oak brown; the rerun (`c260cec8…`) is as wide but has a clean dark edge |
+| hotcakes crispy, first run | `316ad6da-d266-4aa1-8bc7-5424a17e7373` | 14x14 or 14x13, reads as a nest; the rerun is the one used |
+| hotcakes golden, rerun | `d54a5def-9292-4718-86d2-6d6e3a969e70` | Flat 10x10 discs with no outline and no layers; the first run is the one used |

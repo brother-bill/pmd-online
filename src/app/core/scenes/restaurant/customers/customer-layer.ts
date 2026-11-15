@@ -17,6 +17,7 @@ import { CustomerBubbles, dishIconKey, loadDishIcons } from './customer-bubbles'
 import { poseCustomer, seatFacing, type CustomerBody } from './customer-pose';
 import { KITCHEN_TEXT_PX } from '../kitchen-text';
 import { TABLE_TOP_LIFT, TableTops } from './table-tops';
+import { WalkSpacing, type WalkPoint } from './walk-spacing';
 import { applyCustomerShadow, customerShadow, tableDepth } from './seated-shadow';
 
 /**
@@ -47,6 +48,13 @@ const INK = 0x1d1f3e;
 
 const COIN_POP_MS = 900;
 const DIRTY_PLATES_DRAWN = 4;
+/**
+ * How far behind the member ahead a walking member is drawn, world px
+ * (`walk-spacing.ts`). Under a cell (16 px), so two neighbouring seats are
+ * already that far apart and sitting down never jumps. Drawing geometry, not
+ * tuning: the machine's positions are untouched. The idle crowd draws with it too.
+ */
+export const WALK_SPACING_PX = 12;
 
 /** A member's identity across ticks: its group and its seat in the group. */
 const memberKey = (group: number, index: number) => `${group}:${index}`;
@@ -87,6 +95,7 @@ export class CustomerLayer implements KitchenLayer {
     private readonly pops = new Set<Phaser.GameObjects.GameObject>();
     private readonly meters: Phaser.GameObjects.Graphics;
     private readonly tables: TableTops;
+    private readonly spacing = new WalkSpacing(WALK_SPACING_PX);
     private preloaded = false;
     /**
      * The cast's managers are in. Spawning waits for it, so every actor of a
@@ -136,12 +145,22 @@ export class CustomerLayer implements KitchenLayer {
         for (const group of state.customers) {
             const was = before.get(group.id);
             const cues = bubblesFor(group, state.orders);
+            const drawn = this.spacing.place(
+                group.members.map((member, index) => {
+                    const from = was?.members[index] ?? member;
+                    return {
+                        key: memberKey(group.id, index),
+                        at: interpolated(from, member, alpha),
+                        walking: member.x !== from.x || member.y !== from.y,
+                    };
+                }),
+            );
             group.members.forEach((member, index) => {
                 const key = memberKey(group.id, index);
                 live.add(key);
                 const body = this.bodyFor(key, group, index, member, state);
                 if (!body) return;
-                this.place(body, group, member, was?.members[index] ?? member, alpha);
+                this.place(body, group, member, was?.members[index] ?? member, drawn[index]);
                 const cue = cues[index];
                 if (cue && !glance) {
                     liveBubbles.add(key);
@@ -154,6 +173,7 @@ export class CustomerLayer implements KitchenLayer {
             this.stage?.remove(body.actor);
             this.bodies.delete(key);
         }
+        this.spacing.sweep(live);
         this.bubbles.sweep(liveBubbles);
         this.drawMeters(state);
         this.drawTables(state);
@@ -167,6 +187,7 @@ export class CustomerLayer implements KitchenLayer {
         this.stage?.destroyAll();
         this.bodies.clear();
         this.spawning.clear();
+        this.spacing.clear();
         this.meters.destroy();
         this.tables.destroy();
     }
@@ -219,16 +240,12 @@ export class CustomerLayer implements KitchenLayer {
         return null;
     }
 
-    /** Position, facing and animation from the machine — never from a tween. */
-    private place(
-        body: CustomerBody,
-        group: CustomerState,
-        to: CustomerMember,
-        from: CustomerMember,
-        alpha: number,
-    ): void {
-        const a = Math.min(1, Math.max(0, alpha));
-        const at = unitsToWorld(from.x + (to.x - from.x) * a, from.y + (to.y - from.y) * a);
+    /**
+     * Facing and animation from the machine — never from a tween — at `at`:
+     * the machine's position, or a walking member's spot behind the one ahead
+     * (`WalkSpacing`).
+     */
+    private place(body: CustomerBody, group: CustomerState, to: CustomerMember, from: CustomerMember, at: WalkPoint): void {
         const { sprite, shadow } = body.actor;
         sprite.setPosition(at.x, at.y);
         shadow.setPosition(at.x, at.y);
@@ -366,6 +383,12 @@ export class CustomerLayer implements KitchenLayer {
             onComplete: done,
         });
     }
+}
+
+/** A member's world position between two applied ticks. */
+function interpolated(from: CustomerMember, to: CustomerMember, alpha: number): WalkPoint {
+    const a = Math.min(1, Math.max(0, alpha));
+    return unitsToWorld(from.x + (to.x - from.x) * a, from.y + (to.y - from.y) * a);
 }
 
 /**

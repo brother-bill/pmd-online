@@ -9,7 +9,7 @@ import { WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
  * Spinda's Café, from OUTSIDE (doc 45 §5.2).
  *
  * The owner-approved café art (2026-11-06, `docs/design/cafe-art/`
- * `facade-logo.png`) — `feature/cafe/v1/facade.png`, 107×75, not the 120×80
+ * `facade-logo.png`) — `feature/cafe/v2/facade.png`, 107×75, not the 120×80
  * of facade-v1 — standing on the Spinda station's anchor: a cream half-timbered
  * café under a red tile gable, Spinda's emblem in the gable, a brick chimney
  * on the right shoulder, a red-and-cream awning, two lit windows with window
@@ -192,7 +192,7 @@ export const RESTAURANT_FACADE = {
 /** The painting (the approved café art): Phaser texture key and CDN path. The scene preloads it; the facade draws it when it landed. */
 export const RESTAURANT_FACADE_TEXTURE = {
     key: 'restaurant-facade-v2',
-    path: 'feature/cafe/v1/facade.png',
+    path: 'feature/cafe/v2/facade.png',
     width: 107,
     height: 75,
 } as const;

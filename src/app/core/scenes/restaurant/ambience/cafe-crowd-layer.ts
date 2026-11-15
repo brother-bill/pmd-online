@@ -11,6 +11,8 @@ import { CustomerBubbles, dishIconKey, loadDishIcons } from '../customers/custom
 import type { BubbleContent } from '../customers/customer-bubbles';
 import { TABLE_TOP_LIFT, TableTops } from '../customers/table-tops';
 import { poseCustomer, seatFacing, type CustomerBody } from '../customers/customer-pose';
+import { WALK_SPACING_PX } from '../customers/customer-layer';
+import { WalkSpacing, type WalkPoint } from '../customers/walk-spacing';
 import { applyCustomerShadow, customerShadow, tableDepth } from '../customers/seated-shadow';
 import type { RestaurantLayout } from '../restaurant-map';
 import { cellCentre, unitsToWorld } from '../restaurant-map';
@@ -79,6 +81,8 @@ export class CafeCrowdLayer {
     private readonly spawning = new Set<string>();
     /** Each guest's position one tick back, for interpolating between ticks as the shift does. */
     private readonly prev = new Map<CrowdGuest, { x: number; y: number }>();
+    /** Each walking guest's trail, so a pair whose routes meet is drawn one behind the other (the shift's rule). */
+    private readonly spacing = new WalkSpacing(WALK_SPACING_PX);
     private acc = 0;
     private castReady = false;
     private platesDrawn = '';
@@ -132,6 +136,7 @@ export class CafeCrowdLayer {
         this.bodies.clear();
         this.spawning.clear();
         this.prev.clear();
+        this.spacing.clear();
         this.plates.destroy();
     }
 
@@ -146,13 +151,23 @@ export class CafeCrowdLayer {
         const live = new Set<string>();
         const liveBubbles = new Set<string>();
         for (const party of this.crowd.parties) {
-            party.members.forEach((guest, index) => {
-                if (!guestShown(party, guest)) return;
+            const shown = party.members.flatMap((guest, index) => (guestShown(party, guest) ? [{ guest, index }] : []));
+            const drawn = this.spacing.place(
+                shown.map(({ guest, index }) => {
+                    const from = this.prev.get(guest) ?? guest;
+                    return {
+                        key: guestKey(party, index),
+                        at: unitsToWorld(from.x + (guest.x - from.x) * alpha, from.y + (guest.y - from.y) * alpha),
+                        walking: guest.x !== from.x || guest.y !== from.y,
+                    };
+                }),
+            );
+            shown.forEach(({ guest, index }, i) => {
                 const key = guestKey(party, index);
                 live.add(key);
                 const body = this.bodyFor(key, party, index, guest);
                 if (!body) return;
-                this.place(body, party, guest, alpha);
+                this.place(body, party, guest, drawn[i]);
                 if (guest.cue) {
                     liveBubbles.add(key);
                     this.bubbles.show(key, this.bubbleContent(guest.cue), body.actor.sprite);
@@ -164,6 +179,7 @@ export class CafeCrowdLayer {
             this.stage?.remove(body.actor);
             this.bodies.delete(key);
         }
+        this.spacing.sweep(live);
         this.bubbles.sweep(liveBubbles);
         this.drawPlates();
     }
@@ -191,9 +207,9 @@ export class CafeCrowdLayer {
         return null;
     }
 
-    private place(body: CustomerBody, party: CrowdParty, guest: CrowdGuest, alpha: number): void {
+    /** Pose and facing from the guest's tick; drawn at `at` (`WalkSpacing`'s spot while walking). */
+    private place(body: CustomerBody, party: CrowdParty, guest: CrowdGuest, at: WalkPoint): void {
         const from = this.prev.get(guest) ?? guest;
-        const at = unitsToWorld(from.x + (guest.x - from.x) * alpha, from.y + (guest.y - from.y) * alpha);
         const { sprite, shadow } = body.actor;
         sprite.setPosition(at.x, at.y);
         shadow.setPosition(at.x, at.y);

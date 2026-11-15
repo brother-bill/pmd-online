@@ -5,8 +5,8 @@ import { foodTexture } from './food-art';
 /**
  * `foodTexture` picks the café atlas's food frame when the loaded atlas
  * carries it, and paints the food otherwise: before the atlas is in, and
- * for an atlas version without the food frames (v1, until the PixelLab
- * frames land). The pan, the plate, the crate and the gauge's chip all draw
+ * for an atlas without the food frames (as v1 was; v2 carries all ten).
+ * The pan, the plate, the crate and the gauge's chip all draw
  * what it returns.
  */
 function sceneWith(atlasFrames: readonly string[] | null): { scene: Phaser.Scene; painted: string[] } {

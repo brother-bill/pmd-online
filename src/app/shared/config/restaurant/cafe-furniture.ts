@@ -18,13 +18,13 @@ import type { CellKind } from './blueprints';
 
 /** The atlas: texture key and CDN paths (`feature/cafe/<version>/`). */
 export const CAFE_ATLAS = {
-    key: 'cafe-art-v1',
-    image: 'feature/cafe/v1/cafe-art.png',
-    json: 'feature/cafe/v1/cafe-art.json',
+    key: 'cafe-art-v2',
+    image: 'feature/cafe/v2/cafe-art.png',
+    json: 'feature/cafe/v2/cafe-art.json',
 } as const;
 
 /** The HUD's frames and icons, as single images for the DOM (`ui/<name>.png`). */
-export const CAFE_UI_PATH = 'feature/cafe/v1/ui';
+export const CAFE_UI_PATH = 'feature/cafe/v2/ui';
 
 export type CafeCounterVariant = 'left' | 'middle' | 'right' | 'single';
 
@@ -142,10 +142,10 @@ export const CAFE_VESSEL_ART = {
  * bands (`DishDef.doneness` order), burnt (`docs/design/cafe-art/inventory.md`,
  * "Timed food and the doneness gauge"). Each is 12×12, seen from above.
  *
- * The v1 atlas has none of them yet: they come from the PixelLab pipeline.
- * Until they are in, `foodTexture()` (`stations/food-art.ts`) paints the food
- * from `DONENESS_LOOKS`, and it keeps doing so for any frame the loaded atlas
- * lacks, so a cached v1 atlas never shows a gap.
+ * The v2 atlas carries all ten, from the PixelLab pipeline
+ * (`docs/design/cafe-art/pixellab-ids.md`); v1 had none. Until the atlas is
+ * in, `foodTexture()` (`stations/food-art.ts`) paints the food from
+ * `DONENESS_LOOKS`, and it keeps doing so for any frame a loaded atlas lacks.
  */
 export const CAFE_FOOD_FRAMES: Readonly<Record<string, readonly [string, string, string, string, string]>> = {
     steak: ['food_steak_raw', 'food_steak_rare', 'food_steak_medium', 'food_steak_well', 'food_steak_burnt'],
