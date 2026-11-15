@@ -1627,6 +1627,39 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "Spinda's Café room and HUD (the 2026-11-06 set): tables, stools, the chopping board, plates, pan, bin, drying rack, Shuckle juice press, call bell, radio, window, menu board, potted plant, rug, Spinda's emblem, the café's front, the dialog panel and the menu buttons"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, with the Guild Grounds painting as the style reference. The rest of the café's art (counters, floors, walls, stove, crates, HUD icons) has no generator recorded"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "18"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "feature/cafe/v1/ (cafe-art.png, facade.png, ui/), carried into feature/cafe/v2/"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "Spinda's Café timed food: the steak and the hotcakes at five doneness stages each"
                                 }
                             ],
