@@ -8118,7 +8118,8 @@
                     "menuLong": "A menu holds at most five dishes.",
                     "uncookable": "This layout can't cook every dish on the menu.",
                     "crates": "This layout doesn't have crates for every ingredient on the menu."
-                }
+                },
+                "cafeCard": "Today's menu is the café's: its room, its dishes, one service."
             },
             "radio": {
                 "name": "Radio",
@@ -9101,7 +9102,8 @@
                     "crewRemoved": "{{name}} left the crew.",
                     "settings": "The café's settings are up.",
                     "reported": "Thanks. The name was reported.",
-                    "failed": "That didn't go through. Try again."
+                    "failed": "That didn't go through. Try again.",
+                    "kitchenJoined": "You're in the crew's kitchen."
                 },
                 "news": {
                     "claiming": "The café is free! Volunteer within {{s}} seconds.",
@@ -9128,6 +9130,14 @@
                         "name": "Harbor Blue Café",
                         "look": "Navy awning, berry tablecloths"
                     }
+                },
+                "kitchen": {
+                    "join": "Go to the crew's kitchen",
+                    "inside": "You're in the crew's kitchen. Cook the orders at the chef's table.",
+                    "confirmTitle": "Join the crew's kitchen?",
+                    "confirmBody": "You'll leave your party to cook with the café's crew.",
+                    "confirm": "Join the crew",
+                    "cancel": "Stay in my party"
                 }
             }
         },

@@ -2152,6 +2152,12 @@ export class PartySessionService {
             .map(peer => peer.peerId);
     }
 
+    /** A world peer's leader species, from their world presence; null when they have none here. */
+    worldPeerSpecies(worldPeerId: string): string | null {
+        const species = this._worldPeers().get(worldPeerId)?.species;
+        return species && species !== 'Unknown' ? species : null;
+    }
+
     /** A world peer's pseudonym (§9): their presence, or failing that the roster. */
     worldPeerName(worldPeerId: string): string | null {
         return (

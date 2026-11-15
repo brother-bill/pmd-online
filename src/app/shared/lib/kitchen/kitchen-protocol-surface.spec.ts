@@ -22,10 +22,12 @@ const PINNED_KINDS = [
     // KitchenIntent (4): the whole of what a chef can press — R13 added the
     // chop stroke `st` (doc 45 §16.2), reliable and counted.
     'mv', 'ia', 'wk', 'st',
-    // KitchenHostInput (14): what only the host injects into a frame —
-    // the session's five, and the run's nine (doc 45 §16.6; R18 hung the sign).
+    // KitchenHostInput (16): what only the host injects into a frame —
+    // the session's five, the run's nine (doc 45 §16.6; R18 hung the sign),
+    // and the Zosma café's two guests (doc 75 §3.5).
     'park', 'resume', 'release', 'hostChanged', 'handoff',
     'buy', 'layout', 'menu', 'radio', 'sign', 'open', 'next', 'retire', 'paused',
+    'guest', 'guestGone',
 ].sort();
 
 describe('kitchen protocol surface (doc 45 §3.3)', () => {

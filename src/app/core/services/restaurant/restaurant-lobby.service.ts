@@ -30,6 +30,11 @@ import {
     sameConfig,
 } from './restaurant-lobby';
 
+/** The Zosma café's card (doc 75 §3.6): the café's menu, on its own room, one service. */
+export interface ZosmaCafeCard {
+    menu: readonly string[];
+}
+
 /**
  * Spinda's chef's table (doc 45 §1.2, §3.8, §12) — the lobby as a service,
  * over `TableSessionService` with `gameId: 'restaurant'`.
@@ -68,13 +73,33 @@ export class RestaurantLobbyService {
     private readonly _unlocks = signal<RestaurantUnlocks>(NEW_PLAYER_UNLOCKS);
     private readonly _checkpoints = signal<readonly RestaurantCheckpointEntry[]>([]);
     private readonly _draft = signal<RestaurantConfig>(quickStartConfig(DEFAULT_BLUEPRINT_ID));
+    private readonly _cafeCard = signal<ZosmaCafeCard | null>(null);
+    /** Who may take a seat while the café's card is on (doc 75 §3.2); `null` = anyone. */
+    private seatRule: ((peer: string) => boolean) | null = null;
 
     /** Café progress the lobby offers from — the host's, since it is their café (§1.2). */
     readonly unlocks = this._unlocks.asReadonly();
     /** This save's checkpoints, newest first — the *Continue* tab (§13.4). */
     readonly checkpoints = this._checkpoints.asReadonly();
-    /** This client's picks — local, never on the wire until proposed. */
-    readonly draft = this._draft.asReadonly();
+    /**
+     * The Zosma café's card (doc 75 §3.6, S1), while this party is the café's
+     * crew: the café's own room and menu, one service, no run. `null`
+     * otherwise. `ZosmaCafeKitchenService` sets it.
+     */
+    readonly cafeCard = this._cafeCard.asReadonly();
+    /**
+     * This client's picks — local, never on the wire until proposed. Under
+     * the café's card its layout, menu and run are the café's, whatever was
+     * picked; the palette and assists stay the dealer's.
+     */
+    readonly draft = computed<RestaurantConfig>(() => {
+        const draft = this._draft();
+        const card = this._cafeCard();
+        if (!card) return draft;
+        const locked: RestaurantConfig = { ...draft, blueprintId: DEFAULT_BLUEPRINT_ID, menu: [...card.menu] };
+        delete locked.run;
+        return locked;
+    });
 
     /** The chef's table, when this client is at it (null otherwise). */
     readonly state = computed(() =>
@@ -105,9 +130,9 @@ export class RestaurantLobbyService {
             !this.vetoSpent(),
     );
     /** Why the draft cannot be proposed or dealt (an i18n key), or null. */
-    readonly draftProblem = computed(() => configProblem(this._draft()));
+    readonly draftProblem = computed(() => configProblem(this.draft()));
     /** The host's draft differs from the live card — Propose has something to send. */
-    readonly draftUnproposed = computed(() => !sameConfig(this._draft(), this.proposal()));
+    readonly draftUnproposed = computed(() => !sameConfig(this.draft(), this.proposal()));
     readonly canPropose = computed(
         () =>
             this.isHost() &&
@@ -130,6 +155,19 @@ export class RestaurantLobbyService {
 
     setCheckpoints(entries: readonly RestaurantCheckpointEntry[]): void {
         this._checkpoints.set(entries);
+    }
+
+    // ─── the Zosma café (doc 75 §3.2, §3.6) ───
+
+    /**
+     * Lock the card to the café (`card`), and let only peers `maySit` passes
+     * take a seat, or lift both (`null`). The seat rule is read live on every
+     * `sit` the table host validates, so it follows the café's crew as it
+     * changes; a peer it refuses can still watch.
+     */
+    setCafeCard(card: ZosmaCafeCard | null, maySit: ((peer: string) => boolean) | null = null): void {
+        this._cafeCard.set(card === null ? null : { menu: [...card.menu] });
+        this.seatRule = card === null ? null : maySit;
     }
 
     // ─── the draft ───
@@ -156,14 +194,17 @@ export class RestaurantLobbyService {
     /** Sit at the chef's table (Cook together). The draft becomes the card if we host. */
     joinTable(): void {
         if (!this.atTable()) {
-            this.table.openCustom(
-                RESTAURANT_TABLE_DEF,
-                RESTAURANT_GAME_ID,
-                RESTAURANT_TABLE_ID,
-                RESTAURANT_TABLE_OPTIONS,
-            );
+            this.table.openCustom(RESTAURANT_TABLE_DEF, RESTAURANT_GAME_ID, RESTAURANT_TABLE_ID, {
+                ...RESTAURANT_TABLE_OPTIONS,
+                maySit: peer => this.seatRule?.(peer) ?? true,
+            });
         }
         if (this.canPropose()) this.propose();
+    }
+
+    /** May `peer` sit at the chef's table now? Always, but under the café's crew rule. */
+    maySit(peer: string): boolean {
+        return this.seatRule?.(peer) ?? true;
     }
 
     leaveTable(): void {
@@ -189,7 +230,7 @@ export class RestaurantLobbyService {
     /** Host: put the draft on the table as the card. */
     propose(): void {
         if (!this.canPropose()) return;
-        this.table.propose(structuredClone(this._draft()));
+        this.table.propose(structuredClone(this.draft()));
     }
 
     /**
@@ -206,8 +247,10 @@ export class RestaurantLobbyService {
             .map(seat => this.seatFor(seat.id, selfSpecies));
         const seed = TableSessionService.drawSeed();
         // The host's game day picks the special and rides the start payload,
-        // so every peer cooks the same one whatever its own clock says.
-        const start = buildRestaurantStart(card, seed, chefs, this.serverClock.gameDay(), run);
+        // so every peer cooks the same one whatever its own clock says. The
+        // café's card deals one service, never a run (doc 75 §3.6).
+        const facts = this._cafeCard() ? undefined : run;
+        const start = buildRestaurantStart(card, seed, chefs, this.serverClock.gameDay(), facts);
         this.table.start(seed, start);
     }
 
@@ -217,7 +260,7 @@ export class RestaurantLobbyService {
      * then chose Solo is not holding a seat in somebody else's lobby.
      */
     solo(selfSpecies: string, run?: KitchenRunSetup): RestaurantStart | null {
-        const draft = this._draft();
+        const draft = this.draft();
         if (configProblem(draft) !== null) return null;
         this.leaveTable();
         return buildRestaurantStart(

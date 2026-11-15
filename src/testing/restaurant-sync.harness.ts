@@ -1,11 +1,14 @@
-import { mulberry32 } from '@singularity/pmd-contracts';
+import { CAFE_ORDER_STATES, mulberry32, type CafeOrderState } from '@singularity/pmd-contracts';
+import { CafeKitchenDriver } from '../app/core/services/restaurant/cafe-kitchen-driver';
+import type { CafeState } from '../app/shared/lib/kitchen/zosma-cafe';
+import { fakeCafeState } from './fake-world-socket';
 import type { KitchenMessage, KitchenTransport } from '../app/core/services/restaurant/kitchen-transport';
 import { parseKitchenMessage } from '../app/core/services/restaurant/kitchen-transport';
 import type { KitchenSessionOptions } from '../app/core/services/restaurant/restaurant-session';
 import { KitchenSession } from '../app/core/services/restaurant/restaurant-session';
 import type { KitchenState } from '../app/shared/lib/kitchen/kitchen-machine';
 import { gridOf } from '../app/shared/lib/kitchen/kitchen-machine';
-import type { CkFramePayload, KitchenDir } from '../app/shared/lib/kitchen/kitchen-protocol';
+import type { CkFramePayload, KitchenDir, KitchenHostInput } from '../app/shared/lib/kitchen/kitchen-protocol';
 
 /**
  * A lossy, seeded fake party room for the café's sync spec (doc 45 §8.2) —
@@ -306,4 +309,114 @@ export function iaCount(frames: readonly CkFramePayload[], chef: number): number
         }
     }
     return n;
+}
+
+// ─── the Zosma café (doc 75 §3.5) ───
+
+/** A party peer's world id in the café rigs: `w-` and the party id. */
+export const widOf = (peer: string): string => `w-${peer}`;
+
+/** One `orderState` the fake relay was sent, and whether it took it. */
+export interface CafeMoveRecord {
+    from: string;
+    order: string;
+    st: CafeOrderState;
+    taken: boolean;
+}
+
+/**
+ * The relay's café, as far as the kitchen reads it (`apps/pmd-world`'s
+ * `cafe.ts` and `cafe-orders.ts`): a head chef, a crew, an order book. It
+ * keeps the rules the kitchen leans on: `orderState` from the crew only and
+ * forward only, and a cancelled order simply missing from the next state.
+ * Every client reads the same `cafe` at once; the relay's own latency is
+ * not this spec's subject.
+ */
+export class FakeCafeRelay {
+    cafe: CafeState;
+    readonly moves: CafeMoveRecord[] = [];
+    private nextId = 0;
+
+    constructor(chef: string, cooks: readonly string[], menu: readonly string[]) {
+        this.cafe = fakeCafeState({
+            status: 'held',
+            chef: { peer: chef, since: 0 },
+            crew: [chef, ...cooks],
+            settings: { name: "Spinda's Café", menu: [...menu], theme: 'classic', open: 1 },
+        });
+    }
+
+    /** A visitor orders `dish`: the relay's id for it. */
+    place(from: string, dish: string): string {
+        const id = (++this.nextId).toString(36);
+        this.cafe = { ...this.cafe, orders: [...this.cafe.orders, { id, from, dish, st: 'placed' }] };
+        return id;
+    }
+
+    /** The visitor cancelled, or left the room: the order is gone from the next state. */
+    cancel(id: string): void {
+        this.cafe = { ...this.cafe, orders: this.cafe.orders.filter(order => order.id !== id) };
+    }
+
+    /** The café passes to `to`, who takes a crew seat; the outgoing head chef becomes a visitor (§2.3). */
+    handOver(to: string): void {
+        const from = this.cafe.chef?.peer;
+        const crew = this.cafe.crew.filter(peer => peer !== from && peer !== to);
+        this.cafe = { ...this.cafe, chef: { peer: to, since: 1 }, crew: [to, ...crew] };
+    }
+
+    /** A cook leaves the crew (or the room). */
+    leaveCrew(peer: string): void {
+        this.cafe = { ...this.cafe, crew: this.cafe.crew.filter(member => member !== peer) };
+    }
+
+    mark(from: string, order: string, st: Exclude<CafeOrderState, 'placed'>): boolean {
+        const found = this.cafe.orders.find(o => o.id === order);
+        const taken =
+            this.cafe.crew.includes(from) &&
+            found !== undefined &&
+            CAFE_ORDER_STATES.indexOf(st) > CAFE_ORDER_STATES.indexOf(found.st);
+        this.moves.push({ from, order, st, taken });
+        if (taken) {
+            this.cafe = { ...this.cafe, orders: this.cafe.orders.map(o => (o.id === order ? { ...o, st } : o)) };
+        }
+        return true;
+    }
+
+    stateOf(id: string): CafeOrderState | null {
+        return this.cafe.orders.find(order => order.id === id)?.st ?? null;
+    }
+}
+
+/**
+ * Each client's `CafeKitchenDriver` (the app's own), stepped with the rig:
+ * the kitchen host injects, the marker marks, over the lossy room.
+ */
+export function cafeKitchen(rig: SyncRig, relay: FakeCafeRelay): ChefDriver {
+    const drivers = new Map<string, CafeKitchenDriver>();
+    return session => {
+        let driver = drivers.get(session.selfId);
+        if (!driver) {
+            const self = widOf(session.selfId);
+            driver = new CafeKitchenDriver({
+                cafe: () => relay.cafe,
+                widOf,
+                present: peer => rig.clients.get(peer)?.live ?? false,
+                speciesOf: peer => `sp-${peer}`,
+                mark: mark => relay.mark(self, mark.order, mark.st),
+                clock: rig.room.clock,
+            });
+            drivers.set(session.selfId, driver);
+        }
+        driver.step(session);
+    };
+}
+
+/** Every `guest` / `guestGone` host input in a chain of frames, in order. */
+export function guestInputs(frames: readonly CkFramePayload[]): KitchenHostInput[] {
+    return frames.flatMap(frame =>
+        frame.in.flatMap(input =>
+            'h' in input && (input.h.kind === 'guest' || input.h.kind === 'guestGone') ? [input.h] : [],
+        ),
+    );
 }

@@ -98,6 +98,16 @@ export const SUPERSEDED_INTENT_KINDS: readonly KitchenIntent['kind'][] = ['mv', 
  * - `retire`: *Close the café* in planning; the run ends, paying its days.
  * - `paused`: presentation (a solo pause stops the runner, never the
  *   machine); a no-op like `hostChanged`, so a spectator sees the chip.
+ *
+ * The Zosma café's (doc 75 §3.5): a visitor's order on the relay's book
+ * comes into a one-day service as a GUEST, a customer group of one. Only
+ * the host injects, so it is in the frames, the same on every client and
+ * under the hash. The reducer validates both (`kitchen-machine.ts`).
+ *
+ * - `guest`: the relay's order `o` (`CafeOrderIdSchema`), its `dish` and the
+ *   visitor's leader species `sp` for the view.
+ * - `guestGone`: the relay no longer lists order `o` (the visitor cancelled
+ *   or left): a guest not yet fed walks out, counted as nobody's loss.
  */
 export type KitchenHostInput =
     | { kind: 'park'; c: number }
@@ -113,7 +123,9 @@ export type KitchenHostInput =
     | { kind: 'open'; roster: { peer: string; species: string }[] }
     | { kind: 'next' }
     | { kind: 'retire' }
-    | { kind: 'paused'; on: 0 | 1 };
+    | { kind: 'paused'; on: 0 | 1 }
+    | { kind: 'guest'; o: string; dish: string; sp: string }
+    | { kind: 'guestGone'; o: string };
 
 /**
  * One entry of a frame, applied in order.

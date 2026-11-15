@@ -544,6 +544,23 @@ describe('SeqTable arbitration', () => {
         expect(host.validate(state, HOST, { kind: 'move', move: { col: 99 } })).toHaveLength(0);
     });
 
+    it('maySit refuses a seat to a peer it rules out, read live at each sit, and never the spectator stand (doc 75 §3.2)', () => {
+        const allowed = new Set([HOST]);
+        const host = new TableHost(def, 'table-1', 0, { maySit: peer => allowed.has(peer) });
+        let state = initialTableState('table-1', 'gummi-drop', HOST);
+        const run = (from: string, intent: Parameters<typeof host.validate>[2]) => {
+            const events = host.validate(state, from, intent);
+            for (const event of events) state = applyTableEvent(def, state, event);
+            return events.length;
+        };
+        expect(run(HOST, { kind: 'sit' })).toBe(1);
+        expect(run(PEER, { kind: 'sit' })).toBe(0);
+        expect(run(PEER, { kind: 'spectate' })).toBe(1);
+        allowed.add(PEER);
+        expect(run(PEER, { kind: 'sit' })).toBe(1);
+        expect(state.seats.map(seat => seat.id)).toEqual([HOST, PEER]);
+    });
+
     it('rejects an intent from a peer with no seat', () => {
         const { host, state } = seatedTable();
         expect(host.validate(state, WATCHER, { kind: 'move', move: { col: 3 } })).toHaveLength(0);
