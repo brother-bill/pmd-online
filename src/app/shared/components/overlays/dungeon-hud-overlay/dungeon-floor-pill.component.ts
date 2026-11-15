@@ -4,6 +4,8 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { floorCountKnown } from '../../../lib/dungeon/floor-reveal';
+import { CAFE_MEAL_KEYS, cafeMealBuff } from '../../../config/cafe-meals.config';
+import type { CafeMealRun } from '../../../lib/economy/cafe-meal';
 
 /** What the run's floor count is, for the pill (doc 69 §3 [B]). */
 export interface FloorPillRun {
@@ -15,6 +17,19 @@ export interface FloorPillRun {
     readonly totalFloors: () => number;
     /** The run's dungeon (its id decides whether the total is revealed). */
     readonly dungeon?: () => { readonly id: string } | null;
+    /** The run's café meal on a floor (doc 75 §4.3), or null with none. */
+    readonly cafeMealOn?: (floor: number) => CafeMealRun | null;
+}
+
+/**
+ * The pill's café meal chip (doc 75 §4.3): the buff's key and the floors it
+ * has left on `floor`, counting this one, or null once spent (or with no
+ * meal). The belly bonus has no chip: the Belly gauge already shows its max.
+ */
+export function floorPillMeal(run: FloorPillRun, floor: number): { key: string; floors: number } | null {
+    const meal = run.cafeMealOn?.(floor) ?? null;
+    const buff = meal && meal.floorsLeft > 0 ? cafeMealBuff(meal.dish) : null;
+    return meal && buff ? { key: CAFE_MEAL_KEYS[buff].chip, floors: meal.floorsLeft } : null;
 }
 
 /**
@@ -44,7 +59,8 @@ export function floorPillShownTotal(run: FloorPillRun, reads: { isCleared(id: st
 
 /**
  * The floor and turn pill, top-centre (doc 69 §3 [B], ticket H1): "Floor
- * 2/4 · Turn 44", or "Floor 7 · Turn 12" where the run has no total.
+ * 2/4 · Turn 44", or "Floor 7 · Turn 12" where the run has no total, and
+ * "· Hearty meal: 2 floors" after it while a café meal's buff lasts.
  *
  * Plain text, deliberately not a live region: the turn changes on every
  * step, and the floor change is already announced by the floor card. A
@@ -63,6 +79,9 @@ export function floorPillShownTotal(run: FloorPillRun, reads: { isCleared(id: st
                  drops plain whitespace), so a reader hears "Floor 2/4 Turn
                  44", never "2/4Turn"; the flex row draws no extra gap -->
             <span class="floor">{{ floorText() }}</span>&ngsp;<span class="dot" aria-hidden="true">·</span>&ngsp;<span class="turn">{{ t('dungeon.hud.pill.turn', { turn: store.turnNumber() }) }}</span>
+            @if (meal(); as meal) {
+                &ngsp;<span class="dot" aria-hidden="true">·</span>&ngsp;<span class="meal">{{ t(meal.key, { floors: meal.floors }) }}</span>
+            }
         </p>
     `,
     styles: [
@@ -102,6 +121,10 @@ export function floorPillShownTotal(run: FloorPillRun, reads: { isCleared(id: st
                 font-variant-numeric: tabular-nums;
             }
 
+            .meal {
+                color: var(--pmd-gold);
+            }
+
             :host-context(.phone) .pill {
                 padding: 3px 10px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
@@ -127,7 +150,10 @@ export class DungeonFloorPillComponent {
      */
     private readonly total = computed(() => floorPillShownTotal(this.run, this.progress));
 
-    /** Read at render (a method) so a language switch re-reads it. */
+    /** The café meal chip on the floor shown now (`floorPillMeal`). */
+    protected readonly meal = computed(() => floorPillMeal(this.run, this.store.floorNumber()));
+
+        /** Read at render (a method) so a language switch re-reads it. */
     protected floorText(): string {
         const floor = this.store.floorNumber();
         const total = this.total();

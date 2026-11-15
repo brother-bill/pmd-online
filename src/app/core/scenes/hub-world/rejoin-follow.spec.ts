@@ -197,4 +197,13 @@ describe('ownRunResume', () => {
         expect(ownRunResume(parked({ restedBellyBonus: 20 }), 4).restedBellyBonus).toBe(20);
         expect(ownRunResume(parked(), 2)).not.toHaveProperty('restedBellyBonus');
     });
+
+    it('keeps a café meal, its buff’s floors counted down to the party’s floor (doc 75 §4.3)', () => {
+        const meal = { dish: 'steak', floorsLeft: 2 };
+        const at = parked().floorNumber;
+        expect(ownRunResume(parked({ cafeMeal: meal }), at).cafeMeal).toEqual(meal);
+        expect(ownRunResume(parked({ cafeMeal: meal }), at + 1).cafeMeal).toEqual({ dish: 'steak', floorsLeft: 1 });
+        expect(ownRunResume(parked({ cafeMeal: meal }), at + 5).cafeMeal).toEqual({ dish: 'steak', floorsLeft: 0 });
+        expect(ownRunResume(parked(), at)).not.toHaveProperty('cafeMeal');
+    });
 });

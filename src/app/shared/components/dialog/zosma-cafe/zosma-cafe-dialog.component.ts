@@ -6,6 +6,7 @@ import type { CafeSettings } from '@singularity/pmd-contracts';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { RestaurantRecordsService } from '../../../../core/services/restaurant/restaurant-records.service';
+import { ZosmaCafeMealService } from '../../../../core/services/restaurant/zosma-cafe-meal.service';
 import { ZosmaCafePromptsService } from '../../../../core/services/restaurant/zosma-cafe-prompts.service';
 import { ZosmaCafeService } from '../../../../core/services/restaurant/zosma-cafe.service';
 import { zosmaCafeTheme } from '../../../config/zosma-cafe.config';
@@ -164,6 +165,8 @@ const TICK_MS = 500;
                                 [menu]="cafeSvc.menu()"
                                 [myOrder]="cafeSvc.myOrder()"
                                 [canOrderDish]="canOrderFn"
+                                [money]="meals.money()"
+                                [lastMeal]="meals.lastMeal()"
                                 (order)="order($event)"
                                 (cancelOrder)="cancel($event)" />
                         } @else {
@@ -241,6 +244,8 @@ export class ZosmaCafeDialogComponent {
     protected readonly data = inject<ZosmaCafeDialogData>(DIALOG_DATA);
     protected readonly cafeSvc = inject(ZosmaCafeService);
     private readonly prompts = inject(ZosmaCafePromptsService);
+    /** The visitor's Poké against the price, and what their last served meal came to (doc 75 §2.6). */
+    protected readonly meals = inject(ZosmaCafeMealService);
     private readonly records = inject(RestaurantRecordsService);
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
@@ -325,6 +330,7 @@ export class ZosmaCafeDialogComponent {
         const timer = setInterval(() => this.now.set(this.prompts.now()), TICK_MS);
         inject(DestroyRef).onDestroy(() => clearInterval(timer));
         this.records.load().catch(this.crashReports.reportRejection('ZosmaCafeDialog.records'));
+        this.meals.refreshMoney().catch(this.crashReports.reportRejection('ZosmaCafeDialog.money'));
 
         let lastCountdown: number | null = null;
         effect(() => {

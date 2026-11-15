@@ -53,6 +53,13 @@ import { isStoryRunId, storyRun } from '../../../shared/config/story-runs.config
 import { storyMissionTally, type PartyStoryWord, type StoryMissionTally } from '../../../shared/lib/story/party-story';
 import type { StoryRunDef } from '../../../shared/config/story-runs.config';
 import { TownRecordsService } from '../town-records/town-records.service';
+import { RestaurantRecordsService } from '../restaurant/restaurant-records.service';
+import {
+    cafeMealFloorsLeft,
+    cafeMealLastFloor,
+    cafeMealRunOf,
+    type CafeMealRun,
+} from '../../../shared/lib/economy/cafe-meal';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { slotScopedKey } from '../save-slots/save-slot-pointer';
@@ -94,6 +101,8 @@ export interface RunResume {
     }[];
     /** Well rested's max-belly bonus the run started with; absent = 0. */
     restedBellyBonus?: number;
+    /** The Zosma café meal the run took (doc 75 §4.3), with its buff's floors left on the saved floor; absent = none. */
+    cafeMeal?: CafeMealRun;
 }
 
 /**
@@ -319,6 +328,16 @@ export class DungeonRunService {
     /** Bumped by every run start/end, so a take that lands late is dropped. */
     private _restedRun = 0;
     /**
+     * A Zosma café meal (#4189, doc 75 §4.3) for THIS run, on Well rested's
+     * path exactly: armed by `startRun` for an expedition only, spent when
+     * the first floor is built (`takeCafeMeal`), carried by a resume. Held
+     * as the LAST floor its buff runs on, so the floors left are a function
+     * of the floor (`cafeMealOn`) and rebuilding a floor spends none. Any
+     * run start or end clears it: the meal ends on leaving the dungeon.
+     */
+    private _mealArmed = false;
+    private readonly _cafeMeal = signal<{ dish: string; lastFloor: number } | null>(null);
+    /**
      * A seed the NEXT seedless run start must take, then forget (e2e).
      *
      * Three specs used to "pin the seed" by calling `startRun` themselves
@@ -434,7 +453,7 @@ export class DungeonRunService {
         this._sparring.set(null);
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(this._partyPresent);
-        this.resetRested(this.capRunKind() === 'expedition');
+        this.resetTownCarry(this.capRunKind() === 'expedition');
     }
 
     /**
@@ -464,7 +483,7 @@ export class DungeonRunService {
         this._descent.set(null);
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(this._partyPresent);
-        this.resetRested(false);
+        this.resetTownCarry(false);
         return true;
     }
 
@@ -478,7 +497,7 @@ export class DungeonRunService {
         this._runSeed.set(payload.seed);
         this._sparring.set(payload);
         this._partyRun.set(this._partyPresent);
-        this.resetRested(false);
+        this.resetTownCarry(false);
     }
 
     /**
@@ -554,7 +573,7 @@ export class DungeonRunService {
         this._descent.set(null);
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(this._partyPresent);
-        this.resetRested(false);
+        this.resetTownCarry(false);
         return true;
     }
 
@@ -567,7 +586,7 @@ export class DungeonRunService {
         this._dojoUnrestricted.set(false);
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(false);
-        this.resetRested(false);
+        this.resetTownCarry(false);
     }
 
     /**
@@ -584,7 +603,7 @@ export class DungeonRunService {
         this._dojoUnrestricted.set(false);
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(false);
-        this.resetRested(false);
+        this.resetTownCarry(false);
         return true;
     }
 
@@ -654,7 +673,7 @@ export class DungeonRunService {
         this._descent.set(null);
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(this._partyPresent);
-        this.resetRested(false);
+        this.resetTownCarry(false);
     }
 
     /**
@@ -695,7 +714,7 @@ export class DungeonRunService {
         this._sharedMissions = null;
         this._hostFirstClear = false;
         this._partyStory = null;
-        this.resetRested(false);
+        this.resetTownCarry(false);
     }
 
     /**
@@ -705,14 +724,53 @@ export class DungeonRunService {
     setResume(resume: RunResume): void {
         this._resume = resume;
         this._restedArmed = false;
-        this._restedBellyBonus =
-            this.capRunKind() === 'expedition' ? (resume.restedBellyBonus ?? 0) : 0;
+        this._mealArmed = false;
+        const expedition = this.capRunKind() === 'expedition';
+        this._restedBellyBonus = expedition ? (resume.restedBellyBonus ?? 0) : 0;
+        const meal = expedition ? cafeMealRunOf(resume.cafeMeal) : undefined;
+        this._cafeMeal.set(meal ? { dish: meal.dish, lastFloor: cafeMealLastFloor(resume.floor, meal.floorsLeft) } : null);
     }
 
-    private resetRested(armed: boolean): void {
+    /** A run started or ended: Well rested and the café meal start over, armed only for an expedition's start. */
+    private resetTownCarry(armed: boolean): void {
         this._restedRun++;
         this._restedArmed = armed;
         this._restedBellyBonus = 0;
+        this._mealArmed = armed;
+        this._cafeMeal.set(null);
+    }
+
+    /**
+     * The run's café meal as it stands on `floor`: the dish and its buff's
+     * floors left there (0 once spent, while the belly bonus stays), or
+     * `null` when this run took no meal.
+     */
+    cafeMealOn(floor: number): CafeMealRun | null {
+        const meal = this._cafeMeal();
+        return meal ? { dish: meal.dish, floorsLeft: cafeMealFloorsLeft(meal.lastFloor, floor) } : null;
+    }
+
+    /**
+     * Settle the café meal for the run's first floor, `floor` (Well
+     * rested's `takeRestedBellyBonus`): spend the stamp if `startRun` armed a
+     * take, so the buff runs from this floor, and answer the meal on `floor`
+     * either way. Spends at most once per run; a failed take is no meal.
+     */
+    async takeCafeMeal(floor: number): Promise<CafeMealRun | null> {
+        if (!this._mealArmed) return this.cafeMealOn(floor);
+        this._mealArmed = false;
+        const run = this._restedRun;
+        const dish = await this.injector
+            .get(RestaurantRecordsService)
+            .takeMeal()
+            .catch((error: unknown) => {
+                this.injector.get(CrashReportService).reportRejection('dungeon-run/cafe-meal')(error);
+                return null;
+            });
+        // The run this take was for has ended, or another has started
+        if (run !== this._restedRun) return this.cafeMealOn(floor);
+        this._cafeMeal.set(dish ? { dish, lastFloor: cafeMealLastFloor(floor, BALANCE.cafeMeal.floors) } : null);
+        return this.cafeMealOn(floor);
     }
 
     /** This run's Well rested max-belly bonus (0 = not rested). */

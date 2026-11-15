@@ -8,6 +8,8 @@ import { sanitizeRewardFields } from './restaurant-rewards';
 import type { CafeNameRefusal } from '../kitchen/cafe-sign';
 import { cafeNameOf, checkCafeName } from '../kitchen/cafe-sign';
 import { isRecord } from '../util/is-record';
+import { cafeMealBuff } from '../../config/cafe-meals.config';
+import { cafeMealHolds } from './cafe-meal';
 
 /**
  * Spinda's Café's own save record (doc 45 §7.3, as §16.6 extends it) — and
@@ -82,6 +84,15 @@ export interface PmdRestaurantRecord {
      */
     zosmaMenu?: string[];
     zosmaTheme?: string;
+    /**
+     * The Zosma café meal this player last ate (#4189, doc 75 §4.3): the
+     * dish and the game day it was served. ONE stamp, the food-buff slot: a
+     * new meal replaces it, and the next expedition's first floor spends it
+     * (`takeMeal`) while it is under `BALANCE.cafeMeal.validGameDays` old.
+     */
+    meal?: { dish: string; day: string };
+    /** The Zosma café wage earned on game day `day` (§2.6), up to `BALANCE.cafeMeal.wageDailyCap`. */
+    zosmaWage?: { day: string; earned: number };
     // ── the run (§13.4) ──
     /** Newest first, at most `checkpointsKept`. */
     runs?: RestaurantCheckpoint[];
@@ -164,7 +175,56 @@ export function restaurantRecordOf(raw: unknown): PmdRestaurantRecord {
     if (zosmaMenu === undefined) delete record.zosmaMenu;
     else record.zosmaMenu = zosmaMenu;
     if (!CafeThemeIdSchema.safeParse(raw['zosmaTheme']).success) delete record.zosmaTheme;
+    const meal = raw['meal'];
+    if (isRecord(meal) && typeof meal['dish'] === 'string' && cafeMealBuff(meal['dish']) !== null && typeof meal['day'] === 'string') {
+        record.meal = { dish: meal['dish'], day: meal['day'] };
+    } else delete record.meal;
+    const wage = raw['zosmaWage'];
+    if (isRecord(wage) && typeof wage['day'] === 'string') {
+        record.zosmaWage = { day: wage['day'], earned: count(wage['earned']) };
+    } else delete record.zosmaWage;
     return record;
+}
+
+// ─── the Zosma café's meal and wage (#4189, doc 75 §2.6, §4.3) ───
+
+/**
+ * The record with `dish` eaten on game day `dayKey`: the meal stamp
+ * REPLACED, never added to, so one meal (the last) is all a player carries.
+ * A dish this build has no meal row for leaves the record as it was.
+ */
+export function eatMeal(record: PmdRestaurantRecord, dish: string, dayKey: string): PmdRestaurantRecord {
+    if (cafeMealBuff(dish) === null) return record;
+    return { ...record, meal: { dish, day: dayKey } };
+}
+
+/**
+ * Spend the meal stamp for a run starting on game day `today`: the record
+ * with no stamp, and the dish when it still counted (`cafeMealHolds`), else
+ * `null`. A stale stamp is cleared too. One run per meal.
+ */
+export function takeMeal(record: PmdRestaurantRecord, today: string): { record: PmdRestaurantRecord; dish: string | null } {
+    const meal = record.meal;
+    if (!meal) return { record, dish: null };
+    const next: PmdRestaurantRecord = { ...record };
+    delete next.meal;
+    return { record: next, dish: cafeMealHolds(meal.day, today) ? meal.dish : null };
+}
+
+/**
+ * Credit one dish's wage on game day `dayKey` (§2.6): `BALANCE.cafeMeal.wage`,
+ * or what is left under `wageDailyCap` today (0 once it is reached). A new
+ * day starts the tally at 0; a stamp AHEAD of `dayKey` (a clock wound back)
+ * is healed onto it with its tally kept, never read as a new day.
+ */
+export function creditWage(record: PmdRestaurantRecord, dayKey: string): { record: PmdRestaurantRecord; credited: number } {
+    const { wage, wageDailyCap } = BALANCE.cafeMeal;
+    const was = record.zosmaWage;
+    const sameDay = was !== undefined && healGameDayStamp(was.day, dayKey) === dayKey;
+    const earned = sameDay ? was.earned : 0;
+    const credited = Math.max(0, Math.min(wage, wageDailyCap - earned));
+    if (credited === 0 && sameDay && was.day === dayKey) return { record, credited };
+    return { record: { ...record, zosmaWage: { day: dayKey, earned: earned + credited } }, credited };
 }
 
 /** A stored Zosma menu: distinct dish ids this build has a recipe for, at most a service's worth; else undefined. */

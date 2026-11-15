@@ -7191,7 +7191,16 @@
                     "order": "Pedir {{dish}}",
                     "closed": "El café no acepta pedidos ahora mismo.",
                     "signOpen": "{{name}}: abierto",
-                    "signClosed": "{{name}}: cerrado"
+                    "signClosed": "{{name}}: cerrado",
+                    "price": "Cada plato cuesta {{price}} Poké y se paga al servirlo.",
+                    "short": "Tienes {{money}} Poké. Necesitas {{price}} para pedir.",
+                    "meal": {
+                        "hearty": "{{dish}} es una comida contundente: en tu próxima expedición tu barriga aguanta {{bonus}} más y se vacía más despacio durante los primeros {{floors}} pisos.",
+                        "bright": "{{dish}} es una comida brillante: en tu próxima expedición tu barriga aguanta {{bonus}} más y ganas un poco más de EXP durante los primeros {{floors}} pisos."
+                    },
+                    "eaten": "Has pagado {{price}} Poké. La comida te acompaña en tu próxima expedición, en lugar de cualquier comida anterior.",
+                    "unpaid": "Ya no tenías {{price}} Poké, así que no se pagó nada y la comida se quedó sin comer.",
+                    "failed": "No se pudo guardar la comida, así que te han devuelto tus {{price}} Poké."
                 },
                 "order": {
                     "state": {
@@ -9918,6 +9927,10 @@
                 "resynced": "Desatascar: se resincronizó el piso desde el anfitrión.",
                 "resync-failed": "Desatascar: no llegó el piso del anfitrión; si sigue atascado, recarga para volver.",
                 "with-cleared": "{{line}} Se quitó {{action}} de la cola."
+            },
+            "cafeMeal": {
+                "hearty": "¡Una comida contundente del café! Tu barriga aguanta {{bonus}} más en esta expedición y se vacía más despacio durante {{floors}} pisos.",
+                "bright": "¡Una comida brillante del café! Tu barriga aguanta {{bonus}} más en esta expedición y ganas un poco más de EXP durante {{floors}} pisos."
             }
         },
         "hud": {
@@ -9990,7 +10003,13 @@
                 "announce-queued": "{{action}} en cola. Se hará cuando empiece tu turno. Pulsa Escape o B, o tócalo, para cancelarlo.",
                 "announce-cancelled": "{{action}} cancelado. No gastas el turno."
             },
-            "cutscene_loading": "Cargando la escena…"
+            "cutscene_loading": "Cargando la escena…",
+            "pill": {
+                "meal": {
+                    "hearty": "Comida contundente, pisos restantes: {{floors}}",
+                    "bright": "Comida brillante, pisos restantes: {{floors}}"
+                }
+            }
         },
         "swap": {
             "title": "¡Bolsa llena!",

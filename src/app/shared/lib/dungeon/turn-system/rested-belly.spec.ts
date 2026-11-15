@@ -91,3 +91,32 @@ describe('Well rested at floor entry (doc 58 §4.2, item 5)', () => {
         expect(floor.store.restoreBelly).not.toHaveBeenCalled();
     });
 });
+
+describe('A café meal at floor entry (doc 75 §4.3)', () => {
+    it('raises the ceiling by the dish’s bonus, and a fresh run starts full at it', async () => {
+        const floor = enterFloor(100, engine => {
+            engine.setRestedBellyBonus(0, true);
+            engine.setCafeMeal({ bellyBonus: 15, buff: 'hearty' });
+        });
+        expect(await floor.run()).toEqual({ belly: 115, maxBelly: 115 });
+    });
+
+    it('stacks with Well rested, since sleep is not food', async () => {
+        const floor = enterFloor(100, engine => {
+            engine.setRestedBellyBonus(20, true);
+            engine.setCafeMeal({ bellyBonus: 10, buff: 'bright' });
+        });
+        expect(await floor.run()).toEqual({ belly: 130, maxBelly: 130 });
+    });
+
+    it('keeps the bigger ceiling once its buff is spent, without refilling a later floor', async () => {
+        const floor = enterFloor(90, engine => engine.setCafeMeal({ bellyBonus: 10, buff: null }));
+        expect(await floor.run()).toEqual({ belly: 90, maxBelly: 110 });
+        expect(floor.store.restoreBelly).not.toHaveBeenCalled();
+    });
+
+    it('no meal is the plain 100 (the goldens)', async () => {
+        const floor = enterFloor(100, engine => engine.setCafeMeal(null));
+        expect(await floor.run()).toEqual({ belly: 100, maxBelly: 100 });
+    });
+});
