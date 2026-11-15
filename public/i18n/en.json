@@ -8534,8 +8534,15 @@
                     "valid": "The room is ready to open.",
                     "done": "Done",
                     "discard": "Discard changes",
+                    "expand": "Expand",
+                    "collapse": "Collapse",
                     "doneHeld": "Put the piece you are holding down first.",
                     "doneInvalid": "Fix the problems listed above first.",
+                    "verdict": {
+                        "canPick": "Here: pick up the {{piece}}.",
+                        "canPut": "The {{piece}} fits here.",
+                        "canSwap": "Here: swap with the {{piece}}."
+                    },
                     "echo": {
                         "picked": "Picked up the {{piece}}.",
                         "placed": "Put down the {{piece}}.",

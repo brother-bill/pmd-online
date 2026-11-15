@@ -1,7 +1,7 @@
 import { DialogRef } from '@angular/cdk/dialog';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGamepadService, LibSoundFxService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { RestaurantPlanningService } from '../../../../../core/services/restaurant/restaurant-planning.service';
@@ -120,7 +120,8 @@ function render(host = true, upgrades: string[] = []): Rendered {
             button.click();
             fixture.detectChanges();
         },
-        controls: () => Array.from(root.querySelectorAll<HTMLButtonElement>('.tab-panel button, .actions button')),
+        controls: () =>
+            Array.from(root.querySelectorAll<HTMLButtonElement>('.tab-panel button, .editor button, .actions button')),
         rows: () => Array.from(root.querySelectorAll<HTMLButtonElement>('.tab-panel button.pick')),
     };
 }
@@ -140,6 +141,9 @@ describe('RestaurantPlanningComponent: ngx-ui controls (PMD-08)', () => {
                 view.root.querySelector<HTMLButtonElement>('.row-actions button')!.click();
                 view.fixture.detectChanges();
                 expect(view.planning.draft()).not.toBeNull();
+                // The expanded editor: palette, tools and footer as well as the strip.
+                view.root.querySelector<HTMLButtonElement>('.edit-actions button.toggle')!.click();
+                view.fixture.detectChanges();
             }
             for (const button of view.controls()) {
                 seen.push(tab);
@@ -166,6 +170,8 @@ describe('RestaurantPlanningComponent: ngx-ui controls (PMD-08)', () => {
         const view = render(true, ['extra_table']);
         view.open('layout');
         view.root.querySelector<HTMLButtonElement>('.row-actions button')!.click();
+        view.fixture.detectChanges();
+        view.root.querySelector<HTMLButtonElement>('.edit-actions button.toggle')!.click();
         view.fixture.detectChanges();
 
         const palette = Array.from(view.root.querySelectorAll<HTMLButtonElement>('.palette button'));
@@ -244,5 +250,144 @@ describe('RestaurantPlanningComponent: ngx-ui controls (PMD-08)', () => {
         expect(view.sent).toEqual([]);
         rows[buyable].click();
         expect(view.sent).toEqual([{ kind: 'buy', u: shop[buyable].id }]);
+    });
+});
+
+/**
+ * While a draft exists the panel is a slim strip (#4264 item 6): the room
+ * being rearranged stays in view, and the full editor is one press away.
+ */
+describe('RestaurantPlanningComponent: the compact edit strip', () => {
+    function startDraft(view: Rendered): void {
+        view.open('layout');
+        view.root.querySelector<HTMLButtonElement>('.row-actions button')!.click();
+        view.fixture.detectChanges();
+        expect(view.planning.draft()).not.toBeNull();
+    }
+    const toggle = (view: Rendered) => view.root.querySelector<HTMLButtonElement>('.edit-actions button.toggle')!;
+    const buttons = (view: Rendered) => Array.from(view.root.querySelectorAll<HTMLButtonElement>('button'));
+
+    it('starting a draft renders the strip: held piece, cursor cell, verdict, Done, Discard and a collapsed toggle', () => {
+        const view = render(true, ['extra_table']);
+        startDraft(view);
+        const host = view.fixture.nativeElement as HTMLElement;
+        expect(host.classList.contains('compact')).toBe(true);
+
+        // The tabs, the instructions, the palette, the tool row and the footer stand down.
+        expect(view.root.querySelector('app-pmd-tab-strip')).toBeNull();
+        expect(view.root.querySelector('[role="tabpanel"]')).toBeNull();
+        expect(view.root.querySelector('.how')).toBeNull();
+        expect(view.root.querySelector('.palette')).toBeNull();
+        expect(view.root.querySelector('.legend')).toBeNull();
+        expect(view.root.querySelector('.actions')).toBeNull();
+
+        const pane = view.root.querySelector<HTMLButtonElement>('button.cursor-pane')!;
+        expect(pane.querySelector('.held')!.textContent).toContain('story.restaurant.planning.layout.emptyHand');
+        expect(pane.querySelector('.under')!.textContent).toContain('story.restaurant.planning.layout.under');
+        expect(pane.querySelector('.verdict')!.textContent!.trim()).not.toBe('');
+        expect(pane.getAttribute('aria-label')).toContain(pane.querySelector('.verdict')!.textContent!.replace(/[✔✖]/, '').trim());
+        // The echo is still the live region.
+        expect(view.root.querySelector('.echo')!.getAttribute('aria-live')).toBe('polite');
+
+        const labels = Array.from(view.root.querySelectorAll('.edit-actions button')).map(b => b.textContent!.trim());
+        expect(labels.some(l => l.includes('story.restaurant.planning.layout.done'))).toBe(true);
+        expect(labels.some(l => l.includes('story.restaurant.planning.layout.discard'))).toBe(true);
+        expect(toggle(view).getAttribute('aria-expanded')).toBe('false');
+        expect(toggle(view).textContent).toContain('story.restaurant.planning.layout.expand');
+        view.planning.stopEditing();
+    });
+
+    it('Enter and Space on the toggle expand and collapse it in place, focus kept', () => {
+        const view = render(true, ['extra_table']);
+        startDraft(view);
+        const button = toggle(view);
+        button.focus();
+
+        expect(pressActivationKey(button, 'Enter')).toBe(true);
+        view.fixture.detectChanges();
+        expect(toggle(view)).toBe(button);
+        expect(document.activeElement).toBe(button);
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        expect(button.textContent).toContain('story.restaurant.planning.layout.collapse');
+        expect((view.fixture.nativeElement as HTMLElement).classList.contains('compact')).toBe(false);
+        // The full editor is back: instructions, palette, legend, tools and footer.
+        expect(view.root.querySelector('.how')).not.toBeNull();
+        expect(view.root.querySelectorAll('.palette button').length).toBeGreaterThan(0);
+        expect(view.root.querySelector('.actions')).not.toBeNull();
+        for (const id of button.getAttribute('aria-controls')!.split(' ')) {
+            expect(view.root.querySelector(`#${id}`), id).not.toBeNull();
+        }
+        // The tabs stay down for the whole edit.
+        expect(view.root.querySelector('app-pmd-tab-strip')).toBeNull();
+
+        expect(pressActivationKey(button, ' ')).toBe(true);
+        view.fixture.detectChanges();
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+        expect(button.hasAttribute('aria-controls')).toBe(false);
+        expect(view.root.querySelector('.palette')).toBeNull();
+
+        expect(pressActivationKey(button, ' ')).toBe(true);
+        view.fixture.detectChanges();
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        view.planning.stopEditing();
+    });
+
+    it('every control, collapsed and expanded, is a lib control', () => {
+        const view = render(true, ['extra_table']);
+        startDraft(view);
+        for (const shape of ['collapsed', 'expanded'] as const) {
+            if (shape === 'expanded') {
+                toggle(view).click();
+                view.fixture.detectChanges();
+            }
+            const all = buttons(view);
+            expect(all.length, shape).toBeGreaterThan(0);
+            for (const button of all) {
+                expect(button.classList.contains('lib-game-btn'), `${shape}: ${button.outerHTML.slice(0, 80)}`).toBe(true);
+                expect(button.type, shape).toBe('button');
+            }
+        }
+        view.planning.stopEditing();
+    });
+
+    it('a new edit starts collapsed again, and leaving it brings the tabs back', () => {
+        const view = render(true, ['extra_table']);
+        startDraft(view);
+        toggle(view).click();
+        view.fixture.detectChanges();
+        expect(toggle(view).getAttribute('aria-expanded')).toBe('true');
+
+        view.root.querySelector<HTMLButtonElement>('.edit-actions button.discard')!.click();
+        view.fixture.detectChanges();
+        expect(view.planning.draft()).toBeNull();
+        expect(view.root.querySelector('app-pmd-tab-strip')).not.toBeNull();
+        const panel = view.root.querySelector('[role="tabpanel"]')!;
+        expect(panel.id).not.toBe('');
+        expect(view.root.querySelector(`[aria-controls="${panel.id}"]`)).not.toBeNull();
+
+        startDraft(view);
+        expect(toggle(view).getAttribute('aria-expanded')).toBe('false');
+        expect((view.fixture.nativeElement as HTMLElement).classList.contains('compact')).toBe(true);
+        view.planning.stopEditing();
+    });
+
+    it('holding a piece, the verdict reads the drop check for the cursor cell', () => {
+        const view = render(true, ['extra_table']);
+        startDraft(view);
+        toggle(view).click();
+        view.fixture.detectChanges();
+        view.root.querySelector<HTMLButtonElement>('.palette button')!.click();
+        view.fixture.detectChanges();
+        expect(view.planning.draft()!.held).toBeTruthy();
+        const verdict = view.root.querySelector('button.cursor-pane .verdict')!;
+        const text = verdict.textContent!;
+        const known = [
+            'story.restaurant.planning.layout.verdict.canPut',
+            'story.restaurant.planning.layout.verdict.canSwap',
+            'story.restaurant.planning.layout.echo.',
+        ];
+        expect(known.some(key => text.includes(key)), text).toBe(true);
+        expect(text).not.toContain('verdict.canPick');
+        view.planning.stopEditing();
     });
 });
