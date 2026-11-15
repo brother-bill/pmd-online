@@ -1627,6 +1627,39 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "Spinda's Café timed food: the steak and the hotcakes at five doneness stages each"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, with the Guild Grounds painting as the style reference"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "10"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "feature/cafe/v2/cafe-art.png (the food_* frames)"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "Marowak's Colosseum building"
                                 }
                             ],
