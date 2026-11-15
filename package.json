@@ -116,11 +116,11 @@
         "posthog-js": "^1.379.0",
         "rxdb": "^16.21.1",
         "rxjs": "catalog:",
-        "three": "^0.185.1",
+        "three": "catalog:",
         "trystero": "^0.26.0"
     },
     "devDependencies": {
         "@singularity/pmd-capture": "workspace:*",
-        "@types/three": "0.185.4"
+        "@types/three": "catalog:"
     }
 }
