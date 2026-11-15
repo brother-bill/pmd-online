@@ -3,15 +3,18 @@ import {
     Component,
     SecurityContext,
     computed,
+    effect,
     inject,
     signal,
 } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { PatchNote, PatchNotePage } from '@singularity/pmd-contracts';
+import type { PatchNote, PatchNotePage, WikiVoteTally } from '@singularity/pmd-contracts';
 import { PatchNotesService } from './patch-notes.service';
 import { renderPatchNoteMarkdown } from './patch-note-markdown';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { WikiVoteComponent } from '../wiki-votes/wiki-vote.component';
+import { WikiVotesService } from '../wiki-votes/wiki-votes.service';
 
 /** A note as the panel draws it: the body already rendered and sanitised. */
 interface RenderedNote {
@@ -34,9 +37,17 @@ interface RenderedNote {
  * Like the comments beside it, this is a plain web page outside the game's
  * canvas: one ordered list of `article`s, each titled by an h3 under the
  * section's h2, native buttons, and one polite status line — no gamepad walk.
+ *
+ * **Votes** (#4263): each note carries the comments' `WikiVoteComponent`
+ * under its meta line, a group named for the note's title, on
+ * `{ kind: 'patch_note', tag }`. The rules are the comments' own (no
+ * optimistic counts, a guest sees the counts as text, no `votes` draws
+ * nothing), less one: nobody wrote a patch note here, so there is no "own"
+ * case. A tally the server answers goes into the list on screen AND into the
+ * service's kept first page, so the next visit draws today's count.
  */
 @Component({
-    imports: [LibGameButtonDirective],
+    imports: [LibGameButtonDirective, WikiVoteComponent],
     selector: 'app-wiki-patch-notes',
     templateUrl: './wiki-patch-notes.component.html',
     styleUrl: './wiki-patch-notes.component.scss',
@@ -46,6 +57,7 @@ export class WikiPatchNotesComponent {
     private readonly patchNotes = inject(PatchNotesService);
     private readonly trans = inject(TranslationService);
     private readonly sanitizer = inject(DomSanitizer);
+    private readonly votes = inject(WikiVotesService);
 
     private readonly notes = signal<readonly PatchNote[]>([]);
     protected readonly cursor = signal<string | null>(null);
@@ -53,6 +65,17 @@ export class WikiPatchNotesComponent {
     protected readonly loading = signal(false);
     /** True once a read came back empty-handed; drives the retry line. */
     protected readonly unreachable = signal(false);
+    /** The polite live region's line once nothing is loading: a vote's outcome or refusal. */
+    protected readonly notice = signal('');
+    /** A guest sees the counts and has nothing to press. */
+    protected readonly signedIn = computed(() => this.votes.signedIn);
+
+    /**
+     * Tallies the server answered since the list was drawn, by tag. Kept
+     * beside the notes rather than written into them so that a vote does not
+     * re-render every note's markdown.
+     */
+    private readonly tallies = signal<ReadonlyMap<string, WikiVoteTally>>(new Map());
 
     protected readonly rendered = computed<readonly RenderedNote[]>(() => {
         const newTabLabel = this.t('story.wiki.patchNotes.opensInNewTab');
@@ -77,6 +100,19 @@ export class WikiPatchNotesComponent {
         const head = this.patchNotes.firstPageInHand();
         if (head) this.show(head);
         else void this.reload();
+
+        // Signing in or out on the page changes every note's `mine` (a
+        // guest's is always null), so the list is read again for the new
+        // viewer, as the comments beside it are. The service keeps its first
+        // page per viewer, so this is a real read. First run skipped: the
+        // lines above already drew page one.
+        let wasSignedIn = this.signedIn();
+        effect(() => {
+            const signedIn = this.signedIn();
+            if (signedIn === wasSignedIn) return;
+            wasSignedIn = signedIn;
+            void this.reload();
+        });
     }
 
     // ─── i18n ───
@@ -114,6 +150,7 @@ export class WikiPatchNotesComponent {
 
     /** First page — also the retry, which is why it resets the list. */
     protected async reload(): Promise<void> {
+        this.notice.set('');
         this.loading.set(true);
         const page = await this.patchNotes.listNotes();
         this.loading.set(false);
@@ -127,6 +164,7 @@ export class WikiPatchNotesComponent {
     /** A first page onto the screen, replacing whatever was there. */
     private show(page: PatchNotePage): void {
         this.unreachable.set(false);
+        this.tallies.set(new Map());
         this.notes.set(page.items);
         this.cursor.set(page.nextCursor);
         this.hasMore.set(page.hasMore);
@@ -135,6 +173,9 @@ export class WikiPatchNotesComponent {
     /** Next page, appended — keyset, so nothing repeats or goes missing. */
     protected async loadMore(): Promise<void> {
         if (this.loading()) return;
+        // A vote's line is about the vote, not this read: it does not come
+        // back (and get announced again) once the page has loaded.
+        this.notice.set('');
         this.loading.set(true);
         const page = await this.patchNotes.listNotes(this.cursor());
         this.loading.set(false);
@@ -146,6 +187,23 @@ export class WikiPatchNotesComponent {
         this.notes.update(current => [...current, ...page.items]);
         this.cursor.set(page.nextCursor);
         this.hasMore.set(page.hasMore);
+    }
+
+    // ─── votes ───
+
+    /** The note's tally: the server's latest answer to a vote, else the read's. */
+    protected votesOn(note: PatchNote): WikiVoteTally | undefined {
+        return this.tallies().get(note.tag) ?? note.votes;
+    }
+
+    /** The server's tally after a vote, onto the screen and into the kept first page. */
+    protected onVoted(tag: string, votes: WikiVoteTally): void {
+        this.tallies.update(current => new Map(current).set(tag, votes));
+        this.patchNotes.recordVotes(tag, votes);
+    }
+
+    protected announce(message: string): void {
+        this.notice.set(message);
     }
 
     /**

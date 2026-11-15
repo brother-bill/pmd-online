@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { PATCH_NOTE_LIMITS } from '@singularity/pmd-contracts';
 import type { PatchNote } from '@singularity/pmd-contracts';
 import { PatchNotesService } from './patch-notes.service';
@@ -27,8 +29,18 @@ function answer(body: unknown, status = 200): Response {
 function build() {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
+    // The session, as far as the kept first page cares: who is reading.
+    const signedIn = signal(false);
+    const user = signal<{ id: number } | null>(null);
     TestBed.resetTestingModule();
-    return { service: TestBed.inject(PatchNotesService), fetch: fetchMock };
+    TestBed.configureTestingModule({
+        providers: [{ provide: PmdAuthService, useValue: { isSignedIn: signedIn, user } }],
+    });
+    return { service: TestBed.inject(PatchNotesService), fetch: fetchMock, signedIn, user };
+}
+
+function onePage(...items: PatchNote[]) {
+    return answer({ items, nextCursor: null, hasMore: false });
 }
 
 describe('PatchNotesService', () => {
@@ -100,10 +112,15 @@ describe('PatchNotesService', () => {
     describe('the first page', () => {
         it('is read once and then kept for the life of the page, in hand synchronously', async () => {
             const { service, fetch } = build();
-            fetch.mockResolvedValue(answer({ items: [note('a')], nextCursor: null, hasMore: false }));
+            fetch.mockResolvedValue(
+                answer({ items: [note('a')], nextCursor: null, hasMore: false }),
+            );
             expect(service.firstPageInHand()).toBeNull();
 
-            const [first, alsoFirst] = await Promise.all([service.listNotes(), service.listNotes()]);
+            const [first, alsoFirst] = await Promise.all([
+                service.listNotes(),
+                service.listNotes(),
+            ]);
             expect(first?.items.map(n => n.tag)).toEqual(['a']);
             expect(alsoFirst).toBe(first);
             expect(service.firstPageInHand()).toBe(first);
@@ -117,7 +134,9 @@ describe('PatchNotesService', () => {
             expect(await service.listNotes()).toBeNull();
             expect(service.firstPageInHand()).toBeNull();
 
-            fetch.mockResolvedValueOnce(answer({ items: [note('a')], nextCursor: null, hasMore: false }));
+            fetch.mockResolvedValueOnce(
+                answer({ items: [note('a')], nextCursor: null, hasMore: false }),
+            );
             expect((await service.listNotes())?.items.map(n => n.tag)).toEqual(['a']);
             expect(service.firstPageInHand()?.items.map(n => n.tag)).toEqual(['a']);
             expect(fetch).toHaveBeenCalledTimes(2);
@@ -125,7 +144,9 @@ describe('PatchNotesService', () => {
 
         it('never keeps a later page: a cursor is always read', async () => {
             const { service, fetch } = build();
-            fetch.mockResolvedValue(answer({ items: [note('b')], nextCursor: null, hasMore: false }));
+            fetch.mockResolvedValue(
+                answer({ items: [note('b')], nextCursor: null, hasMore: false }),
+            );
             await service.listNotes('c-2');
             await service.listNotes('c-2');
             expect(fetch).toHaveBeenCalledTimes(2);
@@ -135,8 +156,12 @@ describe('PatchNotesService', () => {
         it('is served from the release walk once the walk has read its own first page', async () => {
             const { service, fetch } = build();
             fetch
-                .mockResolvedValueOnce(answer({ items: [note('a'), note('b')], nextCursor: 'c-2', hasMore: true }))
-                .mockResolvedValueOnce(answer({ items: [note('c')], nextCursor: null, hasMore: false }));
+                .mockResolvedValueOnce(
+                    answer({ items: [note('a'), note('b')], nextCursor: 'c-2', hasMore: true }),
+                )
+                .mockResolvedValueOnce(
+                    answer({ items: [note('c')], nextCursor: null, hasMore: false }),
+                );
 
             await service.listReleases();
             const first = await service.listNotes();
@@ -151,7 +176,9 @@ describe('PatchNotesService', () => {
 
         it('shares a release walk already in flight rather than asking twice', async () => {
             const { service, fetch } = build();
-            fetch.mockResolvedValue(answer({ items: [note('a')], nextCursor: null, hasMore: false }));
+            fetch.mockResolvedValue(
+                answer({ items: [note('a')], nextCursor: null, hasMore: false }),
+            );
 
             const releases = service.listReleases();
             const first = service.listNotes();
@@ -159,6 +186,70 @@ describe('PatchNotesService', () => {
 
             expect(fetch).toHaveBeenCalledTimes(1);
             expect((await first)?.items.map(n => n.tag)).toEqual(['a']);
+        });
+        it('takes a vote’s tally into the kept page, so the next visit draws the server’s count', async () => {
+            const { service, fetch } = build();
+            fetch.mockResolvedValue(onePage(note('a'), note('b')));
+            await service.listNotes();
+
+            service.recordVotes('b', { up: 3, down: 1, mine: 'up' });
+
+            const kept = service.firstPageInHand()!;
+            expect(kept.items.find(n => n.tag === 'b')?.votes).toEqual({
+                up: 3,
+                down: 1,
+                mine: 'up',
+            });
+            expect(kept.items.find(n => n.tag === 'a')?.votes).toBeUndefined();
+            expect(await service.listNotes()).toBe(kept);
+            expect(fetch).toHaveBeenCalledTimes(1);
+        });
+
+        it('ignores a tally for a note that is not on the kept page, or with no page kept', () => {
+            const { service } = build();
+            expect(() => service.recordVotes('a', { up: 1, down: 0, mine: 'up' })).not.toThrow();
+            expect(service.firstPageInHand()).toBeNull();
+        });
+
+        it('is kept for one viewer: signing in, out or into another account reads it again', async () => {
+            const { service, fetch, signedIn, user } = build();
+            fetch.mockResolvedValue(onePage(note('a')));
+            const asGuest = await service.listNotes();
+            expect(service.firstPageInHand()).toBe(asGuest);
+
+            signedIn.set(true);
+            expect(service.firstPageInHand()).toBeNull();
+            const asAccount = await service.listNotes();
+            expect(fetch).toHaveBeenCalledTimes(2);
+
+            // The profile landing a round trip later is the same viewer, not a new one.
+            user.set({ id: 7 });
+            expect(service.firstPageInHand()).toBe(asAccount);
+
+            user.set({ id: 8 });
+            expect(service.firstPageInHand()).toBeNull();
+
+            signedIn.set(false);
+            user.set(null);
+            await service.listNotes();
+            expect(fetch).toHaveBeenCalledTimes(3);
+        });
+
+        it('does not keep a page whose reader signed in while it was on its way', async () => {
+            const { service, fetch, signedIn } = build();
+            let land!: (value: Response) => void;
+            fetch.mockReturnValueOnce(new Promise<Response>(done => (land = done)));
+            const guestRead = service.listNotes();
+
+            signedIn.set(true);
+            fetch.mockResolvedValueOnce(onePage(note('fresh')));
+            // Not the guest's read in flight: a read of the account's own.
+            const accountRead = service.listNotes();
+            land(onePage(note('stale')));
+
+            expect((await guestRead)?.items.map(n => n.tag)).toEqual(['stale']);
+            expect((await accountRead)?.items.map(n => n.tag)).toEqual(['fresh']);
+            expect(service.firstPageInHand()?.items.map(n => n.tag)).toEqual(['fresh']);
         });
     });
 });

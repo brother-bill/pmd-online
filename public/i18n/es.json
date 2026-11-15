@@ -5970,6 +5970,7 @@
             },
             "votes": {
                 "commentGroup": "Votos del comentario de {{name}}",
+                "noteGroup": "Votos de la nota del parche {{title}}",
                 "up": "Me gusta: {{count}}",
                 "down": "No me gusta: {{count}}",
                 "castUp": "Le has dado un me gusta.",
