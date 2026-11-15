@@ -39,6 +39,11 @@ import { clamp } from '../../../../shared/lib/util/clamp';
  */
 const FIXED: ReadonlySet<CellKind> = new Set<CellKind>(['wall', 'door', 'path', 'pass', 'plant']);
 
+/** Is `kind` one no piece is ever picked up from or put down on? */
+export function isFixedKind(kind: CellKind): boolean {
+    return FIXED.has(kind);
+}
+
 /**
  * Kinds that wait in the palette when owned but not placed (§15.1) — and
  * the inside walls a layout took down (R21).
@@ -291,17 +296,9 @@ function pickUp(draft: LayoutDraft, ctx: EditorContext): EditorResult {
     const { blueprint } = ctx;
     const w = widthOf(blueprint);
     const kinds = draftKinds(draft, blueprint);
-    let at = draft.cursor;
-    let kind = kinds[at];
-    if (FIXED.has(kind)) return refuse(draft, EDITOR_ECHO_KEYS.fixed, { piece: PIECE_NAME_KEYS[kind] });
-    if (kind === 'floor') return refuse(draft, EDITOR_ECHO_KEYS.empty);
-    if (kind === 'seat') {
-        // A seat is half of a table: lift the table it belongs to.
-        const table = orthogonal(w, kinds.length, at).find(c => kinds[c] === 'table');
-        if (table === undefined) return refuse(draft, EDITOR_ECHO_KEYS.empty);
-        at = table;
-        kind = 'table';
-    }
+    const check = checkPick(kinds, w, draft.cursor);
+    if (!check.ok) return refuse(draft, check.refusal.key, check.refusal.params);
+    const { at, kind } = check;
     const rows = [...draft.rows];
     const vessels = { ...draft.vessels };
     const floor = charFor(blueprint, 'floor');
@@ -331,12 +328,8 @@ function putDown(draft: LayoutDraft, held: HeldPiece, ctx: EditorContext): Edito
     const { blueprint } = ctx;
     const w = widthOf(blueprint);
     const kinds = draftKinds(draft, blueprint);
-    const cells = footprint(blueprint, held, draft.cursor);
-    const spawns = new Set(blueprint.chefSpawns.map(([x, y]) => y * w + x));
-    if (cells.some(c => c < 0)) return refuse(draft, EDITOR_ECHO_KEYS.outside);
-    const blocked = cells.find(c => FIXED.has(kinds[c]));
-    if (blocked !== undefined) return refuse(draft, EDITOR_ECHO_KEYS.fixed, { piece: PIECE_NAME_KEYS[kinds[blocked]] });
-    if (cells.some(c => spawns.has(c))) return refuse(draft, EDITOR_ECHO_KEYS.spawn);
+    const check = checkDrop(kinds, blueprint, held, draft.cursor);
+    if (!check.ok) return refuse(draft, check.refusal.key, check.refusal.params);
 
     const target = draft.cursor;
     const other = kinds[target];
@@ -344,17 +337,14 @@ function putDown(draft: LayoutDraft, held: HeldPiece, ctx: EditorContext): Edito
     const vessels = { ...draft.vessels };
     const name = { piece: PIECE_NAME_KEYS[held.kind] };
 
-    if (cells.every(c => kinds[c] === 'floor')) {
+    if (!check.swap) {
         place(rows, vessels, w, blueprint, held, target);
         return {
             draft: { ...draft, rows, vessels, held: null },
             echo: { key: EDITOR_ECHO_KEYS.placed, params: name, refused: false },
         };
     }
-    // A swap: one single-cell station for another. Tables and seats only go on floor.
-    const swappable = held.kind !== 'table' && other !== 'table' && other !== 'seat' && other !== 'floor';
-    if (!swappable) return refuse(draft, EDITOR_ECHO_KEYS.occupied, { piece: PIECE_NAME_KEYS[other] });
-
+    // A swap: one single-cell station for another (`checkDrop`).
     const displaced: HeldPiece = { kind: other, rot: 0, from: held.from };
     const key = vesselKey(w, target);
     if (vessels[key]) {
@@ -374,6 +364,87 @@ function putDown(draft: LayoutDraft, held: HeldPiece, ctx: EditorContext): Edito
     }
     // Out of the palette there is nowhere to send it back to: it is in hand now.
     return { draft: { ...draft, rows, vessels, held: displaced }, echo };
+}
+
+// ─── what can be picked up, and where a held piece can go ───
+
+/** Why a pick or a drop is refused: an echo key and its params. */
+export interface EditorRefusal {
+    key: string;
+    params?: Record<string, string>;
+}
+
+export type PickCheck = { ok: true; at: number; kind: CellKind } | { ok: false; refusal: EditorRefusal };
+
+export type DropCheck = { ok: true; swap: boolean } | { ok: false; refusal: EditorRefusal };
+
+/**
+ * What picking up at `cell` would lift — the piece's own cell and kind (a
+ * seat lifts the table it belongs to) — or why it can't. `kinds` is the
+ * draft's grid (`draftKinds`), `w` the room's width.
+ */
+export function checkPick(kinds: readonly CellKind[], w: number, cell: number): PickCheck {
+    const kind = kinds[cell];
+    if (kind === undefined || !Number.isInteger(cell)) return { ok: false, refusal: { key: EDITOR_ECHO_KEYS.outside } };
+    if (FIXED.has(kind)) return { ok: false, refusal: { key: EDITOR_ECHO_KEYS.fixed, params: { piece: PIECE_NAME_KEYS[kind] } } };
+    if (kind === 'floor') return { ok: false, refusal: { key: EDITOR_ECHO_KEYS.empty } };
+    if (kind === 'seat') {
+        // A seat is half of a table: lift the table it belongs to.
+        const table = orthogonal(w, kinds.length, cell).find(c => kinds[c] === 'table');
+        if (table === undefined) return { ok: false, refusal: { key: EDITOR_ECHO_KEYS.empty } };
+        return { ok: true, at: table, kind: 'table' };
+    }
+    return { ok: true, at: cell, kind };
+}
+
+/**
+ * Can `held` be put down with its origin at `cell`, and is that a swap?
+ * Refused: a footprint off the room, any fixed cell under it, a chef spawn
+ * under it, or a piece under it that is not a single-cell station to swap
+ * with (tables and seats only ever go on floor, and a table only on floor).
+ */
+export function checkDrop(kinds: readonly CellKind[], blueprint: BlueprintDef, held: Pick<HeldPiece, 'kind' | 'rot'>, cell: number): DropCheck {
+    const w = widthOf(blueprint);
+    if (kinds[cell] === undefined || !Number.isInteger(cell)) return { ok: false, refusal: { key: EDITOR_ECHO_KEYS.outside } };
+    const cells = footprint(blueprint, held, cell);
+    if (cells.some(c => c < 0)) return { ok: false, refusal: { key: EDITOR_ECHO_KEYS.outside } };
+    const blocked = cells.find(c => FIXED.has(kinds[c]));
+    if (blocked !== undefined) {
+        return { ok: false, refusal: { key: EDITOR_ECHO_KEYS.fixed, params: { piece: PIECE_NAME_KEYS[kinds[blocked]] } } };
+    }
+    const spawns = new Set(blueprint.chefSpawns.map(([x, y]) => y * w + x));
+    if (cells.some(c => spawns.has(c))) return { ok: false, refusal: { key: EDITOR_ECHO_KEYS.spawn } };
+    if (cells.every(c => kinds[c] === 'floor')) return { ok: true, swap: false };
+    const other = kinds[cell];
+    const swappable = held.kind !== 'table' && other !== 'table' && other !== 'seat' && other !== 'floor';
+    if (!swappable) return { ok: false, refusal: { key: EDITOR_ECHO_KEYS.occupied, params: { piece: PIECE_NAME_KEYS[other] } } };
+    return { ok: true, swap: true };
+}
+
+/** Does a pick at `cell` lift something? */
+export function canPick(draft: Pick<LayoutDraft, 'rows'>, blueprint: BlueprintDef, cell: number): boolean {
+    return checkPick(draftKinds(draft, blueprint), widthOf(blueprint), cell).ok;
+}
+
+/** Would a put-down of `held` at `cell` place it or swap it? */
+export function canDrop(draft: Pick<LayoutDraft, 'rows'>, blueprint: BlueprintDef, held: Pick<HeldPiece, 'kind' | 'rot'>, cell: number): boolean {
+    return checkDrop(draftKinds(draft, blueprint), blueprint, held, cell).ok;
+}
+
+/**
+ * The cells a press would act on right now, for the scene's overlay: empty-
+ * handed, every cell holding a piece that lifts (a table's seats included);
+ * holding, every cell the held piece's origin can go down on.
+ */
+export function actionableCells(draft: Pick<LayoutDraft, 'rows' | 'held'>, blueprint: BlueprintDef): number[] {
+    const kinds = draftKinds(draft, blueprint);
+    const w = widthOf(blueprint);
+    const held = draft.held;
+    const out: number[] = [];
+    for (let c = 0; c < kinds.length; c++) {
+        if (held ? checkDrop(kinds, blueprint, held, c).ok : checkPick(kinds, w, c).ok) out.push(c);
+    }
+    return out;
 }
 
 function cancel(draft: LayoutDraft, ctx: EditorContext): EditorResult {

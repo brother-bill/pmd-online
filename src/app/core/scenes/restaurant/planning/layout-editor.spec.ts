@@ -1,7 +1,23 @@
-import { getBlueprint } from '../../../../shared/config/restaurant/blueprints';
+import { BLUEPRINTS, getBlueprint } from '../../../../shared/config/restaurant/blueprints';
 import { layoutOf } from '../../../../shared/lib/kitchen/kitchen-layout';
-import type { EditorAction, EditorContext, LayoutDraft } from './layout-editor';
-import { EDITOR_ECHO_KEYS, draftChanged, draftKinds, draftLayout, draftVerdict, editLayout, paletteOf, startDraft } from './layout-editor';
+import type { EditorAction, EditorContext, LayoutDraft, TableRotation } from './layout-editor';
+import {
+    EDITOR_ECHO_KEYS,
+    actionableCells,
+    canDrop,
+    canPick,
+    checkDrop,
+    checkPick,
+    draftChanged,
+    draftKinds,
+    draftLayout,
+    draftVerdict,
+    editLayout,
+    footprint,
+    isFixedKind,
+    paletteOf,
+    startDraft,
+} from './layout-editor';
 
 /**
  * The layout editor's reducer (doc 45 §15.2, R11). The Diner, for the
@@ -206,5 +222,92 @@ describe('layout editor (doc 45 §15.2)', () => {
         expect(draftVerdict(rebuilt.draft, context).ok).toBe(true);
         // The outer ring still refuses.
         expect(run(start, context, { kind: 'point', cell: at(0, 5), act: true }).echo?.key).toBe(EDITOR_ECHO_KEYS.fixed);
+    });
+
+    describe('the pick and drop predicates the scene marks cells with', () => {
+        it('never lets a fixed cell be picked up, in any launch layout', () => {
+            for (const blueprint of BLUEPRINTS) {
+                const draft = startDraft(blueprint, layoutOf(blueprint));
+                const kinds = draftKinds(draft, blueprint);
+                const pickable = new Set(actionableCells(draft, blueprint));
+                const fixed = kinds.flatMap((kind, c) => (isFixedKind(kind) ? [c] : []));
+                expect(fixed.length).toBeGreaterThan(0);
+                for (const c of fixed) {
+                    expect(canPick(draft, blueprint, c)).toBe(false);
+                    expect(pickable.has(c)).toBe(false);
+                    expect(checkPick(kinds, blueprint.rows[0].length, c)).toEqual({
+                        ok: false,
+                        refusal: { key: EDITOR_ECHO_KEYS.fixed, params: { piece: expect.any(String) } },
+                    });
+                }
+            }
+            // The Diner's wall corner, door and runner by name; floor is empty, a seat lifts its table.
+            const draft = fresh();
+            expect([at(0, 0), at(23, 8), at(5, 8)].map(c => canPick(draft, DINER, c))).toEqual([false, false, false]);
+            expect(canPick(draft, DINER, at(5, 4))).toBe(false);
+            expect(checkPick(draftKinds(draft, DINER), W, at(2, 9))).toEqual({ ok: true, at: at(3, 9), kind: 'table' });
+            expect(canPick(draft, DINER, at(1, 1))).toBe(true);
+        });
+
+        it('never lets a held table down over the door or the path, either way round', () => {
+            const draft = run(fresh(), ctx(), { kind: 'point', cell: at(3, 9), act: true }).draft;
+            const kinds = draftKinds(draft, DINER);
+            for (const rot of [0, 1] as TableRotation[]) {
+                const table = { kind: 'table' as const, rot };
+                for (let c = 0; c < kinds.length; c++) {
+                    const cells = footprint(DINER, table, c).filter(f => f >= 0);
+                    if (!cells.some(f => kinds[f] === 'door' || kinds[f] === 'path')) continue;
+                    expect(canDrop(draft, DINER, table, c)).toBe(false);
+                }
+            }
+            // On the runner, on the doorway, and with a seat poking onto either.
+            const flat = { kind: 'table' as const, rot: 0 as TableRotation };
+            const upright = { kind: 'table' as const, rot: 1 as TableRotation };
+            expect(canDrop(draft, DINER, flat, at(5, 8))).toBe(false);
+            expect(canDrop(draft, DINER, flat, at(23, 8))).toBe(false);
+            expect(canDrop(draft, DINER, flat, at(22, 8))).toBe(false);
+            expect(canDrop(draft, DINER, upright, at(5, 7))).toBe(false);
+            // Where it came from is still fine, and so is open floor.
+            expect(canDrop(draft, DINER, flat, at(3, 9))).toBe(true);
+            expect(canDrop(draft, DINER, flat, at(16, 9))).toBe(true);
+        });
+
+        it('lets a crate swap with a counter, and the reducer agrees', () => {
+            const holding = run(fresh(), ctx(), { kind: 'point', cell: at(1, 1), act: true }).draft;
+            expect(holding.held).toMatchObject({ kind: 'crate', from: at(1, 1) });
+            const kinds = draftKinds(holding, DINER);
+            expect(kinds[at(1, 5)]).toBe('counter');
+            expect(checkDrop(kinds, DINER, holding.held!, at(1, 5))).toEqual({ ok: true, swap: true });
+            expect(canDrop(holding, DINER, holding.held!, at(1, 5))).toBe(true);
+            const { draft, echo } = run(holding, ctx(), { kind: 'point', cell: at(1, 5), act: true });
+            expect(echo?.key).toBe(EDITOR_ECHO_KEYS.swapped);
+            expect(ch(draft, 1, 5)).toBe('C');
+            expect(ch(draft, 1, 1)).toBe('P');
+            // A table, by contrast, never swaps.
+            const table = { kind: 'table' as const, rot: 0 as TableRotation };
+            expect(checkDrop(kinds, DINER, table, at(2, 5)).ok).toBe(false);
+        });
+
+        it('refuses a chef spawn under a held piece', () => {
+            const holding = run(fresh(), ctx(), { kind: 'point', cell: at(10, 1), act: true }).draft;
+            expect(checkDrop(draftKinds(holding, DINER), DINER, holding.held!, at(4, 3))).toEqual({
+                ok: false,
+                refusal: { key: EDITOR_ECHO_KEYS.spawn },
+            });
+        });
+
+        it('marks exactly the cells a press acts on, empty-handed and holding', () => {
+            const context = ctx(['extra_table']);
+            const empty = fresh();
+            const stove = run(empty, context, { kind: 'point', cell: at(7, 1), act: true }).draft;
+            const table = run(empty, context, { kind: 'take', piece: 'table' }).draft;
+            for (const draft of [empty, stove, table]) {
+                const marked = new Set(actionableCells(draft, DINER));
+                for (let c = 0; c < W * DINER.rows.length; c++) {
+                    const { echo } = editLayout(draft, { kind: 'point', cell: c, act: true }, context);
+                    expect({ c, marked: marked.has(c) }).toEqual({ c, marked: echo?.refused === false });
+                }
+            }
+        });
     });
 });
