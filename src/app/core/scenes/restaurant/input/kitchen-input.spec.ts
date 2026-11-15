@@ -320,8 +320,24 @@ describe('KitchenInputMachine', () => {
     it('washes at the sink on a held Work', () => {
         const input = new KitchenInputMachine(0);
         const seq = { q: 0 };
+        // Straight on, facing right from (21,1) — floor since #4264 item 5,
+        // when the crate that boxed the sink in moved to (22,4).
+        let s = stand(kitchen(), 21, 1, 3);
+        const grid = gridOf(s);
+        s.cells[grid.stationAt[at(22, 1)]].count = 1;
+        expect(facingTarget(grid, s.chefs[0])).toBe(at(22, 1));
+        s = run(input, s, {}, seq).state;
+        for (let i = 0; i < 60; i++) s = run(input, s, { workKey: true }, seq).state;
+        expect(s.cells[grid.stationAt[at(22, 1)]].count).toBe(0);
+    });
+
+    it('reaches the sink on the diagonal too: the corner faced wins (a saved layout may still box it in)', () => {
+        const input = new KitchenInputMachine(0);
+        const seq = { q: 0 };
         // Up-right from (21,2): the sink on (22,1) is the corner faced, so it
-        // wins over the crate above and the rack to the right.
+        // wins over the floor above and the rack to the right. A player's
+        // saved layout from before #4264 item 5 still boxes the sink in, and
+        // this is how it is reached there.
         let s = stand(kitchen(), 21, 2, 2);
         const grid = gridOf(s);
         s.cells[grid.stationAt[at(22, 1)]].count = 1;
