@@ -22,6 +22,7 @@ import {
     restaurantRecordOf,
     settleDay,
     setZosmaPreset,
+    unlockEverything,
     type PmdRestaurantRecord,
     type RestaurantPayout,
 } from '../../../shared/lib/economy/restaurant-records';
@@ -423,6 +424,22 @@ export class RestaurantRecordsService {
             this.crashReports.reportRejection('restaurant/wear-cosmetic')(error);
             return { ok: false, reason: 'failed' };
         }
+    }
+
+    /**
+     * Dev tools → Café → *Unlock everything* (#4264 item 13): the top café
+     * level, every dish, layout, record and cosmetic (`unlockEverything`),
+     * written in one mutation. A developer's button only: the hub that calls
+     * it is behind `DebugToolsService.canUseDevTools()`, and nothing a player
+     * does reaches it.
+     */
+    async devUnlockEverything(): Promise<PmdRestaurantRecord> {
+        const record = await this.save.mutateTownRecords(current => {
+            const next = unlockEverything(restaurantRecordOf(current.restaurant));
+            return { patch: { restaurant: next }, result: next };
+        });
+        this._record.set(record);
+        return record;
     }
 
     /**

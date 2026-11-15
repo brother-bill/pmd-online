@@ -108,7 +108,7 @@ describe('the coach reads the next step off the kitchen', () => {
         expect(coachStep(s, grid, 0)).toBe('serve');
     });
 
-    it('the shift\'s steak: crate → pan → the bands → plate it → serve, and no knife', () => {
+    it('the shift\'s steak: crate → straight on the stove → the bands → plate it → serve, and no knife', () => {
         expect(BALANCE.restaurant.tutorial.menu).toEqual(['steak']);
         const s = shift();
         const grid = gridOf(s);
@@ -117,9 +117,11 @@ describe('the coach reads the next step off the kitchen', () => {
         expect(coachStep(s, grid, 0)).toBe('crate');
         const steak = ing(s, 'steak');
         s.chefs[0].held = steak;
-        expect(coachStep(s, grid, 0)).toBe('pan');
+        expect(coachStep(s, grid, 0)).toBe('stove');
         s.chefs[0].held = -1;
-        pan(s).contents = [steak];
+        // The shift's stoves are bare (#4264 item 3): the steak goes straight on.
+        expect(pan(s)).toBeUndefined();
+        holdOn(s, 8, 1, steak);
         // Raw, then in a band: either way the card is the bands, not "take it off now".
         expect(coachStep(s, grid, 0)).toBe('band');
         pan(s).progress = R.doneness['steak'].bandSeconds[1] * R.tickHz;
@@ -131,8 +133,7 @@ describe('the coach reads the next step off the kitchen', () => {
         const mix = s.nextId++;
         s.items[mix] = { id: mix, kind: 'mix', vessel: 'pan', contents: [steak], progress: 0, done: 1 };
         s.items[plate].contents = [mix];
-        pan(s).contents = [];
-        pan(s).progress = 0;
+        s.cells[grid.stationAt[at(8, 1)]].holds = [];
         expect(coachStep(s, grid, 0)).toBe('serve');
     });
 

@@ -1,7 +1,7 @@
 import type { KitchenSfx } from '../../../../shared/config/kitchen-sfx.config';
 import type { KitchenGrid } from '../../../../shared/lib/kitchen/kitchen-grid';
-import { patienceStage, vesselBand, vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
-import type { CustomerState, KitchenItem, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
+import { isHeatHolder, patienceStage, vesselBand, vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
+import type { CustomerState, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 
 /** A group whose patience is running (`customer-cues.ts`' set). */
 const PATIENT_PHASES: ReadonlySet<CustomerState['phase']> = new Set(['queue', 'waiting', 'ordered']);
@@ -77,7 +77,7 @@ function stationCues(
                 return;
             case 'stove': {
                 const vessel = state.items[now.holds[0]];
-                if (!isPotOrPan(vessel)) return;
+                if (!isHeatHolder(vessel)) return;
                 // A timed dish ticks as it crosses into each band, so a cook
                 // across the room hears "rare… medium… well done".
                 const band = vesselBand(state, vessel);
@@ -87,10 +87,10 @@ function stationCues(
                     if (was !== null && band > was) cues.add('doneness');
                 }
                 if (vesselStage(state, vessel) !== 'cooking') return;
-                // It started cooking HERE: just set on the stove, or its first ingredient just went in.
+                // It started cooking HERE: just set on the stove (a steak straight on it sizzles), or its first ingredient just went in.
                 const wasHere = prev.cells[at].holds[0] === vessel.id;
                 if (wasHere && before && vesselStage(prev, before) !== 'empty') return;
-                cues.add(vessel.kind === 'pan' ? 'sizzle' : 'boilBubble');
+                cues.add(vessel.kind === 'pot' ? 'boilBubble' : 'sizzle');
                 return;
             }
             default:
@@ -132,8 +132,4 @@ function customerCues(prev: KitchenState, state: KitchenState, cues: Set<Kitchen
     }
     // Turned away at a full door.
     if (state.score.lost > prev.score.lost) cues.add('customerCross');
-}
-
-function isPotOrPan(item: KitchenItem | undefined): item is KitchenItem & { kind: 'pot' | 'pan' } {
-    return item?.kind === 'pot' || item?.kind === 'pan';
 }

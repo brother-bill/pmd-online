@@ -179,7 +179,20 @@
         }
 
         <p class="actions">
-            @if (canWrite()) {
+            <!--
+                No tally from the server (one older than votes): no votes at
+                all, rather than a row of zeros that would be a guess. A guest
+                and the author see the counts without buttons.
+            -->
+            @if (comment.votes; as votes) {
+            <app-wiki-vote
+                [target]="{ kind: 'comment', id: comment.id }"
+                [tally]="votes"
+                [label]="t('story.wiki.votes.commentGroup', { name: comment.authorName })"
+                [canVote]="signedIn() && !comment.isMine"
+                (tallyChange)="onVoted(comment.id, $event)"
+                (announce)="announce($event)" />
+            } @if (canWrite()) {
             <button
                 type="button"
                 class="link-button"

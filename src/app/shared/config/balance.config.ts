@@ -4776,6 +4776,17 @@ export const BALANCE = {
         customerSpeed: 32,
         /** Chebyshev reach of an interact, in cells (§3.3). */
         reachCells: 1,
+        /**
+         * How long a diagonal that drops to one of its own two cardinals is
+         * still sent, ms (#4264 item 5). Letting go of ↑→ never lifts both
+         * keys (or centres a stick) on the same frame, so without this the
+         * last frame's cardinal turned the chef away from the corner station
+         * they faced (`facingTarget` reaches the Diner's sink only on the
+         * diagonal). Back at rest inside the window, the diagonal facing
+         * stays (a stop never turns a chef); a cardinal held past it is sent.
+         * Client-only: the move filter, never the machine.
+         */
+        diagonalReleaseGraceMs: 120,
 
         // ── customers (§2.6) ──
         /**
@@ -4997,8 +5008,16 @@ export const BALANCE = {
             menuMax: 5,
             /** Two chefs cannot spin the radio's dial inside this (§16.1). */
             radioCooldownSeconds: 1,
-            /** Tracks a run's radio playlist may carry: ten day tracks plus earned records. */
-            playlistMax: 24,
+            /**
+             * Tracks a run's radio playlist may carry, and the bound every
+             * peer's parser holds a playlist to: the ten day tracks, the
+             * radio's own shelf (24) and the earned records (4) make 38
+             * (`radio-track.spec.ts` holds that under this). A fixed number
+             * with room to spare, not the sum: a peer rejects a whole run
+             * setup or snapshot whose playlist is longer than ITS bound, so
+             * every change here is a wire change for mixed-version parties.
+             */
+            playlistMax: 48,
             /**
              * A bank from a run you walked away from pays ×1.0 after this many
              * game days, if you never start or join another run first (§16.4).

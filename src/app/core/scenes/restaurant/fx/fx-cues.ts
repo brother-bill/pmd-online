@@ -1,6 +1,6 @@
 import type { KitchenSoundKey } from '../../../../shared/config/kitchen-sfx.config';
 import type { KitchenGrid } from '../../../../shared/lib/kitchen/kitchen-grid';
-import { vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
+import { isHeatHolder, vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenState, VesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
 
 /**
@@ -56,7 +56,8 @@ export interface StoveCue {
     station: number;
     /** 1-based stove number in the grid's scan order — what a player is told. */
     stove: number;
-    vessel: 'pot' | 'pan';
+    /** What is cooking: a pot, a pan, or `food` straight on the stove (a steak, #4264 item 3). */
+    vessel: 'pot' | 'pan' | 'food';
     stage: VesselStage;
 }
 
@@ -80,13 +81,13 @@ export function stoveNumbers(grid: Pick<KitchenGrid, 'stations'>): Map<number, n
     return numbers;
 }
 
-/** The vessel on each stove: station index → item id. */
+/** What cooks on each stove — a pot, a pan, or food straight on it: station index → item id. */
 function vesselsOnStoves(state: KitchenState, stoves: Map<number, number>): Map<number, number> {
     const on = new Map<number, number>();
     for (const station of stoves.keys()) {
         const id = state.cells[station]?.holds[0];
         const item = id === undefined ? undefined : state.items[id];
-        if (item && (item.kind === 'pot' || item.kind === 'pan')) on.set(station, id!);
+        if (isHeatHolder(item)) on.set(station, id!);
     }
     return on;
 }
@@ -114,7 +115,7 @@ export function kitchenFxCues(grid: Pick<KitchenGrid, 'stations'>, prev: Kitchen
             kind: 'stove',
             station,
             stove: stoves.get(station)!,
-            vessel: item.kind as 'pot' | 'pan',
+            vessel: item.kind === 'pot' || item.kind === 'pan' ? item.kind : 'food',
             stage: now,
         });
     }

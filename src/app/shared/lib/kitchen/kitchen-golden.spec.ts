@@ -96,6 +96,10 @@ const SETUP = {
  * makes 3★ (2★). Still one burn. The tick-5000 hash is new because the
  * service now reaches it.
  *
+ * Checked, NOT re-pinned, for steak and hotcakes cooking straight on the
+ * stove (#4264 item 3): this menu has no timed dish, so its pot and pan are
+ * where they always were and nothing cooks differently.
+ *
  * Re-pinned by the straight-on stations (#4264 item 5): the Diner's sink at
  * (22,1) was boxed in by a crate and its rack, reachable only on the
  * diagonal, so the crate at (21,1) became floor and that crate moved to

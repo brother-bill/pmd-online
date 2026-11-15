@@ -144,6 +144,56 @@ describe('facingTarget', () => {
         const s = stand(kitchen(), 1, 2, 5);
         expect(facingTarget(gridOf(s), s.chefs[0])).toBe(at(1, 3));
     });
+
+    describe('three tiles in a row: the one nearest the body (#4264 item 4)', () => {
+        // The crates on (2,1), (3,1) and (4,1), with floor under all three.
+        const UP = 1;
+        const RIGHT = 3;
+        const LEFT = 7;
+
+        it('below the middle tile, facing up, left or right all select the middle tile', () => {
+            for (const face of [UP, LEFT, RIGHT] as const) {
+                const s = stand(kitchen(), 3, 2, face);
+                expect(facingTarget(gridOf(s), s.chefs[0]), `face ${face}`).toBe(at(3, 1));
+            }
+        });
+
+        it('keeps the middle tile after a nudge left or right inside its cell', () => {
+            // The ¾-cell probe threw the tile out here (a negative dot) and took the side tile.
+            for (const [face, dx] of [[LEFT, -40], [RIGHT, 40], [LEFT, -100], [RIGHT, 100]] as const) {
+                const s = stand(kitchen(), 3, 2, face, dx);
+                expect(facingTarget(gridOf(s), s.chefs[0]), `face ${face}, dx ${dx}`).toBe(at(3, 1));
+            }
+        });
+
+        it('moving under the left tile selects it, whichever way the chef faces', () => {
+            for (const [face, dx] of [[UP, 0], [LEFT, 0], [LEFT, 100], [RIGHT, 0]] as const) {
+                const s = stand(kitchen(), 2, 2, face, dx);
+                expect(facingTarget(gridOf(s), s.chefs[0]), `face ${face}, dx ${dx}`).toBe(at(2, 1));
+            }
+        });
+
+        it('still never takes the tile behind: facing left under the middle, the right tile is out', () => {
+            // Nudged all but onto (4,1)'s column, still in (3,2): (4,1) is behind, (3,1) is nearer than (2,1).
+            const s = stand(kitchen(), 3, 2, LEFT, 120);
+            expect(facingTarget(gridOf(s), s.chefs[0])).toBe(at(3, 1));
+        });
+    });
+
+    it('the Diner sink: from (21,2) facing up-right selects (22,1), the corner it faces', () => {
+        // The crate above (21,1) and the rack beside (22,2) are both nearer
+        // the body; a diagonal facing whose corner is a station takes it.
+        const s = stand(kitchen(), 21, 2, 2);
+        expect(facingTarget(gridOf(s), s.chefs[0])).toBe(at(22, 1));
+        // …and off-centre too, as a chef pressed into that corner stands.
+        const off = stand(kitchen(), 21, 2, 2, 60, -60);
+        expect(facingTarget(gridOf(off), off.chefs[0])).toBe(at(22, 1));
+    });
+
+    it('facing a cardinal, the body rule picks the rack beside the chef over the sink on the diagonal', () => {
+        const s = stand(kitchen(), 21, 2, 3);
+        expect(facingTarget(gridOf(s), s.chefs[0])).toBe(at(22, 2));
+    });
 });
 
 describe('KitchenInputMachine', () => {
@@ -273,6 +323,22 @@ describe('KitchenInputMachine', () => {
         // Straight on, facing right from (21,1) — floor since #4264 item 5,
         // when the crate that boxed the sink in moved to (22,4).
         let s = stand(kitchen(), 21, 1, 3);
+        const grid = gridOf(s);
+        s.cells[grid.stationAt[at(22, 1)]].count = 1;
+        expect(facingTarget(grid, s.chefs[0])).toBe(at(22, 1));
+        s = run(input, s, {}, seq).state;
+        for (let i = 0; i < 60; i++) s = run(input, s, { workKey: true }, seq).state;
+        expect(s.cells[grid.stationAt[at(22, 1)]].count).toBe(0);
+    });
+
+    it('reaches the sink on the diagonal too: the corner faced wins (a saved layout may still box it in)', () => {
+        const input = new KitchenInputMachine(0);
+        const seq = { q: 0 };
+        // Up-right from (21,2): the sink on (22,1) is the corner faced, so it
+        // wins over the floor above and the rack to the right. A player's
+        // saved layout from before #4264 item 5 still boxes the sink in, and
+        // this is how it is reached there.
+        let s = stand(kitchen(), 21, 2, 2);
         const grid = gridOf(s);
         s.cells[grid.stationAt[at(22, 1)]].count = 1;
         expect(facingTarget(grid, s.chefs[0])).toBe(at(22, 1));

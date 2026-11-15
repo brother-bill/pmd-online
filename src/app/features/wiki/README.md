@@ -133,6 +133,39 @@ keep. The local numbers are `WIKI_COMMENTS.requestTimeoutMs` and
   literal table (`REFUSAL_KEYS`) rather than an interpolated key, so
   `validate:story-keys` can see every one of them.
 
+## Thumbs up / down (`wiki-votes/`)
+
+Votes on comments (#4263, complaint 3), against `wiki-votes.ts` in
+`@singularity/pmd-contracts`: `PUT …/vote` casts or changes the viewer's vote,
+`DELETE …/vote` takes it back, and both answer the target's tally
+(`WikiVoteTallySchema`, the viewer's own vote counted in, `mine` for which).
+
+- **`WikiVotesService` is the transport**, on `pmdRequest` with
+  `WIKI_COMMENTS.requestTimeoutMs`. It takes a `WikiVoteTarget`,
+  `{ kind: 'comment', id }` or `{ kind: 'patch_note', tag }`, so a patch note
+  wires the same control in with its own target and nothing else. Every way a
+  write ends is a `WikiVoteWrite`: the tally, or a named refusal (the
+  contract's codes, plus `signed_out`, `throttled`, `offline`, `failed`),
+  each turned into a line by the literal table `WIKI_VOTE_REFUSAL_KEYS` so
+  `validate:story-keys` sees every key.
+- **`WikiVoteComponent` is the control.** Two `libGameBtn variant="secondary"`
+  toggles in a `role="group"` named for whose comment it is. Pressed is
+  `aria-pressed` (ngx-ui's selected look) and a glyph that fills, never color
+  alone; each button's name carries its count ("Thumbs up: 3"). Pressing the
+  pressed thumb removes the vote, the other one switches it.
+- **Server-authoritative.** No count is predicted. A press waits for the
+  tally, which `tallyChange` writes into the row's `votes` (root, reply, or a
+  reply standing in for a deleted opener); a refusal changes nothing, so
+  there is nothing to roll back. While a write is out the group is
+  `aria-busy` and presses are ignored, but no button is `disabled`, because a
+  disabled button drops the focus of the player who pressed it. The outcome or
+  the refusal goes out through `announce` into the section's one polite
+  notice.
+- **Who can press.** A guest, and the author on their own comment, see the
+  counts as text with the same names and no buttons. A row with no `votes`
+  (a server older than the contract) shows no votes at all, not zeros.
+- Strings are `story.wiki.votes.*` in all three packs.
+
 ## Comments | Patch notes (`wiki-discussion/`, `wiki-patch-notes/`)
 
 The foot of the page is two tabs, **Comments** and **Patch notes**

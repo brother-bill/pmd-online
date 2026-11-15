@@ -1,6 +1,16 @@
 import type { KitchenGrid } from '../../../../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenItem, KitchenState } from '../../../../../shared/lib/kitchen/kitchen-machine';
-import { burnOffsets, cookMenu, platedBand, vesselBand, vesselDoneAt, vesselStage, vesselTimer } from '../../../../../shared/lib/kitchen/kitchen-machine';
+import {
+    burnOffsets,
+    cookMenu,
+    griddleDish,
+    griddleTakes,
+    platedBand,
+    vesselBand,
+    vesselDoneAt,
+    vesselStage,
+    vesselTimer,
+} from '../../../../../shared/lib/kitchen/kitchen-machine';
 import { getDish } from '../../../../../shared/config/recipes.config';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { chopFits, cookTicks, ingredientKey, timedDishIn, vesselFits, vesselsTaking } from '../../../../../shared/lib/kitchen/kitchen-recipes';
@@ -24,14 +34,16 @@ import type { WorkMode } from '../../input/work/work-mode';
  * | board | food that needs no chop, in hand or on it | **!** and "no chop needed" (and *interact* to take it back off) |
  * | board | its food chopped | **✓**, *interact* and "chopped" |
  * | stove | empty | "empty pan" / "empty pot" — what it is, so a player knows where frying happens |
- * | stove | a fitting ingredient in hand | the *interact* glyph and "fry" / "boil" |
- * | stove | an ingredient only another vessel takes | **!** and "needs a pan" / "needs a pot" / "needs the press" (R23) |
+ * | stove | bare, on a menu with a timed dish | "stove: bring food" — a steak cooks straight on it (#4264 item 3) |
+ * | stove | a fitting ingredient in hand | the *interact* glyph and "fry" / "boil" ("cook" for a steak onto a bare stove) |
+ * | stove | an ingredient only another vessel takes | **!** and "needs a pan" / "needs a pot" / "needs the press" (R23); "needs a free stove" for a steak at a pot |
  * | stove | an ingredient that is not chopped yet | **!** and "chop it first" |
  * | stove | an ingredient no vessel takes | **!** and "no cooking needed" |
  * | stove | cooking | "cooking…" — wait for the ring's green done window |
  * | stove | done / warning | **✓** / **!**, the *interact* glyph and "take off" (hands free) or "plate up" (a plate in hand) |
  * | stove | a timed dish, raw | "cooking…" — the ring's three band arcs are ahead of the fill |
  * | stove | a timed dish in a band | **✓** (**!** in the last of well done), *interact* with a plate in hand, and the BAND's word: "rare", "medium", "well done" |
+ * | stove | a timed dish in a band on the bare stove, hands free | **✓** / **!**, "bring a plate" and the band: empty hands cannot lift it |
  * | press | a bottle ready | **✓** and *interact* |
  * | sink | dirty plates | the *work* glyph and "hold" (or "toggle") |
  * | table | a group waving to order | **!** and *interact* |
@@ -86,7 +98,7 @@ export interface StoveBands {
     band: number;
 }
 
-/** A pot or pan holding a timed dish: its band ring. Null for any other vessel, an empty one, or a burnt one. */
+/** A pot, pan or bare stove cooking a timed dish: its band ring. Null for any other vessel, an empty one, or a burnt one. */
 export function stoveBands(state: Pick<KitchenState, 'items' | 'appliances' | 'assists'>, vessel: KitchenItem): StoveBands | null {
     if (vessel.burnt) return null;
     const timer = vesselTimer(state, vessel);
@@ -102,9 +114,9 @@ export function stoveBands(state: Pick<KitchenState, 'items' | 'appliances' | 'a
     };
 }
 
-/** A pot or pan's arcs; null when it is empty or burnt (smoke is the stations view's). */
+/** A pot or pan's arcs; null when it is empty or burnt (smoke is the stations view's), or not a vessel. */
 export function stoveArcs(state: Pick<KitchenState, 'items' | 'appliances' | 'assists'>, vessel: KitchenItem): StoveArcs | null {
-    if (vessel.burnt || (vessel.contents ?? []).length === 0) return null;
+    if ((vessel.kind !== 'pot' && vessel.kind !== 'pan') || vessel.burnt || (vessel.contents ?? []).length === 0) return null;
     const cook = vesselDoneAt(vessel, state);
     const window = burnOffsets(state, vessel.kind === 'pan' ? 'pan' : 'pot');
     if (!window) return { done: 1, warn: 1, at: Math.min(1, vessel.progress / Math.max(1, cook)) };
@@ -160,8 +172,12 @@ export function stationPrompt(
             }
             return { verb: 'work', mark: null, word: mode, notches };
         }
-        case 'stove':
-            return stovePrompt(state, state.items[here.holds[0]], handsFree ? undefined : state.items[chef.held]);
+        case 'stove': {
+            const held = handsFree ? undefined : state.items[chef.held];
+            const top = state.items[here.holds[0]];
+            if (!top) return bareStovePrompt(state, held);
+            return griddleDish(top) !== null ? griddlePrompt(state, top, held) : stovePrompt(state, top, held);
+        }
         case 'press':
             return handsFree && here.holds.length > 0 && here.progress >= cookTicks('press', here.holds.length)
                 ? { verb: 'interact', mark: '✓', word: null }
@@ -213,11 +229,43 @@ function stovePrompt(
         if ((vessel.contents ?? []).length < BALANCE.restaurant.vesselCapacity && vesselFits(menu, vessel.kind, keys)) {
             return { verb: 'interact', mark: null, word: vessel.kind === 'pan' ? 'fry' : 'boil' };
         }
+        // A steak at a pot: it wants a free stove (or an empty pan).
+        if (vessel.kind === 'pot' && griddleTakes(state, held)) return { verb: null, mark: '!', word: 'needsStove' };
         return wrongStove(menu, vessel.kind, itemId, via, key);
     }
     if (held) return null;
     if (stage === 'cooking') return { verb: null, mark: null, word: 'cooking' };
     return { verb: null, mark: null, word: vessel.kind === 'pan' ? 'emptyPan' : 'emptyPot' };
+}
+
+/**
+ * A bare stove (#4264 item 3): a timed dish cooks straight on it. With raw
+ * steak or batter in hand it says "cook"; with nothing in hand, on a day
+ * whose menu has a timed dish, what it is for. Anything else in hand —
+ * a pot or pan going back is plain — says nothing.
+ */
+function bareStovePrompt(state: KitchenState, held: KitchenItem | undefined): StationPrompt | null {
+    if (held?.kind === 'ing') return griddleTakes(state, held) ? { verb: 'interact', mark: null, word: 'cook' } : null;
+    if (held) return null;
+    return cookMenu(state).some(id => getDish(id)?.doneness !== undefined) ? { verb: null, mark: null, word: 'emptyStove' } : null;
+}
+
+/**
+ * Food cooking straight on a stove. It comes off only onto a plate, so hands
+ * free in a band say "bring a plate" rather than "take off"; burnt says
+ * nothing (the smoke, as for a pan), and free hands then clear it.
+ */
+function griddlePrompt(state: KitchenState, food: KitchenItem, held: KitchenItem | undefined): StationPrompt | null {
+    const stage = vesselStage(state, food);
+    if (stage === 'burnt') return null;
+    if (stage === 'done' || stage === 'warning') {
+        const mark = stage === 'done' ? '✓' : '!';
+        const timed = timedBand(state, food);
+        const band = timed ? { band: timed } : {};
+        if (!held) return { verb: null, mark, word: 'bringPlate', ...band };
+        return held.kind === 'plate' ? { verb: 'interact', mark, word: 'plate', ...band } : null;
+    }
+    return held ? null : { verb: null, mark: null, word: 'cooking' };
 }
 
 /**

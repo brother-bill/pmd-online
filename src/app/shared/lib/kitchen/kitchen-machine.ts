@@ -543,7 +543,8 @@ function chefAt(grid: KitchenGrid, seat: KitchenChefSeat, i: number): ChefState 
 
 /**
  * A room set for service: every station empty, every pot and pan on its
- * stove, the plates on the start rack and the mop at home.
+ * stove (a timed-only day has none: its stoves start bare, `stoveVessels`),
+ * the plates on the start rack and the mop at home.
  */
 function furnish(
     grid: KitchenGrid,
@@ -1409,20 +1410,52 @@ function isVessel(item: KitchenItem | undefined): boolean {
 }
 
 /**
- * The timed dish a pot or pan is cooking and its bands in ticks, for the
- * burn assist and the plate warmer this kitchen has — null for any other
- * vessel. Needs the item table: a vessel's contents are ids.
+ * The timed dish this ingredient IS, cooked on the stove's own griddle
+ * (#4264 item 3, owner: "just let people cook using the stove
+ * immediately"): a steak or the hotcakes' batter, raw, the whole of a timed
+ * dish's one cooked step. Null for anything else — a Sitrus for the Sizzle
+ * still needs its pan.
+ *
+ * The griddle is part of the stove and can never be carried, so it is no
+ * item at all: the food sits straight on the stove (`cell.holds`), and its
+ * own `progress` and `burnt` are the cook clock a pan's would be. Nothing on
+ * the wire or in `KitchenItemKind` changes for it.
+ */
+export function griddleDish(item: KitchenItem | undefined): string | null {
+    if (item?.kind !== 'ing') return null;
+    return timedDishIn('pan', [ingredientKey(item.itemId ?? '', item.via ?? [])])?.id ?? null;
+}
+
+/**
+ * What cooks on a stove's heat: a pot, a pan, or food on the stove's own
+ * griddle (`griddleDish`). The vessel helpers below (`vesselTimer`,
+ * `vesselBand`, `vesselStage`, `isCooked`, `vesselDoneAt`) all take any of
+ * the three — pass them what is ON a stove.
+ */
+export function isHeatHolder(item: KitchenItem | undefined): item is KitchenItem {
+    return isVessel(item) || griddleDish(item) !== null;
+}
+
+/** Item ids cooking in a heat holder: a vessel's contents, or the griddle food itself. */
+function heatContents(item: KitchenItem): readonly number[] {
+    return isVessel(item) ? (item.contents ?? []) : griddleDish(item) !== null ? [item.id] : [];
+}
+
+/**
+ * The timed dish a pot, pan or griddle is cooking and its bands in ticks,
+ * for the burn assist and the plate warmer this kitchen has — null for any
+ * other vessel. Needs the item table: a vessel's contents are ids.
  */
 export function vesselTimer(
     s: Pick<KitchenState, 'items' | 'appliances' | 'assists'>,
     item: KitchenItem,
 ): { dish: string; ticks: DonenessTicks } | null {
-    if (!isVessel(item) || (item.contents ?? []).length === 0) return null;
-    const keys = (item.contents ?? []).map(id => {
+    if (!isHeatHolder(item) || heatContents(item).length === 0) return null;
+    const keys = heatContents(item).map(id => {
         const inner = s.items[id];
         return inner ? ingredientKey(inner.itemId ?? '', inner.via ?? []) : '';
     });
-    const dish = timedDishIn(item.kind as VesselKind, keys);
+    const dish = timedDishIn(isVessel(item) ? (item.kind as VesselKind) : 'pan', keys);
     if (!dish) return null;
     const warmer = s.appliances.includes('plate_warmer') ? R.upgrades.plate_warmer.doneWindowMult : 1;
     const ticks = donenessTicks(dish.id, (R.assist.burn[s.assists.burn] ?? 1) * warmer);
@@ -1439,11 +1472,17 @@ export function vesselBand(s: Pick<KitchenState, 'items' | 'appliances' | 'assis
 /** Ticks until done, for a vessel's CURRENT contents (a timed dish: its first band). */
 function doneAt(item: KitchenItem, timer?: { ticks: DonenessTicks } | null): number {
     if (timer) return timer.ticks.bands[0];
-    return cookTicks(item.kind as VesselKind, (item.contents ?? []).length);
+    if (!isVessel(item)) {
+        // Griddle food with no state to hand: the bands as they stand with no assist.
+        const dish = griddleDish(item);
+        const ticks = dish ? donenessTicks(dish, 1) : null;
+        if (ticks) return ticks.bands[0];
+    }
+    return cookTicks(isVessel(item) ? (item.kind as VesselKind) : 'pan', heatContents(item).length);
 }
 
 export function isCooked(item: KitchenItem, s?: Pick<KitchenState, 'items' | 'appliances' | 'assists'>): boolean {
-    if (!isVessel(item) || item.burnt || (item.contents ?? []).length === 0) return false;
+    if (!isHeatHolder(item) || item.burnt || heatContents(item).length === 0) return false;
     return item.progress >= doneAt(item, s ? vesselTimer(s, item) : null);
 }
 
@@ -1469,7 +1508,7 @@ export type VesselStage = 'empty' | 'cooking' | 'done' | 'warning' | 'burnt';
  */
 export function vesselStage(s: KitchenState, item: KitchenItem): VesselStage {
     if (item.burnt) return 'burnt';
-    if ((item.contents ?? []).length === 0) return 'empty';
+    if (heatContents(item).length === 0) return 'empty';
     const timer = vesselTimer(s, item);
     if (timer) {
         const { bands, burn } = timer.ticks;
@@ -1655,6 +1694,9 @@ function useSurface(
     const top = s.items[cell.holds[0]];
     if (!held) {
         if (!top) return false;
+        // The griddle is the stove's own: its food comes off on a plate, or —
+        // burnt — into empty hands for the bin. Never raw or cooking.
+        if (as === 'stove' && !isVessel(top) && griddleDish(top) !== null && !top.burnt) return false;
         chef.held = top.id;
         cell.holds = [];
         if (as === 'hatch') cell.progress = 0;
@@ -1664,13 +1706,27 @@ function useSurface(
     if (held.kind === 'mop') return false;
     if (!top) {
         if (as === 'board' && held.kind !== 'ing') return false;
-        if (as === 'stove' && !isVessel(held)) return false;
+        if (as === 'stove' && !isVessel(held) && !griddleTakes(s, held)) return false;
         if (as === 'hatch' && held.kind !== 'plate' && held.kind !== 'bottle') return false;
+        // Raw food on the griddle starts its clock as it goes down.
+        if (as === 'stove' && !isVessel(held)) held.progress = 0;
         cell.holds = [held.id];
         chef.held = -1;
         return true;
     }
+    if (as === 'stove' && held.kind === 'plate' && !isVessel(top) && griddleDish(top) !== null) {
+        return plateFromGriddle(s, cell, held, top);
+    }
     return combine(s, chef, cell, held, top);
+}
+
+/**
+ * Raw timed food a bare stove takes straight onto its griddle: today's menu
+ * cooks that dish. Exported for the views that ask the same question (R23).
+ */
+export function griddleTakes(s: KitchenState, item: KitchenItem): boolean {
+    if (item.burnt || griddleDish(item) === null) return false;
+    return vesselFits(cookMenu(s), 'pan', [componentKey(s, item.id)]);
 }
 
 function combine(
@@ -1716,6 +1772,28 @@ function addToVessel(s: KitchenState, vessel: KitchenItem, ing: KitchenItem, don
     if (timer) vessel.progress = 0;
     else vessel.progress = Math.min(vessel.progress, Math.max(0, doneAt(vessel) - secs(R.cookAfterAddSeconds)));
     done();
+    return true;
+}
+
+/**
+ * A plate pressed on griddle food: it comes off in the band it is in, as the
+ * same dish a pan would make (`vessel: 'pan'`), and the stove is bare again.
+ */
+function plateFromGriddle(s: KitchenState, cell: CellState, plate: KitchenItem, food: KitchenItem): boolean {
+    if (!isCooked(food, s)) return false;
+    const mixKey = vesselKey('pan', [componentKey(s, food.id)]);
+    if (!plateFits(cookMenu(s), [...contentKeys(s, plate), mixKey])) return false;
+    const band = vesselBand(s, food);
+    food.progress = 0;
+    const mix = newItem(s, {
+        kind: 'mix',
+        vessel: 'pan',
+        contents: [food.id],
+        progress: 0,
+        ...(band !== null && band >= 0 && band <= 2 ? { done: band } : {}),
+    });
+    plate.contents = [...(plate.contents ?? []), mix];
+    cell.holds = [];
     return true;
 }
 
@@ -2108,10 +2186,10 @@ function advanceStations(s: KitchenState, grid: KitchenGrid): void {
         if (station.kind === 'stove') {
             if (out) return;
             const vessel = s.items[cell.holds[0]];
-            if (!isVessel(vessel) || vessel.burnt || (vessel.contents ?? []).length === 0) return;
+            if (!isHeatHolder(vessel) || vessel.burnt || heatContents(vessel).length === 0) return;
             vessel.progress += 1;
             const timer = vesselTimer(s, vessel);
-            const offsets = timer ? null : burnOffsets(s, vessel.kind as 'pot' | 'pan');
+            const offsets = timer || !isVessel(vessel) ? null : burnOffsets(s, vessel.kind as 'pot' | 'pan');
             const burnAt = timer ? timer.ticks.burn : offsets ? doneAt(vessel) + offsets.burn : null;
             if (burnAt !== null && vessel.progress >= burnAt) {
                 vessel.burnt = true;

@@ -22,6 +22,9 @@ import { DebugMenuComponent, HUB_TOGGLES } from './debug-menu.component';
 import { DEV_TOOL_TOGGLES, type DevToolToggle } from '../../../../core/services/debug-tools/dev-tool-toggles';
 import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
 import { SaveSlotsService } from '../../../../core/services/save-slots/save-slots.service';
+import { RestaurantRecordsService } from '../../../../core/services/restaurant/restaurant-records.service';
+import type { CafeDevAction, CafeDevRefusal } from '../../../../core/services/debug-tools/cafe-dev-actions';
+import { emptyRestaurantRecord, unlockEverything } from '../../../lib/economy/restaurant-records';
 
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
@@ -75,9 +78,28 @@ function fakeTools(gateOpen: boolean) {
     return tools;
 }
 
-async function openMenu(gateOpen = true) {
+/** The live café as the hub reads it: `cafeDevAction`, answering `answer`. */
+function fakeCafeScene(answer: CafeDevRefusal | null = null) {
+    return { cafeDevAction: vi.fn(async (_action: CafeDevAction) => answer) };
+}
+
+/** `RestaurantRecordsService` as the Café section reads it: the record, and the unlock. */
+function fakeCafeRecords() {
+    const record = signal(emptyRestaurantRecord());
+    return {
+        record,
+        devUnlockEverything: vi.fn(async () => {
+            record.set(unlockEverything(record()));
+            return record();
+        }),
+    };
+}
+
+async function openMenu(gateOpen = true, scene: unknown = undefined) {
     const galleryOpen = signal(false);
     const tools = fakeTools(gateOpen);
+    const cafeRecords = fakeCafeRecords();
+    const current = signal<unknown>(scene);
     TestBed.configureTestingModule({
         imports: [DebugMenuComponent],
         providers: [
@@ -85,7 +107,8 @@ async function openMenu(gateOpen = true) {
             { provide: AssetService, useValue: { getBaseOverride: () => null, getAssetUrl: (key: string) => `https://cdn.test/${key}` } },
             { provide: AssetGalleryService, useValue: { open: galleryOpen, setOpen: (v: boolean) => galleryOpen.set(v) } },
             { provide: DebugToolsService, useValue: tools },
-            { provide: SceneService, useValue: { getCurrentScene: () => undefined } },
+            { provide: SceneService, useValue: { currentScene: current, getCurrentScene: () => current() } },
+            { provide: RestaurantRecordsService, useValue: cafeRecords },
             { provide: TownLightingService, useValue: { pinnedHour: signal(undefined), setDevHour: vi.fn() } },
             { provide: SaveSlotsService, useValue: { pointer: signal({ devUnlocked: false }) } },
             // Every label is a key: the echo makes them readable here.
@@ -109,7 +132,8 @@ async function openMenu(gateOpen = true) {
     const buttons = () => [...el.querySelectorAll<HTMLButtonElement>('.debug-panel button')];
     const button = (key: string) => buttons().find(b => b.textContent?.trim() === key);
     const zoneButton = () => button('devTools.maps.zoneBrowser');
-    return { fixture, el, buttons, button, zoneButton, galleryOpen, tools, f3 };
+    const headings = () => [...el.querySelectorAll('.debug-section')].map(h => h.textContent?.trim());
+    return { fixture, el, buttons, button, zoneButton, galleryOpen, tools, f3, current, cafeRecords, headings };
 }
 
 describe('the Dev tools hub: who gets it', () => {
@@ -257,5 +281,88 @@ describe('the Dev tools hub: keys inside it', () => {
     it('carries the live Garden panel', async () => {
         const { el } = await openMenu(true);
         expect(el.querySelector('app-debug-garden-panel [role="group"][aria-label="Garden controls"]')).not.toBeNull();
+    });
+});
+
+describe('the Dev tools hub: the Café section (#4264 item 13)', () => {
+    const testId = (el: HTMLElement, id: string) => el.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+    /** Let the button's awaited scene call and the status write land. */
+    async function settle(fixture: { detectChanges(): void; whenStable(): Promise<unknown> }) {
+        await Promise.resolve();
+        await Promise.resolve();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
+
+    it('is listed in the café, after Home and garden, and nowhere else', async () => {
+        const { fixture, headings, current } = await openMenu(true, fakeCafeScene());
+        expect(headings()).toEqual([
+            'devTools.section.story',
+            'devTools.section.maps',
+            'devTools.section.pokemon',
+            'devTools.section.progress',
+            'devTools.section.home',
+            'devTools.section.cafe',
+            'devTools.section.dungeon',
+            'devTools.section.time',
+            'devTools.section.network',
+            'devTools.section.session',
+        ]);
+        // Walking out (a dungeon, the square: no `cafeDevAction`) takes it away.
+        current.set({ devAction: () => null });
+        fixture.detectChanges();
+        expect(headings()).not.toContain('devTools.section.cafe');
+    });
+
+    it('is not listed off the café', async () => {
+        const { headings } = await openMenu(true, undefined);
+        expect(headings()).not.toContain('devTools.section.cafe');
+    });
+
+    it('Unlock everything writes through the records service and says what it opened', async () => {
+        const { fixture, el, cafeRecords } = await openMenu(true, fakeCafeScene());
+        testId(el, 'dev-cafe-unlock')!.click();
+        await settle(fixture);
+        expect(cafeRecords.devUnlockEverything).toHaveBeenCalledTimes(1);
+        expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.cafe.unlocked');
+    });
+
+    it('starts a run on the day the slider picks, and steps aside for its planning', async () => {
+        const scene = fakeCafeScene();
+        const { fixture, el } = await openMenu(true, scene);
+        const slider = testId(el, 'dev-cafe-day') as HTMLInputElement;
+        expect(slider.max).toBe('10');
+        slider.value = '7';
+        slider.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        expect(testId(el, 'dev-cafe-start-run')!.textContent?.trim()).toBe('devTools.cafe.startRun {"day":7}');
+        testId(el, 'dev-cafe-start-run')!.click();
+        await settle(fixture);
+        expect(scene.cafeDevAction).toHaveBeenCalledWith({ kind: 'startRun', day: 7 });
+        expect(el.querySelector('.debug-panel')).toBeNull();
+    });
+
+    it('a refused run says why and leaves the hub up', async () => {
+        const scene = fakeCafeScene('in-service');
+        const { fixture, el } = await openMenu(true, scene);
+        testId(el, 'dev-cafe-start-run')!.click();
+        await settle(fixture);
+        expect(scene.cafeDevAction).toHaveBeenCalledWith({ kind: 'startRun', day: 1 });
+        expect(el.querySelector('.debug-panel')).not.toBeNull();
+        expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.cafe.refusal.in-service');
+    });
+
+    it('lists every cosmetic by slot, the worn one pressed, and wears one through the scene', async () => {
+        const scene = fakeCafeScene();
+        const { fixture, el } = await openMenu(true, scene);
+        expect(testId(el, 'dev-cafe-wear-awning_cream_red')!.getAttribute('aria-pressed')).toBe('true');
+        expect(testId(el, 'dev-cafe-wear-awning_mint')!.getAttribute('aria-pressed')).toBe('false');
+        for (const id of ['cloth_none', 'cloth_check', 'sign_chalk']) expect(testId(el, `dev-cafe-wear-${id}`), id).not.toBeNull();
+        testId(el, 'dev-cafe-wear-cloth_check')!.click();
+        await settle(fixture);
+        expect(scene.cafeDevAction).toHaveBeenCalledWith({ kind: 'wear', id: 'cloth_check' });
+        expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.cafe.worn');
     });
 });

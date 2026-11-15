@@ -1,3 +1,7 @@
+import AUDIO from '../../../../../../public/asset-attribution/audio.json';
+import EN from '../../../../../../public/i18n/en.json';
+import ES from '../../../../../../public/i18n/es.json';
+import JA from '../../../../../../public/i18n/ja.json';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { getBlueprint } from '../../../../shared/config/restaurant/blueprints';
 import {
@@ -7,6 +11,7 @@ import {
     PLOT_BGM,
     RESTAURANT_DAY_TRACKS,
     RESTAURANT_LOBBY_BGM,
+    RESTAURANT_RADIO_TRACKS,
     RESTAURANT_RECORD_TRACKS,
     RESTAURANT_RESULTS_STING,
     SOUTH_BGM,
@@ -180,20 +185,74 @@ describe('the restaurant rows (§16.1)', () => {
         }
     });
 
-    it('a run\'s playlist: the ten, then the earned records in registry order, capped', () => {
-        expect(runPlaylist()).toEqual([...RESTAURANT_DAY_TRACKS]);
+    it('a run\'s playlist: the ten, then the radio\'s shelf, then the earned records in registry order', () => {
+        expect(runPlaylist()).toEqual([...RESTAURANT_DAY_TRACKS, ...RESTAURANT_RADIO_TRACKS]);
         expect(runPlaylist([CLUB_BGM, 'nope', RESTAURANT_RECORD_TRACKS[0], CLUB_BGM])).toEqual([
             ...RESTAURANT_DAY_TRACKS,
+            ...RESTAURANT_RADIO_TRACKS,
             RESTAURANT_RECORD_TRACKS[0],
             CLUB_BGM,
         ]);
-        expect(runPlaylist().length).toBeLessThanOrEqual(R.run.playlistMax);
     });
 
-    it('every track the radio can play has a title key', () => {
-        for (const track of [...RESTAURANT_DAY_TRACKS, ...RESTAURANT_RECORD_TRACKS, RESTAURANT_LOBBY_BGM, RESTAURANT_RESULTS_STING, RESTAURANT_LOST_STING]) {
-            expect(RADIO_TRACK_TITLE_KEYS[track]).toMatch(/^story\.restaurant\.radio\.track\./);
+    it('the full playlist — every day track, the whole shelf, every record — fits playlistMax and parses', () => {
+        const full = runPlaylist([...RESTAURANT_RECORD_TRACKS]);
+        expect(full.length).toBe(RESTAURANT_DAY_TRACKS.length + RESTAURANT_RADIO_TRACKS.length + RESTAURANT_RECORD_TRACKS.length);
+        expect(full.length).toBeLessThanOrEqual(R.run.playlistMax);
+
+        // The last stop on the dial survives the wire and is played.
+        const s = planning(2, full);
+        s.radio!.at = full.length;
+        const joiner = parseKitchenState(JSON.parse(JSON.stringify(s)));
+        expect(joiner).not.toBeNull();
+        expect(joiner!.radio!.playlist).toEqual(full);
+        expect(radioTrack(joiner!)).toBe(CLUB_BGM);
+    });
+
+    it('about two dozen shelf tracks: distinct, shipped, none a day track, record or the room\'s own', () => {
+        expect(RESTAURANT_RADIO_TRACKS.length).toBeGreaterThanOrEqual(20);
+        expect(RESTAURANT_RADIO_TRACKS.length).toBeLessThanOrEqual(28);
+        expect(new Set(RESTAURANT_RADIO_TRACKS).size).toBe(RESTAURANT_RADIO_TRACKS.length);
+        const shipped = new Set(AUDIO.assets.filter(a => a.kind === 'music').map(a => a.path));
+        const elsewhere = [
+            ...RESTAURANT_DAY_TRACKS,
+            ...RESTAURANT_RECORD_TRACKS,
+            RESTAURANT_LOBBY_BGM,
+            RESTAURANT_RESULTS_STING,
+            HUB_BGM,
+            PLOT_BGM,
+            NORTH_BGM,
+            SOUTH_BGM,
+        ];
+        for (const track of RESTAURANT_RADIO_TRACKS) {
+            expect(shipped.has(musicTrackPath(track)), track).toBe(true);
+            expect(elsewhere, track).not.toContain(track);
+            expect(isRadioTrack(track), track).toBe(true);
         }
+    });
+
+    it('every track the radio can play has a title key, in all three packs', () => {
+        const packs: unknown[] = [EN, ES, JA];
+        const lookup = (pack: unknown, key: string): unknown =>
+            key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], pack);
+        const tracks = [
+            ...RESTAURANT_DAY_TRACKS,
+            ...RESTAURANT_RADIO_TRACKS,
+            ...RESTAURANT_RECORD_TRACKS,
+            RESTAURANT_LOBBY_BGM,
+            RESTAURANT_RESULTS_STING,
+            RESTAURANT_LOST_STING,
+        ];
+        for (const track of tracks) {
+            const key = RADIO_TRACK_TITLE_KEYS[track];
+            expect(key, track).toMatch(/^story\.restaurant\.radio\.track\./);
+            for (const pack of packs) {
+                expect(typeof lookup(pack, key), `${track} → ${key}`).toBe('string');
+            }
+        }
+        // No two tracks share a title.
+        const titleKeys = tracks.map(track => RADIO_TRACK_TITLE_KEYS[track]);
+        expect(new Set(titleKeys).size).toBe(titleKeys.length);
         expect(radioTitleKey('nope')).toBe('story.restaurant.radio.track.unknown');
     });
 });

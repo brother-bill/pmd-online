@@ -1,5 +1,5 @@
 import type { KitchenGrid } from '../../../../shared/lib/kitchen/kitchen-grid';
-import { vesselStage, vesselTimer } from '../../../../shared/lib/kitchen/kitchen-machine';
+import { griddleDish, isHeatHolder, vesselStage, vesselTimer } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import { chopFits, dishFor, ingredientKey, plateFits, vesselFits, vesselKey } from '../../../../shared/lib/kitchen/kitchen-recipes';
 
@@ -20,9 +20,10 @@ import { chopFits, dishFor, ingredientKey, plateFits, vesselFits, vesselKey } fr
  * (`TutorialCoach.dismiss`). Each step is shown ONCE a shift: the second
  * order does not re-explain the first, and the fry steps (`pan`, `frying`,
  * `panDone`) are the one walk through the pan the shift gives. A TIMED
- * dish on the pan (the shift's steak, 2026-11-06) gets `band` instead of
- * `frying`: the ring's three bands, and taking it off in the one the
- * ticket asks for.
+ * dish (the shift's steak, 2026-11-06) cooks straight on the stove (#4264
+ * item 3): `stove` instead of `pan` to put it there, and `band` instead of
+ * `frying` — the ring's three bands, and taking it off with a plate in the
+ * one the ticket asks for.
  */
 
 export type CoachStep =
@@ -31,6 +32,7 @@ export type CoachStep =
     | 'board'
     | 'chop'
     | 'plate'
+    | 'stove'
     | 'pan'
     | 'band'
     | 'frying'
@@ -46,6 +48,7 @@ export const COACH_STEPS: readonly CoachStep[] = [
     'board',
     'chop',
     'plate',
+    'stove',
     'pan',
     'band',
     'frying',
@@ -80,6 +83,7 @@ export function coachStep(state: KitchenState, grid: KitchenGrid, self: number):
                 const via = held.via ?? [];
                 if (chopFits(menu, itemId, via)) return 'board';
                 const key = ingredientKey(itemId, via);
+                if (griddleDish(held) !== null && vesselFits(menu, 'pan', [key])) return 'stove';
                 if (vesselFits(menu, 'pan', [key]) || vesselFits(menu, 'pot', [key])) return 'pan';
                 return plateFits(menu, [key]) ? 'plate' : null;
             }
@@ -148,18 +152,18 @@ export class TutorialCoach {
     }
 }
 
-/** The pots and pans standing on stoves. */
+/** What cooks on the stoves: the pots and pans standing on them, and food straight on them. */
 function stoveVessels(state: KitchenState, grid: KitchenGrid): KitchenItem[] {
     const out: KitchenItem[] = [];
     grid.stations.forEach((station, at) => {
         if (station.kind !== 'stove') return;
         const item = state.items[state.cells[at]?.holds[0] ?? -1];
-        if (item && (item.kind === 'pan' || item.kind === 'pot')) out.push(item);
+        if (isHeatHolder(item)) out.push(item);
     });
     return out;
 }
 
-/** What a board's food asks for next: more chopping, a pan, or a plate. */
+/** What a board's food asks for next: more chopping, the stove, a pan, or a plate. */
 function boardFood(state: KitchenState, grid: KitchenGrid, menu: readonly string[]): CoachStep | null {
     let next: CoachStep | null = null;
     grid.stations.forEach((station, at) => {
@@ -173,7 +177,8 @@ function boardFood(state: KitchenState, grid: KitchenGrid, menu: readonly string
             return;
         }
         const key = ingredientKey(itemId, via);
-        if (vesselFits(menu, 'pan', [key]) || vesselFits(menu, 'pot', [key])) next = 'pan';
+        if (griddleDish(item) !== null && vesselFits(menu, 'pan', [key])) next = 'stove';
+        else if (vesselFits(menu, 'pan', [key]) || vesselFits(menu, 'pot', [key])) next = 'pan';
         else if (plateFits(menu, [key])) next = 'plate';
     });
     return next;

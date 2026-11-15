@@ -181,7 +181,8 @@ describe('kitchenAnnouncements', () => {
             ['Stove 2: the Steak is now Rare.', false],
             ['Stove 2: the Steak is now Medium.', false],
             ['Stove 2: the Steak is now Well done.', false],
-            ['The pan on stove 2 is about to burn!', true],
+            // Straight on the stove (#4264 item 3): no pan to name, so the food.
+            ['The food on stove 2 is about to burn!', true],
             ['Stove 2 is burning!', true],
         ]);
     });

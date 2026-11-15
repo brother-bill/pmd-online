@@ -119,6 +119,15 @@ const MOVED = [
  * dishes where it served 7/7/8. Nobody was lost, and every day is still 2★.
  * The plate-rack buy is unchanged: 607 − 150 + 565 + 549 = 1,571.
  *
+ * Checked, NOT re-pinned, for steak and hotcakes cooking straight on the
+ * stove (#4264 item 3): days 1–3 are timed-only, so their stoves now start
+ * bare and the room holds no pans, but the bot presses the same keys on the
+ * same ticks — a steak onto the stove where it went into the pan, a plate
+ * onto the stove where it went onto the pan — so every day serves the same
+ * dishes in the same bands for the same takings. The final hash is taken in
+ * day 4's planning, whose menu has a pan dish beside the timed ones, so the
+ * room it furnishes (the authored pots and pans) is the one it always was.
+ *
  * Checked, not moved, by the straight-on stations (#4264 item 5: the Diner's
  * crate at (21,1) is floor now, and that crate stands at (22,4)). Day 1 plays
  * the new room and lands on the same ledger row. Days 2 and 3 play `MOVED`,

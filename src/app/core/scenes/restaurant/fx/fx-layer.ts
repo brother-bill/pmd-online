@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { KITCHEN_SFX } from '../../../../shared/config/kitchen-sfx.config';
 import type { KitchenSfx, KitchenSoundKey } from '../../../../shared/config/kitchen-sfx.config';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
-import { vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
+import { isHeatHolder, vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenIntent } from '../../../../shared/lib/kitchen/kitchen-protocol';
 import { DISTRICT_DEPTHS } from '../../district/district-plumbing';
@@ -43,7 +43,7 @@ const SFX_GAP_MS = 250;
  * colour alone).
  *
  * - **Steam** rises off a pot while it cooks and **sparkles** sizzle over a
- *   pan — both drawn per frame off the scene clock, so nothing here holds
+ *   pan or a steak straight on a stove — both drawn per frame off the scene clock, so nothing here holds
  *   a tween per stove. Under reduced motion the steam is one still wisp and
  *   the pan does not sparkle.
  * - **Combo flourish**: when the multiplier goes up, "×1.3!" springs off the
@@ -132,7 +132,7 @@ export class FxLayer implements KitchenLayer {
         this.sound(key, volume);
     }
 
-    /** Steam over each cooking pot, sparkles over each cooking pan. */
+    /** Steam over each cooking pot, sparkles over each cooking pan and each steak straight on a stove. */
     private drawStoves(state: KitchenState): void {
         const g = this.g.clear();
         const now = this.scene.time.now;
@@ -140,7 +140,7 @@ export class FxLayer implements KitchenLayer {
         for (const station of this.stoves.keys()) {
             const id = state.cells[station]?.holds[0];
             const item = id === undefined ? undefined : state.items[id];
-            if (!item || (item.kind !== 'pot' && item.kind !== 'pan')) continue;
+            if (!isHeatHolder(item)) continue;
             const stage = vesselStage(state, item);
             if (stage !== 'cooking' && stage !== 'done' && stage !== 'warning') continue;
             const c = this.context.grid.stations[station].c;
