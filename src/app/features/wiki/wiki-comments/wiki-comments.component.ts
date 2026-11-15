@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_COMMENT_LIMITS } from '@singularity/pmd-contracts';
-import type { PatchNote, WikiComment } from '@singularity/pmd-contracts';
+import type { PatchNote, WikiComment, WikiVoteTally } from '@singularity/pmd-contracts';
 import { WikiCommentsService } from './wiki-comments.service';
 import type { WikiCommentRefusal } from './wiki-comments.service';
 import { PatchNotesService } from '../wiki-patch-notes/patch-notes.service';
@@ -21,6 +21,7 @@ import { DEV_BUILD_VERSION } from '../../../core/services/build-version/build-ve
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { loadSpeciesPortraitUrl } from '../../../shared/lib/dungeon/dungeon-player/species-portrait';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { WikiVoteComponent } from '../wiki-votes/wiki-vote.component';
 
 /** One root's thread: what has been loaded of it, and whether it is showing. */
 interface Thread {
@@ -140,7 +141,7 @@ const YEAR = 365 * DAY;
  */
 @Component({
     selector: 'app-wiki-comments',
-    imports: [LibGameButtonDirective, NgTemplateOutlet],
+    imports: [LibGameButtonDirective, NgTemplateOutlet, WikiVoteComponent],
     templateUrl: './wiki-comments.component.html',
     styleUrl: './wiki-comments.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -728,6 +729,29 @@ export class WikiCommentsComponent {
         );
     }
 
+    // ─── votes ───
+
+    /**
+     * The server's tally after a vote, written into the row it is on —
+     * wherever that row is: a root, a reply in an open thread, or a reply
+     * standing in for a deleted opener (which is on both). Nothing is
+     * predicted; `WikiVoteComponent`'s header says why.
+     */
+    protected onVoted(commentId: string, votes: WikiVoteTally): void {
+        const withVotes = (item: WikiComment): WikiComment =>
+            item.id === commentId ? { ...item, votes } : item;
+        this.roots.update(current => current.map(withVotes));
+        this.threads.update(current => {
+            const next: Record<string, Thread> = {};
+            for (const [id, thread] of Object.entries(current)) {
+                next[id] = thread.items.some(item => item.id === commentId)
+                    ? { ...thread, items: thread.items.map(withVotes) }
+                    : thread;
+            }
+            return next;
+        });
+    }
+
     // ─── plumbing ───
 
     /**
@@ -800,7 +824,7 @@ export class WikiCommentsComponent {
         this.announce(this.t(REFUSAL_KEYS[reason], { max: this.lifetimeCap }));
     }
 
-    private announce(message: string): void {
+    protected announce(message: string): void {
         this.notice.set(message);
     }
 

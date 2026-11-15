@@ -1,4 +1,4 @@
-import ATLAS from '../../../../../../docs/design/cafe-art/cdn/feature/cafe/v1/cafe-art.json';
+import ATLAS from '../../../../../../docs/design/cafe-art/cdn/feature/cafe/v2/cafe-art.json';
 import { BLUEPRINTS, getBlueprint } from '../../../../shared/config/restaurant/blueprints';
 import type { CellKind } from '../../../../shared/config/restaurant/blueprints';
 import { layoutOf } from '../../../../shared/lib/kitchen/kitchen-layout';

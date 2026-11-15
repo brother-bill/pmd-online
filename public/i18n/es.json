@@ -5968,6 +5968,22 @@
                     "all": "Todos los parches"
                 }
             },
+            "votes": {
+                "commentGroup": "Votos del comentario de {{name}}",
+                "up": "Me gusta: {{count}}",
+                "down": "No me gusta: {{count}}",
+                "castUp": "Le has dado un me gusta.",
+                "castDown": "Le has dado un no me gusta.",
+                "removed": "Se ha quitado tu voto.",
+                "error": {
+                    "gone": "Ya no se puede votar aquí.",
+                    "own": "No puedes votar tu propio comentario.",
+                    "signedOut": "Tu sesión ha caducado. Vuelve a iniciar sesión para votar.",
+                    "throttled": "Son muchos votos en poco tiempo. Inténtalo de nuevo dentro de un rato.",
+                    "offline": "No ha llegado al servidor, así que tu voto no ha cambiado.",
+                    "failed": "No ha funcionado, así que tu voto no ha cambiado. Inténtalo de nuevo en un momento."
+                }
+            },
             "discussion": {
                 "title": "Comentarios y notas del parche"
             },
