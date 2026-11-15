@@ -12,7 +12,8 @@ import type { StoveBands } from './prompt-model';
  *
  * Over every stove holding a timed dish (a steak, hotcakes — every dish with
  * `DishDef.doneness`, and only those) the view draws a cream ticket CHIP,
- * centred atop the dial: the food at its doneness now (`food-art.ts`, the
+ * over the dial (centred on it unless a neighbour's chip moves it along, with
+ * a tail down to it: `layoutGauges`): the food at its doneness now (`food-art.ts`, the
  * same picture as the one in the pan) and the stage's word in bold —
  * Raw, Rare, Medium, Well done, Burnt (`donenessWordKey`). Under it, the
  * dial's bands, with a brass bracket on every band an open order for this dish
@@ -65,33 +66,172 @@ export function wantedBands(state: Pick<KitchenState, 'orders'>, dish: string): 
     return [...bands].sort((a, b) => a - b);
 }
 
-/** One chip to place: its centre x, its width and the row of the block it stands over. */
-export interface ChipSpan {
+/**
+ * The dial's geometry, world px, about the middle of the stove block's top
+ * (`index.ts` draws it). Everything the dial draws stays within `extent` of
+ * that centre, and `extent` is under half a cell, so the dials of two stoves
+ * side by side keep clear of each other (the café's item 11: at r = 7 with
+ * brackets at r = 10 the old dial was ~21 px wide on a 16 px cell).
+ */
+export const DIAL = {
+    /** The track's centre line. */
+    radius: 5,
+    /** The ink track, and a band behind the dish (the fill). */
+    track: 3,
+    /** A band ahead of the dish. */
+    ahead: 1.5,
+    /** An ordered band's brass bracket: one ring outside the track, one inside. */
+    bracketOut: 7.25,
+    bracketIn: 2.75,
+    bracketWidth: 1,
+    /** A divider or the burn cap reaches this far either side of the track. */
+    tickReach: 2,
+    /** The tip's pip: an ink disc and the cream one on it. */
+    pipRim: 2,
+    pip: 1.25,
+    /** The furthest any of it reaches: the outer bracket's outer edge. */
+    extent: 7.75,
+} as const;
+
+/** A box, world px. */
+export interface GaugeRect {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+
+/** One gauge to lay out: its dial's centre and its chip's size, world px. */
+export interface GaugeAnchor {
     x: number;
+    y: number;
     width: number;
-    row: number;
+    height: number;
 }
 
 /**
- * Which LANE each chip goes in, 0 sitting right on its dial and each next
- * one a chip higher: two pans side by side carry two words wider than a
- * cell ("Well done", ウェルダン, and longer when the text size is up), so a
- * chip that would touch one already placed lower on the same row steps up
- * over it rather than printing across it. Greedy, left to right: the
- * leftmost keeps lane 0. `gap` is the clear space kept between two chips.
+ * A chip's tail: a wedge from its bottom edge (`left`…`right` at `y`) to the
+ * top of its own dial (`tipX`, `tipY`), so a chip pushed sideways off its
+ * stove still says which stove it is reading.
  */
-export function chipLanes(chips: readonly ChipSpan[], gap = 1): number[] {
-    const order = chips.map((chip, i) => i).sort((a, b) => chips[a].row - chips[b].row || chips[a].x - chips[b].x);
-    const lanes = new Array<number>(chips.length).fill(0);
-    const placed: { row: number; left: number; right: number; lane: number }[] = [];
-    for (const i of order) {
-        const { x, width, row } = chips[i];
-        const left = x - width / 2;
-        const right = x + width / 2;
-        let lane = 0;
-        while (placed.some(p => p.row === row && p.lane === lane && left < p.right + gap && right > p.left - gap)) lane += 1;
-        lanes[i] = lane;
-        placed.push({ row, left, right, lane });
+export interface GaugeTail {
+    left: number;
+    right: number;
+    y: number;
+    tipX: number;
+    tipY: number;
+}
+
+/** Where one gauge goes: the dial's box, the chip's and the tail between them. */
+export interface GaugeSpot {
+    dial: GaugeRect;
+    chip: GaugeRect;
+    tail: GaugeTail;
+}
+
+export interface GaugeLayoutOptions {
+    /** Clear space between two chips side by side. */
+    gap?: number;
+    /** How far a chip's bottom stands over the dials' tops: the tails' drop. */
+    drop?: number;
+    /** Half the tail's base. */
+    tailHalf?: number;
+    /** How far in from a chip's side its tail may start (the frame). */
+    tailInset?: number;
+    /** The room's sides: a run of chips is kept between them while it fits. */
+    bounds?: { left: number; right: number };
+}
+
+/** The dial's box around its centre. */
+export function dialRect(x: number, y: number): GaugeRect {
+    return { left: x - DIAL.extent, top: y - DIAL.extent, right: x + DIAL.extent, bottom: y + DIAL.extent };
+}
+
+/**
+ * Where every gauge this frame goes (the café's item 11). Each dial stays on
+ * its own stove, inside its cell. The chips of one row of dials stand side by
+ * side in ONE line over them, `drop` above the dials' tops, so no chip can
+ * touch a dial or another chip: a chip that would print across its
+ * neighbour (two pans side by side carry two words wider than a cell, "Well
+ * done", ウェルダン, and longer when the text size is up) slides along the
+ * line instead, its run of neighbours sharing the shift so each stays as near
+ * its own stove as it can (each run centred on the mean of where its chips
+ * want to be). A run is kept inside `bounds` while it fits. Every chip then
+ * has a tail from its bottom edge, as close over its stove as its own width
+ * allows, down to the top of its own dial; the tails sit in the gap between
+ * the line and the dials and keep the stoves' order, so they never cross.
+ *
+ * Rows are laid out each on its own, keyed by the dials' `y`.
+ */
+export function layoutGauges(anchors: readonly GaugeAnchor[], options: GaugeLayoutOptions = {}): GaugeSpot[] {
+    const gap = options.gap ?? 1;
+    const drop = options.drop ?? 4;
+    const tailHalf = options.tailHalf ?? 2.5;
+    const tailInset = options.tailInset ?? 2;
+    const bounds = options.bounds;
+    const lefts = new Array<number>(anchors.length).fill(0);
+    const rows = new Map<number, number[]>();
+    anchors.forEach((anchor, i) => {
+        const row = rows.get(anchor.y);
+        if (row) row.push(i);
+        else rows.set(anchor.y, [i]);
+    });
+    for (const row of rows.values()) {
+        row.sort((a, b) => anchors[a].x - anchors[b].x || a - b);
+        const runs: Run[] = [];
+        for (const i of row) {
+            runs.push(placeRun([i], anchors, gap, bounds));
+            // Merge back while the newest run touches the one before it.
+            while (runs.length > 1) {
+                const last = runs[runs.length - 1];
+                const prev = runs[runs.length - 2];
+                if (last.left >= prev.left + prev.width + gap) break;
+                runs.splice(-2, 2, placeRun([...prev.members, ...last.members], anchors, gap, bounds));
+            }
+        }
+        for (const run of runs) {
+            let left = run.left;
+            for (const i of run.members) {
+                lefts[i] = left;
+                left += anchors[i].width + gap;
+            }
+        }
     }
-    return lanes;
+    return anchors.map((anchor, i) => {
+        const dial = dialRect(anchor.x, anchor.y);
+        const bottom = dial.top - drop;
+        const chip = { left: lefts[i], top: bottom - anchor.height, right: lefts[i] + anchor.width, bottom };
+        const lo = chip.left + tailInset + tailHalf;
+        const hi = chip.right - tailInset - tailHalf;
+        const baseX = lo <= hi ? Math.min(hi, Math.max(lo, anchor.x)) : (chip.left + chip.right) / 2;
+        return {
+            dial,
+            chip,
+            tail: { left: baseX - tailHalf, right: baseX + tailHalf, y: bottom, tipX: anchor.x, tipY: dial.top },
+        };
+    });
+}
+
+/** A run of chips side by side, left to right: its members, left edge and width. */
+interface Run {
+    members: number[];
+    left: number;
+    width: number;
+}
+
+/**
+ * A run's best left edge: each chip centred over its stove on average, then
+ * moved inside `bounds` if the whole run fits there.
+ */
+function placeRun(members: number[], anchors: readonly GaugeAnchor[], gap: number, bounds?: { left: number; right: number }): Run {
+    let offset = 0;
+    let sum = 0;
+    for (const i of members) {
+        sum += anchors[i].x - offset - anchors[i].width / 2;
+        offset += anchors[i].width + gap;
+    }
+    const width = offset - gap;
+    let left = sum / members.length;
+    if (bounds && width <= bounds.right - bounds.left) left = Math.min(bounds.right - width, Math.max(bounds.left, left));
+    return { members, left, width };
 }
