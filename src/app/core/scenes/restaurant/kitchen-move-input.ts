@@ -58,3 +58,53 @@ export function keyVector(keys: { left: boolean; right: boolean; up: boolean; do
         y: (keys.down ? 1 : 0) - (keys.up ? 1 : 0),
     };
 }
+
+/** Is a wire direction one of the four diagonals (up-right, down-right, down-left, up-left)? */
+function isDiagonal(dir: KitchenDir): boolean {
+    return dir === 2 || dir === 4 || dir === 6 || dir === 8;
+}
+
+/** Is `cardinal` one of `diagonal`'s two halves (↑ or → of ↑→)? Wire order puts them either side. */
+function isHalfOf(cardinal: KitchenDir, diagonal: KitchenDir): boolean {
+    return cardinal === diagonal - 1 || cardinal === (diagonal % 8) + 1;
+}
+
+/**
+ * The diagonal release latch (#4264 item 5): what the move filter remembers
+ * between frames. `diagonal` is the last diagonal sent (0 for none), and
+ * `droppedAt` when the input fell from it to one of its own cardinals
+ * (null while the diagonal is still held).
+ */
+export interface DiagonalRelease {
+    readonly diagonal: KitchenDir;
+    readonly droppedAt: number | null;
+}
+
+export const DIAGONAL_RELEASE_IDLE: DiagonalRelease = { diagonal: 0, droppedAt: null };
+
+/**
+ * One frame of the latch: the direction to send for `dir`, read at `nowMs`.
+ *
+ * A diagonal that drops to one of its two cardinals goes on being sent for
+ * `graceMs`. Back at rest inside the window, 0 is sent, and a stop never
+ * changes the chef's `face`, so the diagonal facing (the corner station
+ * it aims at) is kept. A cardinal still held when the window is up is sent
+ * from then on. Anything else (another diagonal, a cardinal that is not one
+ * of its halves, a cardinal from rest) passes through at once.
+ *
+ * Pure, so the same frames give the same answer under a spec; the input
+ * layer keeps the state and reads the scene's clock.
+ */
+export function releaseDiagonal(
+    state: DiagonalRelease,
+    dir: KitchenDir,
+    nowMs: number,
+    graceMs: number,
+): { dir: KitchenDir; state: DiagonalRelease } {
+    if (isDiagonal(dir)) return { dir, state: { diagonal: dir, droppedAt: null } };
+    if (dir !== 0 && state.diagonal !== 0 && isHalfOf(dir, state.diagonal)) {
+        const droppedAt = state.droppedAt ?? nowMs;
+        if (nowMs - droppedAt < graceMs) return { dir: state.diagonal, state: { diagonal: state.diagonal, droppedAt } };
+    }
+    return { dir, state: DIAGONAL_RELEASE_IDLE };
+}
