@@ -9,6 +9,7 @@ import { RestaurantRecordsService } from '../../../../core/services/restaurant/r
 import { ZosmaCafeMealService } from '../../../../core/services/restaurant/zosma-cafe-meal.service';
 import { ZosmaCafePromptsService } from '../../../../core/services/restaurant/zosma-cafe-prompts.service';
 import { ZosmaCafeService } from '../../../../core/services/restaurant/zosma-cafe.service';
+import { ZosmaCafeKitchenService } from '../../../../core/services/restaurant/zosma-cafe-kitchen.service';
 import { zosmaCafeTheme } from '../../../config/zosma-cafe.config';
 import { unlockedDishes } from '../../../lib/economy/restaurant-records';
 import { cafeCanOrder, cafeCanWithdraw } from '../../../lib/kitchen/zosma-cafe';
@@ -140,6 +141,18 @@ const TICK_MS = 500;
                     }
                 }
 
+                @if (role() !== 'visitor') {
+                    <div class="actions">
+                        @if (kitchen.canJoinCrew()) {
+                            <button type="button" libGameBtn (click)="joinKitchen()">
+                                {{ t('story.zosma.cafe.kitchen.join') }}
+                            </button>
+                        } @else if (kitchen.inCrewKitchen()) {
+                            <p class="note">{{ t('story.zosma.cafe.kitchen.inside') }}</p>
+                        }
+                    </div>
+                }
+
                 @switch (role()) {
                     @case ('headChef') {
                         <app-zosma-cafe-chef-panel
@@ -243,6 +256,8 @@ const TICK_MS = 500;
 export class ZosmaCafeDialogComponent {
     protected readonly data = inject<ZosmaCafeDialogData>(DIALOG_DATA);
     protected readonly cafeSvc = inject(ZosmaCafeService);
+    /** The crew's room and the shift that cooks the orders (doc 75 §3.2). */
+    protected readonly kitchen = inject(ZosmaCafeKitchenService);
     private readonly prompts = inject(ZosmaCafePromptsService);
     /** The visitor's Poké against the price, and what their last served meal came to (doc 75 §2.6). */
     protected readonly meals = inject(ZosmaCafeMealService);
@@ -387,6 +402,16 @@ export class ZosmaCafeDialogComponent {
 
     protected leaveCrew(): void {
         this.result(this.cafeSvc.leaveCrew(), 'story.zosma.cafe.said.leftCrew');
+    }
+
+    /** Go to the crew's kitchen: its P2P room, after "You'll leave your party" (doc 75 §3.2). */
+    protected joinKitchen(): void {
+        this.kitchen
+            .joinCrew()
+            .then(joined => {
+                if (joined) this.say(this.t('story.zosma.cafe.said.kitchenJoined'));
+            })
+            .catch(this.crashReports.reportRejection('ZosmaCafeDialog.joinKitchen'));
     }
 
     protected order(dish: string): void {

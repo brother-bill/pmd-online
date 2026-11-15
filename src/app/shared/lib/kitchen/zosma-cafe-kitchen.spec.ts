@@ -4,7 +4,7 @@ import { BALANCE } from '../../config/balance.config';
 import type { KitchenSetup, KitchenState } from './kitchen-machine';
 import { initKitchen, stepKitchen } from './kitchen-machine';
 import type { KitchenHostInput, TickInput } from './kitchen-protocol';
-import { CafeMarkBook, cafeGuestInputs, cafeGuestMarks, cafeMarker } from './zosma-cafe-kitchen';
+import { CafeMarkBook, cafeGuestInputs, cafeGuestMarks, cafeMarker, crewRoomStep } from './zosma-cafe-kitchen';
 
 /**
  * The café's book against a running shift (doc 75 §3.5): what the kitchen
@@ -85,7 +85,7 @@ describe('cafeGuestInputs — the relay book into the sim (doc 75 §3.5)', () =>
 });
 
 describe('cafeGuestMarks — the sim back to the relay (doc 75 §3.5)', () => {
-    it('owes cooking for a guest in, ready for one plated, served for one who ate, and only forward', () => {
+    it('owes the next step toward the guest\'s stage (in: cooking, plated: ready, ate: served), one step at a time', () => {
         const s = serving();
         s.guests = [
             { o: '1', dish: 'apple_slices', group: 1, st: 'in' },
@@ -101,7 +101,13 @@ describe('cafeGuestMarks — the sim back to the relay (doc 75 §3.5)', () => {
         expect(cafeGuestMarks(cafe, s)).toEqual([
             { order: '1', st: 'cooking' },
             { order: '2', st: 'ready' },
-            { order: '3', st: 'served' },
+            { order: '3', st: 'cooking' },
+        ]);
+        // …and from cooking and ready, the next.
+        const later = fakeCafeState({ orders: [order('3', 'cooking'), order('6', 'ready')] });
+        expect(cafeGuestMarks(later, s)).toEqual([
+            { order: '3', st: 'ready' },
+            { order: '6', st: 'served' },
         ]);
     });
 });
@@ -158,5 +164,31 @@ describe('CafeMarkBook — inside the relay budget (doc 75 §3.5)', () => {
         book.sent(mark, 0);
         expect(book.next([], markMinIntervalMs)).toBeNull();
         expect(book.next([mark], markMinIntervalMs)).toEqual(mark);
+    });
+});
+
+describe('crewRoomStep — following the crew room (doc 75 §3.2, §3.4)', () => {
+    const facts = { joined: 'K1', party: 'K1', code: 'K1', crew: true, cooking: false };
+
+    it('stays put while in the crew room with its code', () => {
+        expect(crewRoomStep(facts)).toEqual({ kind: 'stay' });
+        expect(crewRoomStep({ ...facts, joined: null, party: 'P' })).toEqual({ kind: 'stay' });
+    });
+
+    it('never moves mid-service: a new code or leaving the crew waits for the shift to end', () => {
+        expect(crewRoomStep({ ...facts, code: 'K2', cooking: true })).toEqual({ kind: 'stay' });
+        expect(crewRoomStep({ ...facts, crew: false, code: null, cooking: true })).toEqual({ kind: 'stay' });
+    });
+
+    it('between services follows a new head chef\'s code, and leaves once off the crew', () => {
+        expect(crewRoomStep({ ...facts, code: 'K2' })).toEqual({ kind: 'join', code: 'K2' });
+        expect(crewRoomStep({ ...facts, crew: false, code: null })).toEqual({ kind: 'leave' });
+        // A code not sent this frame is no reason to move.
+        expect(crewRoomStep({ ...facts, code: null })).toEqual({ kind: 'stay' });
+    });
+
+    it('forgets the crew room once the player left it on their own', () => {
+        expect(crewRoomStep({ ...facts, party: 'P' })).toEqual({ kind: 'forget' });
+        expect(crewRoomStep({ ...facts, party: null, cooking: true })).toEqual({ kind: 'forget' });
     });
 });

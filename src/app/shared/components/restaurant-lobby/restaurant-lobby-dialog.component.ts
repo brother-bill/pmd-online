@@ -120,6 +120,9 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                 [ariaLabel]="t('story.restaurant.lobby.title')" />
 
             <p class="status" role="status" aria-live="polite">{{ status() }}</p>
+            @if (cafeLocked()) {
+                <p class="note">{{ t('story.restaurant.lobby.cafeCard') }}</p>
+            }
 
             <div
                 class="tab-panel"
@@ -188,7 +191,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                                     type="button"
                                     class="pick"
                                     [attr.aria-pressed]="shown()!.blueprintId === blueprint.id"
-                                    [attr.aria-disabled]="!editable() || !layoutOpen(blueprint) || null"
+                                    [attr.aria-disabled]="!cardEditable() || !layoutOpen(blueprint) || null"
                                     (click)="pickBlueprint(blueprint)">
                                     <span class="pick-mark" aria-hidden="true">
                                         {{ shown()!.blueprintId === blueprint.id ? '●' : '○' }}
@@ -267,7 +270,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                                     type="button"
                                     class="pick"
                                     [attr.aria-pressed]="onMenu(dish)"
-                                    [attr.aria-disabled]="!editable() || !dishOpen(dish) || null"
+                                    [attr.aria-disabled]="!cardEditable() || !dishOpen(dish) || null"
                                     (click)="toggleDish(dish)">
                                     <span class="pick-mark" aria-hidden="true">{{ onMenu(dish) ? '✔' : '·' }}</span>
                                     <span class="pick-name">{{ t(dish.nameKey) }}</span>
@@ -276,7 +279,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                             </li>
                         }
                     </ul>
-                    @if (editable()) {
+                    @if (cardEditable()) {
                         <button type="button" libGameBtn variant="secondary" class="small" (click)="lobby.quickStartMenu()">
                             {{ t('story.restaurant.lobby.quickStart') }}
                         </button>
@@ -288,7 +291,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                                 type="button"
                                 class="pick"
                                 [attr.aria-pressed]="!shown()!.run?.resume"
-                                [attr.aria-disabled]="!editable() || null"
+                                [attr.aria-disabled]="!cardEditable() || null"
                                 (click)="newRun()">
                                 <span class="pick-mark" aria-hidden="true">{{ !shown()!.run?.resume ? '●' : '○' }}</span>
                                 <span class="pick-name">{{ t('story.restaurant.lobby.newRun') }}</span>
@@ -300,7 +303,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                                     type="button"
                                     class="pick"
                                     [attr.aria-pressed]="resuming(entry)"
-                                    [attr.aria-disabled]="!editable() || null"
+                                    [attr.aria-disabled]="!cardEditable() || null"
                                     (click)="resume(entry)">
                                     <span class="pick-mark" aria-hidden="true">{{ resuming(entry) ? '●' : '○' }}</span>
                                     <span class="pick-name">
@@ -319,7 +322,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                             type="button"
                             class="pick"
                             [attr.aria-pressed]="!!shown()!.run?.remix"
-                            [attr.aria-disabled]="!editable() || null"
+                            [attr.aria-disabled]="!cardEditable() || null"
                             (click)="toggleRemix()">
                             <span class="pick-mark" aria-hidden="true">{{ shown()!.run?.remix ? '✔' : '·' }}</span>
                             <span class="pick-name">{{ t('story.restaurant.lobby.remix') }}</span>
@@ -540,6 +543,10 @@ export class RestaurantLobbyDialogComponent {
 
     /** Solo, or the host at the table, edits; every other chef reads the card. */
     protected readonly editable = computed(() => !this.lobby.atTable() || this.lobby.isHost());
+    /** The Zosma café's card is on (doc 75 §3.6): its room, menu and one service are the café's. */
+    protected readonly cafeLocked = computed(() => this.lobby.cafeCard() !== null);
+    /** The layout, the menu and the run: editable as the rest, unless they are the café's. */
+    protected readonly cardEditable = computed(() => this.editable() && !this.cafeLocked());
     protected readonly shown = computed<RestaurantConfig | null>(() =>
         this.editable() ? this.lobby.draft() : this.lobby.proposal(),
     );
@@ -649,7 +656,7 @@ export class RestaurantLobbyDialogComponent {
     // ─── edits (the draft only) ───
 
     protected pickBlueprint(blueprint: BlueprintDef): void {
-        if (!this.editable() || !this.layoutOpen(blueprint)) return;
+        if (!this.cardEditable() || !this.layoutOpen(blueprint)) return;
         // A new layout keeps the dishes it can still cook.
         this.lobby.editDraft(draft => ({
             ...draft,
@@ -682,7 +689,7 @@ export class RestaurantLobbyDialogComponent {
     }
 
     protected toggleDish(dish: DishDef): void {
-        if (!this.editable() || !this.dishOpen(dish)) return;
+        if (!this.cardEditable() || !this.dishOpen(dish)) return;
         this.lobby.editDraft(draft => {
             if (draft.menu.includes(dish.id)) {
                 return { ...draft, menu: draft.menu.filter(id => id !== dish.id) };
@@ -693,7 +700,7 @@ export class RestaurantLobbyDialogComponent {
     }
 
     protected newRun(): void {
-        if (!this.editable()) return;
+        if (!this.cardEditable()) return;
         this.lobby.editDraft(draft => {
             const next = { ...draft };
             if (draft.run?.remix) next.run = { remix: true };
@@ -703,7 +710,7 @@ export class RestaurantLobbyDialogComponent {
     }
 
     protected toggleRemix(): void {
-        if (!this.editable()) return;
+        if (!this.cardEditable()) return;
         this.lobby.editDraft(draft => {
             const next = { ...draft };
             if (draft.run?.remix) delete next.run;
@@ -714,7 +721,7 @@ export class RestaurantLobbyDialogComponent {
 
     /** Continue a run: its layout and palette come with it (§13.4). */
     protected resume(entry: RestaurantCheckpointEntry): void {
-        if (!this.editable()) return;
+        if (!this.cardEditable()) return;
         this.lobby.editDraft(draft => ({
             ...draft,
             blueprintId: entry.blueprintId,

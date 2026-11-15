@@ -6303,7 +6303,8 @@
                     "menuLong": "Un menú tiene como máximo cinco platos.",
                     "uncookable": "Esta distribución no puede cocinar todos los platos del menú.",
                     "crates": "Esta distribución no tiene cajas para todos los ingredientes del menú."
-                }
+                },
+                "cafeCard": "El menú de hoy es el del café: su sala, sus platos, un servicio."
             },
             "radio": {
                 "name": "Radio",
@@ -7263,7 +7264,8 @@
                     "crewRemoved": "{{name}} ha dejado el equipo.",
                     "settings": "Los ajustes del café están puestos.",
                     "reported": "Gracias. Se ha denunciado el nombre.",
-                    "failed": "No se ha podido enviar. Inténtalo de nuevo."
+                    "failed": "No se ha podido enviar. Inténtalo de nuevo.",
+                    "kitchenJoined": "Estás en la cocina del equipo."
                 },
                 "news": {
                     "claiming": "¡El café está libre! Ofrécete en {{s}} segundos.",
@@ -7290,6 +7292,14 @@
                         "name": "Café Azul del Puerto",
                         "look": "Toldo azul marino, manteles de bayas"
                     }
+                },
+                "kitchen": {
+                    "join": "Ir a la cocina del equipo",
+                    "inside": "Estás en la cocina del equipo. Cocina los pedidos en la mesa del chef.",
+                    "confirmTitle": "¿Unirte a la cocina del equipo?",
+                    "confirmBody": "Dejarás tu grupo para cocinar con el equipo del café.",
+                    "confirm": "Unirme al equipo",
+                    "cancel": "Seguir en mi grupo"
                 }
             }
         },

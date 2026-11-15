@@ -37,6 +37,8 @@ export class RestaurantSessionService {
     private readonly party = inject(PartySessionService);
 
     private session: KitchenSession | null = null;
+    /** The session runs over the party room, not the loopback. */
+    private overParty = false;
     private openCount = 0;
     /**
      * ONE party transport for the service's life: the party holds one
@@ -71,6 +73,20 @@ export class RestaurantSessionService {
 
     get active(): boolean {
         return this.session !== null;
+    }
+
+    /**
+     * The running service is the PARTY's (Cook together, or spectating one),
+     * not a Solo shift on the loopback. Only a party's kitchen takes the
+     * Zosma café's guests (doc 75 §3.5).
+     */
+    get partyKitchen(): boolean {
+        return this.session !== null && this.overParty;
+    }
+
+    /** The running session, for the café's kitchen driver (`CafeKitchenSeat`). */
+    seat(): KitchenSession | null {
+        return this.session;
     }
 
     /** The last applied state (`state()` without the signal read). */
@@ -115,6 +131,7 @@ export class RestaurantSessionService {
      */
     start(setup: KitchenSetup, options: { hostId?: string; solo?: boolean } = {}): void {
         const solo = options.solo || !this.party.isActive();
+        this.overParty = !solo;
         this.open(
             new KitchenSession({
                 transport: this.transport(solo),
@@ -129,6 +146,7 @@ export class RestaurantSessionService {
     /** A late joiner or a reload (§3.6): spectate `runId` from the host's snapshot. */
     spectate(runId: string): void {
         if (!this.party.isActive()) return;
+        this.overParty = true;
         this.open(
             new KitchenSession({
                 transport: this.transport(false),
@@ -193,6 +211,7 @@ export class RestaurantSessionService {
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisibility);
         this.session?.dispose();
         this.session = null;
+        this.overParty = false;
         this.appliedHooks.clear();
         this._state.set(null);
         this._stats.set(null);
@@ -247,7 +266,9 @@ export class RestaurantSessionService {
     }
 
     private open(session: KitchenSession): void {
+        const overParty = this.overParty;
         this.stop();
+        this.overParty = overParty;
         this.openCount += 1;
         this.session = session;
         session.onApplied = state => {

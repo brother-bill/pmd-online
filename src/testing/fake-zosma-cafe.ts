@@ -62,6 +62,7 @@ export function fakeZosmaCafe(initial: WorldCafeServerFrame | null = null, self 
             return v !== null && cafeCanRequestCrew(v.cafe, v.self);
         }),
         idlePromptUntil: computed(() => (isHeadChef() ? state()?.prompt?.until ?? null : null)),
+        crewCode: computed(() => (role() === 'visitor' ? null : state()?.code ?? null)),
         noteActivity: spy(),
         stillCooking: spy(),
         volunteer: spy(),

@@ -4056,8 +4056,11 @@ export const BALANCE = {
      *    it left goes again (a lost frame, a reconnect).
      *  - `guestSpecies`: who walks in when the visitor's leader is unknown
      *    (no presence yet): the café's own Spinda.
+     *  - `stepMs`: how often the crew's client reads the café against the
+     *    shift (two frames of the kitchen's 20 Hz).
      */
     worldCafeKitchen: {
+        stepMs: 100,
         markMinIntervalMs: 600,
         markRetryMs: 3_000,
         guestSpecies: 'Spinda',

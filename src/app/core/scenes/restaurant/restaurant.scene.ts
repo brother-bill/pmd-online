@@ -141,6 +141,7 @@ import { ZOSMA_COUNTER_KEY, ZOSMA_COUNTER_LABEL_KEY } from './restaurant-map';
 import { ZosmaCafeService } from '../../services/restaurant/zosma-cafe.service';
 import { ZosmaCafePromptsService } from '../../services/restaurant/zosma-cafe-prompts.service';
 import { ZosmaCafeMealService } from '../../services/restaurant/zosma-cafe-meal.service';
+import { ZosmaCafeKitchenService } from '../../services/restaurant/zosma-cafe-kitchen.service';
 import { FeatureGateService } from '../../services/town/feature-gate.service';
 import {
     ZosmaCafeDialogComponent,
@@ -384,6 +385,8 @@ export class RestaurantScene extends DistrictScene {
     private readonly zosmaPrompts = inject(ZosmaCafePromptsService);
     /** Built here too: a served order (the visitor's meal, the crew's wage) only arrives in this room (doc 75 §2.6). */
     private readonly zosmaMeals = inject(ZosmaCafeMealService);
+    /** Built here as well: the crew's kitchen cooks the café's orders, and only from this room (doc 75 §3.5). */
+    private readonly zosmaKitchen = inject(ZosmaCafeKitchenService);
     private readonly featureGate = inject(FeatureGateService);
     /** The hub clock's phase reads through the player's profile, so always-daytime keeps the café's day crowd. */
     private readonly townProfile = this.townClock.profile({});

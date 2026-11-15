@@ -434,6 +434,12 @@ export interface TableHostOptions<S = unknown> {
      * takes none, and a `setup` on the intent is dropped rather than stored.
      */
     acceptSetup?: (state: TableState<S>, setup: unknown, seed: number) => boolean;
+    /**
+     * May this peer take a seat? Default: anyone. Read live on every `sit`,
+     * so the rule can follow something outside the table (the Zosma café's
+     * crew, doc 75 §3.2). A peer it refuses can still spectate.
+     */
+    maySit?: (peer: string) => boolean;
 }
 
 /**
@@ -504,6 +510,7 @@ export class TableHost<S, M> {
                 if (state.phase !== 'lobby') return [];
                 if (seatIndexOf(state, from) >= 0) return [];
                 if (state.seats.length >= this.def.maxSeats) return [];
+                if (this.options.maySit && !this.options.maySit(from)) return [];
                 return [this.emit({ kind: 'seated', id: from, seatKind: 'peer' })];
             }
 

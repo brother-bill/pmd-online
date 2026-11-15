@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Subject } from 'rxjs';
@@ -12,6 +12,7 @@ import { RestaurantRecordsService } from '../../../../core/services/restaurant/r
 import { ZosmaCafeMealService } from '../../../../core/services/restaurant/zosma-cafe-meal.service';
 import { ZosmaCafePromptsService } from '../../../../core/services/restaurant/zosma-cafe-prompts.service';
 import { ZosmaCafeService } from '../../../../core/services/restaurant/zosma-cafe.service';
+import { ZosmaCafeKitchenService } from '../../../../core/services/restaurant/zosma-cafe-kitchen.service';
 import { emptyRestaurantRecord, type PmdRestaurantRecord } from '../../../lib/economy/restaurant-records';
 import { enText } from '../../../../../testing/en-pack';
 import { fakeCafeState } from '../../../../../testing/fake-world-socket';
@@ -69,12 +70,14 @@ interface Setup {
     confirm: ReturnType<typeof vi.fn>;
     records: { renameCafe: ReturnType<typeof vi.fn>; saveZosmaPreset: ReturnType<typeof vi.fn> };
     clock: { now: number };
+    kitchen: { canJoinCrew: WritableSignal<boolean>; inCrewKitchen: WritableSignal<boolean>; joinCrew: ReturnType<typeof vi.fn> };
 }
 
 async function setup(state: WorldCafeServerFrame | null, opts: { eligible?: boolean; record?: PmdRestaurantRecord } = {}): Promise<Setup> {
     const cafe = fakeZosmaCafe(state);
     const clock = { now: NOW };
     const confirm = vi.fn(async () => true);
+    const kitchen = { canJoinCrew: signal(false), inCrewKitchen: signal(false), joinCrew: vi.fn(async () => true) };
     const record = signal<PmdRestaurantRecord>(opts.record ?? { ...emptyRestaurantRecord(), cafeName: 'Bolt Bistro' });
     const records = {
         record: record.asReadonly(),
@@ -88,6 +91,7 @@ async function setup(state: WorldCafeServerFrame | null, opts: { eligible?: bool
             { provide: DIALOG_DATA, useValue: { eligible: opts.eligible ?? true } },
             { provide: DialogRef, useValue: { close: vi.fn(), disableClose: false } },
             { provide: ZosmaCafeService, useValue: cafe },
+            { provide: ZosmaCafeKitchenService, useValue: kitchen },
             { provide: ZosmaCafePromptsService, useValue: { now: () => clock.now, aliasOf: (p: string) => ALIASES[p] ?? '…' } },
             { provide: RestaurantRecordsService, useValue: records },
             {
@@ -112,7 +116,7 @@ async function setup(state: WorldCafeServerFrame | null, opts: { eligible?: bool
     const live = () => root.querySelector('.announce')?.textContent?.trim() ?? '';
     const button = (text: string) =>
         Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent?.trim() === text);
-    return { cafe, root, detect, live, button, confirm, records, clock };
+    return { cafe, root, detect, live, button, confirm, records, clock, kitchen };
 }
 
 /** Let the live region's clear-then-say settle. */
@@ -123,6 +127,30 @@ async function settle(s: Setup): Promise<void> {
 
 describe('ZosmaCafeDialogComponent', () => {
     afterEach(() => TestBed.resetTestingModule());
+
+    it("offers the crew the crew's kitchen, and says so once this party is it (doc 75 §3.2)", async () => {
+        const cook = fakeCafeState({ ...BEAS, crew: ['w-bea', 'w-me'] });
+        const s = await setup(cook);
+        expect(s.button("Go to the crew's kitchen")).toBeUndefined();
+        s.kitchen.canJoinCrew.set(true);
+        s.detect();
+        s.button("Go to the crew's kitchen")!.click();
+        expect(s.kitchen.joinCrew).toHaveBeenCalled();
+        await Promise.resolve();
+        await settle(s);
+        expect(s.live()).toBe("You're in the crew's kitchen.");
+        s.kitchen.canJoinCrew.set(false);
+        s.kitchen.inCrewKitchen.set(true);
+        s.detect();
+        expect(s.root.textContent).toContain("You're in the crew's kitchen. Cook the orders at the chef's table.");
+    });
+
+    it("never offers a visitor the crew's kitchen", async () => {
+        const s = await setup(BEAS);
+        s.kitchen.canJoinCrew.set(true);
+        s.detect();
+        expect(s.button("Go to the crew's kitchen")).toBeUndefined();
+    });
 
     it("shows a vacant café's sign: Spinda's name, no head chef, closed, in words", async () => {
         const s = await setup(fakeCafeState({ settings: { name: "Spinda's Café", menu: [], theme: 'classic', open: 0 } }));
