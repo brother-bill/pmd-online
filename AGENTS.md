@@ -182,6 +182,7 @@ runner resolves the branch once per repository for the worktree, commit count
 and PR target; a configured branch missing from origin fails the job.
 Submodules stay unconfigured: theirs is origin's default, their own `main`.
 
+
 ### Two valid submodule states, and why `git checkout main` surprises you
 
 - **Pinned** (`pnpm run submodules:pinned`): detached HEAD at the recorded
