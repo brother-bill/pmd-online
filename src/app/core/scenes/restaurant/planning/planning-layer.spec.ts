@@ -1,7 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-vi.mock('phaser', async () =>
-    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
-);
+// `phaser` is the suite's one stub (`src/testing/phaser.setup.ts`): it names no POINTER_DOWN, so the spec takes the one listener.
+import { describe, expect, it } from 'vitest';
 import { getBlueprint } from '../../../../shared/config/restaurant/blueprints';
 import { CAFE_ATLAS } from '../../../../shared/config/restaurant/cafe-furniture';
 import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
@@ -258,7 +256,7 @@ describe('the planning layer (doc 45 §15.2)', () => {
     it('draws nothing once nobody is editing, and a tap still points and acts', () => {
         const t = setup();
         t.render();
-        // The one pointer listener (the shared phaser mock names no POINTER_DOWN, so its key is not ours to pick).
+        // The one pointer listener, whatever the stub calls its event.
         expect(t.listeners.size).toBe(1);
         [...t.listeners.values()][0]({ worldX: 7 * 16 + 3, worldY: 16 + 3 });
         expect(t.dispatched).toEqual([{ kind: 'point', cell: at(7, 1), act: true }]);
