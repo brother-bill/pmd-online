@@ -60,7 +60,7 @@ config.push({
 // A scene is reused across visits, so its frame listeners go through
 // `BaseScene.onFrame`, which removes them at shutdown (audit PMD-03).
 config.push({
-    files: ['src/app/core/scenes/**/*.ts'],
+    files: ['src/app/core/scenes/**/*.ts', 'src/app/features/*/scenes/**/*.ts'],
     ignores: ['**/*.spec.ts'],
     plugins: { pmd },
     rules: { 'pmd/no-raw-frame-listener': 'error' },
@@ -136,7 +136,7 @@ const overridden = config.map(conf => {
 // the map, or the map's 'off' wins. dungeon-mystery stays out through the
 // ignores above.
 overridden.push({
-    files: ['src/app/shared/lib/**/*.ts'],
+    files: ['src/app/shared/lib/**/*.ts', 'src/app/features/*/lib/**/*.ts'],
     rules: {
         '@typescript-eslint/no-misused-promises': 'error',
     },

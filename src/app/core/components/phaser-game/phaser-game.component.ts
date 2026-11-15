@@ -47,8 +47,8 @@ import { TransferNoticeBannerComponent } from '../../../shared/components/overla
 import { GiftPromptComponent } from '../../../shared/components/overlays/gift-prompt/gift-prompt.component';
 import { MapPreviewBannerComponent } from '../../../shared/components/overlays/map-preview/map-preview-banner.component';
 import { StoryDevBannerComponent } from '../../../shared/components/overlays/story-dev/story-dev-banner.component';
-import { PondOverlayComponent } from '../../../shared/components/overlays/pond/pond-overlay.component';
-import { PondOverlayService } from '../../services/fishing/pond-overlay.service';
+import { PondOverlayComponent } from '../../../features/fishing/ui/pond/pond-overlay.component';
+import { PondOverlayService } from '../../../features/fishing/services/pond-overlay.service';
 import { Home3dWalkHostComponent } from '../../../shared/components/overlays/home-3d/home-3d-walk-host.component';
 import { Home3dWalkService } from '../../services/home/home-3d-walk.service';
 import { Camp3dWalkHostComponent } from '../../../shared/components/overlays/camp-3d/camp-3d-walk-host.component';

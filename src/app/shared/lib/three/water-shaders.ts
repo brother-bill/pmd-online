@@ -1,7 +1,7 @@
 /**
  * The stylized water every 3D view shares (doc 44 §6-§7): the Lakeside's
  * waves, ripples and sky reflection, moved here from
- * `features/fishing-3d/lakeside-shaders.ts` so the camp's pond (ticket
+ * `features/fishing/view-3d/lakeside-shaders.ts` so the camp's pond (ticket
  * #3338) draws the same water instead of a second copy of it.
  *
  * GLSL chunks for three's ShaderMaterial (GLSL1 spelling; three rewrites it

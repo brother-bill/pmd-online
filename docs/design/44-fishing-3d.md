@@ -277,7 +277,7 @@ The window is `sweep × zone`: the marker crosses the zone once per pass
 198 ms, between rare and veryRare.
 
 **F3D-5 retuned the legendary row** (it was 1000 ms × 0.18 = 180 ms). The
-parity spec (`features/fishing-3d/reel-parity.spec.ts`, below) put the
+parity spec (`features/fishing/view-3d/reel-parity.spec.ts`, below) put the
 typical simulated player's legendary land rate 7 points under the 2D reel's
 with it; at veryRare's pass the gap is about 2.5, and the five stops alone
 are what make a legendary the hardest fish.
@@ -302,7 +302,7 @@ simulated-player spec, like `fishing-machine.spec.ts`, that plays both reels
 with the same reaction model and asserts the gap. If the 3D reel is easier
 or harder, the fix is its knobs, never the roll.
 
-**As built (F3D-5).** `features/fishing-3d/reel-parity.spec.ts` plays both
+**As built (F3D-5).** `features/fishing/view-3d/reel-parity.spec.ts` plays both
 reels through `src/testing/fishing-reel-sim.ts`: the player notices the
 screen once a 60 Hz frame, reacts after a jittered latency (bite, pull
 bursts, the fish turning), and aims each timing stop at the zone's center
@@ -891,7 +891,7 @@ Each ticket leaves `main` green and the 2D fishing untouched.
 | **F3D-1** | **Renderer shell.** `LakesideViewComponent` in the pond dialog behind `BALANCE.fish3dEnabled` + the capability gate (§8.4). `@defer` chunk, canvas lifecycle (create / pause Phaser / dispose / context-loss copy), resize in screen space, `fishing-3d.config.ts`. Sky + water + jetty ported from the spike, and the day/night source per D3. A chunk-size guard spec. | F3D-0 | M |
 | **F3D-2** | **Sprites in 3D.** `PmdBillboard` promoted to `shared/lib/three/`: snapped billboard (D7), row picking + hysteresis (keep `spike-logic.spec.ts`), feet from the `Shadow` atlas, hand anchor from `Offsets` for the line, night tint. A `fishing` role set in `sprite-animation-sets.ts`. Loading per D8. | F3D-1 | M |
 | **F3D-3** | **Camera + input.** Orbit per D4 (left/right stick split), mouse / wheel / touch drag / pinch, the touch reel pad, recenter. Reduced-motion snap. `LibGamepadService` for the dialog chrome, and `activeGamepad()` for the view, with overlay-prefixed ids. | F3D-1 | M |
-| **F3D-4** | **The 3D reel machine.** `FishingMachine3d` in `shared/lib/fishing/`: pure, time-stepped, the **fixed draw count** (§2.1), wrangle (§2.2) + timing (§2.3) with D5's miss rule. The §2.6 knobs in `balance.config.ts`. Patient / Simple / window-scale settings (§2.4) persisted with the existing two. Specs as `fishing-machine.spec.ts` does it. | — (parallel to F3D-1) | M |
+| **F3D-4** | **The 3D reel machine.** `FishingMachine3d` in `features/fishing/lib/`: pure, time-stepped, the **fixed draw count** (§2.1), wrangle (§2.2) + timing (§2.3) with D5's miss rule. The §2.6 knobs in `balance.config.ts`. Patient / Simple / window-scale settings (§2.4) persisted with the existing two. Specs as `fishing-machine.spec.ts` does it. | — (parallel to F3D-1) | M |
 | **F3D-5** | **Wire it.** The view drives `FishingService` with `FishingMachine3d`: cast / bite / strike / wrangle / timing / land / escape presentation, the leap (§2.5), SFX + haptics, catch dialog unchanged. **Parity spec:** a simulated player on both reels, per tier, within an agreed gap (§2.3). | F3D-2, F3D-3, F3D-4 | L |
 | **F3D-6** | **Art pass.** D2's direction: jetty / shore / reeds textures, far bank, dawn/dusk palettes, rim light. `pnpm run validate:story-keys` for the new `story.fishing.ui.lake.*` lines in en / es / ja. | F3D-5 | M |
 | **F3D-7** | **A11y + perf verification.** Screen-reader walk of every phase (§3.4), reduced motion on/off, 200% zoom in the dialog, phone FPS on two real devices with the `bench()` hook, and a quality step if needed (D9). One e2e probe that opens the tab, casts, and asserts the canvas renders. That is the only thing here that needs a browser. | F3D-5 | S |
@@ -929,7 +929,7 @@ cast → wait → bite → **reel** → landed / missed:
   (gravity, a soft bounce off the bottom). The fish darts to seeded depths;
   a catch meter fills while it is inside the band and drains outside. Full
   lands the bite's roll, empty loses it.
-- The sim is `shared/lib/fishing/reel-sim.ts`, a port of FriendSlop's
+- The sim is `features/fishing/lib/reel-sim.ts`, a port of FriendSlop's
   `FReelSim` (HangoutFoodData.cpp) on fixed 60 Hz steps with a hashed seed,
   so it is deterministic and unit-tested (a look-ahead controller catches
   every tier, no input always escapes). Numbers live in

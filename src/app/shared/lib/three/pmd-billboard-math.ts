@@ -7,7 +7,7 @@
  * anywhere, and it is what the specs pin. `pmd-billboard.ts` is the three
  * half and uses these to feed its shader.
  *
- * The spike's timing-bar math moved to `shared/lib/fishing/fishing-machine-3d.ts`
+ * The spike's timing-bar math moved to `features/fishing/lib/fishing-machine-3d.ts`
  * with F3D-4; it is gameplay, not rendering.
  */
 

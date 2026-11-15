@@ -5,7 +5,7 @@ import { DatabaseService } from '../database/database.service';
 import { TownRecordsService } from './town-records.service';
 import { FakeCollection } from '../database/database.testing';
 import type { PmdProfile, PmdTownRecords } from '../database/database.service';
-import { awardTickets, emptyFishingRecord } from '../../../shared/lib/fishing/fishing-records';
+import { awardTickets, emptyFishingRecord } from '../../../features/fishing/lib/fishing-records';
 import { emptyYardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FakeServerClock } from '../../../../testing/fake-server-clock';

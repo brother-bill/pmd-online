@@ -7,7 +7,7 @@ import {
     emptyFishingRecord,
     fishingRecordForDay,
     type PmdFishingRecord,
-} from '../../../shared/lib/fishing/fishing-records';
+} from '../../../features/fishing/lib/fishing-records';
 import {
     dojoRecordForDay,
     dojoTicketsFor,

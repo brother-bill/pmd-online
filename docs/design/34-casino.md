@@ -68,7 +68,7 @@ edit.
 a sibling of `rhythm-machine.ts` and `fishing-machine.ts`, fed absolute round
 positions and containing no wall clock. (_2026-09-28: `fishing-machine.ts`
 was retired in `cc4b24a1`, 2026-09-25, "make pond 3d-only"; the sibling today
-is `shared/lib/fishing/fishing-machine-3d.ts`, whose `tick(nowMs)` /
+is `features/fishing/lib/fishing-machine-3d.ts`, whose `tick(nowMs)` /
 `press(nowMs)` take the time from the caller in the same way. The rhythm one
 is `shared/lib/minigames/rhythm/rhythm-machine.ts`._) `digSchedule(seed)` draws the whole
 board up front (seeded from the day key, so everyone plays the same moles and

@@ -3287,7 +3287,7 @@ export const BALANCE = {
      * Master switch for the pond's 3D lake (doc 44, F3D-1).
      * Off leaves the pond explaining that the lake is unavailable; on still
      * needs the device to pass the
-     * capability gate (`features/fishing-3d/lakeside-capability.ts`). The
+     * capability gate (`features/fishing/view-3d/lakeside-capability.ts`). The
      * view's own tunables live in
      * `fishing-3d.config.ts`; its gameplay knobs arrive here in F3D-4.
      */
@@ -3315,7 +3315,7 @@ export const BALANCE = {
      */
     fishStrikeWindowMs: 1_500,
     /**
-     * The reel after the strike (`shared/lib/fishing/reel-sim.ts`, owner ask
+     * The reel after the strike (`features/fishing/lib/reel-sim.ts`, owner ask
      * 2026-10-21: "more like our FriendSlop fishing"): hold to lift a catch
      * band, keep the darting fish inside it until the meter fills. Ported
      * from FriendSlop's `FReelSim` (HangoutFoodData.cpp) — its numbers where

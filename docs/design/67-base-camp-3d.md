@@ -201,7 +201,7 @@ each scene today, in the same shape:
   built and the context before it rethrows.
 
 `Home3dScene` (`features/home-3d/home-3d-scene.ts`) and `Camp3dScene` both
-carry all of this. `LakesideScene` (`features/fishing-3d/lakeside-scene.ts`)
+carry all of this. `LakesideScene` (`features/fishing/view-3d/lakeside-scene.ts`)
 has an older, looser version: its own renderer, a `bench`, and a dispose
 that ends in `forceContextLoss()`. When the next view arrives, extract the
 lifecycle then; §13 item 1 has the details.

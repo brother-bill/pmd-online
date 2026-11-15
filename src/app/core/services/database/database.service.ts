@@ -32,7 +32,7 @@ import type { PmdPickupsRecord } from '../../../shared/lib/home/camp-pickups';
 import type { ArrivedAs, PmdSaveBlob, PmdStoryRecord, RescueThanksJournal } from '@singularity/pmd-contracts';
 import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
 import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
-import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
+import type { PmdFishingRecord } from '../../../features/fishing/lib/fishing-records';
 import type { PmdRestaurantRecord } from '../../../shared/lib/economy/restaurant-records';
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/crafting/crafting-records';

@@ -1,0 +1,12 @@
+[
+    ["src/app/features/fishing-3d", "src/app/features/fishing/view-3d"],
+    ["src/app/core/services/fishing", "src/app/features/fishing/services"],
+    ["src/app/shared/lib/fishing", "src/app/features/fishing/lib"],
+    ["src/app/shared/components/overlays/pond", "src/app/features/fishing/ui/pond"],
+    ["src/app/shared/config/fishing-3d.config.ts", "src/app/features/fishing/config/fishing-3d.config.ts"],
+    ["src/app/shared/config/fishing-pools.generated.ts", "src/app/features/fishing/config/fishing-pools.generated.ts"],
+    ["src/app/shared/config/fishing-pools.spec.ts", "src/app/features/fishing/config/fishing-pools.spec.ts"],
+    ["src/app/shared/config/fishing-prizes-placeable.spec.ts", "src/app/features/fishing/config/fishing-prizes-placeable.spec.ts"],
+    ["src/app/shared/config/fishing.config.spec.ts", "src/app/features/fishing/config/fishing.config.spec.ts"],
+    ["src/app/shared/config/fishing.config.ts", "src/app/features/fishing/config/fishing.config.ts"]
+]

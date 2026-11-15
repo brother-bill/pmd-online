@@ -12,7 +12,7 @@
  */
 export const LIB_ALLOWLIST = {
     'pmd/no-raw-interactive': {
-        'src/app/features/fishing-3d/lakeside-view.component.ts': {
+        'src/app/features/fishing/view-3d/lakeside-view.component.ts': {
             count: 1,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
@@ -114,7 +114,7 @@ export const LIB_ALLOWLIST = {
         },
     },
     'pmd/no-component-interaction-styles': {
-        'src/app/features/fishing-3d/lakeside-view.component.ts': {
+        'src/app/features/fishing/view-3d/lakeside-view.component.ts': {
             count: 3,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },

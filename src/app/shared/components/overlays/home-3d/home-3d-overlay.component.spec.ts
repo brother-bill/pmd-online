@@ -9,7 +9,7 @@ import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { Home3dOverlayComponent } from './home-3d-overlay.component';
 import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
 import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../../../../core/services/home/home-renderer-preference.service';
-import { PondOverlayService } from '../../../../core/services/fishing/pond-overlay.service';
+import { PondOverlayService } from '../../../../features/fishing/services/pond-overlay.service';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
 import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
 import { enText } from '../../../../../testing/en-pack';

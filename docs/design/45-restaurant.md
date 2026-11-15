@@ -433,7 +433,7 @@ in real time. Everything existing is either turn-based and ordered (the floor,
 the Play Yard's tables) or real-time and single-player (fishing,
 `fishing-machine.ts`; rhythm, `rhythm-machine.ts`) (_2026-09-28: the 2D
 `fishing-machine.ts` was retired in `cc4b24a1`, 2026-09-25, "make pond
-3d-only"; its successor is `shared/lib/fishing/fishing-machine-3d.ts`,
+3d-only"; its successor is `features/fishing/lib/fishing-machine-3d.ts`,
 still time-stepped and fed `nowMs` rather than reading a clock_). Doc 26 rule 4 forbids a
 clock in a `MinigameDef`'s state, so the restaurant is **not** a
 `MinigameDef` — it is a new pure machine that satisfies the same rule a

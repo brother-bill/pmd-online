@@ -253,7 +253,7 @@ document's one-file diff):
 
 | Item | Path | Note |
 |---|---|---|
-| Ticket 8 (a), the v1 pin | `src/app/core/services/fishing/fishing-catch-lands.spec.ts` | a pond catch never reaches `RegistryService` and never queues anything. Not on `main` yet (`git log` on that file ends at #697). It is the regression guard for §5 items 1 and 3 |
+| Ticket 8 (a), the v1 pin | `src/app/features/fishing/services/fishing-catch-lands.spec.ts` | a pond catch never reaches `RegistryService` and never queues anything. Not on `main` yet (`git log` on that file ends at #697). It is the regression guard for §5 items 1 and 3 |
 | A pointer from doc 28 §3.1.13 to this document | `docs/design/28-guild-register.md` | replaces "Ticket 8 owns a pond protocol" with the verdict |
 | A pointer from doc 27 §5.2 and its Definition of done | `docs/design/27-fishing.md` | the freed-Keeper rule stays local, and sealing is out (§5 item 6's wording) |
 | An index row | `docs/design/README.md` | if the design index lists numbered docs at that point |

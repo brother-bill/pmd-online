@@ -118,7 +118,7 @@ const UNCURTAINED: readonly { file: string; method: string; count: number; why: 
     { file: 'features/camp-3d/camp-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
     { file: 'features/home-3d/home-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
     { file: 'features/colosseum-3d/colosseum-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
-    { file: 'features/fishing-3d/lakeside-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
+    { file: 'features/fishing/view-3d/lakeside-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
 ];
 
 function sourceFiles(dir: string, found: string[] = []): string[] {
