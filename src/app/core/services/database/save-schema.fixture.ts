@@ -536,13 +536,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRunState": {
-        "version": 13,
-        "fingerprint": "f9b3fbdc",
+        "version": 14,
+        "fingerprint": "60fada18",
         "previous": {
-            "version": 12,
-            "commit": "e5732a56",
+            "version": 13,
+            "commit": "8c10bcab",
             "schema": {
-                "version": 12,
+                "version": 13,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -752,6 +752,12 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                     "collapseSettlementId": {
                         "type": "string",
                         "maxLength": 64
+                    },
+                    "storyDescentBeat": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "updatedAt": {
                         "type": "string"

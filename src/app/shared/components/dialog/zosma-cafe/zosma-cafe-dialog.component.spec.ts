@@ -9,6 +9,7 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService, type InputDevice } from '../../../../core/services/input/input-device.service';
 import { RestaurantRecordsService } from '../../../../core/services/restaurant/restaurant-records.service';
+import { ZosmaCafeMealService } from '../../../../core/services/restaurant/zosma-cafe-meal.service';
 import { ZosmaCafePromptsService } from '../../../../core/services/restaurant/zosma-cafe-prompts.service';
 import { ZosmaCafeService } from '../../../../core/services/restaurant/zosma-cafe.service';
 import { emptyRestaurantRecord, type PmdRestaurantRecord } from '../../../lib/economy/restaurant-records';
@@ -89,6 +90,10 @@ async function setup(state: WorldCafeServerFrame | null, opts: { eligible?: bool
             { provide: ZosmaCafeService, useValue: cafe },
             { provide: ZosmaCafePromptsService, useValue: { now: () => clock.now, aliasOf: (p: string) => ALIASES[p] ?? '…' } },
             { provide: RestaurantRecordsService, useValue: records },
+            {
+                provide: ZosmaCafeMealService,
+                useValue: { money: signal(500).asReadonly(), lastMeal: signal(null).asReadonly(), refreshMoney: vi.fn(async () => undefined) },
+            },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: TranslationService, useValue: trans },
             { provide: DialogService, useValue: { walkFocus: vi.fn(), claimInput: () => () => undefined, confirm, drivesInput: () => false } },

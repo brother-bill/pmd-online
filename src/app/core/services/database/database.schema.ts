@@ -821,7 +821,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 13,
+    version: 14,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -921,6 +921,17 @@ export const pmdRunStateSchema = {
          *  §4.2) — a resume keeps the bigger belly. Absent = not rested. */
         restedBellyBonus: {
             type: 'number',
+        },
+        /** The Zosma café meal the run took (v14, doc 75 §4.3): its dish and
+         *  the buff's floors left on the parked floor. Absent = no meal. */
+        cafeMeal: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+                dish: { type: 'string', maxLength: 32 },
+                floorsLeft: { type: 'integer', minimum: 0, maximum: 100 },
+            },
+            required: ['dish', 'floorsLeft'],
         },
         /** Unique per frozen instance, including repeated offline same-seed runs. */
         tutorialSkipSettlement: {

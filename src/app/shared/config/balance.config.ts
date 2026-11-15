@@ -4044,6 +4044,45 @@ export const BALANCE = {
      * has no number here.
      */
     worldCafe: false as boolean,
+    /**
+     * A Zosma café meal (#4189, doc 75 §2.6, §4.3, §4.4): what a dish costs
+     * the visitor, what the crew earns for it, and what eating it does. The
+     * ONE tuning surface for café meals; `cafe-meals.config.ts` only says
+     * which buff a dish gives, and `cafe-meal.ts` is the arithmetic.
+     *
+     *  - `price`: Poké the VISITOR pays when the order turns `served`. A sink
+     *    (`SaveService.spendMoney`): nobody receives it.
+     *  - `wage`: Poké each crew member earns per dish served to SOMEONE ELSE,
+     *    up to `wageDailyCap` per game day. `wage × crewMax ≤ price`, so a
+     *    whole crew earns no more from one dish than its visitor paid, and an
+     *    alt ordering from its own crew can only lose Poké
+     *    (`cafe-meal-balance.spec.ts` pins it).
+     *  - `floors`: how many floors the meal BUFF lasts, the first floor being
+     *    floor 1 of them. It also ends on leaving the dungeon, however.
+     *  - `validGameDays`: how long an uneaten meal waits for an expedition,
+     *    Well rested's rule.
+     *  - `maxBellyBonus`: the run's max belly gains the dish's tier row
+     *    (`byTier`, the last row for any higher tier), never more than `max`.
+     *    It lasts the whole run and stacks with Well rested (sleep is not
+     *    food).
+     *  - `buffs`: the one meal buff slot's two buffs. Each is taken as the
+     *    LARGER of it and its IQ skill, never the product, so a meal never
+     *    stacks past what Energy Saver or Exp. Elite already give.
+     *    `hearty`: belly drops every `bellyDepleteInterval` turns.
+     *    `bright`: the player's own EXP ×`xpMult`.
+     */
+    cafeMeal: {
+        price: 80,
+        wage: 20,
+        wageDailyCap: 400,
+        floors: 3,
+        validGameDays: 2,
+        maxBellyBonus: { byTier: [10, 10, 15, 15] as readonly number[], max: 15 },
+        buffs: {
+            hearty: { bellyDepleteInterval: 4 },
+            bright: { xpMult: 1.05 },
+        },
+    },
     /** Deliberate stick deflection for the on-screen text picker. */
     chatKeyboardStickThreshold: 0.6,
     /** Minimum ms between two local sends (Quick Chat and Team Talk share it). */

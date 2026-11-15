@@ -10,6 +10,9 @@ import type { RestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-r
 import {
     bankDay,
     bankTotal,
+    creditWage,
+    eatMeal,
+    takeMeal,
     keepRunCheckpoint,
     payRun,
     payStaleBanks,
@@ -457,6 +460,58 @@ export class RestaurantRecordsService {
             return { patch: { restaurant: next }, result: next };
         });
         this._record.set(record);
+    }
+
+    // ─── the Zosma café's meal and wage (#4189, doc 75 §2.6, §4.3) ───
+
+    /**
+     * This player ate `dish` at a Zosma café: the meal stamp, replacing any
+     * meal before it (one food-buff slot). The Poké is the caller's to have
+     * spent first (`ZosmaCafeMealService`).
+     */
+    async eatMeal(dish: string): Promise<void> {
+        const dayKey = gameDayKey(this.serverClock.now());
+        const record = await this.save.mutateTownRecords(current => {
+            const was = restaurantRecordOf(current.restaurant);
+            const next = eatMeal(was, dish, dayKey);
+            return { patch: next === was ? {} : { restaurant: next }, result: next };
+        });
+        this._record.set(record);
+    }
+
+    /**
+     * Spend the meal stamp for an expedition's first floor (Well rested's
+     * shape, `TownRecordsService.takeRested`): the dish once, when it was
+     * eaten within `BALANCE.cafeMeal.validGameDays` game days, and the stamp
+     * cleared in the same mutation either way. `null` with no meal to take.
+     */
+    async takeMeal(): Promise<string | null> {
+        const today = gameDayKey(this.serverClock.now());
+        const { record, dish } = await this.save.mutateTownRecords(current => {
+            const was = restaurantRecordOf(current.restaurant);
+            const taken = takeMeal(was, today);
+            return { patch: taken.record === was ? {} : { restaurant: taken.record }, result: taken };
+        });
+        this._record.set(record);
+        return dish;
+    }
+
+    /**
+     * One dish this player cooked as crew was served to someone else (§2.6):
+     * the wage, under today's cap, tallied and then paid. Returns the Poké
+     * paid (0 at the cap). Tally first, so a reload between the two loses a
+     * wage rather than paying it twice.
+     */
+    async creditWage(): Promise<number> {
+        const dayKey = gameDayKey(this.serverClock.now());
+        const { record, credited } = await this.save.mutateTownRecords(current => {
+            const was = restaurantRecordOf(current.restaurant);
+            const paid = creditWage(was, dayKey);
+            return { patch: paid.record === was ? {} : { restaurant: paid.record }, result: paid };
+        });
+        this._record.set(record);
+        if (credited > 0) await this.save.earnMoney(credited);
+        return credited;
     }
 
     /** Keep a run's checkpoint on this player's save (§13.4) — planning's start, and the doors opening. */

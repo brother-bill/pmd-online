@@ -3,6 +3,7 @@ import type { CafeOrder } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { enText } from '../../../../../testing/en-pack';
+import { BALANCE } from '../../../config/balance.config';
 import { ZosmaCafeOrderBoardComponent } from './zosma-cafe-order-board.component';
 
 /**
@@ -17,7 +18,14 @@ const trans = {
         enText(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? `{{${name}}}`)),
 };
 
-function render(opts: { myOrder?: CafeOrder | null; canOrder?: boolean } = {}) {
+function render(
+    opts: {
+        myOrder?: CafeOrder | null;
+        canOrder?: boolean;
+        money?: number | null;
+        lastMeal?: { order: string; outcome: 'eaten' | 'short' | 'failed' } | null;
+    } = {},
+) {
     const walkFocus = vi.fn();
     TestBed.configureTestingModule({
         imports: [ZosmaCafeOrderBoardComponent],
@@ -30,6 +38,8 @@ function render(opts: { myOrder?: CafeOrder | null; canOrder?: boolean } = {}) {
     fixture.componentRef.setInput('menu', ['steak', 'hotcakes', 'apple_slices']);
     fixture.componentRef.setInput('myOrder', opts.myOrder ?? null);
     fixture.componentRef.setInput('canOrderDish', () => opts.canOrder ?? true);
+    fixture.componentRef.setInput('money', opts.money === undefined ? 500 : opts.money);
+    fixture.componentRef.setInput('lastMeal', opts.lastMeal ?? null);
     const ordered: string[] = [];
     const canceled: string[] = [];
     fixture.componentInstance.order.subscribe(dish => ordered.push(dish));
@@ -105,5 +115,49 @@ describe('ZosmaCafeOrderBoardComponent', () => {
         const { root } = render({ myOrder: { id: 'o1', from: 'w-me', dish: 'steak', st: 'served' } });
         expect(root.querySelector('.status')?.textContent).toContain('Your Steak was served.');
         expect(root.querySelector('button.order')).not.toBeNull();
+    });
+
+    describe('the price and the meal (doc 75 §2.6, §4.3)', () => {
+        it('says the price up front, paid on serve, and what the chosen dish’s meal does', () => {
+            const { root, options, key } = render();
+            expect(root.querySelector('.price')?.textContent?.trim()).toBe(
+                `Every dish is ${BALANCE.cafeMeal.price} Poké, paid when it is served.`,
+            );
+            expect(root.querySelector('.meal')?.textContent).toContain('Steak is a hearty meal');
+            expect(root.querySelector('.meal')?.textContent).toContain(`for the first ${BALANCE.cafeMeal.floors} floors`);
+            options()[0].focus();
+            key(options()[0], 'ArrowDown');
+            key(options()[1], 'ArrowDown');
+            expect(root.querySelector('.meal')?.textContent).toContain('Apple Slices is a bright meal');
+        });
+
+        it('offers no Order the carried Poké does not cover, and says what is needed', () => {
+            const { root, ordered } = render({ money: BALANCE.cafeMeal.price - 1 });
+            const button = root.querySelector<HTMLButtonElement>('button.order')!;
+            expect(button.getAttribute('aria-disabled')).toBe('true');
+            button.click();
+            expect(ordered).toEqual([]);
+            expect(root.querySelector('.short')?.textContent?.trim()).toBe(
+                `You have ${BALANCE.cafeMeal.price - 1} Poké. You need ${BALANCE.cafeMeal.price} to order.`,
+            );
+        });
+
+        it('offers no Order before the carried Poké is known, without claiming it is short', () => {
+            const { root } = render({ money: null });
+            expect(root.querySelector('button.order')?.getAttribute('aria-disabled')).toBe('true');
+            expect(root.querySelector('.short')).toBeNull();
+        });
+
+        it('says what became of a served meal: eaten and paid, unpaid, or handed back', () => {
+            const served = { id: 'o1', from: 'w-me', dish: 'steak', st: 'served' as const };
+            const eaten = render({ myOrder: served, lastMeal: { order: 'o1', outcome: 'eaten' } });
+            expect(eaten.root.querySelector('.status')?.textContent).toContain(`You paid ${BALANCE.cafeMeal.price} Poké.`);
+            TestBed.resetTestingModule();
+            const short = render({ myOrder: served, lastMeal: { order: 'o1', outcome: 'short' } });
+            expect(short.root.querySelector('.status')?.textContent).toContain('the meal went uneaten');
+            TestBed.resetTestingModule();
+            const other = render({ myOrder: served, lastMeal: { order: 'o0', outcome: 'eaten' } });
+            expect(other.root.querySelector('.status')?.textContent?.trim()).toBe('Your Steak was served. Enjoy!');
+        });
     });
 });

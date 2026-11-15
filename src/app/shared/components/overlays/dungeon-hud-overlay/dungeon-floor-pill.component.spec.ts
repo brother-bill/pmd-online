@@ -8,6 +8,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { logText } from '../../../../../testing/log-text';
 import {
     DungeonFloorPillComponent,
+    floorPillMeal,
     floorPillShownTotal,
     floorPillTotal,
     type FloorPillRun,
@@ -33,7 +34,13 @@ function run(over: Partial<Record<keyof FloorPillRun, boolean | number>> = {}): 
 const cleared = { isCleared: () => true };
 const uncleared = { isCleared: () => false };
 
-function render(floor: number, turn: number, runOver: Parameters<typeof run>[0] = {}, reads = cleared) {
+function render(
+    floor: number,
+    turn: number,
+    runOver: Parameters<typeof run>[0] = {},
+    reads = cleared,
+    extra: Partial<FloorPillRun> = {},
+) {
     TestBed.resetTestingModule();
     const floorNumber = signal(floor);
     const turnNumber = signal(turn);
@@ -41,7 +48,7 @@ function render(floor: number, turn: number, runOver: Parameters<typeof run>[0] 
         imports: [DungeonFloorPillComponent],
         providers: [
             { provide: DungeonTurnStore, useValue: { floorNumber, turnNumber } },
-            { provide: DungeonRunService, useValue: run(runOver) },
+            { provide: DungeonRunService, useValue: { ...run(runOver), ...extra } },
             { provide: ProgressService, useValue: reads },
             {
                 provide: TranslationService,
@@ -117,5 +124,31 @@ describe('the floor pill', () => {
         expect(view.text()).toBe('Floor 2/4 · Turn 2');
         expect(view.host.querySelector('[aria-live], [role="status"], [role="log"]')).toBeNull();
         expect(view.host.querySelector('.dot')?.getAttribute('aria-hidden')).toBe('true');
+    });
+});
+
+describe('the floor pill’s café meal chip (doc 75 §4.3)', () => {
+    /** A steak (hearty) taken on floor 1: three floors of buff, floors 1 to 3. */
+    const steak: Partial<FloorPillRun> = {
+        cafeMealOn: floor => ({ dish: 'steak', floorsLeft: Math.max(0, 4 - floor) }),
+    };
+
+    it('says the buff and the floors it has left, counting this one', () => {
+        expect(render(1, 3, {}, cleared, steak).text()).toBe('Floor 1/4 · Turn 3 · Hearty meal, floors left: 3');
+        expect(floorPillMeal({ ...run(), ...steak }, 3)).toEqual({ key: 'dungeon.hud.pill.meal.hearty', floors: 1 });
+    });
+
+    it('goes once the buff is spent, and is never there without a meal', () => {
+        expect(render(4, 3, {}, cleared, steak).text()).toBe('Floor 4/4 · Turn 3');
+        expect(floorPillMeal({ ...run(), ...steak }, 4)).toBeNull();
+        expect(floorPillMeal(run(), 1)).toBeNull();
+        expect(floorPillMeal({ ...run(), cafeMealOn: () => null }, 1)).toBeNull();
+    });
+
+    it('follows the floor as the run goes down', () => {
+        const view = render(1, 1, {}, cleared, steak);
+        view.floorNumber.set(2);
+        view.fixture.detectChanges();
+        expect(view.text()).toBe('Floor 2/4 · Turn 1 · Hearty meal, floors left: 2');
     });
 });

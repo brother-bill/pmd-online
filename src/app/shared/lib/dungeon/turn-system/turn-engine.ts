@@ -1,3 +1,8 @@
+import {
+    cafeMealBellyInterval,
+    cafeMealXpMultiplier,
+    type CafeMealEffect,
+} from '../../economy/cafe-meal';
 import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import type { RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
@@ -1263,14 +1268,14 @@ export class TurnEngine implements TurnEngineContext {
 
         // Survivalist IQ (doc 16): the leader's belly ceiling — a raise
         // never feeds the belly; runs AFTER a resume so saved belly survives.
-        // Well rested (doc 58 §4.2) adds its bonus on top, and only a fresh
+        // Well rested (doc 58 §4.2) and a café meal (doc 75 §4.3) add their
+        // bonuses on top (sleep is not food, so they stack), and only a fresh
         // run's first floor fills the belly up to that ceiling.
-        this.store.setMaxBelly(
-            Math.round(100 * iqBellyCapMultiplier(this.playerAdapter)) + this.restedBellyBonus,
-        );
+        const bellyBonus = this.restedBellyBonus + (this.cafeMeal?.bellyBonus ?? 0);
+        this.store.setMaxBelly(Math.round(100 * iqBellyCapMultiplier(this.playerAdapter)) + bellyBonus);
         if (this.fillBellyOnEntry) {
             this.fillBellyOnEntry = false;
-            this.store.restoreBelly(this.store.maxBelly());
+            if (bellyBonus > 0) this.store.restoreBelly(this.store.maxBelly());
         }
 
         // Mark initial explored tiles around player
@@ -2249,11 +2254,15 @@ export class TurnEngine implements TurnEngineContext {
      * (handlePlayerDown collapsed the team), matching the old early-returns.
      */
     private async processPersonalWorldPhase(): Promise<boolean> {
-        // Belly depletion — once every 3 turns (4 with the leader's Energy Saver).
+        // Belly depletion — once every 3 turns (4 with the leader's Energy
+        // Saver, or a hearty café meal: the larger, never both, doc 75 §4.3).
         // Dojo bouts have no belly clock: a hunger timer in a bagless room
         // is a loss condition with no counterplay, not a resource.
         this.bellyTurnCounter += this.bellyDisabled ? 0 : 1;
-        if (this.bellyTurnCounter >= iqBellyDepleteInterval(this.playerAdapter)) {
+        if (
+            this.bellyTurnCounter >=
+            cafeMealBellyInterval(iqBellyDepleteInterval(this.playerAdapter), this.cafeMeal?.buff ?? null)
+        ) {
             this.bellyTurnCounter = 0;
             this.store.depleteBelly(1);
         }
@@ -4665,17 +4674,34 @@ export class TurnEngine implements TurnEngineContext {
 
     /** Well rested's max-belly bonus (doc 58 §4.2, item 5). 0 = not rested. */
     private restedBellyBonus = 0;
-    /** One-shot: start this floor with the belly full at the raised max. */
+    /**
+     * One-shot: start this floor with the belly full at the raised max, when
+     * there is a raise (Well rested or a café meal) to fill.
+     */
     private fillBellyOnEntry = false;
 
     /**
      * The run's Well rested bonus, set on every floor's engine. `fillBelly`
      * is for a fresh run's first floor only — a resume or a later floor
-     * keeps the belly it has.
+     * keeps the belly it has. A fill with no bonus at all does nothing.
      */
     setRestedBellyBonus(bonus: number, fillBelly = false): void {
         this.restedBellyBonus = bonus;
-        this.fillBellyOnEntry = fillBelly && bonus > 0;
+        this.fillBellyOnEntry = fillBelly;
+    }
+
+    /**
+     * The Zosma café meal on this floor (doc 75 §4.3), set on every floor's
+     * engine, or `null` (the default): every number as without one, which is
+     * what the combat goldens run. Owner-local only: the player's max belly
+     * (`bellyBonus`, the whole run), the belly clock (`hearty`) and the
+     * player's own EXP award (`bright`); never combat, which is the floor
+     * host's.
+     */
+    private cafeMeal: CafeMealEffect | null = null;
+
+    setCafeMeal(meal: CafeMealEffect | null): void {
+        this.cafeMeal = meal;
     }
 
     /**
@@ -7075,10 +7101,12 @@ export class TurnEngine implements TurnEngineContext {
             const total = xpYield(bst, this.experienceYieldLevel ?? defeated.level, member.stats.level);
             // Exp. Go-Getter (×1.5) / Exp. Elite (×2) IQ skills boost the yield.
             const isKillersShare = killerId === null ? member.isPlayer === true : member.id === killerId;
-            const gained = Math.max(
-                1,
-                Math.round((shareXp(total, isKillersShare) * iqXpMultiplier(member)) / shares),
-            );
+            // A bright café meal is the player's own (doc 75 §4.3): the
+            // larger of it and Exp. Elite, never both.
+            const xpMult = member.isPlayer
+                ? cafeMealXpMultiplier(iqXpMultiplier(member), this.cafeMeal?.buff ?? null)
+                : iqXpMultiplier(member);
+            const gained = Math.max(1, Math.round((shareXp(total, isKillersShare) * xpMult) / shares));
 
             const levelBefore = bankedLevel(member.stats);
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;

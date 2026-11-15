@@ -9029,7 +9029,16 @@
                     "order": "Order {{dish}}",
                     "closed": "The café isn't taking orders right now.",
                     "signOpen": "{{name}}: open",
-                    "signClosed": "{{name}}: closed"
+                    "signClosed": "{{name}}: closed",
+                    "price": "Every dish is {{price}} Poké, paid when it is served.",
+                    "short": "You have {{money}} Poké. You need {{price}} to order.",
+                    "meal": {
+                        "hearty": "{{dish}} is a hearty meal: on your next expedition your Belly holds {{bonus}} more, and it empties more slowly for the first {{floors}} floors.",
+                        "bright": "{{dish}} is a bright meal: on your next expedition your Belly holds {{bonus}} more, and you earn a little more EXP for the first {{floors}} floors."
+                    },
+                    "eaten": "You paid {{price}} Poké. The meal goes with you on your next expedition, in place of any meal before it.",
+                    "unpaid": "You no longer had {{price}} Poké, so nothing was paid and the meal went uneaten.",
+                    "failed": "The meal could not be saved, so your {{price}} Poké was handed back."
                 },
                 "order": {
                     "state": {
@@ -14787,6 +14796,10 @@
                 "resynced": "Unstuck: resynced the floor from the host.",
                 "resync-failed": "Unstuck: the host’s floor didn’t arrive. If this stays stuck, reload to rejoin.",
                 "with-cleared": "{{line}} The queued {{action}} was cleared."
+            },
+            "cafeMeal": {
+                "hearty": "A hearty café meal! Your Belly can hold {{bonus}} more this expedition, and it empties more slowly for {{floors}} floors.",
+                "bright": "A bright café meal! Your Belly can hold {{bonus}} more this expedition, and you earn a little more EXP for {{floors}} floors."
             }
         },
         "hud": {
@@ -14867,7 +14880,11 @@
             "pill": {
                 "floor_of": "Floor {{floor}}/{{total}}",
                 "floor": "Floor {{floor}}",
-                "turn": "Turn {{turn}}"
+                "turn": "Turn {{turn}}",
+                "meal": {
+                    "hearty": "Hearty meal, floors left: {{floors}}",
+                    "bright": "Bright meal, floors left: {{floors}}"
+                }
             },
             "leader": {
                 "aria": "{{name}}, you",

@@ -17,6 +17,10 @@ import { TranslationService } from '@singularity/ngx-utils';
 import type { CafeOrder } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { getDish } from '../../../config/recipes.config';
+import { BALANCE } from '../../../config/balance.config';
+import { CAFE_MEAL_KEYS, cafeMealBuff } from '../../../config/cafe-meals.config';
+import { cafeMealBellyBonus } from '../../../lib/economy/cafe-meal';
+import type { CafeMealOutcome } from '../../../../core/services/restaurant/zosma-cafe-meal.service';
 import { isOpenOrder } from '../../../lib/kitchen/zosma-cafe';
 import { bridgeListboxPad } from './listbox-pad-bridge';
 import { CAFE_ORDER_STATE_KEYS } from './zosma-cafe-orders.component';
@@ -36,7 +40,19 @@ import { CAFE_ORDER_STATE_KEYS } from './zosma-cafe-orders.component';
  * Steak") as well as by the listbox's `aria-selected`, and drawn with a
  * glyph rather than colour. With an order open the listbox goes read-only
  * and says why: one order at a time.
+ *
+ * The price is said up front, paid when the order is served (doc 75 §2.6),
+ * and Order is offered only while the carried Poké covers it. The chosen
+ * dish's meal is said in words under the list (§4.3), and once served, what
+ * became of it: eaten and paid, or not, and why.
  */
+/** What became of a served order's meal, said after "Your Steak was served." */
+const MEAL_OUTCOME_KEYS: Readonly<Record<CafeMealOutcome, string>> = {
+    eaten: 'story.zosma.cafe.board.eaten',
+    short: 'story.zosma.cafe.board.unpaid',
+    failed: 'story.zosma.cafe.board.failed',
+};
+
 @Component({
     selector: 'app-zosma-cafe-order-board',
     standalone: true,
@@ -47,6 +63,7 @@ import { CAFE_ORDER_STATE_KEYS } from './zosma-cafe-orders.component';
         @if (dishes().length === 0) {
             <p class="note">{{ t('story.zosma.cafe.board.noMenu') }}</p>
         } @else {
+            <p class="note price">{{ t('story.zosma.cafe.board.price', { price }) }}</p>
             <ul
                 #list
                 class="menu"
@@ -65,6 +82,9 @@ import { CAFE_ORDER_STATE_KEYS } from './zosma-cafe-orders.component';
                     </li>
                 }
             </ul>
+            @if (mealLine(); as line) {
+                <p class="note meal">{{ line }}</p>
+            }
         }
         @if (openOrder(); as order) {
             <p class="status" [id]="noteId">
@@ -78,7 +98,15 @@ import { CAFE_ORDER_STATE_KEYS } from './zosma-cafe-orders.component';
             }
         } @else {
             @if (servedOrder(); as served) {
-                <p class="status">{{ t('story.zosma.cafe.board.served', { dish: dishName(served.dish) }) }}</p>
+                <p class="status">
+                    {{ t('story.zosma.cafe.board.served', { dish: dishName(served.dish) }) }}
+                    @if (mealOutcomeKey(served); as outcome) {
+                        {{ t(outcome, { price }) }}
+                    }
+                </p>
+            }
+            @if (short()) {
+                <p class="note short">{{ t('story.zosma.cafe.board.short', { price, money: money() }) }}</p>
             }
             @if (dishes().length > 0) {
                 <button
@@ -148,6 +176,10 @@ export class ZosmaCafeOrderBoardComponent {
     readonly myOrder = input<CafeOrder | null>(null);
     /** Whether the café would take an order of `dish` from us now (`cafeCanOrder`). */
     readonly canOrderDish = input.required<(dish: string) => boolean>();
+    /** This visitor's carried Poké, or `null` before it is read: no Order until it is known to cover the price. */
+    readonly money = input<number | null>(null);
+    /** What the last of this visitor's served orders came to (`ZosmaCafeMealService.lastMeal`). */
+    readonly lastMeal = input<{ order: string; outcome: CafeMealOutcome } | null>(null);
     readonly order = output<string>();
     readonly cancelOrder = output<string>();
 
@@ -169,9 +201,28 @@ export class ZosmaCafeOrderBoardComponent {
         const id = this.choice()[0];
         return id !== undefined && this.menu().includes(id) ? id : null;
     });
+    /** A dish's price, paid on serve into a sink (doc 75 §2.6). */
+    protected readonly price = BALANCE.cafeMeal.price;
+    /** The carried Poké is known and does not cover the price. */
+    protected readonly short = computed(() => {
+        const money = this.money();
+        return money !== null && money < this.price;
+    });
     protected readonly canOrder = computed(() => {
         const dish = this.chosen();
-        return dish !== null && this.canOrderDish()(dish);
+        const money = this.money();
+        return dish !== null && money !== null && money >= this.price && this.canOrderDish()(dish);
+    });
+    /** What the chosen dish's meal does, in words (doc 75 §4.3). */
+    protected readonly mealLine = computed(() => {
+        const dish = this.chosen();
+        const buff = dish === null ? null : cafeMealBuff(dish);
+        if (dish === null || buff === null) return null;
+        return this.t(CAFE_MEAL_KEYS[buff].board, {
+            dish: this.dishName(dish),
+            bonus: cafeMealBellyBonus(dish),
+            floors: BALANCE.cafeMeal.floors,
+        });
     });
     protected readonly orderLabel = computed(() => {
         const dish = this.chosen();
@@ -205,6 +256,12 @@ export class ZosmaCafeOrderBoardComponent {
     protected dishName(id: string): string {
         const dish = getDish(id);
         return dish ? this.t(dish.nameKey) : id;
+    }
+
+    /** The line for what became of a served order's meal, when this client saw it served. */
+    protected mealOutcomeKey(order: CafeOrder): string | null {
+        const meal = this.lastMeal();
+        return meal?.order === order.id ? MEAL_OUTCOME_KEYS[meal.outcome] : null;
     }
 
     protected stateName(order: CafeOrder): string {

@@ -1763,6 +1763,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Mute & hide, on a stranger’s roster row, hides their Pokémon, drops their emotes, shows their Quick Chat as its icon only and turns down their invites without asking you. It is remembered in your settings, and it is never offered for your own party.',
                 'Everything you actually play together still happens in your party: dungeons, spars, tables, the café kitchen, home visits, trades and Team Talk. Zosma carries only who is where, Quick Chat, emotes, the Stadium’s dance and invites — so if it goes down, your party carries on.',
             ], note: 'A dropped connection is retried five times before the row says the world is unavailable, with a Try again button. One account is in one world at a time: a second tab ends the first one’s connection.' },
+            // Only while the Zosma café is switched on (doc 75 §2.7): no page for a counter nobody can reach.
+            ...(BALANCE.worldCafe
+                ? [{ title: 'Eating at Zosma’s café', paragraphs: [
+                    `In Zosma, one player at a time runs Spinda’s Café for everyone, and anyone may order from its menu at the counter. Every dish is ${BALANCE.cafeMeal.price} Poké, paid when it is served, so a canceled order costs nothing. The Poké does not go to the cook: the café keeps it.`,
+                    `A meal goes with you on your next expedition, as long as it starts within ${BALANCE.cafeMeal.validGameDays} game days, the day you ate counting as the first. Your Belly holds ${BALANCE.cafeMeal.maxBellyBonus.byTier[0]} more for the whole expedition (${BALANCE.cafeMeal.maxBellyBonus.max} for the café’s finest dishes), and it stacks with Well rested. The meal also gives one small boost for the first ${BALANCE.cafeMeal.floors} floors: a hearty dish makes your Belly empty more slowly, a bright one earns you a little more EXP. Neither goes past what the Energy Saver and Exp. Elite IQ skills already give.`,
+                    'You carry one meal at a time. Eating again replaces the meal you had, and leaving the dungeon ends it, however the expedition ends. The Pit, raids, the dojo and spars do not use it; it waits for an expedition.',
+                    `The head chef and their cooks each earn ${BALANCE.cafeMeal.wage} Poké for every dish served to somebody else, up to ${BALANCE.cafeMeal.wageDailyCap} Poké a game day.`,
+                ] }]
+                : []),
             { title: 'The Stadium', paragraphs: [
                 'The Stadium behind Bellossom\'s doorway on the Guild Grounds is a shared room like any district. Your party sees each other on the dance floor, moving and facing where you actually are — and in Zosma so does everyone else in the Stadium, less anyone you have muted.',
                 'You can dance together. Open a dance lobby, or join somebody else’s, and everyone who is ready when it starts plays the same song in time, with a scoreboard beside it. You can also join a song that is already playing, or dance alone. The scoreboard is for show: it pays nothing extra.',

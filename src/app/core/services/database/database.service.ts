@@ -529,6 +529,12 @@ export interface PmdRunState {
      */
     restedBellyBonus?: number;
     /**
+     * The Zosma café meal the run took (v14, doc 75 §4.3): the dish and its
+     * buff's floors left on the parked floor, so a resume keeps both the
+     * bigger belly and the floors. Absent = no meal (every older save).
+     */
+    cafeMeal?: { dish: string; floorsLeft: number };
+    /**
      * The story descent this run is (v13, doc 68 §3.9): the boss beat that
      * capped it, or null for the dungeon's full depth. A resume replays it
      * rather than asking the director again, so a run parked at full depth
@@ -882,6 +888,8 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // v13 added optional storyDescentBeat (the descent a parked run
             // resumes as — absent means a row parked before it, which
             // `parkedDescentBeat` infers from the floor)
+            // v14 added optional cafeMeal (a Zosma café meal, doc 75 §4.3 —
+            // absent means the run took no meal, which those saves did not)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -896,6 +904,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 11: (d: unknown) => d,
                 12: (d: unknown) => d,
                 13: (d: unknown) => d,
+                14: (d: unknown) => d,
             },
         },
     };

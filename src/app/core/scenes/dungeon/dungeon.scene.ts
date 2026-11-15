@@ -329,6 +329,8 @@ import { InputDeviceService } from '../../services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/economy/cafe-meal';
+import { CAFE_MEAL_KEYS } from '../../../shared/config/cafe-meals.config';
 import { emotePortraitIcon } from '../../../shared/lib/emote/emote-portrait';
 import {
     KECLEON_SPECIES,
@@ -1127,8 +1129,9 @@ export class DungeonScene extends BaseScene {
      */
     private turnsOnFloorCarry?: number;
     /**
-     * A fresh, rested run's first floor starts the belly full at the raised
-     * max (doc 58 §4.2, item 5). Handed to that floor's engine, then spent.
+     * A fresh run's first floor starts the belly full at the max Well rested
+     * (doc 58 §4.2, item 5) or a café meal (doc 75 §4.3) raised. Handed to
+     * that floor's engine, then spent.
      */
     private fillRestedBelly = false;
 
@@ -2888,10 +2891,20 @@ export class DungeonScene extends BaseScene {
             // Well rested (doc 58 §4.2, item 5): an expedition spends the
             // stamp here, a resume keeps the bonus it was parked with.
             const restedBonus = await this.run.takeRestedBellyBonus();
-            this.fillRestedBelly = !resume && restedBonus > 0;
-            if (this.fillRestedBelly) {
+            if (!resume && restedBonus > 0) {
                 this.dungeonTurnStore.addMessage('dungeon.log.rested', { bonus: restedBonus });
             }
+            // A Zosma café meal (doc 75 §4.3) takes the same path: spent
+            // here, its buff running from this floor; a resume keeps the
+            // floors it was parked with. Said once, on the run's first floor.
+            const meal = cafeMealEffect(await this.run.takeCafeMeal(this.dungeonTurnStore.floorNumber()));
+            if (!resume && meal?.buff) {
+                this.dungeonTurnStore.addMessage(CAFE_MEAL_KEYS[meal.buff].log, {
+                    bonus: meal.bellyBonus,
+                    floors: BALANCE.cafeMeal.floors,
+                });
+            }
+            this.fillRestedBelly = !resume && (restedBonus > 0 || (meal?.bellyBonus ?? 0) > 0);
             // Fresh run, resume or join alike: one run grant per run
             // instance, never awaited here — the floor builds either way.
             this.openAcquisitionRun();
@@ -3055,6 +3068,9 @@ export class DungeonScene extends BaseScene {
         // rested bonus is this player's own (doc 58 §4.2)
         this.turnEngine.setRestedBellyBonus(this.run.restedBellyBonus(), this.fillRestedBelly);
         this.fillRestedBelly = false;
+        // …and so is a café meal: its belly bonus all run, its buff while
+        // its floors last (doc 75 §4.3)
+        this.turnEngine.setCafeMeal(cafeMealEffect(this.run.cafeMealOn(this.dungeonTurnStore.floorNumber())));
         // e2e status/state hooks reach the live engine through the test api
         this.testApi.registerTurnEngine(this.turnEngine);
         this.lastCueLevel = this.playerAdapter?.stats.level;
@@ -9583,6 +9599,8 @@ export class DungeonScene extends BaseScene {
             shopHostile: this.dungeonTurnStore.shopHostile(),
             shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
             restedBellyBonus: this.run.restedBellyBonus(),
+            // The café meal a parked run keeps (doc 75 §4.3): its buff's floors left here
+            ...parkedCafeMeal(this.run.cafeMealOn(this.dungeonTurnStore.floorNumber())),
             // The descent this run is (doc 68 §3.9), so a resume replays it
             // rather than asking the director again (`parkedDescentBeat`).
             storyDescentBeat: this.run.descent?.()?.beat ?? null,
@@ -9695,6 +9713,8 @@ export class DungeonScene extends BaseScene {
             shopHostile: this.dungeonTurnStore.shopHostile(),
             shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
             restedBellyBonus: this.run.restedBellyBonus(),
+            // The café meal a parked run keeps (doc 75 §4.3): its buff's floors left here
+            ...parkedCafeMeal(this.run.cafeMealOn(this.dungeonTurnStore.floorNumber())),
             // The descent this run is (doc 68 §3.9), so a resume replays it
             // rather than asking the director again (`parkedDescentBeat`).
             storyDescentBeat: this.run.descent?.()?.beat ?? null,
@@ -9770,6 +9790,8 @@ export class DungeonScene extends BaseScene {
             shopHostile: this.dungeonTurnStore.shopHostile(),
             shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
             restedBellyBonus: this.run.restedBellyBonus(),
+            // The café meal a parked run keeps (doc 75 §4.3): its buff's floors left here
+            ...parkedCafeMeal(this.run.cafeMealOn(this.dungeonTurnStore.floorNumber())),
             // The descent this run is (doc 68 §3.9), so a resume replays it
             // rather than asking the director again (`parkedDescentBeat`).
             storyDescentBeat: this.run.descent?.()?.beat ?? null,

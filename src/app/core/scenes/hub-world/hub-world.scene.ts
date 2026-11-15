@@ -3981,6 +3981,7 @@ export class HubWorldScene extends DistrictScene {
             shopTheftValue: state.shopTheftValue,
             lootedTiles: state.lootedTiles,
             restedBellyBonus: state.restedBellyBonus,
+            ...(state.cafeMeal ? { cafeMeal: state.cafeMeal } : {}),
         });
         // The same negotiation as a fresh start: the cap is asked again of
         // whoever is here now, never read back from the parked run. The
