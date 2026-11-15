@@ -101,8 +101,10 @@ test.describe('the developer story browser', () => {
             const before = await exportSave(page);
             const panel = await openStoryBrowser(page);
 
-            // The overview is the registries' count, opened on. Acts are the
-            // shipped campaigns (the acts, the Square and each epilogue).
+            // The hub's lead button opens on the Story tab (dev tools hub,
+            // 2026-11-13); the overview is the registries' count. Acts are
+            // the shipped campaigns (the acts, the Square and each epilogue).
+            await panel.getByTestId('story-dev-tab-overview').click();
             await expect(panel.locator('[data-count-id="dungeons"] .count-n')).toHaveText('104');
             await expect(panel.locator('[data-count-id="acts"] .count-n')).toHaveText(String(BUILT_IN_STORY_CAMPAIGNS.length));
             await expect(panel.getByTestId('story-dev-slot')).toContainText('dev save slot');
