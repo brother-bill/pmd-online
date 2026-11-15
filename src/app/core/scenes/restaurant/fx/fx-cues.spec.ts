@@ -64,6 +64,28 @@ describe('kitchenFxCues', () => {
         ]);
     });
 
+    it('cues a steak straight on a bare stove (#4264 item 3) as the food on it: its first band, then about to burn, then burnt', () => {
+        let s = initKitchen({ seed: 20260923, blueprintId: 'diner', menu: ['steak'], chefs: [{ peer: 'aaa', species: 'Pikachu' }], countdownSeconds: 0 });
+        s.schedule = [];
+        s.chefs[0].x = 8 * U + U / 2;
+        s.chefs[0].y = 2 * U + U / 2;
+        const id = s.nextId++;
+        s.items[id] = { id, kind: 'ing', itemId: 'steak', via: [], progress: 0 } as KitchenItem;
+        s.chefs[0].held = id;
+        s = stepKitchen(s, [{ c: 0, q: 1, i: { kind: 'ia', c: at(8, 1) } }]);
+        const cues: FxCue[] = [];
+        for (let i = 0; i < R.doneness['steak'].burnSeconds * R.tickHz + 10; i++) {
+            const next = stepKitchen(s, []);
+            cues.push(...kitchenFxCues(gridOf(next), s, next));
+            s = next;
+        }
+        expect(cues.map(cue => (cue.kind === 'stove' ? `${cue.stove}:${cue.vessel}:${cue.stage}` : cue.kind))).toEqual([
+            '2:food:done',
+            '2:food:warning',
+            '2:food:burnt',
+        ]);
+    });
+
     it('a frame that caught up many ticks cues the stage it landed on, once', () => {
         const start = potOnStove();
         let s = start;

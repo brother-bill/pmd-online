@@ -113,6 +113,15 @@ const MOVED = [
  * before that cap, and the bot feeds the last tables, so it serves 8/8/9
  * dishes where it served 7/7/8. Nobody was lost, and every day is still 2★.
  * The plate-rack buy is unchanged: 607 − 150 + 565 + 549 = 1,571.
+ *
+ * Checked, NOT re-pinned, for steak and hotcakes cooking straight on the
+ * stove (#4264 item 3): days 1–3 are timed-only, so their stoves now start
+ * bare and the room holds no pans, but the bot presses the same keys on the
+ * same ticks — a steak onto the stove where it went into the pan, a plate
+ * onto the stove where it went onto the pan — so every day serves the same
+ * dishes in the same bands for the same takings. The final hash is taken in
+ * day 4's planning, whose menu has a pan dish beside the timed ones, so the
+ * room it furnishes (the authored pots and pans) is the one it always was.
  */
 const GOLDEN = {
     // 607 − 150 (the plate rack) + 565 + 549.

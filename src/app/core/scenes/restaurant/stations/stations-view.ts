@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { ingredientName } from '../../../../shared/config/recipes.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { StationDef, StationKind } from '../../../../shared/lib/kitchen/kitchen-grid';
-import { vesselBand, vesselStage, vesselTimer } from '../../../../shared/lib/kitchen/kitchen-machine';
+import { griddleDish, vesselBand, vesselStage, vesselTimer } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import { cookTicks, ingredientKey, timedDishIn } from '../../../../shared/lib/kitchen/kitchen-recipes';
 import { DONENESS_LOOKS } from '../../../../shared/config/restaurant/doneness-look';
@@ -78,9 +78,9 @@ import { playCafeLoop } from '../room/cafe-anim';
  * apple, a finished juice is the Dream Juice bottle); published café sheets
  * cover the pan and plate vessels, while pots and a stew with no matching
  * dish remain primitives. A TIMED dish (a steak, hotcakes) is drawn here
- * too, raw, on the pan and on its plate, in its band's colour
- * (`doneness-look.ts`): the food on the pan turns as it cooks, beside the
- * ring's band arcs (`prompts/`). The station-specific prompt glyphs (↑↓, the
+ * too, raw, straight on the stove (#4264 item 3; in a pan on a day that has
+ * one) and on its plate, in its band's colour (`doneness-look.ts`): the food
+ * on the stove turns as it cooks, beside the ring's band arcs (`prompts/`). The station-specific prompt glyphs (↑↓, the
  * player's own interact glyph, the stove's three arcs, the board's notches)
  * are R13's `stations/prompts/`.
  *
@@ -445,7 +445,10 @@ export class StationsView {
         if (!vessel) return;
         const stage = vesselStage(state, vessel);
         if (stage === 'cooking' || stage === 'done' || stage === 'warning') this.drawFlame(g, x, y + 6, state.tick);
-        this.drawToken(state, vessel, x, y, 12, depth, g);
+        // A steak straight on the stove (#4264 item 3): the food itself, in its band's colour, where a pan's would sit.
+        const griddle = griddleDish(vessel);
+        if (griddle && DONENESS_LOOKS[griddle]) this.drawFood(griddle, vesselBand(state, vessel) ?? -1, x, y - 0.5, 12 * 0.8, depth);
+        else this.drawToken(state, vessel, x, y, 12, depth, g);
         // Steam off a pot while it cooks (the concept's missing animation).
         if (vessel.kind === 'pot' && (stage === 'cooking' || stage === 'done')) this.steam(x, y - 9, depth);
         // The ring — cooking, the done window, the warning — is R13's `prompts/` (§16.2).

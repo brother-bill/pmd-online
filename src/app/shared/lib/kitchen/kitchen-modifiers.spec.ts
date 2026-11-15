@@ -170,7 +170,7 @@ beforeEach(() => {
 });
 
 describe('day 3 — Power Cut: the stoves freeze and resume (§14)', () => {
-    it('freezes a steak\'s pan on tick N, flickers before, and releases it at N + 400', () => {
+    it('freezes a steak on its stove on tick N, flickers before, and releases it at N + 400', () => {
         let s = openOn(3);
         const [from, to] = s.run!.today!.outages;
         expect(to - from).toBe(secs(20));
@@ -179,12 +179,12 @@ describe('day 3 — Power Cut: the stoves freeze and resume (§14)', () => {
         expect(outageAt(s, from - secs(5))).toBe('warn');
         expect(outageAt(s, from - secs(5) - 1)).toBeNull();
         stand(s, 0, 7, 2);
-        // Day 3 cooks its timed dishes: the Diner's pot at (7,1) is a pan today.
-        expect(s.items[cellAt(s, 7, 1).holds[0]].kind).toBe('pan');
+        // Day 3 cooks its timed dishes: the Diner's stoves are bare, and a steak goes straight on (7,1).
+        expect(cellAt(s, 7, 1).holds).toEqual([]);
         give(s, 0, { kind: 'ing', itemId: 'steak', via: [], progress: 0 });
         s = stepKitchen(s, [ia(0, 7, 1)]);
         const pot = () => s.items[cellAt(s, 7, 1).holds[0]];
-        expect(pot().contents).toHaveLength(1);
+        expect(pot()).toMatchObject({ kind: 'ing', itemId: 'steak' });
         s = run(s, from - 1 - s.tick);
         const before = pot().progress;
         s = stepKitchen(s, []);

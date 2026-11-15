@@ -104,6 +104,32 @@ describe('where the held item goes next (R23)', () => {
         expect(lit(s)).toEqual([PAN]);
     });
 
+    it('a raw steak (#4264 item 3): every bare stove on a steak day; a plate: the stove its steak is cooked on', () => {
+        const s = initKitchen({ seed: 7, blueprintId: 'diner', menu: ['steak'], chefs: [{ peer: 'me', species: '0025' }], countdownSeconds: 0 });
+        s.schedule = [];
+        s.phase = 'service';
+        const steak = add(s, { kind: 'ing', itemId: 'steak', via: [] });
+        hold(s, steak);
+        expect(lit(s)).toEqual([POT, PAN]);
+        cellOf(s, PAN).holds = [steak];
+        s.chefs[0].held = -1;
+        hold(s, add(s, { kind: 'plate', contents: [] }));
+        // Raw: no plate yet. In its first band: that stove.
+        expect(lit(s)).toEqual([]);
+        s.items[steak].progress = R.doneness['steak'].bandSeconds[0] * R.tickHz;
+        expect(lit(s)).toEqual([PAN]);
+        // Burnt: only the bin takes it now.
+        s.items[steak].burnt = true;
+        expect(lit(s)).toEqual([]);
+    });
+
+    it('a chopped Sitrus never lights a bare stove: it needs its pan', () => {
+        const s = kitchen();
+        cellOf(s, POT).holds = [];
+        hold(s, add(s, { kind: 'ing', itemId: 'sitrus_berry', via: ['chop'] }));
+        expect(lit(s)).toEqual([PAN]);
+    });
+
     it('a pan carried off: back to a free burner; dirty plates: the sink', () => {
         const s = kitchen();
         const pan = cellOf(s, PAN).holds[0];

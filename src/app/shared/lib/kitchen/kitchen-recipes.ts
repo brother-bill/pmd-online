@@ -160,9 +160,14 @@ export function dishStations(dish: DishDef): StationKind[] {
     return [...out];
 }
 
-/** Vessel kinds a dish needs on a stove. */
+/**
+ * Vessel kinds a dish needs on a stove. None for a TIMED dish: it cooks
+ * straight on the stove's own griddle (#4264 item 3), so it needs a stove
+ * (`dishStations`) and no pan.
+ */
 export function dishVessels(dish: DishDef): ('pot' | 'pan')[] {
     const out = new Set<'pot' | 'pan'>();
+    if (isTimedDish(dish)) return [];
     for (const component of dish.components) {
         if (isCookedStep(component) && component.vessel !== 'press') out.add(component.vessel);
     }

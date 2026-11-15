@@ -52,13 +52,15 @@ describe('day 1 of a run — what a solo first shift draws', () => {
                 expect(s.schedule.length, where).toBeLessThanOrEqual(6);
                 const dishes = new Set(s.schedule.flatMap(arrival => arrival.order));
                 expect([...dishes], where).toEqual(['steak']);
-                // The kitchen cooks the steak alone: one crate, a pan on every stove.
+                // The kitchen cooks the steak alone: one crate, and every stove bare — the steak
+                // cooks straight on it (#4264 item 3), so the room holds no pan at all.
                 const grid = gridOf(s);
                 expect(cookMenu(s), where).toEqual(['steak']);
                 expect(grid.stations.filter(st => st.kind === 'crate' && st.crate !== '').map(st => st.crate), where).toEqual(['steak']);
-                const stoves = grid.stations.map((st, i) => (st.kind === 'stove' ? s.items[s.cells[i].holds[0]]?.kind : null)).filter(Boolean);
+                const stoves = grid.stations.flatMap((st, i) => (st.kind === 'stove' ? [s.cells[i].holds] : []));
                 expect(stoves.length, where).toBeGreaterThan(0);
-                expect(stoves.every(kind => kind === 'pan'), where).toBe(true);
+                expect(stoves.every(holds => holds.length === 0), where).toBe(true);
+                expect(Object.values(s.items).some(item => item.kind === 'pan' || item.kind === 'pot'), where).toBe(false);
                 expect(getDish('steak')!.doneness).toEqual(['rare', 'medium', 'well']);
                 // No modifier: nothing on any arrival, nothing generated for the day.
                 for (const arrival of s.schedule) {

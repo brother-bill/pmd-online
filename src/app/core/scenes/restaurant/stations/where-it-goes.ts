@@ -1,5 +1,5 @@
 import type { KitchenGrid } from '../../../../shared/lib/kitchen/kitchen-grid';
-import { componentKey, cookMenu, isCooked, vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
+import { componentKey, cookMenu, griddleDish, griddleTakes, isCooked, vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
@@ -16,7 +16,8 @@ import {
  * "Where does this go?" (R23) — the stations the local chef's held item
  * would move FORWARD at, so the view can light them up while it is carried.
  * The owner: "just making things more intuitive or small helper UI will go a
- * long way" — a chopped Sitrus in hand lights the pan, a finished plate the
+ * long way" — a chopped Sitrus in hand lights the pan, a raw steak every bare
+ * stove (it cooks on the stove itself, #4264 item 3), a finished plate the
  * table that ordered it, dirty plates the sink.
  *
  * It asks the machine's own questions (`chopFits`, `vesselFits`,
@@ -54,7 +55,8 @@ export function whereItGoes(state: KitchenState, grid: KitchenGrid, self: number
             const wants = vesselsTaking(menu, key);
             light((kind, top, at) => {
                 if (kind === 'stove') {
-                    if (!top || (top.kind !== 'pot' && top.kind !== 'pan') || !wants.includes(top.kind)) return false;
+                    if (!top) return griddleTakes(state, held);
+                    if ((top.kind !== 'pot' && top.kind !== 'pan') || !wants.includes(top.kind)) return false;
                     const stage = vesselStage(state, top);
                     return (stage === 'empty' || stage === 'cooking') && takes(top.kind, keysOf(top), key);
                 }
@@ -78,11 +80,14 @@ export function whereItGoes(state: KitchenState, grid: KitchenGrid, self: number
                 return out;
             }
             if (held.kind === 'bottle') return out;
-            // Not a dish yet: a done pot or pan to plate from, or food on a board / counter to scoop up.
+            // Not a dish yet: a done pot, pan or griddle to plate from, or food on a board / counter to scoop up.
             light((kind, top) => {
                 if (!top) return false;
                 if (top.kind === 'pot' || top.kind === 'pan') {
-                    return isCooked(top) && plateFits(menu, [...keys, vesselKey(top.kind, keysOf(top))]);
+                    return isCooked(top, state) && plateFits(menu, [...keys, vesselKey(top.kind, keysOf(top))]);
+                }
+                if (kind === 'stove' && griddleDish(top) !== null) {
+                    return isCooked(top, state) && plateFits(menu, [...keys, vesselKey('pan', [componentKey(state, top.id)])]);
                 }
                 return top.kind === 'ing' && (kind === 'board' || kind === 'counter' || kind === 'pass') &&
                     plateFits(menu, [...keys, componentKey(state, top.id)]);
@@ -92,7 +97,7 @@ export function whereItGoes(state: KitchenState, grid: KitchenGrid, self: number
         case 'pot':
         case 'pan':
             // A cooked one wants a plate, not a stove; a raw one wants a free burner.
-            if (!isCooked(held)) light((kind, top) => kind === 'stove' && !top);
+            if (!isCooked(held, state)) light((kind, top) => kind === 'stove' && !top);
             return out;
         case 'dirty':
             light(kind => kind === 'sink');

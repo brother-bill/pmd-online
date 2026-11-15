@@ -97,6 +97,17 @@ describe('kitchenSoundCues', () => {
         expect(cues(s, next)).toEqual(['sizzle']);
     });
 
+    it('sizzles a steak set straight on a bare stove (#4264 item 3, a real press)', () => {
+        const s = initKitchen({ seed: 20260923, blueprintId: 'diner', menu: ['steak'], chefs: [{ peer: 'aaa', species: 'Pikachu' }], countdownSeconds: 0 });
+        s.schedule = [];
+        s.chefs[0].x = 8 * U + U / 2;
+        s.chefs[0].y = 2 * U + U / 2;
+        s.chefs[0].held = addItem(s, { kind: 'ing', itemId: 'steak', via: [], progress: 0 });
+        const next = stepKitchen(s, [{ c: 0, q: 1, i: { kind: 'ia', c: at(8, 1) } }]);
+        expect(cues(s, next)).toEqual(['sizzle']);
+        expect(cues(next, stepKitchen(next, []))).toEqual([]);
+    });
+
     it('ticks as a steak crosses into each doneness band — and not while it sits inside one', () => {
         const s = quiet();
         const pan = grid(s).stationAt[at(8, 1)];

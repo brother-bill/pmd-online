@@ -9,8 +9,8 @@ import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machin
  *
  * A stove is named by what stands on it, not by its cell: pots and pans are
  * items a chef carries off and puts down elsewhere, so the label follows the
- * vessel — "Pan" goes where the pan goes, and a stove with nothing on it says
- * "Stove". Crates draw their ingredient, counters and tables are furniture,
+ * vessel — "Pan" goes where the pan goes, and a stove with nothing on it, or
+ * with a steak cooking straight on it (#4264 item 3), says "Stove". Crates draw their ingredient, counters and tables are furniture,
  * and the radio and the mop stand are their own layers: none has a tag.
  *
  * The words are `story.restaurant.station.tag.*` — the same words the order

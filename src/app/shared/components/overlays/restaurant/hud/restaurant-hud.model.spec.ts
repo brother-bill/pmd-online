@@ -151,8 +151,9 @@ describe('ticket chains', () => {
         expect(tickets.map(t => t.done?.colour)).toEqual(
             DONENESS_LOOKS['steak'].bands.map(c => `#${c.toString(16).padStart(6, '0')}`),
         );
-        // No knife: crate, pan, plate, table.
-        expect(tickets[0].chain.map(step => step.stage)).toEqual(['crate', 'pan', 'plate', 'table']);
+        // No knife: crate, stove, plate, table. It cooks straight on a stove
+        // (#4264 item 3), so the ticket says "Stove", not "Pan".
+        expect(tickets[0].chain.map(step => step.stage)).toEqual(['crate', 'stove', 'plate', 'table']);
         expect(tickets[0].steps.map(step => step.label.params?.['item'])).toEqual(['Steak']);
         expect(tickets[0].next).toEqual({ key: 'story.restaurant.station.crateOf', params: { item: 'Steak' } });
     });

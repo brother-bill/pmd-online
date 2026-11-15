@@ -51,7 +51,7 @@ export interface StationDef {
 
 export interface KitchenGrid {
     blueprint: BlueprintDef;
-    /** `"x,y"` → the pot or pan that starts on that stove: the layout's, else the blueprint's. */
+    /** `"x,y"` → the pot or pan that starts on that stove: the layout's, else the blueprint's (none on a timed-only day). */
     vessels: Readonly<Record<string, string>>;
     w: number;
     h: number;
@@ -308,10 +308,12 @@ export function compileKitchenGrid(
 
 /**
  * The vessel on each stove today. As authored — but when every dish the
- * kitchen cooks on a stove is a TIMED pan dish (day 1's steaks, day 2's
- * steaks and hotcakes), every stove carries a pan: a pot nobody can use is
- * a stove lost, and a steak only needs a pan and time. Derived from the menu
- * like the crates are, so the layout itself (and what it saves) is untouched.
+ * kitchen cooks on a stove is a TIMED dish (day 1's steaks, day 2's steaks
+ * and hotcakes), every stove starts bare and the room holds no pans: a timed
+ * dish cooks straight on the stove's own griddle (#4264 item 3, owner:
+ * "using a pan for steak is too annoying"), so a pot or a pan would only be
+ * in the way. Derived from the menu like the crates are, so the layout
+ * itself (and what it saves) is untouched.
  */
 function stoveVessels(authored: Readonly<Record<string, string>>, menu: readonly string[]): Readonly<Record<string, string>> {
     const stove = menu
@@ -319,11 +321,10 @@ function stoveVessels(authored: Readonly<Record<string, string>>, menu: readonly
         .flatMap(dish => (dish ? dish.components.filter(isCookedStep).map(c => ({ dish, vessel: c.vessel })) : []))
         .filter(({ vessel }) => vessel !== 'press');
     if (stove.length === 0 || !stove.every(({ dish, vessel }) => vessel === 'pan' && isTimedDish(dish))) return authored;
-    if (!Object.values(authored).includes('pot')) return authored;
-    const out: Record<string, string> = {};
-    for (const [at, vessel] of Object.entries(authored)) out[at] = vessel === 'pot' ? 'pan' : vessel;
-    return out;
+    return NO_VESSELS;
 }
+
+const NO_VESSELS: Readonly<Record<string, string>> = Object.freeze({});
 
 /** A table's seats: the seat cells orthogonally beside it, in neighbour order. */
 function seatsOf(w: number, kinds: readonly CellKind[], c: number): number[] {

@@ -22,7 +22,7 @@ import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machin
  *
  * A TIMED dish a day brings new to the run (day 1's steak, day 2's hotcakes)
  * is coached the same way, when its first ticket goes up: `timed:<dish>`.
- * The run's first says how a timed dish works (the pan, the ring's three
+ * The run's first says how a timed dish works (straight on the stove, the ring's three
  * bands, the ticket's band); a later one only names its own three bands.
  */
 
