@@ -37,7 +37,7 @@ async function render(listNotes: PatchNotesService['listNotes']) {
     TestBed.configureTestingModule({
         imports: [WikiPatchNotesComponent],
         providers: [
-            { provide: PatchNotesService, useValue: { listNotes } },
+            { provide: PatchNotesService, useValue: { listNotes, firstPageInHand: () => null } },
             { provide: TranslationService, useValue: enTranslation() },
         ],
     });
@@ -155,5 +155,31 @@ describe('WikiPatchNotesComponent', () => {
         resolve(page([note()]));
         await settle(fixture);
         expect(host.querySelector('[role="status"]')!.textContent!.trim()).toBe('');
+    });
+
+    it('draws a first page already in hand in its first render, with no read and no loading line', async () => {
+        TestBed.resetTestingModule();
+        const listNotes = vi.fn(async () => page([]));
+        TestBed.configureTestingModule({
+            imports: [WikiPatchNotesComponent],
+            providers: [
+                {
+                    provide: PatchNotesService,
+                    useValue: { listNotes, firstPageInHand: () => page([note()], 'cursor-2') },
+                },
+                { provide: TranslationService, useValue: enTranslation() },
+            ],
+        });
+        const fixture = TestBed.createComponent(WikiPatchNotesComponent);
+        // One render, no settling: the notes are already there.
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelectorAll('article')).toHaveLength(1);
+        expect(host.querySelector('[role="status"]')!.textContent!.trim()).toBe('');
+        expect(host.textContent).not.toContain(enText('story.wiki.patchNotes.loading'));
+        expect(listNotes).not.toHaveBeenCalled();
+        // ...and pages on from the kept page's cursor.
+        button(host, 'story.wiki.patchNotes.loadMore').click();
+        expect(listNotes).toHaveBeenLastCalledWith('cursor-2');
     });
 });

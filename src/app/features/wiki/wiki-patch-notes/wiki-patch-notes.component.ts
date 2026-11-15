@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { PatchNote } from '@singularity/pmd-contracts';
+import type { PatchNote, PatchNotePage } from '@singularity/pmd-contracts';
 import { PatchNotesService } from './patch-notes.service';
 import { renderPatchNoteMarkdown } from './patch-note-markdown';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -63,8 +63,20 @@ export class WikiPatchNotesComponent {
         }));
     });
 
+    /**
+     * Settled = showing something that is not "Loading…": notes, the empty
+     * line or the unreachable line. The tab container holds the section's
+     * height until a panel it swaps to has settled (#4263).
+     */
+    readonly settled = computed(() => this.notes().length > 0 || !this.loading());
+
     constructor() {
-        void this.reload();
+        // A first page already in hand (the discussion warmed it, or this
+        // panel was shown before) is drawn in the FIRST render: no "Loading…"
+        // frame and no read. Otherwise read it.
+        const head = this.patchNotes.firstPageInHand();
+        if (head) this.show(head);
+        else void this.reload();
     }
 
     // ─── i18n ───
@@ -109,6 +121,11 @@ export class WikiPatchNotesComponent {
             this.unreachable.set(true);
             return;
         }
+        this.show(page);
+    }
+
+    /** A first page onto the screen, replacing whatever was there. */
+    private show(page: PatchNotePage): void {
         this.unreachable.set(false);
         this.notes.set(page.items);
         this.cursor.set(page.nextCursor);

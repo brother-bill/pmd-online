@@ -1,4 +1,6 @@
 import ATLAS from '../../../../../docs/design/cafe-art/cdn/feature/cafe/v1/cafe-art.json';
+import { getDish } from '../recipes.config';
+import { DONENESS_LOOKS } from './doneness-look';
 import type { CellKind } from './blueprints';
 import {
     CAFE_ATLAS,
@@ -6,6 +8,8 @@ import {
     CAFE_COUNTER_ART,
     CAFE_COUNTER_ITEMS,
     CAFE_COUNTER_RUN,
+    CAFE_FOOD_FRAME_PX,
+    CAFE_FOOD_FRAMES,
     CAFE_MOP_STAND,
     CAFE_PIECES,
     CAFE_RECORDS_PLAQUE,
@@ -14,6 +18,7 @@ import {
     CAFE_UI_PATH,
     CAFE_VESSEL_ART,
     cafeCounterArt,
+    cafeFoodFrame,
 } from './cafe-furniture';
 import type { CafeFrame } from './cafe-furniture';
 
@@ -67,6 +72,40 @@ describe('café art bindings (the approved concept, one atlas)', () => {
     it('animates the stove in three frames of the same block', () => {
         const sizes = CAFE_STOVE_FRAMES.map(f => FRAMES[f].frame);
         for (const size of sizes) expect({ w: size.w, h: size.h }).toEqual({ w: 16, h: 28 });
+    });
+});
+
+describe('the timed food frames (steak and hotcakes, five stages each)', () => {
+    it('names a frame for every dish with a doneness look, after its own stage words', () => {
+        expect(Object.keys(CAFE_FOOD_FRAMES).sort()).toEqual(Object.keys(DONENESS_LOOKS).sort());
+        for (const [dish, frames] of Object.entries(CAFE_FOOD_FRAMES)) {
+            const words = getDish(dish)?.doneness;
+            expect(words, dish).toBeDefined();
+            const raw = DONENESS_LOOKS[dish].rawWord;
+            expect(frames, dish).toEqual([raw, ...words!, 'burnt'].map(word => `food_${dish}_${word}`));
+        }
+    });
+
+    it('maps raw, the three bands and burnt onto the frames, and nothing else', () => {
+        expect(cafeFoodFrame('steak', -1)).toBe('food_steak_raw');
+        expect(cafeFoodFrame('steak', 1)).toBe('food_steak_medium');
+        expect(cafeFoodFrame('hotcakes', 3)).toBe('food_hotcakes_burnt');
+        expect(cafeFoodFrame('steak', 4)).toBeNull();
+        expect(cafeFoodFrame('steak', -2)).toBeNull();
+        expect(cafeFoodFrame('salad', 0)).toBeNull();
+    });
+
+    // The v1 atlas has none of them (they wait on the PixelLab pipeline, and
+    // until then `foodTexture()` paints the food). When they land, a new
+    // atlas version carries all ten at 12x12: half a set would show a
+    // sprite at one stage and a painted oval at the next.
+    it('is in the committed atlas as a whole set at 12x12, or not at all', () => {
+        const all = Object.values(CAFE_FOOD_FRAMES).flat();
+        const present = all.filter(frame => FRAMES[frame]);
+        expect([0, all.length]).toContain(present.length);
+        for (const frame of present) {
+            expect({ w: FRAMES[frame].frame.w, h: FRAMES[frame].frame.h }, frame).toEqual({ w: CAFE_FOOD_FRAME_PX, h: CAFE_FOOD_FRAME_PX });
+        }
     });
 });
 

@@ -33,8 +33,11 @@ const COLOURS = {
     pressShell: 0xf0cd6a,
 } as const;
 
-/** Draw `kind`'s appliance into the cell whose top-left is (`x`, `y`); anything else draws nothing. */
-export function drawStationArt(g: Phaser.GameObjects.Graphics, kind: CellKind, x: number, y: number): void {
+/**
+ * Draw `kind`'s appliance into the cell whose top-left is (`x`, `y`); anything
+ * else draws nothing. True when it drew something.
+ */
+export function drawStationArt(g: Phaser.GameObjects.Graphics, kind: CellKind, x: number, y: number): boolean {
     switch (kind) {
         case 'stove':
             // A hob plate and one burner, under whatever vessel stands on it.
@@ -94,6 +97,7 @@ export function drawStationArt(g: Phaser.GameObjects.Graphics, kind: CellKind, x
             g.fillStyle(0x6e5a2a, 1).fillRect(x + 7.25, y + 3, 1.5, 2.5);
             break;
         default:
-            break;
+            return false;
     }
+    return true;
 }

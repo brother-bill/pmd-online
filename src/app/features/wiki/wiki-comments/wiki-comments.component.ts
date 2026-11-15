@@ -130,6 +130,13 @@ const YEAR = 365 * DAY;
  * that says which build its author was running wears that version as a chip.
  * The section's heading is the Comments TAB (`WikiDiscussionComponent`), so
  * this component draws no heading of its own.
+ *
+ * **A filter change never blanks the list** (#4263). The rows on screen stay
+ * there, the list marked `aria-busy="true"`, until the new patch's page
+ * lands and replaces them in one render — a reader flicking through the
+ * select sees one list become another, never a "Loading…" line in between.
+ * If that read fails, the old rows go (they are another patch's) and the
+ * retry line takes their place.
  */
 @Component({
     selector: 'app-wiki-comments',
@@ -165,6 +172,14 @@ export class WikiCommentsComponent {
      * one arriving late would show one patch's comments under another's name.
      */
     private readSerial = 0;
+    /** The patch the rows on screen were read under (`''` is "All"). */
+    private rootsPatch = '';
+    /**
+     * Settled = showing something that is not "Loading…": rows, the empty
+     * line or the unreachable line. The tab container holds the section's
+     * height until a panel it swaps to has settled.
+     */
+    readonly settled = computed(() => this.roots().length > 0 || !this.loading());
 
     // ─── the patch filter ───
 
@@ -381,15 +396,20 @@ export class WikiCommentsComponent {
     /** First page of roots — also the retry, which is why it resets the list. */
     protected async reload(): Promise<void> {
         const serial = ++this.readSerial;
+        const patch = this.patch();
         this.loading.set(true);
-        const page = await this.comments.listComments(null, this.patch() || null);
+        const page = await this.comments.listComments(null, patch || null);
         if (serial !== this.readSerial) return;
         this.loading.set(false);
         if (!page) {
             this.unreachable.set(true);
+            // Rows read under another patch would be shown under this one's
+            // name; a failed re-read of the same list keeps its rows.
+            if (patch !== this.rootsPatch) this.clearRoots(patch);
             return;
         }
         this.unreachable.set(false);
+        this.rootsPatch = patch;
         this.roots.set(live(page.items));
         this.cursor.set(page.nextCursor);
         this.hasMore.set(page.hasMore);
@@ -440,7 +460,9 @@ export class WikiCommentsComponent {
      *
      * Everything that hangs off a row is dropped with the rows — an open
      * thread, a half-written reply, an edit — because the rows it hung off
-     * may not be in the next list at all.
+     * may not be in the next list at all. The rows themselves stay on screen,
+     * busy, until the new page replaces them (see the class header); the
+     * read serial keeps a late answer for an earlier choice from landing.
      */
     protected onPatch(event: Event): void {
         const tag = (event.target as HTMLSelectElement).value;
@@ -450,10 +472,14 @@ export class WikiCommentsComponent {
         this.replyTo.set(null);
         this.editing.set(null);
         this.confirming.set(null);
+        void this.reload();
+    }
+
+    private clearRoots(patch: string): void {
+        this.rootsPatch = patch;
         this.roots.set([]);
         this.cursor.set(null);
         this.hasMore.set(false);
-        void this.reload();
     }
 
     /**
