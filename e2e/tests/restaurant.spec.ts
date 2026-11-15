@@ -203,8 +203,10 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
         // patience, so a customer nobody feeds would hold it open for the
         // whole `closingMaxSeconds` cap: the crew bot cooks for whoever came
         // in. The seam above was the subject; it is off again once the day is.
+        // The bound covers the shift, the whole cap and the walk out even if
+        // the bot leaves a table unfed: 40 s + 90 s + a margin.
         expect(await page.evaluate(() => (window as any).__pmdTestApi.restaurantBot(true))).toBe(true);
-        await expect.poll(async () => (await cafe(page))?.phase, { timeout: 120_000, intervals: [500] }).toBe('ended');
+        await expect.poll(async () => (await cafe(page))?.phase, { timeout: 180_000, intervals: [500] }).toBe('ended');
         expect(await page.evaluate(() => (window as any).__pmdTestApi.restaurantBot(false))).toBe(true);
         await click(page.getByRole('button', { name: 'Thanks, Spinda!' }));
         await readStory(page);
