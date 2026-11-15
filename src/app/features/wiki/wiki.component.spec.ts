@@ -90,7 +90,9 @@ describe('WikiComponent', () => {
         expect(sectionHeadings).toHaveLength(WIKI_SECTIONS.length);
         expect(sectionHeadings.map(h => h.id)).toEqual(WIKI_SECTIONS.map(s => s.id));
 
-        const navLinks = [...root.querySelectorAll<HTMLAnchorElement>('nav a')];
+        // The discussion's two links lead the nav (the next test), then one
+        // entry per generated section, in page order.
+        const navLinks = [...root.querySelectorAll<HTMLAnchorElement>('nav ul.nav-sections a')];
         expect(navLinks.map(a => a.hash.slice(1))).toEqual(WIKI_SECTIONS.map(s => s.id));
 
         // Each section keeps its own evidence disclosure, and the section is
@@ -147,6 +149,80 @@ describe('WikiComponent', () => {
             Node.DOCUMENT_POSITION_FOLLOWING,
         );
         fixture.destroy();
+    }, RENDER_TIMEOUT_MS);
+
+    it('reaches Comments and Patch notes from the header and the top of the nav (#4263)', async () => {
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const root: HTMLElement = fixture.nativeElement;
+        const expected = [
+            { href: '/wiki#comments', text: 'story.wiki.comments.title' },
+            { href: '/wiki#patch-notes', text: 'story.wiki.patchNotes.title' },
+        ];
+        // The key echo appends the params `t()` always passes; the key is
+        // what this pins.
+        const key = (text: string | null | undefined) => text?.trim().split(' ')[0];
+        const read = (links: Iterable<HTMLAnchorElement>) =>
+            [...links].map(a => ({ href: a.getAttribute('href'), text: key(a.textContent) }));
+
+        // In the header, before the page's own heading, so they are on screen
+        // on load at every width.
+        const header = root.querySelector('header')!;
+        const headerList = header.querySelector<HTMLElement>('ul.discussion-links')!;
+        expect(read(headerList.querySelectorAll('a'))).toEqual(expected);
+        expect(headerList.compareDocumentPosition(header.querySelector('h1')!) & Node.DOCUMENT_POSITION_FOLLOWING)
+            .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+        // The nav's FIRST group: it scrolls inside itself on desktop, so links
+        // at its end would start below the fold.
+        const navLinks = [...root.querySelectorAll<HTMLAnchorElement>('nav a')];
+        expect(read(navLinks.slice(0, 2))).toEqual(expected);
+        expect(navLinks.slice(2).map(a => a.hash.slice(1))).toEqual(WIKI_SECTIONS.map(s => s.id));
+
+        // Both groups are named, and carry the translation's language: the
+        // page itself is lang="en".
+        for (const list of [headerList, root.querySelector<HTMLElement>('nav ul.nav-discussion')!]) {
+            expect(key(list.getAttribute('aria-label'))).toBe('story.wiki.discussion.title');
+            expect(list.getAttribute('lang')).toBe('en');
+        }
+        fixture.destroy();
+    }, RENDER_TIMEOUT_MS);
+
+    it('opens the named tab when a header or nav discussion link is clicked', async () => {
+        const originalUrl = location.href;
+        history.replaceState(null, '', '/wiki');
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.detectChanges(); await fixture.whenStable();
+        const root: HTMLElement = fixture.nativeElement;
+        const comments = root.querySelector<HTMLElement>('#comments')!;
+        const patchNotes = root.querySelector<HTMLElement>('#patch-notes')!;
+        const click = async (selector: string) => {
+            const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+            root.querySelector<HTMLAnchorElement>(selector)!.dispatchEvent(event);
+            fixture.detectChanges(); await fixture.whenStable();
+            return event;
+        };
+        try {
+            expect(comments.getAttribute('aria-selected')).toBe('true');
+            const header = await click('header ul.discussion-links a[href="/wiki#patch-notes"]');
+            expect(header.defaultPrevented).toBe(true);
+            expect(location.hash).toBe('#patch-notes');
+            expect(patchNotes.getAttribute('aria-selected')).toBe('true');
+            expect(document.activeElement).toBe(patchNotes);
+
+            const nav = await click('nav ul.nav-discussion a[href="/wiki#comments"]');
+            expect(nav.defaultPrevented).toBe(true);
+            expect(location.hash).toBe('#comments');
+            expect(comments.getAttribute('aria-selected')).toBe('true');
+            expect(patchNotes.getAttribute('aria-selected')).toBe('false');
+            expect(document.activeElement).toBe(comments);
+        } finally {
+            fixture.destroy();
+            history.replaceState(null, '', originalUrl);
+        }
     }, RENDER_TIMEOUT_MS);
 
     it('keeps wide tables in a named, focusable scroll region', async () => {
@@ -303,6 +379,7 @@ describe('embedded Journal wiki', () => {
         expect(root.scrollTop).toBe(0);
         expect(root.querySelector('.game-link')).toBeNull();
         expect(root.querySelector('app-wiki-discussion')).toBeNull();
+        expect(root.querySelector('a[href="/wiki#comments"], a[href="/wiki#patch-notes"]')).toBeNull();
         expect(comments.listComments).not.toHaveBeenCalled();
         expect(root.textContent).toContain('story.journal.coop_title');
         expect(root.getAttribute('lang')).toBe('en');

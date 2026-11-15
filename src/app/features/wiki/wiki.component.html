@@ -1,7 +1,22 @@
 <a class="skip-link" href="/wiki#wiki-content">Skip to wiki content</a>
 <div class="page">
     <header id="wiki-top" tabindex="-1" data-lib-focus-target>
-        @if (!embedded()) { <a class="game-link" href="/">Play PMD Online</a> }
+        <!--
+            Comments and Patch notes, reachable on load (#4263: they live at
+            the foot of a very long page). Plain links in the header's flow,
+            deliberately NOT a floating or sticky button: on a phone a fixed
+            button covers the text it floats over and can hide the focused
+            control under it (WCAG 2.4.11). The fragment machinery does the
+            rest: followWikiLink pushes the hash, the discussion selects the
+            tab, and scrollTo focuses it. Hidden when embedded, because the
+            Journal shows no discussion.
+        -->
+        @if (!embedded()) {
+            <div class="header-links">
+                <a class="game-link" href="/">Play PMD Online</a>
+                <ng-container [ngTemplateOutlet]="discussionLinks" [ngTemplateOutletContext]="{ $implicit: 'discussion-links' }"></ng-container>
+            </div>
+        }
         <p class="eyebrow">PMD Online · Player handbook</p>
         <h1 id="wiki-title" tabindex="-1" data-lib-focus-target>How PMD Online works</h1>
         <p class="intro">Plan your next expedition, grow a garden, or find out why that move hit so hard.
@@ -27,7 +42,12 @@
     <div class="layout">
         <nav aria-label="Wiki sections">
             <h2>On this page</h2>
-            <ul>
+            <!-- First, not last: this nav scrolls inside itself on desktop,
+                 so links at its end start below the fold. -->
+            @if (!embedded()) {
+                <ng-container [ngTemplateOutlet]="discussionLinks" [ngTemplateOutletContext]="{ $implicit: 'nav-discussion' }"></ng-container>
+            }
+            <ul class="nav-sections">
                 @for (section of sections; track section.id) {
                     <li><a [href]="'/wiki#' + section.id">{{ section.title }}</a></li>
                 }
@@ -102,6 +122,13 @@
     </div>
     <footer><p>This is an unofficial fan game. Thanks to the artists, tool makers, and players who make it possible.</p></footer>
 </div>
+
+<ng-template #discussionLinks let-listClass>
+    <ul [class]="listClass" [attr.aria-label]="t('story.wiki.discussion.title')" [attr.lang]="journalLanguage()">
+        <li><a href="/wiki#comments">{{ t('story.wiki.comments.title') }}</a></li>
+        <li><a href="/wiki#patch-notes">{{ t('story.wiki.patchNotes.title') }}</a></li>
+    </ul>
+</ng-template>
 
 <ng-template #tableBlock let-table>
     <div class="table-scroll" role="region" [attr.aria-label]="table.caption" tabindex="0">
