@@ -309,9 +309,11 @@ export class StationPrompts {
         f.fillStyle(COLOURS.cream, 1).fillRect(left + CHIP_FRAME, top + CHIP_FRAME, width - 2 * CHIP_FRAME, height - 2 * CHIP_FRAME);
         const midY = top + height / 2;
         const iconX = left + CHIP_FRAME + CHIP_PAD_X + icon / 2;
-        const texture = foodTexture(this.ctx.scene, gauge.dish, gauge.band);
-        if (texture) {
-            if (chip.icon.texture.key !== texture) chip.icon.setTexture(texture);
+        const art = foodTexture(this.ctx.scene, gauge.dish, gauge.band);
+        if (art) {
+            if (chip.icon.texture.key !== art.key || (art.frame !== undefined && chip.icon.frame.name !== art.frame)) {
+                chip.icon.setTexture(art.key, art.frame);
+            }
             chip.icon.setPosition(iconX, midY).setDisplaySize(icon, icon).setVisible(true);
         } else {
             chip.icon.setVisible(false);
