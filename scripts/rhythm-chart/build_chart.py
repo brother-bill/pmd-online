@@ -8,7 +8,7 @@ Build a Stadium rhythm chart (format v2) from a song file.
 The output file name is the chart id (the game reads `beatmaps/<id>.json`), and
 the chart is the WHOLE song: the game clips a run to `RHYTHM.runCapMs`.
 Owner-facing steps: `docs/design/72-rhythm-charts.md`. Format and validator:
-`src/app/shared/lib/minigames/rhythm/rhythm-chart.ts`.
+`src/app/features/rhythm/lib/rhythm-chart.ts`.
 
 ## What it measures (librosa, offline)
 

@@ -79,7 +79,7 @@ const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; ro
         routes: ['Café rebuilt for a resumed layout', 'Café rebuilt for a dealt start',
             'Café rebuilt for a service on another layout (Spinda\'s tutorial shift)', 'Café rebuilt to watch a party service',
             'Test API → the café in another layout (restaurantRoom)'] },
-    { file: 'core/scenes/club/club.scene.ts', calls: { transitionToKey: 2 },
+    { file: 'features/rhythm/scenes/club.scene.ts', calls: { transitionToKey: 2 },
         routes: ['Stadium → Square (party Follow)', 'Stadium → the map it was opened from'] },
     { file: 'core/scenes/colosseum/colosseum.scene.ts', calls: { transitionToKey: 1 },
         routes: ['Colosseum → the map it was opened from'] },

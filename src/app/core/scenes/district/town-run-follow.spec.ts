@@ -6,7 +6,7 @@ import { GuildGroundsScene } from './guild-grounds.scene';
 import { PlotScene } from '../plot/plot.scene';
 import { HomeRoomScene } from '../plot/home-room.scene';
 import { RestaurantScene } from '../restaurant/restaurant.scene';
-import { ClubScene } from '../club/club.scene';
+import { ClubScene } from '../../../features/rhythm/scenes/club.scene';
 import { Scenes } from '../../../shared/enums/scenes';
 import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import { claimRunStartSlot, followRunIn } from './town-run-follow';

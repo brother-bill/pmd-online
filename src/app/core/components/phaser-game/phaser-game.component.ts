@@ -73,7 +73,7 @@ import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { ChatService } from '../../services/chat/chat.service';
 import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import { HomeEditorStore } from '../../services/home/home-editor.store';
-import { RhythmService } from '../../services/rhythm/rhythm.service';
+import { RhythmService } from '../../../features/rhythm/services/rhythm.service';
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 
 @Component({

@@ -3,7 +3,7 @@
  * SWEEP, and a swell that BREATHES (doc 32 §7).
  *
  * The Stadium's interior grew all three of these inside
- * `core/scenes/club/club-stage.ts`, and the Guild Grounds' marquee needs the
+ * `features/rhythm/scenes/club-stage.ts`, and the Guild Grounds' marquee needs the
  * same family of motion outside the door. `shared/` may not import `core/`
  * (the rule `district-plumbing.ts` states), so the exterior could not have
  * reached into the club's module even if the club were standing still —

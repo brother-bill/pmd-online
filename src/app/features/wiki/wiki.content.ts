@@ -1711,7 +1711,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/core/services/party/party-invite.service.ts',
             'src/app/shared/lib/multiplayer/world-room.ts',
             'src/app/shared/lib/multiplayer/intent-outbox.ts',
-            'src/app/core/services/rhythm/rhythm-session.service.ts',
+            'src/app/features/rhythm/services/rhythm-session.service.ts',
             'src/app/core/services/party/party-rejoin.service.ts',
             'src/app/core/services/party/floor-sync.service.ts',
             'src/app/core/services/chat/chat.service.ts',
@@ -2021,7 +2021,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/config/yard-prizes.ts',
             'src/app/core/services/yard/yard-prize.service.ts',
             'src/app/core/services/party/table-session.service.ts',
-            'src/app/core/scenes/club/club.scene.ts',
+            'src/app/features/rhythm/scenes/club.scene.ts',
         ],
         topics: [
             { title: 'Tables in the Play Yard', bullets: [

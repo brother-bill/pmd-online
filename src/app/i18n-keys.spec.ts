@@ -60,7 +60,7 @@ import {
     MILESTONES,
     QUEST_POOL,
 } from './shared/config/restaurant-quests.config';
-import { RHYTHM_LANES, type RhythmGrade } from './shared/config/rhythm.config';
+import { RHYTHM_LANES, type RhythmGrade } from './features/rhythm/config/rhythm.config';
 import type { MoveDetails, PMDMoveRange, PMDMoveTarget } from './shared/lib/pokemon-data';
 import { RPS_LINE_SUFFIXES, RPS_OPPONENTS } from './shared/config/rps-opponents';
 import { STORY_QUESTS } from './shared/config/story-quests';
@@ -78,7 +78,7 @@ import { HOME_VISIBILITIES } from './shared/lib/home/home-snapshot';
 import { EXTERIOR_ID, type PlacementReason } from './shared/lib/home/placement';
 import type { StationKind } from './shared/lib/kitchen/kitchen-grid';
 import { UPGRADE_IDS } from './shared/lib/kitchen/kitchen-run';
-import type { RhythmJudgement } from './shared/lib/minigames/rhythm/rhythm-scoring';
+import type { RhythmJudgement } from './features/rhythm/lib/rhythm-scoring';
 import type { DojoHazards, DojoItems, DojoMode } from './shared/lib/multiplayer/dojo-ruleset';
 import { ROSTER_SORTS } from './shared/lib/roster/roster-query';
 import type { LoadingStatus } from './core/services/scene/scene-loading.service';

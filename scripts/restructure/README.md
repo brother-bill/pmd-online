@@ -50,7 +50,7 @@ typecheck, the full unit suite) and mergeable on its own.
 | # | Feature | State |
 |---|---|---|
 | 1 | fishing | moved |
-| 2 | rhythm club | |
+| 2 | rhythm club | moved |
 | 3 | colosseum | |
 | 4 | restaurant and kitchen | |
 | 5 | wiki, dev tools | |

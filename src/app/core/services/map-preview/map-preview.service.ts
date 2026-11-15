@@ -30,7 +30,7 @@ async function loadPreviewScene(key: MapPreviewSceneKey): Promise<new (...args: 
         case Scenes.HubWorld: return (await import('../../scenes/hub-world/hub-world.scene')).HubWorldScene;
         case Scenes.DistrictNorth: return (await import('../../scenes/district/guild-grounds.scene')).GuildGroundsScene;
         case Scenes.DistrictSouth: return (await import('../../scenes/district/landing.scene')).LandingScene;
-        case Scenes.Club: return (await import('../../scenes/club/club.scene')).ClubScene;
+        case Scenes.Club: return (await import('../../../features/rhythm/scenes/club.scene')).ClubScene;
         case Scenes.Restaurant: return (await import('../../scenes/restaurant/restaurant.scene')).RestaurantScene;
         case Scenes.Plot: return (await import('../../scenes/plot/plot.scene')).PlotScene;
         case Scenes.HomeRoom: return (await import('../../scenes/plot/home-room.scene')).HomeRoomScene;

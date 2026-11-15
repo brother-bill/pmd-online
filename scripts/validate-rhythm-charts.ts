@@ -8,8 +8,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
-import { RHYTHM_SONGS } from '../src/app/shared/config/rhythm.config.ts';
-import { validateRhythmChart } from '../src/app/shared/lib/minigames/rhythm/rhythm-chart.ts';
+import { RHYTHM_SONGS } from '../src/app/features/rhythm/config/rhythm.config.ts';
+import { validateRhythmChart } from '../src/app/features/rhythm/lib/rhythm-chart.ts';
 
 const dir = join(import.meta.dirname, '..', 'public', 'beatmaps');
 const explicit = process.argv.slice(2).filter(arg => arg.endsWith('.json'));

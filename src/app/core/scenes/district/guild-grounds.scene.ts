@@ -769,7 +769,7 @@ export class GuildGroundsScene extends DistrictScene {
             // Guild Grounds returns to the Guild Grounds rather than the hub.
             case 'stadium': {
                 await this.transitionToLazy(Scenes.Club,
-                    () => import('../club/club.scene').then(m => m.ClubScene),
+                    () => import('../../../features/rhythm/scenes/club.scene').then(m => m.ClubScene),
                     { from: this.scene.key });
                 return;
             }
