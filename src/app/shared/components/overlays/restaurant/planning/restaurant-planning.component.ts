@@ -6,6 +6,7 @@ import {
     computed,
     effect,
     inject,
+    linkedSignal,
     signal,
     viewChild,
 } from '@angular/core';
@@ -24,8 +25,13 @@ import {
     PLANNING_TAB_KEYS,
     menuRefusal,
 } from '../../../../../core/services/restaurant/restaurant-planning';
-import { PIECE_NAME_KEYS, draftKinds } from '../../../../../core/scenes/restaurant/planning/layout-editor';
-import type { EditorAction, PaletteKind } from '../../../../../core/scenes/restaurant/planning/layout-editor';
+import {
+    PIECE_NAME_KEYS,
+    checkDrop,
+    checkPick,
+    draftKinds,
+} from '../../../../../core/scenes/restaurant/planning/layout-editor';
+import type { EditorAction, EditorRefusal, PaletteKind } from '../../../../../core/scenes/restaurant/planning/layout-editor';
 import { INPUT_ACTIONS } from '../../../../config/input-bindings.config';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../dialog/pmd-tab-strip/pmd-tab-strip.component';
@@ -37,6 +43,16 @@ import { RestaurantSignFieldComponent } from '../sign/restaurant-sign-field.comp
 const PAD_ROTATE = 'pmdPlanningRotate';
 
 /** Literal keys for the shop's four states, so `validate:story-keys` sees them. */
+/** The cursor cell's verdict when a press there would land (a refusal reads its echo key). */
+const CELL_VERDICT_KEYS = {
+    pick: 'story.restaurant.planning.layout.verdict.canPick',
+    put: 'story.restaurant.planning.layout.verdict.canPut',
+    swap: 'story.restaurant.planning.layout.verdict.canSwap',
+} as const;
+
+/** The two parts of the editor that only the expanded panel shows, named for the toggle's aria-controls. */
+const MORE_IDS = 'planning-layout-how planning-layout-tools';
+
 const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
     buy: 'story.restaurant.planning.shop.status.buy',
     owned: 'story.restaurant.planning.shop.status.owned',
@@ -69,6 +85,18 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
  *   to rotate, Esc/B to put a piece back — every one also a visible button,
  *   and every one ending in `planning.dispatch(action)`, the same call a tap
  *   on the room makes.
+ * - **A slim strip while a draft exists** (#4264 item 6). The full panel is
+ *   460px of the room's right edge, which hid most of the room being
+ *   rearranged. So editing starts COLLAPSED: the same frame narrows to a
+ *   strip with the cursor pane (the held piece, the cursor cell and that
+ *   cell's verdict, from the scene's own `checkPick` / `checkDrop`), the
+ *   live echo, the layout's problems, Done, Discard and an Expand toggle
+ *   (`aria-expanded`). Expanding puts the instructions, the palette, the
+ *   legend, the pick / rotate / put-back row and the footer back in place.
+ *   The tab strip is gone for the whole edit (Done or Discard are the only
+ *   ways out of it). The toggle and the cursor pane are the same nodes in
+ *   both shapes, so a press on either never drops focus. No collapse lives
+ *   in `PmdDialogFrameComponent`: that is every dialog's chrome.
  */
 @Component({
     selector: 'app-restaurant-planning',
@@ -76,6 +104,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '(keydown)': 'onKeydown($event)',
+        '[class.compact]': 'compact()',
     },
     imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdTabStripComponent, RestaurantSignFieldComponent],
     template: `
@@ -84,148 +113,25 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
             [closable]="!planning.draft()"
             scroll="body">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
-            <app-pmd-tab-strip
-                #strip="pmdTabStrip"
-                class="tabs"
-                pmdDialogHeader
-                [tabs]="tabs()"
-                [selected]="tab()"
-                (selectedChange)="selectTab($event)"
-                [ariaLabel]="t('story.restaurant.planning.title')" />
+            <!-- The tabs stand down for the whole edit: Done or Discard are its
+                 only ways out, and a hidden strip would still hear LB/RB. One
+                 root element, so the block still projects into the header. -->
+            @if (!planning.draft()) {
+                <app-pmd-tab-strip
+                    class="tabs"
+                    pmdDialogHeader
+                    [tabs]="tabs()"
+                    [selected]="tab()"
+                    (selectedChange)="selectTab($event)"
+                    [ariaLabel]="t('story.restaurant.planning.title')" />
+            }
 
             <p class="status" role="status" aria-live="polite">{{ status() }}</p>
 
-            <div
-                class="tab-panel"
-                role="tabpanel"
-                [id]="strip.panelId(tab())"
-                [attr.aria-labelledby]="strip.tabId(tab())">
-                @switch (tab()) {
-                    @case ('ledger') {
-                        @if (planning.ledger(); as ledger) {
-                            <p class="till">
-                                {{ t('story.restaurant.planning.ledger.till', { till: ledger.till }) }}
-                            </p>
-                            @if (ledger.rows.length > 0) {
-                                <table class="ledger">
-                                    <caption class="sr-only">{{ t('story.restaurant.planning.tab.ledger') }}</caption>
-                                    <thead>
-                                        <tr>
-                                            <th scope="col">{{ t('story.restaurant.planning.ledger.day') }}</th>
-                                            <th scope="col">{{ t('story.restaurant.planning.ledger.takings') }}</th>
-                                            <th scope="col">{{ t('story.restaurant.planning.ledger.served') }}</th>
-                                            <th scope="col">{{ t('story.restaurant.planning.ledger.lost') }}</th>
-                                            <th scope="col">{{ t('story.restaurant.planning.ledger.stars') }}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @for (row of ledger.rows; track row.day) {
-                                            <tr>
-                                                <th scope="row">
-                                                    {{ t('story.restaurant.day.card', { day: row.day, title: t(row.titleKey) }) }}
-                                                </th>
-                                                <td>{{ row.takings }}</td>
-                                                <td>{{ row.served }}</td>
-                                                <td>{{ row.lost }} / {{ row.limit }}</td>
-                                                <td>
-                                                    <span aria-hidden="true">{{ stars(row.stars) }}</span>
-                                                    <span class="sr-only">{{ t('story.restaurant.results.stars', { stars: row.stars }) }}</span>
-                                                </td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                                <p class="note">
-                                    {{ t('story.restaurant.planning.ledger.total', { total: ledger.total, days: ledger.rows.length }) }}
-                                </p>
-                            } @else {
-                                <p class="note">{{ t('story.restaurant.planning.ledger.empty') }}</p>
-                            }
-                            <p class="note">
-                                {{ t('story.restaurant.planning.ledger.progress', { day: ledger.next, days: ledger.days }) }}
-                            </p>
-                            <p class="note">{{ t('story.restaurant.planning.ledger.tillNote') }}</p>
-                        }
-                    }
-                    @case ('tomorrow') {
-                        @if (planning.tomorrow(); as day) {
-                            <div class="card">
-                                <h3 class="section">{{ t('story.restaurant.day.card', { day: day.day, title: t(day.titleKey) }) }}</h3>
-                                <p>{{ t(day.ruleKey) }}</p>
-                                <p class="note">
-                                    {{ t('story.restaurant.planning.tomorrow.length', { time: clock(day.seconds) }) }}
-                                    ·
-                                    {{ t('story.restaurant.planning.tomorrow.limit', { limit: day.limit }) }}
-                                </p>
-                                @if (day.shortage) {
-                                    <p class="warn">{{ t('story.restaurant.planning.tomorrow.shortage', { item: day.shortage }) }}</p>
-                                }
-                                @if (day.mopDiscount) {
-                                    <p class="note">{{ t('story.restaurant.planning.tomorrow.mopDiscount') }}</p>
-                                }
-                            </div>
-                            @if (day.answers.length > 0) {
-                                <h3 class="section">{{ t('story.restaurant.planning.tomorrow.answers') }}</h3>
-                                <ul class="rows" role="list">
-                                    @for (answer of day.answers; track answer.id) {
-                                        <li class="row">
-                                            <span>{{ t(answer.nameKey) }}</span>
-                                            <span>
-                                                <span aria-hidden="true">{{ answer.owned ? '✔' : '·' }}</span>
-                                                {{ t(answer.owned ? 'story.restaurant.planning.tomorrow.owned' : 'story.restaurant.planning.tomorrow.notOwned') }}
-                                            </span>
-                                        </li>
-                                    }
-                                </ul>
-                            }
-                            <!-- The café's name (R18): the host hangs it as a host input,
-                                 so every chef's sign changes on the same frame. -->
-                            <h3 class="section">{{ t('story.restaurant.sign.heading') }}</h3>
-                            <app-restaurant-sign-field
-                                [name]="planning.sign()"
-                                [editable]="planning.isHost()"
-                                [hint]="t(planning.isHost() ? 'story.restaurant.sign.hostNote' : 'story.restaurant.sign.guestNote')"
-                                (commit)="hangSign($event)" />
-                        }
-                    }
-                    @case ('upgrades') {
-                        <p class="till">{{ t('story.restaurant.planning.ledger.till', { till: till() }) }}</p>
-                        <ul class="rows" role="list">
-                            @for (row of planning.shop(); track row.id) {
-                                <li>
-                                    <button
-                                        type="button"
-                                        libGameBtn variant="card" class="pick"
-                                        [attr.aria-disabled]="!planning.isHost() || row.status !== 'buy' || null"
-                                        (click)="buy(row)">
-                                        <span class="pick-body">
-                                            <span class="pick-name">
-                                                {{ t(row.nameKey) }}
-                                                @if (row.max > 1) {
-                                                    <span class="tag">{{ row.owned }} / {{ row.max }}</span>
-                                                }
-                                                @if (row.suggested) {
-                                                    <span class="tag gold">{{ t('story.restaurant.planning.shop.suggested') }}</span>
-                                                }
-                                            </span>
-                                            <span class="pick-desc">{{ t(row.descKey) }}</span>
-                                        </span>
-                                        <span class="pick-why">
-                                            @if (row.status === 'locked') {
-                                                {{ t(shopStatus.locked, { level: row.level }) }}
-                                            } @else if (row.status === 'owned') {
-                                                <span aria-hidden="true">✔</span> {{ t(shopStatus.owned) }}
-                                            } @else {
-                                                {{ t(shopStatus[row.status], { price: row.price }) }}
-                                            }
-                                        </span>
-                                    </button>
-                                </li>
-                            }
-                        </ul>
-                    }
-                    @case ('layout') {
-                        @if (planning.draft(); as draft) {
+            @if (planning.draft(); as draft) {
+                <div class="editor">
+                    @if (expanded()) {
+                        <div id="planning-layout-how">
                             <p class="how">{{ t('story.restaurant.planning.layout.how') }}</p>
                             @if (planning.palette().length > 0) {
                                 <h3 class="section">{{ t('story.restaurant.planning.layout.palette') }}</h3>
@@ -244,23 +150,32 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                     }
                                 </ul>
                             }
-                            <!-- The cursor pane: a real button, so Enter/Space and the
-                                 pad's A are the browser's click, and it owns the arrows
-                                 (the dialog forwards the d-pad to an arrow owner). -->
-                            <button
-                                #cursorPane
-                                type="button"
-                                libGameBtn variant="card" class="cursor-pane"
-                                data-pmd-arrow-owner
-                                [attr.aria-label]="cursorLabel()"
-                                (keydown)="onCursorKey($event)"
-                                (click)="edit({ kind: 'confirm' })">
-                                <span class="held">{{ heldText() }}</span>
-                                <span class="under">{{ underText() }}</span>
-                            </button>
-                            <p class="echo" [class.bad]="planning.echo()?.refused" role="status" aria-live="polite">
-                                {{ echoText() }}
-                            </p>
+                        </div>
+                    }
+                    <!-- The cursor pane: a real button, so Enter/Space and the
+                         pad's A are the browser's click, and it owns the arrows
+                         (the dialog forwards the d-pad to an arrow owner). -->
+                    <button
+                        #cursorPane
+                        type="button"
+                        libGameBtn variant="card" class="cursor-pane"
+                        data-pmd-arrow-owner
+                        [attr.aria-label]="cursorLabel()"
+                        (keydown)="onCursorKey($event)"
+                        (click)="edit({ kind: 'confirm' })">
+                        <span class="held">{{ heldText() }}</span>
+                        <span class="under">{{ underText() }}</span>
+                        @if (cellVerdict(); as verdict) {
+                            <span class="verdict" [class.bad]="!verdict.ok">
+                                <span aria-hidden="true">{{ verdict.ok ? '✔' : '✖' }}</span> {{ verdict.text }}
+                            </span>
+                        }
+                    </button>
+                    <p class="echo" [class.bad]="planning.echo()?.refused" role="status" aria-live="polite">
+                        {{ echoText() }}
+                    </p>
+                    @if (expanded()) {
+                        <div id="planning-layout-tools">
                             @if (!isTouch()) {
                                 <ul class="legend" [attr.aria-label]="t('story.restaurant.planning.layout.legend')">
                                     @for (entry of legend(); track entry.label) {
@@ -289,32 +204,174 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                     {{ t('story.restaurant.planning.layout.putBack') }}
                                 </button>
                             </div>
-                            @if (problems().length > 0) {
-                                <ul class="problems" [attr.aria-label]="t('story.restaurant.planning.layout.problems')">
-                                    @for (problem of problems(); track $index) {
-                                        <li><span aria-hidden="true">✖</span> {{ problem }}</li>
+                        </div>
+                    }
+                    @if (problems().length > 0) {
+                        <ul class="problems" [attr.aria-label]="t('story.restaurant.planning.layout.problems')">
+                            @for (problem of problems(); track $index) {
+                                <li><span aria-hidden="true">✖</span> {{ problem }}</li>
+                            }
+                        </ul>
+                    } @else if (!draft.held) {
+                        <p class="note"><span aria-hidden="true">✔</span> {{ t('story.restaurant.planning.layout.valid') }}</p>
+                    }
+                    <div class="row-actions edit-actions">
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary" class="done"
+                            [attr.aria-disabled]="!planning.canCommit() || null"
+                            [attr.aria-describedby]="planning.canCommit() ? null : 'planning-done-why'"
+                            (click)="commit()">
+                            {{ t('story.restaurant.planning.layout.done') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" class="discard" (click)="stopEditing()">
+                            {{ t('story.restaurant.planning.layout.discard') }}
+                        </button>
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary" class="toggle"
+                            [attr.aria-expanded]="expanded()"
+                            [attr.aria-controls]="expanded() ? moreIds : null"
+                            (click)="toggleExpanded()">
+                            <span aria-hidden="true">{{ expanded() ? '▴' : '▾' }}</span>
+                            {{ t(expanded() ? 'story.restaurant.planning.layout.collapse' : 'story.restaurant.planning.layout.expand') }}
+                        </button>
+                    </div>
+                    @if (!planning.canCommit()) {
+                        <p class="note" id="planning-done-why">{{ doneWhy() }}</p>
+                    }
+                </div>
+            } @else {
+                <div
+                    class="tab-panel"
+                    role="tabpanel"
+                    [id]="strip()?.panelId(tab()) ?? null"
+                    [attr.aria-labelledby]="strip()?.tabId(tab()) ?? null">
+                    @switch (tab()) {
+                        @case ('ledger') {
+                            @if (planning.ledger(); as ledger) {
+                                <p class="till">
+                                    {{ t('story.restaurant.planning.ledger.till', { till: ledger.till }) }}
+                                </p>
+                                @if (ledger.rows.length > 0) {
+                                    <table class="ledger">
+                                        <caption class="sr-only">{{ t('story.restaurant.planning.tab.ledger') }}</caption>
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">{{ t('story.restaurant.planning.ledger.day') }}</th>
+                                                <th scope="col">{{ t('story.restaurant.planning.ledger.takings') }}</th>
+                                                <th scope="col">{{ t('story.restaurant.planning.ledger.served') }}</th>
+                                                <th scope="col">{{ t('story.restaurant.planning.ledger.lost') }}</th>
+                                                <th scope="col">{{ t('story.restaurant.planning.ledger.stars') }}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @for (row of ledger.rows; track row.day) {
+                                                <tr>
+                                                    <th scope="row">
+                                                        {{ t('story.restaurant.day.card', { day: row.day, title: t(row.titleKey) }) }}
+                                                    </th>
+                                                    <td>{{ row.takings }}</td>
+                                                    <td>{{ row.served }}</td>
+                                                    <td>{{ row.lost }} / {{ row.limit }}</td>
+                                                    <td>
+                                                        <span aria-hidden="true">{{ stars(row.stars) }}</span>
+                                                        <span class="sr-only">{{ t('story.restaurant.results.stars', { stars: row.stars }) }}</span>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                    <p class="note">
+                                        {{ t('story.restaurant.planning.ledger.total', { total: ledger.total, days: ledger.rows.length }) }}
+                                    </p>
+                                } @else {
+                                    <p class="note">{{ t('story.restaurant.planning.ledger.empty') }}</p>
+                                }
+                                <p class="note">
+                                    {{ t('story.restaurant.planning.ledger.progress', { day: ledger.next, days: ledger.days }) }}
+                                </p>
+                                <p class="note">{{ t('story.restaurant.planning.ledger.tillNote') }}</p>
+                            }
+                        }
+                        @case ('tomorrow') {
+                            @if (planning.tomorrow(); as day) {
+                                <div class="card">
+                                    <h3 class="section">{{ t('story.restaurant.day.card', { day: day.day, title: t(day.titleKey) }) }}</h3>
+                                    <p>{{ t(day.ruleKey) }}</p>
+                                    <p class="note">
+                                        {{ t('story.restaurant.planning.tomorrow.length', { time: clock(day.seconds) }) }}
+                                        ·
+                                        {{ t('story.restaurant.planning.tomorrow.limit', { limit: day.limit }) }}
+                                    </p>
+                                    @if (day.shortage) {
+                                        <p class="warn">{{ t('story.restaurant.planning.tomorrow.shortage', { item: day.shortage }) }}</p>
                                     }
-                                </ul>
-                            } @else if (!draft.held) {
-                                <p class="note"><span aria-hidden="true">✔</span> {{ t('story.restaurant.planning.layout.valid') }}</p>
+                                    @if (day.mopDiscount) {
+                                        <p class="note">{{ t('story.restaurant.planning.tomorrow.mopDiscount') }}</p>
+                                    }
+                                </div>
+                                @if (day.answers.length > 0) {
+                                    <h3 class="section">{{ t('story.restaurant.planning.tomorrow.answers') }}</h3>
+                                    <ul class="rows" role="list">
+                                        @for (answer of day.answers; track answer.id) {
+                                            <li class="row">
+                                                <span>{{ t(answer.nameKey) }}</span>
+                                                <span>
+                                                    <span aria-hidden="true">{{ answer.owned ? '✔' : '·' }}</span>
+                                                    {{ t(answer.owned ? 'story.restaurant.planning.tomorrow.owned' : 'story.restaurant.planning.tomorrow.notOwned') }}
+                                                </span>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                                <!-- The café's name (R18): the host hangs it as a host input,
+                                     so every chef's sign changes on the same frame. -->
+                                <h3 class="section">{{ t('story.restaurant.sign.heading') }}</h3>
+                                <app-restaurant-sign-field
+                                    [name]="planning.sign()"
+                                    [editable]="planning.isHost()"
+                                    [hint]="t(planning.isHost() ? 'story.restaurant.sign.hostNote' : 'story.restaurant.sign.guestNote')"
+                                    (commit)="hangSign($event)" />
                             }
-                            <div class="row-actions">
-                                <button
-                                    type="button"
-                                    libGameBtn variant="secondary"
-                                    [attr.aria-disabled]="!planning.canCommit() || null"
-                                    [attr.aria-describedby]="planning.canCommit() ? null : 'planning-done-why'"
-                                    (click)="commit()">
-                                    {{ t('story.restaurant.planning.layout.done') }}
-                                </button>
-                                <button type="button" libGameBtn variant="secondary" (click)="stopEditing()">
-                                    {{ t('story.restaurant.planning.layout.discard') }}
-                                </button>
-                            </div>
-                            @if (!planning.canCommit()) {
-                                <p class="note" id="planning-done-why">{{ doneWhy() }}</p>
-                            }
-                        } @else {
+                        }
+                        @case ('upgrades') {
+                            <p class="till">{{ t('story.restaurant.planning.ledger.till', { till: till() }) }}</p>
+                            <ul class="rows" role="list">
+                                @for (row of planning.shop(); track row.id) {
+                                    <li>
+                                        <button
+                                            type="button"
+                                            libGameBtn variant="card" class="pick"
+                                            [attr.aria-disabled]="!planning.isHost() || row.status !== 'buy' || null"
+                                            (click)="buy(row)">
+                                            <span class="pick-body">
+                                                <span class="pick-name">
+                                                    {{ t(row.nameKey) }}
+                                                    @if (row.max > 1) {
+                                                        <span class="tag">{{ row.owned }} / {{ row.max }}</span>
+                                                    }
+                                                    @if (row.suggested) {
+                                                        <span class="tag gold">{{ t('story.restaurant.planning.shop.suggested') }}</span>
+                                                    }
+                                                </span>
+                                                <span class="pick-desc">{{ t(row.descKey) }}</span>
+                                            </span>
+                                            <span class="pick-why">
+                                                @if (row.status === 'locked') {
+                                                    {{ t(shopStatus.locked, { level: row.level }) }}
+                                                } @else if (row.status === 'owned') {
+                                                    <span aria-hidden="true">✔</span> {{ t(shopStatus.owned) }}
+                                                } @else {
+                                                    {{ t(shopStatus[row.status], { price: row.price }) }}
+                                                }
+                                            </span>
+                                        </button>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        @case ('layout') {
                             <p class="note">{{ t('story.restaurant.planning.layout.intro') }}</p>
                             @if (planning.isHost()) {
                                 <div class="row-actions">
@@ -326,130 +383,140 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                 <p class="note">{{ t('story.restaurant.planning.guest.layout') }}</p>
                             }
                         }
-                    }
-                    @case ('menu') {
-                        @if (planning.menu(); as menu) {
-                            <p class="note">
-                                {{ t(menu.spent ? 'story.restaurant.planning.menu.spent' : 'story.restaurant.planning.menu.how', { max: menu.max }) }}
-                            </p>
-                            <h3 class="section">
-                                {{ t('story.restaurant.planning.menu.current', { n: menu.current.length, max: menu.max }) }}
-                            </h3>
-                            <ul class="rows" role="list">
-                                @for (dish of menu.current; track dish.id) {
-                                    <li>
-                                        <button
-                                            type="button"
-                                            libGameBtn variant="card" class="pick"
-                                            [attr.aria-pressed]="drop() === dish.id"
-                                            [attr.aria-disabled]="!planning.isHost() || menu.spent || null"
-                                            (click)="toggleDrop(dish.id)">
-                                            <span class="pick-mark" aria-hidden="true">{{ drop() === dish.id ? '✖' : '●' }}</span>
-                                            <span class="pick-body">
-                                                <span class="pick-name">{{ t(dish.nameKey) }}</span>
-                                                <span class="pick-desc">{{ dish.ingredients.join(' · ') }}</span>
-                                            </span>
-                                            <span class="pick-why">
-                                                {{ t(drop() === dish.id ? 'story.restaurant.planning.menu.swapping' : 'story.restaurant.planning.menu.swapOut') }}
-                                            </span>
-                                        </button>
-                                    </li>
-                                }
-                            </ul>
-                            @if (drop(); as dropId) {
-                                <div class="row-actions">
-                                    <button
-                                        type="button"
-                                        libGameBtn variant="secondary" class="small"
-                                        [attr.aria-disabled]="!!menuWhy(undefined, dropId) || null"
-                                        (click)="changeMenu(undefined, dropId)">
-                                        {{ t('story.restaurant.planning.menu.dropOnly', { dish: dishName(dropId) }) }}
-                                    </button>
-                                    @if (menuWhy(undefined, dropId); as why) {
-                                        <span class="note">{{ why }}</span>
+                        @case ('menu') {
+                            @if (planning.menu(); as menu) {
+                                <p class="note">
+                                    {{ t(menu.spent ? 'story.restaurant.planning.menu.spent' : 'story.restaurant.planning.menu.how', { max: menu.max }) }}
+                                </p>
+                                <h3 class="section">
+                                    {{ t('story.restaurant.planning.menu.current', { n: menu.current.length, max: menu.max }) }}
+                                </h3>
+                                <ul class="rows" role="list">
+                                    @for (dish of menu.current; track dish.id) {
+                                        <li>
+                                            <button
+                                                type="button"
+                                                libGameBtn variant="card" class="pick"
+                                                [attr.aria-pressed]="drop() === dish.id"
+                                                [attr.aria-disabled]="!planning.isHost() || menu.spent || null"
+                                                (click)="toggleDrop(dish.id)">
+                                                <span class="pick-mark" aria-hidden="true">{{ drop() === dish.id ? '✖' : '●' }}</span>
+                                                <span class="pick-body">
+                                                    <span class="pick-name">{{ t(dish.nameKey) }}</span>
+                                                    <span class="pick-desc">{{ dish.ingredients.join(' · ') }}</span>
+                                                </span>
+                                                <span class="pick-why">
+                                                    {{ t(drop() === dish.id ? 'story.restaurant.planning.menu.swapping' : 'story.restaurant.planning.menu.swapOut') }}
+                                                </span>
+                                            </button>
+                                        </li>
                                     }
-                                </div>
+                                </ul>
+                                @if (drop(); as dropId) {
+                                    <div class="row-actions">
+                                        <button
+                                            type="button"
+                                            libGameBtn variant="secondary" class="small"
+                                            [attr.aria-disabled]="!!menuWhy(undefined, dropId) || null"
+                                            (click)="changeMenu(undefined, dropId)">
+                                            {{ t('story.restaurant.planning.menu.dropOnly', { dish: dishName(dropId) }) }}
+                                        </button>
+                                        @if (menuWhy(undefined, dropId); as why) {
+                                            <span class="note">{{ why }}</span>
+                                        }
+                                    </div>
+                                }
+                                <h3 class="section">{{ t('story.restaurant.planning.menu.candidates') }}</h3>
+                                <ul class="rows" role="list">
+                                    @for (dish of menu.candidates; track dish.id) {
+                                        <li>
+                                            <button
+                                                type="button"
+                                                libGameBtn variant="card" class="pick"
+                                                [attr.aria-disabled]="!planning.isHost() || !!menuWhy(dish.id, drop()) || null"
+                                                (click)="changeMenu(dish.id, drop())">
+                                                <span class="pick-mark" aria-hidden="true">+</span>
+                                                <span class="pick-body">
+                                                    <span class="pick-name">{{ t(dish.nameKey) }} <span class="tag">{{ '★'.repeat(dish.tier + 1) }}</span></span>
+                                                    <span class="pick-desc">{{ dish.ingredients.join(' · ') }}</span>
+                                                </span>
+                                                <span class="pick-why">
+                                                    @if (menuWhy(dish.id, drop()); as why) {
+                                                        {{ why }}
+                                                    } @else {
+                                                        {{ t(drop() ? 'story.restaurant.planning.menu.swapIn' : 'story.restaurant.planning.menu.add') }}
+                                                    }
+                                                </span>
+                                            </button>
+                                        </li>
+                                    } @empty {
+                                        <li class="row empty">{{ t('story.restaurant.planning.menu.noCandidates') }}</li>
+                                    }
+                                </ul>
                             }
-                            <h3 class="section">{{ t('story.restaurant.planning.menu.candidates') }}</h3>
+                        }
+                        @case ('radio') {
+                            <p class="note">{{ t('story.restaurant.planning.radio.how') }}</p>
                             <ul class="rows" role="list">
-                                @for (dish of menu.candidates; track dish.id) {
+                                @for (row of planning.radio(); track row.at) {
                                     <li>
                                         <button
                                             type="button"
                                             libGameBtn variant="card" class="pick"
-                                            [attr.aria-disabled]="!planning.isHost() || !!menuWhy(dish.id, drop()) || null"
-                                            (click)="changeMenu(dish.id, drop())">
-                                            <span class="pick-mark" aria-hidden="true">+</span>
-                                            <span class="pick-body">
-                                                <span class="pick-name">{{ t(dish.nameKey) }} <span class="tag">{{ '★'.repeat(dish.tier + 1) }}</span></span>
-                                                <span class="pick-desc">{{ dish.ingredients.join(' · ') }}</span>
-                                            </span>
-                                            <span class="pick-why">
-                                                @if (menuWhy(dish.id, drop()); as why) {
-                                                    {{ why }}
-                                                } @else {
-                                                    {{ t(drop() ? 'story.restaurant.planning.menu.swapIn' : 'story.restaurant.planning.menu.add') }}
-                                                }
-                                            </span>
+                                            [attr.aria-pressed]="planning.radioAt() === row.at"
+                                            [attr.aria-disabled]="!planning.isHost() || null"
+                                            (click)="tune(row.at)">
+                                            <span class="pick-mark" aria-hidden="true">{{ planning.radioAt() === row.at ? '♪' : '○' }}</span>
+                                            <span class="pick-name">{{ t(row.titleKey) }}</span>
                                         </button>
                                     </li>
-                                } @empty {
-                                    <li class="row empty">{{ t('story.restaurant.planning.menu.noCandidates') }}</li>
                                 }
                             </ul>
                         }
                     }
-                    @case ('radio') {
-                        <p class="note">{{ t('story.restaurant.planning.radio.how') }}</p>
-                        <ul class="rows" role="list">
-                            @for (row of planning.radio(); track row.at) {
-                                <li>
-                                    <button
-                                        type="button"
-                                        libGameBtn variant="card" class="pick"
-                                        [attr.aria-pressed]="planning.radioAt() === row.at"
-                                        [attr.aria-disabled]="!planning.isHost() || null"
-                                        (click)="tune(row.at)">
-                                        <span class="pick-mark" aria-hidden="true">{{ planning.radioAt() === row.at ? '♪' : '○' }}</span>
-                                        <span class="pick-name">{{ t(row.titleKey) }}</span>
-                                    </button>
-                                </li>
-                            }
-                        </ul>
-                    }
-                }
-            </div>
+                </div>
+            }
 
-            <div class="actions" pmdDialogFooter>
-                @if (planning.isHost()) {
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary" class="primary"
-                        [attr.aria-disabled]="!!planning.draft() || null"
-                        (click)="openDoors()">
-                        {{ t('story.restaurant.planning.open', { day: day() }) }}
+            <!-- The strip has no footer: every action in it is inert mid-edit.
+                 One root element, so the block still projects into the footer. -->
+            @if (!compact()) {
+                <div class="actions" pmdDialogFooter>
+                    @if (planning.isHost()) {
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary" class="primary"
+                            [attr.aria-disabled]="!!planning.draft() || null"
+                            (click)="openDoors()">
+                            {{ t('story.restaurant.planning.open', { day: day() }) }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" [attr.aria-disabled]="!!planning.draft() || null" (click)="retire()">
+                            {{ t('story.restaurant.planning.retire') }}
+                        </button>
+                    } @else {
+                        <button type="button" libGameBtn variant="secondary" [attr.aria-pressed]="planning.ready()" (click)="planning.toggleReady()">
+                            <span aria-hidden="true">{{ planning.ready() ? '✔' : '…' }}</span>
+                            {{ t(planning.ready() ? 'story.restaurant.planning.ready' : 'story.restaurant.planning.readyUp') }}
+                        </button>
+                    }
+                    <!-- Not mid-edit: Done or Discard are the editor's two ways out,
+                         so the room is never left dressed as a draft nobody holds. -->
+                    <button type="button" libGameBtn variant="secondary" [attr.aria-disabled]="!!planning.draft() || null" (click)="close()">
+                        {{ t('story.restaurant.planning.walk') }}
                     </button>
-                    <button type="button" libGameBtn variant="secondary" [attr.aria-disabled]="!!planning.draft() || null" (click)="retire()">
-                        {{ t('story.restaurant.planning.retire') }}
-                    </button>
-                } @else {
-                    <button type="button" libGameBtn variant="secondary" [attr.aria-pressed]="planning.ready()" (click)="planning.toggleReady()">
-                        <span aria-hidden="true">{{ planning.ready() ? '✔' : '…' }}</span>
-                        {{ t(planning.ready() ? 'story.restaurant.planning.ready' : 'story.restaurant.planning.readyUp') }}
-                    </button>
-                }
-                <!-- Not mid-edit: Done or Discard are the editor's two ways out,
-                     so the room is never left dressed as a draft nobody holds. -->
-                <button type="button" libGameBtn variant="secondary" [attr.aria-disabled]="!!planning.draft() || null" (click)="close()">
-                    {{ t('story.restaurant.planning.walk') }}
-                </button>
-            </div>
+                </div>
+            }
         </app-pmd-dialog-frame>
     `,
     styles: [
         `
             app-pmd-dialog-frame {
                 width: 460px;
+            }
+
+            /* Editing, collapsed: a strip on the room's right edge, so the
+               room being rearranged stays in view. */
+            :host(.compact) app-pmd-dialog-frame {
+                width: 280px;
             }
 
             .tab-panel {
@@ -474,6 +541,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
             }
 
             .echo.bad,
+            .verdict.bad,
             .problems {
                 color: #ff9b8f;
             }
@@ -598,6 +666,10 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                 border-color: var(--pmd-gold);
             }
 
+            .verdict {
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+            }
+
             .row-actions,
             .actions {
                 display: flex;
@@ -635,6 +707,7 @@ export class RestaurantPlanningComponent {
     private readonly records = inject(RestaurantRecordsService);
 
     private readonly cursorPane = viewChild<ElementRef<HTMLButtonElement>>('cursorPane');
+    protected readonly strip = viewChild(PmdTabStripComponent);
     private releaseClaim: (() => void) | null = null;
 
     protected readonly shopStatus = SHOP_STATUS_KEYS;
@@ -703,14 +776,42 @@ export class RestaurantPlanningComponent {
         });
     });
 
-    protected readonly cursorLabel = computed(() => `${this.heldText()} ${this.underText()}`);
+    /**
+     * What a press on the cursor cell would do, or why it would be refused:
+     * the scene's own pick / drop predicates (the same ones that draw the
+     * room's press-here marks), so the strip and the canvas cannot disagree.
+     */
+    protected readonly cellVerdict = computed((): { ok: boolean; text: string } | null => {
+        const draft = this.planning.draft();
+        const ctx = this.planning.editorContext();
+        if (!draft || !ctx) return null;
+        const kinds = draftKinds(draft, ctx.blueprint);
+        const cell = draft.cursor;
+        if (draft.held) {
+            const drop = checkDrop(kinds, ctx.blueprint, draft.held, cell);
+            if (!drop.ok) return { ok: false, text: this.refusalText(drop.refusal) };
+            return drop.swap
+                ? { ok: true, text: this.t(CELL_VERDICT_KEYS.swap, { piece: this.pieceName(kinds[cell]) }) }
+                : { ok: true, text: this.t(CELL_VERDICT_KEYS.put, { piece: this.pieceName(draft.held.kind) }) };
+        }
+        const pick = checkPick(kinds, ctx.blueprint.rows[0].length, cell);
+        if (!pick.ok) return { ok: false, text: this.refusalText(pick.refusal) };
+        return { ok: true, text: this.t(CELL_VERDICT_KEYS.pick, { piece: this.pieceName(pick.kind) }) };
+    });
+
+    protected readonly cursorLabel = computed(() =>
+        [this.heldText(), this.underText(), this.cellVerdict()?.text ?? ''].filter(Boolean).join(' '),
+    );
+
+    /** The full editor (instructions, palette, legend, footer) in place of the strip. Collapsed whenever an edit starts or ends. */
+    protected readonly expanded = linkedSignal({ source: () => !!this.planning.draft(), computation: () => false });
+    /** Editing, collapsed: the slim strip. */
+    protected readonly compact = computed(() => !!this.planning.draft() && !this.expanded());
+    protected readonly moreIds = MORE_IDS;
 
     protected readonly echoText = computed(() => {
         const echo = this.planning.echo();
-        if (!echo) return '';
-        const params: Record<string, string> = {};
-        for (const [key, value] of Object.entries(echo.params ?? {})) params[key] = this.t(value);
-        return this.t(echo.key, params);
+        return echo ? this.refusalText(echo) : '';
     });
 
     /** Every reason the draft cannot open, in words — the canvas outlines the cells. */
@@ -801,6 +902,13 @@ export class RestaurantPlanningComponent {
 
     protected pieceKey(kind: PaletteKind): string {
         return PIECE_NAME_KEYS[kind];
+    }
+
+    /** An editor echo or refusal in words: its params are piece-name keys too. */
+    private refusalText(line: EditorRefusal): string {
+        const params: Record<string, string> = {};
+        for (const [key, value] of Object.entries(line.params ?? {})) params[key] = this.t(value);
+        return this.t(line.key, params);
     }
 
     private pieceName(kind: string): string {
@@ -896,6 +1004,10 @@ export class RestaurantPlanningComponent {
 
     protected stopEditing(): void {
         this.planning.stopEditing();
+    }
+
+    protected toggleExpanded(): void {
+        this.expanded.update(open => !open);
     }
 
     /** B / Esc while editing: put the piece back, or leave the editor. */

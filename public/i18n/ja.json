@@ -6698,8 +6698,15 @@
                     "valid": "おみせを あけられます。",
                     "done": "できた",
                     "discard": "やめる",
+                    "expand": "ひろげる",
+                    "collapse": "たたむ",
                     "doneHeld": "さきに もっている ものを おこう。",
                     "doneInvalid": "さきに うえの もんだいを なおそう。",
+                    "verdict": {
+                        "canPick": "ここで {{piece}}を もてる。",
+                        "canPut": "ここに {{piece}}を おける。",
+                        "canSwap": "ここの {{piece}}と いれかえられる。"
+                    },
                     "echo": {
                         "picked": "{{piece}}を もった。",
                         "placed": "{{piece}}を おいた。",

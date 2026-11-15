@@ -6698,8 +6698,15 @@
                     "valid": "El local está listo para abrir.",
                     "done": "Hecho",
                     "discard": "Descartar cambios",
+                    "expand": "Ampliar",
+                    "collapse": "Reducir",
                     "doneHeld": "Primero deja la pieza que llevas.",
                     "doneInvalid": "Primero arregla los problemas de arriba.",
+                    "verdict": {
+                        "canPick": "Aquí puedes coger: {{piece}}.",
+                        "canPut": "Aquí cabe: {{piece}}.",
+                        "canSwap": "Aquí se cambia por: {{piece}}."
+                    },
                     "echo": {
                         "picked": "Has cogido: {{piece}}.",
                         "placed": "Has dejado: {{piece}}.",
