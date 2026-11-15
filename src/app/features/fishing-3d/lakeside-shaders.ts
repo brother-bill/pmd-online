@@ -104,7 +104,7 @@ void main() {
 #endif
     vec3 n = normalize(vec3(-(w.y + rg.x), 1.0, -(w.z + rg.y)));
     vec3 v = normalize(cameraPosition - vWorld);
-    float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+    float fres = 0.02 + 0.98 * pow(clamp(1.0 - dot(n, v), 0.0, 1.0), 5.0);
     vec3 r = reflect(-v, n);
     r.y = abs(r.y);
 

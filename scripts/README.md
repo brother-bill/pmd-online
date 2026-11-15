@@ -111,6 +111,7 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 
 | File | Probes or captures |
 |---|---|
+| [`probe-camp-3d-points.cjs`](probe-camp-3d-points.cjs) | The camp's 3D view at chosen walker points and camera stops |
 | [`probe-dialog-rows.cjs`](probe-dialog-rows.cjs) | How many list rows each dialog really shows, per viewport |
 | [`probe-gate-row-clip.cjs`](probe-gate-row-clip.cjs) | The dungeon gate's rows and focus ring at two font scales |
 | [`probe-home-editor.cjs`](probe-home-editor.cjs) | The home editor's palette pane: visible rows and sideways overflow |
