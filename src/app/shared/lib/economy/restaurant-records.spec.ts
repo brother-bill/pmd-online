@@ -15,7 +15,14 @@ import {
     settleDay,
     starGrantItem,
     unlockedDishes,
+    unlockEverything,
 } from './restaurant-records';
+import { RECIPES } from '../../config/recipes.config';
+import { BLUEPRINTS } from '../../config/restaurant/blueprints';
+import { RESTAURANT_RECORD_TRACKS } from '../../config/music-registry';
+import { CAFE_COSMETICS } from '../../config/restaurant-quests.config';
+import { UPGRADE_IDS, upgradeRow } from '../kitchen/kitchen-run';
+import { ownsCafeCosmetic } from './restaurant-rewards';
 import type { PmdRestaurantRecord, RestaurantDayOutcome } from './restaurant-records';
 
 const R = BALANCE.restaurant;
@@ -206,5 +213,57 @@ describe('levelUnlocks — what a café level opens (§1.5, §15.1)', () => {
         for (let level = 1; level <= 5; level++) {
             expect(levelUnlocks(level).length, `level ${level}`).toBeGreaterThan(0);
         }
+    });
+});
+
+describe('unlockEverything — the Dev tools hub\'s café unlock (#4264 item 13)', () => {
+    const all = unlockEverything(emptyRestaurantRecord());
+
+    it('unlocks every dish, both by level and as a prize', () => {
+        expect(unlockedDishes(all)).toEqual(RECIPES.map(dish => dish.id));
+        expect([...all.dishes].sort()).toEqual(RECIPES.map(dish => dish.id).sort());
+    });
+
+    it('unlocks every blueprint', () => {
+        expect([...all.blueprints].sort()).toEqual(BLUEPRINTS.map(blueprint => blueprint.id).sort());
+    });
+
+    it('owns every record track', () => {
+        expect([...(all.records ?? [])].sort()).toEqual([...RESTAURANT_RECORD_TRACKS].sort());
+    });
+
+    it('owns every cosmetic', () => {
+        for (const cosmetic of CAFE_COSMETICS) expect(ownsCafeCosmetic(all, cosmetic.id), cosmetic.id).toBe(true);
+    });
+
+    it('reaches the top café level, which covers every upgrade and every layout', () => {
+        const level = cafeLevel(all.xp);
+        expect(level).toBe(R.levelStars.length - 1);
+        for (const id of UPGRADE_IDS) expect(upgradeRow(id)!.level, id).toBeLessThanOrEqual(level);
+        for (const blueprint of BLUEPRINTS) expect(blueprint.unlockLevel, blueprint.id).toBeLessThanOrEqual(level);
+        for (const dish of RECIPES) expect(dish.tier, dish.id).toBeLessThanOrEqual(level);
+    });
+
+    it('only adds: earned xp, prizes, records and the worn cosmetics are kept', () => {
+        const earned: PmdRestaurantRecord = {
+            ...emptyRestaurantRecord(),
+            xp: 999,
+            dishes: ['wonder_parfait'],
+            records: [RESTAURANT_RECORD_TRACKS[1]],
+            cosmetics: { owned: ['awning_mint'], awning: 'awning_mint' },
+            cafeName: 'Bolt',
+        };
+        const next = unlockEverything(earned);
+        expect(next.xp).toBe(999);
+        expect(next.dishes.filter(id => id === 'wonder_parfait')).toHaveLength(1);
+        expect(next.records?.filter(id => id === RESTAURANT_RECORD_TRACKS[1])).toHaveLength(1);
+        expect(next.cosmetics?.awning).toBe('awning_mint');
+        expect(next.cafeName).toBe('Bolt');
+        expect(unlockEverything(next)).toEqual(next);
+    });
+
+    it('survives the record\'s own sanitiser', () => {
+        expect(restaurantRecordOf(JSON.parse(JSON.stringify(all)))).toEqual(restaurantRecordOf(all));
+        expect(restaurantRecordOf(all).cosmetics?.owned).toHaveLength(CAFE_COSMETICS.length);
     });
 });

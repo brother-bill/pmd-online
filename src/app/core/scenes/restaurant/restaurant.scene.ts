@@ -33,6 +33,13 @@ import { kitchenRunId } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { parseKitchenIntent, parseRestaurantCheckpoint, parseTickInput } from '../../../shared/lib/kitchen/kitchen-parse';
 import { KitchenAutopilot } from '../../../shared/lib/kitchen/kitchen-autopilot';
 import { botWonCheckpoint } from '../../../shared/lib/kitchen/kitchen-bot';
+import { DebugToolsService } from '../../services/debug-tools/debug-tools.service';
+import {
+    CAFE_DEV_DAYS,
+    devRunCheckpoint,
+    type CafeDevAction,
+    type CafeDevRefusal,
+} from '../../services/debug-tools/cafe-dev-actions';
 import { checkpointOf } from '../../../shared/lib/kitchen/kitchen-run';
 import type { CheckpointMeta, RestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-run';
 import { cafeLevel, unlockedDishes } from '../../../shared/lib/economy/restaurant-records';
@@ -388,6 +395,8 @@ export class RestaurantScene extends DistrictScene {
     /** Built here as well: the crew's kitchen cooks the café's orders, and only from this room (doc 75 §3.5). */
     private readonly zosmaKitchen = inject(ZosmaCafeKitchenService);
     private readonly featureGate = inject(FeatureGateService);
+    /** Dev tools → Café's gate (`cafeDevAction`); `DistrictScene` keeps its own private one. */
+    private readonly devTools = inject(DebugToolsService);
     /** The hub clock's phase reads through the player's profile, so always-daytime keeps the café's day crowd. */
     private readonly townProfile = this.townClock.profile({});
 
@@ -2180,11 +2189,75 @@ export class RestaurantScene extends DistrictScene {
         };
         if (run.sign) setup.run!.sign = run.sign;
         if (state.special) setup.special = state.special;
-        const seeds = Array.from({ length: PLANT_SEEDS }, (_, i) => (run.seed + 1 + i) | 0);
-        const checkpoint = botWonCheckpoint(setup, this.checkpointMeta(), seeds);
+        const checkpoint = await this.plantRun(setup);
+        return checkpoint ? { runId: checkpoint.runId, day: checkpoint.day } : null;
+    }
+
+    /**
+     * `debugPlantRun`'s planting, for any run setup: day 1 cooked by the crew
+     * bot on fresh seeds until one is won, `retarget` applied to that run's
+     * day-2 checkpoint (Dev tools → Café moves it to another day with every
+     * upgrade bought), and the result kept on this save. Null when no seed
+     * tried is won, or the retargeted checkpoint would not load.
+     */
+    private async plantRun(
+        setup: KitchenSetup,
+        retarget?: (won: RestaurantCheckpoint) => RestaurantCheckpoint,
+    ): Promise<RestaurantCheckpoint | null> {
+        const seeds = Array.from({ length: PLANT_SEEDS }, (_, i) => (setup.seed + 1 + i) | 0);
+        const won = botWonCheckpoint(setup, this.checkpointMeta(), seeds);
+        // A retargeted checkpoint is re-read as Continue reads it, so one the
+        // edit broke is refused here rather than dropped at Continue.
+        const checkpoint = won && retarget ? parseRestaurantCheckpoint(retarget(won)) : won;
         if (!checkpoint) return null;
         await this.records.saveCheckpoint(checkpoint);
-        return { runId: checkpoint.runId, day: checkpoint.day };
+        return checkpoint;
+    }
+
+    /**
+     * Dev tools → Café (`cafe-dev-actions.ts`, #4264 item 13), behind the
+     * Dev tools gate. *Start a run on day N*: a fresh run from this save
+     * (`runSetup`, so its dishes and records are the save's), planted through
+     * `plantRun` at day N's planning with every upgrade bought, then
+     * continued as *Continue* continues one — so the checkpoint is also the
+     * title card's Continue row. *Wear*: `wearCosmetic`, the room's
+     * tablecloth redrawn at once, as after Spinda's board.
+     */
+    async cafeDevAction(action: CafeDevAction): Promise<CafeDevRefusal | null> {
+        if (!this.devTools.canUseDevTools()) return 'gate';
+        if (!this.scene.isActive() || this.mapPreview.active()) return 'not-in-cafe';
+        if (action.kind === 'wear') {
+            const result = await this.records.wearCosmetic(action.id);
+            if (!result.ok) {
+                if (result.reason === 'unknown') return 'unknown-cosmetic';
+                if (result.reason === 'not-owned') return 'not-owned';
+                return 'failed';
+            }
+            if (this.scene.isActive() && !this.inService && cafeStyle(this.records.record()).cloth.id !== this.drawnCloth) {
+                this.drawRoom();
+            }
+            return null;
+        }
+        if (!Number.isInteger(action.day) || action.day < 1 || action.day > CAFE_DEV_DAYS) return 'bad-day';
+        if (this.inService || !this.player?.sprite) return 'in-service';
+        // The title card is the lobby's own front door, and gives way (as a
+        // running service found on walking in does); any other dialog is
+        // the player's to close.
+        if (this.dialogBusy && !this.titleRef) return 'busy';
+        const record = await this.records.load().catch(() => this.records.record());
+        const setup = this.runSetup(record);
+        let checkpoint: RestaurantCheckpoint | null;
+        try {
+            checkpoint = await this.plantRun(setup, won => devRunCheckpoint(won, action.day, Date.now()));
+        } catch (error) {
+            this.crashReports.reportRejection('restaurant/dev-plant-run')(error);
+            return 'failed';
+        }
+        if (!checkpoint) return 'no-win';
+        if (!this.scene.isActive() || this.inService) return 'in-service';
+        this.titleRef?.close();
+        await this.startService({ ...setup, blueprintId: checkpoint.blueprintId, menu: [...checkpoint.menu], resume: checkpoint });
+        return null;
     }
 
     private attachAutopilot(): void {

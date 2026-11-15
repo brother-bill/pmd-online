@@ -72,6 +72,9 @@ the HUD, the chat log included (`--pmd-z-dev-tools`).
 | Team levels (reset to 5, +10, Lv 50), rest the team, +1,000 / +100,000 Poké | Dev tools → Progress and economy | — |
 | Plot, every home deed, furniture, swatches | Dev tools → Home and garden | — |
 | Garden kit, starter garden, advance a day, sleep a night, live garden controls | Dev tools → Home and garden | — |
+| **Café: unlock everything**: top café level by stars, every dish, layout, radio record and cosmetic owned (`unlockEverything` in `restaurant-records.ts`, through `RestaurantRecordsService.devUnlockEverything`) | Dev tools → Spinda's Café (listed only while the café is the live scene) | — |
+| **Café: start a run on day N** (1–10) with every upgrade bought: the crew bot wins day 1 (`debugPlantRun`'s planting), the checkpoint moves to day N's planning, is kept on the save (it is the title card's Continue too) and starts; the days before N are day 1's row again | Dev tools → Spinda's Café, in the café lobby (not mid-service) | — |
+| Café: wear any owned cosmetic (awning, tablecloth, sign) through `wearCosmetic`; the tablecloth redraws at once, the awning and sign show on the Guild Grounds | Dev tools → Spinda's Café | — |
 | Next floor / boss floor (buttons; on a floor) | Dev tools → Dungeon | N / G, while the Floor-skip keys switch is on |
 | Dungeon generator (button; on a floor) | Dev tools → Dungeon | Esc on a floor, while the Generator on Esc switch is on |
 | Tile grid and hovered tile's coordinates (switch) | Dev tools → Dungeon | `` ` `` flips the switch |

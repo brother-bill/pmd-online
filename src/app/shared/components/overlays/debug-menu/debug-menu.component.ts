@@ -60,6 +60,18 @@ import {
     type DungeonDevRefusal,
     runDungeonDevAction,
 } from '../../../../core/services/debug-tools/dungeon-dev-actions';
+import {
+    CAFE_DEV_DAYS,
+    type CafeDevAction,
+    type CafeDevRefusal,
+    isCafeScene,
+    runCafeDevAction,
+} from '../../../../core/services/debug-tools/cafe-dev-actions';
+import { RestaurantRecordsService } from '../../../../core/services/restaurant/restaurant-records.service';
+import { CAFE_COSMETIC_SLOTS, type CafeCosmeticSlot } from '../../../config/restaurant-quests.config';
+import { cafeCosmeticsFor, cafeStyle, getCafeCosmetic } from '../../../lib/economy/restaurant-rewards';
+import { cafeLevel, unlockedDishes } from '../../../lib/economy/restaurant-records';
+import { cosmeticKey, slotKey } from '../restaurant/summary/restaurant-summary.model';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
 import { type StoryDevTab, openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
@@ -133,6 +145,32 @@ const REFUSAL_KEYS: Readonly<Record<DungeonDevRefusal, string>> = {
     'no-run': 'devTools.refusal.no-run',
     'boss-floor': 'devTools.refusal.boss-floor',
 };
+
+/** What a café button says when it did nothing (`cafe-dev-actions.ts`). */
+const CAFE_REFUSAL_KEYS: Readonly<Record<CafeDevRefusal, string>> = {
+    gate: 'devTools.cafe.refusal.gate',
+    'not-in-cafe': 'devTools.cafe.refusal.not-in-cafe',
+    'in-service': 'devTools.cafe.refusal.in-service',
+    busy: 'devTools.cafe.refusal.busy',
+    'bad-day': 'devTools.cafe.refusal.bad-day',
+    'no-win': 'devTools.cafe.refusal.no-win',
+    'unknown-cosmetic': 'devTools.cafe.refusal.unknown-cosmetic',
+    'not-owned': 'devTools.cafe.refusal.not-owned',
+    failed: 'devTools.cafe.refusal.failed',
+};
+
+/** The café's cosmetic slots as the Café section lists them: the slot's name, then each cosmetic's. */
+interface CafeSlotRow {
+    readonly slot: CafeCosmeticSlot;
+    readonly labelKey: string;
+    readonly cosmetics: readonly { readonly id: string; readonly nameKey: string }[];
+}
+
+const CAFE_SLOT_ROWS: readonly CafeSlotRow[] = CAFE_COSMETIC_SLOTS.map(slot => ({
+    slot,
+    labelKey: slotKey(slot),
+    cosmetics: cafeCosmeticsFor(slot).map(c => ({ id: c.id, nameKey: cosmeticKey(c.id) })),
+}));
 
 /** Every switch the hub lists, for the spec that holds it to `DEV_TOOL_TOGGLES`. */
 export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TOGGLES, ...NETWORK_TOGGLES];
@@ -331,6 +369,60 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                     <h4 class="debug-subsection">{{ t('devTools.home.gardenLive') }}</h4>
                     <app-debug-garden-panel />
                 </section>
+
+                <!-- Spinda's Café (#4264 item 13): only while the café is the
+                     live scene, since every button but the unlock acts on it. -->
+                @if (inCafe()) {
+                    <section aria-labelledby="dev-sec-cafe" data-testid="dev-cafe">
+                        <h3 class="debug-section" id="dev-sec-cafe">{{ t('devTools.section.cafe') }}</h3>
+                        <button type="button" libGameBtn variant="secondary" data-testid="dev-cafe-unlock" (click)="unlockCafe()">
+                            {{ t('devTools.cafe.unlock') }}
+                        </button>
+                        <h4 class="debug-subsection">{{ t('devTools.cafe.runHeading') }}</h4>
+                        <label class="range-label" for="dev-cafe-day">{{ t('devTools.cafe.dayLabel') }}</label>
+                        <div class="range-row">
+                            <input
+                                id="dev-cafe-day"
+                                type="range"
+                                libGameRange
+                                min="1"
+                                step="1"
+                                data-testid="dev-cafe-day"
+                                aria-describedby="dev-cafe-run-hint"
+                                [max]="cafeDays"
+                                [attr.aria-valuetext]="t('devTools.cafe.day', { day: cafeDay() })"
+                                [value]="cafeDay()"
+                                (input)="onCafeDay($event)" />
+                            <span class="readout" aria-hidden="true">{{ cafeDay() }}</span>
+                        </div>
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary"
+                            data-testid="dev-cafe-start-run"
+                            aria-describedby="dev-cafe-run-hint"
+                            (click)="startCafeRun()">
+                            {{ t('devTools.cafe.startRun', { day: cafeDay() }) }}
+                        </button>
+                        <p class="hint" id="dev-cafe-run-hint">{{ t('devTools.cafe.startRunHint', { day: cafeDay() }) }}</p>
+                        <h4 class="debug-subsection">{{ t('devTools.cafe.wear') }}</h4>
+                        <p class="hint" id="dev-cafe-wear-hint">{{ t('devTools.cafe.wearHint') }}</p>
+                        @for (row of cafeSlots; track row.slot) {
+                            <div class="cafe-slot" role="group" [attr.aria-labelledby]="'dev-cafe-slot-' + row.slot" aria-describedby="dev-cafe-wear-hint">
+                                <span class="cafe-slot-label" [id]="'dev-cafe-slot-' + row.slot">{{ t(row.labelKey) }}</span>
+                                @for (cosmetic of row.cosmetics; track cosmetic.id) {
+                                    <button
+                                        type="button"
+                                        libGameBtn variant="secondary"
+                                        [attr.data-testid]="'dev-cafe-wear-' + cosmetic.id"
+                                        [attr.aria-pressed]="cafeWorn()[row.slot] === cosmetic.id"
+                                        (click)="cafe({ kind: 'wear', id: cosmetic.id })">
+                                        {{ t(cosmetic.nameKey) }}
+                                    </button>
+                                }
+                            </div>
+                        }
+                    </section>
+                }
 
                 <section aria-labelledby="dev-sec-dungeon">
                     <h3 class="debug-section" id="dev-sec-dungeon">{{ t('devTools.section.dungeon') }}</h3>
@@ -596,6 +688,17 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                 color: #ffb4b4;
             }
 
+            .cafe-slot {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            .cafe-slot-label {
+                color: #aab4c8;
+                font-size: 0.9em;
+            }
+
             .debug-status {
                 margin-top: 6px;
                 color: #9fe8a8;
@@ -616,6 +719,7 @@ export class DebugMenuComponent {
     protected readonly gallery = inject(AssetGalleryService);
     private readonly garden = inject(GardenService);
     private readonly scenes = inject(SceneService);
+    private readonly cafeRecords = inject(RestaurantRecordsService);
     protected readonly tools = inject(DebugToolsService);
     private readonly dialogs = inject(DialogService);
     private readonly translations = inject(TranslationService);
@@ -629,6 +733,18 @@ export class DebugMenuComponent {
     protected readonly dungeonToggles = DUNGEON_TOGGLES;
     protected readonly mapsToggles = MAPS_TOGGLES;
     protected readonly networkToggles = NETWORK_TOGGLES;
+
+    /** The Café section is up while the café is the live scene (`isCafeScene`). */
+    protected readonly inCafe = computed(() => isCafeScene(this.scenes.currentScene()));
+    protected readonly cafeDays = CAFE_DEV_DAYS;
+    /** The day *Start a run* starts on. */
+    protected readonly cafeDay = signal(1);
+    protected readonly cafeSlots = CAFE_SLOT_ROWS;
+    /** The cosmetic worn in each slot, defaults included: the pressed button. */
+    protected readonly cafeWorn = computed(() => {
+        const style = cafeStyle(this.cafeRecords.record());
+        return { awning: style.awning.id, cloth: style.cloth.id, sign: style.sign.id } satisfies Record<CafeCosmeticSlot, string>;
+    });
 
     /**
      * The asset gallery's own render gate. It is opened from the hub, and in
@@ -821,6 +937,62 @@ export class DebugMenuComponent {
             return;
         }
         this.status.set(`✔ ${this.t(action === 'nextFloor' ? 'devTools.dungeon.nextFloor' : 'devTools.dungeon.bossFloor')}`);
+    }
+
+    protected onCafeDay(event: Event): void {
+        const day = Math.round(Number((event.target as HTMLInputElement).value));
+        this.cafeDay.set(Math.max(1, Math.min(CAFE_DEV_DAYS, Number.isFinite(day) ? day : 1)));
+    }
+
+    /**
+     * Café → *Unlock everything* (`RestaurantRecordsService.devUnlockEverything`).
+     * Not `run()`: the café reads its record at once, so "applies on next
+     * scene entry" would be wrong.
+     */
+    protected async unlockCafe(): Promise<void> {
+        this.wipeArmed.set(false);
+        try {
+            const record = await this.cafeRecords.devUnlockEverything();
+            this.status.set(
+                `✔ ${this.t('devTools.cafe.unlocked', {
+                    level: cafeLevel(record.xp),
+                    dishes: unlockedDishes(record).length,
+                    layouts: record.blueprints.length,
+                    records: record.records?.length ?? 0,
+                    cosmetics: record.cosmetics?.owned.length ?? 0,
+                })}`,
+            );
+        } catch (error) {
+            console.error('[Dev tools] café unlock', error);
+            this.status.set(`✖ ${this.t('devTools.cafe.unlockFailed')}`);
+        }
+    }
+
+    protected startCafeRun(): Promise<void> {
+        return this.cafe({ kind: 'startRun', day: this.cafeDay() });
+    }
+
+    /**
+     * A café button on the live scene (`cafe-dev-actions.ts`). A started run
+     * closes the hub, so its planning panel has the pad.
+     */
+    protected async cafe(action: CafeDevAction): Promise<void> {
+        this.wipeArmed.set(false);
+        if (action.kind === 'startRun') this.status.set(this.t('devTools.cafe.planting', { day: action.day }));
+        const refusal = this.tools.canUseDevTools()
+            ? await runCafeDevAction(this.scenes.getCurrentScene(), action)
+            : 'gate';
+        if (refusal) {
+            this.status.set(`✖ ${this.t(CAFE_REFUSAL_KEYS[refusal], { days: CAFE_DEV_DAYS })}`);
+            return;
+        }
+        if (action.kind === 'startRun') {
+            this.status.set(`✔ ${this.t('devTools.cafe.started', { day: action.day })}`);
+            this.close();
+            return;
+        }
+        const cosmetic = getCafeCosmetic(action.id);
+        this.status.set(`✔ ${this.t('devTools.cafe.worn', { name: cosmetic ? this.t(cosmeticKey(cosmetic.id)) : action.id })}`);
     }
 
     /** The pinned hour as a clock (19:30); null on the live clock. */
