@@ -83,29 +83,41 @@ const SETUP = {
  * arrival, and the longer waits feed one more customer: 12 served (11), 1
  * lost (2), takings 1119 (877), tips 263 (179), ten buses (nine). Still 2★,
  * still one burn, the same closing tick.
+ *
+ * Re-pinned by the café's pacing and closing (owner playtest 2026-11-15,
+ * #4264 items 1 and 2). The arrival curve is nearly flat (3 → 3.5 → 3.5 →
+ * 2.75 groups a minute, from 1.5 → 2.5 → 5 → 4) with every gap held to
+ * 5–45 s, so the schedule differs from the first group and every hash with
+ * it. And the doors no longer close on a full room: at the clock's end the
+ * service runs on until the last group has left. This service closes 1 134
+ * ticks (57 s) after its clock, on tick 5994, not 4860. The groups R1 cut off
+ * mid-wait are now served or storm off, so 15 are served (12) and 4 lost (1):
+ * takings 1381 (1119), tips 250 (263), fifteen buses (ten), and the service
+ * makes 3★ (2★). Still one burn. The tick-5000 hash is new because the
+ * service now reaches it.
  */
 const GOLDEN = {
-    tick: 4860,
-    hash: 2735781252,
+    tick: 5994,
+    hash: 1004261700,
     score: {
-        takings: 1119,
-        tips: 263,
+        takings: 1381,
+        tips: 250,
         combo: 10,
         bestCombo: 15,
-        served: 12,
-        lost: 1,
+        served: 15,
+        lost: 4,
         burnt: 1,
-        perDish: { oran_stew: 8, apple_slices: 3, sitrus_sizzle: 1 },
-        stars: 2,
+        perDish: { oran_stew: 11, apple_slices: 3, sitrus_sizzle: 1 },
+        stars: 3,
         tally: {
-            species: { Sunflora: 3, Wooloo: 2, Wurmple: 3, Fomantis: 2, Cutiefly: 1 },
+            species: { Sunflora: 3, Wooloo: 2, Wurmple: 4, Fomantis: 3, Cutiefly: 1 },
             strokes: 0,
-            bussed: 10,
+            bussed: 15,
             courses: 0,
             critic: 0,
         },
     },
-    hashes: { 1000: 1184696882, 2000: 3767397429, 3000: 1452565260, 4000: 114523212 },
+    hashes: { 1000: 3085289033, 2000: 409793638, 3000: 3825124229, 4000: 2868815790, 5000: 1059590270 },
 };
 
 interface Played {

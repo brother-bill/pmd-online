@@ -4733,6 +4733,14 @@ export const BALANCE = {
         serviceSecondsFloor: 30,
         /** No new arrivals once this much of the service is left. */
         lastOrdersSeconds: 30,
+        /**
+         * The doors close at the clock's end, and service runs on until the
+         * room is empty (owner playtest 2026-11-15): eating groups finish and
+         * pay, waiting groups are served or storm off as ever. At most this
+         * long, because the relaxed-patience assist never lets anyone leave:
+         * at the cap every group not yet eating storms off.
+         */
+        closingMaxSeconds: 90,
 
         // ── the room (§2.1, §3.1) ──
         /** Sub-pixel units per cell: 16 px × 16. Positions are integers in these. */
@@ -4772,20 +4780,33 @@ export const BALANCE = {
         // ── customers (§2.6) ──
         /**
          * Arrival curve: groups per minute at each point of the service,
-         * linear between points, held after the last. Slow first minute (one
-         * every ~40 s), a rush in minute three (one every ~12 s).
+         * linear between points, held after the last. Nearly flat (owner
+         * playtest 2026-11-15): R1's 1.5 → 2.5 → 5 → 4 left day 1 a first
+         * minute with nobody in it (~0.7 groups a minute after the day's and
+         * the solo crew's scales) and a rush at the end (~2.3). This one
+         * eases in, holds, and eases off before last orders, with about the
+         * same customers in a three-minute window as R1 had.
          */
         arrivalCurve: [
-            { atSeconds: 0, groupsPerMinute: 1.5 },
-            { atSeconds: 60, groupsPerMinute: 2.5 },
-            { atSeconds: 120, groupsPerMinute: 5 },
-            { atSeconds: 180, groupsPerMinute: 4 },
+            { atSeconds: 0, groupsPerMinute: 3 },
+            { atSeconds: 60, groupsPerMinute: 3.5 },
+            { atSeconds: 150, groupsPerMinute: 3.5 },
+            { atSeconds: 210, groupsPerMinute: 2.75 },
         ],
         /** Curve scale = base + perChef × chefs (1 chef 0.7×, 4 chefs 1.15×). */
         arrivalChefBase: 0.55,
         arrivalChefPer: 0.15,
         /** Each gap between groups is jittered by ± this fraction. */
         arrivalJitter: 0.25,
+        /**
+         * Every gap the curve draws is held between these (`buildSchedule`):
+         * the longest wait for the next group, so no shift has a dead minute,
+         * and the shortest, so two groups never stand stacked on the door
+         * cell. A rush day's burst (`kitchen-modifiers.ts`) is inserted after
+         * and keeps its own spacing: it is the day's mechanic.
+         */
+        arrivalMinGapSeconds: 5,
+        arrivalMaxGapSeconds: 45,
         /** The first group walks in this long after the lights come up. */
         firstArrivalSeconds: 4,
         /** Chance a group is a pair rather than one Pokémon (groups are 1–2 in v1). */

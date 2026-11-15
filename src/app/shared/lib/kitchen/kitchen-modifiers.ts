@@ -194,7 +194,14 @@ function rush(
     sortByTick(schedule);
 }
 
-/** Chatot, in beret and monocle, somewhere in the middle third of the service. */
+/**
+ * Chatot, in beret and monocle, somewhere in the middle third of the
+ * service. The critic takes the SLOT of the ordinary group nearest the drawn
+ * tick (owner playtest 2026-11-15), so the schedule's gaps stay inside
+ * `arrivalMinGapSeconds`…`arrivalMaxGapSeconds` and Chatot never walks in
+ * stacked on another group at the door. Only a middle third with no ordinary
+ * group in it inserts the critic at the drawn tick instead.
+ */
 function critic(
     rng: () => number,
     plan: DayPlan,
@@ -202,9 +209,17 @@ function critic(
     mod: Extract<DayModifier, { kind: 'critic' }>,
 ): void {
     const third = Math.floor((plan.lastOrders - plan.start) / 3);
+    const from = plan.start + third;
     for (let i = 0; i < mod.count; i++) {
-        const tick = plan.start + third + randInt(Math.max(1, third), rng);
-        schedule.push({ tick, size: 1, species: ['Chatot'], order: [plan.pickDish()], critic: true });
+        const tick = from + randInt(Math.max(1, third), rng);
+        const arrival: Arrival = { tick, size: 1, species: ['Chatot'], order: [plan.pickDish()], critic: true };
+        let slot = -1;
+        schedule.forEach((other, at) => {
+            if (other.rush || other.critic || other.tick < from || other.tick >= from + third) return;
+            if (slot < 0 || Math.abs(other.tick - tick) < Math.abs(schedule[slot].tick - tick)) slot = at;
+        });
+        if (slot < 0) schedule.push(arrival);
+        else schedule[slot] = { ...arrival, tick: schedule[slot].tick };
     }
     sortByTick(schedule);
 }

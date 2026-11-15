@@ -70,6 +70,13 @@ const ended = (rig: SyncRig, ids: readonly string[]) => () =>
 
 const hashes = (rig: SyncRig, ids: readonly string[]) => ids.map(id => rig.session(id).stats().hash);
 
+/**
+ * A day closes once its room is empty (owner playtest 2026-11-15): the
+ * random chefs feed nobody, so a service can run the whole closing cap past
+ * its clock, plus a walk to the door. Every wait for `ended` allows it.
+ */
+const CLOSING_MS = (BALANCE.restaurant.closingMaxSeconds + 15) * 1000;
+
 describe('restaurant sync — loss and reordering (§3.4, §3.5)', () => {
     it('20% intents and 10% frames lost: every client ends on the replay of the host frames, every ia applied once', () => {
         const room = new FakeKitchenRoom({ seed: 1, drop: { ckIntent: 0.2, ckFrame: 0.1 } });
@@ -79,7 +86,7 @@ describe('restaurant sync — loss and reordering (§3.4, §3.5)', () => {
         CHEFS.forEach((chef, c) => rig.add(chef.peer, { setup: start, hostId: 'aaa' }, randomChef(100 + c, tallies[c])));
         const ids = CHEFS.map(chef => chef.peer);
 
-        expect(rig.runUntil(ended(rig, ids), 90_000)).toBe(true);
+        expect(rig.runUntil(ended(rig, ids), 90_000 + CLOSING_MS)).toBe(true);
 
         const frames = room.framesBy.get('aaa')!;
         const [a, b, c] = hashes(rig, ids);
@@ -109,7 +116,7 @@ describe('restaurant sync — hosts (§3.6)', () => {
         expect(rig.runUntil(() => hostTick(rig) >= 1200, 90_000)).toBe(true);
         rig.drop('aaa');
         const ids = ['bbb', 'ccc'];
-        expect(rig.runUntil(ended(rig, ids), 120_000)).toBe(true);
+        expect(rig.runUntil(ended(rig, ids), 120_000 + CLOSING_MS)).toBe(true);
 
         expect(rig.session('bbb').stats().isHost).toBe(true);
         expect(rig.session('ccc').stats().hostId).toBe('bbb');
@@ -144,7 +151,7 @@ describe('restaurant sync — hosts (§3.6)', () => {
         expect(handoff.in).toContainEqual({ h: { kind: 'handoff', to: 'bbb' } });
         expect(rig.session('aaa').stats().isHost).toBe(false);
 
-        expect(rig.runUntil(ended(rig, ids), 60_000)).toBe(true);
+        expect(rig.runUntil(ended(rig, ids), 60_000 + CLOSING_MS)).toBe(true);
         expect(rig.session('bbb').stats().isHost).toBe(true);
         const [a, b, c] = hashes(rig, ids);
         expect(a).toBe(b);
@@ -170,7 +177,7 @@ describe('restaurant sync — joins and drops (§3.6)', () => {
         expect(late.current()!.tick).toBeGreaterThanOrEqual(2000);
 
         const ids = [...CHEFS.map(chef => chef.peer), 'ddd'];
-        expect(rig.runUntil(ended(rig, ids), 60_000)).toBe(true);
+        expect(rig.runUntil(ended(rig, ids), 60_000 + CLOSING_MS)).toBe(true);
         const [a, ...rest] = hashes(rig, ids);
         for (const h of rest) expect(h).toBe(a);
         expect(late.stats().desyncs).toBe(0);
@@ -204,7 +211,7 @@ describe('restaurant sync — joins and drops (§3.6)', () => {
         expect(state.chefs[2].parked).toBe(true);
         expect(state.cells.some(cell => cell.holds.includes(item))).toBe(true);
         // The chef still here saw all of it the same way.
-        expect(rig.runUntil(ended(rig, ['aaa', 'bbb']), 60_000)).toBe(true);
+        expect(rig.runUntil(ended(rig, ['aaa', 'bbb']), 60_000 + CLOSING_MS)).toBe(true);
         expect(rig.session('bbb').stats().hash).toBe(host.stats().hash);
         expect(rig.session('bbb').stats().desyncs).toBe(0);
     });
