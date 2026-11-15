@@ -800,6 +800,35 @@ async function openCamp3d(page: Page, terrain = 'forest', name = /Forest Clearin
     }, undefined, { polling: 'raf', timeout: 30_000 }).then(async handle => (await handle.jsonValue()) as { gpu: string | null });
 }
 
+/**
+ * J again, after a pickup's line: back to the painted camp, stored, the
+ * view closed. The six camp walks end here.
+ *
+ * `advanceReadyLine` returns once the last line is acknowledged, which is
+ * when the managed story box goes idle, not when it closes:
+ * `StorySayService` schedules that close (`setTimeout(0)`, then the CDK's
+ * detach). Until it lands the box is an open dialog, and two things follow.
+ * J does nothing (`PlotScene.toggle3dView` gives way to `isUiCaptured`), and
+ * the CDK hides the dialog's siblings from the accessibility tree, the 3D
+ * canvas with them, so `getByRole('img')` finds nothing and `toBeHidden()`
+ * passes at once. A J pressed in that window was lost while the assertion
+ * after it passed. Whether the press landed there was the runner's load:
+ * e2e nightly 43611612381 read `{ renderer: '3d', open: true }` after the
+ * Spring's J, and two deploy runs passed the same commit.
+ *
+ * So the key waits for the walker's input to be the player's, and the
+ * canvas is proved visible to the role query just before it, so the
+ * `toBeHidden()` after the press is the view closing and nothing else.
+ */
+async function campTo2dByKey(page: Page, canvas: Locator): Promise<void> {
+    await waitForPlayerControl(page);
+    await expect(canvas).toBeVisible();
+    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
+    await page.keyboard.press(viewKey);
+    await expect(canvas).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+}
+
 test('Settings → Video swaps the open camp\'s model tier live, then Reset to Auto', async ({ game }) => {
     // Its own test since 2026-11-04: inside the journey above, even with
     // that journey's round trips cut, the two ran ~80s under `taskset -c 0,1`,
@@ -894,10 +923,7 @@ test('walks the Cave Stop in 3D: its own biome drawn, its house solid by arrow k
     await advanceReadyLine(page);
 
     // ── J again: the painted camp, Phaser awake.
-    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
-    await page.keyboard.press(viewKey);
-    await expect(canvas).toBeHidden();
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+    await campTo2dByKey(page, canvas);
 });
 
 test('walks the Spring in 3D: its pool drawn past the north wall, the walker stopped short of the water, a pickup, and back to 2D', async ({ game }) => {
@@ -944,10 +970,7 @@ test('walks the Spring in 3D: its pool drawn past the north wall, the walker sto
     await advanceReadyLine(page);
 
     // ── J again: the painted camp, Phaser awake.
-    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
-    await page.keyboard.press(viewKey);
-    await expect(canvas).toBeHidden();
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+    await campTo2dByKey(page, canvas);
 });
 
 test('walks the Snow in 3D: a snow lump stops the walker on its rock, a pickup, and back to 2D', async ({ game }) => {
@@ -995,10 +1018,7 @@ test('walks the Snow in 3D: a snow lump stops the walker on its rock, a pickup, 
     await advanceReadyLine(page);
 
     // ── J again: the painted camp, Phaser awake.
-    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
-    await page.keyboard.press(viewKey);
-    await expect(canvas).toBeHidden();
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+    await campTo2dByKey(page, canvas);
 });
 
 test('walks the Garden in 3D: the hedge wall stops the walker at its foot, a pickup, and back to 2D', async ({ game }) => {
@@ -1046,10 +1066,7 @@ test('walks the Garden in 3D: the hedge wall stops the walker at its foot, a pic
     await advanceReadyLine(page);
 
     // ── J again: the painted camp, Phaser awake.
-    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
-    await page.keyboard.press(viewKey);
-    await expect(canvas).toBeHidden();
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+    await campTo2dByKey(page, canvas);
 });
 
 test('walks the Cliff in 3D: the lip stops the walker over the drop, a pickup, and back to 2D', async ({ game }) => {
@@ -1097,10 +1114,7 @@ test('walks the Cliff in 3D: the lip stops the walker over the drop, a pickup, a
     await advanceReadyLine(page);
 
     // ── J again: the painted camp, Phaser awake.
-    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
-    await page.keyboard.press(viewKey);
-    await expect(canvas).toBeHidden();
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+    await campTo2dByKey(page, canvas);
 });
 
 test('walks the Canyon in 3D: the bridge\'s rails hold the walker on its deck, a pickup, and back to 2D', async ({ game }) => {
@@ -1148,8 +1162,5 @@ test('walks the Canyon in 3D: the bridge\'s rails hold the walker on its deck, a
     await advanceReadyLine(page);
 
     // ── J again: the painted camp, Phaser awake.
-    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
-    await page.keyboard.press(viewKey);
-    await expect(canvas).toBeHidden();
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+    await campTo2dByKey(page, canvas);
 });
