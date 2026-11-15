@@ -836,6 +836,52 @@ describe('WikiCommentsComponent', () => {
             ]);
         });
 
+        it('keeps the old rows on screen, busy, until the new patch’s page lands', async () => {
+            let answerPatch!: (value: WikiCommentPage) => void;
+            const listComments = vi.fn(
+                (_cursor?: string | null, patch?: string | null): Promise<WikiCommentPage> =>
+                    patch
+                        ? new Promise(done => (answerPatch = done))
+                        : Promise.resolve(page([comment({ authorName: 'Anyone' })], 'all-2')),
+            );
+            const fixture = await render(serviceStub({ listComments }));
+            const host = fixture.nativeElement as HTMLElement;
+            const authors = () => [...host.querySelectorAll('.author')].map(a => a.textContent);
+            const list = () => host.querySelector('.comment-list');
+            expect(list()!.hasAttribute('aria-busy')).toBe(false);
+
+            choose(patchSelect(host), '2026.09.04+37431dc');
+            await settle(fixture);
+
+            // The read is out: the old list stays, marked busy, and no "Loading…" replaces it.
+            expect(authors()).toEqual(['Anyone']);
+            expect(list()!.getAttribute('aria-busy')).toBe('true');
+            expect(host.textContent).not.toContain(enText('story.wiki.comments.loading'));
+            // Its Load more cannot page the old list under the new patch's name.
+            expect(button(host, 'story.wiki.comments.loadMore').disabled).toBe(true);
+
+            answerPatch(page([comment({ authorName: 'From that patch' })]));
+            await settle(fixture);
+            expect(authors()).toEqual(['From that patch']);
+            expect(list()!.hasAttribute('aria-busy')).toBe(false);
+        });
+
+        it('drops the old rows for the retry line when the new patch’s read fails', async () => {
+            const listComments = vi.fn(
+                async (_cursor?: string | null, patch?: string | null): Promise<WikiCommentPage | null> =>
+                    patch ? null : page([comment({ authorName: 'Anyone' })]),
+            );
+            const fixture = await render(serviceStub({ listComments }));
+            const host = fixture.nativeElement as HTMLElement;
+
+            choose(patchSelect(host), '2026.09.04+37431dc');
+            await settle(fixture);
+
+            expect(host.querySelectorAll('.author')).toHaveLength(0);
+            expect(host.textContent).toContain(enText('story.wiki.comments.unreachable'));
+            expect(button(host, 'story.wiki.comments.retry')).toBeTruthy();
+        });
+
         it('says the patch had no comments rather than that the wiki has none', async () => {
             const fixture = await render(serviceStub());
             const host = fixture.nativeElement as HTMLElement;

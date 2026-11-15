@@ -1,28 +1,43 @@
 import type Phaser from 'phaser';
+import { CAFE_ATLAS, cafeFoodFrame } from '../../../../shared/config/restaurant/cafe-furniture';
 import { DONENESS_BURNT, DONENESS_LOOKS } from '../../../../shared/config/restaurant/doneness-look';
 
 /** A timed dish's painted texture, px square (drawn down to whatever size it is shown at). */
 export const FOOD_TEXTURE_PX = 32;
 
+/** A timed dish's picture: a texture key, and the frame of it when that is the café atlas. */
+export interface FoodArt {
+    key: string;
+    frame?: string;
+}
+
 /**
- * A timed dish at a doneness band, as a texture key — painted the first time
- * it is asked for, from `DONENESS_LOOKS`: a steak is an oval with its fat
- * edge (sear marks once it is past raw), hotcakes a round stack. `band` -1 is
- * raw, 0–2 the dish's bands, 3 burnt.
+ * A timed dish at a doneness band, as a picture. `band` -1 is raw, 0–2 the
+ * dish's bands, 3 burnt.
  *
- * One painter for every place the food is shown — on the pan, on a plate, in
- * a chef's hands (`stations-view.ts`) and in the doneness gauge's chip
- * (`prompts/`) — so the chip's picture is exactly the food in the pan. The
- * café art redo replaces this with sprites (see the handoff of the 2026-11-13
- * gauge PR for the frames it needs); until then nothing here is new art.
- * Null for a dish with no look.
+ * The café atlas's frame (`CAFE_FOOD_FRAMES`) when the atlas is in and
+ * carries it; otherwise a texture painted the first time it is asked for,
+ * from `DONENESS_LOOKS`: a steak is an oval with its fat edge (sear marks
+ * once it is past raw), hotcakes a round stack. The painted one stays the
+ * fallback while the atlas loads, and for an atlas version without the food
+ * frames (v1, until the PixelLab frames are in).
+ *
+ * One picture for every place the food is shown — on the pan, on a plate, in
+ * a chef's hands, in a crate (`stations-view.ts`) and in the doneness
+ * gauge's chip (`prompts/`) — so the chip's picture is exactly the food in
+ * the pan. Callers set the display size, so the 12 px frame and the 32 px
+ * painting draw the same size. Null for a dish with no look.
  */
-export function foodTexture(scene: Phaser.Scene, dishId: string, band: number): string | null {
+export function foodTexture(scene: Phaser.Scene, dishId: string, band: number): FoodArt | null {
     const look = DONENESS_LOOKS[dishId];
     if (!look) return null;
-    const key = `cafe-food-${dishId}-${band}`;
     const textures = scene.textures;
-    if (textures.exists(key)) return key;
+    const frame = cafeFoodFrame(dishId, band);
+    if (frame && textures.exists(CAFE_ATLAS.key) && textures.get(CAFE_ATLAS.key).has(frame)) {
+        return { key: CAFE_ATLAS.key, frame };
+    }
+    const key = `cafe-food-${dishId}-${band}`;
+    if (textures.exists(key)) return { key };
     const n = FOOD_TEXTURE_PX;
     const c = n / 2;
     const fill = band >= 3 ? DONENESS_BURNT : band >= 0 ? look.bands[band] : look.raw;
@@ -47,5 +62,5 @@ export function foodTexture(scene: Phaser.Scene, dishId: string, band: number): 
     }
     g.generateTexture(key, n, n);
     g.destroy();
-    return key;
+    return { key };
 }

@@ -15,14 +15,14 @@ import { CAFE_SURFACE_LIFT } from '../../../../../shared/config/restaurant/cafe-
 import { DONENESS_LOOKS } from '../../../../../shared/config/restaurant/doneness-look';
 import { makeWorldTextReadable, readableGrowth } from '../../../../../shared/lib/canvas-text/screen-text-size';
 import { foodTexture } from '../food-art';
-import { chipLanes, donenessGauge } from './doneness-gauge';
-import type { DonenessGauge } from './doneness-gauge';
+import { DIAL, donenessGauge, layoutGauges } from './doneness-gauge';
+import type { DonenessGauge, GaugeSpot } from './doneness-gauge';
 import { ingredientName } from '../../../../../shared/config/recipes.config';
 
 export { boardNotches, platedBandWord, stationPrompt, stoveArcs, stoveBands } from './prompt-model';
 export type { StationPrompt, StoveArcs, StoveBands } from './prompt-model';
-export { chipLanes, donenessGauge, wantedBands } from './doneness-gauge';
-export type { DonenessGauge } from './doneness-gauge';
+export { DIAL, dialRect, donenessGauge, layoutGauges, wantedBands } from './doneness-gauge';
+export type { DonenessGauge, GaugeAnchor, GaugeRect, GaugeSpot, GaugeTail } from './doneness-gauge';
 
 /**
  * `stations/prompts/` (doc 45 §16.2, §16.3, R13): the stove's three arcs,
@@ -44,14 +44,16 @@ export type { DonenessGauge } from './doneness-gauge';
  *     rim rides the tip, so "how long until medium" is a distance on the
  *     ring. Every band an open order asks for is BRACKETED in brass, inside
  *     and out — a shape, not only a colour;
- *   - the chip, centred atop the dial: a cream ticket (ink edge, honey-oak
+ *   - the chip, over the dial: a cream ticket (ink edge, honey-oak
  *     border: the café HUD's frame, `cafe-art/style-guide.md`) holding the
  *     food in the pan as it looks now (`food-art.ts`) and the stage's word
  *     in bold ink — Raw, Rare, Medium, Well done, Burnt — with a ✓ and a
  *     green border while it is in an ordered band, and a ! in red with a
  *     flashing red border once it is about to burn (the stove's own ✓ / !
- *     stand down for a timed dish). Chips on neighbouring
- *     stoves step up a lane rather than overlap (`chipLanes`), and the
+ *     stand down for a timed dish). The chips of a row of
+ *     stoves stand side by side in one line over the dials, sliding apart
+ *     rather than overlapping, each with a tail down to its own dial, and
+ *     every dial fits its own cell (`layoutGauges`); the
  *     faced station's name and prompt stand over the chip (`labelsAbove`).
  *     The word is held to the readable floor (`makeWorldTextReadable`), so
  *     a phone's close camera raises it; the phone's Glance keeps the
@@ -70,7 +72,8 @@ const PX = ROOM_CELL_PX;
 /** A station block's top stands this far above its cell (a counter is 16×20). */
 const TOP_RISE = 4;
 const UI_DEPTH = DISTRICT_DEPTHS.stationLabel - 1;
-const RING_R = 7;
+/** Both rings, the plain one and the doneness dial, at the dial's size (`DIAL`), so each fits its own cell. */
+const RING_R = DIAL.radius;
 
 /** The chip's text: the café's ink (style guide), Spinda red once burnt. */
 const CHIP_INK = '#282018';
@@ -82,8 +85,12 @@ const CHIP_PAD_X = 1.5;
 const CHIP_PAD_Y = 0.5;
 /** The chip's frame: 1 px ink, then 1 px honey oak (green while on an ordered band). */
 const CHIP_FRAME = 2;
-/** Clear world px between the dial's top and the lowest chip, and between lanes. */
+/** Clear world px between two chips side by side. */
 const CHIP_GAP = 1;
+/** World px between the dials' tops and the chips' bottoms: where the tails run. */
+const CHIP_DROP = 4;
+/** Half a tail's base, world px. */
+const TAIL_HALF = 2.5;
 
 const COLOURS = {
     track: 0x000000,
@@ -103,17 +110,6 @@ const COLOURS = {
     leaf: 0x58b858,
     spindaRed: 0xd85848,
 } as const;
-
-/** One stove's gauge as laid out this frame. */
-interface PlacedGauge {
-    cell: number;
-    gauge: DonenessGauge;
-    /** The chip's box, world px (the frame included). */
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-}
 
 /** A stove's chip objects, made the first frame it shows a gauge and reused after. */
 interface ChipObjects {
@@ -194,7 +190,7 @@ export class StationPrompts {
         if (!arcs) return null;
         const { x, y } = this.centre(c);
         const g = this.g;
-        g.lineStyle(3, COLOURS.track, 0.45).strokeCircle(x, y, RING_R);
+        g.lineStyle(DIAL.track, COLOURS.track, 0.45).strokeCircle(x, y, RING_R);
         // The track: where the window is, before the fill reaches it.
         this.arc(0, arcs.done, COLOURS.cook, 0.3, x, y);
         this.arc(arcs.done, arcs.warn, COLOURS.done, 0.35, x, y);
@@ -225,17 +221,17 @@ export class StationPrompts {
             [b2, 1, look.bands[2]],
         ];
         // The track, in the café's ink, so every band's colour reads against the stove and the pan.
-        g.lineStyle(5, COLOURS.ink, 0.9).strokeCircle(x, y, RING_R);
+        g.lineStyle(DIAL.track, COLOURS.ink, 0.9).strokeCircle(x, y, RING_R);
         // An ordered band: a brass bracket inside and outside its span.
         for (const band of wanted) {
             const [from, to] = spans[band + 1];
-            this.arc(from, to, COLOURS.brass, 1, x, y, 1.25, RING_R + 3);
-            this.arc(from, to, COLOURS.brass, 1, x, y, 1.25, RING_R - 3);
+            this.arc(from, to, COLOURS.brass, 1, x, y, DIAL.bracketWidth, DIAL.bracketOut);
+            this.arc(from, to, COLOURS.brass, 1, x, y, DIAL.bracketWidth, DIAL.bracketIn);
         }
         // Ahead of the dish: each band, thin.
-        for (const [from, to, colour] of spans) this.arc(Math.max(from, ring.at), to, colour, 0.9, x, y, 1.5);
+        for (const [from, to, colour] of spans) this.arc(Math.max(from, ring.at), to, colour, 0.9, x, y, DIAL.ahead);
         // Behind it: the same bands, thick — the fill.
-        for (const [from, to, colour] of spans) this.arc(from, Math.min(to, ring.at), colour, 1, x, y, 3.5);
+        for (const [from, to, colour] of spans) this.arc(from, Math.min(to, ring.at), colour, 1, x, y, DIAL.track);
         // Each band's start, a cream divider across the track.
         for (const at of ring.bands) this.tick(at, COLOURS.cream, x, y, 1);
         if (ring.burns) this.tick(1, COLOURS.spindaRed, x, y, 2);
@@ -243,12 +239,12 @@ export class StationPrompts {
         const angle = -Math.PI / 2 + ring.at * Math.PI * 2;
         const tipX = x + Math.cos(angle) * RING_R;
         const tipY = y + Math.sin(angle) * RING_R;
-        g.fillStyle(COLOURS.ink, 1).fillCircle(tipX, tipY, 2.25);
-        g.fillStyle(COLOURS.cream, 1).fillCircle(tipX, tipY, 1.5);
+        g.fillStyle(COLOURS.ink, 1).fillCircle(tipX, tipY, DIAL.pipRim);
+        g.fillStyle(COLOURS.cream, 1).fillCircle(tipX, tipY, DIAL.pip);
     }
 
     /**
-     * The chips over every gauge this frame: laid out (`chipLanes`), then
+     * The chips over every gauge this frame: laid out (`layoutGauges`), then
      * framed, pictured and worded. A chip is made the first frame its stove
      * shows a gauge and hidden, not destroyed, when it stops.
      */
@@ -279,25 +275,19 @@ export class StationPrompts {
                 height: innerH + 2 * (CHIP_PAD_Y + CHIP_FRAME),
             };
         });
-        const w = this.ctx.grid.w;
-        const lanes = chipLanes(
-            sized.map(({ cell, width }) => ({ x: this.centre(cell).x, width, row: Math.floor(cell / w) })),
-            CHIP_GAP,
+        const spots = layoutGauges(
+            sized.map(({ cell, width, height }) => ({ ...this.centre(cell), width, height })),
+            {
+                gap: CHIP_GAP,
+                drop: CHIP_DROP,
+                tailHalf: TAIL_HALF,
+                tailInset: CHIP_FRAME,
+                bounds: { left: 0, right: this.ctx.grid.w * PX },
+            },
         );
-        const laneH = Math.max(0, ...sized.map(chip => chip.height)) + CHIP_GAP;
         sized.forEach((one, i) => {
-            const { x, y } = this.centre(one.cell);
-            const bottom = y - RING_R - 3 - CHIP_GAP - lanes[i] * laneH;
-            const placed: PlacedGauge = {
-                cell: one.cell,
-                gauge: one.gauge,
-                left: x - one.width / 2,
-                top: bottom - one.height,
-                width: one.width,
-                height: one.height,
-            };
-            this.drawChip(placed, one.chip, one.icon, lanes[i] === 0, glance);
-            this.chipTops.set(one.cell, placed.top);
+            this.drawChip(spots[i], one.gauge, one.chip, one.icon, glance);
+            this.chipTops.set(one.cell, spots[i].chip.top);
         });
         for (const [cell, chip] of this.chips) {
             if (live.has(cell)) continue;
@@ -306,21 +296,24 @@ export class StationPrompts {
         }
     }
 
-    /** One chip: the frame (and, on the lowest lane, a tail down to its dial), the picture, the word. */
-    private drawChip(at: PlacedGauge, chip: ChipObjects, icon: number, tail: boolean, glance: boolean): void {
+    /** One chip: the frame and its tail down to its own dial, the picture, the word. */
+    private drawChip(spot: GaugeSpot, gauge: DonenessGauge, chip: ChipObjects, icon: number, glance: boolean): void {
         const f = this.chipFrames;
-        const { left, top, width, height, gauge } = at;
-        const cx = left + width / 2;
-        const bottom = top + height;
+        const { left, top } = spot.chip;
+        const width = spot.chip.right - left;
+        const height = spot.chip.bottom - top;
+        const { tail } = spot;
         f.fillStyle(COLOURS.ink, 1).fillRect(left, top, width, height);
-        if (tail) f.fillTriangle(cx - 2.5, bottom - 0.5, cx + 2.5, bottom - 0.5, cx, bottom + CHIP_GAP + 2);
+        f.fillTriangle(tail.left, tail.y - 0.5, tail.right, tail.y - 0.5, tail.tipX, tail.tipY);
         f.fillStyle(this.chipBorder(gauge), 1).fillRect(left + 1, top + 1, width - 2, height - 2);
         f.fillStyle(COLOURS.cream, 1).fillRect(left + CHIP_FRAME, top + CHIP_FRAME, width - 2 * CHIP_FRAME, height - 2 * CHIP_FRAME);
         const midY = top + height / 2;
         const iconX = left + CHIP_FRAME + CHIP_PAD_X + icon / 2;
-        const texture = foodTexture(this.ctx.scene, gauge.dish, gauge.band);
-        if (texture) {
-            if (chip.icon.texture.key !== texture) chip.icon.setTexture(texture);
+        const art = foodTexture(this.ctx.scene, gauge.dish, gauge.band);
+        if (art) {
+            if (chip.icon.texture.key !== art.key || (art.frame !== undefined && chip.icon.frame.name !== art.frame)) {
+                chip.icon.setTexture(art.key, art.frame);
+            }
             chip.icon.setPosition(iconX, midY).setDisplaySize(icon, icon).setVisible(true);
         } else {
             chip.icon.setVisible(false);
@@ -364,10 +357,15 @@ export class StationPrompts {
         const sin = Math.sin(angle);
         this.g
             .lineStyle(width, colour, 1)
-            .lineBetween(x + cos * (RING_R - 2.5), y + sin * (RING_R - 2.5), x + cos * (RING_R + 2.5), y + sin * (RING_R + 2.5));
+            .lineBetween(
+                x + cos * (RING_R - DIAL.tickReach),
+                y + sin * (RING_R - DIAL.tickReach),
+                x + cos * (RING_R + DIAL.tickReach),
+                y + sin * (RING_R + DIAL.tickReach),
+            );
     }
 
-    private arc(from: number, to: number, colour: number, alpha: number, x: number, y: number, width = 2, radius = RING_R): void {
+    private arc(from: number, to: number, colour: number, alpha: number, x: number, y: number, width = 2, radius: number = RING_R): void {
         if (to <= from) return;
         const start = -Math.PI / 2;
         this.g

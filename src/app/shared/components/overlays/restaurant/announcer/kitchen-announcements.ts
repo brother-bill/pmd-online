@@ -24,7 +24,8 @@ import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
  *   burn (urgent), burnt (urgent); and a timed dish's band as it crosses
  *   into each ("Stove 2: the Steak is medium now"), which is its "ready";
  * - **the clock** — the day's rule as the countdown starts, doors open,
- *   one minute left, last orders, doors closed;
+ *   one minute left, last orders, the doors closing on a room still
+ *   serving, the day closed;
  * - **the day's events** (§14): a power cut coming / on / over, the rush,
  *   the critic's arrival, a spill, a crate sold out, the restock;
  * - **the sign** (R18): the host hung a new name in planning — said to every
@@ -74,6 +75,10 @@ export function kitchenAnnouncements(prev: KitchenState | undefined, state: Kitc
     }
     if (state.phase === 'lastOrders' && prev.phase !== 'lastOrders') {
         lines.push({ key: 'story.restaurant.hud.lastOrders', params: {} });
+    }
+    // The clock ran out with customers still in: the room empties before the day closes.
+    if (state.phase === 'lastOrders' && prev.tick < prev.clock.end && state.tick >= state.clock.end) {
+        lines.push({ key: 'story.restaurant.hud.closing', params: {} });
     }
     if (state.phase === 'ended' && prev.phase !== 'ended') {
         lines.push({ key: 'story.restaurant.a11y.closed', params: {} });

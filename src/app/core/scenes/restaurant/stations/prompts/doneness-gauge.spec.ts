@@ -4,7 +4,11 @@ import { RECIPES } from '../../../../../shared/config/recipes.config';
 import { DONENESS_LOOKS, donenessWordKey } from '../../../../../shared/config/restaurant/doneness-look';
 import { gridOf, initKitchen } from '../../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState, Order } from '../../../../../shared/lib/kitchen/kitchen-machine';
-import { chipLanes, donenessGauge, wantedBands } from './doneness-gauge';
+import { BLUEPRINTS } from '../../../../../shared/config/restaurant/blueprints';
+import { CAFE_SURFACE_LIFT } from '../../../../../shared/config/restaurant/cafe-furniture';
+import { ROOM_CELL_PX } from '../../restaurant-map';
+import { DIAL, dialRect, donenessGauge, layoutGauges, wantedBands } from './doneness-gauge';
+import type { GaugeAnchor, GaugeRect, GaugeSpot } from './doneness-gauge';
 
 /**
  * The doneness gauge (owner playtest 2026-11-13: "The UI circle for the steak
@@ -135,27 +139,144 @@ describe('the doneness gauge (owner playtest 2026-11-13)', () => {
     });
 });
 
-describe('chip lanes: two pans side by side never print their words across each other', () => {
-    it('keeps a lone chip, and chips that do not touch, on the dial', () => {
-        expect(chipLanes([{ x: 40, width: 30, row: 1 }])).toEqual([0]);
-        expect(chipLanes([{ x: 40, width: 14, row: 1 }, { x: 56, width: 14, row: 1 }])).toEqual([0, 0]);
+describe('the gauges of a row of stoves never print across each other (café item 11)', () => {
+    const PX = ROOM_CELL_PX;
+    /** Where `index.ts` centres a stove's dial: the middle of its block's top. */
+    const centreOf = (c: number, w: number) => ({ x: (c % w) * PX + PX / 2, y: Math.floor(c / w) * PX + PX / 2 - CAFE_SURFACE_LIFT });
+    const overlaps = (a: GaugeRect, b: GaugeRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const chip = (x: number, width: number, y = 18, height = 13): GaugeAnchor => ({ x, y, width, height });
+
+    /** No two boxes touch; every dial is in its own cell; every chip's tail runs from it to its own dial. */
+    function expectClear(anchors: readonly GaugeAnchor[], spots: readonly GaugeSpot[], what: string): void {
+        const boxes = spots.flatMap((spot, i) => [
+            { name: `dial ${i}`, box: spot.dial },
+            { name: `chip ${i}`, box: spot.chip },
+        ]);
+        for (let a = 0; a < boxes.length; a++) {
+            for (let b = a + 1; b < boxes.length; b++) {
+                expect(overlaps(boxes[a].box, boxes[b].box), `${what}: ${boxes[a].name} × ${boxes[b].name}`).toBe(false);
+            }
+        }
+        spots.forEach((spot, i) => {
+            const { x, width, height } = anchors[i];
+            const cellLeft = Math.floor(x / PX) * PX;
+            expect(spot.dial.left, `${what}: dial ${i} in its cell`).toBeGreaterThanOrEqual(cellLeft);
+            expect(spot.dial.right, `${what}: dial ${i} in its cell`).toBeLessThanOrEqual(cellLeft + PX);
+            expect(spot.dial.bottom - spot.dial.top).toBeLessThanOrEqual(PX);
+            expect(spot.chip.right - spot.chip.left).toBeCloseTo(width);
+            expect(spot.chip.bottom - spot.chip.top).toBeCloseTo(height);
+            // The tail: on the chip's bottom edge, pointing at the top of ITS dial.
+            const { tail } = spot;
+            expect(tail.y, `${what}: tail ${i}`).toBe(spot.chip.bottom);
+            expect(tail.left, `${what}: tail ${i}`).toBeGreaterThanOrEqual(spot.chip.left);
+            expect(tail.right, `${what}: tail ${i}`).toBeLessThanOrEqual(spot.chip.right);
+            expect(tail.right - tail.left, `${what}: tail ${i}`).toBeGreaterThan(0);
+            expect([tail.tipX, tail.tipY], `${what}: tail ${i}`).toEqual([x, spot.dial.top]);
+            expect(tail.tipY, `${what}: tail ${i} runs down`).toBeGreaterThan(tail.y);
+        });
+        // In each row the tails keep the stoves' order, so no two cross.
+        const order = anchors.map((anchor, i) => i).sort((a, b) => anchors[a].y - anchors[b].y || anchors[a].x - anchors[b].x);
+        for (let k = 1; k < order.length; k++) {
+            const [p, q] = [order[k - 1], order[k]];
+            if (anchors[p].y !== anchors[q].y) continue;
+            expect(spots[p].tail.right, `${what}: tails ${p} and ${q}`).toBeLessThanOrEqual(spots[q].tail.left);
+        }
+    }
+
+    it('keeps the whole dial — brackets, dividers, pip — inside half a cell', () => {
+        expect(DIAL.extent).toBeLessThan(PX / 2);
+        expect(DIAL.extent).toBeGreaterThanOrEqual(DIAL.bracketOut + DIAL.bracketWidth / 2);
+        expect(DIAL.extent).toBeGreaterThanOrEqual(DIAL.radius + DIAL.track / 2);
+        expect(DIAL.extent).toBeGreaterThanOrEqual(DIAL.radius + DIAL.pipRim);
+        expect(DIAL.extent).toBeGreaterThanOrEqual(Math.hypot(DIAL.radius + DIAL.tickReach, 1));
+        expect(DIAL.bracketIn - DIAL.bracketWidth / 2).toBeGreaterThan(0);
+        expect(dialRect(40, 18)).toEqual({ left: 40 - DIAL.extent, top: 18 - DIAL.extent, right: 40 + DIAL.extent, bottom: 18 + DIAL.extent });
     });
 
-    it('steps a chip that would overlap its left neighbour up a lane', () => {
-        // Two adjacent stoves (16 px apart), "Well done" and "Medium" both wider than a cell.
-        expect(chipLanes([{ x: 56, width: 38, row: 1 }, { x: 40, width: 40, row: 1 }])).toEqual([1, 0]);
-        // Three in a row: the middle one up, the third back down beside the first if it clears it.
-        expect(chipLanes([{ x: 24, width: 30, row: 1 }, { x: 40, width: 30, row: 1 }, { x: 72, width: 30, row: 1 }])).toEqual([0, 1, 0]);
-        // …and up again when it does not.
-        expect(chipLanes([{ x: 24, width: 30, row: 1 }, { x: 40, width: 30, row: 1 }, { x: 50, width: 30, row: 1 }])).toEqual([0, 1, 2]);
+    it('centres a lone chip, and chips that clear each other, over their own stoves', () => {
+        const [lone] = layoutGauges([chip(40, 30)]);
+        expect([lone.chip.left, lone.chip.right]).toEqual([25, 55]);
+        expect(lone.tail.left + 2.5).toBe(40);
+        const pair = layoutGauges([chip(40, 14), chip(56, 14)]);
+        expect(pair.map(spot => (spot.chip.left + spot.chip.right) / 2)).toEqual([40, 56]);
     });
 
-    it('keeps the gap it is given between chips', () => {
-        expect(chipLanes([{ x: 0, width: 10, row: 0 }, { x: 10.5, width: 10, row: 0 }], 1)).toEqual([0, 1]);
-        expect(chipLanes([{ x: 0, width: 10, row: 0 }, { x: 11.5, width: 10, row: 0 }], 1)).toEqual([0, 0]);
+    it('slides two wide chips apart, sharing the shift, each tail still on its own stove', () => {
+        const anchors = [chip(56, 40), chip(40, 40)];
+        const spots = layoutGauges(anchors, { gap: 1 });
+        // Side by side on one line, one gap apart, centred on the pair of stoves.
+        expect(spots[1].chip.right + 1).toBe(spots[0].chip.left);
+        expect((spots[1].chip.left + spots[0].chip.right) / 2).toBe(48);
+        expect(spots[0].chip.bottom).toBe(spots[1].chip.bottom);
+        expectClear(anchors, spots, 'two wide');
+    });
+
+    it('keeps a run inside the room while it fits, and lets it out only when it cannot', () => {
+        const anchors = [chip(24, 60), chip(40, 60)];
+        const kept = layoutGauges(anchors, { bounds: { left: 0, right: 384 } });
+        expect(kept[0].chip.left).toBe(0);
+        expectClear(anchors, kept, 'at the wall');
+        const wide = [chip(24, 300), chip(40, 300)];
+        const out = layoutGauges(wide, { bounds: { left: 0, right: 384 } });
+        expectClear(wide, out, 'wider than the room');
     });
 
     it('lays out each row of stoves on its own', () => {
-        expect(chipLanes([{ x: 40, width: 40, row: 1 }, { x: 40, width: 40, row: 5 }])).toEqual([0, 0]);
+        const spots = layoutGauges([chip(40, 40, 18), chip(40, 40, 98)]);
+        expect(spots[0].chip.left).toBe(spots[1].chip.left);
+        expect(spots[0].chip.bottom).toBe(18 - DIAL.extent - 4);
+    });
+
+    it('every launch blueprint, every stove cooking at once: no dial or chip touches another, each chip points at its stove', () => {
+        // A chip is the food (9 px), the word and a 3.5 px pad and frame each side:
+        // from the phone's Glance (no word) to "Well done ✓ !" raised by the readable floor.
+        const widths = [16, 24, 40, 56, 72, 104, 160];
+        const heights = [13, 26];
+        for (const blueprint of BLUEPRINTS) {
+            const s = initKitchen({
+                seed: 7,
+                blueprintId: blueprint.id,
+                menu: [...blueprint.defaultMenu],
+                appliances: ['second_stove'],
+                chefs: [{ peer: 'me', species: '0025' }],
+                countdownSeconds: 0,
+            });
+            const grid = gridOf(s);
+            const stoves: number[] = [];
+            grid.stations.forEach((station, at) => {
+                if (station.kind !== 'stove') return;
+                // A steak in every stove's vessel, at medium: every one shows a gauge.
+                const vessel = s.items[s.cells[at].holds[0]];
+                vessel.kind = 'pan';
+                const id = s.nextId++;
+                s.items[id] = { id, kind: 'ing', itemId: 'steak', via: [], progress: 0 };
+                vessel.contents = [id];
+                vessel.progress = R.doneness['steak'].bandSeconds[1] * R.tickHz;
+                expect(donenessGauge(s, vessel)?.ring, `${blueprint.id} stove ${station.c}`).not.toBeNull();
+                stoves.push(station.c);
+            });
+            // The second stove is in: every launch layout cooks on a row of at least three side by side.
+            expect(stoves.length, blueprint.id).toBeGreaterThanOrEqual(3);
+            const bounds = { left: 0, right: grid.w * PX };
+            const sets: number[][] = [
+                ...widths.map(width => stoves.map(() => width)),
+                stoves.map((c, i) => widths[(i * 3) % widths.length]),
+                stoves.map((c, i) => widths[widths.length - 1 - ((i * 2) % widths.length)]),
+            ];
+            for (const set of sets) {
+                for (const height of heights) {
+                    const anchors = stoves.map((c, i) => ({ ...centreOf(c, grid.w), width: set[i], height }));
+                    const spots = layoutGauges(anchors, { gap: 1, drop: 4, tailHalf: 2.5, tailInset: 2, bounds });
+                    const what = `${blueprint.id} [${set.join(', ')}]×${height}`;
+                    expectClear(anchors, spots, what);
+                    for (const spot of spots) {
+                        if (set.reduce((sum, w) => sum + w + 1, -1) <= bounds.right) {
+                            expect(spot.chip.left, `${what} in the room`).toBeGreaterThanOrEqual(0);
+                            expect(spot.chip.right, `${what} in the room`).toBeLessThanOrEqual(bounds.right);
+                        }
+                    }
+                }
+            }
+        }
     });
 });

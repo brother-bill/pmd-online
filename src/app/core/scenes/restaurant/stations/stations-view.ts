@@ -7,6 +7,7 @@ import type { KitchenItem, KitchenState } from '../../../../shared/lib/kitchen/k
 import { cookTicks, ingredientKey, timedDishIn } from '../../../../shared/lib/kitchen/kitchen-recipes';
 import { DONENESS_LOOKS } from '../../../../shared/config/restaurant/doneness-look';
 import { foodTexture } from './food-art';
+import type { FoodArt } from './food-art';
 import {
     DISTRICT_DEPTHS,
     WALKER_FEET_DY,
@@ -160,7 +161,7 @@ function fallbackColour(itemId: string | undefined): number {
 export class StationsView {
     private readonly crateIcons = new Map<number, Phaser.GameObjects.Image>();
     /** Crate cell → the texture its ingredient draws with, once it exists (read by the order bubble). */
-    private readonly crateTextures = new Map<number, string>();
+    private readonly crateTextures = new Map<number, FoodArt>();
     /** Station index → a crate's word on its front: its ingredient. */
     private readonly crateTags = new Map<number, { text: Phaser.GameObjects.Text; colour: string }>();
     private readonly crateCalls: CrateCalls;
@@ -268,17 +269,17 @@ export class StationsView {
         const { x } = this.centre(station.c);
         const bottom = (Math.floor(station.c / this.ctx.grid.w) + 1) * PX;
         const icon = this.ctx.scene.add
-            .image(x, bottom - CAFE_CRATE_ICON.rise, texture)
+            .image(x, bottom - CAFE_CRATE_ICON.rise, texture.key, texture.frame)
             .setDisplaySize(CAFE_CRATE_ICON.size, CAFE_CRATE_ICON.size)
             .setDepth(this.rowDepth(station.c) + ON_ROW);
         this.crateIcons.set(station.c, icon);
         this.crateTextures.set(station.c, texture);
     }
 
-    /** The texture an ingredient's crate shows, or null until it is in the registry. */
-    private crateTexture(itemId: string): string | null {
+    /** The picture an ingredient's crate shows, or null until it is in the registry. */
+    private crateTexture(itemId: string): FoodArt | null {
         const texture = itemTexture(itemId);
-        if (texture) return this.ctx.scene.textures.exists(texture) ? texture : null;
+        if (texture) return this.ctx.scene.textures.exists(texture) ? { key: texture } : null;
         const timed = timedDishIn('pan', [ingredientKey(itemId, [])]);
         return timed ? foodTexture(this.ctx.scene, timed.id, -1) : null;
     }
@@ -604,7 +605,7 @@ export class StationsView {
             ui.fillStyle(COLOURS.call, 1).fillRoundedRect(cx - 6, top, 12, 10, 2.5);
             ui.fillTriangle(cx - 2, top + 9, cx + 2, top + 9, cx, top + 12.5);
             const texture = this.crateTextures.get(c);
-            if (texture) this.images.take(texture, cx, top + 5, 8, UI_DEPTH + 0.5);
+            if (texture) this.images.takeSized(texture.key, cx, top + 5, 8, 8, UI_DEPTH + 0.5, 0.5, 0.5, texture.frame);
             else this.glyphs.take('!', cx, top + 10, UI_DEPTH + 1, CALL_MARK_COLOUR);
         }
     }
@@ -761,17 +762,16 @@ export class StationsView {
     }
 
     /**
-     * A timed dish, drawn: a steak is an oval with its fat edge (sear marks
-     * once it is past raw), hotcakes a round stack. `band` -1 is raw, 0–2
-     * the dish's bands, 3 burnt — the colour is `DONENESS_LOOKS`'. Each
-     * (dish, band) is painted once into its own texture (`foodTexture`) and
-     * drawn through the image pool, so it sorts ABOVE the published pan and
-     * plate sprites it sits in, as a textured token does. The painter is
-     * `food-art.ts`'s, shared with the doneness gauge's chip.
+     * A timed dish at a doneness band (-1 raw, 0–2 the dish's bands, 3
+     * burnt): the café atlas's frame for it, or while that is not in, the
+     * painting `food-art.ts` makes from `DONENESS_LOOKS` (`foodTexture`,
+     * shared with the doneness gauge's chip). Drawn through the image pool,
+     * so it sorts ABOVE the published pan and plate sprites it sits in, as a
+     * textured token does.
      */
     private drawFood(dishId: string, band: number, x: number, y: number, size: number, depth: number): void {
-        const texture = foodTexture(this.ctx.scene, dishId, band);
-        if (texture) this.images.take(texture, x, y, size, depth + 0.0003);
+        const art = foodTexture(this.ctx.scene, dishId, band);
+        if (art) this.images.takeSized(art.key, x, y, size, size, depth + 0.0003, 0.5, 0.5, art.frame);
     }
 
     /** An ingredient's texture, or a coloured dot until it lands. */

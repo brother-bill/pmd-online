@@ -137,6 +137,34 @@ export const CAFE_VESSEL_ART = {
     plateStack: { frame: 'plate_stack', w: 14, h: 17 },
 } as const satisfies Readonly<Record<string, CafeFrame>>;
 
+/**
+ * A timed dish's frames in the café atlas, one per stage: raw, its three
+ * bands (`DishDef.doneness` order), burnt (`docs/design/cafe-art/inventory.md`,
+ * "Timed food and the doneness gauge"). Each is 12×12, seen from above.
+ *
+ * The v1 atlas has none of them yet: they come from the PixelLab pipeline.
+ * Until they are in, `foodTexture()` (`stations/food-art.ts`) paints the food
+ * from `DONENESS_LOOKS`, and it keeps doing so for any frame the loaded atlas
+ * lacks, so a cached v1 atlas never shows a gap.
+ */
+export const CAFE_FOOD_FRAMES: Readonly<Record<string, readonly [string, string, string, string, string]>> = {
+    steak: ['food_steak_raw', 'food_steak_rare', 'food_steak_medium', 'food_steak_well', 'food_steak_burnt'],
+    hotcakes: ['food_hotcakes_batter', 'food_hotcakes_fluffy', 'food_hotcakes_golden', 'food_hotcakes_crispy', 'food_hotcakes_burnt'],
+};
+
+/** A food frame's size in art px. */
+export const CAFE_FOOD_FRAME_PX = 12;
+
+/**
+ * The atlas frame for a timed dish at `band` (-1 raw, 0–2 its bands, 3
+ * burnt), or null for a dish without frames or a band outside that range.
+ */
+export function cafeFoodFrame(dishId: string, band: number): string | null {
+    const frames = CAFE_FOOD_FRAMES[dishId];
+    if (!frames || !Number.isInteger(band)) return null;
+    return frames[band + 1] ?? null;
+}
+
 /** The lobby's chef's table (two cells) and the records board's plaque. */
 export const CAFE_CHEF_TABLE: CafeFrame = { frame: 'chef_table', w: 32, h: 18 };
 export const CAFE_RECORDS_PLAQUE: CafeFrame = { frame: 'records_plaque', w: 12, h: 14 };

@@ -22,11 +22,20 @@
             </button>
         </div>
 
-        <div ngTabPanel class="panel" id="wiki-panel-comments" value="comments">
-            <ng-template ngTabContent><app-wiki-comments /></ng-template>
-        </div>
-        <div ngTabPanel class="panel" id="wiki-panel-patch-notes" value="patch-notes">
-            <ng-template ngTabContent><app-wiki-patch-notes /></ng-template>
+        <!--
+            Each panel is built the first time it is shown and then kept
+            (preserveContent), so a switch back never rebuilds or re-reads it.
+            The min-height holds the outgoing panel's height until the
+            incoming one has something to show, so a swap never shrinks the
+            section under the reader.
+        -->
+        <div #panels class="panels" [style.min-height.px]="reservedHeight()">
+            <div ngTabPanel class="panel" id="wiki-panel-comments" value="comments" [preserveContent]="true">
+                <ng-template ngTabContent><app-wiki-comments /></ng-template>
+            </div>
+            <div ngTabPanel class="panel" id="wiki-panel-patch-notes" value="patch-notes" [preserveContent]="true">
+                <ng-template ngTabContent><app-wiki-patch-notes /></ng-template>
+            </div>
         </div>
     </div>
 </section>

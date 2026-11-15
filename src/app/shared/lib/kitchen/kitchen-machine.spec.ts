@@ -226,8 +226,8 @@ describe('kitchen machine — determinism (doc 45 §3.1, §8.1)', () => {
 });
 
 describe('kitchen machine — the clock and the schedule', () => {
-    it('counts down, serves, calls last orders and closes at the configured ticks', () => {
-        let s = initKitchen(setup({ countdownSeconds: 3, serviceSeconds: 60 }));
+    it('counts down, serves, calls last orders and closes an empty room at the configured ticks', () => {
+        let s = quiet({ countdownSeconds: 3, serviceSeconds: 60 });
         expect(s.phase).toBe('countdown');
         expect(s.clock).toEqual({ start: 60, lastOrders: 60 + 1200 - 600, end: 60 + 1200 });
         s = run(s, 59);
@@ -239,6 +239,63 @@ describe('kitchen machine — the clock and the schedule', () => {
         s = run(s, 600);
         expect(s.phase).toBe('ended');
         expect(stepKitchen(s, [])).toBe(s);
+    });
+
+    /** One group of one walking in a tick before last orders, nobody else all day. */
+    function lateCustomer(overrides: Partial<KitchenSetup> = {}): KitchenState {
+        const s = quiet({ serviceSeconds: 60, ...overrides });
+        s.schedule = [{ tick: s.clock.lastOrders - 1, size: 1, species: ['Bidoof'], order: ['apple_slices'] }];
+        return s;
+    }
+
+    it('keeps the doors closed on a customer still waiting at the end: the day closes when they storm off and are gone', () => {
+        let s = run(lateCustomer(), 1200);
+        expect(s.tick).toBe(s.clock.end);
+        expect(s.customers).toHaveLength(1);
+        expect(s.phase).toBe('lastOrders');
+        while (s.phase !== 'ended') {
+            expect(s.tick, 'the cap is never needed while patience runs').toBeLessThan(s.clock.end + R.closingMaxSeconds * R.tickHz);
+            s = stepKitchen(s, []);
+        }
+        expect(s.customers).toEqual([]);
+        expect(s.score.lost).toBe(1);
+    });
+
+    it('serves a waiting customer after the clock ran out: they eat, pay and leave, and then the day closes', () => {
+        let s = lateCustomer();
+        while (s.tick < s.clock.end) s = stepKitchen(s, []);
+        expect(s.customers[0].phase).toBe('waiting');
+        const [tx, ty] = atTable(s, 0);
+        s = stepKitchen(s, [ia(0, tx, ty)]);
+        expect(s.customers[0].phase).toBe('ordered');
+        give(s, 0, { kind: 'plate', contents: [], progress: 0 });
+        const food = s.nextId++;
+        s.items[food] = { id: food, ...ing('apple_red', true) };
+        s.items[s.chefs[0].held].contents = [food];
+        s = stepKitchen(s, [ia(0, tx, ty)]);
+        expect(s.customers[0].phase).toBe('eating');
+        expect(s.score.served).toBe(1);
+        const eating = s.tick;
+        while (s.phase !== 'ended') s = stepKitchen(s, []);
+        expect(s.tick).toBeGreaterThan(eating + R.eatSeconds * R.tickHz - 1);
+        expect(s.score).toMatchObject({ served: 1, lost: 0 });
+        expect(s.score.takings).toBeGreaterThan(0);
+    });
+
+    it('relaxed patience: the closing cap sends a never-leaving customer out by end + closingMaxSeconds', () => {
+        let s = run(lateCustomer({ assists: { patience: 3, speed: 0, burn: 0 } }), 1200);
+        const cap = s.clock.end + R.closingMaxSeconds * R.tickHz;
+        while (s.tick < cap - 1) s = stepKitchen(s, []);
+        expect(s.phase).toBe('lastOrders');
+        expect(s.customers[0].phase).toBe('waiting');
+        s = stepKitchen(s, []);
+        expect(s.customers[0]).toMatchObject({ phase: 'leaving', angry: true });
+        expect(s.score.lost).toBe(1);
+        while (s.phase !== 'ended') {
+            expect(s.tick, 'a walk to the door, no longer').toBeLessThan(cap + 20 * R.tickHz);
+            s = stepKitchen(s, []);
+        }
+        expect(s.customers).toEqual([]);
     });
 
     it('builds the arrival curve from the seed: nobody after last orders, more with more chefs', () => {
@@ -923,10 +980,22 @@ describe("kitchen machine — the Zosma café's guests (doc 75 §3.5)", () => {
         plateOf(s, 0, 'apple_red');
         s = stepKitchen(s, [ia(0, tx, ty)]);
         expect(s.guests![0].st).toBe('plated');
-        s.clock.end = s.tick + 1;
+        // The doors close mid-meal: the guest finishes before the day does.
+        s.clock = { ...s.clock, lastOrders: s.tick + 1, end: s.tick + 1 };
         s = stepKitchen(s, []);
-        expect(s.phase).toBe('ended');
+        expect(s.phase).toBe('lastOrders');
+        while (s.phase !== 'ended') s = stepKitchen(s, []);
         expect(s.guests![0].st).toBe('ate');
+    });
+
+    it('a guest still unfed at the closing cap leaves as nobody\'s loss, their order still open for the next service', () => {
+        let s = serving({ serviceSeconds: 60, assists: { patience: 3, speed: 0, burn: 0 } });
+        s = stepKitchen(s, [guest('g1')]);
+        while (s.tick < s.clock.end + R.closingMaxSeconds * R.tickHz) s = stepKitchen(s, []);
+        expect(s.customers[0].phase).toBe('leaving');
+        while (s.phase !== 'ended') s = stepKitchen(s, []);
+        expect(s.score.lost).toBe(0);
+        expect(s.guests![0].st).toBe('in');
     });
 
     it('a service with no guest carries no guests field, so its hash is what it always was', () => {

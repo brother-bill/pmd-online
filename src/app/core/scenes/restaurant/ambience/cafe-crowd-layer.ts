@@ -13,6 +13,7 @@ import { TABLE_TOP_LIFT, TableTops } from '../customers/table-tops';
 import { poseCustomer, seatFacing, type CustomerBody } from '../customers/customer-pose';
 import { WALK_SPACING_PX } from '../customers/customer-layer';
 import { WalkSpacing, type WalkPoint } from '../customers/walk-spacing';
+import { applyCustomerShadow, customerShadow, tableDepth } from '../customers/seated-shadow';
 import type { RestaurantLayout } from '../restaurant-map';
 import { cellCentre, unitsToWorld } from '../restaurant-map';
 import { CROWD_TICK_HZ, CafeCrowd } from './cafe-crowd';
@@ -212,15 +213,18 @@ export class CafeCrowdLayer {
         const { sprite, shadow } = body.actor;
         sprite.setPosition(at.x, at.y);
         shadow.setPosition(at.x, at.y);
-        sortMonByFeet(sprite, shadow);
+        // The body by its feet; its shadow by `customerShadow` (under the table once seated).
+        const depth = sortMonByFeet(sprite);
 
         const dx = guest.x - from.x;
         const dy = guest.y - from.y;
         const moving = dx !== 0 || dy !== 0;
         const seated = !moving && guest.path.length === 0 && party.beat !== 'entering' && party.beat !== 'leaving';
+        const table = seated ? this.deps.room.grid.stations[party.table].c : -1;
+        applyCustomerShadow(shadow, customerShadow(depth, seated ? tableDepth(table, this.deps.layout.w) : null));
         let facing = body.facing;
         if (moving) facing = stageDirection(dx, dy);
-        else if (seated) facing = seatFacing(this.deps.layout.w, guest.seat, this.deps.room.grid.stations[party.table].c);
+        else if (seated) facing = seatFacing(this.deps.layout.w, guest.seat, table);
         poseCustomer(body, moving ? 'walk' : seated && party.beat === 'eat' ? 'eat' : 'idle', facing);
     }
 

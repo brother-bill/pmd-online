@@ -124,6 +124,30 @@ describe('kitchenAnnouncements', () => {
         for (const line of lines) expect(resolveCustomerLine(line, en)).not.toMatch(/\{\{/);
     });
 
+    it('says the doors closed on a room still serving, once, and then the day closing (owner playtest 2026-11-15)', () => {
+        const start = initKitchen(setup({ countdownSeconds: 0, serviceSeconds: 60 }));
+        start.schedule = [{ tick: start.clock.lastOrders - 1, size: 1, species: ['Bidoof'], order: ['apple_slices'] }];
+        const { lines, state } = listen(start, 10_000);
+        expect(state.phase).toBe('ended');
+        expect(state.tick).toBeGreaterThan(state.clock.end);
+        const heard = keys(lines);
+        expect(heard.filter(key => key === 'hud.closing')).toHaveLength(1);
+        expect(heard.indexOf('hud.closing')).toBeGreaterThan(heard.indexOf('hud.lastOrders'));
+        expect(heard.indexOf('hud.closing')).toBeLessThan(heard.indexOf('a11y.closed'));
+        expect(resolveCustomerLine({ key: 'story.restaurant.hud.closing', params: {} }, en)).toBe(
+            'Doors closed! Serve the last tables.',
+        );
+    });
+
+    it('an empty room at the clock\'s end closes with no closing line', () => {
+        const start = initKitchen(setup({ countdownSeconds: 0, serviceSeconds: 60 }));
+        start.schedule = [];
+        const { lines, state } = listen(start, 10_000);
+        expect(state.tick).toBe(state.clock.end);
+        expect(keys(lines)).not.toContain('hud.closing');
+        expect(keys(lines)[lines.length - 1]).toBe('a11y.closed');
+    });
+
     it('hears a pot ready on stove 1, then about to burn and burning — both urgent', () => {
         const s = initKitchen(setup({ countdownSeconds: 0 }));
         s.schedule = [];

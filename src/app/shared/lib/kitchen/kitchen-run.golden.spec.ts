@@ -104,15 +104,24 @@ const MOVED = [
  * longer. The bot puts a steak on, takes the next order while it cooks, and
  * plates it in the ticket's band: 7/7/8 dishes where it served 7/4/7, every
  * day 2★. The plate-rack buy is unchanged: 521 − 150 + 498 + 507 = 1,376.
+ *
+ * Re-pinned by the café's pacing and closing (owner playtest 2026-11-15,
+ * #4264 items 1 and 2). The arrival curve is nearly flat with every gap held
+ * to 5–45 s, so each day's schedule differs. A day no longer closes on the
+ * clock with customers still in: it runs on until the room is empty, at most
+ * `closingMaxSeconds` past the end. Under relaxed patience nobody storms off
+ * before that cap, and the bot feeds the last tables, so it serves 8/8/9
+ * dishes where it served 7/7/8. Nobody was lost, and every day is still 2★.
+ * The plate-rack buy is unchanged: 607 − 150 + 565 + 549 = 1,571.
  */
 const GOLDEN = {
-    // 521 − 150 (the plate rack) + 498 + 507.
-    till: 1376,
-    hash: 507963805,
+    // 607 − 150 (the plate rack) + 565 + 549.
+    till: 1571,
+    hash: 3860110448,
     ledger: [
-        { day: 1, takings: 521, served: 7, lost: 0, limit: 4, stars: 2, mods: [] },
-        { day: 2, takings: 498, served: 7, lost: 0, limit: 4, stars: 2, mods: ['picky'] },
-        { day: 3, takings: 507, served: 8, lost: 0, limit: 4, stars: 2, mods: ['outage'] },
+        { day: 1, takings: 607, served: 8, lost: 0, limit: 4, stars: 2, mods: [] },
+        { day: 2, takings: 565, served: 8, lost: 0, limit: 4, stars: 2, mods: ['picky'] },
+        { day: 3, takings: 549, served: 9, lost: 0, limit: 4, stars: 2, mods: ['outage'] },
     ],
 };
 
