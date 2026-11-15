@@ -17,6 +17,7 @@ import { CustomerBubbles, dishIconKey, loadDishIcons } from './customer-bubbles'
 import { poseCustomer, seatFacing, type CustomerBody } from './customer-pose';
 import { KITCHEN_TEXT_PX } from '../kitchen-text';
 import { TABLE_TOP_LIFT, TableTops } from './table-tops';
+import { applyCustomerShadow, customerShadow, tableDepth } from './seated-shadow';
 
 /**
  * The two services this layer needs that `KitchenLayerContext` does not
@@ -231,17 +232,19 @@ export class CustomerLayer implements KitchenLayer {
         const { sprite, shadow } = body.actor;
         sprite.setPosition(at.x, at.y);
         shadow.setPosition(at.x, at.y);
-        sortMonByFeet(sprite, shadow);
+        // The body by its feet; its shadow by `customerShadow` (under the table once seated).
+        const depth = sortMonByFeet(sprite);
 
         const dx = to.x - from.x;
         const dy = to.y - from.y;
         const moving = dx !== 0 || dy !== 0;
+        const seated = !moving && to.seat >= 0 && group.table >= 0 && to.path.length === 0;
+        const table = seated ? this.context.grid.stations[group.table].c : -1;
+        applyCustomerShadow(shadow, customerShadow(depth, seated ? tableDepth(table, this.context.layout.w) : null));
         let facing = body.facing;
         if (moving) facing = stageDirection(dx, dy);
-        else if (to.seat >= 0 && group.table >= 0 && to.path.length === 0) {
-            // Seated: face the table they are eating at.
-            facing = seatFacing(this.context.layout.w, to.seat, this.context.grid.stations[group.table].c);
-        }
+        // Seated: face the table they are eating at.
+        else if (seated) facing = seatFacing(this.context.layout.w, to.seat, table);
         poseCustomer(body, moving ? 'walk' : group.phase === 'eating' ? 'eat' : 'idle', facing);
     }
 

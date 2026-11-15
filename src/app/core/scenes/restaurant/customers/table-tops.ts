@@ -1,7 +1,6 @@
 import type Phaser from 'phaser';
 import { CAFE_SURFACE_LIFT } from '../../../../shared/config/restaurant/cafe-furniture';
-import { districtPropDepth } from '../../district/district-plumbing';
-import { ROOM_CELL_PX } from '../restaurant-map';
+import { tableDepth } from './seated-shadow';
 
 /**
  * What lies on the dining tables — dirty plates, a party's tab, an idle
@@ -10,6 +9,9 @@ import { ROOM_CELL_PX } from '../restaurant-map';
  * table ROW, a hair over that row's furniture: a customer walking in front
  * of a table still covers what is on it, and nothing hides under the table.
  */
+/** How far over its table's depth what lies on it is drawn: over the cloth (+ 0.0002, `restaurant.scene.ts`). */
+export const TABLE_FOOD_DEPTH_LIFT = 0.0003;
+
 export class TableTops {
     private readonly rows = new Map<number, Phaser.GameObjects.Graphics>();
 
@@ -20,7 +22,7 @@ export class TableTops {
         const row = Math.floor(c / w);
         let g = this.rows.get(row);
         if (!g) {
-            g = this.scene.add.graphics().setDepth(districtPropDepth((row + 1) * ROOM_CELL_PX) + 0.0003);
+            g = this.scene.add.graphics().setDepth(tableDepth(c, w) + TABLE_FOOD_DEPTH_LIFT);
             this.rows.set(row, g);
         }
         return g;
