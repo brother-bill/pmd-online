@@ -156,6 +156,24 @@ chip. Posting sends `gameVersion` from `BuildVersionService`, omitted for
 `story.wiki.discussion.*`, `story.wiki.patchNotes.*` and the `filter` /
 `version*` keys under `story.wiki.comments`.
 
+**No flicker on a switch** (#4263). Each panel is built the first time it is
+shown and then kept (`preserveContent` on both `ngTabPanel`s), so switching
+back neither rebuilds it nor re-reads it. `PatchNotesService` keeps the first
+page of notes for the life of the page (a failed read is not kept, the same
+rule as `listReleases`); once the Comments filter's release walk has read its
+own first page, that page — at the contract's ceiling, with the server's real
+cursor after it — is the first page, and a walk still in flight is shared
+rather than asked twice. The discussion warms that read on mount, and the
+Patch notes panel draws a page already in hand (`firstPageInHand`) in its
+first render. When it cannot, the panels' container holds the outgoing
+panel's height as a `min-height` until the incoming panel has settled —
+notes, the empty line or the unreachable line — so the section never shrinks
+under the reader; the hold is let go in one step, with no transition. In the
+Comments tab a patch-filter change keeps the old rows on screen with
+`aria-busy="true"` until the new page replaces them (the read serial still
+lets only the last choice land); if that read fails the old rows go, since
+they belong to another patch, and the retry line takes their place.
+
 ## Rendering and accessibility
 
 The wiki is outside the game's transformed overlay. Its own scrolling host

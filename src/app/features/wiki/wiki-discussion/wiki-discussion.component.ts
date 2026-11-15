@@ -10,10 +10,12 @@ import {
     viewChild,
     viewChildren,
 } from '@angular/core';
+import type { ElementRef } from '@angular/core';
 import { Tab, TabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WikiCommentsComponent } from '../wiki-comments/wiki-comments.component';
 import { WikiPatchNotesComponent } from '../wiki-patch-notes/wiki-patch-notes.component';
+import { PatchNotesService } from '../wiki-patch-notes/patch-notes.service';
 
 /**
  * The two tabs, by the fragment that opens each one. A tab's value IS its
@@ -41,8 +43,16 @@ function tabFromHash(hash: string): WikiDiscussionTab | null {
  * `aria-selected`, `aria-controls`, roving tabindex, and Left/Right/Home/End
  * all come from `ngTabList`. Selection follows focus — both panels are cheap
  * once loaded and APG recommends it when they are — and each panel's content
- * is deferred (`ngTabContent`) so a reader who never opens Patch notes never
- * fetches them.
+ * is deferred (`ngTabContent`) so a panel is built the first time it is shown.
+ *
+ * **A switch never flickers** (#4263). Each panel is kept once built
+ * (`preserveContent`), so switching back neither rebuilds it nor re-reads it.
+ * The Patch notes' first page is warmed here, on mount, and kept by
+ * `PatchNotesService`, so that panel usually draws its notes in its first
+ * render. When it cannot (the read is still out), the panels' container keeps
+ * the OUTGOING panel's height (`reservedHeight`) until the incoming panel has
+ * settled — rows, an empty line or an unreachable line — so the section never
+ * shrinks to a "Loading…" line under the reader and springs back.
  *
  * **The URL hash follows the selection**, so a tab can be shared as a link:
  * `/wiki#patch-notes` opens that tab, choosing a tab rewrites the hash with
@@ -52,7 +62,8 @@ function tabFromHash(hash: string): WikiDiscussionTab | null {
  * selected and the hash is left alone until a tab is actually chosen.
  *
  * **Nothing animates.** A panel swap is an instant show/hide for every reader,
- * so there is no motion for `prefers-reduced-motion` to turn off.
+ * and the held height is let go in one step, so there is no motion for
+ * `prefers-reduced-motion` to turn off.
  *
  * **One reach past Aria's public surface**, and it is a workaround with a
  * spec on it: `ngTabList` (21.2) moves its roving "active" tab to the
@@ -87,9 +98,23 @@ export class WikiDiscussionComponent {
 
     private readonly tabList = viewChild.required(TabList);
     private readonly tabs = viewChildren(Tab);
+    private readonly panels = viewChild.required<ElementRef<HTMLElement>>('panels');
+    private readonly comments = viewChild(WikiCommentsComponent);
+    private readonly patchNotes = viewChild(WikiPatchNotesComponent);
+
+    /**
+     * The outgoing panel's height, held as the panels' min-height while the
+     * incoming panel has nothing to show yet; `null` = nothing held.
+     */
+    protected readonly reservedHeight = signal<number | null>(null);
 
     constructor() {
         const view = this.document.defaultView;
+
+        // Warm the Patch notes' first page, so that tab usually opens drawn.
+        void inject(PatchNotesService).listNotes();
+
+        this.releaseHeightWhenSettled();
 
         // Tab → hash. Only when the hash says something else: a first render
         // with no hash leaves the URL exactly as the reader typed it.
@@ -110,7 +135,7 @@ export class WikiDiscussionComponent {
         if (view) {
             const onHashChange = () => {
                 const tab = tabFromHash(this.document.location.hash);
-                if (tab) this.selected.set(tab);
+                if (tab) this.select(tab);
             };
             view.addEventListener('hashchange', onHashChange);
             inject(DestroyRef).onDestroy(() =>
@@ -143,6 +168,33 @@ export class WikiDiscussionComponent {
     /** `ngTabList`'s two-way `selectedTab` speaks `string | undefined`. */
     protected onSelect(tab: string | undefined): void {
         const known = tab ? tabFromHash(tab) : null;
-        if (known) this.selected.set(known);
+        if (known) this.select(known);
+    }
+
+    /**
+     * Every selection goes through here. It runs before the swap renders, so
+     * the panels' box still measures the OUTGOING panel (the hidden one is
+     * `display: none`), and that height is held until the incoming panel
+     * settles.
+     */
+    private select(tab: WikiDiscussionTab): void {
+        if (tab === this.selected()) return;
+        const height = this.panels().nativeElement.getBoundingClientRect().height;
+        this.reservedHeight.set(height > 0 ? height : null);
+        this.selected.set(tab);
+    }
+
+    /**
+     * Let the held height go once the shown panel has something to show. A
+     * panel not built yet has not settled; it is built in the render after
+     * its selection (`ngTabContent`), and its first render already says
+     * whether it drew from memory.
+     */
+    private releaseHeightWhenSettled(): void {
+        effect(() => {
+            if (this.reservedHeight() === null) return;
+            const panel = this.selected() === 'comments' ? this.comments() : this.patchNotes();
+            if (panel?.settled()) this.reservedHeight.set(null);
+        });
     }
 }
