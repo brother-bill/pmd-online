@@ -96,4 +96,69 @@ describe('PatchNotesService', () => {
         );
         expect((await service.listReleases())?.map(n => n.tag)).toEqual(['a']);
     });
+
+    describe('the first page', () => {
+        it('is read once and then kept for the life of the page, in hand synchronously', async () => {
+            const { service, fetch } = build();
+            fetch.mockResolvedValue(answer({ items: [note('a')], nextCursor: null, hasMore: false }));
+            expect(service.firstPageInHand()).toBeNull();
+
+            const [first, alsoFirst] = await Promise.all([service.listNotes(), service.listNotes()]);
+            expect(first?.items.map(n => n.tag)).toEqual(['a']);
+            expect(alsoFirst).toBe(first);
+            expect(service.firstPageInHand()).toBe(first);
+            expect(await service.listNotes(null)).toBe(first);
+            expect(fetch).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not keep a failure, so the next ask tries again', async () => {
+            const { service, fetch } = build();
+            fetch.mockResolvedValueOnce(answer({}, 503));
+            expect(await service.listNotes()).toBeNull();
+            expect(service.firstPageInHand()).toBeNull();
+
+            fetch.mockResolvedValueOnce(answer({ items: [note('a')], nextCursor: null, hasMore: false }));
+            expect((await service.listNotes())?.items.map(n => n.tag)).toEqual(['a']);
+            expect(service.firstPageInHand()?.items.map(n => n.tag)).toEqual(['a']);
+            expect(fetch).toHaveBeenCalledTimes(2);
+        });
+
+        it('never keeps a later page: a cursor is always read', async () => {
+            const { service, fetch } = build();
+            fetch.mockResolvedValue(answer({ items: [note('b')], nextCursor: null, hasMore: false }));
+            await service.listNotes('c-2');
+            await service.listNotes('c-2');
+            expect(fetch).toHaveBeenCalledTimes(2);
+            expect(service.firstPageInHand()).toBeNull();
+        });
+
+        it('is served from the release walk once the walk has read its own first page', async () => {
+            const { service, fetch } = build();
+            fetch
+                .mockResolvedValueOnce(answer({ items: [note('a'), note('b')], nextCursor: 'c-2', hasMore: true }))
+                .mockResolvedValueOnce(answer({ items: [note('c')], nextCursor: null, hasMore: false }));
+
+            await service.listReleases();
+            const first = await service.listNotes();
+
+            // The walk's first page, verbatim: its real keyset cursor, no read of its own.
+            expect(first?.items.map(n => n.tag)).toEqual(['a', 'b']);
+            expect(first?.nextCursor).toBe('c-2');
+            expect(first?.hasMore).toBe(true);
+            expect(service.firstPageInHand()).toBe(first);
+            expect(fetch).toHaveBeenCalledTimes(2);
+        });
+
+        it('shares a release walk already in flight rather than asking twice', async () => {
+            const { service, fetch } = build();
+            fetch.mockResolvedValue(answer({ items: [note('a')], nextCursor: null, hasMore: false }));
+
+            const releases = service.listReleases();
+            const first = service.listNotes();
+            await Promise.all([releases, first]);
+
+            expect(fetch).toHaveBeenCalledTimes(1);
+            expect((await first)?.items.map(n => n.tag)).toEqual(['a']);
+        });
+    });
 });

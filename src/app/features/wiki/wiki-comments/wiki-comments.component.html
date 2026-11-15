@@ -68,7 +68,7 @@
     <p class="notice" role="status">{{ notice() }}</p>
 
     @if (roots().length > 0) {
-    <ol class="comment-list">
+    <ol class="comment-list" [attr.aria-busy]="loading() ? 'true' : null">
         @for (comment of roots(); track comment.id) {
         <li>
             <ng-container
