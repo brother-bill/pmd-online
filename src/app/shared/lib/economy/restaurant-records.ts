@@ -10,6 +10,8 @@ import { cafeNameOf, checkCafeName } from '../kitchen/cafe-sign';
 import { isRecord } from '../util/is-record';
 import { cafeMealBuff } from '../../config/cafe-meals.config';
 import { cafeMealHolds } from './cafe-meal';
+import { RESTAURANT_RECORD_TRACKS } from '../../config/music-registry';
+import { CAFE_COSMETICS } from '../../config/restaurant-quests.config';
 
 /**
  * Spinda's Café's own save record (doc 45 §7.3, as §16.6 extends it) — and
@@ -328,6 +330,34 @@ export function levelUnlocks(level: number): string[] {
 export function unlockedDishes(record: PmdRestaurantRecord): string[] {
     const level = cafeLevel(record.xp);
     return RECIPES.filter(dish => dish.tier <= level || record.dishes.includes(dish.id)).map(dish => dish.id);
+}
+
+/** `have` with every id of `all` it lacks appended, in `all`'s order. */
+function withEvery(have: readonly string[], all: readonly string[]): string[] {
+    const held = new Set(have);
+    return [...have, ...all.filter(id => !held.has(id))];
+}
+
+/**
+ * Everything the café can unlock, at once — the Dev tools hub's *Unlock
+ * everything* (#4264 item 13), never a player's path. The top café level by
+ * `xp` (so every tier's dishes, every layout and every upgrade the till
+ * sells by level), and as prizes as well every dish, every layout, every
+ * radio record and every cosmetic owned. Additive only: nothing earned is
+ * lowered or dropped, the worn cosmetics stay worn, and an already-unlocked
+ * record comes back unchanged in content.
+ */
+export function unlockEverything(record: PmdRestaurantRecord): PmdRestaurantRecord {
+    const topXp = R.levelStars[R.levelStars.length - 1];
+    const cosmetics = record.cosmetics ?? { owned: [] };
+    return {
+        ...record,
+        xp: Math.max(record.xp, topXp),
+        dishes: withEvery(record.dishes, RECIPES.map(dish => dish.id)),
+        blueprints: withEvery(record.blueprints, BLUEPRINTS.map(blueprint => blueprint.id)),
+        records: withEvery(record.records ?? [], RESTAURANT_RECORD_TRACKS),
+        cosmetics: { ...cosmetics, owned: withEvery(cosmetics.owned, CAFE_COSMETICS.map(c => c.id)) },
+    };
 }
 
 // ─── pay ───

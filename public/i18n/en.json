@@ -15712,6 +15712,7 @@
             "pokemon": "Pokémon",
             "progress": "Progress and economy",
             "home": "Home and garden",
+            "cafe": "Spinda's Café",
             "dungeon": "Dungeon",
             "time": "Time and previews",
             "network": "Network and assets",
@@ -15760,6 +15761,32 @@
             "advanceDay": "Advance the garden one day",
             "sleep": "Sleep a night (once per real day)",
             "gardenLive": "Garden (live)"
+        },
+        "cafe": {
+            "unlock": "Unlock everything (top level, every dish, layout, record and cosmetic)",
+            "unlocked": "Café unlocked: level {{level}}, {{dishes}} dishes, {{layouts}} layouts, {{records}} records, {{cosmetics}} cosmetics.",
+            "unlockFailed": "The café unlock did not save (see console).",
+            "runHeading": "Runs",
+            "dayLabel": "Run day",
+            "day": "Day {{day}}",
+            "startRun": "Start a run on day {{day}}, every upgrade bought",
+            "startRunHint": "Plays day 1 with the crew bot, then opens day {{day}}'s planning with every upgrade owned. The days before it are copies of day 1. It is also the title card's Continue.",
+            "planting": "Planting a run on day {{day}}…",
+            "started": "Run started on day {{day}}.",
+            "wear": "Wear a cosmetic",
+            "wearHint": "Any one you own. Unlock everything owns them all. The awning and the sign show on the Guild Grounds.",
+            "worn": "Wearing {{name}}.",
+            "refusal": {
+                "gate": "Dev tools are closed.",
+                "not-in-cafe": "Only in Spinda's Café, and not in a map preview.",
+                "in-service": "Not during a service: leave the day or walk back in first.",
+                "busy": "Close the café's open dialog first.",
+                "bad-day": "A run has days 1 to {{days}}.",
+                "no-win": "The crew bot lost day 1 on every seed it tried. Try again.",
+                "unknown-cosmetic": "No such cosmetic.",
+                "not-owned": "Not owned yet: press Unlock everything first.",
+                "failed": "That did not save (see console)."
+            }
         },
         "dungeon": {
             "onFloorOnly": "These buttons act on a dungeon floor only, with or without the switches below.",
