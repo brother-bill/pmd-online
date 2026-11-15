@@ -18,7 +18,7 @@ describe('posting an SOS keeps the satchel', () => {
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
             auth: { isSignedIn: () => true }, dungeonTurnStore: store,
             dialogService: { confirm: async () => true, open },
-            run: { runSeed: () => 123, restedBellyBonus: () => 0 },
+            run: { runSeed: () => 123, restedBellyBonus: () => 0, cafeMealOn: () => null },
             rescue: { post }, db: { saveRunState },
             saveService: { getProfile: async () => ({ teamName: 'Team' }), consumeFromStorage },
             snapshotPartyVitals: () => [],
@@ -47,7 +47,7 @@ describe('posting an SOS keeps the satchel', () => {
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
             auth: { isSignedIn: () => true }, dungeonTurnStore: store,
             dialogService: { confirm: async () => true, open },
-            run: { runSeed: () => 123, restedBellyBonus: () => 0 },
+            run: { runSeed: () => 123, restedBellyBonus: () => 0, cafeMealOn: () => null },
             rescue: { post: vi.fn().mockResolvedValue(posted) }, db: { saveRunState },
             saveService: { getProfile: async () => ({ teamName: 'Team' }) },
             rescueCodes: { sosCodeFor: () => 'SOSCODE' },

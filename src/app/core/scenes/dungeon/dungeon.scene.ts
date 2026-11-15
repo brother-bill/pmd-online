@@ -329,7 +329,7 @@ import { InputDeviceService } from '../../services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { cafeMealEffect, type CafeMealRun } from '../../../shared/lib/economy/cafe-meal';
+import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/economy/cafe-meal';
 import { CAFE_MEAL_KEYS } from '../../../shared/config/cafe-meals.config';
 import { emotePortraitIcon } from '../../../shared/lib/emote/emote-portrait';
 import {
@@ -9571,15 +9571,6 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    /**
-     * The café meal a parked run keeps (doc 75 §4.3): the dish and its buff's
-     * floors left on the floor it parks on, or nothing with no meal.
-     */
-    private parkedCafeMeal(): { cafeMeal?: CafeMealRun } {
-        const meal = this.run.cafeMealOn(this.dungeonTurnStore.floorNumber());
-        return meal ? { cafeMeal: meal } : {};
-    }
-
     /** Snapshot the run at a floor boundary (doc 05 §4 quicksave). */
     private async quicksaveRun(): Promise<void> {
         // A story run is three floors and a scene: nothing to park.
@@ -9608,7 +9599,8 @@ export class DungeonScene extends BaseScene {
             shopHostile: this.dungeonTurnStore.shopHostile(),
             shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
             restedBellyBonus: this.run.restedBellyBonus(),
-            ...this.parkedCafeMeal(),
+            // The café meal a parked run keeps (doc 75 §4.3): its buff's floors left here
+            ...parkedCafeMeal(this.run.cafeMealOn(this.dungeonTurnStore.floorNumber())),
             // The descent this run is (doc 68 §3.9), so a resume replays it
             // rather than asking the director again (`parkedDescentBeat`).
             storyDescentBeat: this.run.descent?.()?.beat ?? null,
@@ -9721,7 +9713,8 @@ export class DungeonScene extends BaseScene {
             shopHostile: this.dungeonTurnStore.shopHostile(),
             shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
             restedBellyBonus: this.run.restedBellyBonus(),
-            ...this.parkedCafeMeal(),
+            // The café meal a parked run keeps (doc 75 §4.3): its buff's floors left here
+            ...parkedCafeMeal(this.run.cafeMealOn(this.dungeonTurnStore.floorNumber())),
             // The descent this run is (doc 68 §3.9), so a resume replays it
             // rather than asking the director again (`parkedDescentBeat`).
             storyDescentBeat: this.run.descent?.()?.beat ?? null,
@@ -9797,7 +9790,8 @@ export class DungeonScene extends BaseScene {
             shopHostile: this.dungeonTurnStore.shopHostile(),
             shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
             restedBellyBonus: this.run.restedBellyBonus(),
-            ...this.parkedCafeMeal(),
+            // The café meal a parked run keeps (doc 75 §4.3): its buff's floors left here
+            ...parkedCafeMeal(this.run.cafeMealOn(this.dungeonTurnStore.floorNumber())),
             // The descent this run is (doc 68 §3.9), so a resume replays it
             // rather than asking the director again (`parkedDescentBeat`).
             storyDescentBeat: this.run.descent?.()?.beat ?? null,

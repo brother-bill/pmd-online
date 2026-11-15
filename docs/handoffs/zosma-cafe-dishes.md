@@ -93,4 +93,14 @@ capped daily wage. Nothing is switched on yet: `BALANCE.worldCafe` is still
 
 ## Verification
 
-See the PR body for the commands and results.
+- `pnpm run lint`: exit 0. 0 errors and the 143 warnings already on main.
+  The first run was on a cold cache, so every file was linted (this changes
+  exported types under `src/app/shared/**`). Spelling and the 111 rule tests
+  pass.
+- `pnpm run typecheck`: all five projects, exit 0.
+- `pnpm run test`: exit 0. 1422 files, 25525 tests passed (17 skipped),
+  `combat-replay.golden.spec.ts` included.
+- `pnpm run i18n:state -- --check`: reconciled. `pnpm run validate:story-keys`:
+  no warning for any new key.
+- `pnpm run generate:save-schema-fixture`: `pmdRunState` v14 (previous v13).
+- E2E skipped: a fleet job cannot run Playwright.

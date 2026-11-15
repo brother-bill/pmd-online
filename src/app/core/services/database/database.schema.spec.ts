@@ -41,10 +41,17 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.properties.collapseSettlementId).toEqual({ type: 'string', maxLength: 64 });
         expect(pmdRunStateSchema.required).not.toContain('collapseSettlementId');
     });
-    it('records a parked run’s story descent at v13 without requiring it on legacy runs', () => {
-        expect(pmdRunStateSchema.version).toBe(13);
+    it('records a parked run’s story descent (v13) without requiring it on legacy runs', () => {
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(13);
         expect(pmdRunStateSchema.properties.storyDescentBeat).toEqual({ type: ['string', 'null'] });
         expect(pmdRunStateSchema.required).not.toContain('storyDescentBeat');
+    });
+
+    it('records a parked run’s café meal at v14 without requiring it on legacy runs (doc 75 §4.3)', () => {
+        expect(pmdRunStateSchema.version).toBe(14);
+        expect(pmdRunStateSchema.properties.cafeMeal.required).toEqual(['dish', 'floorsLeft']);
+        expect(pmdRunStateSchema.properties.cafeMeal.additionalProperties).toBe(false);
+        expect(pmdRunStateSchema.required).not.toContain('cafeMeal');
     });
 });
 

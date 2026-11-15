@@ -107,3 +107,8 @@ export function cafeMealRunOf(raw: unknown): CafeMealRun | undefined {
     if (typeof floorsLeft !== 'number' || !Number.isFinite(floorsLeft)) return undefined;
     return { dish, floorsLeft: Math.max(0, Math.min(MEAL.floors, Math.floor(floorsLeft))) };
 }
+
+/** The `cafeMeal` field a parked run's row carries: the meal on its floor, or no field at all with none. */
+export function parkedCafeMeal(meal: CafeMealRun | null): { cafeMeal?: CafeMealRun } {
+    return meal ? { cafeMeal: meal } : {};
+}

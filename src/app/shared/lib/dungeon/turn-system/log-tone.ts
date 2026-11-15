@@ -57,6 +57,7 @@ export const LOG_TONES: Readonly<Record<string, LogTone>> = {
     boss: 'danger',
     buffer: 'info',
     rested: 'info',
+    cafeMeal: 'info',
     unstuck: 'info',
 };
 
