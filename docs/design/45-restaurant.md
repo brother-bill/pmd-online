@@ -181,7 +181,12 @@ A service is **4:00** (tunable per layout, 3:00–5:00).
    every ~40 s), building to a rush in minute three (one every ~12 s), with
    **last orders** at 0:30 left: no new arrivals, finish what is open. The
    curve scales with the number of chefs (§2.6). Groups are one or two
-   Pokémon in v1.
+   Pokémon in v1. _(Amended by the owner playtest of 2026-11-15: that curve
+   left day 1 a dead first minute and a rush at the end. It is now nearly
+   flat — 3 → 3.5 → 3.5 → 2.75 groups a minute, easing off before last
+   orders — and every gap is held to `arrivalMinGapSeconds`…
+   `arrivalMaxGapSeconds`, 5–45 s. A rush day's burst keeps its own
+   spacing; the critic takes an ordinary group's slot.)_
 2. **They seat themselves** at a free table (Penguin Diner's walk-in, not its
    drag-to-seat — dragging a customer is a contested action in multiplayer
    for no gameplay gain). A full room means a queue at the door, and a
@@ -214,7 +219,15 @@ A service is **4:00** (tunable per layout, 3:00–5:00).
 ### §1.4 The end
 
 At 0:00 the doors close; food still on the stove is lost, customers still
-seated leave content (no penalty). The **results** dialog shows: dishes
+seated leave content (no penalty). _(Amended by the owner playtest of
+2026-11-15: at 0:00 the doors close but the day does not. The phase stays
+`lastOrders`, the HUD shows 0:00, and the announcer says "Doors closed!
+Serve the last tables." Service runs on until the room is empty: eating
+groups finish and pay, waiting groups are served or storm off as ever, and
+the lost-day rule still applies. At most `closingMaxSeconds` (90 s) past
+the end, because relaxed patience never lets anyone leave: then every
+group not yet eating storms off. The tutorial shift follows the same
+rule.)_ The **results** dialog shows: dishes
 served per dish, customers lost, best combo, tips, the team score, **stars**
 (1–3 against the layout's thresholds, scaled for the chef count and the
 assists — §7.2), and each chef's pay. **Continue** puts everyone back in the

@@ -946,10 +946,17 @@ export function arrivalRate(seconds: number): number {
     return curve[curve.length - 1].groupsPerMinute;
 }
 
+/** The bounds on one gap between groups, ticks (`arrivalMinGapSeconds`, `arrivalMaxGapSeconds`). */
+const MIN_GAP = Math.max(1, secs(R.arrivalMinGapSeconds));
+const MAX_GAP = Math.max(MIN_GAP, secs(R.arrivalMaxGapSeconds));
+
 /**
  * The whole service's arrivals, generated ONCE from the seed (§2.6): every
  * client derives the same list, which is why customers never travel. The
  * floats here are spent before the first tick and only integers are kept.
+ * Each gap is clamped to `arrivalMinGapSeconds`…`arrivalMaxGapSeconds`, so
+ * however low a day's scale takes the curve, the next group is never more
+ * than the cap away (owner playtest 2026-11-15).
  */
 function buildSchedule(
     tools: ScheduleTools,
@@ -963,7 +970,8 @@ function buildSchedule(
         out.push(tools.groupAt(t));
         const gpm = arrivalRate((t - o.start) / R.tickHz) * scale * o.arrivalScale;
         const jitter = 1 - R.arrivalJitter + 2 * R.arrivalJitter * tools.rng();
-        t += Math.max(1, Math.round(((60 * R.tickHz) / gpm) * jitter));
+        const gap = Math.round(((60 * R.tickHz) / gpm) * jitter);
+        t += Math.max(MIN_GAP, Math.min(MAX_GAP, gap));
     }
     return out;
 }
@@ -1098,15 +1106,51 @@ export function stepKitchen(state: KitchenState, inputs: readonly TickInput[]): 
     }
     coolDown(s, grid);
 
-    if (s.tick >= s.clock.end || dayLostNow(s)) closeService(s, grid);
+    if (dayLostNow(s) || roomEmptied(s)) closeService(s, grid);
     return s;
+}
+
+/**
+ * The doors close at `clock.end`, and the service closes once the last
+ * group has walked out of them (owner playtest 2026-11-15: a day no longer
+ * ends with customers mid-meal). Arrivals already stopped at last orders;
+ * the phase stays `lastOrders` while the room empties, which takes at most
+ * `closingMaxSeconds` (`closingCall`) and a walk to the door.
+ */
+function roomEmptied(s: KitchenState): boolean {
+    return s.tick >= s.clock.end && s.customers.length === 0;
+}
+
+/**
+ * `closingMaxSeconds` after the doors closed: every group not yet eating
+ * leaves the normal storm-off way (a lost customer, the combo broken), and a
+ * group that is eating finishes this course and skips any second one. The
+ * relaxed-patience assist never lets a customer go, so without this cap the
+ * service could wait for them forever. A Zosma café guest goes too, but as
+ * nobody's loss (doc 75 §3.5): their order stays `in`, and the next service
+ * takes it again.
+ */
+function closingCall(s: KitchenState, grid: KitchenGrid): void {
+    if (s.tick < s.clock.end + secs(R.closingMaxSeconds)) return;
+    for (const group of s.customers) {
+        if (group.phase === 'leaving') continue;
+        if (group.phase === 'eating') {
+            for (const member of group.members) delete member.next;
+            continue;
+        }
+        if (group.guest !== undefined) {
+            s.orders = s.orders.filter(order => order.group !== group.id || order.served);
+            leaveTable(s, grid, group);
+        } else stormOff(s, grid, group);
+    }
 }
 
 /**
  * A run's day ends on the tick its lost customers reach the limit (R19): the
  * day is lost then and nothing after it can save it, so the service does not
  * play on to the clock. Here, in the reducer, so every client closes on the
- * same tick. A one-day service has no lost-day rule and always runs its clock.
+ * same tick. A one-day service has no lost-day rule: it runs its clock, then
+ * serves on until the room is empty (`roomEmptied`).
  */
 function dayLostNow(s: KitchenState): boolean {
     if (!s.run || s.phase === 'countdown') return false;
@@ -2143,6 +2187,7 @@ function advanceCustomers(s: KitchenState, grid: KitchenGrid): void {
         arrive(s, grid, s.schedule[s.nextArrival]);
         s.nextArrival += 1;
     }
+    closingCall(s, grid);
     seatQueue(s, grid);
 
     const relaxed = (R.assist.patience[s.assists.patience] ?? 1) === 0;

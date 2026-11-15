@@ -14,7 +14,8 @@ import { playerPos, requirePlayerPos, waitForPlayerControl } from '../helpers/wa
  * - the Guild Grounds' door is a real scene transition into the café;
  * - a real `E` through Phaser's window listener becomes an `ia` the machine
  *   applies (one press, at a crate, and the chef is holding an apple);
- * - a service runs on the real clock to `ended`, the results dialog closes
+ * - a service runs on the real clock to `ended` (the crew bot feeding the
+ *   last table, since a day now closes on an empty room), the results dialog closes
  *   it, and the chef's table opens the lobby with **Solo** on it;
  * - **Solo** (§12) deals a run whose day card holds the runner until a real
  *   key dismisses it, a real Escape through Phaser's listener opens the solo
@@ -197,8 +198,14 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
             })
             .toBeGreaterThanOrEqual(0);
 
-        // The doors close on the machine's clock.
+        // The doors close on the machine's clock, and the day closes once the
+        // room is empty (owner playtest 2026-11-15). The shift runs relaxed
+        // patience, so a customer nobody feeds would hold it open for the
+        // whole `closingMaxSeconds` cap: the crew bot cooks for whoever came
+        // in. The seam above was the subject; it is off again once the day is.
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.restaurantBot(true))).toBe(true);
         await expect.poll(async () => (await cafe(page))?.phase, { timeout: 120_000, intervals: [500] }).toBe('ended');
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.restaurantBot(false))).toBe(true);
         await click(page.getByRole('button', { name: 'Thanks, Spinda!' }));
         await readStory(page);
         await waitForPlayerControl(page, 30_000);
