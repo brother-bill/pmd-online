@@ -4776,6 +4776,17 @@ export const BALANCE = {
         customerSpeed: 32,
         /** Chebyshev reach of an interact, in cells (§3.3). */
         reachCells: 1,
+        /**
+         * How long a diagonal that drops to one of its own two cardinals is
+         * still sent, ms (#4264 item 5). Letting go of ↑→ never lifts both
+         * keys (or centres a stick) on the same frame, so without this the
+         * last frame's cardinal turned the chef away from the corner station
+         * they faced (`facingTarget` reaches the Diner's sink only on the
+         * diagonal). Back at rest inside the window, the diagonal facing
+         * stays (a stop never turns a chef); a cardinal held past it is sent.
+         * Client-only: the move filter, never the machine.
+         */
+        diagonalReleaseGraceMs: 120,
 
         // ── customers (§2.6) ──
         /**

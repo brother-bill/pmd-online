@@ -1,8 +1,11 @@
 import Phaser from 'phaser';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import type { KitchenGrid } from '../../../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenDir, KitchenIntent } from '../../../../shared/lib/kitchen/kitchen-protocol';
+import { DIAGONAL_RELEASE_IDLE, releaseDiagonal } from '../kitchen-move-input';
+import type { DiagonalRelease } from '../kitchen-move-input';
 import { KITCHEN_KEYS, readKitchenPad } from './kitchen-bindings';
 import { KitchenInputMachine } from './kitchen-input';
 import type { KitchenInputResult } from './kitchen-input';
@@ -28,12 +31,16 @@ import type { WorkMode } from './work';
  *   service).
  *
  * Move stays with the scene (`kitchen-move-input.ts`); this never sends `mv`
- * — but while the chef grips a knife, ↑↓ are strokes, so the scene passes
- * its direction through `filterMove` first.
+ * — but the scene passes every frame's direction through `filterMove` first,
+ * which does two things: a diagonal let go of one key (or stick axis) at a
+ * time is held for `diagonalReleaseGraceMs`, so the chef keeps facing the
+ * corner station it aimed at (`releaseDiagonal`, #4264 item 5); and while
+ * the chef grips a knife, ↑↓ are strokes, so they come out.
  */
 export class KitchenInputDriver {
     private readonly machine: KitchenInputMachine;
     private interactPresses = 0;
+    private diagonal: DiagonalRelease = DIAGONAL_RELEASE_IDLE;
     private readonly workKey?: Phaser.Input.Keyboard.Key;
     private readonly work: WorkInputReader;
     private readonly onInteractKey = (event?: KeyboardEvent) => {
@@ -66,9 +73,14 @@ export class KitchenInputDriver {
         return this.machine.gripping();
     }
 
-    /** The scene's move, with ↑↓ taken out while they are chop strokes (§16.2). */
+    /**
+     * The scene's move: a released diagonal held through its grace (#4264
+     * item 5), then ↑↓ taken out while they are chop strokes (§16.2).
+     */
     filterMove(dir: KitchenDir): KitchenDir {
-        return this.machine.gripping() ? moveWhileGripping(dir) : dir;
+        const held = releaseDiagonal(this.diagonal, dir, this.scene.time.now, BALANCE.restaurant.diagonalReleaseGraceMs);
+        this.diagonal = held.state;
+        return this.machine.gripping() ? moveWhileGripping(held.dir) : held.dir;
     }
 
     /** Once a frame: read, decide, send. Returns what the view draws (outline, reach). */

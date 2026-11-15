@@ -562,6 +562,14 @@ of the chef's **authoritative** position at apply time, so a press made a
 cell ahead of the host's view of you still hits what you aimed at. Out of
 reach = a silent refusal (and a whiff on your screen).
 
+Which cell counts as faced is the client's call alone (`input/kitchen-target.ts`,
+#4264 items 4 and 5): of the stations in reach whose cell is not behind the
+chef's cell, the one nearest the chef's **body**, facing only breaking a tie,
+except that a diagonal facing whose corner cell is a station takes that
+corner (the Diner's sink). The move filter holds a diagonal that drops to
+one of its own cardinals for `diagonalReleaseGraceMs`, so letting go of
+both keys a frame apart keeps the diagonal facing.
+
 ### §3.4 Reliability: doc 39, built for this channel first
 
 Doc 39 is an agreed design with no implementation ticket; §2.10 there already
