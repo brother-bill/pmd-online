@@ -2,6 +2,9 @@ import type Phaser from 'phaser';
 import { CAFE_SURFACE_LIFT } from '../../../../shared/config/restaurant/cafe-furniture';
 import { tableDepth } from './seated-shadow';
 
+/** How far over its table's depth what lies on it is drawn: over the cloth (+ 0.0002, `restaurant.scene.ts`). */
+export const TABLE_FOOD_DEPTH_LIFT = 0.0003;
+
 /**
  * What lies on the dining tables — dirty plates, a party's tab, an idle
  * guest's plate — drawn ON each table's top. The café art's round tables
@@ -9,9 +12,6 @@ import { tableDepth } from './seated-shadow';
  * table ROW, a hair over that row's furniture: a customer walking in front
  * of a table still covers what is on it, and nothing hides under the table.
  */
-/** How far over its table's depth what lies on it is drawn: over the cloth (+ 0.0002, `restaurant.scene.ts`). */
-export const TABLE_FOOD_DEPTH_LIFT = 0.0003;
-
 export class TableTops {
     private readonly rows = new Map<number, Phaser.GameObjects.Graphics>();
 
