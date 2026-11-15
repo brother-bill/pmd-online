@@ -7783,6 +7783,22 @@
                     "all": "All patches"
                 }
             },
+            "votes": {
+                "commentGroup": "Votes on the comment by {{name}}",
+                "up": "Thumbs up: {{count}}",
+                "down": "Thumbs down: {{count}}",
+                "castUp": "You gave this a thumbs up.",
+                "castDown": "You gave this a thumbs down.",
+                "removed": "Your vote was removed.",
+                "error": {
+                    "gone": "That can't be voted on any more.",
+                    "own": "You can't vote on your own comment.",
+                    "signedOut": "Your sign-in has expired. Sign in again to vote.",
+                    "throttled": "That's a lot of votes in a short time. Try again in a little while.",
+                    "offline": "That didn't reach the server, so your vote didn't change.",
+                    "failed": "That didn't work, so your vote didn't change. Try again in a moment."
+                }
+            },
             "discussion": {
                 "title": "Comments and patch notes"
             },

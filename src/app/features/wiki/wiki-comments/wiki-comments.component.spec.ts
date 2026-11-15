@@ -9,6 +9,8 @@ import type { WikiCommentWrite } from './wiki-comments.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { PatchNotesService } from '../wiki-patch-notes/patch-notes.service';
+import { WikiVotesService } from '../wiki-votes/wiki-votes.service';
+import type { WikiVoteTarget, WikiVoteWrite } from '../wiki-votes/wiki-votes.service';
 import { enText } from '../../../../testing/en-pack';
 import { fakeDialogService } from '../../../../testing/fakes/dialog';
 import { settle } from '../../../../testing/fakes/settle';
@@ -117,7 +119,26 @@ const RELEASES: PatchNote[] = [
 
 const patchNotesStub = { listReleases: vi.fn(async () => RELEASES) };
 
-async function render(comments: ReturnType<typeof serviceStub>) {
+/** The vote transport: refuses unless a test says otherwise. */
+function votesStub(overrides: Record<string, unknown> = {}) {
+    return {
+        cast: vi.fn(
+            async (_target: WikiVoteTarget, _value: 'up' | 'down'): Promise<WikiVoteWrite> => ({
+                ok: false,
+                reason: 'failed',
+            }),
+        ),
+        remove: vi.fn(
+            async (_target: WikiVoteTarget): Promise<WikiVoteWrite> => ({ ok: false, reason: 'failed' }),
+        ),
+        ...overrides,
+    };
+}
+
+async function render(
+    comments: ReturnType<typeof serviceStub>,
+    votes: ReturnType<typeof votesStub> = votesStub(),
+) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         imports: [WikiCommentsComponent],
@@ -127,6 +148,7 @@ async function render(comments: ReturnType<typeof serviceStub>) {
             { provide: DialogService, useValue: dialogStub },
             { provide: PortraitLoaderService, useValue: portraitStub },
             { provide: PatchNotesService, useValue: patchNotesStub },
+            { provide: WikiVotesService, useValue: votes },
         ],
     });
     const fixture = TestBed.createComponent(WikiCommentsComponent);
@@ -1010,6 +1032,156 @@ describe('WikiCommentsComponent', () => {
             expect(host.querySelector('[role="status"]')!.textContent).toContain(
                 enText('story.wiki.comments.error.html'),
             );
+        });
+    });
+
+    /**
+     * Thumbs on a comment (#4263, complaint 3). The server's tally is the
+     * only count drawn: a press waits for it, a refusal changes nothing.
+     */
+    describe('votes', () => {
+        function group(host: HTMLElement, name: string): HTMLElement | null {
+            const label = transStub.instant('story.wiki.votes.commentGroup', { name });
+            return host.querySelector<HTMLElement>(`[role="group"][aria-label="${label}"]`);
+        }
+        function thumb(host: HTMLElement, name: string, index: 0 | 1): HTMLButtonElement {
+            const found = group(host, name)?.querySelectorAll<HTMLButtonElement>('button')[index];
+            if (!found) throw new Error(`no thumb ${index} on ${name}'s comment`);
+            return found;
+        }
+        const notice = (host: HTMLElement) => host.querySelector('[role="status"]')!.textContent!.trim();
+        const upName = (count: number) => transStub.instant('story.wiki.votes.up', { count });
+        const downName = (count: number) => transStub.instant('story.wiki.votes.down', { count });
+
+        it('casts a vote and draws the server’s tally on the row', async () => {
+            const root = comment({ authorName: 'Riolu', votes: { up: 2, down: 0, mine: null } });
+            const votes = votesStub({
+                cast: vi.fn(async (): Promise<WikiVoteWrite> => ({
+                    ok: true,
+                    tally: { up: 5, down: 0, mine: 'up' },
+                })),
+            });
+            const fixture = await render(
+                serviceStub({ signedIn: true, listComments: vi.fn(async () => page([root])) }),
+                votes,
+            );
+            const host = fixture.nativeElement as HTMLElement;
+            expect(thumb(host, 'Riolu', 0).getAttribute('aria-label')).toBe(upName(2));
+            expect(thumb(host, 'Riolu', 0).getAttribute('aria-pressed')).toBe('false');
+
+            thumb(host, 'Riolu', 0).click();
+            await settle(fixture);
+
+            expect(votes.cast).toHaveBeenCalledWith({ kind: 'comment', id: root.id }, 'up');
+            // The server's 5, not the 3 a client would have guessed.
+            expect(thumb(host, 'Riolu', 0).getAttribute('aria-label')).toBe(upName(5));
+            expect(thumb(host, 'Riolu', 0).getAttribute('aria-pressed')).toBe('true');
+            expect(notice(host)).toBe(enText('story.wiki.votes.castUp'));
+        });
+
+        it('switches and then removes a vote on a reply in an open thread', async () => {
+            const root = comment({ authorName: 'Riolu', replyCount: 1, votes: { up: 0, down: 0, mine: null } });
+            const reply = comment({
+                authorName: 'Munchlax',
+                rootId: root.id,
+                parentId: root.id,
+                votes: { up: 1, down: 0, mine: 'up' },
+            });
+            const votes = votesStub({
+                cast: vi.fn(async (): Promise<WikiVoteWrite> => ({
+                    ok: true,
+                    tally: { up: 0, down: 1, mine: 'down' },
+                })),
+                remove: vi.fn(async (): Promise<WikiVoteWrite> => ({
+                    ok: true,
+                    tally: { up: 0, down: 0, mine: null },
+                })),
+            });
+            const fixture = await render(
+                serviceStub({
+                    signedIn: true,
+                    listComments: vi.fn(async () => page([root])),
+                    listReplies: vi.fn(async () => page([reply])),
+                }),
+                votes,
+            );
+            const host = fixture.nativeElement as HTMLElement;
+            button(host, 'story.wiki.comments.showReplies', { count: 1 }).click();
+            await settle(fixture);
+            expect(thumb(host, 'Munchlax', 0).getAttribute('aria-pressed')).toBe('true');
+
+            thumb(host, 'Munchlax', 1).click();
+            await settle(fixture);
+            expect(votes.cast).toHaveBeenCalledWith({ kind: 'comment', id: reply.id }, 'down');
+            expect(thumb(host, 'Munchlax', 0).getAttribute('aria-pressed')).toBe('false');
+            expect(thumb(host, 'Munchlax', 1).getAttribute('aria-pressed')).toBe('true');
+            expect(thumb(host, 'Munchlax', 1).getAttribute('aria-label')).toBe(downName(1));
+            expect(notice(host)).toBe(enText('story.wiki.votes.castDown'));
+            // The root's own tally is its own.
+            expect(thumb(host, 'Riolu', 1).getAttribute('aria-label')).toBe(downName(0));
+
+            thumb(host, 'Munchlax', 1).click();
+            await settle(fixture);
+            expect(votes.remove).toHaveBeenCalledWith({ kind: 'comment', id: reply.id });
+            expect(thumb(host, 'Munchlax', 1).getAttribute('aria-pressed')).toBe('false');
+            expect(thumb(host, 'Munchlax', 1).getAttribute('aria-label')).toBe(downName(0));
+            expect(notice(host)).toBe(enText('story.wiki.votes.removed'));
+        });
+
+        it('leaves the counts as they were when the vote is refused, and says why', async () => {
+            const root = comment({ authorName: 'Riolu', votes: { up: 2, down: 1, mine: 'down' } });
+            const votes = votesStub({
+                cast: vi.fn(async (): Promise<WikiVoteWrite> => ({ ok: false, reason: 'offline' })),
+            });
+            const fixture = await render(
+                serviceStub({ signedIn: true, listComments: vi.fn(async () => page([root])) }),
+                votes,
+            );
+            const host = fixture.nativeElement as HTMLElement;
+            thumb(host, 'Riolu', 0).click();
+            await settle(fixture);
+
+            expect(votes.cast).toHaveBeenCalledWith({ kind: 'comment', id: root.id }, 'up');
+            expect(thumb(host, 'Riolu', 0).getAttribute('aria-label')).toBe(upName(2));
+            expect(thumb(host, 'Riolu', 0).getAttribute('aria-pressed')).toBe('false');
+            expect(thumb(host, 'Riolu', 1).getAttribute('aria-pressed')).toBe('true');
+            expect(notice(host)).toBe(enText('story.wiki.votes.error.offline'));
+        });
+
+        it('shows a guest the counts as text, with nothing to press', async () => {
+            const root = comment({ authorName: 'Riolu', votes: { up: 4, down: 2, mine: null } });
+            const host = (
+                await render(serviceStub({ listComments: vi.fn(async () => page([root])) }))
+            ).nativeElement as HTMLElement;
+            const votes = group(host, 'Riolu')!;
+            expect(votes.querySelectorAll('button')).toHaveLength(0);
+            expect(votes.textContent).toContain(upName(4));
+            expect(votes.textContent).toContain(downName(2));
+        });
+
+        it('shows the author their own comment’s counts, with nothing to press', async () => {
+            const root = comment({ authorName: 'You', isMine: true, votes: { up: 1, down: 0, mine: null } });
+            const host = (
+                await render(
+                    serviceStub({ signedIn: true, listComments: vi.fn(async () => page([root])) }),
+                )
+            ).nativeElement as HTMLElement;
+            const votes = group(host, 'You')!;
+            expect(votes.querySelectorAll('button')).toHaveLength(0);
+            expect(votes.textContent).toContain(upName(1));
+            // Edit and Delete are still there; only the thumbs are not.
+            expect(buttons(host, 'story.wiki.comments.edit')).toHaveLength(1);
+        });
+
+        it('draws no votes at all when the server sent no tally', async () => {
+            const root = comment({ authorName: 'Riolu' });
+            const host = (
+                await render(
+                    serviceStub({ signedIn: true, listComments: vi.fn(async () => page([root])) }),
+                )
+            ).nativeElement as HTMLElement;
+            expect(host.querySelector('app-wiki-vote')).toBeNull();
+            expect(group(host, 'Riolu')).toBeNull();
         });
     });
 

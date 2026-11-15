@@ -1,0 +1,56 @@
+<!--
+    One group per target, named for whose it is, so a screen reader hears
+    "Votes on the comment by Brave Chespin #0042, group" before the thumbs
+    rather than two bare "Thumbs up" buttons in a list of comments.
+    aria-busy while a write is out; the buttons stay enabled (and focused).
+-->
+<span
+    class="wiki-vote"
+    role="group"
+    [attr.aria-label]="label()"
+    [attr.aria-busy]="pending() ? 'true' : null">
+    @for (value of thumbs; track value) { @if (canVote()) {
+    <button
+        type="button"
+        libGameBtn
+        variant="secondary"
+        class="thumb"
+        [attr.aria-pressed]="pressed(value)"
+        [attr.aria-label]="countLabel(value)"
+        (click)="press(value)">
+        <ng-container [ngTemplateOutlet]="glyph" [ngTemplateOutletContext]="{ $implicit: value }" />
+        <span class="count" aria-hidden="true">{{ tally()[value] }}</span>
+    </button>
+    } @else {
+    <span class="thumb">
+        <ng-container [ngTemplateOutlet]="glyph" [ngTemplateOutletContext]="{ $implicit: value }" />
+        <span class="count" aria-hidden="true">{{ tally()[value] }}</span>
+        <span class="visually-hidden">{{ countLabel(value) }}</span>
+    </span>
+    } }
+</span>
+
+<!--
+    The thumb: one outline, filled when it is the viewer's vote and only
+    stroked when it is not, so "pressed" is a change of shape as well as of
+    ngx-ui's selected colors. Down is the same thumb turned over. Decorative:
+    the name is on the button (or in the hidden text beside it).
+-->
+<ng-template #glyph let-value>
+    <svg
+        class="glyph"
+        [class.down]="value === 'down'"
+        [attr.data-filled]="pressed(value) ? 'true' : null"
+        viewBox="-1 -1 26 26"
+        width="1.25em"
+        height="1.25em"
+        aria-hidden="true"
+        focusable="false">
+        <path
+            [attr.fill]="pressed(value) ? 'currentColor' : 'none'"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linejoin="round"
+            d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z" />
+    </svg>
+</ng-template>
