@@ -4997,8 +4997,16 @@ export const BALANCE = {
             menuMax: 5,
             /** Two chefs cannot spin the radio's dial inside this (§16.1). */
             radioCooldownSeconds: 1,
-            /** Tracks a run's radio playlist may carry: ten day tracks plus earned records. */
-            playlistMax: 24,
+            /**
+             * Tracks a run's radio playlist may carry, and the bound every
+             * peer's parser holds a playlist to: the ten day tracks, the
+             * radio's own shelf (24) and the earned records (4) make 38
+             * (`radio-track.spec.ts` holds that under this). A fixed number
+             * with room to spare, not the sum: a peer rejects a whole run
+             * setup or snapshot whose playlist is longer than ITS bound, so
+             * every change here is a wire change for mixed-version parties.
+             */
+            playlistMax: 48,
             /**
              * A bank from a run you walked away from pays ×1.0 after this many
              * game days, if you never start or join another run first (§16.4).

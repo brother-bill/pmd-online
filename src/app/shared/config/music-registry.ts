@@ -144,7 +144,49 @@ export const RESTAURANT_DAY_TRACKS: readonly string[] = [
 ];
 
 /**
- * Earnable records (§16.4): extend the radio's playlist beyond the ten, fixed
+ * The radio's own shelf (#4264 item 12): about two dozen café-fitting tracks
+ * on every run's playlist, after the ten day tracks and before the earned
+ * records. They are never a day's track, so `dayTrack` and the record quests
+ * do not move; they are only something to turn the dial to.
+ *
+ * Picked from what the CDN already ships (every one is a row of
+ * `public/asset-attribution/audio.json`): town, calm and upbeat themes. Left
+ * out on purpose: boss and tense dungeon themes; any track the game already
+ * plays somewhere (a town or camp bed, a dungeon, a story cue such as
+ * Heartwarming or Goodnight), so the radio never plays the room next door;
+ * and a second arrangement of a record (DX's Makuhita Dojo), which would
+ * give away a prize for free. Ordered by game, then by track number.
+ */
+export const RESTAURANT_RADIO_TRACKS: readonly string[] = [
+    'explorers_of_sky/1-1-pokemon-exploration-team-theme',
+    'explorers_of_sky/1-3-welcome-to-the-world-of-pokemon',
+    'explorers_of_sky/1-9-guildmaster-wigglytuff',
+    'explorers_of_sky/1-79-do-your-best-as-always',
+    'explorers_of_sky/1-83-sky-peak-prairie',
+    'explorers_of_sky/1-87-blizzard-island-rescue-team-medley',
+    'explorers_of_sky/1-101-marowak-dojo',
+    'explorers_of_sky/1-110-a-fun-exploration',
+    'explorers_of_sky/1-126-for-a-new-life',
+    'explorers_of_sky/1-133-proud-accomplishment',
+    'explorers_of_sky/1-136-in-the-morning-sun',
+    'explorers_of_sky/1-137-a-new-world',
+    'blue_rescue_team/1-9-happiness',
+    'blue_rescue_team/1-19-friend-area-swamp',
+    'blue_rescue_team/1-23-friend-area-lab',
+    'blue_rescue_team/1-55-friend-area-oceanic',
+    'blue_rescue_team/2-1-goofy-unused-1',
+    'blue_rescue_team/2-2-training-unused-2',
+    'rescue_team_dx/1-19-during-an-adventure',
+    'rescue_team_dx/1-69-friend-area-southern-island',
+    'rescue_team_dx/1-70-friend-area-final-island',
+    'rescue_team_dx/1-74-friend-area-deep-sea-current',
+    'rescue_team_dx/1-78-friend-area-stratos-lookout',
+    'rescue_team_dx/1-79-friend-area-enclosed-island',
+];
+
+/**
+ * Earnable records (§16.4): extend the radio's playlist beyond the ten day
+ * tracks and the radio's own shelf, fixed
  * into a run at `start` from the host's save. The Stadium's rave is the joke
  * prize. Two of these are story leitmotifs (doc 13 §12) — on the radio they
  * are a player's own choice to play, never the room's default.
