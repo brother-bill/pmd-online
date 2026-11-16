@@ -3,7 +3,7 @@ import { test, expect } from '../helpers/fixtures';
 import { enterPlot, HUB_ENTRY_BEATS, waitForFloor } from '../helpers/boot';
 import { takeTurn } from '../helpers/dungeon-turn';
 import { nextFrame, waitForPlayerControl } from '../helpers/walk';
-import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
+import { TUTORIAL_REWARD } from '../../src/app/features/story/config/tutorial.config';
 import { getItemDef } from '../../src/app/shared/config/item-registry';
 import {
     advanceReadyLine, awaitFloorTwo, enterBeachPlea, firedTips, floorReport, readStory, readUntilBeat, routeStep,

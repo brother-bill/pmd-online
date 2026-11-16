@@ -5,7 +5,7 @@ vi.mock('phaser', async () =>
 );
 
 import { describe, expect, it } from 'vitest';
-import { TUTORIAL_FLOOR } from '../../../config/tutorial.config';
+import { TUTORIAL_FLOOR } from '../../../../features/story/config/tutorial.config';
 import { AppEvents, EventBus } from '../../../events';
 import { DungeonStateManager } from '../dungeon-state';
 import { createEntityStats } from './entity-stats-factory';

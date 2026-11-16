@@ -5,15 +5,15 @@ import { gameplayRng, seedGameplayRng } from '../app/shared/lib/dungeon/rng';
 import { spriteLoadMeter } from '../app/shared/lib/dungeon/dungeon-player/sprite-load-meter';
 import { setVirtualButton, setVirtualPadEnabled, virtualGamepad } from '../app/shared/lib/input/virtual-pad';
 import { prefersReducedMotion, setReducedMotionOverride, systemPrefersReducedMotion } from '../app/shared/lib/motion/reduced-motion';
-import { evaluateGate, emptyGateSnapshot } from '../app/shared/lib/progression/gate';
-import type { Gate } from '../app/shared/lib/progression/gate';
-import { defineCampaign } from '../app/shared/lib/story/campaign';
+import { evaluateGate, emptyGateSnapshot } from '../app/features/story/lib/progression/gate';
+import type { Gate } from '../app/features/story/lib/progression/gate';
+import { defineCampaign } from '../app/features/story/lib/campaign';
 import {
     registerStoryCampaign,
     storyCampaigns,
     unregisterStoryCampaign,
-} from '../app/shared/lib/story/campaign-registry';
-import { BUILT_IN_STORY_CAMPAIGNS } from '../app/shared/lib/story/campaigns';
+} from '../app/features/story/lib/campaign-registry';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../app/features/story/lib/campaigns';
 import {
     testApiChunkLoadsInFlight,
     trackTestApiChunkLoad,

@@ -82,7 +82,7 @@ const SURFACES: readonly Surface[] = [
     // §8: the surfaces that keep free scrolling ON PURPOSE. Listed here so
     // "finishing the migration" by converting the combat log fails loudly.
     { name: 'chat-widget', file: `${OVERLAYS}/chat/chat-widget.component.ts`, windows: false },
-    { name: 'story-text-dialog', file: `${DIALOGS}/story-text-dialog/story-text-dialog.component.ts`, windows: false },
+    { name: 'story-text-dialog', file: 'src/app/features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts', windows: false },
     { name: 'team-log-dialog', file: `${DIALOGS}/team-log-dialog/team-log-dialog.component.ts`, windows: false },
 ];
 

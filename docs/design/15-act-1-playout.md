@@ -18,7 +18,7 @@ state reads/writes. Docs 13/14 stay the "what/why"; this doc is the "exactly
 how."_
 
 _**Since 2026-09-20 the scenes below are also declared as data.** Every beat id
-in this document appears in `ACT1_CAMPAIGN` (`shared/lib/story/campaigns/`), and
+in this document appears in `ACT1_CAMPAIGN` (`features/story/lib/campaigns/`), and
 the director in [doc 35](35-story-campaigns-and-push.md) decides **when** each
 one is handed to a scene. Nothing here changed: the triggers, gates, staging,
 music and state writes are as specified below, and the six beats that used to
@@ -64,7 +64,7 @@ first, so a new first-visit scene is a one-row change.
 
 | # | Scene id | Where | Tier | Status |
 |---|---|---|---|---|
-| A1-1 | `awakening` | the beach (`BeachIntroScene`), between the quiz and the first square entry | S | ✅ rebuilt 2026-10-13 as the beach cold open (`core/scenes/beach-intro/`); placeholder backdrop pending art |
+| A1-1 | `awakening` | the beach (`BeachIntroScene`), between the quiz and the first square entry | S | ✅ rebuilt 2026-10-13 as the beach cold open (`features/story/scenes/beach-intro/`); placeholder backdrop pending art |
 | A1-2 | `bidoof-gauntlet` | dungeon 1 boss floor | S | ✅ keyed + `bidoof-savings` choice (first battle only; revisits get the plain template) |
 | A1-3 | `alakazam-intro` | hub, after dungeon 1 | E | ✅ keyed + rewritten (grounded lines, townsfolk react — 2026-07-12 feedback) |
 | A1-4 | `guild-induction` | hub guild station, after A1-3 | E | ✅ built (primitive placeholder interior, labeled on-screen; swap for a Tiled set) |
@@ -94,7 +94,7 @@ with the square’s Snubbull neighbor (`anthony-hater`), under
 
 The game's first story scene: black, sounds, a beach at dusk, and the Partner
 finding a hero who remembers nothing. It is its own scene,
-`BeachIntroScene` (`core/scenes/beach-intro/`), a one-screen stage with no
+`BeachIntroScene` (`features/story/scenes/beach-intro/`), a one-screen stage with no
 walker, no HUD and no presence (`world: false`).
 
 - **Where and when.** `beachOwed()` (`beach-intro/intro-owed.ts`) is the one
@@ -470,8 +470,8 @@ _All ten rows shipped 2026-07-12. Implementation notes inline._
 
 | # | Work item | Consumed by | Doc 14 ref |
 |---|---|---|---|
-| 1 | ✅ Keyed `say()` pipeline + params + species-variant fallback — `shared/lib/story/story-script.ts` (`StoryScript`); choice option labels live in a `<promptKey>-opt.*` sibling subtree (a JSON key can't be both prose and a parent). CI-style check: `pnpm validate:story-keys` (also chained into `validate:content`) | every scene | §2 P0.1 |
-| 2 | ✅ `StoryStateService` (`core/services/story/`): structured beats/choices on profile `story` (schema v3) + `cast()` + flat-flag mirror; `resetStory()`/`resetStory('act1')` on `__pmdTestApi`, plus `resetProgress()`/`resetLevels()`. Also a **F3 debug menu** (dev/?debug, `overlays/debug-menu/`) with buttons for the same resets | every scene + testing | §2 P0.2–3, §8 |
+| 1 | ✅ Keyed `say()` pipeline + params + species-variant fallback — `features/story/lib/story-script.ts` (`StoryScript`); choice option labels live in a `<promptKey>-opt.*` sibling subtree (a JSON key can't be both prose and a parent). CI-style check: `pnpm validate:story-keys` (also chained into `validate:content`) | every scene | §2 P0.1 |
+| 2 | ✅ `StoryStateService` (`features/story/services/`): structured beats/choices on profile `story` (schema v3) + `cast()` + flat-flag mirror; `resetStory()`/`resetStory('act1')` on `__pmdTestApi`, plus `resetProgress()`/`resetLevels()`. Also a **F3 debug menu** (dev/?debug, `overlays/debug-menu/`) with buttons for the same resets | every scene + testing | §2 P0.2–3, §8 |
 | 3 | ✅ Profile `heroRosterId`/`partnerRosterId` stamping (`completeQuiz` / new `recruitPartner`) + lazy backfill in `cast()` (oldest roster entry = hero, oldest partner-registry species = Partner; solo roster → cast null and partner scenes wait — no prompt) | `cast()` | §2 P0.3 |
 | 4 | ✅ Choice UI in StoryTextDialog (inline options after the prompt types out; arrows/enter + click; dialog close result = `{ [choiceId]: optionKey }`) | A1-1, A1-2, A1-6 | §4 |
 | 5 | ✅ Scene-entry helper `runStoryScene()` in hub-world.scene (input/camera/presence boilerplate, portrait pre-warm, once-per-act cast-swap garnish `story.common.castswap.1`) | A1-1/3/4/6 | new, small |

@@ -1,13 +1,13 @@
 import { vi } from 'vitest';
 
-import type { StoryMomentAnswer } from '../app/core/services/story/story-director.service';
-import { emptyGateSnapshot } from '../app/shared/lib/progression/gate';
-import type { StoryMoment } from '../app/shared/lib/story/campaign';
-import { BUILT_IN_STORY_CAMPAIGNS } from '../app/shared/lib/story/campaigns';
-import type { DueStoryBeat } from '../app/shared/lib/story/story-director';
-import { runStoryMoment } from '../app/shared/lib/story/story-director';
-import type { StoryCampaignsRecord } from '../app/shared/lib/story/story-record';
-import { emptyCampaignsRecord } from '../app/shared/lib/story/story-record';
+import type { StoryMomentAnswer } from '../app/features/story/services/story-director.service';
+import { emptyGateSnapshot } from '../app/features/story/lib/progression/gate';
+import type { StoryMoment } from '../app/features/story/lib/campaign';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../app/features/story/lib/campaigns';
+import type { DueStoryBeat } from '../app/features/story/lib/story-director';
+import { runStoryMoment } from '../app/features/story/lib/story-director';
+import type { StoryCampaignsRecord } from '../app/features/story/lib/story-record';
+import { emptyCampaignsRecord } from '../app/features/story/lib/story-record';
 
 /**
  * `StoryDirectorService`'s two scene-facing calls over the REAL scheduling

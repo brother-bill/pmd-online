@@ -10,7 +10,7 @@ import {
 import type { ChatterHost } from './district-chatter';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HUB_CAST } from '../../config/hub-chatter';
-import type { ChatterPlay, HubChatterService } from '../../../../core/services/story/hub-chatter.service';
+import type { ChatterPlay, HubChatterService } from '../../../story/services/hub-chatter.service';
 
 /**
  * The ambient-chatter layer, off the square (doc 20 §5, doc 32 §6 H2).

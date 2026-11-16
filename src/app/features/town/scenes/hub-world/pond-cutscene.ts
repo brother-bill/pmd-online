@@ -8,8 +8,8 @@ import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-anima
 import type {
     StoryLine,
     StoryTextResult,
-} from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import type { StoryScript } from '../../../../shared/lib/story/story-script';
+} from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryScript } from '../../../story/lib/story-script';
 import { bounded } from '../../../../core/scenes/base/camera-fade';
 
 /** Everything the pond unlock beat needs from the hub scene. */

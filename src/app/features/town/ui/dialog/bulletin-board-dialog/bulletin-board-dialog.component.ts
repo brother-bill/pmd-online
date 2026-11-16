@@ -24,8 +24,8 @@ import type { PmdMissionDoc, PmdRunState } from '../../../../../core/services/da
 import { PIT_ID, PIT_NAME } from '../../../../../shared/config/pit-config';
 import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { StoryTextDialogComponent } from '../../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import type { StoryTextData, StoryTextResult, StoryLine } from '../../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { StoryTextDialogComponent } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryTextData, StoryTextResult, StoryLine } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
@@ -33,10 +33,10 @@ import {
     availableStoryQuests,
     getStoryQuest,
     tutorialSettled,
-} from '../../../../../shared/config/story-quests';
+} from '../../../../story/config/story-quests';
 import { availableNotices, noticeSeenFlag } from '../../../config/board-notices';
 import { BOARD } from '../../../../../shared/config/balance.config';
-import type { StoryQuestDef } from '../../../../../shared/config/story-quests';
+import type { StoryQuestDef } from '../../../../story/config/story-quests';
 import { rankForRp } from '../../../../../shared/lib/dungeon/progression';
 import { DatabaseService } from '../../../../../core/services/database/database.service';
 import {
@@ -54,11 +54,11 @@ import type {
     RescueCodeDialogResult,
 } from '../../../../../shared/components/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
-import { StoryStateService } from '../../../../../core/services/story/story-state.service';
-import { StoryDirectorService } from '../../../../../core/services/story/story-director.service';
+import { StoryStateService } from '../../../../story/services/story-state.service';
+import { StoryDirectorService } from '../../../../story/services/story-director.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
-import { ProgressionService } from '../../../../../core/services/progression/progression.service';
-import { StoryQuestService } from '../../../../../core/services/story/story-quest.service';
+import { ProgressionService } from '../../../../story/services/progression.service';
+import { StoryQuestService } from '../../../../story/services/story-quest.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AppEvents, EventBus } from '../../../../../shared/events';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -70,7 +70,7 @@ import { AutoScrollOverflowDirective } from '../../../../../shared/directives/au
 import { missionBoardView } from '../../../../../shared/lib/missions/mission-status';
 import { claimRewardScene } from '../../../../../shared/lib/missions/claim-reward-scene';
 import { isBoardClaimOpen } from '../../../../../shared/lib/missions/board-claim-window';
-import { RewardSceneService } from '../../../../../core/services/story/reward-scene.service';
+import { RewardSceneService } from '../../../../story/services/reward-scene.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 import { NgTemplateOutlet } from '@angular/common';

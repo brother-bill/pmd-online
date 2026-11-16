@@ -128,7 +128,7 @@ families = [(k, re.findall(r"'([^']+)'", v)) for k, v in re.findall(r'    (\w+):
 assert [(s['theme'], s['species_line']) for s in inventory['starters']] == families
 assert len(families) == 16
 assert sum(len(f) for _, f in families) == 46
-partners = re.findall(r"^    '([^']+)',", text('src/app/shared/config/partner-registry.ts'), re.M)
+partners = re.findall(r"^    '([^']+)',", text('src/app/features/story/config/partner-registry.ts'), re.M)
 assert [p['species'] for p in inventory['partners']] == partners
 assert len(set(partners)) == 30
 spec_mapping = dict(re.findall(r"^            (\w+): '([^']+)',", text('src/app/features/home/config/starter-home.config.spec.ts'), re.M))

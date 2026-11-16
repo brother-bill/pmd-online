@@ -664,11 +664,11 @@ All humor calibrates against the shipped guardian cutscene
   `PmdProfile.partnerRosterId` (`libs/pmd-contracts/src/save-schema.ts`,
   "the one-time post-quiz partner pick", added in profile v2), resolved with
   `heroRosterId` by `StoryStateService.cast()`
-  (`core/services/story/story-state.service.ts`). It is a pointer on the
+  (`features/story/services/story-state.service.ts`). It is a pointer on the
   profile rather than a flag per roster entry, so benching or promoting the
   Partner cannot orphan the story cast, which is the rule the next paragraph
   demands. **`isPartner` does not exist; do not add it.** `StoryScript`
-  (`shared/lib/story/story-script.ts`) injects `{{player}}` and `{{partner}}`
+  (`features/story/lib/story-script.ts`) injects `{{player}}` and `{{partner}}`
   from the cast into every keyed line and names both speakers' nameplates
   and portraits from it, so the hero no longer renders as "You" (corrected
   2026-11-03).

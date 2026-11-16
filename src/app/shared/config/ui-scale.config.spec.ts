@@ -1735,7 +1735,7 @@ describe('UI layout — the phone edge', () => {
     });
 
     it('caps the compact story box at the fraction of the screen the camera assumes', () => {
-        const dialog = read('src/app/shared/components/dialog/story-text-dialog/story-text-dialog.component.ts');
+        const dialog = read('src/app/features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts');
         const compact = /\.story-box\.compact\s*\{([^}]*)\}/.exec(dialog);
         expect(compact, '.story-box.compact rule').not.toBeNull();
         expect(compact![1]).toMatch(
@@ -1999,7 +1999,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
             'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component.ts',
             'src/app/shared/components/overlays/gift-prompt/gift-prompt.component.ts',
             'src/app/shared/components/overlays/party-rejoin/party-rejoin-banner.component.ts',
-            'src/app/shared/components/overlays/story-dev/story-dev-banner.component.ts',
+            'src/app/features/story/ui/story-dev/story-dev-banner.component.ts',
             'src/app/shared/components/overlays/app-update/app-update-prompt.component.ts',
             'src/app/shared/components/overlays/map-preview/map-preview-banner.component.ts',
             'src/app/shared/components/overlays/transfer-notice/transfer-notice-banner.component.ts',

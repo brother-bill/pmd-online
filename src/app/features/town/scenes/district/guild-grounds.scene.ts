@@ -41,8 +41,8 @@ import { Scenes } from '../../../../shared/enums/scenes';
 // through `scenes/index` — the barrel exports this file too, and a cycle
 // through it resolves to `undefined` at construction time.
 import { DungeonScene } from '../../../../core/scenes/dungeon/dungeon.scene';
-import { PersonalityQuizScene } from '../../../../core/scenes/personality-quiz/personality-quiz.scene';
-import type { PersonalityQuizSceneData } from '../../../../core/scenes/personality-quiz/quiz-return';
+import { PersonalityQuizScene } from '../../../story/scenes/personality-quiz/personality-quiz.scene';
+import type { PersonalityQuizSceneData } from '../../../story/scenes/personality-quiz/quiz-return';
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
@@ -74,7 +74,7 @@ import type {
 } from '../../../../shared/components/dialog/level-sync-dialog/level-sync-dialog.component';
 import { getDojoBout, getDojoRuleset } from '../../config/dojo.config';
 import type { DojoBout } from '../../config/dojo.config';
-import type { DueStoryBeat } from '../../../../shared/lib/story/story-director';
+import type { DueStoryBeat } from '../../../story/lib/story-director';
 import { previewLevelSync } from '../../../../shared/lib/dungeon/dojo/level-sync';
 import {
     YARD_OPENING_BEAT,

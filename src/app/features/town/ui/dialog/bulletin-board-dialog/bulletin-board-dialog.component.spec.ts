@@ -22,8 +22,8 @@ import { ItemGrantService } from '../../../../../core/services/grant/item-grant.
 import { DatabaseService } from '../../../../../core/services/database/database.service';
 import { RescueService } from '../../../../../core/services/rescue/rescue.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
-import { StoryStateService } from '../../../../../core/services/story/story-state.service';
-import { ProgressionService } from '../../../../../core/services/progression/progression.service';
+import { StoryStateService } from '../../../../story/services/story-state.service';
+import { ProgressionService } from '../../../../story/services/progression.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';

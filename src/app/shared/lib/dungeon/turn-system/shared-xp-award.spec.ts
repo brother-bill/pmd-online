@@ -1,4 +1,4 @@
-import { TUTORIAL_FLOOR } from '../../../config/tutorial.config';
+import { TUTORIAL_FLOOR } from '../../../../features/story/config/tutorial.config';
 import { vi } from 'vitest';
 
 // EventBus wraps a Phaser EventEmitter and the real bundle can't boot under

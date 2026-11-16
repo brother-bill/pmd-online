@@ -6,10 +6,10 @@ import {
     tutorialThanksMarks,
 } from './tutorial-thanks-cutscene';
 import type { TutorialThanksContext } from './tutorial-thanks-cutscene';
-import { tutorialCast, TUTORIAL_REWARD } from '../../../shared/config/tutorial.config';
-import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
-import { StoryScript } from '../../../shared/lib/story/story-script';
-import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { tutorialCast, TUTORIAL_REWARD } from '../../story/config/tutorial.config';
+import { TUTORIAL_LINES } from '../../story/config/tutorial-lines';
+import { StoryScript } from '../../story/lib/story-script';
+import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { CutsceneStage, StageActor } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 

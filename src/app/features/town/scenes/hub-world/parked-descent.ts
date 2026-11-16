@@ -1,6 +1,6 @@
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import { getDungeonById } from '../../../../shared/config/dungeon-registry';
-import { storyDescentDungeon, storyDescentFor } from '../../../../shared/config/story-descents.config';
+import { storyDescentDungeon, storyDescentFor } from '../../../story/config/story-descents.config';
 
 /**
  * The story descent (doc 68 §3.9) a parked expedition resumes as: the boss

@@ -20,8 +20,8 @@ import { EnemySpawner } from '../../../shared/lib/dungeon/turn-system/enemy-spaw
 import type { EnemyEntity } from '../../../shared/lib/dungeon/turn-system/enemy-entity';
 import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { TUTORIAL_FLOOR, tutorialCast } from '../../../shared/config/tutorial.config';
-import { TUTORIAL_TIPS } from '../../../shared/config/tutorial-lines';
+import { TUTORIAL_FLOOR, tutorialCast } from '../../../features/story/config/tutorial.config';
+import { TUTORIAL_TIPS } from '../../../features/story/config/tutorial-lines';
 import type { TutorialFloorPlan } from '../../../shared/lib/dungeon/tutorial/tutorial-floor';
 import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import { createEntityStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';

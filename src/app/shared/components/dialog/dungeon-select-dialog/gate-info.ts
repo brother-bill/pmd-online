@@ -1,6 +1,6 @@
 import type { DungeonDef } from '../../../config/dungeon-registry';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
-import type { StoryQuestDef } from '../../../config/story-quests';
+import type { StoryQuestDef } from '../../../../features/story/config/story-quests';
 import { BALANCE } from '../../../config/balance.config';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_NAME, PIT_SEGMENT_FLOORS } from '../../../config/pit-config';
 import { RAID_FLOORS, RAID_ID } from '../../../config/raid-config';

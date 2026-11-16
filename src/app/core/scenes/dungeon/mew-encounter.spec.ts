@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { StoryScript } from '../../../shared/lib/story/story-script';
+import { StoryScript } from '../../../features/story/lib/story-script';
 import { setGameplayRng } from '../../../shared/lib/dungeon/rng';
 import { bossEncounter, GUARDIAN_TEMPLATE_SHORT } from '../../../shared/config/boss-encounters.config';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';

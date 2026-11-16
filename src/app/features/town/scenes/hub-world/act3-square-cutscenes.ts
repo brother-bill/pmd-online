@@ -1,4 +1,4 @@
-import type { StoryLine } from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import type { CutsceneAnimationDecl, StageActor } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../../core/scenes/base/story-staging';

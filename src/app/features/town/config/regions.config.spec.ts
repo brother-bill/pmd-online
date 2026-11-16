@@ -8,9 +8,9 @@ import {
     placementFor,
     threadsInRegion,
 } from './regions.config';
-import type { Gate, GateSnapshot } from '../../../shared/lib/progression/gate';
-import { emptyGateSnapshot } from '../../../shared/lib/progression/gate';
-import { evaluateUnlocks } from '../../../shared/lib/progression/unlock';
+import type { Gate, GateSnapshot } from '../../story/lib/progression/gate';
+import { emptyGateSnapshot } from '../../story/lib/progression/gate';
+import { evaluateUnlocks } from '../../story/lib/progression/unlock';
 import { PIT_ID } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
 

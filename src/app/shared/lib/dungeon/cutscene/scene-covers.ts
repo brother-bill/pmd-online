@@ -30,7 +30,7 @@
  */
 
 import { BALANCE } from '../../../config/balance.config';
-import { STORY_PORTRAIT } from '../../../components/dialog/story-text-dialog/story-portrait-placement';
+import { STORY_PORTRAIT } from '../../../../features/story/ui/dialog/story-text-dialog/story-portrait-placement';
 import { UI_PHONE_STORY_BOX_FRACTION } from '../../../config/ui-scale.config';
 import type { StoryInsets } from '../../../components/overlays/touch-controls/touch-deck-band';
 

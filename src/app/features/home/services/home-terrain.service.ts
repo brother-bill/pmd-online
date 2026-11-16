@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { HomeService, heroStarterTheme } from './home.service';
-import { StoryStateService } from '../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../story/services/story-state.service';
 import { MapPreviewStateService } from '../../../core/services/map-preview/map-preview-state.service';
 import {
     CAMPS,

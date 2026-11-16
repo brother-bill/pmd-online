@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HomeDeedsService } from './home-deeds.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
-import { StoryStateService } from '../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../story/services/story-state.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../core/services/database/database.testing';
 import { BALANCE } from '../../../shared/config/balance.config';

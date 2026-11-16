@@ -30,7 +30,7 @@ const read = (relative: string) => readFileSync(join(ROOT, relative), 'utf-8');
 const DUNGEON_SCENE = 'src/app/core/scenes/dungeon/dungeon.scene.ts';
 /** The boss floor's half of the scene: the boss recruit, raid and Pit prizes. */
 const BOSS_FLOOR = 'src/app/core/scenes/dungeon/boss-floor.ts';
-const QUIZ_SCENE = 'src/app/core/scenes/personality-quiz/personality-quiz.scene.ts';
+const QUIZ_SCENE = 'src/app/features/story/scenes/personality-quiz/personality-quiz.scene.ts';
 const SAVE_SERVICE = 'src/app/core/services/save/save.service.ts';
 const PARTY_SESSION = 'src/app/core/services/party/party-session.service.ts';
 

@@ -1,6 +1,6 @@
-import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import { StoryScript } from '../../../shared/lib/story/story-script';
-import type { StoryScriptCast } from '../../../shared/lib/story/story-script';
+import type { StoryLine } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { StoryScript } from '../../../features/story/lib/story-script';
+import type { StoryScriptCast } from '../../../features/story/lib/story-script';
 import { bossCutsceneCast, playBossIntro } from './boss-cutscene';
 import type { BossCutsceneContext } from './boss-cutscene';
 

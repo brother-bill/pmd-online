@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
 import { getDungeonById, type DungeonDef } from '../../../shared/config/dungeon-registry';
-import { RASCAL_CHASE_ID, STORY_RUNS } from '../../../shared/config/story-runs.config';
+import { RASCAL_CHASE_ID, STORY_RUNS } from '../../../features/story/config/story-runs.config';
 
 /**
  * A story run whose own tileset is not on the CDN still starts, on its

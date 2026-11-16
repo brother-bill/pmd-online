@@ -3,14 +3,14 @@ import { DEFAULT_SAVE_SLOT } from '@singularity/pmd-contracts';
 import type { SaveSlotId } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
-import { ACT1_CAMPAIGN } from '../../../shared/lib/story/campaigns';
+import { ACT1_CAMPAIGN } from '../../../features/story/lib/campaigns';
 import { DatabaseService } from '../database/database.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
 import { forgetParty } from '../party/remembered-party';
 import { forgetWorld } from '../party/remembered-world';
-import { StoryDevStateService } from '../story-dev/story-dev-state.service';
-import { StoryStateService } from '../story/story-state.service';
+import { StoryDevStateService } from '../../../features/story/services/story-dev-state.service';
+import { StoryStateService } from '../../../features/story/services/story-state.service';
 import { SyncService } from '../sync/sync.service';
 import {
     activeSaveSlot,

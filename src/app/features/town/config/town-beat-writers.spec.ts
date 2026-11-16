@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BUILT_IN_STORY_CAMPAIGNS } from '../../../shared/lib/story/campaigns';
-import { gateBeats, writtenBeatIds } from '../../../shared/lib/story-dev/story-timeline';
-import { allGates } from '../../../core/services/story-dev/game-overview';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../../story/lib/campaigns';
+import { gateBeats, writtenBeatIds } from '../../story/lib/story-dev/story-timeline';
+import { allGates } from '../../story/services/game-overview';
 import { BOARD_NOTICES } from './board-notices';
 import { TOWN_FEATURES } from './town-features';
 

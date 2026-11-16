@@ -15,7 +15,7 @@ import { ItemGrantService } from '../../../core/services/grant/item-grant.servic
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { PartySessionService } from '../../../core/services/party/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
-import { StoryStateService } from '../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../story/services/story-state.service';
 import { TownRecordsService } from '../../town/services/town-records.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { fakeCrashReports } from '../../../../testing/fake-crash-reports';

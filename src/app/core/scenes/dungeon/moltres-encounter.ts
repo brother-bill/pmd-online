@@ -1,6 +1,6 @@
 import type { BossEncounterContext, CutsceneActor } from './boss-cutscene';
 import type { BossEncounterScript } from '../../../shared/config/boss-encounters.config';
-import type { StoryStateService } from '../../services/story/story-state.service';
+import type { StoryStateService } from '../../../features/story/services/story-state.service';
 import { bounded } from '../base/camera-fade';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 

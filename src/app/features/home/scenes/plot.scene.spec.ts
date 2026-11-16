@@ -212,8 +212,8 @@ describe('the unavailable notice belongs to the visit that opened it', () => {
 
 import { signal } from '@angular/core';
 import { DatabaseService } from '../../../core/services/database/database.service';
-import { StoryScript } from '../../../shared/lib/story/story-script';
-import { HOME_ARRIVAL_BEAT } from '../../../shared/lib/story/home-arrival';
+import { StoryScript } from '../../story/lib/story-script';
+import { HOME_ARRIVAL_BEAT } from '../../story/lib/home-arrival';
 
 function welcomeFixture(historic = false) {
     const epoch = signal(0);

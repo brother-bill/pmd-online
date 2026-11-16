@@ -129,7 +129,7 @@ import { provideFakeAuthSession, type FakeAuthServer } from '../../../../../../t
 import type { DatabaseService } from '../../../../../core/services/database/database.service';
 import { makeDb } from '../../../../../../testing/fake-save-db';
 import { TestEventEmitter } from '../../../../../../testing/phaser.mock';
-import type { StoryTextData } from '../../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryTextData } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 function boardOwner(realAuth?: PmdAuthService) {
     const { service: rawDb, collections } = makeDb();

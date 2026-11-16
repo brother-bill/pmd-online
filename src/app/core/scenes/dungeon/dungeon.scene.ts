@@ -1,13 +1,13 @@
 import { PlotScene } from '../../../features/home/scenes/plot.scene';
 import { wheelReachesCamera } from '../../../shared/lib/dungeon/wheel-target';
-import { BeachIntroScene } from '../beach-intro/beach-intro.scene';
-import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../services/tutorial-skip/tutorial-skip-controls.service';
+import { BeachIntroScene } from '../../../features/story/scenes/beach-intro/beach-intro.scene';
+import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../../features/story/services/tutorial-skip-controls.service';
 import type { TutorialSkipSettlement } from '../../services/database/database.service';
 import { buildMemoryRoom, type MemoryRoom } from '../../../shared/lib/dungeon/tutorial/memory-room';
 import { TutorialMemoryRoom } from './tutorial-memory-room';
 import type { BossArenaBackdrop } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
 import type { Tile } from '../../../shared/lib/dungeon-mystery';
-import { TUTORIAL_FLOOR, TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../shared/config/tutorial.config';
+import { TUTORIAL_FLOOR, TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../features/story/config/tutorial.config';
 import {
     planTutorialFloor,
     tutorialFloorProperties,
@@ -34,7 +34,7 @@ import Phaser from 'phaser';
 import type { GameObjects } from 'phaser';
 import type { AcquisitionRunGrant, AcquisitionSlotGrant } from '@singularity/pmd-contracts';
 import { tileToWorld } from '../../../shared/config/dungeon.config';
-import { storyRun } from '../../../shared/config/story-runs.config';
+import { storyRun } from '../../../features/story/config/story-runs.config';
 import { AppEvents, EventBus } from '../../../shared/events';
 import {
     DungeonGenerator,
@@ -194,7 +194,7 @@ import { missionForPickup } from '../../../shared/lib/missions/mission-status';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { darknessForFloor, getDungeonById, missionFloorFor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
-import { descentFloorNote } from '../../../shared/config/story-descents.config';
+import { descentFloorNote } from '../../../features/story/config/story-descents.config';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
 import { UnstuckService } from '../../services/dungeon-action/unstuck.service';
 import { MpEventLogService } from '../../services/party/mp-event-log.service';
@@ -252,23 +252,23 @@ import { FloorEncounter, floorEncounterTile } from './floor-encounter';
 import type { FloorEncounterHost } from './floor-encounter';
 import { readKeeperConditions } from './keeper-scene';
 import type { KeeperLine } from './keeper-scene';
-import type { FloorEncounterDef } from '../../../shared/config/story-floor-encounters.config';
+import type { FloorEncounterDef } from '../../../features/story/config/story-floor-encounters.config';
 import { CHAT_SELF } from '../../../shared/lib/chat/chat-protocol';
-import { GraypatchWash } from '../../../shared/lib/story/graypatch-wash';
+import { GraypatchWash } from '../../../features/story/lib/graypatch-wash';
 import {
     WeatherOverlayLayer,
     ensureWeatherTexture,
 } from '../../../shared/lib/dungeon/weather/weather-overlay';
 import { canTarget, DarknessLayer } from '../../../shared/lib/dungeon/visibility';
-import { StoryStateService } from '../../services/story/story-state.service';
-import { StoryDirectorService } from '../../services/story/story-director.service';
+import { StoryStateService } from '../../../features/story/services/story-state.service';
+import { StoryDirectorService } from '../../../features/story/services/story-director.service';
 import { STORY_GUESTS, storyGuestFor, type StoryGuestDef } from './story-guests';
-import type { DueStoryBeat } from '../../../shared/lib/story/story-director';
-import type { StoryMomentKind } from '../../../shared/lib/story/campaign';
-import { StoryScript } from '../../../shared/lib/story/story-script';
+import type { DueStoryBeat } from '../../../features/story/lib/story-director';
+import type { StoryMomentKind } from '../../../features/story/lib/campaign';
+import { StoryScript } from '../../../features/story/lib/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ProgressService } from '../../services/progress/progress.service';
-import { ProgressionService } from '../../services/progression/progression.service';
+import { ProgressionService } from '../../../features/story/services/progression.service';
 import { SaveService } from '../../services/save/save.service';
 import { CraftingService } from '../../../features/town/services/crafting.service';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
@@ -378,9 +378,9 @@ import {
 } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
-import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { StoryTextDialogComponent } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import type { StoryTextData, StoryTextResult } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryTextData, StoryTextResult } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { MoveReplaceDialogComponent } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
 import type { MoveReplaceData } from '../../../shared/components/dialog/move-replace-dialog/move-replace-dialog.component';
 import { ItemSwapDialogComponent } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';

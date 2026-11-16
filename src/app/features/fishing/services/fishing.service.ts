@@ -45,7 +45,7 @@ import { ProgressService } from '../../../core/services/progress/progress.servic
 import { PartySessionService } from '../../../core/services/party/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ItemGrantService, type GrantResult } from '../../../core/services/grant/item-grant.service';
-import { StoryStateService } from '../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../story/services/story-state.service';
 import { TownRecordsService } from '../../town/services/town-records.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { mintId } from '../../../shared/lib/util/mint-id';

@@ -13,7 +13,7 @@ import {
 import {
     StoryTextDialogComponent,
     type StoryTextData,
-} from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+} from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { getTownFeature } from '../../town/config/town-features';
 import { CAMPS, HOME_ZONES, TERRAINS } from '../../../shared/config/terrain-registry';

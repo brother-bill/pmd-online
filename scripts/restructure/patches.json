@@ -163,5 +163,25 @@
         "file": "src/app/core/scenes/base/story-backdrops.spec.ts",
         "find": ".map(file => ({ file: `${dir}/${file}`,",
         "replace": ".map(file => ({ file: `${basename(dir)}/${file}`,"
+    },
+    {
+        "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
+        "find": "file: `${DIALOGS}/story-text-dialog/story-text-dialog.component.ts`",
+        "replace": "file: 'src/app/features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts'"
+    },
+    {
+        "file": "src/app/shared/components/rank-badge/rank-badge.spec.ts",
+        "find": "'components/dialog/story-text-dialog/story-text-dialog.component.ts'",
+        "replace": "'../features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts'"
+    },
+    {
+        "file": "src/app/features/story/ui/dialog/story-text-dialog/story-text-sfx.spec.ts",
+        "find": "const SRC = join(import.meta.dirname, '../../../..');",
+        "replace": "const SRC = join(import.meta.dirname, '../../../../..');"
+    },
+    {
+        "file": "src/app/features/town/services/market-save-isolation.spec.ts",
+        "find": "            'core/services/map-preview/map-preview.service.ts',\n            'features/story/services/story-dev.service.ts',\n            'core/services/sync/sync.service.ts',\n            'core/services/test-api/test-api.service.ts',",
+        "replace": "            'core/services/map-preview/map-preview.service.ts',\n            'core/services/sync/sync.service.ts',\n            'core/services/test-api/test-api.service.ts',\n            'features/story/services/story-dev.service.ts',"
     }
 ]

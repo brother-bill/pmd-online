@@ -14,10 +14,10 @@ import { HomeEditorStore } from '../../../../features/home/services/home-editor.
 import { HomeVisitStore } from '../../../../features/home/services/home-visit.store';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
-import { ProgressionService } from '../../../../core/services/progression/progression.service';
+import { ProgressionService } from '../../../../features/story/services/progression.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
-import { StoryStateService } from '../../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../../../features/story/services/story-state.service';
 import { DebugMenuComponent, HUB_TOGGLES } from './debug-menu.component';
 import { DEV_TOOL_TOGGLES, type DevToolToggle } from '../../../../core/services/debug-tools/dev-tool-toggles';
 import { TownLightingService } from '../../../../features/town/services/town-lighting.service';

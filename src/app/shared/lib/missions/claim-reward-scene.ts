@@ -4,7 +4,7 @@ import type {
     RewardSceneReward,
     RewardSceneSpec,
     RewardSceneThanker,
-} from '../story/reward-scene';
+} from '../../../features/story/lib/reward-scene';
 
 /**
  * The reward scene a board claim plays (owner brief 2026-10-13), or null for

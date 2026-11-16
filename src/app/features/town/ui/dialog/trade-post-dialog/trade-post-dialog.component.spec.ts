@@ -11,7 +11,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { VaultWithdrawalService } from '../../../services/vault-withdrawal.service';
 import type { WithdrawalDelivery } from '../../../services/vault-withdrawal.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { StoryStateService } from '../../../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../../../story/services/story-state.service';
 import { BALANCE, MARKET } from '../../../../../shared/config/balance.config';
 import { enText } from '../../../../../../testing/en-pack';
 

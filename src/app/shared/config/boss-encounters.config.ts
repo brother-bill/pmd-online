@@ -6,7 +6,7 @@ import { playMewtwoIntro, playMewtwoOutro } from '../../core/scenes/dungeon/mewt
 import { playMewIntro } from '../../core/scenes/dungeon/mew-encounter';
 import { moltresEncounter } from '../../core/scenes/dungeon/moltres-encounter';
 import type { EncounterStory } from '../../core/scenes/dungeon/moltres-encounter';
-import type { StoryTextResult } from '../components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryTextResult } from '../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { playKeeperIntro, playKeeperOutro } from '../../core/scenes/dungeon/keeper-scene';
 import type { KeeperMemory, KeeperSceneSpec } from '../../core/scenes/dungeon/keeper-scene';
 import {
@@ -166,7 +166,7 @@ import {
     TERAPAGOS_WILD_FIRST,
     TERAPAGOS_WILD_REVISIT,
 } from '../../core/scenes/dungeon/keeper-scenes.act4';
-import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from './story-runs.config';
+import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../features/story/config/story-runs.config';
 
 /**
  * Which boss scene a run gets (doc 03 §1, owner brief 2026-10-13): the

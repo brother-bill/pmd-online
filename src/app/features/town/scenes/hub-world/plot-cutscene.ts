@@ -3,8 +3,8 @@ import type { StagePoint } from '../../../../shared/lib/dungeon/cutscene/cutscen
 import type {
     StoryLine,
     StoryTextResult,
-} from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import type { StoryScript } from '../../../../shared/lib/story/story-script';
+} from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryScript } from '../../../story/lib/story-script';
 import { bounded } from '../../../../core/scenes/base/camera-fade';
 
 /** Everything the plot-grant beat needs from the hub scene. */

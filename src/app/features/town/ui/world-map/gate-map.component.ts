@@ -16,7 +16,7 @@ import {
 import { LibProgressBarComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
-import { ProgressionService } from '../../../../core/services/progression/progression.service';
+import { ProgressionService } from '../../../story/services/progression.service';
 import { WorldMapArtService, type WorldMapArtUrls } from '../../services/world-map-art.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { PIT_NAME } from '../../../../shared/config/pit-config';
@@ -36,7 +36,7 @@ import {
 } from '../../config/world-map.config';
 import { nearestInDirection, type NavDirection } from '../../../../shared/lib/input/nearest-in-direction';
 import { onReducedMotionChange, prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
-import { lockReasonLabel } from '../../../../shared/lib/progression/lock-reason-label';
+import { lockReasonLabel } from '../../../story/lib/progression/lock-reason-label';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRowDirective } from '../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { RegionIconComponent } from '../../../../shared/components/region-icon/region-icon.component';

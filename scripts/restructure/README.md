@@ -58,6 +58,10 @@ count does not change either. Two rules follow:
   scene folders that stage a beat) gets a `patches.json` entry for the new
   folder. The tool removes the emptied folder, so a stale name fails with
   "no such file" instead of reading nothing.
+- A moved spec that finds `src/app` from its own location
+  (`join(import.meta.dirname, '../../..')`) now points somewhere else, and a
+  sweep from there reads a smaller tree without failing. Search the moved
+  files for `import.meta.dirname` and patch the depth.
 - Before a slice merges, compare the unit suite's test total with the
   total before the move. A lower total is an audit that lost a file; fix
   the sweep, never the count.
@@ -76,7 +80,7 @@ typecheck, the full unit suite) and mergeable on its own.
 | 5 | wiki, dev tools | |
 | 6 | home, plot and camps | moved |
 | 7 | town and economy | moved |
-| 8 | story, tutorial and intro | |
+| 8 | story, tutorial and intro | moved |
 | 9 | multiplayer and party | |
 | 10 | dungeon | |
 | 11 | platform layer and the import-direction lint rule | |

@@ -27,8 +27,8 @@ import {
 } from '../../../../core/services/asset.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
-import { ProgressionService } from '../../../../core/services/progression/progression.service';
-import { StoryStateService } from '../../../../core/services/story/story-state.service';
+import { ProgressionService } from '../../../../features/story/services/progression.service';
+import { StoryStateService } from '../../../../features/story/services/story-state.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { HomeDeedsService } from '../../../../features/home/services/home-deeds.service';
 import { GardenService } from '../../../../features/home/services/garden.service';
@@ -78,7 +78,7 @@ import { cafeLevel, unlockedDishes } from '../../../lib/economy/restaurant-recor
 import { cosmeticKey, slotKey } from '../restaurant/summary/restaurant-summary.model';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TownLightingService } from '../../../../features/town/services/town-lighting.service';
-import { type StoryDevTab, openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
+import { type StoryDevTab, openStoryDevPanel } from '../../../../features/story/services/open-story-dev-panel';
 import { spriteLoadMeter } from '../../../lib/dungeon/dungeon-player/sprite-load-meter';
 import { SpriteViewerEntryComponent } from '../../dialog/sprite-viewer-dialog/sprite-viewer-entry.component';
 import { SaveSlotsDevRowComponent } from '../../dialog/audio-settings-dialog/save-slots-dev-row.component';

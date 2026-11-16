@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { StoryLine } from '../components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryLine } from '../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { DUNGEON_REGISTRY, getDungeonById, getDungeonByIndex } from './dungeon-registry';
-import { StoryScript } from '../lib/story/story-script';
+import { StoryScript } from '../../features/story/lib/story-script';
 import { BIDOOF_SAVINGS_CHOICE_ID, playBossIntro } from '../../core/scenes/dungeon/boss-cutscene';
 import type { BossEncounterContext } from '../../core/scenes/dungeon/boss-cutscene';
 import {
@@ -22,7 +22,7 @@ import { keeperSceneKeys } from '../../core/scenes/dungeon/keeper-scene';
 import { ACT2_KEEPER_SCENES } from '../../core/scenes/dungeon/keeper-scenes.act2';
 import { ACT3_KEEPER_SCENES } from '../../core/scenes/dungeon/keeper-scenes.act3';
 import { ACT4_KEEPER_SCENES } from '../../core/scenes/dungeon/keeper-scenes.act4';
-import { RASCAL_CHASE_ID, SKYREACH_BELL_ID, STORY_RUNS } from './story-runs.config';
+import { RASCAL_CHASE_ID, SKYREACH_BELL_ID, STORY_RUNS } from '../../features/story/config/story-runs.config';
 import en from '../../../../public/i18n/en.json';
 
 /**

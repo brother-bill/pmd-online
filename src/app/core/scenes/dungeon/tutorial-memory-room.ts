@@ -2,14 +2,14 @@ import { bounded } from '../base/camera-fade';
 import type { Scene, Tweens } from 'phaser';
 import { tileToWorld, DungeonConfig } from '../../../shared/config/dungeon.config';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
-import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
-import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { TUTORIAL_LINES } from '../../../features/story/config/tutorial-lines';
+import type { StoryLine } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { CutsceneStage, StageActor } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { MemoryRoom } from '../../../shared/lib/dungeon/tutorial/memory-room';
 import type { GridPosition } from '../../../shared/lib/dungeon/turn-system/entity-types';
-import type { StoryScript } from '../../../shared/lib/story/story-script';
-import { GraypatchWash } from '../../../shared/lib/story/graypatch-wash';
+import type { StoryScript } from '../../../features/story/lib/story-script';
+import { GraypatchWash } from '../../../features/story/lib/graypatch-wash';
 
 /**
  * The memory room's own graypatch: softer than Mt. Thunder's (the child is

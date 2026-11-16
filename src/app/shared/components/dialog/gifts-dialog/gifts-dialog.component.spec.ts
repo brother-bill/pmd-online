@@ -14,7 +14,7 @@ import type {
     GiftReplyOutcome,
     MailboxState,
 } from '../../../../core/services/grant/gift.service';
-import { StoryStateService } from '../../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../../../features/story/services/story-state.service';
 import { GiftsDialogComponent, openGiftsDialog, type GiftsDialogData } from './gifts-dialog.component';
 
 /**

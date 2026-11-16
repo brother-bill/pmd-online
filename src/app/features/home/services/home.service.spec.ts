@@ -10,7 +10,7 @@ import { HomeService } from './home.service';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
-import { StoryStateService } from '../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../story/services/story-state.service';
 
 /**
  * The offline face (doc 19 §7, doc 22 §6.3), proven rather than asserted.

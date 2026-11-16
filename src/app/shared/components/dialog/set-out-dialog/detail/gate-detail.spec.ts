@@ -6,7 +6,7 @@ import { placementFor } from '../../../../../features/town/config/regions.config
 import { dungeonRow, specialRows, regionRow, type GateRowContext } from '../../dungeon-select-dialog/gate-rows';
 import { entryInfo, type GateInfoContext } from '../../dungeon-select-dialog/gate-info';
 import { REGIONS } from '../../../../../features/town/config/regions.config';
-import { STORY_QUESTS } from '../../../../config/story-quests';
+import { STORY_QUESTS } from '../../../../../features/story/config/story-quests';
 import { dungeonBeatHomes, gateDetail, gateDetailIcon } from './gate-detail';
 
 /**

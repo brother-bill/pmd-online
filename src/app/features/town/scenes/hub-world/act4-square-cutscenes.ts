@@ -1,5 +1,5 @@
-import type { ActCompleteData } from '../../../../shared/components/dialog/act-complete-dialog/act-complete-dialog.component';
-import type { StoryLine } from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { ActCompleteData } from '../../../story/ui/dialog/act-complete-dialog/act-complete-dialog.component';
+import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { BOSS_ENDING_BGM } from '../../../../shared/config/music-registry';
 import { castLines, lightScene, overBlack, sceneLine, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../../core/scenes/base/story-staging';
 import { overBackdrop, placeStoryProp, type StoryBackdrop } from '../../../../core/scenes/base/story-backdrops';

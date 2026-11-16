@@ -176,7 +176,7 @@ describe('dialog scrollbar — at the frame edge, gutter held', () => {
 
         it('finds the one that does today (not scanning an empty corpus)', () => {
             expect(restyled.map(r => r.file)).toContain(
-                'src/app/shared/components/dialog/story-text-dialog/story-text-dialog.component.ts',
+                'src/app/features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts',
             );
         });
 

@@ -21,7 +21,7 @@
  * because the old info card had to move off the chat pill.
  */
 import type { RegionIconId } from '../../../shared/components/region-icon/region-icon.types';
-import type { Gate } from '../../../shared/lib/progression/gate';
+import type { Gate } from '../../story/lib/progression/gate';
 import type { RegionDef } from './regions.config';
 import { REGIONS, placementFor } from './regions.config';
 

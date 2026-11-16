@@ -3,13 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
 import { BossFloor } from './boss-floor';
-import type { StoryMomentAnswer } from '../../services/story/story-director.service';
-import { emptyGateSnapshot } from '../../../shared/lib/progression/gate';
-import type { StoryMoment } from '../../../shared/lib/story/campaign';
-import { BUILT_IN_STORY_CAMPAIGNS } from '../../../shared/lib/story/campaigns';
-import type { DueStoryBeat } from '../../../shared/lib/story/story-director';
-import { runStoryMoment } from '../../../shared/lib/story/story-director';
-import { emptyCampaignsRecord } from '../../../shared/lib/story/story-record';
+import type { StoryMomentAnswer } from '../../../features/story/services/story-director.service';
+import { emptyGateSnapshot } from '../../../features/story/lib/progression/gate';
+import type { StoryMoment } from '../../../features/story/lib/campaign';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../../../features/story/lib/campaigns';
+import type { DueStoryBeat } from '../../../features/story/lib/story-director';
+import { runStoryMoment } from '../../../features/story/lib/story-director';
+import { emptyCampaignsRecord } from '../../../features/story/lib/story-record';
 
 /**
  * The dungeon's two story moments (doc 35 §2.1): `floor-enter`, which arms

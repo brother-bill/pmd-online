@@ -5,9 +5,9 @@ import { resetGameplayRng } from '../app/shared/lib/dungeon/rng';
 import { spriteLoadMeter } from '../app/shared/lib/dungeon/dungeon-player/sprite-load-meter';
 import { setVirtualPadEnabled } from '../app/shared/lib/input/virtual-pad';
 import { setReducedMotionOverride } from '../app/shared/lib/motion/reduced-motion';
-import { resetGateWarnings } from '../app/shared/lib/progression/gate';
-import { clearStoryCampaigns } from '../app/shared/lib/story/campaign-registry';
-import { installBuiltInStoryCampaigns } from '../app/shared/lib/story/campaigns';
+import { resetGateWarnings } from '../app/features/story/lib/progression/gate';
+import { clearStoryCampaigns } from '../app/features/story/lib/campaign-registry';
+import { installBuiltInStoryCampaigns } from '../app/features/story/lib/campaigns';
 
 /**
  * The state a WORKER shares, put back before every test.

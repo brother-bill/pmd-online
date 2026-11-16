@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../config/balance.config';
-import { TUTORIAL_FLOOR } from '../../../config/tutorial.config';
+import { TUTORIAL_FLOOR } from '../../../../features/story/config/tutorial.config';
 import { calculatePMDDamage, getPMDMove } from '../../pokemon-data';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 

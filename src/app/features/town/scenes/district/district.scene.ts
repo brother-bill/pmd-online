@@ -1,8 +1,8 @@
 import { effect, Injector } from '@angular/core';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import type { EffectRef } from '@angular/core';
-import { TutorialSkipService } from '../../../../core/services/tutorial-skip/tutorial-skip.service';
-import { StoryTextDialogComponent } from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { TutorialSkipService } from '../../../story/services/tutorial-skip.service';
+import { StoryTextDialogComponent } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { GROUND_TIMBER } from './district-ground-surfaces';
@@ -46,10 +46,10 @@ import { emotePortraitIcon } from '../../../../shared/lib/emote/emote-portrait';
 import { PokemonLoaderService } from '../../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { spriteVariantFor, spriteVariantKey } from '../../../../shared/lib/dungeon/dungeon-player/sprite-variant';
-import { StoryStateService, type StoryCast } from '../../../../core/services/story/story-state.service';
-import { StoryDirectorService } from '../../../../core/services/story/story-director.service';
+import { StoryStateService, type StoryCast } from '../../../story/services/story-state.service';
+import { StoryDirectorService } from '../../../story/services/story-director.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
-import { HubChatterService } from '../../../../core/services/story/hub-chatter.service';
+import { HubChatterService } from '../../../story/services/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import {
@@ -61,16 +61,16 @@ import { CutsceneDirector } from '../../../../shared/lib/dungeon/cutscene/cutsce
 import { CutsceneStage } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { stageGround } from '../../../../shared/lib/dungeon/cutscene/stage-ground';
 import type { StageGround } from '../../../../shared/lib/dungeon/cutscene/stage-ground';
-import type { RewardSceneStaging } from '../../../../shared/lib/story/reward-scene';
-import type { RewardSceneHost } from '../../../../core/services/story/reward-scene.service';
+import type { RewardSceneStaging } from '../../../story/lib/reward-scene';
+import type { RewardSceneHost } from '../../../story/services/reward-scene.service';
 import type { CutsceneAnimationDecl, StageActorFrame } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import { StoryScript } from '../../../../shared/lib/story/story-script';
-import type { StoryMoment } from '../../../../shared/lib/story/campaign';
-import type { DueStoryBeat } from '../../../../shared/lib/story/story-director';
+import { StoryScript } from '../../../story/lib/story-script';
+import type { StoryMoment } from '../../../story/lib/campaign';
+import type { DueStoryBeat } from '../../../story/lib/story-director';
 import type {
     StoryLine,
     StoryTextResult,
-} from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+} from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './district-map';
 import { nearestWithin, promptPosition } from './district-map';
 import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from './district-descriptor';

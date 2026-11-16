@@ -614,8 +614,8 @@ document's version is the FIRST branch and turns on for free when it lands:
 
 _Ticked items landed 2026-09-21 (M-B + the unlock half of M-D). The table
 itself is `features/town/config/regions.config.ts`; the evaluator is
-`shared/lib/progression/unlock.ts` over the existing `gate.ts`; the service is
-`core/services/progression/progression.service.ts`._
+`features/story/lib/progression/unlock.ts` over the existing `gate.ts`; the service is
+`features/story/services/progression.service.ts`._
 
 - [x] `Gate` type + `unlock` / `region` / `role` on every dungeon — as a
       placement table beside the registry rather than fields on `DungeonDef`,

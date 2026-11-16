@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { playTeamAlakazamIntro, type TeamAlakazamContext } from './team-alakazam-cutscene';
-import { StoryScript } from '../../../../shared/lib/story/story-script';
-import type { StoryLine } from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { StoryScript } from '../../../story/lib/story-script';
+import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 /**
  * Doc 15 A1-2, the Team Alakazam scene body, over a stage that works or one

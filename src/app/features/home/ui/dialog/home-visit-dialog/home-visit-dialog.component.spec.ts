@@ -15,7 +15,7 @@ import { environment } from '../../../../../../environments/environment';
 import { FriendsService } from '../../../../../core/services/friends/friends.service';
 import { HomeResidentsService } from '../../../services/home-residents.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
-import { StoryStateService } from '../../../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../../../story/services/story-state.service';
 import { MODEL_HOMES } from '../../../config/model-homes';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 

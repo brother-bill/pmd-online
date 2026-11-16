@@ -117,7 +117,7 @@ export interface RunStartPayload {
     /**
      * Story in a party (doc 68 §3.8): the boss beat the STARTER's save plays
      * on this dungeon's boss floor, so every follower plays the same scene
-     * and witnesses it (`shared/lib/story/party-story.ts`). `''` means the
+     * and witnesses it (`features/story/lib/party-story.ts`). `''` means the
      * starter's save plays none. Absent means a starter on a build that
      * predates the field: each member's own save decides, as before.
      */

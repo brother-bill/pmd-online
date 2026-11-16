@@ -8,8 +8,8 @@ import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-anima
 import type {
     StoryLine,
     StoryTextResult,
-} from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import type { StoryScript } from '../../../../shared/lib/story/story-script';
+} from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryScript } from '../../../story/lib/story-script';
 import { spriteVariantFor } from '../../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';

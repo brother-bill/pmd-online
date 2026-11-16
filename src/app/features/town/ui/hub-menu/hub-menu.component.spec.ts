@@ -1,7 +1,7 @@
 import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
 import { signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
-import { TutorialSkipControlsService } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
+import { TutorialSkipControlsService } from '../../../story/services/tutorial-skip-controls.service';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';

@@ -9,7 +9,7 @@ import { HomeVisitStore } from './home-visit.store';
 import { PartySessionService } from '../../../core/services/party/party-session.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
-import { StoryStateService } from '../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../story/services/story-state.service';
 import { tentRoom } from '../lib/placement';
 import type { PeerPresence } from '../../../core/services/party/party-session.service';
 import type { HomeSnapshot } from '../lib/home-snapshot';

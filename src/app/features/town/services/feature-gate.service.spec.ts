@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { FeatureGateService } from './feature-gate.service';
 import { SaveService } from '../../../core/services/save/save.service';
-import { StoryStateService } from '../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../story/services/story-state.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 

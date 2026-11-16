@@ -1,0 +1,545 @@
+import type { Mission } from '@singularity/pmd-contracts';
+import { migrateStoryRecord } from '../lib/story-record';
+
+/**
+ * Hand-authored story questlines (design doc 05 §3), themed on the boss
+ * lore established in doc 02 §4's mapping notes. Launch arcs cover the
+ * early bands with seeds for the later ones; grow this file with content,
+ * not code — the runtime below never needs to change for a new quest.
+ */
+
+/** A quest's dialogue line, as an i18n key under story.quest (never a sentence). */
+export type StoryQuestLineKey = `story.quest.${string}.${'intro' | 'outro'}.${number}`;
+
+export interface StoryQuestDef {
+    id: string;
+    title: string;
+    /** Prerequisites — all must hold before the quest appears. */
+    requires: {
+        dungeonCleared?: string;
+        rankTier?: number;
+        quest?: string;
+    };
+    /**
+     * Shown when accepting (StoryTextDialog): i18n keys, one per box, named
+     * `story.quest.<id>.intro.<n>` (`i18n-keys.spec.ts` holds them to it).
+     */
+    intro: StoryQuestLineKey[];
+    /** Shown when claiming the reward; `story.quest.<id>.outro.<n>`. */
+    outro: StoryQuestLineKey[];
+    /** Objective payload — same runtime as daily missions (doc 05 §1). */
+    mission: Pick<Mission, 'type' | 'dungeonId' | 'targetFloor' | 'client' | 'target'>;
+    reward: { money: number; rp: number; item?: string };
+    /** Profile story flags written on claim (doc 05 §3). */
+    setsFlags: string[];
+}
+
+function quest(def: StoryQuestDef): StoryQuestDef {
+    return def;
+}
+
+export const STORY_QUESTS: readonly StoryQuestDef[] = [
+    // ─── Band 1: the Whismur siblings arc (Tiny Woods → Mt. Blaze) ───
+    quest({
+        id: 'whismur-lost-sibling',
+        title: 'A Cry from Tiny Woods',
+        requires: {},
+        intro: [
+            'story.quest.whismur-lost-sibling.intro.1',
+            'story.quest.whismur-lost-sibling.intro.2',
+        ],
+        outro: [
+            'story.quest.whismur-lost-sibling.outro.1',
+            'story.quest.whismur-lost-sibling.outro.2',
+        ],
+        mission: { type: 'rescue', dungeonId: 'tiny-woods', targetFloor: 3, client: 'Whismur', target: 'Whismur' },
+        reward: { money: 300, rp: 20, item: 'oran_berry' },
+        setsFlags: ['whismur_arc_started'],
+    }),
+    quest({
+        id: 'whismur-frosty-echo',
+        title: 'Echoes in the Frost',
+        requires: { quest: 'whismur-lost-sibling' },
+        intro: [
+            'story.quest.whismur-frosty-echo.intro.1',
+            'story.quest.whismur-frosty-echo.intro.2',
+        ],
+        outro: [
+            'story.quest.whismur-frosty-echo.outro.1',
+            'story.quest.whismur-frosty-echo.outro.2',
+        ],
+        mission: { type: 'find-item', dungeonId: 'frosty-forest', targetFloor: 4, client: 'Whismur', target: 'sitrus_berry' },
+        reward: { money: 500, rp: 30 },
+        setsFlags: ['whismur_arc_done'],
+    }),
+
+    // ─── Band 1: the rowdy rival gang (Mt. Thunder / Mt. Blaze) ───
+    quest({
+        id: 'poochyena-outlaw',
+        title: 'The Storm Ridge Bandit',
+        requires: {},
+        intro: [
+            'story.quest.poochyena-outlaw.intro.1',
+            'story.quest.poochyena-outlaw.intro.2',
+        ],
+        outro: [
+            'story.quest.poochyena-outlaw.outro.1',
+            'story.quest.poochyena-outlaw.outro.2',
+        ],
+        mission: { type: 'defeat-outlaw', dungeonId: 'mt-thunder', targetFloor: 4, client: 'Magnemite', target: 'Poochyena' },
+        reward: { money: 800, rp: 40 },
+        setsFlags: ['magnezone_squad_intro'],
+    }),
+    quest({
+        id: 'torchic-blaze-walk',
+        title: 'Fledgling of the Flame',
+        requires: { rankTier: 2 },
+        intro: [
+            'story.quest.torchic-blaze-walk.intro.1',
+            'story.quest.torchic-blaze-walk.intro.2',
+        ],
+        outro: [
+            'story.quest.torchic-blaze-walk.outro.1',
+            'story.quest.torchic-blaze-walk.outro.2',
+        ],
+        mission: { type: 'escort', dungeonId: 'mt-blaze', targetFloor: 4, client: 'Torchic' },
+        reward: { money: 600, rp: 50, item: 'rawst_berry' },
+        setsFlags: ['torchic_escorted'],
+    }),
+
+    // ─── Band 2: the lake guardians chain (Uxie → Mesprit → Azelf) ───
+    quest({
+        id: 'lake-guardians-1',
+        title: 'The Fog of Memory',
+        requires: {},
+        intro: [
+            'story.quest.lake-guardians-1.intro.1',
+            'story.quest.lake-guardians-1.intro.2',
+        ],
+        outro: [
+            'story.quest.lake-guardians-1.outro.1',
+            'story.quest.lake-guardians-1.outro.2',
+        ],
+        mission: { type: 'find-item', dungeonId: 'foggy-forest', targetFloor: 5, client: 'Uxie', target: 'wonder_orb' },
+        reward: { money: 1200, rp: 60 },
+        setsFlags: ['lake_guardian_uxie'],
+    }),
+    quest({
+        id: 'lake-guardians-2',
+        title: 'The Sands of Feeling',
+        requires: { quest: 'lake-guardians-1' },
+        intro: [
+            'story.quest.lake-guardians-2.intro.1',
+            'story.quest.lake-guardians-2.intro.2',
+        ],
+        outro: [
+            'story.quest.lake-guardians-2.outro.1',
+        ],
+        mission: { type: 'escort', dungeonId: 'quicksand-cave', targetFloor: 4, client: 'Ralts' },
+        reward: { money: 1500, rp: 70 },
+        setsFlags: ['lake_guardian_mesprit'],
+    }),
+    quest({
+        id: 'lake-guardians-3',
+        title: 'The Will of the Crystal',
+        requires: { quest: 'lake-guardians-2' },
+        intro: [
+            'story.quest.lake-guardians-3.intro.1',
+            'story.quest.lake-guardians-3.intro.2',
+        ],
+        outro: [
+            'story.quest.lake-guardians-3.outro.1',
+            'story.quest.lake-guardians-3.outro.2',
+        ],
+        mission: { type: 'defeat-outlaw', dungeonId: 'crystal-crossing', targetFloor: 5, client: 'Azelf', target: 'Sableye' },
+        reward: { money: 2500, rp: 100, item: 'reviver_seed' },
+        setsFlags: ['lake_guardian_azelf', 'lake_guardians_done'],
+    }),
+
+    // ─── Band 2 seed: the Cosmog line pays off at Solar Cave/Moonlit Courtyard ───
+    quest({
+        id: 'cosmog-first-light',
+        title: 'A Speck of Stardust',
+        requires: { dungeonCleared: 'sky-tower', rankTier: 3 },
+        intro: [
+            'story.quest.cosmog-first-light.intro.1',
+            'story.quest.cosmog-first-light.intro.2',
+            'story.quest.cosmog-first-light.intro.3',
+        ],
+        outro: [
+            'story.quest.cosmog-first-light.outro.1',
+        ],
+        mission: { type: 'escort', dungeonId: 'sky-peak-summit', targetFloor: 4, client: 'Cosmog' },
+        reward: { money: 2000, rp: 80 },
+        setsFlags: ['cosmog_found'],
+    }),
+
+    // ─── Late-band seeds: the Loyal Three ambush arc (Path dungeons) ───
+    quest({
+        id: 'loyal-three-rumor',
+        title: 'Whispers on the Paths',
+        requires: { rankTier: 5 },
+        intro: [
+            'story.quest.loyal-three-rumor.intro.1',
+            'story.quest.loyal-three-rumor.intro.2',
+        ],
+        outro: [
+            'story.quest.loyal-three-rumor.outro.1',
+            'story.quest.loyal-three-rumor.outro.2',
+        ],
+        mission: { type: 'find-item', dungeonId: 'rock-path', targetFloor: 3, client: 'Kirlia', target: 'apple_red' },
+        reward: { money: 4000, rp: 120 },
+        setsFlags: ['loyal_three_rumor'],
+    }),
+    quest({
+        id: 'loyal-three-hunt',
+        title: 'Unmasking the Bully',
+        requires: { quest: 'loyal-three-rumor' },
+        intro: [
+            'story.quest.loyal-three-hunt.intro.1',
+            'story.quest.loyal-three-hunt.intro.2',
+        ],
+        outro: [
+            'story.quest.loyal-three-hunt.outro.1',
+            'story.quest.loyal-three-hunt.outro.2',
+        ],
+        mission: { type: 'defeat-outlaw', dungeonId: 'forest-path', targetFloor: 4, client: 'Kirlia', target: 'Krokorok' },
+        reward: { money: 6000, rp: 150, item: 'joy_seed' },
+        setsFlags: ['loyal_three_hunted'],
+    }),
+
+    // ─── Band 1: the roaming beasts arc (Raikou → Entei → Suicune) ───
+    quest({
+        id: 'beasts-thunder-relic',
+        title: 'What the Storm Left Behind',
+        requires: {},
+        intro: [
+            'story.quest.beasts-thunder-relic.intro.1',
+            'story.quest.beasts-thunder-relic.intro.2',
+        ],
+        outro: [
+            'story.quest.beasts-thunder-relic.outro.1',
+        ],
+        mission: { type: 'find-item', dungeonId: 'lightning-field', targetFloor: 4, client: 'Growlithe', target: 'stun_seed' },
+        reward: { money: 700, rp: 35 },
+        setsFlags: ['beasts_arc_started'],
+    }),
+    quest({
+        id: 'beasts-crater-rescue',
+        title: 'Smoke over the Crater',
+        requires: { quest: 'beasts-thunder-relic' },
+        intro: [
+            'story.quest.beasts-crater-rescue.intro.1',
+            'story.quest.beasts-crater-rescue.intro.2',
+        ],
+        outro: [
+            'story.quest.beasts-crater-rescue.outro.1',
+            'story.quest.beasts-crater-rescue.outro.2',
+        ],
+        mission: { type: 'rescue', dungeonId: 'deep-dark-crater', targetFloor: 4, client: 'Growlithe', target: 'Arcanine' },
+        reward: { money: 900, rp: 45, item: 'rawst_berry' },
+        setsFlags: ['beasts_arc_crater'],
+    }),
+    quest({
+        id: 'beasts-north-wind',
+        title: 'The Water That Purifies',
+        requires: { quest: 'beasts-crater-rescue' },
+        intro: [
+            'story.quest.beasts-north-wind.intro.1',
+            'story.quest.beasts-north-wind.intro.2',
+        ],
+        outro: [
+            'story.quest.beasts-north-wind.outro.1',
+            'story.quest.beasts-north-wind.outro.2',
+        ],
+        mission: { type: 'deliver-item', dungeonId: 'northwind-field', targetFloor: 5, client: 'Arcanine', target: 'heal_seed' },
+        reward: { money: 1200, rp: 55, item: 'max_elixir' },
+        setsFlags: ['beasts_arc_done'],
+    }),
+
+    // ─── Band 2: the Aegis Cave cipher (Regirock → Regice → Registeel) ───
+    quest({
+        id: 'regi-cipher-rock',
+        title: 'The Braille on the Wall',
+        requires: { rankTier: 2 },
+        intro: [
+            'story.quest.regi-cipher-rock.intro.1',
+            'story.quest.regi-cipher-rock.intro.2',
+        ],
+        outro: [
+            'story.quest.regi-cipher-rock.outro.1',
+        ],
+        mission: { type: 'find-item', dungeonId: 'aegis-cave-rock', targetFloor: 3, client: 'Baltoy', target: 'iron_thorn' },
+        reward: { money: 1000, rp: 50 },
+        setsFlags: ['regi_cipher_rock'],
+    }),
+    quest({
+        id: 'regi-cipher-ice',
+        title: 'A Scholar on Thin Ice',
+        requires: { quest: 'regi-cipher-rock' },
+        intro: [
+            'story.quest.regi-cipher-ice.intro.1',
+            'story.quest.regi-cipher-ice.intro.2',
+        ],
+        outro: [
+            'story.quest.regi-cipher-ice.outro.1',
+        ],
+        mission: { type: 'escort', dungeonId: 'aegis-cave-ice', targetFloor: 4, client: 'Claydol' },
+        reward: { money: 1400, rp: 60 },
+        setsFlags: ['regi_cipher_ice'],
+    }),
+    quest({
+        id: 'regi-cipher-steel',
+        title: 'The Vault Robber',
+        requires: { quest: 'regi-cipher-ice' },
+        intro: [
+            'story.quest.regi-cipher-steel.intro.1',
+            'story.quest.regi-cipher-steel.intro.2',
+        ],
+        outro: [
+            'story.quest.regi-cipher-steel.outro.1',
+            'story.quest.regi-cipher-steel.outro.2',
+        ],
+        mission: { type: 'defeat-outlaw', dungeonId: 'aegis-cave-steel', targetFloor: 4, client: 'Baltoy', target: 'Sableye' },
+        reward: { money: 2000, rp: 80, item: 'iron' },
+        setsFlags: ['regi_cipher_done'],
+    }),
+    quest({
+        id: 'wish-maker-pilgrim',
+        title: 'A Thousand-Year Wish',
+        requires: { rankTier: 3 },
+        intro: [
+            'story.quest.wish-maker-pilgrim.intro.1',
+            'story.quest.wish-maker-pilgrim.intro.2',
+        ],
+        outro: [
+            'story.quest.wish-maker-pilgrim.outro.1',
+            'story.quest.wish-maker-pilgrim.outro.2',
+        ],
+        mission: { type: 'deliver-item', dungeonId: 'wish-cave', targetFloor: 5, client: 'Shroomish', target: 'apple_red' },
+        reward: { money: 1800, rp: 70, item: 'joy_seed' },
+        setsFlags: ['wish_delivered'],
+    }),
+
+    // ─── Band 3: time, space, and nightmares (Silver) ───
+    quest({
+        id: 'temporal-echo',
+        title: 'The Second That Slipped',
+        requires: { rankTier: 4 },
+        intro: [
+            'story.quest.temporal-echo.intro.1',
+            'story.quest.temporal-echo.intro.2',
+        ],
+        outro: [
+            'story.quest.temporal-echo.outro.1',
+        ],
+        mission: { type: 'find-item', dungeonId: 'temporal-tower', targetFloor: 5, client: 'Bronzor', target: 'warp_seed' },
+        reward: { money: 2600, rp: 90 },
+        setsFlags: ['temporal_echo_fixed'],
+    }),
+    quest({
+        id: 'nightmare-patient',
+        title: 'The One Who Won\'t Wake',
+        requires: { rankTier: 4 },
+        intro: [
+            'story.quest.nightmare-patient.intro.1',
+            'story.quest.nightmare-patient.intro.2',
+        ],
+        outro: [
+            'story.quest.nightmare-patient.outro.1',
+            'story.quest.nightmare-patient.outro.2',
+        ],
+        mission: { type: 'rescue', dungeonId: 'the-nightmare', targetFloor: 4, client: 'Audino', target: 'Munna' },
+        reward: { money: 3000, rp: 100, item: 'sleep_seed' },
+        setsFlags: ['nightmare_patient_saved'],
+    }),
+    quest({
+        id: 'canyon-post',
+        title: 'The Undeliverable Letter',
+        requires: { rankTier: 4 },
+        intro: [
+            'story.quest.canyon-post.intro.1',
+            'story.quest.canyon-post.intro.2',
+        ],
+        outro: [
+            'story.quest.canyon-post.outro.1',
+            'story.quest.canyon-post.outro.2',
+        ],
+        mission: { type: 'deliver-item', dungeonId: 'great-canyon', targetFloor: 5, client: 'Pelipper', target: 'chesto_berry' },
+        reward: { money: 2200, rp: 85 },
+        setsFlags: ['canyon_letter_delivered'],
+    }),
+
+    // ─── Band 4: the storm genies (Gold) ───
+    quest({
+        id: 'genie-stormfront',
+        title: 'Two Storms, One Sky',
+        requires: { rankTier: 5 },
+        intro: [
+            'story.quest.genie-stormfront.intro.1',
+            'story.quest.genie-stormfront.intro.2',
+        ],
+        outro: [
+            'story.quest.genie-stormfront.outro.1',
+            'story.quest.genie-stormfront.outro.2',
+        ],
+        mission: { type: 'defeat-outlaw', dungeonId: 'amp-plains', targetFloor: 5, client: 'Maractus', target: 'Pawniard' },
+        reward: { money: 4500, rp: 110 },
+        setsFlags: ['genie_storm_broken'],
+    }),
+    quest({
+        id: 'genie-landsong',
+        title: 'The Fertile Furrow',
+        requires: { quest: 'genie-stormfront' },
+        intro: [
+            'story.quest.genie-landsong.intro.1',
+            'story.quest.genie-landsong.intro.2',
+        ],
+        outro: [
+            'story.quest.genie-landsong.outro.1',
+            'story.quest.genie-landsong.outro.2',
+        ],
+        mission: { type: 'escort', dungeonId: 'northern-desert', targetFloor: 5, client: 'Sunflora' },
+        reward: { money: 5000, rp: 120, item: 'protein' },
+        setsFlags: ['genie_debt_collected'],
+    }),
+    quest({
+        id: 'tao-embers',
+        title: 'Truth in the Ashes',
+        requires: { rankTier: 5 },
+        intro: [
+            'story.quest.tao-embers.intro.1',
+            'story.quest.tao-embers.intro.2',
+        ],
+        outro: [
+            'story.quest.tao-embers.outro.1',
+            'story.quest.tao-embers.outro.2',
+        ],
+        mission: { type: 'find-item', dungeonId: 'wyvern-hill', targetFloor: 4, client: 'Deino', target: 'blast_seed' },
+        reward: { money: 4000, rp: 110 },
+        setsFlags: ['tao_ember_found'],
+    }),
+
+    // ─── Band 5+ seeds: island guardians and the moon (Ultra) ───
+    quest({
+        id: 'tapu-offering',
+        title: 'The Guardian\'s Due',
+        requires: { rankTier: 6 },
+        intro: [
+            'story.quest.tapu-offering.intro.1',
+            'story.quest.tapu-offering.intro.2',
+        ],
+        outro: [
+            'story.quest.tapu-offering.outro.1',
+            'story.quest.tapu-offering.outro.2',
+        ],
+        mission: { type: 'deliver-item', dungeonId: 'electric-maze', targetFloor: 5, client: 'Oricorio', target: 'sitrus_berry' },
+        reward: { money: 7000, rp: 130 },
+        setsFlags: ['tapu_offering_made'],
+    }),
+    quest({
+        id: 'moonlight-vigil',
+        title: 'Vigil in the Courtyard',
+        requires: { rankTier: 6 },
+        intro: [
+            'story.quest.moonlight-vigil.intro.1',
+            'story.quest.moonlight-vigil.intro.2',
+        ],
+        outro: [
+            'story.quest.moonlight-vigil.outro.1',
+            'story.quest.moonlight-vigil.outro.2',
+        ],
+        mission: { type: 'rescue', dungeonId: 'moonlit-courtyard', targetFloor: 5, client: 'Lunatone', target: 'Elgyem' },
+        reward: { money: 8000, rp: 140, item: 'luminous_orb' },
+        setsFlags: ['moonlight_vigil_done'],
+    }),
+    quest({
+        id: 'ruin-treasures-warning',
+        title: 'Four Sins, One Ledger',
+        requires: { rankTier: 7 },
+        intro: [
+            'story.quest.ruin-treasures-warning.intro.1',
+            'story.quest.ruin-treasures-warning.intro.2',
+            'story.quest.ruin-treasures-warning.intro.3',
+        ],
+        outro: [
+            'story.quest.ruin-treasures-warning.outro.1',
+            'story.quest.ruin-treasures-warning.outro.2',
+        ],
+        mission: { type: 'find-item', dungeonId: 'deep-dusk-forest', targetFloor: 5, client: 'Absol', target: 'doom_seed' },
+        reward: { money: 10000, rp: 150, item: 'zinc' },
+        setsFlags: ['ruin_ledger_recovered'],
+    }),
+];
+
+/** Quest availability (pure — spec'd): unlocked target, prereqs met, unclaimed. */
+/**
+ * Has this save finished or skipped the tutorial rescue? Both record
+ * `act1.tutorial` (the square's settle, `TutorialSkipService`), and a record
+ * that predates the tutorial has it stamped by `migrateStoryRecord`, which
+ * is why this reads through the migration rather than the flat flag. Takes
+ * a profile's `story` as stored.
+ */
+export function tutorialSettled(story: object | null | undefined): boolean {
+    return migrateStoryRecord(story).beats['spine.act1.tutorial'] === true;
+}
+
+export function availableStoryQuests(input: {
+    /**
+     * `tutorialSettled(profile.story)`. Until the tutorial rescue is finished
+     * or skipped no story quest is offered: the first (the Whismur arc) is a
+     * Tiny Woods rescue, and a save that owes the plea is only in town at
+     * all with a party, or after a plea that could not be asked.
+     */
+    tutorialSettled: boolean;
+    clearedIds: readonly string[];
+    /** Dungeons the player may enter; unlike `clearedIds`, this includes new doors. */
+    unlockedIds?: readonly string[];
+    rankTier: number;
+    storyFlags: Record<string, boolean>;
+    claimedQuestIds: readonly string[];
+    acceptedQuestIds: readonly string[];
+}): StoryQuestDef[] {
+    const claimed = new Set(input.claimedQuestIds);
+    const accepted = new Set(input.acceptedQuestIds);
+    // Keep the pure helper friendly to pre-unlock callers while every runtime
+    // surface passes the real unlock set. `clearedIds` is only a safe fallback
+    // for old save/test adapters; it is never the story gate in production.
+    const unlocked = new Set(input.unlockedIds ?? input.clearedIds);
+    if (!input.tutorialSettled) return [];
+    const flagFor = (questId: string) =>
+        STORY_QUESTS.find(q => q.id === questId)?.setsFlags[0] ?? '';
+
+    return STORY_QUESTS.filter(questDef => {
+        if (claimed.has(questDef.id) || accepted.has(questDef.id)) return false;
+        if (!unlocked.has(questDef.mission.dungeonId)) return false;
+        const r = questDef.requires;
+        if (r.dungeonCleared && !input.clearedIds.includes(r.dungeonCleared)) return false;
+        if (r.rankTier && input.rankTier < r.rankTier) return false;
+        if (r.quest) {
+            // A prerequisite quest counts once claimed (its first flag is set)
+            const flag = flagFor(r.quest);
+            if (!claimed.has(r.quest) && !(flag && input.storyFlags[flag])) return false;
+        }
+        return true;
+    });
+}
+
+/** The story quest's mission payload as a runtime Mission (doc 05 §1). */
+export function storyQuestToMission(questDef: StoryQuestDef): Mission {
+    return {
+        id: `story-${questDef.id}`,
+        kind: 'story',
+        type: questDef.mission.type,
+        dungeonId: questDef.mission.dungeonId,
+        targetFloor: questDef.mission.targetFloor,
+        client: questDef.mission.client,
+        target: questDef.mission.target,
+        difficulty: Math.min(5, Math.max(1, Math.ceil(questDef.reward.rp / 40))) as 1 | 2 | 3 | 4 | 5,
+        reward: questDef.reward,
+    };
+}
+
+export function getStoryQuest(id: string): StoryQuestDef | undefined {
+    return STORY_QUESTS.find(q => q.id === id);
+}

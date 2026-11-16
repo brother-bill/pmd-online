@@ -5,7 +5,7 @@ import { ChatBubbleManager, resolveBubbleAnchor } from '../../../../shared/lib/c
 import type { BubbleLike } from '../../../../shared/lib/chat/chat-bubbles';
 import { HUB_CAST } from '../../config/hub-chatter';
 import type { HubCastId } from '../../config/hub-chatter';
-import type { ChatterPlay, HubChatterService } from '../../../../core/services/story/hub-chatter.service';
+import type { ChatterPlay, HubChatterService } from '../../../story/services/hub-chatter.service';
 
 /**
  * The ambient-chatter layer of an outdoor map (doc 20 §5, moved here by

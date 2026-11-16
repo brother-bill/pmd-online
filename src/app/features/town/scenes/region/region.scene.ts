@@ -4,9 +4,9 @@ import type { DistrictPoi } from '../district/district-poi';
 import { DISTRICT_DEPTHS } from '../district/district-plumbing';
 import type { PeerPresence } from '../../../../core/services/party/party-session.service';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
-import { SALTLIGHT_EPILOGUE_BEAT } from '../../../../shared/lib/story/campaigns/act2-epilogue.campaign';
+import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { SALTLIGHT_LAMP } from '../district/act2-landing-cutscenes';
-import { ACT4_BEATS } from '../../../../shared/lib/story/campaigns/act4.campaign';
+import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
 import {
     HALFTURN_MAP,
     HARROWFIELD_MAP,

@@ -2,12 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TutorialMemoryRoom, type TutorialMemoryRoomDeps } from './tutorial-memory-room';
 import { buildMemoryRoom } from '../../../shared/lib/dungeon/tutorial/memory-room';
 import type { StageActor } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import { StoryScript } from '../../../shared/lib/story/story-script';
+import { StoryScript } from '../../../features/story/lib/story-script';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
+import { TUTORIAL_LINES } from '../../../features/story/config/tutorial-lines';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { tileToWorld, DungeonConfig } from '../../../shared/config/dungeon.config';
-import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryLine } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 function deferred<T>() {
     let resolve!: (value: T) => void;

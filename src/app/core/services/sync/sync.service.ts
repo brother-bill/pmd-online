@@ -44,7 +44,7 @@ import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
-import { StoryDevStateService } from '../story-dev/story-dev-state.service';
+import { StoryDevStateService } from '../../../features/story/services/story-dev-state.service';
 import {
     isSuperseded,
     parkRevisionNotice,

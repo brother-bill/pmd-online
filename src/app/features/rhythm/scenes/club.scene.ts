@@ -54,7 +54,7 @@ import type { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../../core/services/dialog/story-say.service';
-import { StoryStateService } from '../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../story/services/story-state.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { MusicService } from '../../../core/services/music/music.service';
 import { RhythmEffectsService } from '../services/rhythm-effects.service';

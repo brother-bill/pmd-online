@@ -46,7 +46,7 @@ implementation; the historical 20 SHA-256 records remain unchanged.
 The [starter configuration](../../../src/app/features/home/config/starter-home.config.ts)
 and [spec](../../../src/app/features/home/config/starter-home.config.spec.ts) enumerate
 16 starter lines (46 species including evolution stages and Pichu) and all 30
-[partner candidates](../../../src/app/shared/config/partner-registry.ts).
+[partner candidates](../../../src/app/features/story/config/partner-registry.ts).
 The [terrain registry](../../../src/app/shared/config/terrain-registry.ts) has
 14 authored home zones and seven legacy camps, 21 selectable terrains total.
 The inventory also explicitly lists every other registered zone: a registered

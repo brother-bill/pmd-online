@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { GuildGroundsScene } from './guild-grounds.scene';
-import { isRewardSceneHost } from '../../../../core/services/story/reward-scene.service';
-import type { RewardSceneStaging } from '../../../../shared/lib/story/reward-scene';
+import { isRewardSceneHost } from '../../../story/services/reward-scene.service';
+import type { RewardSceneStaging } from '../../../story/lib/reward-scene';
 
 /**
  * Every district hosts the reward scene (owner brief 2026-10-13) through the

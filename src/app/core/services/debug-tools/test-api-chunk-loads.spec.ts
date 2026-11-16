@@ -48,5 +48,7 @@ describe('test API chunk loads in flight (run 43561426986)', () => {
         const token = await load;
         expect(token).toBe((await import('../test-api/test-api.service')).TestApiService);
         expect(testApiChunkLoadsInFlight()).toBe(0);
-    });
+        // The real import transforms the whole test API graph: over 5 s on a
+        // cold cache or a busy machine, which is not the load hanging.
+    }, 30_000);
 });

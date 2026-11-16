@@ -1,7 +1,7 @@
 import type { BossCutsceneContext } from './boss-cutscene';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import { emitColumn } from '../../../shared/lib/dungeon/sheets/column-vfx';
-import type { StoryTextResult } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryTextResult } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 /**
  * Doc 15 A1-7 `mewtwo` — dungeon 5, the act's first H-tier boss, Testing
