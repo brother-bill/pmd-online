@@ -29,7 +29,7 @@
  */
 import { readFileSync } from 'node:fs';
 // No imports of its own, so it loads under strip-types (unlike item-registry).
-import { RECIPES, dishTexture } from '../src/app/shared/config/recipes.config.ts';
+import { RECIPES, dishTexture } from '../src/app/features/restaurant/config/recipes.config.ts';
 
 const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
 
@@ -50,7 +50,7 @@ const read = (name: string) => readFileSync(new URL(name, CONFIG), 'utf-8');
 const itemTextures = [
     ...new Set([
         ...[...read('item-registry.ts').matchAll(/\btexture:\s*'([A-Za-z0-9_.]+)'/g)],
-        ...[...read('furniture-registry.ts').matchAll(/\bitemTexture:\s*'([A-Za-z0-9_.]+)'/g)],
+        ...[...read('../../features/home/config/furniture-registry.ts').matchAll(/\bitemTexture:\s*'([A-Za-z0-9_.]+)'/g)],
         ...[...swatchSectionTextures().matchAll(/'([A-Za-z0-9_.]+)'/g)],
         ...[...tmDiscTextures().matchAll(/'([A-Za-z0-9_.]+)'/g)],
     ].map(m => m[1])),
@@ -118,7 +118,7 @@ function swatchSectionTextures(): string {
 const propTextures = [
     ...new Set(
         [
-            ...read('furniture-registry.ts').matchAll(
+            ...read('../../features/home/config/furniture-registry.ts').matchAll(
                 /\b(?:animated)?[Pp]rop\(\s*'[a-z0-9_]+',\s*'([A-Za-z0-9_]+\.(?:None|Flip))'/g,
             ),
         ].map(m => m[1]),
@@ -248,7 +248,7 @@ function checkWeatherKeys(manifestKeys: string[]): void {
     const wanted = [
         ...new Set(
             [
-                ...read('weather-overlays.config.ts').matchAll(
+                ...read('../../features/dungeon/config/weather-overlays.config.ts').matchAll(
                     /source:\s*'bg',\s*key:\s*'([A-Za-z0-9_.]+)'/g,
                 ),
             ].map(m => m[1]),

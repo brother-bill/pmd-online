@@ -14,9 +14,9 @@ import {
 } from '@singularity/pmd-contracts';
 import type { TranslationPack } from '@singularity/pmd-contracts';
 import { QUIZ_CONFIG } from './features/story/scenes/personality-quiz/game-config';
-import { KITCHEN_KEYS } from './core/scenes/restaurant/input/kitchen-bindings';
-import type { StationTag } from './core/scenes/restaurant/stations/station-tags';
-import { COACH_STEPS } from './core/scenes/restaurant/tutorial/tutorial-coach';
+import { KITCHEN_KEYS } from './features/restaurant/scenes/input/kitchen-bindings';
+import type { StationTag } from './features/restaurant/scenes/stations/station-tags';
+import { COACH_STEPS } from './features/restaurant/scenes/tutorial/tutorial-coach';
 import type { RosterOrigin } from './core/services/database/database.service';
 import type { LastRunOutcome } from './features/dungeon/services/dungeon-run.service';
 import type { ExitDirection } from './features/town/scenes/district/district-exit-signs';
@@ -29,12 +29,12 @@ import {
     type ResidentRefusal,
 } from './features/home/services/home-residents.service';
 import type { SparBlockReason } from './features/multiplayer/services/dojo-session.service';
-import type { HudStage } from './shared/components/overlays/restaurant/hud/restaurant-hud.model';
+import type { HudStage } from './features/restaurant/ui/hud/restaurant-hud.model';
 import { BOARD_NOTICES } from './features/town/config/board-notices';
 import { CAMP_CHATTER_LINES, CAMP_TALK_LINES } from './features/home/config/camps.config';
 import type { FriendAreasMode } from './features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
 import { CRAFT_STATIONS } from './features/town/config/craft-recipes.config';
-import { RECIPES } from './shared/config/recipes.config';
+import { RECIPES } from './features/restaurant/config/recipes.config';
 import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from './features/town/config/daily-visitor';
 import { DOJO_BELTS, DOJO_BOUTS, DOJO_RULESETS } from './features/town/config/dojo.config';
 import { AFFIX_ORDER } from './features/colosseum/ui/colosseum-hud.model';
@@ -52,14 +52,14 @@ import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './features/home/config/fur
 import { HOME_TIERS } from './features/home/config/home.config';
 import { HUB_CAST, HUB_CHATTER, chatterLineKeys } from './features/town/config/hub-chatter';
 import { QUICK_CHAT_GROUPS } from './features/multiplayer/config/quick-chat.config';
-import { DAY_MODIFIER_KINDS, DAYS } from './shared/config/restaurant/days.config';
-import { DONENESS_STAGE_WORDS } from './shared/config/restaurant/doneness-look';
+import { DAY_MODIFIER_KINDS, DAYS } from './features/restaurant/config/restaurant/days.config';
+import { DONENESS_STAGE_WORDS } from './features/restaurant/config/restaurant/doneness-look';
 import {
     CAFE_COSMETICS,
     CAFE_COSMETIC_SLOTS,
     MILESTONES,
     QUEST_POOL,
-} from './shared/config/restaurant-quests.config';
+} from './features/restaurant/config/restaurant-quests.config';
 import { RHYTHM_LANES, type RhythmGrade } from './features/rhythm/config/rhythm.config';
 import type { MoveDetails, PMDMoveRange, PMDMoveTarget } from './shared/lib/pokemon-data';
 import { RPS_LINE_SUFFIXES, RPS_OPPONENTS } from './features/town/config/rps-opponents';
@@ -76,8 +76,8 @@ import type { LeaderSwitchRefusal } from './features/dungeon/lib/turn-system/lea
 import type { EngineRoundDiagnostics } from './features/dungeon/lib/turn-system/turn-engine';
 import { HOME_VISIBILITIES } from './features/home/lib/home-snapshot';
 import { EXTERIOR_ID, type PlacementReason } from './features/home/lib/placement';
-import type { StationKind } from './shared/lib/kitchen/kitchen-grid';
-import { UPGRADE_IDS } from './shared/lib/kitchen/kitchen-run';
+import type { StationKind } from './features/restaurant/lib/kitchen/kitchen-grid';
+import { UPGRADE_IDS } from './features/restaurant/lib/kitchen/kitchen-run';
 import type { RhythmJudgement } from './features/rhythm/lib/rhythm-scoring';
 import type { DojoHazards, DojoItems, DojoMode } from './features/multiplayer/lib/dojo-ruleset';
 import { ROSTER_SORTS } from './shared/lib/roster/roster-query';
@@ -548,7 +548,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
  * that empties the read fails loudly instead of checking nothing.
  */
 function promptWords(): string[] {
-    const source = code(join(APP, 'core/scenes/restaurant/stations/prompts/prompt-model.ts'));
+    const source = code(join(APP, 'features/restaurant/scenes/stations/prompts/prompt-model.ts'));
     const words = new Set<string>();
     for (const [, expr] of source.matchAll(/\bword: ([^,}\n]+)/g)) {
         const values = expr.replace(/[!=]==\s*'[^']*'/g, '');

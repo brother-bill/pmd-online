@@ -18,7 +18,7 @@ import {
     ticketsEarnableToday,
     type DojoOutcome,
     type PmdDojoRecord,
-} from '../../../shared/lib/economy/dojo-tickets';
+} from '../../restaurant/lib/economy/dojo-tickets';
 import {
     digPlayed,
     digResult,
@@ -26,7 +26,7 @@ import {
     recordDailyDig,
     type DailyDigOutcome,
     type PmdDailyRecord,
-} from '../../../shared/lib/economy/daily-records';
+} from '../../restaurant/lib/economy/daily-records';
 import { daysBetweenKeys, emptyGardenRecord } from '../../home/lib/garden';
 import type { PmdGardenRecord } from '../../home/lib/garden';
 import { pickupStamps } from '../../home/lib/camp-pickups';
@@ -80,7 +80,7 @@ export interface DojoWinCredit extends DojoTicketCredit {
  * counted would count against a second day's cap.
  *
  * The RULES are pure functions elsewhere — tickets in
- * shared/lib/economy/dojo-tickets.ts, the pond Log in fishing-records.ts;
+ * features/restaurant/lib/economy/dojo-tickets.ts, the pond Log in fishing-records.ts;
  * this service only reads and upserts the single doc.
  */
 @Injectable({ providedIn: 'root' })

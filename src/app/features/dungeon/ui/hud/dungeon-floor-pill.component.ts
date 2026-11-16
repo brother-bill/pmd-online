@@ -4,8 +4,8 @@ import { DungeonTurnStore } from '../../lib/turn-system';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { floorCountKnown } from '../../lib/floor-reveal';
-import { CAFE_MEAL_KEYS, cafeMealBuff } from '../../../../shared/config/cafe-meals.config';
-import type { CafeMealRun } from '../../../../shared/lib/economy/cafe-meal';
+import { CAFE_MEAL_KEYS, cafeMealBuff } from '../../../restaurant/config/cafe-meals.config';
+import type { CafeMealRun } from '../../../restaurant/lib/economy/cafe-meal';
 
 /** What the run's floor count is, for the pill (doc 69 §3 [B]). */
 export interface FloorPillRun {

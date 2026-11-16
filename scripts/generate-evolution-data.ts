@@ -21,7 +21,7 @@ import { Dex } from '@pkmn/dex';
 import { readFaqSource } from './faq-source.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT = join(HERE, '..', 'src', 'app', 'shared', 'lib', 'dungeon', 'progression', 'pmd-evolution.generated.ts');
+const OUT = join(HERE, '..', 'src', 'app', 'features', 'dungeon', 'lib', 'progression', 'pmd-evolution.generated.ts');
 
 const gen = Dex.forGen(9);
 const speciesId = (name: string) => {

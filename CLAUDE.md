@@ -96,7 +96,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 
   | scope | `ng test --include` | `test:dir` cold | `test:dir` warm |
   |---|---|---|---|
-  | `src/app/shared/lib/kitchen` | 89s | 8s | — |
+  | `src/app/features/restaurant/lib/kitchen` | 89s | 8s | — |
   | `src/app/shared/components/dialog` | 84s | 21s | 18s |
   | `src/app/features/multiplayer/services` | 59s | 17s | 6s |
   | `src/app/features` | 61s | 19s | 7s |

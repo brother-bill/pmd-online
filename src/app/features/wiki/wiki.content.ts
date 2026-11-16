@@ -46,7 +46,7 @@ import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../colosseum/li
 import { countsByStack } from '../../shared/lib/items/storage-pools';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { firstClearLevelCap } from '../dungeon/lib/progression/first-clear-cap';
-import { lostLimit } from '../../shared/lib/kitchen/kitchen-run';
+import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
 import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
 import type { WikiSection, WikiTable } from './wiki.models';
 
@@ -2045,11 +2045,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'docs/design/45-restaurant.md',
             'src/app/shared/config/balance.config.ts',
-            'src/app/shared/lib/kitchen/kitchen-machine.ts',
-            'src/app/shared/lib/kitchen/kitchen-work.ts',
-            'src/app/shared/lib/kitchen/kitchen-run.ts',
-            'src/app/core/scenes/restaurant/restaurant.scene.ts',
-            'src/app/core/services/restaurant/restaurant-session.service.ts',
+            'src/app/features/restaurant/lib/kitchen/kitchen-machine.ts',
+            'src/app/features/restaurant/lib/kitchen/kitchen-work.ts',
+            'src/app/features/restaurant/lib/kitchen/kitchen-run.ts',
+            'src/app/features/restaurant/scenes/restaurant.scene.ts',
+            'src/app/features/restaurant/services/restaurant-session.service.ts',
         ],
         topics: [
             { title: 'The kitchen', paragraphs: [

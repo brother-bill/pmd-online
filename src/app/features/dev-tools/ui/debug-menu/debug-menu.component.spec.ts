@@ -1,0 +1,446 @@
+import { TranslationService } from '@singularity/ngx-utils';
+import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
+import { computed, enableProdMode, isDevMode, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { environment } from '../../../../../environments/environment';
+import { AssetService } from '../../../../core/services/asset.service';
+import { DatabaseService } from '../../../../core/services/database/database.service';
+import { DebugToolsService } from '../../services/debug-tools.service';
+import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
+import { GardenService } from '../../../home/services/garden.service';
+import { HomeDeedsService } from '../../../home/services/home-deeds.service';
+import { HomeEditorStore } from '../../../home/services/home-editor.store';
+import { HomeVisitStore } from '../../../home/services/home-visit.store';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { ProgressService } from '../../../../core/services/progress/progress.service';
+import { ProgressionService } from '../../../story/services/progression.service';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { SceneService } from '../../../../core/services/scene/scene.service';
+import { StoryStateService } from '../../../story/services/story-state.service';
+import { DebugMenuComponent, HUB_TOGGLES } from './debug-menu.component';
+import { DEV_TOOL_TOGGLES, type DevToolToggle } from '../../services/dev-tool-toggles';
+import { TownLightingService } from '../../../town/services/town-lighting.service';
+import { SaveSlotsService } from '../../../../core/services/save-slots/save-slots.service';
+import { RestaurantRecordsService } from '../../../restaurant/services/restaurant-records.service';
+import type { CafeDevAction, CafeDevRefusal } from '../../services/cafe-dev-actions';
+import { RestaurantSessionService } from '../../../restaurant/services/restaurant-session.service';
+import type { KitchenSetup, KitchenState } from '../../../restaurant/lib/kitchen/kitchen-machine';
+import { initKitchen } from '../../../restaurant/lib/kitchen/kitchen-machine';
+import { emptyRestaurantRecord, unlockEverything } from '../../../restaurant/lib/economy/restaurant-records';
+
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+const initialDebug = environment.debugHooks;
+afterEach(() => {
+    environment.debugHooks = initialDebug;
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+});
+
+/**
+ * Production, as the zone authoring spec reaches it: Angular's real
+ * `enableProdMode`, with `ngDevMode` restored by `unstubAllGlobals`.
+ */
+function productionBuild(debugHooks: boolean): void {
+    vi.stubGlobal('ngDevMode', true);
+    enableProdMode();
+    expect(isDevMode()).toBe(false);
+    environment.debugHooks = debugHooks;
+}
+
+/**
+ * `DebugToolsService` as the hub reads it: the gate, the hub's open state and
+ * the switches, over a gate the test sets.
+ */
+function fakeTools(gateOpen: boolean) {
+    const gate = signal(gateOpen);
+    const hub = signal(false);
+    const toggles = signal<Partial<Record<DevToolToggle, boolean>>>({});
+    const tools = {
+        gate,
+        canUseDevTools: () => gate(),
+        hubOpen: computed(() => hub() && gate()),
+        openHub: () => {
+            if (!gate()) return false;
+            hub.set(true);
+            return true;
+        },
+        closeHub: () => hub.set(false),
+        toggleHub: () => (hub() ? (hub.set(false), true) : tools.openHub()),
+        stored: (id: DevToolToggle) => toggles()[id] === true,
+        isOn: (id: DevToolToggle) => gate() && toggles()[id] === true,
+        setToggle: (id: DevToolToggle, on: boolean) => {
+            if (!gate()) return false;
+            toggles.update(t => ({ ...t, [id]: on }));
+            return true;
+        },
+    };
+    return tools;
+}
+
+/** The live café as the hub reads it: `cafeDevAction`, answering `answer`. */
+function fakeCafeScene(answer: CafeDevRefusal | null = null) {
+    return { cafeDevAction: vi.fn(async (_action: CafeDevAction) => answer) };
+}
+
+/** `RestaurantRecordsService` as the Café section reads it: the record, and the unlock. */
+function fakeCafeRecords() {
+    const record = signal(emptyRestaurantRecord());
+    return {
+        record,
+        devUnlockEverything: vi.fn(async () => {
+            record.set(unlockEverything(record()));
+            return record();
+        }),
+    };
+}
+
+async function openMenu(gateOpen = true, scene: unknown = undefined) {
+    const galleryOpen = signal(false);
+    const tools = fakeTools(gateOpen);
+    const cafeRecords = fakeCafeRecords();
+    const current = signal<unknown>(scene);
+    const kitchenState = signal<KitchenState | null>(null);
+    TestBed.configureTestingModule({
+        imports: [DebugMenuComponent],
+        providers: [
+            { provide: InputDeviceService, useValue: { choose: (keyboard: string) => keyboard } },
+            { provide: AssetService, useValue: { getBaseOverride: () => null, getAssetUrl: (key: string) => `https://cdn.test/${key}` } },
+            { provide: AssetGalleryService, useValue: { open: galleryOpen, setOpen: (v: boolean) => galleryOpen.set(v) } },
+            { provide: DebugToolsService, useValue: tools },
+            { provide: SceneService, useValue: { currentScene: current, getCurrentScene: () => current() } },
+            { provide: RestaurantRecordsService, useValue: cafeRecords },
+            { provide: RestaurantSessionService, useValue: { state: kitchenState } },
+            { provide: TownLightingService, useValue: { pinnedHour: signal(undefined), setDevHour: vi.fn() } },
+            { provide: SaveSlotsService, useValue: { pointer: signal({ devUnlocked: false }) } },
+            // Every label is a key: the echo makes them readable here.
+            { provide: TranslationService, useValue: keyEchoTranslation() },
+            // The live Garden panel reads the layout and the garden's day as it mounts.
+            { provide: GardenService, useValue: { debugRain: signal('seeded'), today: async () => '2026-11-04' } },
+            { provide: HomeEditorStore, useValue: { rooms: signal([]) } },
+            { provide: HomeVisitStore, useValue: { snapshot: signal(null) } },
+            ...[SaveService, ProgressService, ProgressionService, StoryStateService, DatabaseService,
+                HomeDeedsService].map(provide => ({ provide, useValue: {} })),
+        ],
+    });
+    // The zone browser is a @defer dependency, which AOT leaves to resolve.
+    await TestBed.compileComponents();
+    const fixture = TestBed.createComponent(DebugMenuComponent);
+    fixture.detectChanges();
+    const f3 = new KeyboardEvent('keydown', { key: 'F3', cancelable: true });
+    document.dispatchEvent(f3);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const buttons = () => [...el.querySelectorAll<HTMLButtonElement>('.debug-panel button')];
+    const button = (key: string) => buttons().find(b => b.textContent?.trim() === key);
+    const zoneButton = () => button('devTools.maps.zoneBrowser');
+    const headings = () => [...el.querySelectorAll('.debug-section')].map(h => h.textContent?.trim());
+    return { fixture, el, buttons, button, zoneButton, galleryOpen, tools, f3, current, cafeRecords, kitchenState, headings };
+}
+
+describe('the Dev tools hub: who gets it', () => {
+    it('a player (gate shut): F3 is the browser\'s and nothing renders', async () => {
+        const { el, f3 } = await openMenu(false);
+        expect(f3.defaultPrevented).toBe(false);
+        expect(el.querySelector('.debug-panel')).toBeNull();
+    });
+
+    it('behind the open gate F3 opens it, with every section and a Close button', async () => {
+        const { el, f3, button } = await openMenu(true);
+        expect(f3.defaultPrevented).toBe(true);
+        expect(el.querySelector('[data-testid="dev-tools-hub"]')).not.toBeNull();
+        expect([...el.querySelectorAll('.debug-section')].map(h => h.textContent?.trim())).toEqual([
+            'devTools.section.story',
+            'devTools.section.maps',
+            'devTools.section.pokemon',
+            'devTools.section.progress',
+            'devTools.section.home',
+            'devTools.section.dungeon',
+            'devTools.section.time',
+            'devTools.section.network',
+            'devTools.section.session',
+        ]);
+        for (const id of ['open-story-browser', 'open-map-browser', 'open-sprite-viewer', 'dev-time-live']) {
+            expect(el.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();
+        }
+        expect(button('devTools.close')).toBeDefined();
+    });
+
+    it('closes with its Close button, with Escape, and with F3 again', async () => {
+        const { fixture, el, button, tools } = await openMenu(true);
+        button('devTools.close')!.click();
+        fixture.detectChanges();
+        expect(el.querySelector('.debug-panel')).toBeNull();
+
+        tools.openHub();
+        fixture.detectChanges();
+        el.querySelector('.debug-panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        fixture.detectChanges();
+        expect(el.querySelector('.debug-panel')).toBeNull();
+
+        tools.openHub();
+        fixture.detectChanges();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F3' }));
+        fixture.detectChanges();
+        expect(el.querySelector('.debug-panel')).toBeNull();
+    });
+});
+
+describe('the Dev tools hub: its switches', () => {
+    it('lists every switch once, off by default, each with its hotkey where it has one', async () => {
+        expect(HUB_TOGGLES.map(t => t.id).sort()).toEqual([...DEV_TOOL_TOGGLES].sort());
+        const { el } = await openMenu(true);
+        for (const row of HUB_TOGGLES) {
+            const box = el.querySelector<HTMLInputElement>(`[data-testid="dev-toggle-${row.id}"]`);
+            expect(box, row.id).not.toBeNull();
+            expect(box!.checked, row.id).toBe(false);
+            const kbd = box!.closest('label')!.querySelector('kbd');
+            expect(kbd?.textContent ?? null, row.id).toBe(row.hotkey);
+        }
+    });
+
+    it('a checkbox sets the switch', async () => {
+        const { fixture, el, tools } = await openMenu(true);
+        const box = el.querySelector<HTMLInputElement>('[data-testid="dev-toggle-colliderMarkers"]')!;
+        box.click();
+        fixture.detectChanges();
+        expect(tools.isOn('colliderMarkers')).toBe(true);
+        box.click();
+        fixture.detectChanges();
+        expect(tools.isOn('colliderMarkers')).toBe(false);
+    });
+
+    it('a dungeon button off a floor says so, and changes nothing', async () => {
+        const { fixture, el, button } = await openMenu(true);
+        button('devTools.dungeon.nextFloor')!.click();
+        fixture.detectChanges();
+        expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.refusal.not-in-dungeon');
+    });
+});
+
+describe('the Dev tools hub: the zone browser gate', () => {
+    it('is closed to a production admin, though the hub opens', async () => {
+        productionBuild(false);
+        const { el, buttons, zoneButton } = await openMenu(true);
+        expect(el.querySelector('.debug-panel')).not.toBeNull();
+        expect(buttons().length).toBeGreaterThan(0);
+        expect(zoneButton()).toBeUndefined();
+    });
+
+    it('is open in the e2e build (debugHooks)', async () => {
+        productionBuild(true);
+        const { zoneButton } = await openMenu(true);
+        expect(zoneButton()).toBeDefined();
+    });
+
+    it('is open in a dev build, and shares the column with the asset panels', async () => {
+        const fetchMap = vi.fn<typeof fetch>(async () => new Response('', { status: 404 }));
+        vi.stubGlobal('fetch', fetchMap);
+        expect(isDevMode()).toBe(true);
+        const { fixture, el, button, zoneButton, galleryOpen } = await openMenu(true);
+        galleryOpen.set(true);
+        zoneButton()!.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(el.querySelector('app-debug-zone-browser')).not.toBeNull();
+        expect(galleryOpen()).toBe(false);
+
+        button('devTools.assets.map')!.click();
+        fixture.detectChanges();
+        expect(el.querySelector('app-debug-zone-browser')).toBeNull();
+        expect(el.querySelector('app-debug-asset-map')).not.toBeNull();
+    });
+});
+
+describe('the Dev tools hub: keys inside it', () => {
+    it('keeps Tab and the walker keys in the hub, and lets F3 out to close it', async () => {
+        const { fixture, el } = await openMenu(true);
+        const heard: string[] = [];
+        const listen = (event: KeyboardEvent) => heard.push(event.key);
+        document.addEventListener('keydown', listen);
+        try {
+            const button = el.querySelector<HTMLButtonElement>('.debug-panel button')!;
+            for (const key of ['Tab', ' ', 'ArrowDown', 'F3']) {
+                button.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+            }
+            fixture.detectChanges();
+            expect(heard).toEqual(['F3']);
+            expect(el.querySelector('.debug-panel')).toBeNull();
+        } finally {
+            document.removeEventListener('keydown', listen);
+        }
+    });
+
+    it('carries the sprite viewer entry, the one way into it', async () => {
+        productionBuild(true);
+        const { el } = await openMenu(true);
+        expect(el.querySelector('app-sprite-viewer-entry [data-testid="open-sprite-viewer"]')?.textContent?.trim()).toBe(
+            'spriteViewer.openFromMenu',
+        );
+    });
+
+    it('carries the live Garden panel', async () => {
+        const { el } = await openMenu(true);
+        expect(el.querySelector('app-debug-garden-panel [role="group"][aria-label="Garden controls"]')).not.toBeNull();
+    });
+});
+
+describe('the Dev tools hub: the Café section (#4264 item 13)', () => {
+    const testId = (el: HTMLElement, id: string) => el.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+    /** Let the button's awaited scene call and the status write land. */
+    async function settle(fixture: { detectChanges(): void; whenStable(): Promise<unknown> }) {
+        await Promise.resolve();
+        await Promise.resolve();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
+
+    it('is listed in the café, after Home and garden, and nowhere else', async () => {
+        const { fixture, headings, current } = await openMenu(true, fakeCafeScene());
+        expect(headings()).toEqual([
+            'devTools.section.story',
+            'devTools.section.maps',
+            'devTools.section.pokemon',
+            'devTools.section.progress',
+            'devTools.section.home',
+            'devTools.section.cafe',
+            'devTools.section.dungeon',
+            'devTools.section.time',
+            'devTools.section.network',
+            'devTools.section.session',
+        ]);
+        // Walking out (a dungeon, the square: no `cafeDevAction`) takes it away.
+        current.set({ devAction: () => null });
+        fixture.detectChanges();
+        expect(headings()).not.toContain('devTools.section.cafe');
+    });
+
+    it('is not listed off the café', async () => {
+        const { headings } = await openMenu(true, undefined);
+        expect(headings()).not.toContain('devTools.section.cafe');
+    });
+
+    it('Unlock everything writes through the records service and says what it opened', async () => {
+        const { fixture, el, cafeRecords } = await openMenu(true, fakeCafeScene());
+        testId(el, 'dev-cafe-unlock')!.click();
+        await settle(fixture);
+        expect(cafeRecords.devUnlockEverything).toHaveBeenCalledTimes(1);
+        expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.cafe.unlocked');
+    });
+
+    it('starts a run on the day the slider picks, and steps aside for its planning', async () => {
+        const scene = fakeCafeScene();
+        const { fixture, el } = await openMenu(true, scene);
+        const slider = testId(el, 'dev-cafe-day') as HTMLInputElement;
+        expect(slider.max).toBe('10');
+        slider.value = '7';
+        slider.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        expect(testId(el, 'dev-cafe-start-run')!.textContent?.trim()).toBe('devTools.cafe.startRun {"day":7}');
+        testId(el, 'dev-cafe-start-run')!.click();
+        await settle(fixture);
+        expect(scene.cafeDevAction).toHaveBeenCalledWith({ kind: 'startRun', day: 7 });
+        expect(el.querySelector('.debug-panel')).toBeNull();
+    });
+
+    it('a refused run says why and leaves the hub up', async () => {
+        const scene = fakeCafeScene('in-service');
+        const { fixture, el } = await openMenu(true, scene);
+        testId(el, 'dev-cafe-start-run')!.click();
+        await settle(fixture);
+        expect(scene.cafeDevAction).toHaveBeenCalledWith({ kind: 'startRun', day: 1 });
+        expect(el.querySelector('.debug-panel')).not.toBeNull();
+        expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.cafe.refusal.in-service');
+    });
+
+    it('lists every cosmetic by slot, the worn one pressed, and wears one through the scene', async () => {
+        const scene = fakeCafeScene();
+        const { fixture, el } = await openMenu(true, scene);
+        expect(testId(el, 'dev-cafe-wear-awning_cream_red')!.getAttribute('aria-pressed')).toBe('true');
+        expect(testId(el, 'dev-cafe-wear-awning_mint')!.getAttribute('aria-pressed')).toBe('false');
+        for (const id of ['cloth_none', 'cloth_check', 'sign_chalk']) expect(testId(el, `dev-cafe-wear-${id}`), id).not.toBeNull();
+        testId(el, 'dev-cafe-wear-cloth_check')!.click();
+        await settle(fixture);
+        expect(scene.cafeDevAction).toHaveBeenCalledWith({ kind: 'wear', id: 'cloth_check' });
+        expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.cafe.worn');
+    });
+
+    /** A running one-day service on the Diner: what the session's `state()` holds. */
+    const SERVICE: KitchenSetup = {
+        seed: 4264,
+        blueprintId: 'diner',
+        menu: ['apple_slices', 'oran_stew', 'sitrus_sizzle'],
+        chefs: [{ peer: 'me', species: 'Pikachu' }],
+        countdownSeconds: 0,
+    };
+
+    it("Spawn group sends the picked size and each seat's dish from today's cook menu, and keeps the hub up", async () => {
+        const scene = fakeCafeScene();
+        const { fixture, el, kitchenState } = await openMenu(true, scene);
+        // No service: only the kitchen's own pick is on offer.
+        expect(testId(el, 'dev-cafe-dish-0-any')!.getAttribute('aria-pressed')).toBe('true');
+        expect(testId(el, 'dev-cafe-dish-0-oran_stew')).toBeNull();
+        kitchenState.set(initKitchen(SERVICE));
+        fixture.detectChanges();
+        for (const id of SERVICE.menu) expect(testId(el, `dev-cafe-dish-0-${id}`), id).not.toBeNull();
+        expect(testId(el, 'dev-cafe-dish-1-any')).toBeNull();
+
+        testId(el, 'dev-cafe-size-2')!.click();
+        fixture.detectChanges();
+        expect(testId(el, 'dev-cafe-size-2')!.getAttribute('aria-pressed')).toBe('true');
+        testId(el, 'dev-cafe-dish-0-oran_stew')!.click();
+        fixture.detectChanges();
+        expect(testId(el, 'dev-cafe-dish-0-oran_stew')!.getAttribute('aria-pressed')).toBe('true');
+        expect(testId(el, 'dev-cafe-dish-1-any')!.getAttribute('aria-pressed')).toBe('true');
+
+        testId(el, 'dev-cafe-spawn')!.click();
+        await settle(fixture);
+        expect(scene.cafeDevAction).toHaveBeenCalledWith({ kind: 'spawn', order: ['oran_stew', ''] });
+        expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.cafe.spawned');
+        expect(el.querySelector('.debug-panel')).not.toBeNull();
+
+        // Back to one: only the first seat's pick goes.
+        testId(el, 'dev-cafe-size-1')!.click();
+        fixture.detectChanges();
+        testId(el, 'dev-cafe-spawn')!.click();
+        await settle(fixture);
+        expect(scene.cafeDevAction).toHaveBeenLastCalledWith({ kind: 'spawn', order: ['oran_stew'] });
+    });
+
+    it("a dish today's menu no longer lists goes as the kitchen's pick", async () => {
+        const scene = fakeCafeScene();
+        const { fixture, el, kitchenState } = await openMenu(true, scene);
+        kitchenState.set(initKitchen(SERVICE));
+        fixture.detectChanges();
+        testId(el, 'dev-cafe-dish-0-sitrus_sizzle')!.click();
+        kitchenState.set(initKitchen({ ...SERVICE, menu: ['apple_slices'] }));
+        fixture.detectChanges();
+        testId(el, 'dev-cafe-spawn')!.click();
+        await settle(fixture);
+        expect(scene.cafeDevAction).toHaveBeenCalledWith({ kind: 'spawn', order: [''] });
+    });
+
+    it('End service closes the service through the scene and steps aside for the results', async () => {
+        const scene = fakeCafeScene();
+        const { fixture, el } = await openMenu(true, scene);
+        testId(el, 'dev-cafe-close')!.click();
+        await settle(fixture);
+        expect(scene.cafeDevAction).toHaveBeenCalledWith({ kind: 'close' });
+        expect(el.querySelector('.debug-panel')).toBeNull();
+    });
+
+    it("a party cook's End service is refused, says why, and leaves the hub up", async () => {
+        const scene = fakeCafeScene('not-host');
+        const { fixture, el } = await openMenu(true, scene);
+        testId(el, 'dev-cafe-close')!.click();
+        await settle(fixture);
+        expect(el.querySelector('.debug-panel')).not.toBeNull();
+        expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.cafe.refusal.not-host');
+    });
+});

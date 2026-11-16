@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, vi } from 'vitest';
-import { settleTestApiChunkLoads } from '../app/core/services/debug-tools/test-api-chunk-loads';
+import { settleTestApiChunkLoads } from '../app/features/dev-tools/services/test-api-chunk-loads';
 import { EventBus } from '../app/shared/events/event-bus';
 import { resetGameplayRng } from '../app/features/dungeon/lib/rng';
 import { spriteLoadMeter } from '../app/features/dungeon/lib/dungeon-player/sprite-load-meter';

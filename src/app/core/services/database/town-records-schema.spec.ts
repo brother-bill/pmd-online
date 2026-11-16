@@ -2,9 +2,9 @@ import { pmdTownRecordsSchema } from './database.schema';
 import type { PmdHomeRecord, PmdTownRecords } from './database.service';
 import type { PmdFishingRecord } from '../../../features/fishing/lib/fishing-records';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
-import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
-import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
-import type { PmdRestaurantRecord } from '../../../shared/lib/economy/restaurant-records';
+import type { PmdDojoRecord } from '../../../features/restaurant/lib/economy/dojo-tickets';
+import type { PmdDailyRecord } from '../../../features/restaurant/lib/economy/daily-records';
+import type { PmdRestaurantRecord } from '../../../features/restaurant/lib/economy/restaurant-records';
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../features/town/lib/crafting/crafting-records';
 

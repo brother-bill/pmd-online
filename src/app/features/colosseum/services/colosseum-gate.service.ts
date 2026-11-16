@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { DebugToolsService } from '../../../core/services/debug-tools/debug-tools.service';
+import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
 
 /**
  * Who may see Marowak's Colosseum yet (doc 64 §10).

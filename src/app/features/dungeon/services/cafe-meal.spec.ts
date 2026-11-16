@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { Mock } from 'vitest';
 import { DungeonRunService } from './dungeon-run.service';
-import { RestaurantRecordsService } from '../../../core/services/restaurant/restaurant-records.service';
+import { RestaurantRecordsService } from '../../restaurant/services/restaurant-records.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { getDungeonByIndex } from '../config/dungeon-registry';
 import { DOJO_BOUTS } from '../../town/config/dojo.config';

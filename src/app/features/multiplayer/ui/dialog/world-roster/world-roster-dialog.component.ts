@@ -10,7 +10,7 @@ import {
     type PartyInviteOutcome,
 } from '../../../services/party-invite.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
-import { ZosmaRowComponent } from '../../../../../shared/components/dialog/zosma-row/zosma-row.component';
+import { ZosmaRowComponent } from '../../../../restaurant/ui/dialog/zosma-row/zosma-row.component';
 import { getRegion } from '../../../../town/config/regions.config';
 import { buildWorldRosterRows, worldRoomLabelKey, type WorldRosterPresence, type WorldRosterRow } from './world-roster-rows';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';

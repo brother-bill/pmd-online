@@ -152,7 +152,7 @@ lint/typechecks/full Angular units/build/browser gates remain enabled.
 ```bash
 cd ~/singularity/apps/pmd-online
 
-# Rewrites src/app/shared/config/sprite-coverage.ts from a live CDN audit
+# Rewrites src/app/features/dev-tools/config/sprite-coverage.ts from a live CDN audit
 pnpm sync:sprite-coverage
 
 # Spawn pools exclude sprite-less species — regenerate whenever coverage changes

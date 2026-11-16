@@ -27,8 +27,8 @@ import { CLUB_MARQUEE, ClubMarquee } from './club-marquee';
 import { RESTAURANT_FACADE_TEXTURE, RestaurantFacade, picnicBaskets } from './restaurant-facade';
 import { CafeStreetCrowd } from './cafe-street-crowd';
 import { COLOSSEUM_BUILDING_TEXTURE, ColosseumBuilding, standsBehindColosseum, underColosseum } from './colosseum-building';
-import { RestaurantRecordsService } from '../../../../core/services/restaurant/restaurant-records.service';
-import { cafeFacadeStyle } from '../../../../shared/lib/economy/restaurant-rewards';
+import { RestaurantRecordsService } from '../../../restaurant/services/restaurant-records.service';
+import { cafeFacadeStyle } from '../../../restaurant/lib/economy/restaurant-rewards';
 import type { DistrictStationDef } from './district-stations';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { NorthStationKey } from './guild-grounds-stations';
@@ -51,7 +51,7 @@ import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sf
 import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { FeatureGateService } from '../../services/feature-gate.service';
 import { getTownFeature } from '../../config/town-features';
-import { dailySpecial } from '../../../../core/scenes/restaurant/daily-special';
+import { dailySpecial } from '../../../restaurant/scenes/daily-special';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { stillFrameName } from '../../../dungeon/lib/sheets/animated-prop';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
@@ -517,7 +517,7 @@ export class GuildGroundsScene extends DistrictScene {
             return;
         }
         await this.transitionToLazy(Scenes.Restaurant,
-            () => import('../../../../core/scenes/restaurant/restaurant.scene').then(m => m.RestaurantScene),
+            () => import('../../../restaurant/scenes/restaurant.scene').then(m => m.RestaurantScene),
             { from: this.scene.key });
     }
 

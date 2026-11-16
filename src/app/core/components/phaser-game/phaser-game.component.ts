@@ -38,14 +38,14 @@ import { TOUCH_DEVICE_QUERY } from '../../services/touch-device/touch-device.ser
 import { DungeonMoveWheelComponent } from '../../../features/dungeon/ui/hud/dungeon-move-wheel.component';
 import { TouchControlsComponent } from '../../../shared/components/overlays/touch-controls/touch-controls.component';
 import { ChatWidgetComponent } from '../../../features/multiplayer/ui/chat/chat-widget.component';
-import { DebugMenuComponent } from '../../../shared/components/overlays/debug-menu/debug-menu.component';
+import { DebugMenuComponent } from '../../../features/dev-tools/ui/debug-menu/debug-menu.component';
 import { HudDockComponent } from '../../../shared/components/overlays/hud-dock/hud-dock.component';
-import { RestaurantCompactHudComponent } from '../../../shared/components/overlays/restaurant/hud/restaurant-compact-hud.component';
+import { RestaurantCompactHudComponent } from '../../../features/restaurant/ui/hud/restaurant-compact-hud.component';
 import { EmoteWheelComponent } from '../../../features/multiplayer/ui/emote-wheel/emote-wheel.component';
 import { PartyRejoinBannerComponent } from '../../../features/multiplayer/ui/party-rejoin/party-rejoin-banner.component';
 import { TransferNoticeBannerComponent } from '../../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
 import { GiftPromptComponent } from '../../../shared/components/overlays/gift-prompt/gift-prompt.component';
-import { MapPreviewBannerComponent } from '../../../shared/components/overlays/map-preview/map-preview-banner.component';
+import { MapPreviewBannerComponent } from '../../../features/dev-tools/ui/map-preview/map-preview-banner.component';
 import { StoryDevBannerComponent } from '../../../features/story/ui/story-dev/story-dev-banner.component';
 import { PondOverlayComponent } from '../../../features/fishing/ui/pond/pond-overlay.component';
 import { PondOverlayService } from '../../../features/fishing/services/pond-overlay.service';

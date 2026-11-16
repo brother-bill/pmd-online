@@ -35,10 +35,10 @@
  */
 import { performance } from 'node:perf_hooks';
 import { BALANCE } from '../src/app/shared/config/balance.config.ts';
-import { KitchenBot } from '../src/app/shared/lib/kitchen/kitchen-bot.ts';
-import type { KitchenSetup, KitchenState } from '../src/app/shared/lib/kitchen/kitchen-machine.ts';
-import { initKitchen, kitchenHash, stepKitchen } from '../src/app/shared/lib/kitchen/kitchen-machine.ts';
-import type { KitchenIntent } from '../src/app/shared/lib/kitchen/kitchen-protocol.ts';
+import { KitchenBot } from '../src/app/features/restaurant/lib/kitchen/kitchen-bot.ts';
+import type { KitchenSetup, KitchenState } from '../src/app/features/restaurant/lib/kitchen/kitchen-machine.ts';
+import { initKitchen, kitchenHash, stepKitchen } from '../src/app/features/restaurant/lib/kitchen/kitchen-machine.ts';
+import type { KitchenIntent } from '../src/app/features/restaurant/lib/kitchen/kitchen-protocol.ts';
 import { FakeKitchenRoom, SyncRig } from '../src/testing/restaurant-sync.harness.ts';
 import type { ChefDriver } from '../src/testing/restaurant-sync.harness.ts';
 

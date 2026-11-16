@@ -1,0 +1,60 @@
+import { getBlueprint } from '../../config/restaurant/blueprints';
+import type { RestaurantCheckpoint } from '../../lib/kitchen/kitchen-run';
+
+/**
+ * The café's title card (doc 45 §13.1, §16.5): what walking in offers. Pure
+ * over the save's newest checkpoint, so the card's *Continue — Day N* is
+ * exactly the run the scene would load.
+ */
+
+export type RestaurantTitleChoice = 'new' | 'continue' | 'together' | 'records' | 'settings';
+
+export interface RestaurantTitleData {
+    /** The newest checkpoint's day to play next, or null with nothing to continue. */
+    continueDay: number | null;
+    /** Its layout's name key, for the button's second line. */
+    continueLayoutKey: string | null;
+    /** The first visit: Spinda has not had her tutorial shift yet. */
+    firstVisit: boolean;
+}
+
+export interface RestaurantTitleOption {
+    choice: RestaurantTitleChoice;
+    labelKey: string;
+    params?: Record<string, string | number>;
+    /** A second line under the label (the continued run's layout). */
+    detailKey?: string;
+}
+
+export function titleDataOf(runs: readonly RestaurantCheckpoint[] | undefined, tutorialDone: boolean): RestaurantTitleData {
+    const newest = runs?.[0];
+    return {
+        continueDay: newest ? newest.day : null,
+        continueLayoutKey: newest ? getBlueprint(newest.blueprintId)?.nameKey ?? null : null,
+        firstVisit: !tutorialDone,
+    };
+}
+
+/**
+ * The card's rows, top to bottom. *Continue* leads when there is a run to
+ * continue — it is what a returning player came back for — and is absent,
+ * not disabled, when there is none.
+ */
+export function titleOptions(data: RestaurantTitleData): RestaurantTitleOption[] {
+    const rows: RestaurantTitleOption[] = [];
+    if (data.continueDay !== null) {
+        rows.push({
+            choice: 'continue',
+            labelKey: 'story.restaurant.title.continue',
+            params: { day: data.continueDay },
+            detailKey: data.continueLayoutKey ?? undefined,
+        });
+    }
+    rows.push(
+        { choice: 'new', labelKey: data.firstVisit ? 'story.restaurant.title.firstShift' : 'story.restaurant.title.newRun' },
+        { choice: 'together', labelKey: 'story.restaurant.title.together' },
+        { choice: 'records', labelKey: 'story.restaurant.title.records' },
+        { choice: 'settings', labelKey: 'story.restaurant.title.settings' },
+    );
+    return rows;
+}

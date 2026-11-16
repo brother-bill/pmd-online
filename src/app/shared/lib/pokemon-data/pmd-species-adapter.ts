@@ -2,7 +2,7 @@ import type { TypeName } from '@pkmn/data';
 
 import type { PMDSpriteInfo } from './pmd-types';
 import { pmdGenerations as gens } from './pmd-generations';
-import { hasSprite } from '../../config/sprite-coverage';
+import { hasSprite } from '../../../features/dev-tools/config/sprite-coverage';
 
 /** Substitute sprite ID used when a Pokemon has no PMD sprite */
 const SUBSTITUTE_SPRITE_ID = '0000';

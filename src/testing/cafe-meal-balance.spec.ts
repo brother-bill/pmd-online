@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CAFE_LIMITS } from '@singularity/pmd-contracts';
 import { BALANCE } from '../app/shared/config/balance.config';
-import { RECIPES } from '../app/shared/config/recipes.config';
-import { CAFE_MEALS } from '../app/shared/config/cafe-meals.config';
+import { RECIPES } from '../app/features/restaurant/config/recipes.config';
+import { CAFE_MEALS } from '../app/features/restaurant/config/cafe-meals.config';
 import {
     cafeMealBellyBonus,
     cafeMealBellyInterval,
@@ -12,14 +12,14 @@ import {
     cafeMealLastFloor,
     cafeMealRunOf,
     cafeMealXpMultiplier,
-} from '../app/shared/lib/economy/cafe-meal';
+} from '../app/features/restaurant/lib/economy/cafe-meal';
 import {
     creditWage,
     eatMeal,
     emptyRestaurantRecord,
     restaurantRecordOf,
     takeMeal,
-} from '../app/shared/lib/economy/restaurant-records';
+} from '../app/features/restaurant/lib/economy/restaurant-records';
 
 /**
  * A Zosma café meal's balance (#4189, doc 75 §2.6, §4.3, §4.4): what

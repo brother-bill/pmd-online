@@ -53,13 +53,13 @@ import { isStoryRunId, storyRun } from '../../story/config/story-runs.config';
 import { storyMissionTally, type PartyStoryWord, type StoryMissionTally } from '../../story/lib/party-story';
 import type { StoryRunDef } from '../../story/config/story-runs.config';
 import { TownRecordsService } from '../../town/services/town-records.service';
-import { RestaurantRecordsService } from '../../../core/services/restaurant/restaurant-records.service';
+import { RestaurantRecordsService } from '../../restaurant/services/restaurant-records.service';
 import {
     cafeMealFloorsLeft,
     cafeMealLastFloor,
     cafeMealRunOf,
     type CafeMealRun,
-} from '../../../shared/lib/economy/cafe-meal';
+} from '../../restaurant/lib/economy/cafe-meal';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { slotScopedKey } from '../../../core/services/save-slots/save-slot-pointer';

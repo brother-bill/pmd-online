@@ -215,7 +215,7 @@ describe('scene registry — where Escape opens the Tab menu', () => {
      */
     const ESC_BINDINGS: readonly { file: string; scene: Scenes }[] = [
         { file: 'features/rhythm/scenes/club.scene.ts', scene: Scenes.Club },
-        { file: 'core/scenes/restaurant/restaurant.scene.ts', scene: Scenes.Restaurant },
+        { file: 'features/restaurant/scenes/restaurant.scene.ts', scene: Scenes.Restaurant },
         { file: 'features/dungeon/scenes/dungeon.scene.ts', scene: Scenes.Dungeon },
         { file: 'features/colosseum/scenes/colosseum.scene.ts', scene: Scenes.Colosseum },
     ];

@@ -83,7 +83,7 @@ client decides is a reward a client always wins, so the server rolled it and
 the save mirrored the row. A skill round cannot be traded that way — the server
 cannot see which moles were hit — so scoring, pricing, the play-once bound and
 the pay-once bound are all in the save now
-(`shared/lib/economy/daily-records.ts`, `TownRecordsService.recordDailyDig`).
+(`features/restaurant/lib/economy/daily-records.ts`, `TownRecordsService.recordDailyDig`).
 `DailyCycleService.claimCoinFlip` is gone; the route and its contract are
 untouched and still deployed, and nothing on this side calls them. What the
 server still decides is *which day it is*, which is what makes the day roll

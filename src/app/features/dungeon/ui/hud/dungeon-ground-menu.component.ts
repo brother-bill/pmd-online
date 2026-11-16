@@ -85,7 +85,7 @@ import { confirmFriendlyFire } from './friendly-fire-confirm';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../../../shared/components/cursor-list/pmd-cursor-row.directive';
-import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
+import { DebugToolsService } from '../../../dev-tools/services/debug-tools.service';
 
 type MenuState =
     | 'closed'

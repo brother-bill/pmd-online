@@ -66,7 +66,7 @@ const body = [...edges.entries()]
 const content = `// GENERATED FILE — DO NOT EDIT BY HAND.
 //
 // Source: apps/pmd-online \`evolutionTargets\`
-// (features/dungeon/lib/progression/evolution.ts), the edges the Luminous Spring
+// (shared/lib/dungeon/progression/evolution.ts), the edges the Luminous Spring
 // walks. Regenerate with \`pnpm run generate:evolution-edges\` in apps/pmd-online;
 // \`evolution.spec.ts\` there fails when this table and the Spring disagree.
 //

@@ -19,7 +19,7 @@ import type { DungeonEntity, TurnEngineContext } from '../turn-system/entity-typ
 import { resetGameplayRng, setGameplayRng } from '../rng';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { TownRecordsService } from '../../../town/services/town-records.service';
-import { emptyDojoRecord } from '../../../../shared/lib/economy/dojo-tickets';
+import { emptyDojoRecord } from '../../../restaurant/lib/economy/dojo-tickets';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdTownRecords } from '../../../../core/services/database/database.service';
 import { getDojoBout, getDojoRuleset } from '../../../town/config/dojo.config';

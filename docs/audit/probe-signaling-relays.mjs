@@ -62,7 +62,7 @@ const OUT = opt('--out', '');
 /** The app's pinned list, read from source so the probe cannot drift from it. */
 function pinnedRelays() {
     const file = fileURLToPath(
-        new URL('../../src/app/shared/config/signaling.config.ts', import.meta.url),
+        new URL('../../src/app/features/multiplayer/config/signaling.config.ts', import.meta.url),
     );
     const block = readFileSync(file, 'utf8').match(
         /export const PARTY_SIGNALING_RELAYS[^=]*=\s*\[([\s\S]*?)\]/,

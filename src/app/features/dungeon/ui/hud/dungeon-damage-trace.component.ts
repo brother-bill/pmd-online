@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DungeonTurnStore } from '../../lib/turn-system';
-import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
+import { DebugToolsService } from '../../../dev-tools/services/debug-tools.service';
 import { AutoScrollOverflowDirective } from '../../../../shared/directives/auto-scroll-overflow.directive';
 
 /**

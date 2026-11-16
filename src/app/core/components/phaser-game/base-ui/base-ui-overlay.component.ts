@@ -11,8 +11,8 @@ import { PersonalityQuizOverlayComponent } from '../../../../features/story/ui/p
 import { DungeonHudOverlayComponent } from '../../../../features/dungeon/ui/hud/dungeon-hud-overlay.component';
 import { HubMenuComponent } from '../../../../features/town/ui/hub-menu/hub-menu.component';
 import { RhythmOverlayComponent } from '../../../../features/rhythm/ui/rhythm-overlay.component';
-import { RestaurantHudComponent } from '../../../../shared/components/overlays/restaurant/hud/restaurant-hud.component';
-import { RestaurantPlanningDockComponent } from '../../../../shared/components/overlays/restaurant/planning/restaurant-planning-dock.component';
+import { RestaurantHudComponent } from '../../../../features/restaurant/ui/hud/restaurant-hud.component';
+import { RestaurantPlanningDockComponent } from '../../../../features/restaurant/ui/planning/restaurant-planning-dock.component';
 import { ColosseumHudComponent } from '../../../../features/colosseum/ui/colosseum-hud.component';
 import { ColosseumPlacementComponent } from '../../../../features/colosseum/ui/placement/colosseum-placement.component';
 import { HomeEditorComponent } from '../../../../features/home/ui/home-editor/home-editor.component';

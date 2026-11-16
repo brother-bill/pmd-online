@@ -1905,14 +1905,14 @@ describe('UI phone floors — a finger\'s target and the smallest text, in a pan
         'src/app/shared/components/registered-seal',
         'src/app/shared/components/species-art-note',
         'src/app/shared/components/pokemon-icon',
-        'src/app/shared/components/restaurant-lobby',
+        'src/app/features/restaurant/ui/restaurant-lobby',
         'src/app/shared/components/scrollbar',
         'src/app/features/fishing/ui/pond',
         'src/app/shared/components/overlays/full-view',
-        'src/app/shared/components/overlays/restaurant/day-card',
-        'src/app/shared/components/overlays/restaurant/planning',
-        'src/app/shared/components/overlays/restaurant/spinda-shop',
-        'src/app/shared/components/overlays/restaurant/title',
+        'src/app/features/restaurant/ui/day-card',
+        'src/app/features/restaurant/ui/planning',
+        'src/app/features/restaurant/ui/spinda-shop',
+        'src/app/features/restaurant/ui/title',
     ];
 
     /** A font size that draws under the floor at a phone's pane zoom unless floored. */
@@ -1972,7 +1972,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
     });
 
     it('puts the Dev tools hub over every canvas sibling, the chat log included (owner 2026-11-14)', () => {
-        const hub = read('src/app/shared/components/overlays/debug-menu/debug-menu.component.ts');
+        const hub = read('src/app/features/dev-tools/ui/debug-menu/debug-menu.component.ts');
         expect(hub).toMatch(/z-index:\s*var\(--pmd-z-dev-tools\b/);
         expect(z('dev-tools')).toBeGreaterThan(z('dock'));
         // A sibling of the chat widget, never inside the HUD overlay, whose
@@ -2001,7 +2001,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
             'src/app/features/multiplayer/ui/party-rejoin/party-rejoin-banner.component.ts',
             'src/app/features/story/ui/story-dev/story-dev-banner.component.ts',
             'src/app/shared/components/overlays/app-update/app-update-prompt.component.ts',
-            'src/app/shared/components/overlays/map-preview/map-preview-banner.component.ts',
+            'src/app/features/dev-tools/ui/map-preview/map-preview-banner.component.ts',
             'src/app/shared/components/overlays/transfer-notice/transfer-notice-banner.component.ts',
             'src/app/shared/components/overlays/full-view/full-view.component.ts',
             'src/app/shared/components/overlays/boot-notice/boot-notice.component.ts',

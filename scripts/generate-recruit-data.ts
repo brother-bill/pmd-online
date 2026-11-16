@@ -28,9 +28,9 @@ const OUT = join(
     '..',
     'src',
     'app',
-    'shared',
-    'lib',
+    'features',
     'dungeon',
+    'lib',
     'progression',
     'pmd-recruit-data.generated.ts',
 );

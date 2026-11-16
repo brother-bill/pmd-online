@@ -1307,7 +1307,7 @@ export const BALANCE = {
     /**
      * Daily ceiling on tickets EARNED (doc 25 §5), and nothing else. One
      * ledger, one cap: everything that costs a ticket spends the balance
-     * these wins produce (shared/lib/economy/dojo-tickets.ts), so neither
+     * these wins produce (features/restaurant/lib/economy/dojo-tickets.ts), so neither
      * the mazes nor sparring can be farmed past it by alternating with the
      * other. 12 is six fights at dojoTicketsPerWin — change them together or
      * the arithmetic above stops being true.

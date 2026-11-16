@@ -10,11 +10,11 @@ import { DungeonTurnStore } from '../../dungeon/lib/turn-system/dungeon-turn.sto
 import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
-import { DebugToolsService } from '../../../core/services/debug-tools/debug-tools.service';
+import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { HomeDeedsService } from '../../home/services/home-deeds.service';
-import { MAP_PREVIEW_SCENE_LOADER } from '../../../core/services/map-preview/map-preview.service';
+import { MAP_PREVIEW_SCENE_LOADER } from '../../dev-tools/services/map-preview.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { ProgressionService } from './progression.service';
 import { SaveService } from '../../../core/services/save/save.service';

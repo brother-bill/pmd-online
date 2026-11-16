@@ -825,7 +825,7 @@ thread; the dojo only inherits the belt.
 - [ ] Table lobby on the party layer with seats and spectators; `dojoStart` payload; rematch; series
 - [ ] Level cap + stat reset on capped copies; presence carries capped stats
 - [ ] Sidebar team grouping, round counter, results dialog variant
-- [x] Tickets shared across solo and sparring under one day-key cap; records marked *claimed* — shipped (`shared/lib/economy/dojo-tickets.ts` over `localDayKey`). A loss and a draw pay `dojoTicketsPerLoss` since 2026-09-28, and a spar game pays its fighters (§4.6, §5.3)
+- [x] Tickets shared across solo and sparring under one day-key cap; records marked *claimed* — shipped (`features/restaurant/lib/economy/dojo-tickets.ts` over `localDayKey`). A loss and a draw pay `dojoTicketsPerLoss` since 2026-09-28, and a spar game pays its fighters (§4.6, §5.3)
 - [ ] §8 accessibility list verified on keyboard, pad and touch
 - [ ] Offline face: mazes fully playable, Spar tab degrades to one line
 

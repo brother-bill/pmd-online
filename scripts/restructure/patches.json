@@ -181,8 +181,8 @@
     },
     {
         "file": "src/app/features/town/services/market-save-isolation.spec.ts",
-        "find": "            'core/services/map-preview/map-preview.service.ts',\n            'features/story/services/story-dev.service.ts',\n            'core/services/sync/sync.service.ts',\n            'core/services/test-api/test-api.service.ts',",
-        "replace": "            'core/services/map-preview/map-preview.service.ts',\n            'core/services/sync/sync.service.ts',\n            'core/services/test-api/test-api.service.ts',\n            'features/story/services/story-dev.service.ts',"
+        "find": "            'features/dev-tools/services/map-preview.service.ts',\n            'core/services/sync/sync.service.ts',\n            'core/services/test-api/test-api.service.ts',\n            'features/story/services/story-dev.service.ts',",
+        "replace": "            'core/services/sync/sync.service.ts',\n            'core/services/test-api/test-api.service.ts',\n            'features/dev-tools/services/map-preview.service.ts',\n            'features/story/services/story-dev.service.ts',"
     },
     {
         "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
@@ -228,5 +228,75 @@
         "file": "src/app/core/services/test-api/test-api-chunk.spec.ts",
         "find": "join(SRC, 'app/core/scenes/dungeon/dungeon.scene.ts')",
         "replace": "join(SRC, 'app/features/dungeon/scenes/dungeon.scene.ts')"
+    },
+    {
+        "file": "src/app/core/services/test-api/test-api-chunk.spec.ts",
+        "find": "join(SRC, 'app/core/services/debug-tools/debug-tools.service.ts')",
+        "replace": "join(SRC, 'app/features/dev-tools/services/debug-tools.service.ts')"
+    },
+    {
+        "file": "scripts/validate-story-keys.ts",
+        "find": "join(SRC, 'app', 'shared', 'config', 'furniture-registry.ts')",
+        "replace": "join(SRC, 'app', 'features', 'home', 'config', 'furniture-registry.ts')"
+    },
+    {
+        "file": "scripts/validate-story-keys.ts",
+        "find": "join(SRC, 'app', 'shared', 'config', 'emote-registry.ts')",
+        "replace": "join(SRC, 'app', 'features', 'multiplayer', 'config', 'emote-registry.ts')"
+    },
+    {
+        "file": "scripts/validate-story-keys.ts",
+        "find": "join(SRC, 'app', 'shared', 'config', 'quick-chat.config.ts')",
+        "replace": "join(SRC, 'app', 'features', 'multiplayer', 'config', 'quick-chat.config.ts')"
+    },
+    {
+        "file": "scripts/generate-evolution-data.ts",
+        "find": "join(HERE, '..', 'src', 'app', 'shared', 'lib', 'dungeon', 'progression', 'pmd-evolution.generated.ts')",
+        "replace": "join(HERE, '..', 'src', 'app', 'features', 'dungeon', 'lib', 'progression', 'pmd-evolution.generated.ts')"
+    },
+    {
+        "file": "docs/audit/probe-party-connect.mjs",
+        "find": "'src/app/shared/config/signaling.config.ts'",
+        "replace": "'src/app/features/multiplayer/config/signaling.config.ts'"
+    },
+    {
+        "file": "docs/audit/probe-party-connect.mjs",
+        "find": "'src/app/shared/lib/multiplayer/connection-diagnostics.ts'",
+        "replace": "'src/app/features/multiplayer/lib/connection-diagnostics.ts'"
+    },
+    {
+        "file": "docs/audit/probe-party-connect.mjs",
+        "find": "'src/app/shared/lib/multiplayer/observed-peer-connection.ts'",
+        "replace": "'src/app/features/multiplayer/lib/observed-peer-connection.ts'"
+    },
+    {
+        "file": "docs/audit/probe-signaling-relays.mjs",
+        "find": "'../../src/app/shared/config/signaling.config.ts'",
+        "replace": "'../../src/app/features/multiplayer/config/signaling.config.ts'"
+    },
+    {
+        "file": "scripts/generate-recruit-data.ts",
+        "find": "    'shared',\n    'lib',\n    'dungeon',\n    'progression',",
+        "replace": "    'features',\n    'dungeon',\n    'lib',\n    'progression',"
+    },
+    {
+        "file": "scripts/audit-item-assets.ts",
+        "find": "...[...read('furniture-registry.ts').matchAll(/\\bitemTexture:",
+        "replace": "...[...read('../../features/home/config/furniture-registry.ts').matchAll(/\\bitemTexture:"
+    },
+    {
+        "file": "scripts/audit-item-assets.ts",
+        "find": "            ...read('furniture-registry.ts').matchAll(",
+        "replace": "            ...read('../../features/home/config/furniture-registry.ts').matchAll("
+    },
+    {
+        "file": "scripts/audit-item-assets.ts",
+        "find": "...read('weather-overlays.config.ts').matchAll(",
+        "replace": "...read('../../features/dungeon/config/weather-overlays.config.ts').matchAll("
+    },
+    {
+        "file": "scripts/generate-evolution-edges.ts",
+        "find": "// (features/dungeon/lib/progression/evolution.ts), the edges",
+        "replace": "// (shared/lib/dungeon/progression/evolution.ts), the edges"
     }
 ]

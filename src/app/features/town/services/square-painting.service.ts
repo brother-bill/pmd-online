@@ -1,6 +1,6 @@
 import { Injectable, inject, isDevMode, signal } from '@angular/core';
 import { environment } from '../../../../environments/environment';
-import { DebugToolsService } from '../../../core/services/debug-tools/debug-tools.service';
+import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
 import { AssetService } from '../../../core/services/asset.service';
 import { parseSquareV5Contract } from '../scenes/hub-world/square-v5-contract';
 import type { SquareV5Contract } from '../scenes/hub-world/square-v5-contract';

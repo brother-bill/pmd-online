@@ -285,7 +285,7 @@ Found while taking the inventory. Each is a ticket of its own:
 - ~~**The dungeon's P key opens the debug Pokémon Selector for every player.**~~
   Fixed 2026-10-12: P now sits behind the same `?debug` gate as ESC's
   generator and N/G (`setupEventHandlers`, read through
-  `shared/lib/debug/debug-query.ts`), and so does the walker's O overlay.
+  `features/dev-tools/lib/debug-query.ts`), and so does the walker's O overlay.
 - **The `post` town feature is declared but not enforced, and `yard` is
   never checked.** Both are rows in `features/town/config/town-features.ts`
   (`:128`, `:162`), but nothing calls `isRemembered('post')` or

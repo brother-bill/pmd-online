@@ -43,7 +43,7 @@ import type {
 import { StoryTextDialogComponent } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
-import { DebugToolsService } from '../../../core/services/debug-tools/debug-tools.service';
+import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
@@ -59,9 +59,9 @@ import { JIRACHI_WEEK_LENGTH, jirachiDayBeat, previousGameDay } from '../lib/jir
 import type { JirachiWeekState } from '../lib/jirachi-week';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
-import { MAP_PREVIEW_SCENE_LOADER } from '../../../core/services/map-preview/map-preview.service';
-import { MapPreviewStateService } from '../../../core/services/map-preview/map-preview-state.service';
-import type { MapPreviewSceneKey } from '../../../shared/config/map-preview-registry';
+import { MAP_PREVIEW_SCENE_LOADER } from '../../dev-tools/services/map-preview.service';
+import { MapPreviewStateService } from '../../dev-tools/services/map-preview-state.service';
+import type { MapPreviewSceneKey } from '../../dev-tools/config/map-preview-registry';
 import { StoryDevStateService } from './story-dev-state.service';
 
 /** Why an action was refused, as the panel says it. */

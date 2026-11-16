@@ -30,10 +30,10 @@ import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../features/home/lib/garden';
 import type { PmdPickupsRecord } from '../../../features/home/lib/camp-pickups';
 import type { ArrivedAs, PmdSaveBlob, PmdStoryRecord, RescueThanksJournal } from '@singularity/pmd-contracts';
-import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
-import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
+import type { PmdDailyRecord } from '../../../features/restaurant/lib/economy/daily-records';
+import type { PmdDojoRecord } from '../../../features/restaurant/lib/economy/dojo-tickets';
 import type { PmdFishingRecord } from '../../../features/fishing/lib/fishing-records';
-import type { PmdRestaurantRecord } from '../../../shared/lib/economy/restaurant-records';
+import type { PmdRestaurantRecord } from '../../../features/restaurant/lib/economy/restaurant-records';
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../features/town/lib/crafting/crafting-records';
 import type { ShopSalesRecord } from '../../../features/town/services/shop-sales';
@@ -101,7 +101,7 @@ export interface PmdProfile {
      * `BALANCE.dojoTicketCapPerDay` as a SPEND cap while the dojo record used
      * the same constant as an EARN cap — two counters, one number, neither
      * aware of the other, and its `'maze'` arm never had a caller. There is
-     * one ledger now (`pmdTownRecords.dojo`, shared/lib/economy/dojo-tickets).
+     * one ledger now (`pmdTownRecords.dojo`, features/restaurant/lib/economy/dojo-tickets).
      *
      * Nothing reads or writes this. It stays declared because dropping the
      * field from `pmdProfileSchema` costs a schema version and a migration to

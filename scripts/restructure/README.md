@@ -70,6 +70,24 @@ count does not change either. Two rules follow:
   total before the move. A lower total is an audit that lost a file; fix
   the sweep, never the count.
 
+## Paths written as text
+
+A script or test that builds a path itself (`join(SRC, 'app', 'shared',
+'config', 'x.ts')`, a `new URL('../src/app/...')`, a name handed to a local
+`read()` helper) is invisible to the import scanner. After a move, run
+
+    node scripts/restructure/check-paths.mjs
+    pnpm run validate:content
+
+and add a `patches.json` entry for each stale path. `validate:content` is
+not part of `pnpm run test`, so a stale path in a validator script passes
+every other check.
+
+One patch goes the other way: `generate-evolution-edges.ts` writes its
+header comment into `libs/pmd-contracts`, and that file is committed in the
+superproject. The patch keeps the header's old wording so the `--check`
+still matches; reword it the next time the contracts file is regenerated.
+
 ## Slices
 
 One feature per slice, smallest first, each verified on its own (lint,
@@ -80,8 +98,8 @@ typecheck, the full unit suite) and mergeable on its own.
 | 1 | fishing | moved |
 | 2 | rhythm club | moved |
 | 3 | colosseum | moved |
-| 4 | restaurant and kitchen | |
-| 5 | wiki, dev tools | |
+| 4 | restaurant and kitchen | moved |
+| 5 | wiki, dev tools | moved |
 | 6 | home, plot and camps | moved |
 | 7 | town and economy | moved |
 | 8 | story, tutorial and intro | moved |

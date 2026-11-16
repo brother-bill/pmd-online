@@ -17,7 +17,7 @@ import { BOOT_SPLASH_ID, OWNS_BOOT_SPLASH } from './core/boot/boot-splash';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from './core/services/asset.service';
 import { BOOT_WATCH_CLOCK, BootWatchService } from './core/services/boot-watch/boot-watch.service';
-import { TEST_API_LOADER } from './core/services/debug-tools/debug-tools.service';
+import { TEST_API_LOADER } from './features/dev-tools/services/debug-tools.service';
 
 describe('AppComponent', () => {
     const mockAssetService = {

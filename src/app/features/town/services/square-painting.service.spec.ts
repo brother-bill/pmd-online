@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { DebugToolsService } from '../../../core/services/debug-tools/debug-tools.service';
+import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
 import { AssetService } from '../../../core/services/asset.service';
 import { SQUARE_V5_BASE_KEY, SquarePaintingService, readV5Base } from './square-painting.service';
 import { squareV5ContractJson } from '../../../../testing/square-v5-contract.fixture';

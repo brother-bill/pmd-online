@@ -18,7 +18,7 @@ import { BuildVersionService } from '../../../../core/services/build-version/bui
 import { ChatService } from '../../../../features/multiplayer/services/chat.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
-import { DEV_TOOLS_WITHOUT_FLAG, DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
+import { DEV_TOOLS_WITHOUT_FLAG, DebugToolsService } from '../../../../features/dev-tools/services/debug-tools.service';
 import { scopePhaserKeyboardCapture } from '../../../lib/input/scope-phaser-keyboard';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
 import { CreditsDialogComponent } from '../credits-dialog/credits-dialog.component';

@@ -174,7 +174,7 @@ const literal = [
 ].sort((a, b) => b[0].length - a[0].length);
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const literalRe = new RegExp(
-    `(src/app/|(?<![\\w./-]))(${[...new Set(literal.map(([from]) => from.replace(/^src\/app\//, '')))].map(escape).join('|')})(?![\\w-])`,
+    `(src/app/|(?<![\\w./-])app/|(?<![\\w./-]))(${[...new Set(literal.map(([from]) => from.replace(/^src\/app\//, '')))].map(escape).join('|')})(?![\\w-])`,
     'g',
 );
 const literalMap = new Map(literal.map(([from, to]) => [from.replace(/^src\/app\//, ''), to.replace(/^src\/app\//, '')]));

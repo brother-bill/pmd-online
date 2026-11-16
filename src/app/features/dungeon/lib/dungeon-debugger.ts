@@ -1,7 +1,7 @@
 import type { Scene } from 'phaser';
 import { DungeonConfig } from '../config/dungeon.config';
 import type { LoggerService } from '../../../core/services/logger/logger.service';
-import type { DevToolToggle } from '../../../core/services/debug-tools/dev-tool-toggles';
+import type { DevToolToggle } from '../../dev-tools/services/dev-tool-toggles';
 
 /**
  * The Dev tools switches a dungeon overlay reads (`DebugToolsService`'s

@@ -53,7 +53,7 @@ import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../../core/services/dialog/story-say.service';
 import { JournalService } from '../../../core/services/journal/journal.service';
 import { DialogDungeonGeneratorComponent } from '../ui/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
-import { openSpriteViewer } from '../../../core/services/sprite-viewer/open-sprite-viewer';
+import { openSpriteViewer } from '../../dev-tools/services/open-sprite-viewer';
 import { inject, signal } from '@angular/core';
 import { MenuControllerService } from '../../../core/services/menu/menu-controller.service';
 import { BaseScene } from '../../../core/scenes/index';
@@ -309,7 +309,7 @@ import { secondaryTerrainFor } from '../config/secondary-terrain.config';
 import { applyLevelSync } from '../lib/dojo/level-sync';
 import { TownRecordsService } from '../../town/services/town-records.service';
 import type { DojoTicketCredit } from '../../town/services/town-records.service';
-import { sparOutcome } from '../../../shared/lib/economy/dojo-tickets';
+import { sparOutcome } from '../../restaurant/lib/economy/dojo-tickets';
 import { DojoResultsDialogComponent } from '../../town/ui/dialog/dojo-dialog/dojo-results-dialog.component';
 import type { DojoResultsData } from '../../town/ui/dialog/dojo-dialog/dojo-results-dialog.component';
 import { ExpeditionResultsDialogComponent } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
@@ -329,8 +329,8 @@ import { InputDeviceService } from '../../../core/services/input/input-device.se
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/economy/cafe-meal';
-import { CAFE_MEAL_KEYS } from '../../../shared/config/cafe-meals.config';
+import { cafeMealEffect, parkedCafeMeal } from '../../restaurant/lib/economy/cafe-meal';
+import { CAFE_MEAL_KEYS } from '../../restaurant/config/cafe-meals.config';
 import { emotePortraitIcon } from '../../multiplayer/lib/emote/emote-portrait';
 import {
     KECLEON_SPECIES,
@@ -407,9 +407,9 @@ import type {
     SparResultChoice,
     SparResultData,
 } from '../../multiplayer/ui/dialog/spar-result-dialog/spar-result-dialog.component';
-import { devFlag } from '../../../shared/lib/debug/debug-query';
-import type { DungeonDevAction, DungeonDevRefusal } from '../../../core/services/debug-tools/dungeon-dev-actions';
-import { DebugToolsService } from '../../../core/services/debug-tools/debug-tools.service';
+import { devFlag } from '../../dev-tools/lib/debug-query';
+import type { DungeonDevAction, DungeonDevRefusal } from '../../dev-tools/services/dungeon-dev-actions';
+import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
 import { PhoneLayoutService } from '../../../core/services/phone-layout/phone-layout.service';
 import { BossFloor, type BossFloorHost } from './boss-floor';
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
