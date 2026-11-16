@@ -1097,6 +1097,8 @@ export function stepKitchen(state: KitchenState, inputs: readonly TickInput[]): 
     if (s.tick >= s.clock.lastOrders && s.phase === 'service') s.phase = 'lastOrders';
 
     for (const input of inputs) applyInput(s, grid, input);
+    // Dev tools' `devClose` shut the service on this tick: nothing moves after it.
+    if (s.phase === 'ended') return s;
 
     if (s.phase !== 'countdown') {
         moveChefs(s, grid);
@@ -1214,6 +1216,12 @@ function applyHostInput(s: KitchenState, grid: KitchenGrid, h: KitchenHostInput)
             return;
         case 'guestGone':
             dismissGuest(s, grid, h.o);
+            return;
+        case 'devSpawn':
+            devSpawn(s, grid, h.order);
+            return;
+        case 'devClose':
+            if (s.phase === 'countdown' || s.phase === 'service' || s.phase === 'lastOrders') closeService(s, grid);
             return;
     }
     // Everything else is a planning change, and only a run plans.
@@ -2604,6 +2612,52 @@ function dismissGuest(s: KitchenState, grid: KitchenGrid, o: string): void {
     s.orders = s.orders.filter(order => order.group !== group.id || order.served);
     leaveTable(s, grid, group);
     requeue(s, grid);
+}
+
+// ─── Dev tools → Café (#4264 item 13) ───
+
+/** Why a Dev tools group cannot walk in now (`devSpawn`); null when it can. */
+export type DevSpawnBlock = 'closed' | 'dish' | 'full';
+
+/**
+ * The rule `devSpawn` applies on every client, exported so the host's scene
+ * can say why a press did nothing before it sends one. A group walks in only
+ * while the service takes customers (service or last orders, before the
+ * doors close), only for dishes today's recipes cook (`cookMenu`; `''` is the
+ * kitchen's own pick), and never at a door so full that a scheduled group
+ * would be turned away: a dev group is never a lost customer.
+ */
+export function devSpawnBlocked(s: KitchenState, order: readonly string[], grid = gridOf(s)): DevSpawnBlock | null {
+    if ((s.phase !== 'service' && s.phase !== 'lastOrders') || s.tick >= s.clock.end) return 'closed';
+    const menu = cookMenu(s);
+    if (order.length < 1 || order.length > 2 || menu.length === 0) return 'dish';
+    if (order.some(dish => dish !== '' && !menu.includes(dish))) return 'dish';
+    const queued = s.customers.filter(g => g.phase === 'queue').length;
+    if (queued >= grid.queue.length && !grid.tables.some(t => tableFree(s, grid, t, order.length))) return 'full';
+    return null;
+}
+
+/**
+ * A Dev tools group walks in now (`devSpawn`), through `arrive()` as a
+ * scheduled one does, so it queues, takes a table and orders by the same
+ * rules (and the same seating draw). Choosing the group draws nothing: the
+ * species come from today's arrivals (the town regulars when nobody is
+ * scheduled), and a member with no dish named takes one from the cook menu,
+ * both picked by the group's id.
+ */
+function devSpawn(s: KitchenState, grid: KitchenGrid, order: readonly string[]): void {
+    if (devSpawnBlocked(s, order, grid) !== null) return;
+    const menu = cookMenu(s);
+    const scheduled: string[] = [];
+    for (const arrival of s.schedule) for (const species of arrival.species) if (!scheduled.includes(species)) scheduled.push(species);
+    const pool: readonly string[] = scheduled.length > 0 ? scheduled : R.townRegulars;
+    const at = s.nextId;
+    arrive(s, grid, {
+        tick: s.tick,
+        size: order.length,
+        species: order.map((_, m) => pool[(at + m) % pool.length]),
+        order: order.map((dish, m) => dish || menu[(at + m) % menu.length]),
+    });
 }
 
 // ─── parking (§3.6) ───

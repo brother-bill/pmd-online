@@ -8,7 +8,18 @@ import { parseRestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-p
 import type { RestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-run';
 import { UPGRADE_IDS, upgradeMax } from '../../../shared/lib/kitchen/kitchen-run';
 import { RECIPES } from '../../../shared/config/recipes.config';
-import { CAFE_DEV_DAYS, devRunCheckpoint, everyUpgrade, isCafeScene, runCafeDevAction } from './cafe-dev-actions';
+import type { CafeDevKitchen } from './cafe-dev-actions';
+import {
+    CAFE_DEV_DAYS,
+    devRunCheckpoint,
+    everyUpgrade,
+    isCafeScene,
+    runCafeDevAction,
+    sendCafeServiceAction,
+} from './cafe-dev-actions';
+import { gridOf, stepKitchen } from '../../../shared/lib/kitchen/kitchen-machine';
+import type { KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
+import type { KitchenHostInput } from '../../../shared/lib/kitchen/kitchen-protocol';
 
 /**
  * Dev tools → Café's scene seam (#4264 item 13): the run it plants, and the
@@ -85,5 +96,55 @@ describe('cafe-dev-actions: reaching the live café', () => {
         expect(isCafeScene(cafe)).toBe(true);
         await expect(runCafeDevAction(cafe, { kind: 'wear', id: 'sign_chalk' })).resolves.toBe('busy');
         expect(cafe.cafeDevAction).toHaveBeenCalledWith({ kind: 'wear', id: 'sign_chalk' });
+    });
+});
+
+describe('Dev tools → Café: Spawn group and End service (sendCafeServiceAction)', () => {
+    const DINER: KitchenSetup = {
+        seed: 4264,
+        blueprintId: 'diner',
+        menu: ['apple_slices', 'oran_stew', 'sitrus_sizzle'],
+        chefs: [{ peer: 'me', species: 'Pikachu' }],
+        countdownSeconds: 0,
+    };
+
+    function kitchen(state: KitchenState, isHost = true): CafeDevKitchen & { sent: KitchenHostInput[] } {
+        const sent: KitchenHostInput[] = [];
+        return { isHost, state, sent, host: input => (isHost ? sent.push(input) > 0 : false) };
+    }
+
+    it('the host sends devSpawn and devClose into the next frame', () => {
+        const k = kitchen(stepKitchen(initKitchen(DINER), []));
+        expect(sendCafeServiceAction(k, { kind: 'spawn', order: ['oran_stew', ''] })).toBeNull();
+        expect(sendCafeServiceAction(k, { kind: 'close' })).toBeNull();
+        expect(k.sent).toEqual([{ kind: 'devSpawn', order: ['oran_stew', ''] }, { kind: 'devClose' }]);
+    });
+
+    it('sends nothing, and says why, outside a service, from a party cook, for a dish not cooked today, or at a full door', () => {
+        const serving = stepKitchen(initKitchen(DINER), []);
+        expect(sendCafeServiceAction(null, { kind: 'close' })).toBe('no-service');
+
+        const cook = kitchen(serving, false);
+        expect(sendCafeServiceAction(cook, { kind: 'spawn', order: [''] })).toBe('not-host');
+        expect(sendCafeServiceAction(cook, { kind: 'close' })).toBe('not-host');
+
+        const host = kitchen(serving);
+        expect(sendCafeServiceAction(host, { kind: 'spawn', order: ['steak'] })).toBe('bad-dish');
+
+        const countdown = kitchen(initKitchen({ ...DINER, countdownSeconds: 3 }));
+        expect(sendCafeServiceAction(countdown, { kind: 'spawn', order: [''] })).toBe('no-service');
+
+        const ended = structuredClone(serving);
+        ended.phase = 'ended';
+        expect(sendCafeServiceAction(kitchen(ended), { kind: 'close' })).toBe('no-service');
+
+        const full = structuredClone(serving);
+        const grid = gridOf(full);
+        for (const t of grid.tables) full.cells[t].count = 1;
+        full.customers = grid.queue.map((_, i) => ({
+            id: 1000 + i, phase: 'queue', members: [], table: -1, patience: 1, patienceMax: 1, timer: 0, angry: false,
+        }));
+        expect(sendCafeServiceAction(kitchen(full), { kind: 'spawn', order: [''] })).toBe('door-full');
+        expect(host.sent).toEqual([]);
     });
 });

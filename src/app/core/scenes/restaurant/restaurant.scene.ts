@@ -37,6 +37,7 @@ import { DebugToolsService } from '../../services/debug-tools/debug-tools.servic
 import {
     CAFE_DEV_DAYS,
     devRunCheckpoint,
+    sendCafeServiceAction,
     type CafeDevAction,
     type CafeDevRefusal,
 } from '../../services/debug-tools/cafe-dev-actions';
@@ -2226,6 +2227,8 @@ export class RestaurantScene extends DistrictScene {
     async cafeDevAction(action: CafeDevAction): Promise<CafeDevRefusal | null> {
         if (!this.devTools.canUseDevTools()) return 'gate';
         if (!this.scene.isActive() || this.mapPreview.active()) return 'not-in-cafe';
+        // Spawn group / End service: host inputs into the next frame, from the host only.
+        if (action.kind === 'spawn' || action.kind === 'close') return sendCafeServiceAction(this.kitchen ?? null, action);
         if (action.kind === 'wear') {
             const result = await this.records.wearCosmetic(action.id);
             if (!result.ok) {

@@ -15777,6 +15777,17 @@
             "wear": "Wear a cosmetic",
             "wearHint": "Any one you own. Unlock everything owns them all. The awning and the sign show on the Guild Grounds.",
             "worn": "Wearing {{name}}.",
+            "serviceHeading": "Service",
+            "serviceHint": "In a running service only, and in a party only from the kitchen's host: every chef sees the same group and the same close.",
+            "groupSize": "Group size",
+            "groupOne": "One customer",
+            "groupTwo": "Two customers",
+            "pickDish": "Customer {{n}}'s dish",
+            "anyDish": "Any dish",
+            "spawn": "Spawn group",
+            "spawned": "A group of {{count}} walked in.",
+            "close": "End service now",
+            "closed": "Service ended.",
             "refusal": {
                 "gate": "Dev tools are closed.",
                 "not-in-cafe": "Only in Spinda's Café, and not in a map preview.",
@@ -15786,7 +15797,11 @@
                 "no-win": "The crew bot lost day 1 on every seed it tried. Try again.",
                 "unknown-cosmetic": "No such cosmetic.",
                 "not-owned": "Not owned yet: press Unlock everything first.",
-                "failed": "That did not save (see console)."
+                "failed": "That did not save (see console).",
+                "no-service": "No service is taking customers: open the doors first (not in the countdown or after closing).",
+                "not-host": "Only the kitchen's host can do that in a party.",
+                "door-full": "Every table is taken and the queue is full.",
+                "bad-dish": "Today's kitchen does not cook that dish."
             }
         },
         "dungeon": {

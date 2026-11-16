@@ -5,6 +5,7 @@ import { gameplayRng, seedGameplayRng, withSeededRng } from '../dungeon/rng';
 import { KitchenBot } from './kitchen-bot';
 import type { KitchenItem, KitchenSetup, KitchenState } from './kitchen-machine';
 import {
+    devSpawnBlocked,
     gridOf,
     initKitchen,
     kitchenHash,
@@ -1001,6 +1002,99 @@ describe("kitchen machine — the Zosma café's guests (doc 75 §3.5)", () => {
     it('a service with no guest carries no guests field, so its hash is what it always was', () => {
         const s = run(serving(), 200);
         expect('guests' in s).toBe(false);
+    });
+});
+
+describe('kitchen machine — Dev tools → Café (#4264 item 13)', () => {
+    const spawn = (...order: string[]): TickInput => ({ h: { kind: 'devSpawn', order } });
+    const close: TickInput = { h: { kind: 'devClose' } };
+
+    function serving(overrides: Partial<KitchenSetup> = {}): KitchenState {
+        let s = quiet(overrides);
+        while (s.phase !== 'service') s = stepKitchen(s, []);
+        return s;
+    }
+
+    it('devSpawn seats a group ordering the given dish, through the door like anyone', () => {
+        let s = serving();
+        s = stepKitchen(s, [spawn('oran_stew')]);
+        expect(s.customers).toHaveLength(1);
+        expect(s.customers[0].members.map(m => m.dish)).toEqual(['oran_stew']);
+        expect(s.customers[0].guest).toBeUndefined();
+
+        while (s.customers[0].phase !== 'waiting') s = stepKitchen(s, []);
+        expect(s.customers[0].table).toBeGreaterThanOrEqual(0);
+        const [tx, ty] = atTable(s, 0);
+        s = stepKitchen(s, [ia(0, tx, ty)]);
+        expect(s.orders).toMatchObject([{ dish: 'oran_stew', served: false }]);
+    });
+
+    it('a pair takes one dish each, and an empty dish is the kitchen\'s own pick from the cook menu', () => {
+        const s = stepKitchen(serving(), [spawn('sitrus_sizzle', '')]);
+        const [group] = s.customers;
+        expect(group.members).toHaveLength(2);
+        expect(group.members[0].dish).toBe('sitrus_sizzle');
+        expect(MENU).toContain(group.members[1].dish);
+        for (const member of group.members) expect(member.species).toEqual(expect.any(String));
+    });
+
+    it('is refused the same on every client: in the countdown, for a dish not cooked today, at a full door, after the doors close', () => {
+        const countdown = initKitchen(setup({ countdownSeconds: 3 }));
+        expect(devSpawnBlocked(countdown, ['apple_slices'])).toBe('closed');
+        expect(stepKitchen(countdown, [spawn('apple_slices')]).customers).toHaveLength(0);
+
+        const s = serving();
+        expect(devSpawnBlocked(s, ['steak'])).toBe('dish');
+        expect(stepKitchen(s, [spawn('steak')]).customers).toHaveLength(0);
+        expect(devSpawnBlocked(s, ['apple_slices'])).toBeNull();
+
+        let full = serving();
+        const grid = gridOf(full);
+        for (const t of grid.tables) full.cells[t].count = 1;
+        full.schedule = Array.from({ length: grid.queue.length }, () => ({
+            tick: full.tick + 1,
+            size: 1,
+            species: ['Bidoof'],
+            order: ['apple_slices'],
+        }));
+        full.nextArrival = 0;
+        full = stepKitchen(full, []);
+        expect(devSpawnBlocked(full, ['apple_slices'])).toBe('full');
+        const refused = stepKitchen(full, [spawn('apple_slices')]);
+        expect(refused.customers).toHaveLength(full.customers.length);
+        // Never a lost customer: a refused dev group is simply not there.
+        expect(refused.score.lost).toBe(full.score.lost);
+
+        const late = serving({ serviceSeconds: 60 });
+        late.clock = { ...late.clock, lastOrders: late.tick, end: late.tick + 1 };
+        expect(devSpawnBlocked(stepKitchen(late, []), ['apple_slices'])).toBe('closed');
+    });
+
+    it('devClose ends the service on that tick, with customers still in the room, and nothing moves after it', () => {
+        let s = stepKitchen(serving({ serviceSeconds: 120 }), [spawn('apple_slices')]);
+        s = run(s, 10);
+        const before = s;
+        s = stepKitchen(s, [close]);
+        expect(s.phase).toBe('ended');
+        expect(s.tick).toBe(before.tick + 1);
+        expect(s.tick).toBeLessThan(s.clock.end);
+        // The close is the whole tick: the group stood where it stood.
+        expect(s.customers[0].members[0].x).toBe(before.customers[0].members[0].x);
+        expect(s.customers[0].members[0].y).toBe(before.customers[0].members[0].y);
+        expect(s.score.stars).toBe(starsFor(s));
+        // `ended` is final for a one-day service: a second close changes nothing.
+        expect(stepKitchen(s, [close])).toBe(s);
+    });
+
+    it('devClose settles a run\'s day once', () => {
+        const { run: _run, ...oneDay } = setup();
+        let s = initKitchen({ ...oneDay, run: { playlist: ['a'] } });
+        while (s.phase === 'countdown') s = stepKitchen(s, []);
+        s = stepKitchen(s, [close]);
+        expect(s.phase).toBe('ended');
+        expect(s.run!.ledger.map(row => row.day)).toEqual([1]);
+        // A run's `ended` still takes host inputs (its `next`): a second close is not a second settle.
+        expect(stepKitchen(s, [close]).run!.ledger).toHaveLength(1);
     });
 });
 

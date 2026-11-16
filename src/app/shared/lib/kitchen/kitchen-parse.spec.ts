@@ -113,6 +113,22 @@ describe('kitchen-parse — intents and frames', () => {
         expect(parseTickInput({ h: { kind: 'guestGone', o: 7 } })).toBeNull();
     });
 
+    it("parses Dev tools' devSpawn and devClose, and refuses a malformed spawn (#4264 item 13)", () => {
+        const one = { h: { kind: 'devSpawn', order: ['oran_stew'] } };
+        const pair = { h: { kind: 'devSpawn', order: ['apple_slices', ''] } };
+        const close = { h: { kind: 'devClose' } };
+        expect(parseTickInput(wire(one))).toEqual(one);
+        expect(parseTickInput(wire(pair))).toEqual(pair);
+        expect(parseTickInput(wire(close))).toEqual(close);
+        // Nobody, three, an unknown dish, a non-string, a missing order: refused.
+        expect(parseTickInput({ h: { kind: 'devSpawn', order: [] } })).toBeNull();
+        expect(parseTickInput({ h: { kind: 'devSpawn', order: ['', '', ''] } })).toBeNull();
+        expect(parseTickInput({ h: { kind: 'devSpawn', order: ['rare_candy'] } })).toBeNull();
+        expect(parseTickInput({ h: { kind: 'devSpawn', order: [7] } })).toBeNull();
+        expect(parseTickInput({ h: { kind: 'devSpawn', order: 'oran_stew' } })).toBeNull();
+        expect(parseTickInput({ h: { kind: 'devSpawn' } })).toBeNull();
+    });
+
     it('parses ckIntent and refuses a bad run id, sender or seq', () => {
         const ok = { run: 'ck1a2b', from: 2, seq: 1, i: { kind: 'wk', on: 1, c: 37 } };
         expect(parseCkIntent(wire(ok))).toEqual(ok);
