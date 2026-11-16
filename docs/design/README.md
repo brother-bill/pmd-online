@@ -249,7 +249,7 @@ Runs after the M0–M9 line above; each is shippable and single-ticket sized.
 - **M-D — Regions & travel** ◐ 2026-09-21 (#213: ten regions and ten routes as data; the acorn road waits on M-E) (M) → doc 21 §2
 - **M-E — Revisit economy** (M): tokens, day-caps, revisit variants. → doc 21 §2.4
   **✗ Not built** (checked 2026-10-13). The `token` gate kind exists and is
-  evaluated (`shared/lib/progression/unlock.ts:148`), but nothing grants a
+  evaluated (`features/story/lib/progression/unlock.ts:148`), but nothing grants a
   token, no per-dungeon clear count is persisted (doc 21 §7: "clear counts
   are not persisted until M-E"), and there are no revisit boss variants
   or Refrain fragments; the acorn road to the Northern Reach waits on it
@@ -278,7 +278,7 @@ Runs after the M0–M9 line above; each is shippable and single-ticket sized.
   M-J is now "Act 2 of the four-act spine, then each act after it, one at a
   time with owner approval". Act 2's playout comes first, in doc 15's format.
   Today the only campaigns are Act 1 and the square
-  (`shared/lib/story/campaigns/`), `en.json` has no `act2` key, and the gates
+  (`features/story/lib/campaigns/`), `en.json` has no `act2` key, and the gates
   that name eight-act beats (`act2.rayquaza-summons`, `act3.the-road-north`
   in `regions.config.ts`) are declared and inert, so those regions open by
   other roads. Doc 68 decides whether those beat names survive.

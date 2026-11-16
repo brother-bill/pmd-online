@@ -52,7 +52,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
-        'src/app/shared/components/dialog/story-text-dialog/story-text-dialog.component.ts': {
+        'src/app/features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts': {
             count: 3,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
@@ -150,7 +150,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/shared/components/dialog/partner-select-dialog/partner-select-dialog.component.ts': {
+        'src/app/features/story/ui/dialog/partner-select-dialog/partner-select-dialog.component.ts': {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
@@ -166,7 +166,7 @@ export const LIB_ALLOWLIST = {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/shared/components/dialog/story-dev-dialog/story-dev-dialog.component.scss': {
+        'src/app/features/story/ui/dialog/story-dev-dialog/story-dev-dialog.component.scss': {
             count: 1,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },

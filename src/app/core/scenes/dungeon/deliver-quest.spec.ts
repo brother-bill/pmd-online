@@ -10,7 +10,7 @@ vi.mock('phaser', async () =>
 import { TestBed } from '@angular/core/testing';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
 import { Tile, TerrainType } from '../../../shared/lib/dungeon-mystery';
-import { getStoryQuest, storyQuestToMission, STORY_QUESTS } from '../../../shared/config/story-quests';
+import { getStoryQuest, storyQuestToMission, STORY_QUESTS } from '../../../features/story/config/story-quests';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { DungeonStateManager } from '../../../shared/lib/dungeon/dungeon-state';
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';

@@ -1,5 +1,5 @@
 import type { GridPosition } from '../../../shared/lib/dungeon/turn-system';
-import { GraypatchWash } from '../../../shared/lib/story/graypatch-wash';
+import { GraypatchWash } from '../../../features/story/lib/graypatch-wash';
 
 /** How gray the patch room goes (1 = no colour left at all). */
 const ROOM_WASH_AMOUNT = 0.9;

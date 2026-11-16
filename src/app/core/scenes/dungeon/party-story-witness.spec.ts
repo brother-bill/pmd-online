@@ -5,8 +5,8 @@ import { DungeonScene } from './dungeon.scene';
 import { BossFloor } from './boss-floor';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
-import { BUILT_IN_STORY_CAMPAIGNS } from '../../../shared/lib/story/campaigns';
-import type { DueStoryBeat } from '../../../shared/lib/story/story-director';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../../../features/story/lib/campaigns';
+import type { DueStoryBeat } from '../../../features/story/lib/story-director';
 
 /**
  * Story in a party (doc 68 §3.8), on the boss floor: the starter's save

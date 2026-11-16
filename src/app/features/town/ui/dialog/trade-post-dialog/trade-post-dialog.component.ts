@@ -40,7 +40,7 @@ import { VaultWithdrawalService } from '../../../services/vault-withdrawal.servi
 import type { WithdrawalDelivery } from '../../../services/vault-withdrawal.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { StoryStateService } from '../../../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../../../story/services/story-state.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';

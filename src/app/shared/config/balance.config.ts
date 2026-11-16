@@ -392,7 +392,7 @@ export const BALANCE = {
      * owner's "70–80%"): the share of a story run's objectives a guest must
      * have done for the run's story mission to count on their own save. A
      * story run's objectives are its floors, the boss floor included
-     * (`storyMissionTally`, `shared/lib/story/party-story.ts`). Below it the
+     * (`storyMissionTally`, `features/story/lib/party-story.ts`). Below it the
      * guest still WITNESSES the key scene they saw; the beat stays theirs to
      * play.
      */

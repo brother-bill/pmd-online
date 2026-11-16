@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { createEnvironmentInjector, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { DungeonScene } from './dungeon.scene';
 import type { BossFloor } from './boss-floor';
-import { StoryScript } from '../../../shared/lib/story/story-script';
+import { StoryScript } from '../../../features/story/lib/story-script';
 import type { BossEncounterContext } from './boss-cutscene';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { bossEncounter, GUARDIAN_TEMPLATE_SHORT } from '../../../shared/config/boss-encounters.config';
@@ -11,7 +11,7 @@ import { PartyVoteService, PartyVoteCancelledError, PartyVoteUnsupportedError } 
 import { PartySessionService } from '../../services/party/party-session.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { PartyVoteMessage } from '../../../shared/lib/multiplayer/party-vote';
-import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryLine } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 const proto = DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
 function invoke<T>(scene: object, method: string, ...args: unknown[]): T {

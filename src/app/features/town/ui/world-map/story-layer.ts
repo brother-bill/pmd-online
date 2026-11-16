@@ -10,7 +10,7 @@ import {
     requiredMet,
     type CampaignRouteAct,
     type RouteActState,
-} from '../../../../shared/lib/story/campaigns/campaign-route';
+} from '../../../story/lib/campaigns/campaign-route';
 import {
     locationLabelFor,
     locationRegionIcon,

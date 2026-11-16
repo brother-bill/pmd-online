@@ -1,6 +1,6 @@
 import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../config/dungeon.config';
-import { TUTORIAL_TIPS } from '../../../config/tutorial-lines';
-import type { TutorialTipId } from '../../../config/tutorial-lines';
+import { TUTORIAL_TIPS } from '../../../../features/story/config/tutorial-lines';
+import type { TutorialTipId } from '../../../../features/story/config/tutorial-lines';
 import { padGlyph } from '../../../../core/services/input/input-device.service';
 import type { InputDevice } from '../../../../core/services/input/input-device.service';
 

@@ -1,5 +1,5 @@
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
-import { PARTY_POST_HANDOVER_BEAT, PARTY_POST_RETURN_BEAT } from '../../../shared/lib/story/party-post-keeper';
+import { PARTY_POST_HANDOVER_BEAT, PARTY_POST_RETURN_BEAT } from '../../story/lib/party-post-keeper';
 
 /**
  * Ambient hub chatter (design doc 20 §5) — the town talking without being

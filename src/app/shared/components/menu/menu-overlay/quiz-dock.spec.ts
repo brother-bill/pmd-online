@@ -252,7 +252,7 @@ describe('the quiz answer dock', () => {
         // dock attribute. A private copy of any of this here is how the two
         // docks drift apart again.
         const quiz = read(
-            'src/app/shared/components/overlays/personality-quiz-overlay/' +
+            'src/app/features/story/ui/personality-quiz-overlay/' +
                 'personality-quiz-overlay.component.ts',
         );
         expect(quiz).toMatch(/<app-menu-overlay dock="above-description">/);

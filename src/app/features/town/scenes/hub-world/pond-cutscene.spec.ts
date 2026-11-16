@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { playPondUnlock, type PondCutsceneContext } from './pond-cutscene';
-import { StoryScript } from '../../../../shared/lib/story/story-script';
-import type { StoryLine } from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { StoryScript } from '../../../story/lib/story-script';
+import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 /** The `square.pond` scene with a stage that always works, and a log of order. */
 function context(withElder = true) {

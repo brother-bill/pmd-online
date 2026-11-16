@@ -27,7 +27,7 @@ import { ServerClock } from '../clock/server-clock.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import { SaveService } from '../save/save.service';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
-import { StoryDevStateService } from '../story-dev/story-dev-state.service';
+import { StoryDevStateService } from '../../../features/story/services/story-dev-state.service';
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 import {
     dequeueAll,

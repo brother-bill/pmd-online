@@ -7,11 +7,11 @@ import { fakeDatabaseService } from '../../../core/services/database/database.te
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { TutorialRewardService } from '../../../core/services/story/tutorial-reward.service';
-import { StoryScript } from '../../../shared/lib/story/story-script';
-import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import { TUTORIAL_REWARD } from '../../../shared/config/tutorial.config';
-import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
+import { TutorialRewardService } from '../../story/services/tutorial-reward.service';
+import { StoryScript } from '../../story/lib/story-script';
+import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { TUTORIAL_REWARD } from '../../story/config/tutorial.config';
+import { TUTORIAL_LINES } from '../../story/config/tutorial-lines';
 import { tiersCrossed } from '../../../shared/lib/dungeon/progression';
 import { rankBadgeView, type RankTier } from '../../../shared/config/rank.config';
 

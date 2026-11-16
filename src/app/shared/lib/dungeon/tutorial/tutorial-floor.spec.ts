@@ -16,7 +16,7 @@ import { DungeonPathfinder } from '../turn-system/dungeon-pathfinder';
 import type { DungeonTurnStore } from '../turn-system/dungeon-turn.store';
 import type { DungeonEntity, TurnEngineContext } from '../turn-system/entity-types';
 import { TileInteractionHandler } from '../turn-system/tile-interaction-handler';
-import { TUTORIAL_FLOOR } from '../../../config/tutorial.config';
+import { TUTORIAL_FLOOR } from '../../../../features/story/config/tutorial.config';
 import { allySpawnTiles, planTutorialFloor, tutorialFloorProperties } from './tutorial-floor';
 import type { TutorialFloorPlan } from './tutorial-floor';
 

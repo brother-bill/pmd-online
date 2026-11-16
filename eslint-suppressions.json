@@ -4,7 +4,7 @@
       "count": 1
     }
   },
-  "src/app/core/scenes/beach-intro/beach-plea-cutscene.ts": {
+  "src/app/features/story/scenes/beach-intro/beach-plea-cutscene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     }
@@ -79,7 +79,7 @@
       "count": 2
     }
   },
-  "src/app/core/scenes/personality-quiz/personality-quiz.scene.ts": {
+  "src/app/features/story/scenes/personality-quiz/personality-quiz.scene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 2
     }

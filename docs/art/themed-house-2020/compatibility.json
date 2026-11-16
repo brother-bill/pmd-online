@@ -34,7 +34,7 @@
       "sha256": "b6ea727fdcd41337ee2a756e1d7a88b5efb84afd1d13773e0646379d72b379e6"
     },
     {
-      "path": "src/app/shared/config/partner-registry.ts",
+      "path": "src/app/features/story/config/partner-registry.ts",
       "sha256": "de6fa0a0a5bd0c892fc544f414e4cdcdb38bf234bcdb86f9baabe03491c03fe7"
     },
     {

@@ -9,7 +9,7 @@ import { faults, firstBlock, fmt, near, onGround, stageRun } from '../../../../.
 import type { CutsceneStage, StagePoint } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { stageGround } from '../../../../shared/lib/dungeon/cutscene/stage-ground';
 import type { CutsceneDirector } from '../../../../shared/lib/dungeon/cutscene/cutscene-director';
-import { StoryScript } from '../../../../shared/lib/story/story-script';
+import { StoryScript } from '../../../story/lib/story-script';
 import { arrivalPoint } from '../district/district-descriptor';
 import { readDistrictMap } from '../district/district-map';
 import type { ColliderSpec, MapPoint } from '../district/district-map';
@@ -24,8 +24,8 @@ import { playRascalHeist, playTeamAlakazamAgain } from './act2-square-cutscenes'
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import { playEmptyPost, playRefrain, playSquareSkips } from './act3-square-cutscenes';
 import { playKecleonDinner } from './act2-kecleon-dinner';
-import { playRewardScene } from '../../../../shared/lib/story/reward-scene';
-import type { RewardSceneContext } from '../../../../shared/lib/story/reward-scene';
+import { playRewardScene } from '../../../story/lib/reward-scene';
+import type { RewardSceneContext } from '../../../story/lib/reward-scene';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { playCharterScene } from './charter-cutscene';
 import type { CharterContext } from './charter-cutscene';
@@ -269,10 +269,10 @@ describe('every staged cast is audited', () => {
         'features/town/scenes/hub-world/charter-cutscene.ts',
         'features/town/scenes/hub-world/jirachi-week-cutscene.ts',
         'features/town/scenes/hub-world/vignette-bell-cutscene.ts',
-        'shared/lib/story/reward-scene.ts',
+        'features/story/lib/reward-scene.ts',
         // On every plot map.
         'features/home/scenes/tutorial-thanks-cutscene.ts',
-        'shared/lib/story/home-arrival-cutscene.ts',
+        'features/story/lib/home-arrival-cutscene.ts',
         // On the Guild Grounds (`district-cutscene-ground.spec.ts`).
         'features/town/scenes/district/act2-cafe-cutscene.ts',
     ];
@@ -280,8 +280,8 @@ describe('every staged cast is audited', () => {
     const NO_GROUND = [
         'core/scenes/dungeon/dungeon.scene.ts',
         'core/scenes/dungeon/tutorial-memory-room.ts',
-        'core/scenes/beach-intro/beach-intro-cutscene.ts',
-        'core/scenes/beach-intro/beach-plea-cutscene.ts',
+        'features/story/scenes/beach-intro/beach-intro-cutscene.ts',
+        'features/story/scenes/beach-intro/beach-plea-cutscene.ts',
     ];
     /** On a map, but nobody walks: keepers at their posts, a cast over painted art. */
     const NOBODY_WALKS = [

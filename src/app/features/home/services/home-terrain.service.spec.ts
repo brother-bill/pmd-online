@@ -3,7 +3,7 @@ import { HomeTerrainService } from './home-terrain.service';
 import { HomeService } from './home.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
-import { StoryStateService } from '../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../story/services/story-state.service';
 import { CAMPS, CAMP_IDS, HOME_ZONE_IDS, nearestCamp } from '../../../shared/config/terrain-registry';
 
 /**

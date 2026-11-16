@@ -15,7 +15,7 @@ import { BaseScene } from '../../scenes/base/base.scene';
 import { HubWorldScene } from '../../../features/town/scenes/hub-world/hub-world.scene';
 import { DistrictLightingVisit } from '../../../features/town/scenes/district/district-lighting';
 import { Scenes } from '../../../shared/enums/scenes';
-import type { StoryScript } from '../../../shared/lib/story/story-script';
+import type { StoryScript } from '../../../features/story/lib/story-script';
 import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 
 function deferred() {

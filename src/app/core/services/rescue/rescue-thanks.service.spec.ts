@@ -11,7 +11,7 @@ import { ItemGrantService } from '../grant/item-grant.service';
 import type { GrantRequest, GrantResult } from '../grant/item-grant.service';
 import { SaveService } from '../save/save.service';
 import type { ProfileMutation } from '../save/save.service';
-import { RewardSceneService } from '../story/reward-scene.service';
+import { RewardSceneService } from '../../../features/story/services/reward-scene.service';
 import { SyncService } from '../sync/sync.service';
 import { RescueThanksService } from './rescue-thanks.service';
 import type { RescueRewardData } from '../../../shared/components/dialog/rescue-reward-dialog/rescue-reward-dialog.component';

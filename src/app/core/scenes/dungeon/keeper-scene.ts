@@ -1,6 +1,6 @@
 import type { BossEncounterContext, CutsceneActor } from './boss-cutscene';
-import type { StoryLine, StoryTextResult } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import type { StorySpeakerInfo } from '../../../shared/lib/story/story-script';
+import type { StoryLine, StoryTextResult } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { StorySpeakerInfo } from '../../../features/story/lib/story-script';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import { bounded } from '../base/camera-fade';
 import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryProp, storyPropTextureKey, type StoryBackdrop, type StoryProp } from '../base/story-backdrops';

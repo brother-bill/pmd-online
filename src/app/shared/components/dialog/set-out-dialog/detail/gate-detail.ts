@@ -1,5 +1,5 @@
 import { getRegion, placementFor } from '../../../../../features/town/config/regions.config';
-import type { StoryQuestDef } from '../../../../config/story-quests';
+import type { StoryQuestDef } from '../../../../../features/story/config/story-quests';
 import type { GateRow, GateTranslate } from '../../dungeon-select-dialog/gate-rows';
 import type { EntryInfo } from '../../dungeon-select-dialog/gate-info';
 import { REGION_ICON_IDS, type RegionIconId } from '../../../region-icon/region-icon.types';

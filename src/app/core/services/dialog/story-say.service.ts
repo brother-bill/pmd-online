@@ -1,4 +1,4 @@
-import type { TutorialSkipAction } from '../tutorial-skip/tutorial-skip-controls.service';
+import type { TutorialSkipAction } from '../../../features/story/services/tutorial-skip-controls.service';
 import { Injectable, inject } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
@@ -8,8 +8,8 @@ import type {
     StorySpeaker,
     StoryTextData,
     StoryTextResult,
-} from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+} from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { StoryTextDialogComponent } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 /** The config knobs a story box is opened with (the rest is this service's). */
 export interface StorySayConfig {

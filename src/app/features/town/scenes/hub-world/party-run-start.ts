@@ -7,7 +7,7 @@ import {
     conflictingStoryMissions,
 } from '../../../../shared/lib/missions/run-missions';
 import type { RunStartPayload } from '../../../../shared/lib/multiplayer/protocol';
-import type { StoryDirectorService } from '../../../../core/services/story/story-director.service';
+import type { StoryDirectorService } from '../../../story/services/story-director.service';
 
 export interface PartyRunStartDeps {
     session: Pick<PartySessionService, 'collectMissionOffers' | 'broadcastRunStart' | 'supportsPartyVotes'>;

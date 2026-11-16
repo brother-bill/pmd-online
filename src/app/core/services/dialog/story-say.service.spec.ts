@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { DialogService } from './dialog.service';
 import { StorySayService } from './story-say.service';
-import type { StoryTextResult } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryTextResult } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 function setup() {
     const refs: { close: ReturnType<typeof vi.fn>; finish(): void; idle: ReturnType<typeof signal<boolean>> }[] = [];

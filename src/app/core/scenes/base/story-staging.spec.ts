@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import { StoryScript } from '../../../shared/lib/story/story-script';
+import type { StoryLine } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { StoryScript } from '../../../features/story/lib/story-script';
 import { castLines, sceneLine, STORY_LIGHT_TINTS } from './story-staging';
 import {
     ACT2_SQUARE_CAST,

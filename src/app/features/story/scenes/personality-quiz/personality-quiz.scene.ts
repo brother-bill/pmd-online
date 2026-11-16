@@ -1,0 +1,261 @@
+import { inject } from '@angular/core';
+import { BaseScene } from '../../../../core/scenes/index';
+import { MenuControllerService } from '../../../../core/services/menu/menu-controller.service';
+import { HubWorldScene } from '../../../../core/scenes/index';
+import { Scenes } from '../../../../shared/enums/scenes';
+import { TranslationService } from '@singularity/ngx-utils';
+import { DatabaseService } from '../../../../core/services/database/database.service';
+import { SaveService } from '../../../../core/services/save/save.service';
+import type { MenuOption } from '../../../../shared/components/menu/menu-option.model';
+import { QUIZ_CONFIG } from './game-config';
+import { MusicService } from '../../../../core/services/music/music.service';
+import { QUIZ_BGM } from '../../../../shared/config/music-registry';
+import { StoryTextDialogComponent } from '../../ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryTextData } from '../../ui/dialog/story-text-dialog/story-text-dialog.component';
+import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
+import { firstValueFrom } from 'rxjs';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { RegistryService } from '../../../../core/services/registry/registry.service';
+import { PartnerSelectDialogComponent } from '../../ui/dialog/partner-select-dialog/partner-select-dialog.component';
+import type { PartnerSelectData } from '../../ui/dialog/partner-select-dialog/partner-select-dialog.component';
+
+import { quizExit } from './quiz-return';
+import { BeachIntroScene } from '../beach-intro/beach-intro.scene';
+import { beachOwed } from '../beach-intro/intro-owed';
+import { StoryStateService } from '../../services/story-state.service';
+import type { PersonalityQuizSceneData, QuizReturn } from './quiz-return';
+import { shuffleInPlace } from '../../../../shared/lib/dungeon/rng';
+
+export class PersonalityQuizScene extends BaseScene {
+    private readonly menuController = inject(MenuControllerService);
+    private readonly trans = inject(TranslationService);
+    private readonly databaseService = inject(DatabaseService);
+    private readonly saveService = inject(SaveService);
+    private readonly music = inject(MusicService);
+    private readonly dialogService = inject(DialogService);
+    private readonly guildRegistry = inject(RegistryService);
+    private readonly storyState = inject(StoryStateService);
+
+    private currentQuestionIndex = 0;
+    private selectedQuestionIds: string[] = [];
+    private natureScores: Record<string, number> = {};
+    /** Who opened the quiz, and where they want the player put back. */
+    private returnTo: QuizReturn | null = null;
+
+    constructor() {
+        super(Scenes.PersonalityQuiz);
+    }
+
+    override async onInit(data?: object) {
+        this.returnTo = (data as PersonalityQuizSceneData | undefined)?.returnTo ?? null;
+
+        // todo-bt can't do this in prod: Uncaught (in promise) Error: Cannot clear database in production
+        // await this.databaseService.clearDatabase();
+
+        // Get nature translations and initialize scores
+        const natures = this.trans.instant('natures');
+        if (!natures) {
+            this.logger.error('Natures translations not found');
+            return;
+        }
+
+        // Initialize scores for all possible natures
+        this.natureScores = Object.fromEntries(
+            Object.keys(QUIZ_CONFIG.nature_to_pokemon).map(nature => [nature, 0]),
+        );
+
+        // Get all available questions
+        const questions = this.trans.instant('personality_quiz.questions');
+        if (!questions) {
+            this.logger.error('Questions translations not found');
+            return;
+        }
+
+        // Select random questions based on mode
+        const questionIds = Object.keys(questions);
+        const questionCount = QUIZ_CONFIG.modes.normal.questionCount;
+        this.selectedQuestionIds = this.getRandomQuestions(questionIds, questionCount);
+        this.currentQuestionIndex = 0;
+
+        this.updateMenuOptions();
+    }
+
+    private getRandomQuestions(questions: string[], count: number): string[] {
+        const shuffled = shuffleInPlace([...questions], Math.random);
+        return shuffled.slice(0, Math.min(count, shuffled.length));
+    }
+
+    private updateMenuOptions() {
+        if (this.currentQuestionIndex >= this.selectedQuestionIds.length) {
+            this.processQuizResults();
+            return;
+        }
+
+        const currentQuestionId = this.selectedQuestionIds[this.currentQuestionIndex];
+        const question = this.trans.instant(`personality_quiz.questions.${currentQuestionId}`);
+        // @ts-expect-error - scoring is dynamically accessed
+        const questionScores = QUIZ_CONFIG.scoring[currentQuestionId];
+
+        if (!question || !questionScores) {
+            this.logger.error(`Question or scores not found for ${currentQuestionId}`);
+            return;
+        }
+
+        const options: MenuOption[] = Object.entries(question.options).map(
+            ([optionId, option]) => ({
+                // @ts-expect-error - option structure is dynamic
+                label: option.text,
+                description: question.title,
+                action: () =>
+                    this.handleAnswer(currentQuestionId, optionId, questionScores[optionId]),
+            }),
+        );
+
+        this.menuController.openMenu(options);
+    }
+
+    private async handleAnswer(
+        questionId: string,
+        optionId: string,
+        scores: Record<string, number>,
+    ) {
+        // Update nature scores
+        Object.entries(scores).forEach(([nature, points]) => {
+            this.natureScores[nature] = (this.natureScores[nature] || 0) + points;
+        });
+
+        await this.databaseService.saveQuizAnswer(questionId, parseInt(optionId));
+
+        this.currentQuestionIndex++;
+        this.sound.play('menuClick', { volume: 0.33 });
+
+        if (this.currentQuestionIndex < this.selectedQuestionIds.length) {
+            this.updateMenuOptions();
+        } else {
+            await this.processQuizResults();
+        }
+    }
+
+    private async processQuizResults() {
+        const [dominantNature, highestScore] = Object.entries(this.natureScores).reduce(
+            ([prevNature, prevScore], [nature, score]) =>
+                score > prevScore ? [nature, score] : [prevNature, prevScore],
+            ['', 0],
+        );
+
+        this.logger.debug(`Dominant nature: ${dominantNature} with score ${highestScore}`);
+
+        // Get matched Pokémon for the nature
+        // @ts-expect-error - nature_to_pokemon is dynamically accessed
+        const matchedPokemon = QUIZ_CONFIG.nature_to_pokemon[dominantNature];
+        this.logger.debug(`Matched Pokémon: ${matchedPokemon.join(', ')}`);
+
+        await this.databaseService.saveQuizAnswer(
+            'result',
+            Object.keys(QUIZ_CONFIG.nature_to_pokemon).indexOf(dominantNature),
+        );
+
+        // The quiz's first pick becomes the player's starter/leader (doc 09 §4);
+        // retakes add a starter without resetting quizCompletedAt
+        const firstQuiz = !(await this.saveService.isQuizCompleted());
+        const starter = await this.saveService.completeQuiz(dominantNature, matchedPokemon[0]);
+        // File the starter with the Guild Register (doc 28 §1). Never awaited
+        // into the reveal: the register is a networked door, and the quiz must
+        // finish at exactly the same pace offline as online. Offline the call
+        // queues and the seal lands on a later hub entry.
+        void this.guildRegistry.register(starter, 'quiz', { nature: dominantNature });
+
+        // The reveal: who the quiz made you — BEFORE the partner pick, so
+        // the player knows who they're choosing a partner FOR.
+        await this.revealStarter(dominantNature, matchedPokemon[0]);
+
+        // First quiz only (doc 13 §2): pick the Partner — the second half of
+        // the starter pair. Tent retakes skip this; the bond is already made.
+        if (firstQuiz) {
+            await this.choosePartner(matchedPokemon[0]);
+        }
+
+        await this.changeScene();
+    }
+
+    /** The quiz verdict, with the starter's own portrait doing the talking. */
+    private async revealStarter(nature: string, species: string): Promise<void> {
+        const dexNo = parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0;
+        const natureLabel = this.trans.instant(`natures.${nature}`) || nature;
+        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+            StoryTextDialogComponent,
+            {
+                data: {
+                    lines: [
+                        {
+                            text: this.trans.instant('personality_quiz.reveal.nature', {
+                                nature: natureLabel,
+                            }),
+                        },
+                        {
+                            text: this.trans.instant('personality_quiz.reveal.species', {
+                                species,
+                            }),
+                            speaker: { dexNo, name: species },
+                        },
+                    ],
+                },
+                disableClose: true,
+            },
+        );
+        await firstValueFrom(ref.closed);
+    }
+
+    /** One-time partner pick; the choice joins the party at level 5. */
+    private async choosePartner(starterSpecies: string): Promise<void> {
+        const ref = this.dialogService.open<
+            PartnerSelectDialogComponent,
+            PartnerSelectData,
+            string
+        >(PartnerSelectDialogComponent, {
+            data: { excludeSpecies: starterSpecies },
+            disableClose: true,
+        });
+        const partner = await firstValueFrom(ref.closed);
+        if (partner) {
+            // Stamps partnerRosterId — the story cast anchor (doc 13 §13)
+            const entry = await this.saveService.recruitPartner(partner);
+            void this.guildRegistry.register(entry, 'partner');
+        }
+    }
+
+    override onPreload() {}
+
+    override onCreate() {
+        // MusicService, not Phaser sound: the quiz theme follows the master
+        // sliders and crossfades from the menu theme
+        this.music.play(QUIZ_BGM, { fadeInMs: 400, crossfadeMs: 300 });
+    }
+
+    override onShutdown(): void {
+        this.sound.stopAll();
+    }
+
+    public async changeScene(): Promise<void> {
+        this.sound.stopAll();
+        this.menuController.clear();
+        const exit = quizExit(this.returnTo);
+        if (!exit.coldStart) {
+            // Back to whoever opened the tent, at the spawn point they named:
+            // `transitionToKey` like `ClubScene.leave()`, because a scene we
+            // were opened FROM is already registered and re-adding its class
+            // here would drag a second district into this bundle.
+            this.transitionToKey(exit.scene, { from: exit.from });
+            return;
+        }
+        // The first run, out of the main menu: nothing has been started to go
+        // back to. The story begins on the beach (doc 15 A1-1) when there is a
+        // Partner to find the hero there; without one (the pick failed to
+        // save) the square is the only place to arrive.
+        if ((await beachOwed(this.storyState, this.saveService)) !== null) {
+            await this.transitionTo(Scenes.BeachIntro, BeachIntroScene);
+            return;
+        }
+        await this.transitionTo(Scenes.HubWorld, HubWorldScene);
+    }
+}

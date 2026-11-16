@@ -1,5 +1,5 @@
-import type { StoryLine } from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import type { SquareWeather } from '../../../../shared/lib/story/square-weather';
+import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { SquareWeather } from '../../../story/lib/square-weather';
 import type { Direction8 } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { CutsceneAnimationDecl, StageActor } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';

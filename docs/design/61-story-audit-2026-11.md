@@ -7,7 +7,7 @@ implemented. I am not sure we are heading in the right direction with the
 story so I need to see it some more." Docs only; no gameplay code changed.
 Everything below was read from the source at the time of writing: the seven
 story docs (13, 14, 15, 20, 35, 05, 60), `public/i18n/en.json`, the two
-campaigns under `shared/lib/story/campaigns/`, `boss-encounters.config.ts`,
+campaigns under `features/story/lib/campaigns/`, `boss-encounters.config.ts`,
 the cutscenes under `core/scenes/dungeon/` and `features/town/scenes/hub-world/`, the
 beach scene, `story-quests.ts`, `hub-chatter.ts`, `daily-visitor.ts`,
 `square-pois.ts`, `regions.config.ts` and the specs beside them. Claims about

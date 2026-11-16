@@ -6,14 +6,14 @@ import type { BattleSfxService } from '../../services/battle-sfx/battle-sfx.serv
 import type {
     StoryLine,
     StoryTextResult,
-} from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+} from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { GridPosition } from '../../../shared/lib/dungeon/turn-system';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type {
     StoryScript,
     StoryScriptCast,
     StorySpeakerInfo,
-} from '../../../shared/lib/story/story-script';
+} from '../../../features/story/lib/story-script';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 
 /** A cutscene-only NPC sprite (no turn-system entity behind it). */

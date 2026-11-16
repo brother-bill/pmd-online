@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { QUIZ_CONFIG } from '../../../../core/scenes/personality-quiz/game-config';
-import { PARTNER_CANDIDATES } from '../../../../shared/config/partner-registry';
+import { QUIZ_CONFIG } from '../../../story/scenes/personality-quiz/game-config';
+import { PARTNER_CANDIDATES } from '../../../story/config/partner-registry';
 import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../../config/friend-areas.config';
 import { ZONE_REGISTRY } from '../../config/zone-registry.generated';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data/pmd-generations';

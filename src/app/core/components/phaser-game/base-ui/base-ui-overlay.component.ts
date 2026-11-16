@@ -1,4 +1,4 @@
-import { TutorialSkipComponent } from '../../../../shared/components/overlays/tutorial-skip/tutorial-skip.component';
+import { TutorialSkipComponent } from '../../../../features/story/ui/tutorial-skip/tutorial-skip.component';
 import type { AfterViewInit, OnDestroy } from '@angular/core';
 import { ElementRef } from '@angular/core';
 import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
@@ -7,7 +7,7 @@ import { SceneService } from '../../../services/scene/scene.service';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { CommonModule } from '@angular/common';
 import { MainMenuOverlayComponent } from '../../../../shared/components/overlays/main-menu-overlay/main-menu-overlay.component';
-import { PersonalityQuizOverlayComponent } from '../../../../shared/components/overlays/personality-quiz-overlay/personality-quiz-overlay.component';
+import { PersonalityQuizOverlayComponent } from '../../../../features/story/ui/personality-quiz-overlay/personality-quiz-overlay.component';
 import { DungeonHudOverlayComponent } from '../../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component';
 import { HubMenuComponent } from '../../../../features/town/ui/hub-menu/hub-menu.component';
 import { RhythmOverlayComponent } from '../../../../features/rhythm/ui/rhythm-overlay.component';

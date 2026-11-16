@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
-import { StoryScript } from '../../../../shared/lib/story/story-script';
+import { StoryScript } from '../../../story/lib/story-script';
 import { playOldWell } from './act2-well-cutscene';
 import { playWell } from './act4-square-cutscenes';
 import type { Act2SquareContext } from './act2-square-cutscenes';

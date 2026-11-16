@@ -2,7 +2,7 @@ import { SceneLoadCancelled } from '../../../../shared/lib/dungeon/scene-load-vi
 import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
 import { describe, expect, it, vi } from 'vitest';
 import { PlotScene } from '../../../home/scenes/plot.scene';
-import { StoryScript } from '../../../../shared/lib/story/story-script';
+import { StoryScript } from '../../../story/lib/story-script';
 
 function setup(beats = ['square.plot']) {
     const markBeat = vi.fn(async () => undefined);

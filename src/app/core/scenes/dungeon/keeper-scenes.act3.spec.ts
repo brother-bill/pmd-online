@@ -4,7 +4,7 @@ import { isKeeperDirection, keeperSceneKeys, readKeeperConditions, resolveKeeper
 import { CHIME_NORTHERN_RANGE_FLAG, CHIME_SKY_TOWER_FLAG } from './keeper-scenes.act2';
 import { ACT3_KEEPER_SCENES, CHIME_BELL, CHIME_VERDICT_CHOICE_ID, DIALGA_FIRST, PALKIA_FIRST } from './keeper-scenes.act3';
 import { BOSS_ENCOUNTERS, bossStoryBeatOf } from '../../../shared/config/boss-encounters.config';
-import { SKYREACH_BELL_ID, storyRun } from '../../../shared/config/story-runs.config';
+import { SKYREACH_BELL_ID, storyRun } from '../../../features/story/config/story-runs.config';
 
 const keysOf = (beats: readonly KeeperBeat[]) => beats.filter(entry => !isKeeperDirection(entry)).map(entry => ('key' in entry ? entry.key : ''));
 

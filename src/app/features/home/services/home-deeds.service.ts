@@ -10,7 +10,7 @@ import {
 } from '../config/home.config';
 import type { HomeTierDef } from '../config/home.config';
 import { starterTerrainFor } from '../config/starter-home.config';
-import { StoryStateService } from '../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../story/services/story-state.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
 
 /**

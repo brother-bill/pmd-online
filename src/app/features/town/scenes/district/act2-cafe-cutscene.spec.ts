@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { StoryLine } from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import { StoryScript } from '../../../../shared/lib/story/story-script';
+import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { StoryScript } from '../../../story/lib/story-script';
 import { ACT2_CAFE_LINES, playCafeVisitor, type CafeVisitorContext } from './act2-cafe-cutscene';
 
 const HERO = { species: 'Pikachu', dexNo: 25, name: 'Hero' };

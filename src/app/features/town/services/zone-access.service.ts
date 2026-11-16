@@ -1,9 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { ZONE_ACCESS } from '../config/zone-access.config';
 import type { ZoneSlug } from '../config/zone-registry';
-import { evaluateGate } from '../../../shared/lib/progression/gate';
+import { evaluateGate } from '../../story/lib/progression/gate';
 import { ProgressService } from '../../../core/services/progress/progress.service';
-import { buildGateSnapshot } from '../../../core/services/progression/gate-snapshot';
+import { buildGateSnapshot } from '../../story/services/gate-snapshot';
 import { SaveService } from '../../../core/services/save/save.service';
 
 /** Local, read-only visit/display access. Recruiting never asks this service. */

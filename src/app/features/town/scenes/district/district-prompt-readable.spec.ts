@@ -12,7 +12,7 @@ import { districtFitZoom } from './district-plumbing';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { SOUTH_DESCRIPTOR } from './landing-stations';
 import { ZONE_ZOOM } from '../zone/zone-descriptor';
-import { BEACH_STAGE } from '../../../../core/scenes/beach-intro/beach-stage';
+import { BEACH_STAGE } from '../../../story/scenes/beach-intro/beach-stage';
 
 /**
  * The owner's report, as a table (2026-10-22, on a phone): the walk-up

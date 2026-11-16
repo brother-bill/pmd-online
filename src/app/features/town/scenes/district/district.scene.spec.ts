@@ -1174,10 +1174,10 @@ import { InteractableRegistry } from './district-interactables';
 import { SQUARE_TOWNSFOLK, townsfolkInteractable } from '../hub-world/square-pois';
 import { makeDb } from '../../../../../testing/fake-save-db';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { StoryStateService } from '../../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../../story/services/story-state.service';
 import { signal } from '@angular/core';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
-import type { StoryLine, StoryTextResult } from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 class AnthonyDistrictProbe extends DistrictScene {
     playTalk(key: string): Promise<boolean> { return this.interactWith(key); }

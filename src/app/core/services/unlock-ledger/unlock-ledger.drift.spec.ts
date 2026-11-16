@@ -9,7 +9,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { UnlockLedgerStore } from './unlock-ledger.store';
 import { UnlockLedgerService } from './unlock-ledger.service';
-import { StoryStateService } from '../story/story-state.service';
+import { StoryStateService } from '../../../features/story/services/story-state.service';
 import { SaveService } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { BuildVersionService } from '../build-version/build-version.service';

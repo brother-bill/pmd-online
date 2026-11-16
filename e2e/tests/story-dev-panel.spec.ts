@@ -1,6 +1,6 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Locator, Page } from '@playwright/test';
-import { BUILT_IN_STORY_CAMPAIGNS } from '../../src/app/shared/lib/story/campaigns';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../../src/app/features/story/lib/campaigns';
 
 /**
  * Dev tools → Story → Story browser (owner, 2026-10-26): the panel opens

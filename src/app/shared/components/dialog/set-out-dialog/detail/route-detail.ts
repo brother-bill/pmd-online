@@ -1,5 +1,5 @@
 import { getRegion } from '../../../../../features/town/config/regions.config';
-import type { CampaignRouteAct } from '../../../../lib/story/campaigns/campaign-route';
+import type { CampaignRouteAct } from '../../../../../features/story/lib/campaigns/campaign-route';
 import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
 import type { ActRow, RegionVisitRow } from '../set-out-rows';
 import type { GateDetail, GateKicker } from './gate-detail';

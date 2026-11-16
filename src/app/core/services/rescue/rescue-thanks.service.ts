@@ -41,7 +41,7 @@ import type { PmdProfile } from '../database/database.service';
 import { DialogService } from '../dialog/dialog.service';
 import { ItemGrantService } from '../grant/item-grant.service';
 import { SaveService } from '../save/save.service';
-import { RewardSceneService } from '../story/reward-scene.service';
+import { RewardSceneService } from '../../../features/story/services/reward-scene.service';
 import { SyncService } from '../sync/sync.service';
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 

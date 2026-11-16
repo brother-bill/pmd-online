@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TUTORIAL_TIPS } from '../../../config/tutorial-lines';
-import type { TutorialTipId } from '../../../config/tutorial-lines';
+import { TUTORIAL_TIPS } from '../../../../features/story/config/tutorial-lines';
+import type { TutorialTipId } from '../../../../features/story/config/tutorial-lines';
 import { TutorialCoach, tutorialTipLine } from './tutorial-coach';
 import type { TutorialSnapshot } from './tutorial-coach';
 

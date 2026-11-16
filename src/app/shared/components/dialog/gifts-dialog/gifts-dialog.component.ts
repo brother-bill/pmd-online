@@ -6,7 +6,7 @@ import { GIFT_LIMITS, type PlayerGift } from '@singularity/pmd-contracts';
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { GiftService } from '../../../../core/services/grant/gift.service';
 import { giftRefusalKey, refusalEndsGift } from '../../../../core/services/grant/gift-rules';
-import { StoryStateService } from '../../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../../../features/story/services/story-state.service';
 import { getItemDef } from '../../../config/item-registry';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';

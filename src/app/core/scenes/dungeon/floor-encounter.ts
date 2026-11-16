@@ -1,13 +1,13 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { floorEncounterDef, floorEncounterEnemyId } from '../../../shared/config/story-floor-encounters.config';
-import type { FloorEncounterDef } from '../../../shared/config/story-floor-encounters.config';
+import { floorEncounterDef, floorEncounterEnemyId } from '../../../features/story/config/story-floor-encounters.config';
+import type { FloorEncounterDef } from '../../../features/story/config/story-floor-encounters.config';
 import type { GridPosition } from '../../../shared/lib/dungeon/turn-system';
 import {
     floorEncounterBeat,
     guestStoryOutcome,
     guestStoryWrite,
-} from '../../../shared/lib/story/party-story';
-import type { PartyStoryWord, StoryMissionTally } from '../../../shared/lib/story/party-story';
+} from '../../../features/story/lib/party-story';
+import type { PartyStoryWord, StoryMissionTally } from '../../../features/story/lib/party-story';
 import { isKeeperDirection, resolveKeeperBlock } from './keeper-scene';
 import type { KeeperBlock, KeeperCondition, KeeperLine, KeeperSceneSpec } from './keeper-scene';
 import { JIRACHI_PARTNER_WAVE_KEY } from './keeper-scenes.act3';

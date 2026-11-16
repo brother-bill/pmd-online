@@ -4,7 +4,7 @@ _Provenance: written 2026-10-13 by fleet job #2851 (docs only, no code), from
 the owner's brief the same day: "make sure other characters have their own
 personality archetypes of quirky traits." Lines were read from
 `public/i18n/en.json`, `features/town/config/hub-chatter.ts`,
-`shared/config/story-quests.ts` and the Act 1 cutscenes at `6b333e6f`. Keys
+`features/story/config/story-quests.ts` and the Act 1 cutscenes at `6b333e6f`. Keys
 are named rather than line numbers, because en.json moves._
 
 **Status (2026-11-03): current, partly stale.** The rows are the cast's

@@ -1,12 +1,12 @@
-import { tutorialCast, TUTORIAL_REWARD } from '../../../shared/config/tutorial.config';
-import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
+import { tutorialCast, TUTORIAL_REWARD } from '../../story/config/tutorial.config';
+import { TUTORIAL_LINES } from '../../story/config/tutorial-lines';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
-import { playHandout } from '../../../shared/lib/story/reward-scene';
-import type { RewardSceneContext, RewardSceneReward, RewardSceneStaging } from '../../../shared/lib/story/reward-scene';
+import { playHandout } from '../../story/lib/reward-scene';
+import type { RewardSceneContext, RewardSceneReward, RewardSceneStaging } from '../../story/lib/reward-scene';
 import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import type { CutsceneAnimationDecl, CutsceneStage, StageActor, StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import type { StoryScript } from '../../../shared/lib/story/story-script';
+import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryScript } from '../../story/lib/story-script';
 
 /**
  * The tutorial rescue's thank-you (owner playtest 2026-10-17): the parent and

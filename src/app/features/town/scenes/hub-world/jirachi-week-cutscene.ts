@@ -11,8 +11,8 @@ import { CUTSCENE_WALK_ANIMATIONS, SLEEP_POSE_ANIMATIONS } from '../../../../sha
 import type {
     StoryLine,
     StoryTextResult,
-} from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import type { StoryScript } from '../../../../shared/lib/story/story-script';
+} from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryScript } from '../../../story/lib/story-script';
 import { spriteVariantFor } from '../../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';

@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 
-import { StoryScript } from '../../../../shared/lib/story/story-script';
-import type { StoryLine } from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import { emptyGateSnapshot } from '../../../../shared/lib/progression/gate';
-import { isCampaignActive, isCampaignComplete, type StorySnapshot } from '../../../../shared/lib/story/campaign';
-import { runStoryMoment } from '../../../../shared/lib/story/story-director';
-import { emptyCampaignsRecord } from '../../../../shared/lib/story/story-record';
-import { BUILT_IN_STORY_CAMPAIGNS } from '../../../../shared/lib/story/campaigns';
+import { StoryScript } from '../../../story/lib/story-script';
+import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { emptyGateSnapshot } from '../../../story/lib/progression/gate';
+import { isCampaignActive, isCampaignComplete, type StorySnapshot } from '../../../story/lib/campaign';
+import { runStoryMoment } from '../../../story/lib/story-director';
+import { emptyCampaignsRecord } from '../../../story/lib/story-record';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../../../story/lib/campaigns';
 import {
     ACT2_EPILOGUE_CAMPAIGN,
     KECLEON_DINNER_BEAT,
     SALTLIGHT_EPILOGUE_BEAT,
-} from '../../../../shared/lib/story/campaigns/act2-epilogue.campaign';
+} from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { ACT2_DINNER_LINES, playKecleonDinner } from './act2-kecleon-dinner';
 import type { Act2SquareContext } from './act2-square-cutscenes';

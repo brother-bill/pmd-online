@@ -7,7 +7,7 @@ import {
     requiredMet,
     type CampaignRouteAct,
     type RouteActState,
-} from '../../../lib/story/campaigns/campaign-route';
+} from '../../../../features/story/lib/campaigns/campaign-route';
 import {
     dungeonRow,
     gateReasonLabel,

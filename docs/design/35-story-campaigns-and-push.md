@@ -7,7 +7,7 @@ _Provenance: **written by the owner** (2026-09-20, `6d415c6`). Fleet jobs have s
 glossary (§10) describe the shipped code. §1 is the diagnosis as of
 2026-09-20 and is kept as written, with a note. Corrected on 2026-11-03: §4's
 post row and §9's "not yet wired". Two campaigns are registered, `act1` and
-`square` (`shared/lib/story/campaigns/`); the next one is Act 2 of
+`square` (`features/story/lib/campaigns/`); the next one is Act 2 of
 [doc 68](68-four-act-spine.md) (four-act spine, draft).
 
 _Status: first pass, 2026-09-20. Answers the owner's note: **"story line should
@@ -262,7 +262,7 @@ the dependency that was previously buried in five `if` conditions, written once.
 
 ### §6.1 No new gate kind
 
-A campaign's availability is a `Gate` from `shared/lib/progression/gate.ts`,
+A campaign's availability is a `Gate` from `features/story/lib/progression/gate.ts`,
 evaluated by the existing `evaluateGate` against the existing `GateSnapshot`. A
 "campaign X is finished" gate is expressed as `{ kind: 'beat', beat: <X's
 completionBeat> }`, which works because **every campaign declares a completion
@@ -304,7 +304,7 @@ beat skip the completion check, and nothing reads the beat yet (doc 61 §3.1,
 
 Everything a new campaign needs, and nothing else:
 
-1. **One module** under `shared/lib/story/campaigns/` exporting a
+1. **One module** under `features/story/lib/campaigns/` exporting a
    `StoryCampaign`, gated on whatever should open it —
    `{ kind: 'beat', beat: 'act1.complete' }` for a post-main campaign.
 2. **Its i18n keys** in `public/i18n/{en,es,ja}.json` under

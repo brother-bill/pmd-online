@@ -22,7 +22,7 @@ import { HOME_ZONE_BATCHES } from '../config/home-zones';
 import { HOUSES, houseForTier, sanitizeHouseId } from '../../../shared/config/house-registry';
 import { Scenes } from '../../../shared/enums/scenes';
 import { HUB_DESCRIPTOR } from '../../town/scenes/hub-world/square-stations';
-import { PARTNER_CANDIDATES } from '../../../shared/config/partner-registry';
+import { PARTNER_CANDIDATES } from '../../story/config/partner-registry';
 import { ZONE_REGISTRY } from '../../town/config/zone-registry';
 import { pmdGenerations } from '../../../shared/lib/pokemon-data/pmd-generations';
 import { friendAreaFor } from '../../town/lib/zone/friend-area';

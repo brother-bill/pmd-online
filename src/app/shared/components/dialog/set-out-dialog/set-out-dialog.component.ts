@@ -40,17 +40,17 @@ import {
     routeActStates,
     routeBeats,
     type RouteActState,
-} from '../../../lib/story/campaigns/campaign-route';
-import { JIRACHI_WEEK_LENGTH, jirachiDayBeat } from '../../../lib/story/jirachi-week';
-import { availableStoryQuests, tutorialSettled, type StoryQuestDef } from '../../../config/story-quests';
+} from '../../../../features/story/lib/campaigns/campaign-route';
+import { JIRACHI_WEEK_LENGTH, jirachiDayBeat } from '../../../../features/story/lib/jirachi-week';
+import { availableStoryQuests, tutorialSettled, type StoryQuestDef } from '../../../../features/story/config/story-quests';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { rowSlotsUsed } from '../../../lib/items/item-stacking';
-import { playableStoryCampaigns } from '../../../lib/story/campaign-registry';
+import { playableStoryCampaigns } from '../../../../features/story/lib/campaign-registry';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
-import { ProgressionService } from '../../../../core/services/progression/progression.service';
-import { StoryQuestService } from '../../../../core/services/story/story-quest.service';
-import { StoryDirectorService } from '../../../../core/services/story/story-director.service';
-import { StoryStateService } from '../../../../core/services/story/story-state.service';
+import { ProgressionService } from '../../../../features/story/services/progression.service';
+import { StoryQuestService } from '../../../../features/story/services/story-quest.service';
+import { StoryDirectorService } from '../../../../features/story/services/story-director.service';
+import { StoryStateService } from '../../../../features/story/services/story-state.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { RaidScheduleService } from '../../../../core/services/raid/raid-schedule.service';
@@ -69,7 +69,7 @@ import {
     type GateRow,
     type GateRowContext,
 } from '../dungeon-select-dialog/gate-rows';
-import { STORY_DESCENTS, storyDescentFor } from '../../../config/story-descents.config';
+import { STORY_DESCENTS, storyDescentFor } from '../../../../features/story/config/story-descents.config';
 import { revealedStoryDepth } from '../../../lib/dungeon/floor-reveal';
 import { entryInfo, gateEntrants, type EntryInfo, type EntryTarget, type GateInfoContext } from '../dungeon-select-dialog/gate-info';
 import { openWorldRoster } from '../world-roster/world-roster-dialog.component';

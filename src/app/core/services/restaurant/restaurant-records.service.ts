@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { gameDayKey } from '@singularity/pmd-contracts';
 import { SaveService } from '../save/save.service';
 import { ItemGrantService } from '../grant/item-grant.service';
-import { StoryStateService } from '../story/story-state.service';
+import { StoryStateService } from '../../../features/story/services/story-state.service';
 import { ServerClock } from '../clock/server-clock.service';
 import { getTownFeature } from '../../../features/town/config/town-features';
 import type { KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';

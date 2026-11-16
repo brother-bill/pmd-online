@@ -17,7 +17,7 @@ import {
     SOUTH_STATIONS,
 } from './landing-stations';
 import { DISTRICT_DEPTHS } from './district-plumbing';
-import { GraypatchWash } from '../../../../shared/lib/story/graypatch-wash';
+import { GraypatchWash } from '../../../story/lib/graypatch-wash';
 import { belowTextureKey } from './district-descriptor';
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { FishingService } from '../../../fishing/services/fishing.service';
@@ -28,9 +28,9 @@ import { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/sheet-
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
 import { CutsceneDirector } from '../../../../shared/lib/dungeon/cutscene/cutscene-director';
-import type { DueStoryBeat } from '../../../../shared/lib/story/story-director';
+import type { DueStoryBeat } from '../../../story/lib/story-director';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
-import type { StoryScript } from '../../../../shared/lib/story/story-script';
+import type { StoryScript } from '../../../story/lib/story-script';
 import { LuminousSpringDialogComponent } from '../../ui/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { TradePostDialogComponent } from '../../ui/dialog/trade-post-dialog/trade-post-dialog.component';
 import { ACT2_LANDING_DEX_NOS, playSaltlight, playSeaSound } from './act2-landing-cutscenes';
@@ -39,8 +39,8 @@ import { ACT2_FESTIVAL_DEX_NOS, BLANK_LANTERN_CHOICE, playLanternFestival } from
 import { ACT4_FESTIVAL_DEX_NOS, playAct4Festival, type Act4FestivalMemory } from './act4-festival-cutscene';
 
 import { ACT2_SALTLIGHT_EPILOGUE_DEX_NOS, playSaltlightEpilogue } from './act2-saltlight-epilogue';
-import { SALTLIGHT_EPILOGUE_BEAT } from '../../../../shared/lib/story/campaigns/act2-epilogue.campaign';
-import { jirachiDayBeat } from '../../../../shared/lib/story/jirachi-week';
+import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
+import { jirachiDayBeat } from '../../../story/lib/jirachi-week';
 import {
     POND_CUTSCENE_DEX_NOS,
     playPondUnlock,

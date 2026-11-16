@@ -1,8 +1,8 @@
 import EN from '../../../../../public/i18n/en.json';
 import ES from '../../../../../public/i18n/es.json';
 import JA from '../../../../../public/i18n/ja.json';
-import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import { StoryScript } from '../../../shared/lib/story/story-script';
+import type { StoryLine } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { StoryScript } from '../../../features/story/lib/story-script';
 import { playLugiaIntro, playLugiaOutro } from './lugia-cutscene';
 import type { LugiaCutsceneContext } from './lugia-cutscene';
 

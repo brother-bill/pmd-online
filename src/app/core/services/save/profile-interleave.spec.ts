@@ -5,7 +5,7 @@ import { PendingGrantStore } from '../grant/pending-grant.store';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import { tiersCrossed } from '../../../shared/lib/dungeon/progression';
 import { DatabaseService } from '../database/database.service';
-import { StoryStateService } from '../story/story-state.service';
+import { StoryStateService } from '../../../features/story/services/story-state.service';
 import { FakeCollection } from '../database/database.testing';
 import type { PmdProfile } from '../database/database.service';
 

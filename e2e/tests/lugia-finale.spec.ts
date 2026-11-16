@@ -18,7 +18,7 @@ import { test, expect } from '../helpers/fixtures';
 import { enterBossFloor, HUB_ENTRY_BEATS } from '../helpers/boot';
 import EN from '../../public/i18n/en.json';
 import { advanceReadyLine } from '../helpers/tutorial-story';
-import { ACT1_CAMPAIGN } from '@pmd-app/shared/lib/story/campaigns/act1.campaign';
+import { ACT1_CAMPAIGN } from '@pmd-app/features/story/lib/campaigns/act1.campaign';
 
 const COPY = EN.story.act1.lugia;
 // This is finale presentation/combat acceptance. Prior beats are declared

@@ -5,7 +5,7 @@ import { faults, fmt, near, onGround, stageRun } from '../../../../../testing/st
 import type { StageRunParts } from '../../../../../testing/stage-walk-audit';
 import { stageGround } from '../../../../shared/lib/dungeon/cutscene/stage-ground';
 import type { StagePoint } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import { StoryScript } from '../../../../shared/lib/story/story-script';
+import { StoryScript } from '../../../story/lib/story-script';
 import { CAFE_SEAT_DX, CAFE_STATION, playCafeVisitor } from './act2-cafe-cutscene';
 import type { CafeVisitorContext } from './act2-cafe-cutscene';
 import { colosseumBuildingLayout } from './colosseum-building';

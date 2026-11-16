@@ -80,7 +80,7 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
 
 ## §3 Story questlines
 
-Hand-authored content in `shared/config/story-quests.ts`. Each quest: id,
+Hand-authored content in `features/story/config/story-quests.ts`. Each quest: id,
 prerequisite (dungeon cleared / rank / prior quest), dialogue script
 (i18n keys), mission payload (same `Mission` model), unique reward, and
 `storyFlags` writes. The `Player.storyFlags` field that already exists in

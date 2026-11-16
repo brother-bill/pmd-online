@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BELL_CHOICE_ID, playVignetteBell, type VignetteBellContext } from './vignette-bell-cutscene';
-import { StoryScript } from '../../../../shared/lib/story/story-script';
-import type { StoryLine, StoryTextResult } from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { StoryScript } from '../../../story/lib/story-script';
+import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 /**
  * Doc 15 A1-6, the evening bell's scene body (the square entry after Mt.

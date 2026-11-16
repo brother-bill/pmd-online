@@ -6,14 +6,14 @@ import { TeamLogDialogComponent } from './team-log-dialog.component';
 import { FeatureGateService } from '../../../../features/town/services/feature-gate.service';
 import { TOWN_FEATURES } from '../../../../features/town/config/town-features';
 import type { TownFeatureId } from '../../../../features/town/config/town-features';
-import { HubChatterService } from '../../../../core/services/story/hub-chatter.service';
-import type { OverheardLine } from '../../../../core/services/story/hub-chatter.service';
+import { HubChatterService } from '../../../../features/story/services/hub-chatter.service';
+import type { OverheardLine } from '../../../../features/story/services/hub-chatter.service';
 import { TownRecordsService } from '../../../../features/town/services/town-records.service';
 import { bloomKey, emptyGardenRecord } from '../../../../features/home/lib/garden';
 import type { PmdGardenRecord } from '../../../../features/home/lib/garden';
 import { enText } from '../../../../../testing/en-pack';
-import { StoryDirectorService } from '../../../../core/services/story/story-director.service';
-import type { StoryJournalRow } from '../../../lib/story/story-journal';
+import { StoryDirectorService } from '../../../../features/story/services/story-director.service';
+import type { StoryJournalRow } from '../../../../features/story/lib/story-journal';
 
 /**
  * The real en.json, so the Charter page also fails when a feature's

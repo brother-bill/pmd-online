@@ -6,7 +6,7 @@ import { HomeEditorStore } from './home-editor.store';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
-import { StoryStateService } from '../../../core/services/story/story-state.service';
+import { StoryStateService } from '../../story/services/story-state.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EXTERIOR_ID, exteriorSize, roomDoor } from '../lib/placement';
 import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';

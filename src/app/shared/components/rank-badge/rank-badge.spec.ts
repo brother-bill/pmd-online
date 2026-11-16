@@ -181,7 +181,7 @@ describe('no surface keeps its own copy of the badge', () => {
         'components/dialog/party-dialog/party-dialog.component.ts',
         '../features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component.ts',
         'components/overlays/chat/chat-widget.component.ts',
-        'components/dialog/story-text-dialog/story-text-dialog.component.ts',
+        '../features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts',
     ];
 
     it('routes every rank surface through the one component', () => {

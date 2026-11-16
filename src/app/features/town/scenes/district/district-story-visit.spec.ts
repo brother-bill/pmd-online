@@ -4,8 +4,8 @@ import { DistrictScene } from './district.scene';
 import { DistrictLightingVisit } from './district-lighting';
 import { CutsceneStage } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { CutsceneDirector } from '../../../../shared/lib/dungeon/cutscene/cutscene-director';
-import { StoryScript } from '../../../../shared/lib/story/story-script';
-import type { StoryCast } from '../../../../core/services/story/story-state.service';
+import { StoryScript } from '../../../story/lib/story-script';
+import type { StoryCast } from '../../../story/services/story-state.service';
 
 const hero = { rosterId: 'hero', species: 'Charmander', name: 'Hero', dexNo: 4, shiny: false };
 const partner = { rosterId: 'partner', species: 'Pikachu', name: 'Partner', dexNo: 25, shiny: false };

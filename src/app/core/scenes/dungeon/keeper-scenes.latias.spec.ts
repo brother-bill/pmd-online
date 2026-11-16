@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import { StoryScript } from '../../../shared/lib/story/story-script';
+import type { StoryLine } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { StoryScript } from '../../../features/story/lib/story-script';
 import type { BossEncounterContext } from './boss-cutscene';
 import { keeperSceneKeys, playKeeperIntro, playKeeperOutro, type KeeperSceneSpec } from './keeper-scene';
 import {

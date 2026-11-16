@@ -3,7 +3,7 @@ import { enInstant } from '../../../../../testing/en-pack';
 import { DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
 import { GATE_EVENTS } from '../../../config/gate-events';
 import { REGIONS, type RegionDef } from '../../../../features/town/config/regions.config';
-import { CAMPAIGN_ROUTE, routeActStates } from '../../../lib/story/campaigns/campaign-route';
+import { CAMPAIGN_ROUTE, routeActStates } from '../../../../features/story/lib/campaigns/campaign-route';
 import type { GateRowContext } from '../dungeon-select-dialog/gate-rows';
 import { requestCounts } from './detail/place-requests';
 import { actDetail, visitDetail } from './detail/route-detail';

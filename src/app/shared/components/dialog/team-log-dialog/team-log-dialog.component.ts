@@ -5,15 +5,15 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { FeatureGateService } from '../../../../features/town/services/feature-gate.service';
 import type { TownFeatureState } from '../../../../features/town/services/feature-gate.service';
-import { HubChatterService } from '../../../../core/services/story/hub-chatter.service';
+import { HubChatterService } from '../../../../features/story/services/hub-chatter.service';
 import { TownRecordsService } from '../../../../features/town/services/town-records.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { ledgerRows, speciesComplete } from '../../../../features/home/lib/garden';
 import type { LedgerRow } from '../../../../features/home/lib/garden';
 import { flowerColourKey, flowerSpeciesKey } from '../../../config/flower-genetics';
 import type { FlowerSpecies } from '../../../config/flower-genetics';
-import { StoryDirectorService } from '../../../../core/services/story/story-director.service';
-import type { StoryJournalRow, StoryJournalStatus } from '../../../lib/story/story-journal';
+import { StoryDirectorService } from '../../../../features/story/services/story-director.service';
+import type { StoryJournalRow, StoryJournalStatus } from '../../../../features/story/lib/story-journal';
 
 /** The Story page's chip per status (text plus a glyph, never colour alone). */
 const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: string }>> = {

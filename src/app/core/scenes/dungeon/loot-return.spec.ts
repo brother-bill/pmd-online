@@ -5,7 +5,7 @@ import { PlayerEntityAdapter } from '../../../shared/lib/dungeon/turn-system/pla
 import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
 import { DungeonStateManager } from '../../../shared/lib/dungeon/dungeon-state';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
-import type { TutorialSkipRegistration } from '../../services/tutorial-skip/tutorial-skip-controls.service';
+import type { TutorialSkipRegistration } from '../../../features/story/services/tutorial-skip-controls.service';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

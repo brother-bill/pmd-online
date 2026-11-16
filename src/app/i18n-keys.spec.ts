@@ -1,4 +1,4 @@
-import { TUTORIAL_REWARD } from './shared/config/tutorial.config';
+import { TUTORIAL_REWARD } from './features/story/config/tutorial.config';
 import { MEW_QUESTIONS } from './core/scenes/dungeon/mew-encounter';
 import { NIB_NICKNAME_CHOICE } from './features/town/scenes/hub-world/act3-square-cutscenes';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -13,7 +13,7 @@ import {
     serializeState,
 } from '@singularity/pmd-contracts';
 import type { TranslationPack } from '@singularity/pmd-contracts';
-import { QUIZ_CONFIG } from './core/scenes/personality-quiz/game-config';
+import { QUIZ_CONFIG } from './features/story/scenes/personality-quiz/game-config';
 import { KITCHEN_KEYS } from './core/scenes/restaurant/input/kitchen-bindings';
 import type { StationTag } from './core/scenes/restaurant/stations/station-tags';
 import { COACH_STEPS } from './core/scenes/restaurant/tutorial/tutorial-coach';
@@ -63,7 +63,7 @@ import {
 import { RHYTHM_LANES, type RhythmGrade } from './features/rhythm/config/rhythm.config';
 import type { MoveDetails, PMDMoveRange, PMDMoveTarget } from './shared/lib/pokemon-data';
 import { RPS_LINE_SUFFIXES, RPS_OPPONENTS } from './features/town/config/rps-opponents';
-import { STORY_QUESTS } from './shared/config/story-quests';
+import { STORY_QUESTS } from './features/story/config/story-quests';
 import { STARTER_HOME_THEMES } from './features/home/config/starter-home.config';
 import type { BazaarServiceKind } from './shared/config/secret-bazaar.config';
 import type { SwatchSection } from './shared/config/swatch-registry';

@@ -1,9 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
-import { buildGateSnapshot } from '../../../core/services/progression/gate-snapshot';
-import { HOME_ARRIVAL_BEAT } from '../../../shared/lib/story/home-arrival';
-import { migrateStoryRecord } from '../../../shared/lib/story/story-record';
+import { buildGateSnapshot } from '../../story/services/gate-snapshot';
+import { HOME_ARRIVAL_BEAT } from '../../story/lib/home-arrival';
+import { migrateStoryRecord } from '../../story/lib/story-record';
 
 @Injectable({ providedIn: 'root' })
 export class HomeArrivalService {

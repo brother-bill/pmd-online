@@ -28,7 +28,7 @@ import {
     RESCUE_CODE_GROUP_SIZE, RESCUE_CODE_LENGTH,
 } from '../../shared/lib/rescue-code/rescue-code';
 import { STARTER_HOME_THEMES } from '../home/config/starter-home.config';
-import { STORY_QUESTS } from '../../shared/config/story-quests';
+import { STORY_QUESTS } from '../story/config/story-quests';
 import { TRAP_DEFS, TrapType, trapDisplayName } from '../../shared/config/trap-table';
 import { TOWN_FEATURES } from '../town/config/town-features';
 import { STATUS_META, wonderTileCureLists } from '../../shared/lib/dungeon/turn-system/status-engine';
@@ -1672,7 +1672,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/config/rank.config.ts',
             'src/app/shared/lib/dungeon/progression/rank-engine.ts',
             'src/app/shared/lib/missions/run-missions.ts',
-            'src/app/shared/config/story-quests.ts',
+            'src/app/features/story/config/story-quests.ts',
             'src/app/shared/lib/rescue-code/rescue-code.ts',
             'src/app/core/services/rescue/rescue-code.service.ts',
         ],

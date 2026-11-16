@@ -1,4 +1,4 @@
-import { TutorialSkipControlsService } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
+import { TutorialSkipControlsService } from '../../../../features/story/services/tutorial-skip-controls.service';
 import {
     afterRenderEffect,
     ChangeDetectionStrategy,

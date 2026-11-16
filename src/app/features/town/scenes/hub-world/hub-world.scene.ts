@@ -67,7 +67,7 @@ import { PIT_ID, PIT_NAME } from '../../../../shared/config/pit-config';
 import { isRegionVisit } from '../../services/world-map.service';
 import { regionSceneLoader } from '../region/region-scene-loaders';
 import { RAID_ID } from '../../../../shared/config/raid-config';
-import { getStoryQuest } from '../../../../shared/config/story-quests';
+import { getStoryQuest } from '../../../story/config/story-quests';
 import {
     REGISTERED_LABEL_KEY,
     REGISTERED_SEAL_EMOJI,
@@ -93,13 +93,13 @@ import { castLines, lightScene, type StagedLight } from '../../../../core/scenes
 import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers } from './act2-shore-cutscenes';
 import { playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
 import { ACT2_DINNER_DEX_NOS, playKecleonDinner } from './act2-kecleon-dinner';
-import { KECLEON_DINNER_BEAT } from '../../../../shared/lib/story/campaigns/act2-epilogue.campaign';
-import type { SquareWeather } from '../../../../shared/lib/story/square-weather';
+import { KECLEON_DINNER_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
+import type { SquareWeather } from '../../../story/lib/square-weather';
 import {
     ACT2_COMPLETE_CARD,
     ActCompleteDialogComponent,
     act3CompleteCard,
-} from '../../../../shared/components/dialog/act-complete-dialog/act-complete-dialog.component';
+} from '../../../story/ui/dialog/act-complete-dialog/act-complete-dialog.component';
 import {
     ACT3_NORTH_DEX_NOS,
     ALAKAZAM_CHARTER_CHOICE,
@@ -114,7 +114,7 @@ import {
     playWorstOath,
     type NorthDragon,
 } from './act3-north-cutscenes';
-import { CHARIZARD_LETTER_BEAT, OVERDUE_CHARTER_BEAT } from '../../../../shared/lib/story/campaigns/act3-epilogue.campaign';
+import { CHARIZARD_LETTER_BEAT, OVERDUE_CHARTER_BEAT } from '../../../story/lib/campaigns/act3-epilogue.campaign';
 import {
     ACT4_COMPLETE_CARD,
     ACT4_SQUARE_DEX_NOS,
@@ -137,12 +137,12 @@ import {
     type ThirdVow,
 } from './act4-square-cutscenes';
 import { THIRD_VOW_CHOICE_ID, THIRD_VOW_OPTIONS } from '../../../../core/scenes/dungeon/keeper-scenes.act4';
-import type { DueStoryBeat } from '../../../../shared/lib/story/story-director';
+import type { DueStoryBeat } from '../../../story/lib/story-director';
 import { BLANK_LANTERN_CHOICE } from '../district/act2-festival-cutscene';
-import { NIB_NICKNAMES, NIB_NICKNAME_CHOICE_ID } from '../../../../shared/lib/story/nib-name';
+import { NIB_NICKNAMES, NIB_NICKNAME_CHOICE_ID } from '../../../story/lib/nib-name';
 import { CHIME_VERDICT_CHOICE_ID, CHIME_VERDICT_OPTIONS, NORTH_DRAGON_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from '../../../../core/scenes/dungeon/keeper-scenes.act3';
-import { storyCampaign } from '../../../../shared/lib/story/campaign-registry';
-import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../../../shared/config/story-runs.config';
+import { storyCampaign } from '../../../story/lib/campaign-registry';
+import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../../story/config/story-runs.config';
 import {
     ACT3_SQUARE_CAST,
     ACT3_SQUARE_DEX_NOS,
@@ -164,14 +164,14 @@ import {
     type WellReply,
 } from './act3-square-cutscenes';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
-import { isNightAt } from '../../../../shared/lib/story/story-dusk';
+import { isNightAt } from '../../../story/lib/story-dusk';
 import {
     PARTY_POST_HANDOVER_BEAT,
     PARTY_POST_KEEPERS,
     PARTY_POST_RETURN_BEAT,
     partyPostKeeper,
     type PartyPostKeeper,
-} from '../../../../shared/lib/story/party-post-keeper';
+} from '../../../story/lib/party-post-keeper';
 import { RASCAL_REPORT_CHOICE_ID } from '../../../../core/scenes/dungeon/keeper-scenes.act2';
 import {
     HUB_PLAYER_ANIMATIONS,
@@ -233,7 +233,7 @@ import {
     jirachiWeekDexNos,
     playJirachiDay,
 } from './jirachi-week-cutscene';
-import { jirachiDayOf } from '../../../../shared/lib/story/jirachi-week';
+import { jirachiDayOf } from '../../../story/lib/jirachi-week';
 import type { SquareSleeperReport } from './square-sleeper';
 import { LampLightLayer } from '../../../../shared/lib/lighting/lamp-light-layer';
 import type { LampLightReport } from '../../../../shared/lib/lighting/lamp-light-layer';
@@ -262,8 +262,8 @@ import {
     teamAlakazamAnimations,
     TEAM_ALAKAZAM_DEX_NOS,
 } from './team-alakazam-cutscene';
-import { BeachIntroScene } from '../../../../core/scenes/beach-intro/beach-intro.scene';
-import { INTRO_BEAT, TUTORIAL_BEAT, beachOwed } from '../../../../core/scenes/beach-intro/intro-owed';
+import { BeachIntroScene } from '../../../story/scenes/beach-intro/beach-intro.scene';
+import { INTRO_BEAT, TUTORIAL_BEAT, beachOwed } from '../../../story/scenes/beach-intro/intro-owed';
 import {
     playGuildInduction,
     guildInductionAnimations,
@@ -280,14 +280,14 @@ import {
     charterAnimations,
     CHARTER_DEX_NOS,
 } from './charter-cutscene';
-import { tutorialCast } from '../../../../shared/config/tutorial.config';
-import { TUTORIAL_LINES } from '../../../../shared/config/tutorial-lines';
+import { tutorialCast } from '../../../story/config/tutorial.config';
+import { TUTORIAL_LINES } from '../../../story/config/tutorial-lines';
 import { FeatureGateService } from '../../services/feature-gate.service';
 import { HomeDeedsService } from '../../../home/services/home-deeds.service';
 import { getTownFeature } from '../../config/town-features';
 import type { TownFeatureId } from '../../config/town-features';
-import type { StoryLine } from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import type { StoryScript } from '../../../../shared/lib/story/story-script';
+import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryScript } from '../../../story/lib/story-script';
 import type { DungeonDef } from '../../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../../../core/services/database/database.service';

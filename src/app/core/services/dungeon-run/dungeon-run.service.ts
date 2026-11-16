@@ -21,7 +21,7 @@ import {
     storyDescentFor,
     storyDescentLevel,
     type StoryDescentDef,
-} from '../../../shared/config/story-descents.config';
+} from '../../../features/story/config/story-descents.config';
 import { DUNGEON_SPAWN_TABLES } from '../../../shared/config/dungeon-spawn-tables.generated';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { floorSeedFrom, freshSeed } from '../../../shared/lib/dungeon/rng';
@@ -48,10 +48,10 @@ import {
     getDojoRuleset,
     type DojoBout,
 } from '../../../features/town/config/dojo.config';
-import { tutorialDungeonDef } from '../../../shared/config/tutorial.config';
-import { isStoryRunId, storyRun } from '../../../shared/config/story-runs.config';
-import { storyMissionTally, type PartyStoryWord, type StoryMissionTally } from '../../../shared/lib/story/party-story';
-import type { StoryRunDef } from '../../../shared/config/story-runs.config';
+import { tutorialDungeonDef } from '../../../features/story/config/tutorial.config';
+import { isStoryRunId, storyRun } from '../../../features/story/config/story-runs.config';
+import { storyMissionTally, type PartyStoryWord, type StoryMissionTally } from '../../../features/story/lib/party-story';
+import type { StoryRunDef } from '../../../features/story/config/story-runs.config';
 import { TownRecordsService } from '../../../features/town/services/town-records.service';
 import { RestaurantRecordsService } from '../restaurant/restaurant-records.service';
 import {

@@ -7,7 +7,7 @@ import { ServerClock } from '../clock/server-clock.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { ItemGrantService } from '../grant/item-grant.service';
 import { SaveService } from '../save/save.service';
-import { StoryStateService } from '../story/story-state.service';
+import { StoryStateService } from '../../../features/story/services/story-state.service';
 import { ZosmaCafeMealService } from './zosma-cafe-meal.service';
 import { ZosmaCafeService } from './zosma-cafe.service';
 

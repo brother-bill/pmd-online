@@ -9,8 +9,8 @@ import {
 } from '../../../config/dungeon-registry';
 import type { RegionDef, ThreadDef } from '../../../../features/town/config/regions.config';
 import { placementFor, threadsInRegion } from '../../../../features/town/config/regions.config';
-import type { LockReason } from '../../../lib/progression/unlock';
-import { lockReasonLabel } from '../../../lib/progression/lock-reason-label';
+import type { LockReason } from '../../../../features/story/lib/progression/unlock';
+import { lockReasonLabel } from '../../../../features/story/lib/progression/lock-reason-label';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_NAME } from '../../../config/pit-config';
 import { RAID_FLOORS, RAID_ID, raidBossLevel, raidEnemyLevel } from '../../../config/raid-config';
 

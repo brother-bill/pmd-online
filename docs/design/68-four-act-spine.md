@@ -1735,7 +1735,7 @@ half) and the old well ends on the act-complete card. The
   boss beat its own save plays on the run start (`RunStartPayload.storyBeat`,
   `''` for none); every follower plays that scene, so the Keeper's votes line
   up, and a guest who sees it to the end witnesses it, or earns it at 75%
-  of the run's floors (`shared/lib/story/party-story.ts`,
+  of the run's floors (`features/story/lib/party-story.ts`,
   `BALANCE.storyGuestCreditShare`). Rejoiners carry it through the
   whereabouts answer. Specs: `party-story.spec.ts`,
   `party-story-witness.spec.ts`, `party-run-start.spec.ts`.
@@ -2015,7 +2015,7 @@ even if the order differs between players.
 
 - *Built:* `witnessed` and the act gate. A key beat (`key: true` on its
   `StoryBeatDef`) counts toward completion once played or witnessed
-  (`isBeatSatisfied` in `shared/lib/story/campaign.ts`); a non-key beat only
+  (`isBeatSatisfied` in `features/story/lib/campaign.ts`); a non-key beat only
   once played. Playing a key beat marks it witnessed
   (`StoryDirectorService.played`). `StoryDirectorService.witnessed(beatId)`
   records a key scene seen to the end without marking the beat; for a
@@ -2032,7 +2032,7 @@ even if the order differs between players.
   also keeps a Keeper's party vote from waiting on a guest who was playing
   the template. When the scene ends (the guardian falls, or Wish Cave's
   pass), each guest's own save records one of three outcomes
-  (`guestStoryOutcome`, `shared/lib/story/party-story.ts`):
+  (`guestStoryOutcome`, `features/story/lib/party-story.ts`):
   - `played`: the beat was due on the guest's save too, and the guest did
     at least 75% of the run (`BALANCE.storyGuestCreditShare`): the beat is
     played, exactly as if they had led it, and the scene's choices are

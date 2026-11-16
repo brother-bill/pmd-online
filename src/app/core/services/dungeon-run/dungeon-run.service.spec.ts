@@ -8,8 +8,8 @@ import {
     LAST_RUN_LOG_MAX_CHARS,
     writeLastRunLog,
 } from './dungeon-run.service';
-import { TUTORIAL_DUNGEON_ID } from '../../../shared/config/tutorial.config';
-import { RASCAL_CHASE_ID } from '../../../shared/config/story-runs.config';
+import { TUTORIAL_DUNGEON_ID } from '../../../features/story/config/tutorial.config';
+import { RASCAL_CHASE_ID } from '../../../features/story/config/story-runs.config';
 import { firstClearLevelCap } from '../../../shared/lib/dungeon/progression/first-clear-cap';
 import type { TurnMessage } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
