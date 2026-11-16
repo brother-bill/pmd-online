@@ -26,9 +26,9 @@
  * ground — so the yard loses the cells the walls occupy and keeps the ones
  * the eaves hang over, which is how a real house sits in a real garden.
  */
-import type { HomeStyleId } from './home-style.config';
-import { STARTER_HOME_THEMES, starterHomeTheme } from './starter-home.config';
-import type { StarterHomeTheme } from './starter-home.config';
+import type { HomeStyleId } from '../../features/home/config/home-style.config';
+import { STARTER_HOME_THEMES, starterHomeTheme } from '../../features/home/config/starter-home.config';
+import type { StarterHomeTheme } from '../../features/home/config/starter-home.config';
 
 /** A tier-0 tent themed on the hero's starter line (`starter-home.config.ts`). */
 export type StarterTentId = `tent_${StarterHomeTheme}`;

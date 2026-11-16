@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CROPS, cropOf } from './crops.config';
 import type { CropId } from './crops.config';
-import { furniturePrice, getFurnitureDef } from './furniture-registry';
+import { furniturePrice, getFurnitureDef } from '../../features/home/config/furniture-registry';
 import { getItemDef } from './item-registry';
 import { flowerSpeciesOf } from './flower-genetics';
 

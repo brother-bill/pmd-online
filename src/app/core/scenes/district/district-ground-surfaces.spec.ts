@@ -5,8 +5,8 @@ import type { ColliderSpec, MapRect, TiledMapJson, TiledObjectLike } from './dis
 import { readDistrictMap } from './district-map';
 import { GROUND_TIMBER, groundSurfaceTiles, groundSupportTiles, readGroundSurfaces, subtractGroundRect, safeGroundSurfaces, supportedGroundColliders } from './district-ground-surfaces';
 import { HOUSES } from '../../../shared/config/house-registry';
-import { blockedYardCells, yardOrigin } from '../plot/base-ground';
-import { EXTERIOR_ID, exteriorSize, slotCap, validatePlacement, type PlacedItem, type RoomLayout } from '../../../shared/lib/home/placement';
+import { blockedYardCells, yardOrigin } from '../../../features/home/scenes/base-ground';
+import { EXTERIOR_ID, exteriorSize, slotCap, validatePlacement, type PlacedItem, type RoomLayout } from '../../../features/home/lib/placement';
 
 const object = (x = 152, y = 184, width = 128, height = 144): TiledObjectLike => ({
     x, y, width, height, properties: [

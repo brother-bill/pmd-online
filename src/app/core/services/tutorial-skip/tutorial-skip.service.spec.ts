@@ -10,7 +10,7 @@ import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
 import { DatabaseService, saveCollections, tutorialSkipCompletedFlag, tutorialSkipGrantId, TUTORIAL_SKIP_ACTIVITY, type TutorialSkipSettlement } from '../database/database.service';
-import { HomeDeedsService } from '../home/home-deeds.service';
+import { HomeDeedsService } from '../../../features/home/services/home-deeds.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { SaveService } from '../save/save.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';

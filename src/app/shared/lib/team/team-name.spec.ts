@@ -1,4 +1,4 @@
-import { MAX_NAME_LENGTH } from '../home/home-snapshot';
+import { MAX_NAME_LENGTH } from '../../../features/home/lib/home-snapshot';
 import {
     DEFAULT_TEAM_NAME,
     TEAM_NAMED_FLAG,

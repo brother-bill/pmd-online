@@ -1,0 +1,92 @@
+import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../../../shared/config/friend-areas.config';
+import { nearestCamp } from '../../../shared/config/terrain-registry';
+import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
+import { pmdGenerations } from '../../../shared/lib/pokemon-data/pmd-generations';
+import { getPMDSpecies } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
+
+/**
+ * The starter's tent (ticket #1583, part 4).
+ *
+ * Playtest: "from outside, the starter home should be a tent themed on the
+ * player's starter." So the tier-0 campsite is not one tent but sixteen, one
+ * per starter the personality quiz can hand out (`nature_to_pokemon` in the
+ * quiz's `game-config.ts` — only the FIRST species of each pair is ever
+ * given), and the one standing on the plot is picked by the hero's line.
+ *
+ * Keyed by evolution LINE, not by species, because the hero is the quiz
+ * starter's roster entry and that entry evolves: a Charizard hero still
+ * lives in the Charmander tent. Each family lists every species on the line
+ * from its base (a baby counts — Pichu is Pikachu's), and
+ * `starter-home.config.spec.ts` holds every list to `evolutionTargets()`, so
+ * a line this table forgets a stage of is a red spec rather than a hero who
+ * evolves into the plain tent.
+ *
+ * Names are the dex's English species names, the same strings a roster
+ * entry's `species` carries and `evolutionTargets()` takes.
+ */
+export const STARTER_HOME_FAMILIES = {
+    bulbasaur: ['Bulbasaur', 'Ivysaur', 'Venusaur'],
+    charmander: ['Charmander', 'Charmeleon', 'Charizard'],
+    squirtle: ['Squirtle', 'Wartortle', 'Blastoise'],
+    pikachu: ['Pichu', 'Pikachu', 'Raichu'],
+    chikorita: ['Chikorita', 'Bayleef', 'Meganium'],
+    cyndaquil: ['Cyndaquil', 'Quilava', 'Typhlosion'],
+    totodile: ['Totodile', 'Croconaw', 'Feraligatr'],
+    treecko: ['Treecko', 'Grovyle', 'Sceptile'],
+    torchic: ['Torchic', 'Combusken', 'Blaziken'],
+    mudkip: ['Mudkip', 'Marshtomp', 'Swampert'],
+    turtwig: ['Turtwig', 'Grotle', 'Torterra'],
+    chimchar: ['Chimchar', 'Monferno', 'Infernape'],
+    piplup: ['Piplup', 'Prinplup', 'Empoleon'],
+    shinx: ['Shinx', 'Luxio', 'Luxray'],
+    riolu: ['Riolu', 'Lucario'],
+    phanpy: ['Phanpy', 'Donphan'],
+} as const satisfies Record<string, readonly string[]>;
+
+/** One themed tent per starter line, named for the starter itself. */
+export type StarterHomeTheme = keyof typeof STARTER_HOME_FAMILIES;
+
+/** Every theme, in the table's own order (the quiz's starter order). */
+export const STARTER_HOME_THEMES = Object.keys(STARTER_HOME_FAMILIES) as StarterHomeTheme[];
+
+/**
+ * Whose line `species` is on, or undefined for a species no starter line
+ * holds — a debug recruit standing in as hero, a save from before the quiz.
+ * Those get the plain tent, which is what every camp had before this.
+ */
+export function starterHomeTheme(species: string | undefined): StarterHomeTheme | undefined {
+    if (!species) return undefined;
+    return STARTER_HOME_THEMES.find(theme =>
+        (STARTER_HOME_FAMILIES[theme] as readonly string[]).includes(species),
+    );
+}
+
+/**
+ * The GROUND the starter home stands on (owner 2026-10-13): the camp nearest
+ * the partner's own friend area. `starterHomeTheme()` above is the hero's
+ * TENT; the ground under it follows the PARTNER, so a Charmander hero
+ * with a Pikachu partner pitches the Charmander tent in the Forest Clearing,
+ * the camp nearest Energetic Forest.
+ *
+ * The partner's own Rescue Team row first, then its own primary type's
+ * fallback zone. Deliberately NOT `friendAreaFor()`: there is no ancestor
+ * walk, because the partner the player picked is the species whose home
+ * this is, not the one its line started from.
+ *
+ * A camp, not the friend area itself (owner 2026-11-05): a base stands only
+ * on the seven camps, the ground the 3D camp view is built for. The friend
+ * area is still the partner's, as a Friend Area (doc 65); this picks the camp
+ * of the same kind (`nearestCamp`, by the zone's habitat).
+ *
+ * Undefined for no partner, a name the dex does not know, or a zone the
+ * registry does not hold. Never a stand-in ground: the caller then writes no
+ * terrain at all, and Persian's free deed pick still asks, as it did before.
+ */
+export function starterTerrainFor(partnerSpecies: string | undefined): BaseTerrainId | undefined {
+    if (!partnerSpecies) return undefined;
+    const found = pmdGenerations.get(9).species.get(partnerSpecies);
+    if (!found || found.num <= 0) return undefined;
+    const primaryType = getPMDSpecies(found.name)?.types[0];
+    const zone = RT_FRIEND_AREA_BY_SPECIES[found.name] ?? (primaryType && TYPE_FALLBACK_ZONE[primaryType]);
+    return zone ? nearestCamp(zone) : undefined;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { HOME_3D } from '../../config/home-3d.config';
+import { HOME_3D } from '../../../features/home/config/home-3d.config';
 import { gridToWorld, headingTurn, headingYaw, turnOnPlan, worldToGrid, type WorldGrid } from './grid-world';
 
 /**

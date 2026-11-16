@@ -8,7 +8,7 @@ import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@si
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
-import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
+import { Home3dOverlayService } from '../../../../features/home/services/home-3d-overlay.service';
 import {
     CAMP_3D_CAMERA_ACTIONS,
     DEFAULT_INPUT_BINDINGS,
@@ -25,7 +25,7 @@ import type {
     InputActionGroupId,
     InputRoute,
 } from '../../../config/input-bindings.config';
-import { CAMP_3D_TERRAINS } from '../../../config/camp-3d-pilot.config';
+import { CAMP_3D_TERRAINS } from '../../../../features/home/config/camp-3d-pilot.config';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import {
     ACTION_LABEL_KEYS,

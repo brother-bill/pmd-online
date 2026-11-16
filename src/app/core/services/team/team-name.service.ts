@@ -1,7 +1,7 @@
 import { Injectable, Injector, inject } from '@angular/core';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
-import { HomeService } from '../home/home.service';
+import { HomeService } from '../../../features/home/services/home.service';
 import {
     TEAM_NAMED_FLAG,
     checkTeamName,

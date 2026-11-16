@@ -136,7 +136,7 @@ walking is walking.
 
 ### 2.3 What the plot scene owns
 
-`core/scenes/plot/plot.scene.ts` extends `BaseScene`, structured like the hub
+`features/home/scenes/plot.scene.ts` extends `BaseScene`, structured like the hub
 (`onPreload` → `onCreate` → `update`/`postupdate` → `onShutdown`) and
 deliberately *smaller*:
 
@@ -196,7 +196,7 @@ picked at the deed by default. Since #945 homes also use native friend-area zone
 cohort extends `HOME_ZONE_IDS` from 14 to 20, covering all existing primary-type
 fallbacks as well as the current partner lines, and by the owner's call of 2026-10-13
 the **tutorial plot grant puts it on the PARTNER's own friend area**:
-`starterTerrainFor()` in `shared/config/starter-home.config.ts` reads the
+`starterTerrainFor()` in `features/home/config/starter-home.config.ts` reads the
 partner's own Rescue Team row, then its own primary type's fallback zone,
 with no ancestor walk, and `HomeDeedsService.grantPlot()` writes it in the
 same patch as tier 0, onto a save with no ground yet. A Charmander hero with
@@ -242,7 +242,7 @@ superset: every offered id must still be a `friend-area` row of the zone
 registry.
 
 **Where a home is registered.** One row (`{ id, water, spawn, width, height }`)
-in its batch's module under `shared/config/home-zones/`. `HOME_ZONE_IDS`, the
+in its batch's module under `features/home/config/home-zones/`. `HOME_ZONE_IDS`, the
 terrain table and `PLOT_LIGHTING`'s home rows are derived from those rows, and
 the per-zone spec tables read maps and fixtures by slug
 (`src/testing/home-zone-maps.ts`). A batch also commits its map, its obstacle
@@ -324,7 +324,7 @@ fades to the interior. Two implementations, in order:
 `INTERIOR_DEPTH = 7500` (`:36`) with an on-screen label; its own doc comment
 (`:44-46`) says the scene "plays identically either way; only `buildInterior`
 changes". The plot interior lifts that function into
-`core/scenes/plot/interior-set.ts`, parameterized by room size, drawing floor
+`features/home/scenes/interior-set.ts`, parameterized by room size, drawing floor
 and wall rectangles from the chosen tileset's `floor`/`wall` frames when a
 tileset is selected and flat primitives when it is not. The
 `PLACEHOLDER SET` label is shown **only under `?debug`** — a player sees a
@@ -338,7 +338,7 @@ are *re-skinned at runtime* from the `pmdHome` wallpaper/floor choice using
 *look*. This is what makes 104 free wallpapers possible (§5.3).
 _(corrected 2026-10-12: the Tiled templates `feature/plot/room-8x6.json` /
 `room-12x8.json` were never made. A room's map is built in code from its
-`RoomLayout` — `roomMap()` (`core/scenes/plot/room-map.ts:52`), put in the
+`RoomLayout` — `roomMap()` (`features/home/scenes/room-map.ts:52`), put in the
 tilemap cache by `plot.scene.ts:454` under `roomDescriptor()`'s key (`:89`,
 `mapJson: ''`) — and the room is its own scene key, `HomeRoomScene`
 (`home-room.scene.ts:4`, a `PlotScene` subclass), not a camera cut.)_
@@ -422,7 +422,7 @@ The *placement* data lives beside the object schema the game already has.
 not replaced:
 
 ```ts
-// shared/config/furniture-registry.ts
+// features/home/config/furniture-registry.ts
 export type FurnitureLayer = 'floor' | 'rug' | 'object' | 'wall' | 'surface';
 export interface FurnitureDef extends ObjectConfig {
   itemId: string;                 // the ItemDef this places
@@ -741,7 +741,7 @@ A signed-in friend buys a deed to one slot in that home world:
 _(decided 2026-10-16, owner, option A, shipped with #2018: the base maps have
 no room for three show houses beside a yard that grows to 13×13 cells, so
 §3.1's neighbor lots are **three signs** near the road sign instead —
-`FRIEND_PLOT_SIGNS` in `shared/config/friend-plots.ts`, one row per terrain,
+`FRIEND_PLOT_SIGNS` in `features/home/config/friend-plots.ts`, one row per terrain,
 held to the shipped collision by `friend-plot-reach.spec.ts`. A sign reads
 "For sale" or the holder's name; **Tour the show home** / **Look around**
 opens the slot as its own yard-shaped view in the house's room scene: model
@@ -752,7 +752,7 @@ visits show no slots, having no account id to read them by.)_
 _(shipped 2026-10-16, the decorate flow: a deed holder with "May decorate"
 furnishes their OWN slot from their own inventory, live or async.)_
 
-- **The gate** is `plotEditTarget()` (`shared/lib/home/plot-edit-gate.ts`):
+- **The gate** is `plotEditTarget()` (`features/home/lib/plot-edit-gate.ts`):
   the viewer's own slot, by account id, on a road with an account behind it.
   The slot view hands it to `HomeEditorStore.setPlotTarget`, and only the
   view does (`loadForView` clears it). `openEditor` opens **plot mode**
@@ -767,7 +767,7 @@ furnishes their OWN slot from their own inventory, live or async.)_
   the slot is re-read and the same change reapplied, at most twice. If the
   change no longer fits, it is refused out loud and the newer copy shown.
   Pack up rides the same path.
-- **The loan** (`shared/lib/home/plot-loans.ts`) is available = owned −
+- **The loan** (`features/home/lib/plot-loans.ts`) is available = owned −
   placed at home − pieces on deeds. Placing at home is already a transfer,
   so the storeroom plus the bag is "owned − placed at home", and placing on a
   deed moves nothing. Pack up, eviction and give-up return pieces with no
@@ -1017,10 +1017,10 @@ advantage.
 - [ ] Interim primitive interior with the `?debug`-only label; tier props for 0–4
 - [x] `pmdHome` collection + Zod `PmdHomeSchema` in `pmd-contracts`; `home?` on the save blob after M-A — shipped (`libs/pmd-contracts/src/home.ts:183`)
 - [x] `'furniture'` category; `FURNITURE_REGISTRY`; `'wares'` shop kind with seeded daily stock; swatches gated on cleared dungeons — shipped (`furniture-registry.ts`, `swatch-registry.ts`, `e2e/tests/wares-shelves.spec.ts`)
-- [x] Editor: cursor + palette, all five operations, undo, validator with the door-path rule, autosave + `markDirty` — shipped (`core/services/home/home-editor.store.ts`, `shared/components/overlays/home-editor/`)
+- [x] Editor: cursor + palette, all five operations, undo, validator with the door-path rule, autosave + `markDirty` — shipped (`features/home/services/home-editor.store.ts`, `features/home/ui/home-editor/`)
 - [ ] All three input worlds, no drag-only operation
 - [x] Residents from storage-slot roster entries; lines keyed with species variants — shipped (`home-residents.service.ts:63` filters `partySlot === -1`; `lineKey`/`speciesVariantKey` at `:120,128` over `story.home.resident.*`)
-- [x] Live visits (`homeSnap`, targeted, read-only); async visits (`pmd_home_snapshot`, directory, friends visibility, throttled PUT) — client side shipped: `core/services/home/home-visit.store.ts` (live: the visitor's `homeOwner` presence, answered by the owner's targeted `homeSnap` — `party-session.service.ts:1000` makes the action, `sendHomeSnap` at `:1391`; async: `GET /pmd/homes/:userId`; no write path, and the editor refuses while `readOnly()`), `shared/components/dialog/home-visit-dialog/` (directory, friends and model tabs), `plot.scene.ts:2086,2097` `beginVisit`; `home.service.ts` publishes via `PUT /pmd/homes/mine` behind `BALANCE.homePublishThrottleMs` (5 min) and pages `GET /pmd/homes`. `'friends'` is a settable visibility, but the Friends tab stays hidden behind `HOME_FRIENDS_AVAILABLE = false` (`home.service.ts:72`) until the doc 19 §4 friend routes exist. The server side (`pmd_home_snapshot`, the routes and their throttler) is api-time's and is not verified here
+- [x] Live visits (`homeSnap`, targeted, read-only); async visits (`pmd_home_snapshot`, directory, friends visibility, throttled PUT) — client side shipped: `features/home/services/home-visit.store.ts` (live: the visitor's `homeOwner` presence, answered by the owner's targeted `homeSnap` — `party-session.service.ts:1000` makes the action, `sendHomeSnap` at `:1391`; async: `GET /pmd/homes/:userId`; no write path, and the editor refuses while `readOnly()`), `features/home/ui/dialog/home-visit-dialog/` (directory, friends and model tabs), `plot.scene.ts:2086,2097` `beginVisit`; `home.service.ts` publishes via `PUT /pmd/homes/mine` behind `BALANCE.homePublishThrottleMs` (5 min) and pages `GET /pmd/homes`. `'friends'` is a settable visibility, but the Friends tab stays hidden behind `HOME_FRIENDS_AVAILABLE = false` (`home.service.ts:72`) until the doc 19 §4 friend routes exist. The server side (`pmd_home_snapshot`, the routes and their throttler) is api-time's and is not verified here
 - [ ] Offline face: "the road is quiet" + model homes; own-house features in §1–§5, §7 stay offline; friend deeds use api-time (§6.4)
 - [ ] `home.config.ts` gates on the Charter page; Persian scenes ×5 keyed in en/es/ja; `validate-story-keys` green
 - [ ] Every number in `BALANCE`; placeholder primitives for every catalog row until art lands
@@ -1037,7 +1037,7 @@ Consistent with doc 19 §9. Each brief is what the ticket body says; the
 
 **Lands:** `Exits` object layer read (with fallback) and the west overlap
 zone in `HubWorldScene`; forgotten-place sign + `story.home.closed.1`;
-`Scenes.Plot`; `core/scenes/plot/plot.scene.ts` (preload the `feature/plot/`
+`Scenes.Plot`; `features/home/scenes/plot.scene.ts` (preload the `feature/plot/`
 map + `TinyMeadow` atlas, walkable exterior with `obstacles`, east return
 exit, `spawn-west` hub spawn, `location: 'plot'` presence, hub ghosts
 suppressed off-hub); tier-0 campsite props at the `door` anchor; interim
@@ -1048,10 +1048,10 @@ bank (`story.home.persian.tier0.*`, three locales); `pmdHome` collection
 _(corrected 2026-10-12: the map shipped in-repo as `public/maps/plot.json`,
 not under `feature/plot/` on the CDN, so no map was ever HEAD-checked; it was
 deleted in W5a — §3.1's note.)_
-**Touches:** `src/app/core/scenes/plot/**`,
+**Touches:** `src/app/features/home/scenes/**`,
 `src/app/core/scenes/hub-world/hub-world.scene.ts`,
 `src/app/shared/enums/scenes.ts`,
-`src/app/shared/config/home.config.ts`,
+`src/app/features/home/config/home.config.ts`,
 `src/app/core/services/database/**`,
 `src/app/core/services/party/party-session.service.ts`,
 `apps/pmd-online/public/i18n/**`.
@@ -1074,8 +1074,8 @@ wall-edge, surface slots, tier caps, door-path BFS) + cursor + palette + undo
 + autosave; inventory truth (place/pick-up moves items); keyboard, pad, touch
 per §5.5; tier 1–4 deeds purchasable from Persian; residents (§7) with lines.
 **Depends on:** T2a.
-**Touches:** `src/app/core/scenes/plot/**`,
-`src/app/shared/config/furniture-registry.ts`,
+**Touches:** `src/app/features/home/scenes/**`,
+`src/app/features/home/config/furniture-registry.ts`,
 `src/app/shared/config/item-registry.ts`,
 `src/app/shared/config/shop.config.ts`,
 `src/app/shared/config/balance.config.ts`,
@@ -1102,9 +1102,9 @@ entity registered in `mikro-orm.config.ts` `entities`; `PmdHomeSchema` in
 `libs/pmd-contracts` (built `dist/` committed); the four routes with
 `@Public()` on the reads and a named throttler on the PUT; 404-not-403.
 **Depends on:** T2b, doc 21 M-A, the contracts `home?` field.
-**Touches (client):** `src/app/core/scenes/plot/**`,
+**Touches (client):** `src/app/features/home/scenes/**`,
 `src/app/core/services/party/**`,
-`src/app/core/services/home/**`,
+`src/app/features/home/services/**`,
 `src/app/shared/components/dialog/home-directory/**`.
 **Touches (server):** `apps/api-time/src/app-modules/pmd/**`,
 `apps/api-time/src/entities/pmd/**`, `libs/pmd-contracts/**`.

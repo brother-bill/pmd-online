@@ -52,8 +52,8 @@ import { getItemDef, describeItem } from '../../../config/item-registry';
 import { BALANCE } from '../../../config/balance.config';
 import { MAX_LEVEL } from '../../../types/pokemon';
 import { MAX_PARTY_SLOT } from '../../../../core/services/save/party-slots';
-import { housingFor, type HousingContext } from '../../../lib/camps/camp-housing';
-import { campNameKey, campPrice, type CampSlug } from '../../../config/camps.config';
+import { housingFor, type HousingContext } from '../../../../features/home/lib/camps/camp-housing';
+import { campNameKey, campPrice, type CampSlug } from '../../../../features/home/config/camps.config';
 import { RosterQueryStore } from '../../../lib/roster/roster-query.store';
 import {
     activeFilterCount,

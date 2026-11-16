@@ -28,7 +28,7 @@ const APP_ROOT = ['.', 'apps/pmd-online']
     .map(path => join(process.cwd(), path))
     .find(root => existsSync(join(root, 'src/app/features/fishing/view-3d')))!;
 const FEATURE_DIR = join(APP_ROOT, 'src/app/features/fishing/view-3d');
-const HOME_FEATURE_DIR = join(APP_ROOT, 'src/app/features/home-3d');
+const HOME_FEATURE_DIR = join(APP_ROOT, 'src/app/features/home/view-3d/home');
 /**
  * Every lazy 3D feature: the only folders outside the lib that may hold
  * three. `camp-3d` is the camp's view (ticket #3303): three.js too, so it
@@ -39,17 +39,17 @@ const LAZY_3D_DIRS = [
     FEATURE_DIR,
     HOME_FEATURE_DIR,
     join(APP_ROOT, 'src/app/features/colosseum/view-3d'),
-    join(APP_ROOT, 'src/app/features/camp-3d'),
+    join(APP_ROOT, 'src/app/features/home/view-3d/camp'),
 ];
 /**
  * Main-chunk capability gates: each may read `three-view-capability` (which
  * imports nothing) and nothing else from the lib. The lake's lives in its
- * feature folder; the home's in `core/services/home`, because the home
- * chunk's `@defer` is the only import of `features/home-3d` (ticket #1583).
+ * feature folder; the home's in `features/home/services`, because the home
+ * chunk's `@defer` is the only import of `features/home/view-3d/home` (ticket #1583).
  * The Colosseum's is its view service (`colosseum-3d-chunk.spec.ts`).
  */
 const MAIN_CHUNK_GATES = [
-    join(APP_ROOT, 'src/app/core/services/home/home-3d-capability.ts'),
+    join(APP_ROOT, 'src/app/features/home/services/home-3d-capability.ts'),
     join(APP_ROOT, 'src/app/features/colosseum/services/colosseum-3d-view.service.ts'),
 ];
 /**

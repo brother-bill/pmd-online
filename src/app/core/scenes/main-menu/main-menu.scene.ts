@@ -2,8 +2,8 @@ import { TutorialSkipService } from '../../services/tutorial-skip/tutorial-skip.
 import { DatabaseService } from '../../services/database/database.service';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import { PlotScene } from '../plot/plot.scene';
-import { HomeArrivalService } from '../../services/home/home-arrival.service';
+import { PlotScene } from '../../../features/home/scenes/plot.scene';
+import { HomeArrivalService } from '../../../features/home/services/home-arrival.service';
 import { UserService } from '../../services/user/user.service';
 import { effect, inject, Injector } from '@angular/core';
 import type { EffectRef } from '@angular/core';

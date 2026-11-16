@@ -14,9 +14,9 @@ import {
 } from '../../shared/config/dungeon-registry';
 import { FACE_IN_PLACE_KEYS } from '../../shared/config/dungeon.config';
 import { FLOWER_SPECIES_DEFS } from '../../shared/config/flower-genetics';
-import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
-import { FURNITURE_SETS, type FurnitureSetId } from '../../shared/config/furniture-sets.config';
-import { HOME_TIERS } from '../../shared/config/home.config';
+import { FURNITURE_REGISTRY } from '../home/config/furniture-registry';
+import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
+import { HOME_TIERS } from '../home/config/home.config';
 import { DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS, type InputAction } from '../../shared/config/input-bindings.config';
 import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
 import { ITEM_REGISTRY, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
@@ -27,7 +27,7 @@ import { REGIONS, THREADS } from '../../shared/config/regions.config';
 import {
     RESCUE_CODE_GROUP_SIZE, RESCUE_CODE_LENGTH,
 } from '../../shared/lib/rescue-code/rescue-code';
-import { STARTER_HOME_THEMES } from '../../shared/config/starter-home.config';
+import { STARTER_HOME_THEMES } from '../home/config/starter-home.config';
 import { STORY_QUESTS } from '../../shared/config/story-quests';
 import { TRAP_DEFS, TrapType, trapDisplayName } from '../../shared/config/trap-table';
 import { TOWN_FEATURES } from '../../shared/config/town-features';
@@ -1790,19 +1790,19 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'home', title: 'Home & decorating',
         summary: 'Make your own place, walk around it in 3D, sleep in it, grow Reviver Seeds in its yard, and invite friends to see it.',
         sources: [
-            'src/app/core/services/home/home-editor.store.ts',
-            'src/app/core/services/home/home-visit.store.ts',
-            'src/app/shared/lib/home/deed-recovery.ts',
-            'src/app/shared/config/furniture-registry.ts',
+            'src/app/features/home/services/home-editor.store.ts',
+            'src/app/features/home/services/home-visit.store.ts',
+            'src/app/features/home/lib/deed-recovery.ts',
+            'src/app/features/home/config/furniture-registry.ts',
             'src/app/shared/config/swatch-registry.ts',
-            'src/app/shared/config/home.config.ts',
-            'src/app/shared/config/starter-home.config.ts',
-            'src/app/shared/config/furniture-sets.config.ts',
+            'src/app/features/home/config/home.config.ts',
+            'src/app/features/home/config/starter-home.config.ts',
+            'src/app/features/home/config/furniture-sets.config.ts',
             'src/app/shared/config/crops.config.ts',
-            'src/app/core/services/home/home-3d-walk.service.ts',
-            'src/app/core/services/home/home-renderer-preference.service.ts',
+            'src/app/features/home/services/home-3d-walk.service.ts',
+            'src/app/features/home/services/home-renderer-preference.service.ts',
             'src/app/core/services/town-records/town-records.service.ts',
-            'src/app/shared/lib/home/home-interact.ts',
+            'src/app/features/home/lib/home-interact.ts',
         ],
         topics: [
             { title: 'Furniture is inventory', paragraphs: [
@@ -1847,7 +1847,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/core/services/crafting/crafting.service.ts',
             'src/app/shared/lib/crafting/material-haul.ts',
             'src/app/shared/config/shop.config.ts',
-            'src/app/shared/lib/home/home-interact.ts',
+            'src/app/features/home/lib/home-interact.ts',
             'src/app/shared/config/balance.config.ts',
         ],
         topics: [
@@ -1877,9 +1877,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'flowers', title: 'Growing flowers',
         summary: 'Water, leave room for seedlings, and breed new colors for your Garden Ledger.',
         sources: [
-            'src/app/shared/lib/home/garden.ts',
+            'src/app/features/home/lib/garden.ts',
             'src/app/shared/config/flower-genetics.ts',
-            'src/app/core/services/home/garden.service.ts',
+            'src/app/features/home/services/garden.service.ts',
             'src/app/core/services/clock/server-clock.service.ts',
             'src/app/shared/config/balance.config.ts',
         ],

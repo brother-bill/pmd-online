@@ -1,0 +1,400 @@
+import { FRIEND_PLOT_CONFIG, FriendPlotSchema } from '@singularity/pmd-contracts';
+import type { FriendPlot } from '@singularity/pmd-contracts';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { clampHomeTier } from '../config/home.config';
+import { getFurnitureDef } from '../config/furniture-registry';
+import type { FurnitureDef } from '../config/furniture-registry';
+import { sanitizeBaseTerrain } from '../../../shared/config/terrain-registry';
+import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
+import { sanitizeHouseId } from '../../../shared/config/house-registry';
+import type { HouseId } from '../../../shared/config/house-registry';
+import { sanitizeSwatchRef } from '../../../shared/config/swatch-registry';
+import type { SwatchRef } from '../../../shared/config/swatch-registry';
+import { RANK_TIERS } from '../../../shared/config/rank.config';
+import { sanitizeFlowerState } from './garden';
+import { EXTERIOR_ID } from './placement';
+import { headingPose, placementCoord } from './placement-pose';
+import { DEFAULT_TEAM_NAME, TEAM_NAME_MAX_LENGTH } from '../../../shared/lib/team/team-name';
+import type { PlacedItem, RoomLayout } from './placement';
+
+/**
+ * The home snapshot — what a VISITOR is shown (design doc 22 §6, T2c).
+ *
+ * A PURE module, and the single gate every layout from outside this device
+ * passes through: a party peer's `homeSnap`, an async visit's
+ * `GET /pmd/homes/:userId`, and the authored model homes all become a
+ * `HomeSnapshot` here or they become nothing.
+ *
+ * **MP-1 lives in this file.** `sanitizeHomeSnapshot` returns a value that
+ * is only ever *rendered* — it carries no roster ids, no items, no keys, no
+ * money and no tokens, so there is nothing in the shape for a hostile peer
+ * to write into a save even if a caller were careless. Unknown furniture is
+ * dropped rather than trusted, coordinates outside the room are dropped, and
+ * every list is truncated to the caps doc 22 §4 declares. A peer that sends
+ * 4 MB of garbage costs us one failed parse.
+ *
+ * Residents travel as SPECIES, never as roster ids (doc 22 §6.2): a visitor
+ * cannot resolve someone else's roster, and a species name is all the picture
+ * needs.
+ */
+
+/** Who may walk through the house (doc 22 §4). */
+export type HomeVisibility = 'private' | 'friends' | 'public';
+
+export const HOME_VISIBILITIES: readonly HomeVisibility[] = [
+    'private',
+    'friends',
+    'public',
+] as const;
+
+/** A resident standing in a visited house — a picture, not a Pokémon. */
+export interface HomeResidentSnap {
+    species: string;
+    shiny: boolean;
+}
+
+/**
+ * A live host's friend plots (doc 22 §6.4): its account id — the road the
+ * slots are on, and the `:host` a deed holder saves to — and the three slots
+ * as the host last read them from api-time. Only a live `homeSnap` carries
+ * this; an async visit reads the slots from the server itself. A peer draws
+ * these and nothing else: the `plotDirty` hint that made the host re-read
+ * them is never drawn.
+ */
+export interface SnapshotPlots {
+    host: number;
+    plots: FriendPlot[];
+}
+
+/** Everything a visitor needs to draw somebody else's home. */
+export interface HomeSnapshot {
+    tier: number;
+    /**
+     * The camp this base stands on, and the structure standing on it
+     * (doc 33 §3, W5a).
+     *
+     * Both are clamped to this build's registries by the sanitiser below, so
+     * the worst a hostile peer can do with either is send you to the forest.
+     * They are not optional on the shape even though older payloads omit
+     * them: `sanitizeHomeSnapshot` fills the default, which means every
+     * consumer reads a terrain that exists rather than branching on absence.
+     *
+     * Always one of the seven camps: a host whose save still names a home
+     * zone (picked before 2026-11-05) is stood on the camp nearest it
+     * (`sanitizeBaseTerrain`), never on the zone and never on nothing.
+     */
+    terrain: BaseTerrainId;
+    house: HouseId;
+    rooms: RoomLayout[];
+    residents: HomeResidentSnap[];
+    /** Player-card fields, denormalised so the directory needs no join. */
+    teamName: string;
+    leaderSpecies: string;
+    /**
+     * Rank badge glyph (doc 19 §4 player card) — the text/fallback form,
+     * kept beside `rankTier` for cards published by older builds.
+     */
+    badge: string;
+    /** Rank tier 1..10; 0 on a card published before the field existed. */
+    rankTier: number;
+    visibility: HomeVisibility;
+    updatedAt: string;
+    /** A signed-in live host's friend plots; absent everywhere else. */
+    plots?: SnapshotPlots;
+}
+
+/**
+ * Two rooms plus the yard (doc 22 §4: "≤ 2 rooms"). The yard is a room in
+ * this codebase's shape — T2b's decision — so the wire cap is three.
+ */
+export const MAX_SNAPSHOT_ROOMS = 3;
+
+/** The largest interior cap any tier grants — the wire never allows more. */
+export const MAX_PLACED_PER_ROOM = Math.max(
+    ...BALANCE.homeSlotsByTier,
+    ...BALANCE.homeExteriorSlotsByTier,
+);
+
+export const MAX_SNAPSHOT_RESIDENTS = Math.max(...BALANCE.homeResidentsByTier);
+
+/** Free-text bounds: a team name is a label, not a payload (doc 22 §4). */
+export const MAX_NAME_LENGTH = TEAM_NAME_MAX_LENGTH;
+export const MAX_TILESET_LENGTH = 32;
+/** A room is at most 12×8 (doc 22 §1.1); anything larger is a bad payload. */
+const MAX_ROOM_SIDE = 16;
+
+/**
+ * Legacy vocabulary. T2a's schema comment wrote `'party' | 'open'` before
+ * doc 22 §4 settled on `'friends' | 'public'`; nothing ever wrote either
+ * value, but reading both costs one map and means a save written by a
+ * half-landed build is never rejected.
+ */
+const VISIBILITY_ALIASES: Record<string, HomeVisibility> = {
+    party: 'friends',
+    open: 'public',
+    friends: 'friends',
+    public: 'public',
+    private: 'private',
+};
+
+/** Anything unrecognised is PRIVATE — the safe direction for a default. */
+export function normalizeVisibility(value: unknown): HomeVisibility {
+    return typeof value === 'string' ? (VISIBILITY_ALIASES[value] ?? 'private') : 'private';
+}
+
+// ─── sanitising ───
+
+const str = (value: unknown, max: number, fallback = ''): string =>
+    typeof value === 'string' ? value.slice(0, max) : fallback;
+
+const int = (value: unknown, fallback = 0): number =>
+    typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : fallback;
+
+/**
+ * A wallpaper or a floor, in either shape (doc 31 §2.2, D3).
+ *
+ * The animated shape rides the snapshot like the static one, because a
+ * visitor has to see the room the owner sees — a wall that moves for the
+ * owner and is flat for the guest is the same bug as a missing sofa. The
+ * rules live in `sanitizeSwatchRef`: strings truncated, the rate clamped
+ * into a band an animation can play at, and `sheet` bounded to a manifest
+ * key (an unknown key is simply never requested, so a peer cannot name a
+ * URL through it).
+ */
+function sanitizeSwatch(value: unknown): SwatchRef | undefined {
+    return sanitizeSwatchRef(value, MAX_TILESET_LENGTH);
+}
+
+/**
+ * One placed piece. A row survives only if the piece EXISTS in this build's
+ * registry and sits inside the room: a peer cannot make us look up art we
+ * do not have, and cannot park a sofa at (9e99, -4).
+ *
+ * Its pose is read by `placement-pose.ts` (doc 73 §5, H1): the anchor on the
+ * 1/16-tile quantum (a garden piece on its cell), and a `heading`, when the
+ * row has one, wrapped onto 1° with `rot` written from it. A row with no
+ * heading keeps today's rule: `rot` is a whole quarter-turn the piece has,
+ * or its authored front.
+ */
+export function sanitizePlaced(value: unknown, room: { w: number; h: number }): PlacedItem | null {
+    if (typeof value !== 'object' || value === null) return null;
+    const raw = value as Record<string, unknown>;
+    const def = getFurnitureDef(str(raw['furnitureId'], 64));
+    if (!def) return null;
+
+    const x = coord(def, raw['x']);
+    const y = coord(def, raw['y']);
+    if (x < 0 || y < 0 || x >= room.w || y >= room.h) return null;
+
+    const turned = headingPose(def, raw['heading']);
+    const rot = int(raw['rot'], 0);
+    // Per-instance state (doc 31 §2.1, D4). Clamped, never trusted: an
+    // unparseable genotype, a stage outside the union or a day key that is
+    // not a date are all dropped by `sanitizeFlowerState`, and state on
+    // anything that is not a flower is dropped entirely. A visitor SEES the
+    // owner's stages (doc 31 §2.1's "visitors see stages") because the state
+    // rides the snapshot — they simply cannot write one back (MP-1).
+    const state = sanitizeFlowerState(raw['state'], def.id);
+    return {
+        instanceId: str(raw['instanceId'], 64) || `${def.id}-0`,
+        furnitureId: def.id,
+        x,
+        y,
+        // The LAYER is the registry's, never the sender's: layer decides
+        // depth and walkability, so letting a peer claim `layer: 'rug'` for
+        // a bookshelf would let them draw a floor you can walk through.
+        rot: turned ? turned.rot : (rot >= 0 && rot < def.rotations ? rot : 0) as 0 | 1 | 2 | 3,
+        ...(turned ? { heading: turned.heading } : {}),
+        layer: def.layer,
+        ...(state ? { state } : {}),
+    };
+}
+
+/** A stored coordinate on the placement quantum, or -1 (outside every room) for junk. */
+function coord(def: FurnitureDef, value: unknown): number {
+    return typeof value === 'number' && Number.isFinite(value) ? placementCoord(def, value) : -1;
+}
+
+function sanitizeRoom(value: unknown, index: number): RoomLayout | null {
+    if (typeof value !== 'object' || value === null) return null;
+    const raw = value as Record<string, unknown>;
+    const w = int(raw['w'], 0);
+    const h = int(raw['h'], 0);
+    if (w <= 0 || h <= 0 || w > MAX_ROOM_SIDE || h > MAX_ROOM_SIDE) return null;
+
+    const id = str(raw['id'], 16) || (index === 0 ? 'main' : 'ext');
+    const placedRaw = Array.isArray(raw['placed']) ? raw['placed'] : [];
+    const placed: PlacedItem[] = [];
+    for (const entry of placedRaw.slice(0, MAX_PLACED_PER_ROOM)) {
+        const item = sanitizePlaced(entry, { w, h });
+        if (item) placed.push(item);
+    }
+
+    return {
+        id,
+        w,
+        h,
+        wallpaper: sanitizeSwatch(raw['wallpaper']),
+        floor: sanitizeSwatch(raw['floor']),
+        placed,
+    };
+}
+
+/**
+ * A live host's plots, through the server's own schema (bounds on slots,
+ * pieces and cells) and then with every free-text field cut to a label's
+ * length — the schema bounds the shape, not how long a team name may be.
+ * Pieces stay plot-local here; `friendLotRoom` clamps them to the lot and to
+ * this build's registry when one is drawn, as it does for a server read.
+ */
+function sanitizePlots(value: unknown): SnapshotPlots | undefined {
+    if (typeof value !== 'object' || value === null) return undefined;
+    const raw = value as Record<string, unknown>;
+    const host = int(raw['host'], 0);
+    if (!Number.isSafeInteger(host) || host <= 0) return undefined;
+    const rows = Array.isArray(raw['plots']) ? raw['plots'].slice(0, FRIEND_PLOT_CONFIG.maxPlotsPerHome) : [];
+    const plots: FriendPlot[] = [];
+    for (const row of rows) {
+        const parsed = FriendPlotSchema.safeParse(row);
+        if (!parsed.success || plots.some(plot => plot.slot === parsed.data.slot)) continue;
+        const { owner } = parsed.data;
+        plots.push({
+            ...parsed.data,
+            owner: owner && {
+                ...owner,
+                teamName: owner.teamName.slice(0, MAX_NAME_LENGTH),
+                alias: owner.alias.slice(0, MAX_NAME_LENGTH),
+                aliasAvatar: owner.aliasAvatar.slice(0, MAX_NAME_LENGTH),
+                leaderSpecies: owner.leaderSpecies?.slice(0, MAX_NAME_LENGTH) ?? null,
+            },
+            updatedAt: parsed.data.updatedAt.slice(0, 32),
+        });
+    }
+    if (plots.length === 0) return undefined;
+    return { host, plots: plots.sort((a, b) => a.slot - b.slot) };
+}
+
+function sanitizeResident(value: unknown): HomeResidentSnap | null {
+    if (typeof value === 'string') {
+        return value ? { species: value.slice(0, MAX_NAME_LENGTH), shiny: false } : null;
+    }
+    if (typeof value !== 'object' || value === null) return null;
+    const raw = value as Record<string, unknown>;
+    const species = str(raw['species'], MAX_NAME_LENGTH);
+    return species ? { species, shiny: raw['shiny'] === true } : null;
+}
+
+/**
+ * Turn anything at all into a snapshot we are willing to draw, or `null`.
+ *
+ * Never throws: this runs on a WebRTC message handler and on a `fetch`
+ * response body, and neither of those is a place where an exception has
+ * anywhere useful to go.
+ */
+export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
+    if (typeof input !== 'object' || input === null) return null;
+    const raw = input as Record<string, unknown>;
+
+    const roomsRaw = Array.isArray(raw['rooms']) ? raw['rooms'] : [];
+    const rooms: RoomLayout[] = [];
+    for (const [index, entry] of roomsRaw.slice(0, MAX_SNAPSHOT_ROOMS).entries()) {
+        const room = sanitizeRoom(entry, index);
+        if (room) rooms.push(room);
+    }
+    // A home with no drawable room is not a home. Refusing here is what
+    // makes "nobody is home" a narrated state rather than an empty void.
+    if (rooms.length === 0) return null;
+
+    const residentsRaw = Array.isArray(raw['residents']) ? raw['residents'] : [];
+    const residents: HomeResidentSnap[] = [];
+    for (const entry of residentsRaw.slice(0, MAX_SNAPSHOT_RESIDENTS)) {
+        const resident = sanitizeResident(entry);
+        if (resident) residents.push(resident);
+    }
+
+    const tier = int(raw['tier'], 0);
+    const plots = sanitizePlots(raw['plots']);
+    return {
+        tier: clampHomeTier(tier),
+        // Clamped to THIS build's registries (doc 33 §3, W5a): a peer naming
+        // a camp or a structure we do not ship gets the defaults, because
+        // both ids are only ever used to pick a row out of a table — never to
+        // build a path, a URL or a texture key. A home zone (a base picked
+        // before only camps were offered) is the camp nearest it.
+        terrain: sanitizeBaseTerrain(raw['terrain']),
+        house: sanitizeHouseId(raw['house']),
+        rooms,
+        residents,
+        teamName: str(raw['teamName'], MAX_NAME_LENGTH, DEFAULT_TEAM_NAME),
+        leaderSpecies: str(raw['leaderSpecies'], MAX_NAME_LENGTH, 'Unknown'),
+        badge: str(raw['badge'], 4, RANK_TIERS[0].badge.glyph),
+        // Not clamped to a default tier: 0 means "this card never said", and
+        // `rankBadgeView` reads the tier back out of the glyph instead of
+        // announcing a rank the team may not hold.
+        rankTier: Math.max(0, Math.min(RANK_TIERS.length, int(raw['rankTier'], 0))),
+        visibility: normalizeVisibility(raw['visibility']),
+        updatedAt: str(raw['updatedAt'], 32),
+        ...(plots ? { plots } : {}),
+    };
+}
+
+// ─── size bounding ───
+
+export function homeSnapshotBytes(snapshot: HomeSnapshot): number {
+    // The wire is UTF-8; a team name in Japanese is three bytes a character,
+    // so measuring JSON.stringify().length would under-count exactly the
+    // payloads most likely to be near the cap.
+    return new TextEncoder().encode(JSON.stringify(snapshot)).length;
+}
+
+/**
+ * Trim a snapshot until it fits the party-layer budget (doc 22 §6.1: a home
+ * "≤ 12 KB … no compression needed").
+ *
+ * A full home is comfortably under the cap, so this is a backstop rather
+ * than a routine step — but it is the backstop that lets the send path be a
+ * plain JSON action with no chunking protocol of its own. Furniture goes
+ * first and the yard goes before the house, because a visitor came to see
+ * the ROOM; the rooms themselves are never dropped, so the worst case is a
+ * bare house rather than a failed visit.
+ */
+export function boundHomeSnapshot(snapshot: HomeSnapshot): HomeSnapshot {
+    const cap = BALANCE.homeSnapshotMaxBytes;
+    if (homeSnapshotBytes(snapshot) <= cap) return snapshot;
+
+    let out: HomeSnapshot = { ...snapshot, residents: [] };
+    if (homeSnapshotBytes(out) <= cap) return out;
+
+    // A friend's pieces next, last slot first (doc 22 §6.4): the visitor
+    // came for the house, and a deed holder edits from api-time's copy, so
+    // a short lot here only shortens what the other guests see.
+    if (out.plots) {
+        const plots = out.plots.plots.map(plot => ({ ...plot, placed: [...plot.placed] }));
+        out = { ...out, plots: { ...out.plots, plots } };
+        for (const plot of [...plots].reverse()) {
+            while (plot.placed.length > 0 && homeSnapshotBytes(out) > cap) plot.placed.pop();
+            if (homeSnapshotBytes(out) <= cap) return out;
+        }
+    }
+
+    // Drop furniture a piece at a time, yard first, then the last room in.
+    const order = [...out.rooms]
+        .map((room, index) => ({ room, index }))
+        .sort((a, b) => {
+            const aYard = a.room.id === EXTERIOR_ID ? 1 : 0;
+            const bYard = b.room.id === EXTERIOR_ID ? 1 : 0;
+            if (aYard !== bYard) return bYard - aYard;
+            return b.index - a.index;
+        });
+
+    for (const { index } of order) {
+        while (out.rooms[index].placed.length > 0 && homeSnapshotBytes(out) > cap) {
+            const rooms = out.rooms.map((room, i) =>
+                i === index ? { ...room, placed: room.placed.slice(0, -1) } : room,
+            );
+            out = { ...out, rooms };
+        }
+        if (homeSnapshotBytes(out) <= cap) break;
+    }
+    return out;
+}

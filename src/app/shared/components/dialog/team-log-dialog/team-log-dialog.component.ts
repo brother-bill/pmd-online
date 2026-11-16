@@ -8,8 +8,8 @@ import type { TownFeatureState } from '../../../../core/services/town/feature-ga
 import { HubChatterService } from '../../../../core/services/story/hub-chatter.service';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
-import { ledgerRows, speciesComplete } from '../../../lib/home/garden';
-import type { LedgerRow } from '../../../lib/home/garden';
+import { ledgerRows, speciesComplete } from '../../../../features/home/lib/garden';
+import type { LedgerRow } from '../../../../features/home/lib/garden';
 import { flowerColourKey, flowerSpeciesKey } from '../../../config/flower-genetics';
 import type { FlowerSpecies } from '../../../config/flower-genetics';
 import { StoryDirectorService } from '../../../../core/services/story/story-director.service';

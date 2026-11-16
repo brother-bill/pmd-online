@@ -10,7 +10,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { BaseScene } from '../base/base.scene';
 import { HubWorldScene } from '../hub-world/hub-world.scene';
 import { DungeonScene } from '../dungeon/dungeon.scene';
-import { PlotScene } from '../plot/plot.scene';
+import { PlotScene } from '../../../features/home/scenes/plot.scene';
 import { Scenes } from '../../../shared/enums/scenes';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { STORY_BGM } from '../../../shared/config/music-registry';

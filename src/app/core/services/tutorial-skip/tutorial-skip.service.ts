@@ -3,7 +3,7 @@ import { DatabaseService, TutorialSkipSettlementSchema, tutorialSkipCompletedFla
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
 import { StoryStateService } from '../story/story-state.service';
-import { HomeDeedsService } from '../home/home-deeds.service';
+import { HomeDeedsService } from '../../../features/home/services/home-deeds.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 

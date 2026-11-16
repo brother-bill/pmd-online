@@ -27,8 +27,8 @@ import {
 } from './open-save-database';
 import { activeSaveSlot, saveDatabaseName } from '../save-slots/save-slot-pointer';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
-import type { PmdGardenRecord } from '../../../shared/lib/home/garden';
-import type { PmdPickupsRecord } from '../../../shared/lib/home/camp-pickups';
+import type { PmdGardenRecord } from '../../../features/home/lib/garden';
+import type { PmdPickupsRecord } from '../../../features/home/lib/camp-pickups';
 import type { ArrivedAs, PmdSaveBlob, PmdStoryRecord, RescueThanksJournal } from '@singularity/pmd-contracts';
 import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
 import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
@@ -83,7 +83,7 @@ export interface PmdProfile {
      * as the debit — same document, one atomic write — so a process killed
      * between the two halves of a purchase leaves proof the money moved.
      * `SaveService.recoverDeedPurchase()` reads it against the home and
-     * refunds or clears; see `shared/lib/home/deed-recovery.ts`.
+     * refunds or clears; see `features/home/lib/deed-recovery.ts`.
      *
      * Typed loosely because the stored field is free-form and a settled
      * purchase clears it to `{}`; `readDeedReceipt` is the only reader.
@@ -642,7 +642,7 @@ export interface PmdHomeRecord {
     garden?: PmdGardenRecord;
     /**
      * Ground pickups' take stamps (ticket #3303, step 6): terrain → node id →
-     * the garden day it was taken (`shared/lib/home/camp-pickups.ts`). Free-form
+     * the garden day it was taken (`features/home/lib/camp-pickups.ts`). Free-form
      * `home` in the schema, so no version bump; read through `pickupStamps`.
      */
     pickups?: PmdPickupsRecord;

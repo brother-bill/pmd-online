@@ -1,7 +1,7 @@
 import { SceneLoadCancelled } from '../../../shared/lib/dungeon/scene-load-visit';
 import { fakeDatabaseService } from '../../services/database/database.testing';
 import { describe, expect, it, vi } from 'vitest';
-import { PlotScene } from '../plot/plot.scene';
+import { PlotScene } from '../../../features/home/scenes/plot.scene';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 
 function setup(beats = ['square.plot']) {

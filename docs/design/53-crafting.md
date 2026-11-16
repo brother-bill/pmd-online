@@ -841,7 +841,7 @@ craft writes only those.
 
 **The `craft` verb's visitor rule. Decided: allowed.**
 
-`HOME_INTERACT` (`shared/lib/home/home-interact.ts:55-62`) offers a visitor
+`HOME_INTERACT` (`features/home/lib/home-interact.ts:55-62`) offers a visitor
 only the verbs that "write NOTHING" of the owner's (`:44-47`): `sit`, `read`
 and `play`. `play` is allowed because its table "pays whoever sat at it out of
 their OWN save" (`:18-24`). `craft` has the same shape. A visitor at the
@@ -849,7 +849,7 @@ host's Crafting Table spends **their own** materials into **their own** save,
 and the host's save is never touched.
 
 The visit store has no write path into the owner's data at all
-(`core/services/home/home-visit.store.ts:13-20`). The row becomes:
+(`features/home/services/home-visit.store.ts:13-20`). The row becomes:
 
 ```ts
 craft: { verb: 'craft', nameKey: 'story.home.interact.verb.craft', visitor: true },

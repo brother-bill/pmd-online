@@ -83,7 +83,7 @@ A row that breaks the rule gets one of three verdicts:
 
 `pnpm run audit:furniture-projection` checks every furniture row at every
 rotation it allows. The rules are in
-`src/app/shared/lib/home/projection-audit.ts`. They are pure and spec'd, and
+`src/app/features/home/lib/projection-audit.ts`. They are pure and spec'd, and
 they import only types, like `placeholder-art.ts`.
 
 | | Rule | Fires when |
@@ -195,7 +195,7 @@ A chosen swatch always wins. The style also covers what a new room looks
 like before any decorating. **Lighting is done in the game** when the room
 is drawn, so a style's art does not bake in light or shadow.
 
-**Built** (#685, #692, 2026-10-06): `shared/config/home-style.config.ts`
+**Built** (#685, #692, 2026-10-06): `features/home/config/home-style.config.ts`
 holds all four styles (`tent`, `house`, `dome`, `hut`). The tent and house
 sheets are on the CDN; the dome and hut sheets are still rows in doc 31 §7's
 art ledger, so those rooms draw a still dungeon tile until the art is
@@ -252,7 +252,7 @@ nothing turns, only a zoom (owner playtest 2026-10-27), so a card is never seen 
 below.
 
 - **Editing works in both views** through the same `HomeEditorStore`
-  (`core/services/home/home-editor.store.ts`). A placement made in 3D is the
+  (`features/home/services/home-editor.store.ts`). A placement made in 3D is the
   same `PlacedItem`, and the same rules check it.
 - **The toggle is device-local**, as the café's renderer choice was, and
   **3D is the default** on a device that can draw it (owner playtest
@@ -279,11 +279,11 @@ opens in 3D for a player who has never chosen.**
   that room visit). With nothing stored the editor
   opens in 3D; a stored choice wins once made. The 3D chunk is still fetched
   only when the editor opens. On a device that
-  fails the gate (`core/services/home/home-3d-capability.ts`: save-data, or no
+  fails the gate (`features/home/services/home-3d-capability.ts`: save-data, or no
   WebGL 2) the button is disabled and the reason is shown beside it. With the
   flag off, neither the button nor its Controls row exists.
 - **The surface** is `Home3dOverlayService`, a `FullViewHost`. Its overlay's
-  `@defer` is the only import of `features/home-3d/`, which
+  `@defer` is the only import of `features/home/view-3d/home/`, which
   `home-3d-chunk.spec.ts` holds under 155 KB gzip. The lifecycle is the
   lake's and was the café's: Phaser's loop is parked, and on the way out everything is disposed,
   the context is force-lost, and the loop is woken.
@@ -372,8 +372,8 @@ no list has focus. With `home3dEnabled` off, the section is not listed.
 
 **The stage camera (decided, owner 2026-10-12: "less rotating
 perspective").** One camera for both 3D surfaces, `Home3dStageCamera`
-(`features/home-3d/home-3d-stage-camera.ts`), on the numbers in
-`shared/config/home-3d-stage.config.ts`. It is Paper Mario's: the room is a
+(`features/home/view-3d/home/home-3d-stage-camera.ts`), on the numbers in
+`features/home/config/home-3d-stage.config.ts`. It is Paper Mario's: the room is a
 stage seen from the front, and nothing turns continuously.
 
 - **Zoom only, never a turn (owner playtest 2026-10-27: "Don't allow

@@ -3,7 +3,7 @@ import type { IndefiniteArticle } from '../lib/items/indefinite-item';
 import type { TypeName } from '@pkmn/data';
 import { BALANCE } from './balance.config';
 import { DEPOSIT_BOXES } from './deposit-box.config';
-import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from './furniture-registry';
+import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from '../../features/home/config/furniture-registry';
 import { SWATCH_LIST, getSwatchDef, swatchPrice, swatchTexture } from './swatch-registry';
 
 /**

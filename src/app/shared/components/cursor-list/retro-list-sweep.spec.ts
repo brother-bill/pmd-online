@@ -74,10 +74,10 @@ const SURFACES: readonly Surface[] = [
     { name: 'bulletin-board-dialog', file: `${DIALOGS}/bulletin-board-dialog/bulletin-board-dialog.component.ts`, windows: true },
     { name: 'rescue-reward-dialog', file: `${DIALOGS}/rescue-reward-dialog/rescue-reward-dialog.component.ts`, windows: true },
     { name: 'dojo-dialog', file: `${DIALOGS}/dojo-dialog/dojo-dialog.component.ts`, windows: true },
-    { name: 'home-visit-dialog', file: `${DIALOGS}/home-visit-dialog/home-visit-dialog.component.ts`, windows: true },
-    { name: 'home-residents-dialog', file: `${DIALOGS}/home-residents-dialog/home-residents-dialog.component.ts`, windows: true },
+    { name: 'home-visit-dialog', file: 'src/app/features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component.ts', windows: true },
+    { name: 'home-residents-dialog', file: 'src/app/features/home/ui/dialog/home-residents-dialog/home-residents-dialog.component.ts', windows: true },
     { name: 'hub-menu.component', file: `${OVERLAYS}/hub-menu/hub-menu.component.ts`, windows: true },
-    { name: 'home-editor', docCell: '`home-editor` palette', file: `${OVERLAYS}/home-editor/home-editor.component.ts`, windows: true },
+    { name: 'home-editor', docCell: '`home-editor` palette', file: 'src/app/features/home/ui/home-editor/home-editor.component.ts', windows: true },
     { name: 'trade-post-dialog', file: `${DIALOGS}/trade-post-dialog/trade-post-dialog.component.ts`, windows: true },
     // §8: the surfaces that keep free scrolling ON PURPOSE. Listed here so
     // "finishing the migration" by converting the combat log fails loudly.

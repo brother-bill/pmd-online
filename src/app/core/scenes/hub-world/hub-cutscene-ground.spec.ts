@@ -271,7 +271,7 @@ describe('every staged cast is audited', () => {
         'core/scenes/hub-world/vignette-bell-cutscene.ts',
         'shared/lib/story/reward-scene.ts',
         // On every plot map.
-        'core/scenes/plot/tutorial-thanks-cutscene.ts',
+        'features/home/scenes/tutorial-thanks-cutscene.ts',
         'shared/lib/story/home-arrival-cutscene.ts',
         // On the Guild Grounds (`district-cutscene-ground.spec.ts`).
         'core/scenes/district/act2-cafe-cutscene.ts',

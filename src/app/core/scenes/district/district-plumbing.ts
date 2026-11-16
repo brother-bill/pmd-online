@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { ColliderSpec } from './district-map';
-import { CELL_PX, propDepth } from '../../../shared/lib/home/furniture-draw';
+import { CELL_PX, propDepth } from '../../../features/home/lib/furniture-draw';
 import { WALKER_BODY_PX } from '../../../shared/class/walker-body';
 import { centreShortBounds } from './district-letterbox';
 

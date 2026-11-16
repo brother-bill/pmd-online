@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { dialogDirs, dialogLabel } from '../../../../../testing/dialog-dirs';
 import { join } from 'node:path';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -61,10 +62,8 @@ const FOOT_CAP_DVH = 30;
 
 // Specs are bundled for the browser but execute in Node, so reach process
 // via globalThis — a bare `process` fails the bundle step.
-const DIALOG_DIR = join(
-    (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '',
-    'src/app/shared/components/dialog',
-);
+const APP_ROOT = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+const DIALOG_DIR = join(APP_ROOT, 'src/app/shared/components/dialog');
 
 const FRAME_SOURCE = readFileSync(
     join(DIALOG_DIR, 'pmd-dialog-frame/pmd-dialog-frame.component.ts'),
@@ -309,9 +308,9 @@ describe('dialog chrome budget', () => {
         // the reason next to it — but "my header is full of controls" is
         // the argument that already lost, and the answer to it is to put
         // the controls somewhere the body can scroll.
-        const users = dialogComponentFiles(DIALOG_DIR)
+        const users = dialogDirs(APP_ROOT).flatMap(dialogComponentFiles)
             .filter(file => readFileSync(file, 'utf8').includes('--pmd-dialog-chrome-max:'))
-            .map(file => file.slice(DIALOG_DIR.length + 1));
+            .map(file => dialogLabel(APP_ROOT, file));
         expect(users).toEqual([]);
     });
 });

@@ -20,7 +20,7 @@ import { BALANCE } from '../../../config/balance.config';
 import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
 import type { PlacementRect } from '../../hover-detail/hover-detail-placement';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
-import { PlotLoansService } from '../../../../core/services/home/plot-loans.service';
+import { PlotLoansService } from '../../../../features/home/services/plot-loans.service';
 import { LibGamepadService } from '@singularity/ngx-ui';
 import { Subject, NEVER } from 'rxjs';
 import { logText } from '../../../../../testing/log-text';

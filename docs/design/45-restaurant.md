@@ -1308,7 +1308,7 @@ R4, R5, R7, R8 and R9 are in §17.)_
 | **R7** | HUD, results, payout, records, the gate's tutorial shift | P1 | M | R3, R4, R5 | `src/app/shared/components/overlays/restaurant/hud/**`, `src/app/shared/components/overlays/restaurant/results/**`, `src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.html`, `src/app/core/services/restaurant/restaurant-records*.ts`, `src/app/shared/lib/economy/restaurant-records*.ts`, `src/app/core/services/database/database.service.ts` (the `PmdTownRecords` field only), `src/app/core/scenes/restaurant/tutorial/**` |
 | **R8** | Audio, juice and the accessibility pass | P2 | M | R4, R5, R7 | `src/app/shared/config/music-registry.ts`, `src/app/core/scenes/restaurant/fx/**`, `src/app/shared/components/overlays/restaurant/announcer/**`, `src/app/shared/components/overlays/restaurant/assists/**` (+ one mount line in R7's HUD template — sequential, R7 is merged first) |
 | **R9** | Two-client probe, e2e, the kitchen measure | P2 | S | R6, R7 | `scripts/mp-restaurant.mjs`, `scripts/measure-kitchen.ts`, `package.json` (the two script rows), `e2e/tests/restaurant.spec.ts` |
-| **OP** | Operator art: facade + kitchen sprites + SFX | P3 | M (operator) | — (code half: R2) | operator machine; then `src/app/shared/config/furniture-registry.ts`, `docs/design/42-art-backlog.md` |
+| **OP** | Operator art: facade + kitchen sprites + SFX | P3 | M (operator) | — (code half: R2) | operator machine; then `src/app/features/home/config/furniture-registry.ts`, `docs/design/42-art-backlog.md` |
 
 ### R1 — Kitchen contracts, protocol and the pure machine
 
@@ -1810,7 +1810,7 @@ cursor, put it down (A), rotate (R / Y), cancel (B / Esc). New pieces bought
 in the shop wait in the palette until placed. R11 reuses the component's
 patterns (cursor-list, legend line, live-region echo, `REPEATING_ACTIONS`)
 rather than the component, because home placement is footprint furniture
-(`shared/lib/home/placement.ts`) and this is a one-glyph-per-cell kitchen.
+(`features/home/lib/placement.ts`) and this is a one-glyph-per-cell kitchen.
 
 **What moves and what does not.**
 
@@ -2596,8 +2596,8 @@ everything the café's view shared with the lake into `shared/lib/three/`
 (the orbit camera, orbit input, billboards, sprite sheets, asset textures,
 `PhaserLoopPark`, `ThreeAutoQuality`, `disposeObject`, `grid-world`, the
 capability gate and the quality setting), and the home's 3D view (doc 56 §4,
-#1583) is built on those. Nothing under `features/home-3d/` or
-`core/services/home/` imported `features/cafe-3d/` or a café-3D service.
+#1583) is built on those. Nothing under `features/home/view-3d/home/` or
+`features/home/services/` imported `features/cafe-3d/` or a café-3D service.
 
 **What was removed.** `features/cafe-3d/` (the view, scene, session adapter,
 work input, cues, interpolation, bench and their specs, the chunk spec

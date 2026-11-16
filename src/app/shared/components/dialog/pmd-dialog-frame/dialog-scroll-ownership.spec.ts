@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { dialogDirs, dialogLabel } from '../../../../../testing/dialog-dirs';
 import { dirname, join } from 'node:path';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -47,10 +48,8 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
 // reach process via globalThis — a bare `process` fails the bundle step.
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
-const DIALOG_DIR = join(
-    nodeProcess?.cwd() ?? '',
-    'src/app/shared/components/dialog',
-);
+const APP_ROOT = nodeProcess?.cwd() ?? '';
+const DIALOG_DIR = join(APP_ROOT, 'src/app/shared/components/dialog');
 
 /** All dialog component sources, recursively. */
 function dialogComponentFiles(dir: string): string[] {
@@ -195,7 +194,7 @@ describe('dialog scroll ownership', () => {
     });
 
     describe('consumer audit', () => {
-        const files = dialogComponentFiles(DIALOG_DIR).filter(
+        const files = dialogDirs(APP_ROOT).flatMap(dialogComponentFiles).filter(
             f => !f.includes('pmd-dialog-frame'),
         );
 
@@ -207,7 +206,7 @@ describe('dialog scroll ownership', () => {
             const source = readFileSync(file, 'utf8');
             const usesFrame = source.includes('<app-pmd-dialog-frame');
             if (!usesFrame) continue;
-            const name = file.slice(DIALOG_DIR.length + 1);
+            const name = dialogLabel(APP_ROOT, file);
             const hasOwnScroller = VERTICAL_SCROLLER.test(source);
             const declaresChild = DECLARES_CHILD_SCROLL.test(source);
 

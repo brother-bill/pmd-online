@@ -2,9 +2,9 @@ import { BALANCE } from '../app/shared/config/balance.config';
 import { walkerBodyBox } from '../app/shared/class/walker-body';
 import type { WalkerBodyBox } from '../app/shared/class/walker-body';
 import { HOUSES } from '../app/shared/config/house-registry';
-import { hasPlotPropColliders } from '../app/shared/config/camp-3d-pilot.config';
+import { hasPlotPropColliders } from '../app/features/home/config/camp-3d-pilot.config';
 import type { TerrainId } from '../app/shared/config/terrain-registry';
-import { houseColliderBoxes } from '../app/core/scenes/plot/plot-prop-colliders';
+import { houseColliderBoxes } from '../app/features/home/scenes/plot-prop-colliders';
 import { nearestWithin } from '../app/core/scenes/district/district-map';
 import type { ColliderSpec, Facing, MapPoint, MapRect } from '../app/core/scenes/district/district-map';
 

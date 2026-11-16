@@ -16,7 +16,7 @@ import {
 } from './shop.config';
 import type { ShopStockEntry } from './shop.config';
 import { CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds } from './craft-recipes.config';
-import { CRAFTING_TABLE_ID, furniturePrice, getFurnitureDef } from './furniture-registry';
+import { CRAFTING_TABLE_ID, furniturePrice, getFurnitureDef } from '../../features/home/config/furniture-registry';
 import { ACCESSORIES, waresAccessories } from './accessories.config';
 import { getEmoteDef } from './emote-registry';
 import { ITEM_CONFIGS } from '../types/dungeon-item-types';

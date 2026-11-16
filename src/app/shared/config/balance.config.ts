@@ -3296,7 +3296,7 @@ export const BALANCE = {
      * The home editor's 2D/3D toggle (ticket #1583): a three.js view of the
      * room being decorated, edited in place since step 3 (the editor docks
      * inside it). Off removes the toggle entirely; on still needs the device
-     * to pass the capability gate (`core/services/home/home-3d-capability.ts`),
+     * to pass the capability gate (`features/home/services/home-3d-capability.ts`),
      * and 3D is the default until a player picks 2D (owner playtest
      * 2026-10-07). The view's own
      * numbers live in `home-3d.config.ts`. `__pmdTestApi.home3dOverlay.enable()`
@@ -3654,7 +3654,7 @@ export const BALANCE = {
      * The yard pane — the editor's yard, drawn in the room scene and the 3D
      * view (owner playtest 2026-10-07: "is the yard supposed to have the
      * same tiling as the room?"). It is outdoors: the camp's own painting
-     * under the grid (`shared/lib/home/yard-ground.ts`), no wall, no trim,
+     * under the grid (`features/home/lib/yard-ground.ts`), no wall, no trim,
      * and the town's day/night lighting instead of a style's ambient.
      *
      *  - `marginPx`: how much of the camp is drawn round the grid, each
@@ -3956,7 +3956,7 @@ export const BALANCE = {
      * One day in five: frequent enough that a garden left over a long weekend
      * is usually alive when you get back, rare enough that watering is still
      * the thing that grows flowers. Seeded per plot per day — see `rainedOn`
-     * in `shared/lib/home/garden.ts` for why this is D4's own roll and not
+     * in `features/home/lib/garden.ts` for why this is D4's own roll and not
      * A3's (A3 shipped dungeon skies; there is no outdoor weather yet).
      */
     plotRainChance: 0.2,

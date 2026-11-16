@@ -43,8 +43,8 @@ that original home.ts SHA-256; it identifies those bytes, not a claim about toda
 root or native producer integration. Revalidate current drift before downstream
 implementation; the historical 20 SHA-256 records remain unchanged.
 
-The [starter configuration](../../../src/app/shared/config/starter-home.config.ts)
-and [spec](../../../src/app/shared/config/starter-home.config.spec.ts) enumerate
+The [starter configuration](../../../src/app/features/home/config/starter-home.config.ts)
+and [spec](../../../src/app/features/home/config/starter-home.config.spec.ts) enumerate
 16 starter lines (46 species including evolution stages and Pichu) and all 30
 [partner candidates](../../../src/app/shared/config/partner-registry.ts).
 The [terrain registry](../../../src/app/shared/config/terrain-registry.ts) has
@@ -55,12 +55,12 @@ world background is not automatically an authored home ground.
 Keep the following behavior:
 
 - Tier 0 follows `starterHomeTheme(original hero species)`, including evolution.
-  [HomeTerrainService](../../../src/app/core/services/home/home-terrain.service.ts)
+  [HomeTerrainService](../../../src/app/features/home/services/home-terrain.service.ts)
   reads `cast().original.hero`, never the party leader. Missing/unreadable cast or
   a nonstarter hero gives the plain tent. Missing themed sheets fall back to it.
 - Initial ground follows `starterTerrainFor(original partner species)`: own Rescue
   Team species row first, then own primary-type fallback, never ancestor-first.
-  [HomeDeedsService](../../../src/app/core/services/home/home-deeds.service.ts)
+  [HomeDeedsService](../../../src/app/features/home/services/home-deeds.service.ts)
   writes that ground only when absent, preserving the existing grant, save-generation,
   mutation-barrier and ownership guards. All 30 candidates resolve to one of the
   14 authored zones. Leader swaps select neither identity.
@@ -232,10 +232,10 @@ Proposed compact allow-listed identifiers (not activated):
 Canonical `libs/pmd-contracts/src/home.ts` at the inspected checkout defines
 `HomeStructureSchema = z.string().min(1).max(32)` and optional `PmdHomeSchema.house`.
 That shape can carry this proposal without a wire field. The existing
-[HomeService.buildMine](../../../src/app/core/services/home/home.service.ts) is the
+[HomeService.buildMine](../../../src/app/features/home/services/home.service.ts) is the
 producer: currently it publishes `houseForTier(sanitizeHouseId(home.house),tier).id`
 and returns null at tier 0. It does not currently resolve hero appearance. The local
-[visitor sanitizer](../../../src/app/shared/lib/home/home-snapshot.ts) accepts only
+[visitor sanitizer](../../../src/app/features/home/lib/home-snapshot.ts) accepts only
 registered house IDs. Future accepted integration must resolve the host appearance
 at that existing producer and preserve it through the canonical export/import,
 parser and rendering paths. Visitors use the host's resolved id, never their own hero.

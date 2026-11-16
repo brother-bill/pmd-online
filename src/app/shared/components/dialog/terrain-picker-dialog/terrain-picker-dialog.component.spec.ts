@@ -5,7 +5,7 @@ import { Subject } from 'rxjs';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { HomeTerrainService } from '../../../../core/services/home/home-terrain.service';
+import { HomeTerrainService } from '../../../../features/home/services/home-terrain.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { CAMPS, CAMP_IDS, HOME_ZONE_IDS } from '../../../config/terrain-registry';
 import type { BaseTerrainId } from '../../../config/terrain-registry';

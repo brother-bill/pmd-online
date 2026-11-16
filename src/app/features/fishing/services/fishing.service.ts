@@ -38,7 +38,7 @@ import {
     furnitureOwed,
     isFishingGrantId,
 } from '../lib/fishing-records';
-import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { getFurnitureDef } from '../../home/config/furniture-registry';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { getDefaultMoveset } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
 import { ProgressService } from '../../../core/services/progress/progress.service';

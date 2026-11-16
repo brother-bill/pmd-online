@@ -26,10 +26,10 @@ const APP_ROOT = ['.', 'apps/pmd-online'].find(root => existsSync(join(root, 'sr
 
 /** The folders whose `.ts` files carry GLSL: each 3D view and the shared three lib. */
 const SHADER_DIRS = [
-    'src/app/features/camp-3d',
+    'src/app/features/home/view-3d/camp',
     'src/app/features/colosseum/view-3d',
     'src/app/features/fishing/view-3d',
-    'src/app/features/home-3d',
+    'src/app/features/home/view-3d/home',
     'src/app/shared/lib/three',
 ];
 

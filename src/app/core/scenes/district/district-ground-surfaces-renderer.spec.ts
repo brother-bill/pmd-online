@@ -1,8 +1,8 @@
 import type Phaser from 'phaser';
-import { buildInteriorSet } from '../plot/interior-set';
-import { HOME_STYLES } from '../../../shared/config/home-style.config';
-import { EXTERIOR_ID } from '../../../shared/lib/home/placement';
-import { yardGroundSupportTiles } from '../../../shared/lib/home/yard-ground';
+import { buildInteriorSet } from '../../../features/home/scenes/interior-set';
+import { HOME_STYLES } from '../../../features/home/config/home-style.config';
+import { EXTERIOR_ID } from '../../../features/home/lib/placement';
+import { yardGroundSupportTiles } from '../../../features/home/lib/yard-ground';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestEventEmitter } from '../../../../testing/phaser.mock';
 import { DistrictLighting } from './district-lighting';

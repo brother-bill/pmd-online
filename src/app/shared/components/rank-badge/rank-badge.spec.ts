@@ -179,7 +179,7 @@ describe('no surface keeps its own copy of the badge', () => {
         'components/dialog/team-management-dialog/team-management-dialog.component.ts',
         'components/overlays/dungeon-hud-overlay/party-sidebar.component.ts',
         'components/dialog/party-dialog/party-dialog.component.ts',
-        'components/dialog/home-visit-dialog/home-visit-dialog.component.ts',
+        '../features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component.ts',
         'components/overlays/chat/chat-widget.component.ts',
         'components/dialog/story-text-dialog/story-text-dialog.component.ts',
     ];

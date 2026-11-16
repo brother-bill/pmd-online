@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { dialogDirs, dialogLabel } from '../../../../../testing/dialog-dirs';
 import { join } from 'node:path';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -40,7 +41,6 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 // reach process via globalThis — a bare `process` fails the bundle step.
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const APP_ROOT = nodeProcess?.cwd() ?? '';
-const DIALOG_DIR = join(APP_ROOT, 'src/app/shared/components/dialog');
 /** Rendered INSIDE panes by the dialogs above (the rail's page chevrons). */
 const CURSOR_LIST_DIR = join(APP_ROOT, 'src/app/shared/components/cursor-list');
 const GLOBAL_STYLES = join(APP_ROOT, 'src/styles.scss');
@@ -280,14 +280,14 @@ describe('dialog focus indicator', () => {
      * the next dialog reintroduces it.
      */
     describe('no dialog re-inlines the ring', () => {
-        const files = componentFiles(DIALOG_DIR);
+        const files = dialogDirs(APP_ROOT).flatMap(componentFiles);
 
         it('finds the dialog components (audit is not scanning an empty dir)', () => {
             expect(files.length).toBeGreaterThan(10);
         });
 
         for (const file of files) {
-            const name = file.slice(DIALOG_DIR.length + 1);
+            const name = dialogLabel(APP_ROOT, file);
             it(`${name}: no focus outline of its own`, () => {
                 expect(INLINED_FOCUS_RING.test(readFileSync(file, 'utf8'))).toBe(false);
             });
@@ -464,7 +464,7 @@ describe('dialog focus indicator', () => {
             return out;
         }
 
-        const files = [...componentFiles(DIALOG_DIR), ...componentFiles(CURSOR_LIST_DIR)];
+        const files = [...dialogDirs(APP_ROOT).flatMap(componentFiles), ...componentFiles(CURSOR_LIST_DIR)];
 
         it('finds control rules to audit (not scanning an empty corpus)', () => {
             const total = files.reduce(

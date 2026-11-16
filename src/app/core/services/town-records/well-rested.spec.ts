@@ -8,7 +8,7 @@ import type { PmdProfile, PmdTownRecords } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { ServerClock } from '../clock/server-clock.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { emptyGardenRecord } from '../../../shared/lib/home/garden';
+import { emptyGardenRecord } from '../../../features/home/lib/garden';
 import { FakeServerClock } from '../../../../testing/fake-server-clock';
 
 /**

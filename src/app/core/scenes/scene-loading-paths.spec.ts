@@ -72,7 +72,7 @@ const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; ro
         routes: ['Friend Area (camp) → Plot'] },
     { file: 'core/scenes/zone/enter-zone.ts', calls: { transitionTo: 2 },
         routes: ['F3 / test API → Zone', 'F3 / test API → Square'] },
-    { file: 'core/scenes/plot/plot.scene.ts', calls: { transitionTo: 1, transitionToKey: 1, transitionToLazy: 2, restartVisit: 1 },
+    { file: 'features/home/scenes/plot.scene.ts', calls: { transitionTo: 1, transitionToKey: 1, transitionToLazy: 2, restartVisit: 1 },
         routes: ['House → Plot', 'Plot → Square (home unavailable)', 'Plot → Friend Area', 'Plot → House',
             'Plot restaged for a visited camp'] },
     { file: 'core/scenes/restaurant/restaurant.scene.ts', calls: { restartVisit: 5 },
@@ -115,8 +115,8 @@ const UNCURTAINED: readonly { file: string; method: string; count: number; why: 
     { file: 'core/scenes/base/base.scene.ts', method: 'restart', count: 3,
         why: 'restartVisit (after beginCurtain), the curtain\'s Retry, and the test API rebuild.' },
     // three.js scenes, not Phaser handoffs: their hosts show their own loading state.
-    { file: 'features/camp-3d/camp-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
-    { file: 'features/home-3d/home-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
+    { file: 'features/home/view-3d/camp/camp-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
+    { file: 'features/home/view-3d/home/home-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
     { file: 'features/colosseum/view-3d/colosseum-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
     { file: 'features/fishing/view-3d/lakeside-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
 ];

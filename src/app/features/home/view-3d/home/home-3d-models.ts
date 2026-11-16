@@ -1,0 +1,172 @@
+import * as THREE from 'three';
+
+import { getFurnitureDef } from '../../config/furniture-registry';
+import { HOME_3D } from '../../config/home-3d.config';
+import { MODEL_REGISTRY, roomModelId, type ModelRow } from '../../../../shared/config/model-registry';
+import { footprintSize, poseHeading, type RoomLayout } from '../../lib/placement';
+import { gridToWorld, headingYaw } from '../../../../shared/lib/three/grid-world';
+import { home3dPiece, homeGrid, type Home3dDefLookup } from './home-3d-layout';
+
+/**
+ * Where a placed room piece stands as a 3D model (owner 2026-11-04: "the 3D
+ * environment that I was asking for"), world units: its slot, the middle of
+ * its turned footprint on the floor, the footprint's size, its turn, and the
+ * height its 2D picture stands to (a model is never drawn much taller).
+ *
+ * A placement at a float anchor and a free heading (doc 73 §5, H3) stands
+ * there and turns by that heading; its footprint is the turned box
+ * (`footprintSize`), which the turned model is scaled to fill.
+ *
+ * The card, box or turnaround stays the piece's picture until the model has
+ * loaded, and for good when its slot is a placeholder or the file misses
+ * (`PmdModelLibrary` hands the placeholder back): nothing here changes what
+ * the room IS, only how one piece is drawn.
+ */
+export interface Home3dModelSpot {
+    readonly instanceId: string;
+    readonly modelId: string;
+    readonly x: number;
+    readonly z: number;
+    readonly w: number;
+    readonly d: number;
+    /** The nearest quarter-turn, as the placement writes it. */
+    readonly rot: number;
+    /** Degrees clockwise on the plan (doc 73 §2.2): what the model turns by, `rot × 90` before doc 73. */
+    readonly heading: number;
+    readonly maxH: number;
+}
+
+/** A model may stand this much taller than its piece's 2D picture before it is scaled down to it. */
+const HEIGHT_ALLOWANCE = 1.15;
+/** A model fills this share of its footprint, so neighbours never touch. */
+const FOOTPRINT_FILL = 0.92;
+
+/** Every standing piece of `room` that has a model slot, in placement order. Floor, rug, wall and surface pieces never do. */
+export function home3dModelSpots(room: RoomLayout, defs: Home3dDefLookup = getFurnitureDef): Home3dModelSpot[] {
+    const grid = homeGrid(room);
+    const spots: Home3dModelSpot[] = [];
+    for (const item of room.placed) {
+        const def = defs(item.furnitureId);
+        if (!def || def.layer !== 'object') continue;
+        const modelId = roomModelId(def.id);
+        if (!modelId) continue;
+        const piece = home3dPiece(room, item, defs);
+        if (!piece) continue;
+        const footprint = footprintSize(def, item);
+        const centre = gridToWorld(grid, item.x + footprint.w / 2, item.y + footprint.h / 2);
+        spots.push({
+            instanceId: item.instanceId,
+            modelId,
+            x: centre.x,
+            z: centre.z,
+            w: footprint.w * HOME_3D.cellWorld,
+            d: footprint.h * HOME_3D.cellWorld,
+            rot: item.rot,
+            heading: poseHeading(item),
+            maxH: piece.kind === 'box' ? piece.height : piece.h,
+        });
+    }
+    return spots;
+}
+
+/**
+ * A spot's identity as drawn: the same piece moved or turned is a new model
+ * placement. A heading off its quarter-turn adds `h<degrees>`, so a quarter-
+ * turn's key is the one it always was.
+ */
+export function home3dModelKey(spot: Home3dModelSpot): string {
+    const off = spot.heading === spot.rot * 90 ? '' : `h${spot.heading}`;
+    return `${spot.instanceId}@${spot.x},${spot.z}:r${spot.rot}${off}`;
+}
+
+/**
+ * Stand a loaded model on its spot: turned by the piece's heading
+ * (clockwise on the plan, as the 2D room turns it; a file's front faces +Z,
+ * towards the open front), scaled uniformly to fill its footprint and no
+ * taller than its picture allows, its base on the floor and its middle on
+ * the footprint's. Returns the holder the room adds.
+ */
+/**
+ * The turn that brings a model's front to face the room (+z, the camera)
+ * at rot 0. The room's Tripo pieces (bed, table, chair, lamp, bookshelf,
+ * 2026-11-04) were generated facing +x, so a bookshelf stood side-on and
+ * the bed lay across its 2x3 footprint; a quarter turn puts the headboard
+ * and the shelves' face against the back wall, as the 2D sprites have them.
+ * Anything not listed faces +z already (or is round).
+ */
+export const HOME_3D_MODEL_FRONT_YAW: Readonly<Partial<Record<string, number>>> = {
+    bed: -Math.PI / 2,
+    table: -Math.PI / 2,
+    chair_wood: -Math.PI / 2,
+    lamp: -Math.PI / 2,
+    bookshelf: -Math.PI / 2,
+};
+
+/**
+ * A linear multiplier on a model's base colour, matching one Tripo piece's
+ * baked texture to the set it stands with. The room's chair came out a
+ * brighter, redder orange than the table it is pulled up to (polish pass
+ * 2026-11-04); its factor is the table texture's mean over the chair's, per
+ * channel in linear light, so the pair reads as one wood. The cure at the
+ * source is a regraded texture at the next derive (`models:tiers`), after
+ * which the row comes out of here.
+ */
+export const HOME_3D_MODEL_GRADE: Readonly<Partial<Record<string, readonly [number, number, number]>>> = {
+    chair_wood: [0.702, 0.82, 0.399],
+};
+
+/** Set a model's grade on its materials. They are shared by every placement, so this SETS, never multiplies. */
+function gradeModel(model: THREE.Object3D, modelId: string): void {
+    const grade = HOME_3D_MODEL_GRADE[modelId];
+    if (!grade) return;
+    model.traverse(node => {
+        const mesh = node as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const material of materials) {
+            const color = (material as Partial<THREE.MeshStandardMaterial>).color;
+            if (color?.isColor) color.setRGB(grade[0], grade[1], grade[2]);
+        }
+    });
+}
+
+export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): THREE.Group {
+    gradeModel(model, spot.modelId);
+    const holder = new THREE.Group();
+    holder.name = `home-3d-model:${spot.instanceId}`;
+    holder.userData['instanceId'] = spot.instanceId;
+    const turn = new THREE.Group();
+    turn.rotation.y = headingYaw(spot.heading);
+    const front = new THREE.Group();
+    front.rotation.y = HOME_3D_MODEL_FRONT_YAW[spot.modelId] ?? 0;
+    front.add(model);
+    turn.add(front);
+    holder.add(turn);
+    holder.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(turn);
+    const size = box.getSize(new THREE.Vector3());
+    if (box.isEmpty() || size.x <= 0 || size.z <= 0) return holder;
+    let scale = Math.min((spot.w * FOOTPRINT_FILL) / size.x, (spot.d * FOOTPRINT_FILL) / size.z);
+    if (size.y > 0 && spot.maxH > 0) scale = Math.min(scale, (spot.maxH * HEIGHT_ALLOWANCE) / size.y);
+    turn.scale.setScalar(scale);
+    const centre = box.getCenter(new THREE.Vector3());
+    turn.position.set(-centre.x * scale, -box.min.y * scale, -centre.z * scale);
+    holder.position.set(spot.x, 0, spot.z);
+    return holder;
+}
+
+/**
+ * The registry the room's library reads. With a staging server in force
+ * (`?assets=`, the dev-only override of doc 30 §3.4), every placeholder slot
+ * is asked for as if shipped, so the owner can judge staged models before
+ * they are uploaded; a slot with no staged file misses once and stays its
+ * picture. Otherwise the registry as it is: a placeholder makes no request.
+ */
+export function home3dModelRegistry(staging: boolean): Readonly<Record<string, ModelRow>> {
+    if (!staging) return MODEL_REGISTRY;
+    const promoted: Record<string, ModelRow> = {};
+    for (const [id, row] of Object.entries(MODEL_REGISTRY) as [string, ModelRow][]) {
+        promoted[id] = row.status === 'shipped' ? row : { ...row, status: 'shipped' };
+    }
+    return promoted;
+}

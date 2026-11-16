@@ -936,7 +936,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             if (!recovered) return failed();
             if (this.scene.key !== Scenes.Plot && await this.save.getStoryFlag('tutorial-skip-home-pending')) {
                 if (!owned()) return false;
-                const { PlotScene } = await import('../plot/plot.scene');
+                const { PlotScene } = await import('../../../features/home/scenes/plot.scene');
                 if (!owned()) return false;
                 const key = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);
                 if (owned()) this.transitionToKey(key, {});

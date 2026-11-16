@@ -809,7 +809,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   Charter feature (`TOWN_FEATURES`: chat, pond, yard, dojo, restaurant …),
   so a door and its Charter row cannot disagree. Story beats in a scene are
   raised through `StoryDirectorService.moment()`.
-- Home tiers: `clampHomeTier()` / `HOME_TIER_COUNT` (`shared/config/home.config.ts`)
+- Home tiers: `clampHomeTier()` / `HOME_TIER_COUNT` (`features/home/config/home.config.ts`)
   before indexing any `*ByTier` table.
 - Unlock ledger: `prizeSource` is passed explicitly by the call site that
   grants a prize — never derived from the roster entry's origin.

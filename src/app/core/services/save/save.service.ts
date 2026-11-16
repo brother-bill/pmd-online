@@ -1,4 +1,4 @@
-import { growHomeRooms } from '../../../shared/lib/home/home-growth';
+import { growHomeRooms } from '../../../features/home/lib/home-growth';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { ArrivedAs, Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
@@ -21,9 +21,9 @@ import type {
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import type { PrizeSource, UnlockRunRef } from '@singularity/pmd-contracts';
-import { FurnitureTransferJournal } from '../home/furniture-transfer.journal';
-import { isPlaced, movedInstance, ownedCopies } from '../../../shared/lib/home/transfer-recovery';
-import { decideDeedRepair, readDeedReceipt } from '../../../shared/lib/home/deed-recovery';
+import { FurnitureTransferJournal } from '../../../features/home/services/furniture-transfer.journal';
+import { isPlaced, movedInstance, ownedCopies } from '../../../features/home/lib/transfer-recovery';
+import { decideDeedRepair, readDeedReceipt } from '../../../features/home/lib/deed-recovery';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import {
@@ -73,8 +73,8 @@ import {
     housingFor,
     planCampLedger,
     type HousingContext,
-} from '../../../shared/lib/camps/camp-housing';
-import type { CampSlug } from '../../../shared/config/camps.config';
+} from '../../../features/home/lib/camps/camp-housing';
+import type { CampSlug } from '../../../features/home/config/camps.config';
 import {
     canTransitionMission,
     normaliseMissionDocs,

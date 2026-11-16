@@ -5,7 +5,7 @@ import {
     isMeleeRange,
     isMoveBpAllowedForEnemy,
 } from './balance.config';
-import { HOME_TIER_COUNT } from './home.config';
+import { HOME_TIER_COUNT } from '../../features/home/config/home.config';
 
 describe('balance.config', () => {
     it('bounds zone ambience resources and supplies shared water and biome defaults', () => {

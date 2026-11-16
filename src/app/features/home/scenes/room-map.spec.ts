@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+import {
+    ROOM_ORIGIN,
+    roomCameraBounds,
+    roomColliders,
+    roomMap,
+    roomWalkBounds,
+    safeRoomCell,
+    atRoomDoor,
+    roomDescriptor,
+} from './room-map';
+import { CELL_PX, WALL_FACE_PX, cellToWorld, worldToCell } from '../lib/furniture-draw';
+import { roomBlocked, roomDoor, tentRoom } from '../lib/placement';
+import type { RoomLayout, PlacedItem } from '../lib/placement';
+import { getFurnitureDef } from '../config/furniture-registry';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { Scenes } from '../../../shared/enums/scenes';
+
+function placed(id: string, x: number, y: number, rot: 0 | 1 = 0): PlacedItem {
+    return { instanceId: id, furnitureId: id, x, y, rot, layer: getFurnitureDef(id)!.layer };
+}
+const saved: RoomLayout = { id: 'main', w: 12, h: 8, placed: [
+    placed('bed', 1, 1, 1), placed('chair_wood', 7, 4), placed('rug_round', 4, 3),
+] };
+
+describe('saved bases become walkable rooms', () => {
+    it('uses saved dimensions and placements without mutating the save', () => {
+        const before = structuredClone(saved);
+        const map = roomMap(saved);
+        const descriptor = roomDescriptor(saved);
+        expect(map.width * map.tilewidth).toBe(saved.w * CELL_PX);
+        // The room's rows, plus the wall face's row above row 0 (#1583).
+        expect(map.height * map.tileheight).toBe(saved.h * CELL_PX + ROOM_ORIGIN.y);
+        expect(descriptor.key).toBe(Scenes.HomeRoom);
+        // The door cell (5, 7), one row further down than before the shift.
+        expect(descriptor.spawnDefault).toEqual({ x: 88, y: 136 });
+        roomColliders(saved);
+        expect(saved).toEqual(before);
+    });
+
+    it('makes exactly the validator’s blocked cells solid, including rotated furniture', () => {
+        const blocked = roomBlocked(saved);
+        const colliders = roomColliders(saved);
+        expect(colliders).toHaveLength(blocked.size);
+        for (const collider of colliders) {
+            expect(collider.kind).toBe('rect');
+            if (collider.kind !== 'rect') continue;
+            const cell = worldToCell(ROOM_ORIGIN, collider.x, collider.y);
+            expect(blocked.has(`${cell.x},${cell.y}`)).toBe(true);
+            expect(collider.w).toBe(CELL_PX);
+        }
+        expect(blocked.has('3,2')).toBe(true);
+        expect(blocked.has('4,3')).toBe(false);
+    });
+
+    it('walls off every cell a piece off the grid overlaps (doc 73 H1)', () => {
+        // A 1×1 chair at (2.5, 3.5) reaches into four cells; the walker
+        // meets a wall on each, as the door-path rule already assumes.
+        const room: RoomLayout = { id: 'main', w: 8, h: 6, placed: [{ ...placed('chair_wood', 0, 0), x: 2.5, y: 3.5 }] };
+        const solid = roomColliders(room)
+            .filter(c => c.kind === 'rect' && c.y > ROOM_ORIGIN.y)
+            .map(c => c.kind === 'rect' ? worldToCell(ROOM_ORIGIN, c.x, c.y) : null);
+        expect(solid).toEqual(expect.arrayContaining([{ x: 2, y: 3 }, { x: 3, y: 3 }, { x: 2, y: 4 }, { x: 3, y: 4 }]));
+        expect(solid).toHaveLength(4);
+        expect(safeRoomCell(room, { x: 3, y: 4 })).toEqual(roomDoor(room));
+    });
+
+    it('preserves free positions and rescues walkers trapped by live edits', () => {
+        expect(safeRoomCell(saved, { x: 5, y: 5 })).toEqual({ x: 5, y: 5 });
+        expect(safeRoomCell(saved, { x: 7, y: 4 })).toEqual(roomDoor(saved));
+        expect(safeRoomCell(saved, { x: 20, y: 20 })).toEqual(roomDoor(saved));
+        const sealed: RoomLayout = { id: 'main', w: 8, h: 6, placed: [
+            placed('table', 0, 2), placed('table', 2, 2),
+            placed('table', 4, 2), placed('table', 6, 2),
+        ] };
+        expect(safeRoomCell(sealed, { x: 1, y: 1 })).toEqual(roomDoor(sealed));
+    });
+
+    it('offers the exit at the threshold, never on arbitrary empty floor', () => {
+        for (const shapes of BALANCE.homeRoomsByTier) {
+            for (const [w, h] of shapes) {
+                const room: RoomLayout = { id: 'main', w, h, placed: [] };
+                expect(atRoomDoor(room, roomDoor(room))).toBe(true);
+                expect(atRoomDoor(room, { x: 1, y: 1 })).toBe(false);
+            }
+        }
+    });
+
+    it('gives tier-zero saves transient geometry without granting furniture', () => {
+        const room = tentRoom();
+        expect(room.placed).toEqual([]);
+        expect(safeRoomCell(room, { x: 1, y: 1 })).toEqual({ x: 1, y: 1 });
+        room.placed.push(placed('chair_wood', 1, 1));
+        expect(tentRoom().placed).toEqual([]);
+    });
+
+    it('shifts the whole room one row down, so the wall face is inside the camera (#1583)', () => {
+        // The face is row 0 plus the row above it, and the camera's bounds
+        // start at y 0: cell (0,0) has to sit one row down for the top half
+        // of the wall to be on screen at all.
+        expect(ROOM_ORIGIN).toEqual({ x: 0, y: WALL_FACE_PX - CELL_PX });
+        expect(ROOM_ORIGIN.y).toBe(CELL_PX);
+
+        // Colliders: the wall row's cells are at world y 16, not 0.
+        const wallRow = roomColliders(saved).filter(c => c.kind === 'rect' && c.y === ROOM_ORIGIN.y);
+        expect(wallRow).toHaveLength(saved.w);
+
+        // Spawn: the middle of the door cell, through the same origin.
+        const door = roomDoor(saved);
+        const doorWorld = cellToWorld(ROOM_ORIGIN, door.x, door.y);
+        expect(roomDescriptor(saved).spawnDefault).toEqual({
+            x: doorWorld.x + CELL_PX / 2,
+            y: doorWorld.y + CELL_PX / 2,
+        });
+
+        // Physics: every floor row and nothing above it — not row 0, not the face.
+        expect(roomWalkBounds(saved)).toEqual({
+            x: 0,
+            y: ROOM_ORIGIN.y + CELL_PX,
+            width: saved.w * CELL_PX,
+            height: (saved.h - 1) * CELL_PX,
+        });
+        const walk = roomWalkBounds(saved);
+        expect(walk.y + walk.height).toBe(doorWorld.y + CELL_PX);
+
+        // Camera: the whole face, from world y 0 to the bottom of the room —
+        // exactly the map, so the district base and the room agree.
+        const camera = roomCameraBounds(saved);
+        const map = roomMap(saved);
+        expect(camera).toEqual({ width: map.width * CELL_PX, height: map.height * CELL_PX });
+        expect(cellToWorld(ROOM_ORIGIN, 0, 1).y - WALL_FACE_PX).toBe(0);
+        expect(camera.height).toBe(doorWorld.y + CELL_PX);
+    });
+});

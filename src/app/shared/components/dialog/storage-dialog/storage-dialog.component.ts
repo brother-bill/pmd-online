@@ -16,7 +16,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
-import { PlotLoansService } from '../../../../core/services/home/plot-loans.service';
+import { PlotLoansService } from '../../../../features/home/services/plot-loans.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';

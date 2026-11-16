@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { TeamNameService } from './team-name.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
-import { HomeService } from '../home/home.service';
+import { HomeService } from '../../../features/home/services/home.service';
 import type { PmdProfile } from '../database/database.service';
 import type { ProfileMutation } from '../save/save.service';
 import { DEFAULT_TEAM_NAME, TEAM_NAMED_FLAG } from '../../../shared/lib/team/team-name';

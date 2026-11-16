@@ -1,7 +1,7 @@
 /**
  * Scores a PixelLab redraw batch's candidates before the pick
  * (docs/art/perspective-redraw-2026-10.md §3). The measures are
- * `shared/lib/home/redraw-candidate.ts`'s, which are the projection audit's
+ * `features/home/lib/redraw-candidate.ts`'s, which are the projection audit's
  * own: feet gap, rule (d), the box cut and its stretch, plus the two the
  * stage camera adds (a box fills its width; a box stands on its whole front
  * edge, which a corner-on drawing does not).
@@ -26,8 +26,8 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
-import { getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
-import { scoreFrontCandidate, scoreTurnCandidate } from '../src/app/shared/lib/home/redraw-candidate.ts';
+import { getFurnitureDef } from '../src/app/features/home/config/furniture-registry.ts';
+import { scoreFrontCandidate, scoreTurnCandidate } from '../src/app/features/home/lib/redraw-candidate.ts';
 import { decodePng } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
 
 interface BatchPiece {

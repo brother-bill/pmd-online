@@ -77,7 +77,7 @@ outdoor plot (B3D-2, #1237).
   `Game.headlessStep`. Its canvas is hidden, never destroyed. Arcade
   physics, the walker's keys and pad (Phaser's own listeners), the walk-up
   prompt and every verb run exactly as they do in 2D.
-- **The facts** (`PlotFacts`, `core/services/home/camp-3d-walk.service.ts`)
+- **The facts** (`PlotFacts`, `features/home/services/camp-3d-walk.service.ts`)
   are read once when the view opens: the painting (texture key, CDN path,
   map size), `yardOrigin`, the yard room and its pieces, the house on its
   door (`home3dYardHouse`), and the road sign. `PlotScene.campFacts()`
@@ -88,12 +88,12 @@ outdoor plot (B3D-2, #1237).
   hidden), the chat lines, the ground pickups, a story's cast
   (`stageActors`), and Phaser's main camera (`camera`: its center and
   whether it follows the walker). `plotFrame()`
-  (`core/scenes/plot/plot-frame.ts`) is the pure builder, the twin of
+  (`features/home/scenes/plot-frame.ts`) is the pure builder, the twin of
   `roomFrame()`.
 - **The vocabulary is shared with the room.** `WalkActorFrame`,
   `WalkKeyedActorFrame`, `WalkLeaderFrame`, `WalkPromptFrame`,
   `WalkChatLine`, `WalkPickupFrame` and `WalkStageActorFrame` live in
-  `core/services/home/walk-frame.ts`. `Home3dRoomFrame` and `PlotFrame` are
+  `features/home/services/walk-frame.ts`. `Home3dRoomFrame` and `PlotFrame` are
   both built from them, so a ghost or a bubble is drawn the same way
   indoors and out.
 - **Units.** A frame is in plot-world px, the painting's own pixels, with no
@@ -108,7 +108,7 @@ outdoor plot (B3D-2, #1237).
   `Camp3dWalkService.leavePlot()`, which resolves only once the view has
   disposed and Phaser is awake. It is awaited as `Home3dWalkService.leaveRoom`
   is.
-- **The view** (`features/camp-3d/camp-3d-view.component.ts`, lazy) fetches
+- **The view** (`features/home/view-3d/camp/camp-3d-view.component.ts`, lazy) fetches
   the heightmap and the garden day, builds `Camp3dScene` on its own
   canvas, steps the camera input after each drawn frame (`framed`), and
   floats the prompt and chat chips through the drawn camera
@@ -116,7 +116,7 @@ outdoor plot (B3D-2, #1237).
   time of day at most every `CAMP_3D.phaseCheckMs` (5 s), through
   `CAMP_3D.phaseTimes` (dawn and night are `night`, morning and day are
   `day`, evening and dusk are `golden`).
-- **The host** (`shared/components/overlays/camp-3d/camp-3d-walk-host.component.ts`)
+- **The host** (`features/home/ui/camp-3d/camp-3d-walk-host.component.ts`)
   is mounted from `phaser-game.component.html` while the camp is offered,
   open or interrupted, and holds the view behind one `@defer`. The HUD dock's
   slot 10 shows "2D view" in 3D and "3D view (preview)" in 2D. The room walk
@@ -133,7 +133,7 @@ only whether the 3D view is up. `offered` is true when ALL of these hold:
 
 1. a source is attached (an outdoor plot is standing);
 2. the camp is in the pilot: `CAMP_3D_TERRAINS` in
-   `shared/config/camp-3d-pilot.config.ts`, read through the
+   `features/home/config/camp-3d-pilot.config.ts`, read through the
    `CAMP_3D_PILOT_TERRAINS` token so a spec can move a camp in or out;
 3. the device can draw it: `HOME_3D_DEVICE()` is null (asked once per
    attach, since the check makes a trial WebGL context);
@@ -144,7 +144,7 @@ The view is OPEN when it is offered, the camp preference is `3d`, and no
 context has been lost on this visit.
 
 - **The preference** is `CampRendererPreferenceService`
-  (`core/services/home/camp-renderer-preference.service.ts`), localStorage key
+  (`features/home/services/camp-renderer-preference.service.ts`), localStorage key
   `pmd:camp-renderer-v2` (`CAMP_RENDERER_STORAGE_KEY`). It is its own choice,
   separate from the room's (`home-renderer-preference.service.ts`), because a
   player who likes the 3D room may still want the painted camp.
@@ -200,7 +200,7 @@ each scene today, in the same shape:
   and then calls `forceContextLoss()`. A throw during the build frees what was
   built and the context before it rethrows.
 
-`Home3dScene` (`features/home-3d/home-3d-scene.ts`) and `Camp3dScene` both
+`Home3dScene` (`features/home/view-3d/home/home-3d-scene.ts`) and `Camp3dScene` both
 carry all of this. `LakesideScene` (`features/fishing/view-3d/lakeside-scene.ts`)
 has an older, looser version: its own renderer, a `bench`, and a dispose
 that ends in `forceContextLoss()`. When the next view arrives, extract the
@@ -293,11 +293,11 @@ B3D-5, #1245, with the slots in B3D-11, #1254.
 
 ### 3.4 `Camp3dScene`: what it draws
 
-`features/camp-3d/camp-3d-scene.ts` (B3D-9, #1250). It was rebuilt in the
+`features/home/view-3d/camp/camp-3d-scene.ts` (B3D-9, #1250). It was rebuilt in the
 same PR to match the owner's approved vertical slice (2026-11-02: pmd-online
 draft PR #1243, branch `pilot/camp-3d-tripo-models`,
 `docs/art/camp-3d-tripo-pilot/README.md`, "Vertical slice: technique +
-settings"). Every number is in `CAMP_3D` (`shared/config/camp-3d.config.ts`).
+settings"). Every number is in `CAMP_3D` (`features/home/config/camp-3d.config.ts`).
 
 - **Ground.** `campWorld()` (`camp-world.ts`) is the authored heightfield
   inside the camp, where the walker stands. Outside it, fbm hills climb to a
@@ -381,7 +381,7 @@ which the service worker's `local-assets` group already caches.
 - **To re-author by hand**: open the PNG in any editor that keeps 8-bit
   grayscale (no color profile, no alpha) and paint it. Lighter is higher.
   Keep the yard square flat at the door's value. Then run
-  `pnpm run test:dir src/app/features/camp-3d/camp-heightfield.spec.ts`. It
+  `pnpm run test:dir src/app/features/home/view-3d/camp/camp-heightfield.spec.ts`. It
   decodes the committed PNG (`src/testing/gray-png.ts`) and fails if:
   - the size is not one texel per 8 px;
   - the yard square is not flat at the door's height;
@@ -402,7 +402,7 @@ which the service worker's `local-assets` group already caches.
 ## §5 Prop colliders, and why only some camps have them
 
 **Off the pilot, a camp's props have no body, on purpose**
-(`core/scenes/plot/base-ground.ts`'s header). A collider big enough to read as
+(`features/home/scenes/base-ground.ts`'s header). A collider big enough to read as
 a building seals the narrow camps: there the garden is a 72 px path, and a
 112 px house across it leaves a base with no way out. So in 2D the house is
 drawn, feet-anchored and y-sorted, and only the yard's placement rule treats it
@@ -412,7 +412,7 @@ In 3D a walker passing through a house reads as broken. So on the terrains in
 `PLOT_PROP_COLLIDER_TERRAINS` (`camp-3d-pilot.config.ts`: the Forest, the
 Cave Stop and the Spring since 2026-11-04, the Snow, the Garden, the Cliff
 and the Canyon since 2026-11-05: every camp),
-`plotPropColliders()` (`core/scenes/plot/plot-prop-colliders.ts`, pure, B3D-7,
+`plotPropColliders()` (`features/home/scenes/plot-prop-colliders.ts`, pure, B3D-7,
 #1247) builds three families of box:
 
 - **the house** (`houseColliderBoxes`): the rows above the doorway
@@ -473,14 +473,14 @@ grass clumps and torch posts. These are the pilot's 15 Tripo models
   nothing, asks for nothing, and moves no tree, so with every row a
   placeholder the camp is the camp from before #3519, instance for
   instance (`camp-3d-scenery.spec.ts`, `camp-3d-foliage.spec.ts`).
-- **The list.** `CAMP_SCENERY` (`shared/config/camp-scenery.config.ts`).
+- **The list.** `CAMP_SCENERY` (`features/home/config/camp-scenery.config.ts`).
   The Forest has 30 pieces in four groups: north (the trail's mouth, the
   log and boulder), west and east (along the tree bank) and south (the
   trail toward the camera, framed by two torches). Each piece has an `id`,
   a `kind`, `x`/`y` in painting px, a `yaw` in degrees, an optional
   `scale`, and a `rank`. Since 2026-11-05 every camp has its own list and
   its own kinds (§5.3); every camp is placed.
-- **Standing it.** `campSceneryPlacements` (`features/camp-3d/camp-3d-scenery.ts`)
+- **Standing it.** `campSceneryPlacements` (`features/home/view-3d/camp/camp-3d-scenery.ts`)
   places each piece at `CampHeightfield.toWorld`. It then sinks the piece
   under the lowest ground beneath its base (`SCENERY_FOOTPRINT[kind].base`,
   rotated as three.js rotates it) by `CAMP_3D.scenery.sink`, so a slope
@@ -559,7 +559,7 @@ bottom-left one, under the starter tent. They are deleted from the map, and
 `src/testing/fixtures/forest-obstacles.json` is regenerated
 (`pnpm run emit:map-obstacles forest`).
 
-**The rule** (`core/scenes/plot/camp-map-walls.spec.ts`, for every
+**The rule** (`features/home/scenes/camp-map-walls.spec.ts`, for every
 `PLOT_PROP_COLLIDER_TERRAINS` camp): every collider on the map is part of the
 tree wall. It must touch or overlap, through other colliders, the map's
 border. A solid thing drawn inside the clearing is the plot's own box (§5),
@@ -651,7 +651,7 @@ the dungeon haul, the pond and the workshop shelf. A pickup is a small daily
 trickle of the starter crafting inputs, never a farm (B3D-6, #1246; the scene
 half B3D-8, #1248).
 
-- **The nodes** are `CAMP_PICKUPS` (`shared/config/camp-pickups.config.ts`),
+- **The nodes** are `CAMP_PICKUPS` (`features/home/config/camp-pickups.config.ts`),
   keyed by terrain, authored on the Forest and the Cave Stop, the same three
   on each: `fallen-branch` (1 wood), `twig-pile` (2 twigs) and `tall-grass`
   (2 plant fiber). The Spring has two (`fallen-branch`, `tall-grass`): its
@@ -663,7 +663,7 @@ half B3D-8, #1248).
   standing on the door), outside the largest yard square, and at least
   `BALANCE.walkUpPromptRadiusPx` from the door, the sign, the three friend-plot
   signs and each other.
-- **The rules** (`shared/lib/home/camp-pickups.ts`, pure): `isAvailable`,
+- **The rules** (`features/home/lib/camp-pickups.ts`, pure): `isAvailable`,
   `take`, `regrowsOn` and `pickupStamps`. A node regrows
   `BALANCE.campPickups.regrowGameDays` (1) **garden** days after it is taken.
   The day is `GardenService`'s: the game day on a trusted clock, never behind
@@ -675,7 +675,7 @@ half B3D-8, #1248).
   garden day it was last taken. It is per terrain, so moving the base and
   back never hands the old camp's nodes back early. `home` is free-form in
   the schema, so this needed no schema bump and no contract change.
-- **The order** (`CampPickupsService`, `core/services/home/camp-pickups.service.ts`):
+- **The order** (`CampPickupsService`, `features/home/services/camp-pickups.service.ts`):
   1. roll the garden to the reachable day;
   2. stamp the node in town records (`TownRecordsService.mutatePickups`);
   3. only then pay, through `ItemGrantService` under
@@ -720,7 +720,7 @@ keyed off.
 | Authored scenery (§5.1, §5.3), by kind (`SCENERY_KINDS`, `CAMP_SCENERY_KINDS`) | `scenery_<kind>` | `sceneryModelId` | 33 |
 
 The house asks its slots in order (`camp3dHouseModelIds`,
-`shared/lib/home/camp-model-ids.ts`), the first model that comes standing: the
+`features/home/lib/camp-model-ids.ts`), the first model that comes standing: the
 structure the plot stands for the owner (`Home3dYardHouse.intended`, even while
 the CDN lacks its sheets and the plot draws a stand-in), then the one it draws.
 So a themed owner's camp stands its `house_h1sNN` once the file is on the
@@ -1177,7 +1177,7 @@ The pilot built one biome into `CAMP_3D`: oaks and conifers, a meadow, a
 pond off the west edge, a valley rim, the slice's warm light. Snow, a canyon,
 a cave or a spring drawn with it would be wrong. So what a camp's world is
 made of is now one typed row per camp, `CAMP_BIOMES`
-(`shared/config/camp-biome.config.ts`, free of three.js), read by the scene
+(`features/home/config/camp-biome.config.ts`, free of three.js), read by the scene
 through `campBiome(terrainId)`:
 
 | Field | Read by | What it says |

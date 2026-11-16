@@ -37,7 +37,7 @@ export const pmdProfileSchema = {
          *
          * Free-form rather than a typed sub-schema: a declared object costs
          * a profile version for each field it ever grows, and the reader
-         * (`shared/lib/home/deed-recovery.ts`) validates the shape anyway
+         * (`features/home/lib/deed-recovery.ts`) validates the shape anyway
          * before letting it credit anything. `{}` — what a settled purchase
          * writes, since a merge patch cannot delete a key — and absent both
          * mean "no purchase in flight", which is what every pre-v5 save has.

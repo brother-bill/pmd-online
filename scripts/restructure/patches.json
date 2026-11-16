@@ -33,5 +33,75 @@
         "file": "src/app/features/colosseum/view-3d/colosseum-3d-chunk.spec.ts",
         "find": "/features\\/colosseum-3d\\//",
         "replace": "/view-3d\\/colosseum-3d-/"
+    },
+    {
+        "file": "src/app/features/home/view-3d/camp/camp-3d-chunk.spec.ts",
+        "find": "join('src', 'app', 'shared', 'components', 'overlays', 'camp-3d', 'camp-3d-walk-host.component.ts')",
+        "replace": "join('src', 'app', 'features', 'home', 'ui', 'camp-3d', 'camp-3d-walk-host.component.ts')"
+    },
+    {
+        "file": "src/app/features/home/view-3d/camp/camp-3d-chunk.spec.ts",
+        "find": "/from\\s+['\"][^'\"]*features\\/camp-3d\\/|import\\(\\s*['\"][^'\"]*features\\/camp-3d\\//",
+        "replace": "/from\\s+['\"][^'\"]*view-3d\\/camp\\/|import\\(\\s*['\"][^'\"]*view-3d\\/camp\\//"
+    },
+    {
+        "file": "src/app/features/home/view-3d/camp/camp-3d-chunk.spec.ts",
+        "find": "expect(host.match(/features\\/camp-3d\\/[\\w-]+/g)).toEqual(['features/home/view-3d/camp/camp-3d-view']);",
+        "replace": "expect(host.match(/view-3d\\/camp\\/[\\w-]+/g)).toEqual(['view-3d/camp/camp-3d-view']);"
+    },
+    {
+        "file": "src/app/features/home/view-3d/home/home-3d-chunk.spec.ts",
+        "find": "join('src', 'app', 'shared', 'components', 'overlays', 'home-3d', 'home-3d-overlay.component.ts')",
+        "replace": "join('src', 'app', 'features', 'home', 'ui', 'home-3d', 'home-3d-overlay.component.ts')"
+    },
+    {
+        "file": "src/app/features/home/view-3d/home/home-3d-chunk.spec.ts",
+        "find": "join('src', 'app', 'shared', 'components', 'overlays', 'home-3d', 'home-3d-walk-host.component.ts')",
+        "replace": "join('src', 'app', 'features', 'home', 'ui', 'home-3d', 'home-3d-walk-host.component.ts')"
+    },
+    {
+        "file": "src/app/features/home/view-3d/home/home-3d-chunk.spec.ts",
+        "find": "/features\\/home-3d\\//.test(",
+        "replace": "/view-3d\\/home\\//.test("
+    },
+    {
+        "file": "src/app/shared/config/ui-colours.config.spec.ts",
+        "find": "source('app/features/home-3d/home-3d-view.component.ts')",
+        "replace": "source('app/features/home/view-3d/home/home-3d-view.component.ts')"
+    },
+    {
+        "file": "src/app/shared/config/ui-colours.config.spec.ts",
+        "find": "source('app/features/camp-3d/camp-3d-view.component.ts')",
+        "replace": "source('app/features/home/view-3d/camp/camp-3d-view.component.ts')"
+    },
+    {
+        "file": "src/app/shared/config/ui-colours.config.spec.ts",
+        "find": "source('app/shared/components/overlays/home-3d/home-3d-walk-host.component.ts')",
+        "replace": "source('app/features/home/ui/home-3d/home-3d-walk-host.component.ts')"
+    },
+    {
+        "file": "src/app/shared/config/ui-colours.config.spec.ts",
+        "find": "source('app/shared/components/overlays/camp-3d/camp-3d-walk-host.component.ts')",
+        "replace": "source('app/features/home/ui/camp-3d/camp-3d-walk-host.component.ts')"
+    },
+    {
+        "file": "src/app/shared/components/rank-badge/rank-badge.spec.ts",
+        "find": "'components/dialog/home-visit-dialog/home-visit-dialog.component.ts'",
+        "replace": "'../features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component.ts'"
+    },
+    {
+        "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
+        "find": "file: `${DIALOGS}/home-visit-dialog/home-visit-dialog.component.ts`",
+        "replace": "file: 'src/app/features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component.ts'"
+    },
+    {
+        "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
+        "find": "file: `${DIALOGS}/home-residents-dialog/home-residents-dialog.component.ts`",
+        "replace": "file: 'src/app/features/home/ui/dialog/home-residents-dialog/home-residents-dialog.component.ts'"
+    },
+    {
+        "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
+        "find": "file: `${OVERLAYS}/home-editor/home-editor.component.ts`",
+        "replace": "file: 'src/app/features/home/ui/home-editor/home-editor.component.ts'"
     }
 ]

@@ -15,10 +15,10 @@ import {
     sanitizeHouseId,
 } from './house-registry';
 import type { HouseDef, HouseId } from './house-registry';
-import { STARTER_HOME_FAMILIES, STARTER_HOME_THEMES, starterHomeTheme, starterTerrainFor } from './starter-home.config';
-import type { StarterHomeTheme } from './starter-home.config';
+import { STARTER_HOME_FAMILIES, STARTER_HOME_THEMES, starterHomeTheme, starterTerrainFor } from '../../features/home/config/starter-home.config';
+import type { StarterHomeTheme } from '../../features/home/config/starter-home.config';
 import { CAMP_IDS } from './terrain-registry';
-import { houseSheetGeometryValid, houseSheetUsable, resolveHouseVisual } from '../lib/home/house-visual';
+import { houseSheetGeometryValid, houseSheetUsable, resolveHouseVisual } from '../../features/home/lib/house-visual';
 import { sheetFrameName } from '../lib/dungeon/sheets/sheet-manifest';
 import type { SheetEntry } from '../lib/dungeon/sheets/sheet-manifest';
 import STAGED_ENTRIES from '../../../../docs/art/themed-house-2474/staging/objects/manifest-entries.json';

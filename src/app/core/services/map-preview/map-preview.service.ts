@@ -32,8 +32,8 @@ async function loadPreviewScene(key: MapPreviewSceneKey): Promise<new (...args: 
         case Scenes.DistrictSouth: return (await import('../../scenes/district/landing.scene')).LandingScene;
         case Scenes.Club: return (await import('../../../features/rhythm/scenes/club.scene')).ClubScene;
         case Scenes.Restaurant: return (await import('../../scenes/restaurant/restaurant.scene')).RestaurantScene;
-        case Scenes.Plot: return (await import('../../scenes/plot/plot.scene')).PlotScene;
-        case Scenes.HomeRoom: return (await import('../../scenes/plot/home-room.scene')).HomeRoomScene;
+        case Scenes.Plot: return (await import('../../../features/home/scenes/plot.scene')).PlotScene;
+        case Scenes.HomeRoom: return (await import('../../../features/home/scenes/home-room.scene')).HomeRoomScene;
         case Scenes.BeachIntro: return (await import('../../scenes/beach-intro/beach-intro.scene')).BeachIntroScene;
         case Scenes.Zone: return (await import('../../scenes/zone/zone.scene')).ZoneScene;
         case Scenes.MapPreview: return (await import('../../scenes/map-preview/backdrop-preview.scene')).BackdropPreviewScene;

@@ -15,7 +15,7 @@ import {
 } from './wiki.content';
 import { enNode, enText } from '../../../testing/en-pack';
 import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes.config';
-import { FURNITURE_SETS } from '../../shared/config/furniture-sets.config';
+import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { firstClearLevelCap } from '../../shared/lib/dungeon/progression/first-clear-cap';
 import { calculatePMDDamage } from '../../shared/lib/pokemon-data/pmd-damage';

@@ -2,14 +2,14 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { GardenService } from '../../../../core/services/home/garden.service';
-import type { GardenRollReport } from '../../../../core/services/home/garden.service';
-import { HomeEditorStore } from '../../../../core/services/home/home-editor.store';
-import { HomeVisitStore } from '../../../../core/services/home/home-visit.store';
+import { GardenService } from '../../../../features/home/services/garden.service';
+import type { GardenRollReport } from '../../../../features/home/services/garden.service';
+import { HomeEditorStore } from '../../../../features/home/services/home-editor.store';
+import { HomeVisitStore } from '../../../../features/home/services/home-visit.store';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
-import type { FlowerState } from '../../../lib/home/garden';
-import type { PlacedItem, RoomLayout } from '../../../lib/home/placement';
+import type { FlowerState } from '../../../../features/home/lib/garden';
+import type { PlacedItem, RoomLayout } from '../../../../features/home/lib/placement';
 import { DebugGardenPanelComponent } from './debug-garden-panel.component';
 
 /**

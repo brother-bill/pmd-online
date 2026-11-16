@@ -1,10 +1,10 @@
 import { signal } from '@angular/core';
-import { HomeEditorStore } from '../home/home-editor.store';
-import { HomeService } from '../home/home.service';
-import { HomeVisitStore } from '../home/home-visit.store';
+import { HomeEditorStore } from '../../../features/home/services/home-editor.store';
+import { HomeService } from '../../../features/home/services/home.service';
+import { HomeVisitStore } from '../../../features/home/services/home-visit.store';
 import { SyncService } from '../sync/sync.service';
 import { DailyCycleService } from '../daily/daily-cycle.service';
-import { FurnitureTransferRecovery } from '../home/furniture-transfer.recovery';
+import { FurnitureTransferRecovery } from '../../../features/home/services/furniture-transfer.recovery';
 import { LoggerService } from '../logger/logger.service';
 import { TestBed } from '@angular/core/testing';
 import { SaveService } from './save.service';

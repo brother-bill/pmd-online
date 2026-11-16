@@ -38,22 +38,22 @@
     "kind": "card; diagnostic box parameters were temporary lookup inputs"
   },
   "renderer_blobs": {
-    "src/app/features/home-3d/home-3d-box.ts": {
+    "src/app/features/home/view-3d/home/home-3d-box.ts": {
       "diagnostic_blob": "09b9e54dac4236965969505570683806d0770905",
       "canonical_blob": "09b9e54dac4236965969505570683806d0770905",
       "same_file": true
     },
-    "src/app/features/home-3d/home-3d-layout.ts": {
+    "src/app/features/home/view-3d/home/home-3d-layout.ts": {
       "diagnostic_blob": "60a71e2fadd5600115d2989e264a33883ef1d803",
       "canonical_blob": "60a71e2fadd5600115d2989e264a33883ef1d803",
       "same_file": true
     },
-    "src/app/features/home-3d/home-3d-art.ts": {
+    "src/app/features/home/view-3d/home/home-3d-art.ts": {
       "diagnostic_blob": "9e21592c61f6bc198d71d212eae119e9af0547b1",
       "canonical_blob": "9e21592c61f6bc198d71d212eae119e9af0547b1",
       "same_file": true
     },
-    "src/app/features/home-3d/home-3d-room.ts": {
+    "src/app/features/home/view-3d/home/home-3d-room.ts": {
       "diagnostic_blob": "4070ea7bcfa5308c1ceb579e73851dd60b4310b3",
       "canonical_blob": "f8c77edb83df00cc43aac30a4d6910eca8fea61c",
       "same_file": false

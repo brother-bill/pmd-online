@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { HOME_3D } from '../../config/home-3d.config';
+import { HOME_3D } from '../../../features/home/config/home-3d.config';
 import { PmdActorBillboards, type PmdBillboardActor } from './pmd-actor-billboards';
 import type { PmdBillboard } from './pmd-billboard';
 

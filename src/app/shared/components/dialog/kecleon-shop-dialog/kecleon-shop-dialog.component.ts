@@ -61,13 +61,13 @@ import { FriendAreasDialogComponent, type FriendAreasData } from '../friend-area
 import { TerrainPickerDialogComponent } from '../terrain-picker-dialog/terrain-picker-dialog.component';
 import type { TerrainPickerData } from '../terrain-picker-dialog/terrain-picker-dialog.component';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { HomeTerrainService } from '../../../../core/services/home/home-terrain.service';
+import { HomeTerrainService } from '../../../../features/home/services/home-terrain.service';
 import { getEmoteDef } from '../../../config/emote-registry';
 import { EmoteService } from '../../../../core/services/emote/emote.service';
 import type { ShopKind, ShopStockEntry, WaresCategory } from '../../../config/shop.config';
-import { isPlaceholderFurniture } from '../../../config/furniture-registry';
+import { isPlaceholderFurniture } from '../../../../features/home/config/furniture-registry';
 import { CraftingService } from '../../../../core/services/crafting/crafting.service';
-import { isFurniturePlaced, ownedCopies } from '../../../lib/home/transfer-recovery';
+import { isFurniturePlaced, ownedCopies } from '../../../../features/home/lib/transfer-recovery';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { hasItemIcon } from '../../../lib/items/item-icon';
@@ -79,7 +79,7 @@ import {
     describeItem,
     getItemDef,
 } from '../../../config/item-registry';
-import { unlockedWildRows } from '../../../lib/home/garden';
+import { unlockedWildRows } from '../../../../features/home/lib/garden';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
 import { ShopRefreshService } from '../../../../core/services/shop/shop-refresh.service';
 import {

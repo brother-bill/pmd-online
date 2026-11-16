@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Scenes } from '../../../shared/enums/scenes';
-import { PlotScene } from '../plot/plot.scene';
+import { PlotScene } from '../../../features/home/scenes/plot.scene';
 import { RestaurantScene } from '../restaurant/restaurant.scene';
 import { exitSigns } from './district-exit-signs';
 import type { ExitSign } from './district-exit-signs';

@@ -10,9 +10,9 @@ import { PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
 import { TableSessionService } from './table-session.service';
 import { FakeServerClock } from '../../../../testing/fake-server-clock';
-import { getFurnitureDef } from '../../../shared/config/furniture-registry';
-import { homeTableOpening } from '../../../shared/lib/home/home-interact';
-import type { PlacedItem } from '../../../shared/lib/home/placement';
+import { getFurnitureDef } from '../../../features/home/config/furniture-registry';
+import { homeTableOpening } from '../../../features/home/lib/home-interact';
+import type { PlacedItem } from '../../../features/home/lib/placement';
 import {
     RESTAURANT_GAME_ID,
     RESTAURANT_TABLE_DEF,

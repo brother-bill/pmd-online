@@ -5,7 +5,7 @@ import { openHubMenu, hubMenuRow } from '../helpers/hub-menu';
 import { controlsUnderDock } from '../helpers/hud-dock';
 import { advanceReadyLine } from '../helpers/tutorial-story';
 import { leanInto, requirePlayerPos, waitForPlayerControl } from '../helpers/walk';
-import { getFurnitureDef } from '../../src/app/shared/config/furniture-registry';
+import { getFurnitureDef } from '../../src/app/features/home/config/furniture-registry';
 
 /**
  * The home editor's 2D/3D toggle (ticket #1583) — its browser seams: the
@@ -27,7 +27,7 @@ import { getFurnitureDef } from '../../src/app/shared/config/furniture-registry'
  *
  * Since B3D-10 (ticket #3303) the last test walks the Forest CAMP in 3D:
  * the camp's own view, mounted in place over a simulating Phaser. Its unit
- * twins are `features/camp-3d/` (the view, its input, its names, its chunk)
+ * twins are `features/home/view-3d/camp/` (the view, its input, its names, its chunk)
  * and `overlays/camp-3d/` (the host and the dock's toggle). Since #3531 it
  * also switches Settings → Video from High to Low through the real menu
  * and watches the open camp swap its model tier (on a software rasteriser,

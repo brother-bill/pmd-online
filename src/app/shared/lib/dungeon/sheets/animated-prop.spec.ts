@@ -22,7 +22,7 @@ import {
     sheetStripHandle,
     stillFrameName,
 } from './animated-prop';
-import { HOME_STYLES } from '../../../config/home-style.config';
+import { HOME_STYLES } from '../../../../features/home/config/home-style.config';
 import { SheetLoaderService } from './sheet-loader.service';
 
 /**

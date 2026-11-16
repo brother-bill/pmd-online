@@ -16,7 +16,7 @@ import { ProgressService } from '../../../../core/services/progress/progress.ser
 import { BALANCE } from '../../../config/balance.config';
 import { EmoteService } from '../../../../core/services/emote/emote.service';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
-import { HomeTerrainService } from '../../../../core/services/home/home-terrain.service';
+import { HomeTerrainService } from '../../../../features/home/services/home-terrain.service';
 import { SWATCH_LIST } from '../../../config/swatch-registry';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { DailyCycleService } from '../../../../core/services/daily/daily-cycle.service';
