@@ -13,8 +13,8 @@ import { HubMenuComponent } from '../../../../shared/components/overlays/hub-men
 import { RhythmOverlayComponent } from '../../../../features/rhythm/ui/rhythm-overlay.component';
 import { RestaurantHudComponent } from '../../../../shared/components/overlays/restaurant/hud/restaurant-hud.component';
 import { RestaurantPlanningDockComponent } from '../../../../shared/components/overlays/restaurant/planning/restaurant-planning-dock.component';
-import { ColosseumHudComponent } from '../../../../shared/components/overlays/colosseum/colosseum-hud.component';
-import { ColosseumPlacementComponent } from '../../../../shared/components/overlays/colosseum-placement/colosseum-placement.component';
+import { ColosseumHudComponent } from '../../../../features/colosseum/ui/colosseum-hud.component';
+import { ColosseumPlacementComponent } from '../../../../features/colosseum/ui/placement/colosseum-placement.component';
 import { HomeEditorComponent } from '../../../../shared/components/overlays/home-editor/home-editor.component';
 import { HubClockComponent } from '../../../../shared/components/overlays/hub-clock/hub-clock.component';
 import { HubOnlineBadgeComponent } from '../../../../shared/components/overlays/hub-online-badge/hub-online-badge.component';

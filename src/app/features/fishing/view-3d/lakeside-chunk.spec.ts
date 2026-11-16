@@ -38,7 +38,7 @@ const HOME_FEATURE_DIR = join(APP_ROOT, 'src/app/features/home-3d');
 const LAZY_3D_DIRS = [
     FEATURE_DIR,
     HOME_FEATURE_DIR,
-    join(APP_ROOT, 'src/app/features/colosseum-3d'),
+    join(APP_ROOT, 'src/app/features/colosseum/view-3d'),
     join(APP_ROOT, 'src/app/features/camp-3d'),
 ];
 /**
@@ -50,7 +50,7 @@ const LAZY_3D_DIRS = [
  */
 const MAIN_CHUNK_GATES = [
     join(APP_ROOT, 'src/app/core/services/home/home-3d-capability.ts'),
-    join(APP_ROOT, 'src/app/core/services/colosseum/colosseum-3d-view.service.ts'),
+    join(APP_ROOT, 'src/app/features/colosseum/services/colosseum-3d-view.service.ts'),
 ];
 /**
  * Spec-only helpers (`src/testing`): bundled into no chunk, so a fixture there

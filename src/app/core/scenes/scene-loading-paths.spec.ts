@@ -81,7 +81,7 @@ const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; ro
             'Test API → the café in another layout (restaurantRoom)'] },
     { file: 'features/rhythm/scenes/club.scene.ts', calls: { transitionToKey: 2 },
         routes: ['Stadium → Square (party Follow)', 'Stadium → the map it was opened from'] },
-    { file: 'core/scenes/colosseum/colosseum.scene.ts', calls: { transitionToKey: 1 },
+    { file: 'features/colosseum/scenes/colosseum.scene.ts', calls: { transitionToKey: 1 },
         routes: ['Colosseum → the map it was opened from'] },
     { file: 'core/scenes/dungeon/dungeon.scene.ts', calls: { transitionTo: 2, transitionToKey: 2 },
         routes: ['Dungeon → Square (every run end)', 'Tutorial → Plot (skip home)', 'Tutorial → Plot (home granted)', 'Tutorial → Beach'] },
@@ -117,7 +117,7 @@ const UNCURTAINED: readonly { file: string; method: string; count: number; why: 
     // three.js scenes, not Phaser handoffs: their hosts show their own loading state.
     { file: 'features/camp-3d/camp-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
     { file: 'features/home-3d/home-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
-    { file: 'features/colosseum-3d/colosseum-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
+    { file: 'features/colosseum/view-3d/colosseum-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
     { file: 'features/fishing/view-3d/lakeside-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
 ];
 

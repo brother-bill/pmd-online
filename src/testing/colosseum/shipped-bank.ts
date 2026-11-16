@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseColosseumBank, type ColosseumBank } from '../../app/shared/lib/colosseum/colosseum-bank';
+import { parseColosseumBank, type ColosseumBank } from '../../app/features/colosseum/lib/colosseum-bank';
 
 let cached: ColosseumBank | null = null;
 

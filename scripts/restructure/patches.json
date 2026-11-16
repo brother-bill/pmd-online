@@ -23,5 +23,15 @@
         "file": "src/app/features/fishing/view-3d/lakeside-chunk.spec.ts",
         "find": "join('src', 'app', 'shared', 'components', 'overlays', 'pond', 'pond-overlay.component.ts')",
         "replace": "join('src', 'app', 'features', 'fishing', 'ui', 'pond', 'pond-overlay.component.ts')"
+    },
+    {
+        "file": "src/app/features/colosseum/view-3d/colosseum-3d-chunk.spec.ts",
+        "find": "join('src', 'app', 'shared', 'components', 'overlays', 'colosseum', 'colosseum-3d-host.component.ts')",
+        "replace": "join('src', 'app', 'features', 'colosseum', 'ui', 'colosseum-3d-host.component.ts')"
+    },
+    {
+        "file": "src/app/features/colosseum/view-3d/colosseum-3d-chunk.spec.ts",
+        "find": "/features\\/colosseum-3d\\//",
+        "replace": "/view-3d\\/colosseum-3d-/"
     }
 ]
