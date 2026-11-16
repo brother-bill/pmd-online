@@ -22,8 +22,8 @@ a one-line pointer and are otherwise as written._
 > **Status 2026-09-28 (docs audit): built.** The "Design only" line above is
 > this doc's provenance as a proposal and no longer describes the code. The
 > tickets were built from the same day: R1 `10a7562c` (2026-09-23, the pure
-> machine in `shared/lib/kitchen/`), R2 `a0a002f3` (2026-09-23, the scene in
-> `core/scenes/restaurant/`, the hub station, facade and `TOWN_FEATURES`
+> machine in `features/restaurant/lib/kitchen/`), R2 `a0a002f3` (2026-09-23, the scene in
+> `features/restaurant/scenes/`, the hub station, facade and `TOWN_FEATURES`
 > gate), a 3D café view in `features/cafe-3d/` (`1a93b9bc`, 2026-09-25,
 > **removed 2026-10-07 — the café is 2D only, see §18**), and commit
 > subjects run through R24. R18 below carries its own "shipped". Read
@@ -324,7 +324,7 @@ bottle). A component is an ingredient and the processes it went through, in
 order; a pot or pan is one component made of its contents.
 
 ```ts
-/** shared/config/recipes.config.ts (R1) */
+/** features/restaurant/config/recipes.config.ts (R1) */
 export type Process = 'chop' | 'boil' | 'fry' | 'press';
 
 export interface IngredientStep {
@@ -440,10 +440,10 @@ clock in a `MinigameDef`'s state, so the restaurant is **not** a
 different way: **time is a tick counter inside the state, and the only thing
 that turns wall time into ticks is the host's runner, outside it.**
 
-### §3.1 The pure machine — `shared/lib/kitchen/`
+### §3.1 The pure machine — `features/restaurant/lib/kitchen/`
 
 ```ts
-// shared/lib/kitchen/kitchen-machine.ts (R1) — Phaser-free, no Date, no Math.random
+// features/restaurant/lib/kitchen/kitchen-machine.ts (R1) — Phaser-free, no Date, no Math.random
 export interface KitchenState {
     tick: number;                   // the only clock
     rng: number;                    // mulberry32 state — IN the state (§3.1.1)
@@ -542,7 +542,7 @@ in the style of `protocol-surface.spec.ts`:
 
 `run` is the service id (seed-derived) so a stale frame from the last
 service can never land in this one. Every payload is parsed in
-`shared/lib/kitchen/kitchen-parse.ts`, the restaurant's `parse.ts` — untrusted
+`features/restaurant/lib/kitchen/kitchen-parse.ts`, the restaurant's `parse.ts` — untrusted
 input, validated field by field, a bad payload dropped. `protocol.ts` and
 `parse.ts` are **not** touched, which keeps the floor's protocol-surface
 guard green and the floor out of this design's blast radius.
@@ -785,7 +785,7 @@ The scene exposes **two empty layer slots** (`stations/index.ts`,
 ### §4.2 A blueprint = layout template × palette
 
 ```jsonc
-// shared/config/restaurant/blueprints/diner.json (R1 — data the machine needs)
+// features/restaurant/config/restaurant/blueprints/diner.json (R1 — data the machine needs)
 {
   "id": "diner", "nameKey": "story.restaurant.blueprint.diner",
   "size": [24, 14],
@@ -858,7 +858,7 @@ one-time "turn your phone for a bigger kitchen" hint — playable, not
 blocked. A layout wider than 24 cells is not allowed in v1 for exactly this
 reason.
 
-### §4.5 The DOM HUD — `shared/components/overlays/restaurant/`
+### §4.5 The DOM HUD — `features/restaurant/ui/`
 
 Mounted in `base-ui-overlay.component.html` beside `app-fishing-overlay`
 and `app-rhythm-overlay` (:23-27), in **design space** (author 1920×1080
@@ -970,7 +970,7 @@ _Landed (#873, 2026-09-28):_ the painted facade (facade-v1, owner-approved
 fallback when the texture fails to load; a cosmetic sign recolors only the
 lettering over the painting. The nine SFX are **stand-ins** from the CDN's
 existing `sound/battle/` rip (owner's call: no upload, revisited later), one
-row each in `shared/config/kitchen-sfx.config.ts`, cued by
+row each in `features/restaurant/config/kitchen-sfx.config.ts`, cued by
 `fx/kitchen-sound-cues.ts`.
 
 ---
@@ -1299,27 +1299,27 @@ R4, R5, R7, R8 and R9 are in §17.)_
 
 | Id | Title | Pri | Size | Depends on | Touches |
 |---|---|---|---|---|---|
-| **R1** | Kitchen contracts, protocol and the pure machine | P1 | L | — | `src/app/shared/lib/kitchen/**`, `src/app/features/multiplayer/lib/intent-seen*.ts`, `src/app/features/multiplayer/lib/intent-outbox*.ts`, `src/app/shared/config/recipes.config*.ts`, `src/app/shared/config/restaurant/**`, `src/app/shared/config/balance.config.ts` (the `restaurant:` block only) |
-| **R2** | Restaurant scene, blueprint rendering, hub station + facade | P1 | M | R1 | `src/app/core/scenes/restaurant/*.ts` (top-level files only; every subdirectory belongs to a later ticket), `src/app/features/town/scenes/district/restaurant-facade*.ts`, `src/app/features/town/scenes/district/guild-grounds-stations.ts`, `src/app/features/town/scenes/district/guild-grounds.scene.ts`, `public/maps/north.json`, `src/testing/fixtures/north-obstacles.json`, `src/testing/station-reach.ts`, `src/app/shared/enums/scenes.ts`, `src/app/shared/config/scene-registry.ts`, `src/app/features/town/config/town-features*.ts`, `src/app/shared/config/sprite-animation-sets.ts`, `src/app/core/services/test-api/test-api.service.ts` |
-| **R3** | Lobby: seats, blueprint pick, dish pick, veto, ready-up | P1 | M | R1, R2 | `src/app/features/multiplayer/lib/seq-table*.ts`, `src/app/shared/components/restaurant-lobby/**`, `src/app/core/services/restaurant/restaurant-lobby*.ts` |
-| **R4** | Stations and carrying (client view + input) | P1 | M | R1, R2 | `src/app/core/scenes/restaurant/stations/**`, `src/app/core/scenes/restaurant/input/**` |
-| **R5** | Customers, seating, orders and bubbles (client view) | P1 | M | R1, R2 | `src/app/core/scenes/restaurant/customers/**` |
-| **R6** | Multiplayer sync: `ck*` channels, host, frames, prediction | P1 | L | R1, R2 | `src/app/features/multiplayer/services/party-session.service*.ts`, `src/app/core/services/restaurant/restaurant-session*.ts`, `src/app/core/services/restaurant/kitchen-transport*.ts`, `src/testing/restaurant-sync*.ts` |
-| **R7** | HUD, results, payout, records, the gate's tutorial shift | P1 | M | R3, R4, R5 | `src/app/shared/components/overlays/restaurant/hud/**`, `src/app/shared/components/overlays/restaurant/results/**`, `src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.html`, `src/app/core/services/restaurant/restaurant-records*.ts`, `src/app/shared/lib/economy/restaurant-records*.ts`, `src/app/core/services/database/database.service.ts` (the `PmdTownRecords` field only), `src/app/core/scenes/restaurant/tutorial/**` |
-| **R8** | Audio, juice and the accessibility pass | P2 | M | R4, R5, R7 | `src/app/shared/config/music-registry.ts`, `src/app/core/scenes/restaurant/fx/**`, `src/app/shared/components/overlays/restaurant/announcer/**`, `src/app/shared/components/overlays/restaurant/assists/**` (+ one mount line in R7's HUD template — sequential, R7 is merged first) |
+| **R1** | Kitchen contracts, protocol and the pure machine | P1 | L | — | `src/app/features/restaurant/lib/kitchen/**`, `src/app/features/multiplayer/lib/intent-seen*.ts`, `src/app/features/multiplayer/lib/intent-outbox*.ts`, `src/app/features/restaurant/config/recipes.config*.ts`, `src/app/features/restaurant/config/restaurant/**`, `src/app/shared/config/balance.config.ts` (the `restaurant:` block only) |
+| **R2** | Restaurant scene, blueprint rendering, hub station + facade | P1 | M | R1 | `src/app/features/restaurant/scenes/*.ts` (top-level files only; every subdirectory belongs to a later ticket), `src/app/features/town/scenes/district/restaurant-facade*.ts`, `src/app/features/town/scenes/district/guild-grounds-stations.ts`, `src/app/features/town/scenes/district/guild-grounds.scene.ts`, `public/maps/north.json`, `src/testing/fixtures/north-obstacles.json`, `src/testing/station-reach.ts`, `src/app/shared/enums/scenes.ts`, `src/app/shared/config/scene-registry.ts`, `src/app/features/town/config/town-features*.ts`, `src/app/shared/config/sprite-animation-sets.ts`, `src/app/core/services/test-api/test-api.service.ts` |
+| **R3** | Lobby: seats, blueprint pick, dish pick, veto, ready-up | P1 | M | R1, R2 | `src/app/features/multiplayer/lib/seq-table*.ts`, `src/app/features/restaurant/ui/restaurant-lobby/**`, `src/app/features/restaurant/services/restaurant-lobby*.ts` |
+| **R4** | Stations and carrying (client view + input) | P1 | M | R1, R2 | `src/app/features/restaurant/scenes/stations/**`, `src/app/features/restaurant/scenes/input/**` |
+| **R5** | Customers, seating, orders and bubbles (client view) | P1 | M | R1, R2 | `src/app/features/restaurant/scenes/customers/**` |
+| **R6** | Multiplayer sync: `ck*` channels, host, frames, prediction | P1 | L | R1, R2 | `src/app/features/multiplayer/services/party-session.service*.ts`, `src/app/features/restaurant/services/restaurant-session*.ts`, `src/app/features/restaurant/services/kitchen-transport*.ts`, `src/testing/restaurant-sync*.ts` |
+| **R7** | HUD, results, payout, records, the gate's tutorial shift | P1 | M | R3, R4, R5 | `src/app/features/restaurant/ui/hud/**`, `src/app/features/restaurant/ui/results/**`, `src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.html`, `src/app/features/restaurant/services/restaurant-records*.ts`, `src/app/features/restaurant/lib/economy/restaurant-records*.ts`, `src/app/core/services/database/database.service.ts` (the `PmdTownRecords` field only), `src/app/features/restaurant/scenes/tutorial/**` |
+| **R8** | Audio, juice and the accessibility pass | P2 | M | R4, R5, R7 | `src/app/shared/config/music-registry.ts`, `src/app/features/restaurant/scenes/fx/**`, `src/app/features/restaurant/ui/announcer/**`, `src/app/features/restaurant/ui/assists/**` (+ one mount line in R7's HUD template — sequential, R7 is merged first) |
 | **R9** | Two-client probe, e2e, the kitchen measure | P2 | S | R6, R7 | `scripts/mp-restaurant.mjs`, `scripts/measure-kitchen.ts`, `package.json` (the two script rows), `e2e/tests/restaurant.spec.ts` |
 | **OP** | Operator art: facade + kitchen sprites + SFX | P3 | M (operator) | — (code half: R2) | operator machine; then `src/app/features/home/config/furniture-registry.ts`, `docs/design/42-art-backlog.md` |
 
 ### R1 — Kitchen contracts, protocol and the pure machine
 
-Build `shared/lib/kitchen/`: `kitchen-machine.ts` (`KitchenState`,
+Build `features/restaurant/lib/kitchen/`: `kitchen-machine.ts` (`KitchenState`,
 `initKitchen`, `stepKitchen`, `kitchenHash`) exactly as §3.1 — integer
 positions, the RNG in the state, fixed tick, no `Date`/`Math.random`/trig;
 customers, schedule, orders, patience, combo and score (§2.6, §7.2) are in
 the machine. `kitchen-runner.ts` (§3.2, clock injected, 4-tick catch-up cap).
 `kitchen-protocol.ts` (the `ck*` payloads and `KitchenIntent`, §3.3) and
 `kitchen-parse.ts`. `recipes.config.ts` with the eleven dishes (§2.5),
-`shared/config/restaurant/blueprints/*.json` with the three layouts (§4.2),
+`features/restaurant/config/restaurant/blueprints/*.json` with the three layouts (§4.2),
 and the whole `BALANCE.restaurant` block (§2.8). The two pure doc-39 modules
 `intent-seen.ts` and `intent-outbox.ts` (§3.4). Every spec in §8.1, including
 the golden. i18n: `story.restaurant.dish.*`, `story.restaurant.blueprint.*`.
@@ -1668,7 +1668,7 @@ and the machine's **RNG state** at that moment.
 > at ×2 queue patience, not 12 in 40 s at ×1.5: the solo crew bot survived
 > the original in 1–9 of the 26–36 runs per layout that reached it. Each
 > mechanic gets a coach mark the first time it happens in a run
-> (`core/scenes/restaurant/modifiers/day-coach.ts`).
+> (`features/restaurant/scenes/modifiers/day-coach.ts`).
 
 > **Status 2026-11-06, later the same day (owner design: "a steak is easy.
 > you put it on the pan, and wait a set amount of time, then its done").**
@@ -1694,7 +1694,7 @@ and the machine's **RNG state** at that moment.
 them lightly), announced by the day card and the HUD badge. Customer count
 and length rise **mildly** alongside (`arrivalScale` 1.00 → 1.27, 4:00 except
 day 10) and never on their own. Every modifier is **data**, a row in
-`shared/config/restaurant/days.config.ts` naming a modifier kind and its
+`features/restaurant/config/restaurant/days.config.ts` naming a modifier kind and its
 numbers, so a later day can be re-mixed without touching the machine; the
 machine implements each **kind** once (R10). Every modifier is scaled for
 chef count the way the arrival curve is (§2.6), so a solo day 6 is a smaller
@@ -1724,7 +1724,7 @@ the existing crate rule rather than adding a pantry station.
 **Data shape** (R10):
 
 ```ts
-// shared/config/restaurant/days.config.ts
+// features/restaurant/config/restaurant/days.config.ts
 export interface DayDef {
     day: number;                    // 1–10
     titleKey: string;               // 'story.restaurant.day.4.title'
@@ -1831,7 +1831,7 @@ rather than the component, because home placement is footprint furniture
   swapped with another piece of the same side (kitchen / dining).
 
 **The machine validates** (R10: `validateLayout(blueprint, layout, menu,
-upgrades)` in `shared/lib/kitchen/kitchen-layout.ts`, lifted from the checks
+upgrades)` in `features/restaurant/lib/kitchen/kitchen-layout.ts`, lifted from the checks
 `blueprint.spec.ts` already makes, so the spec and the editor can never
 disagree):
 
@@ -2159,7 +2159,7 @@ planning (`checkpointOf(state)`, R10) and is what resume feeds back into
 `initKitchen({ …, resume })`, landing in `'planning'` with the same RNG:
 
 ```ts
-/** shared/lib/kitchen/kitchen-run.ts (R10) */
+/** features/restaurant/lib/kitchen/kitchen-run.ts (R10) */
 export interface RestaurantCheckpoint {
     v: 1;
     runId: string;                 // 'rn' + base36(seed) — the `run` every ck* payload carries
@@ -2408,13 +2408,13 @@ R1, so it can start today, beside R2.
 
 | Id | Title | Pri | Size | Depends on | Touches |
 |---|---|---|---|---|---|
-| **R10** | The run in the machine: days, modifiers, planning phase, checkpoint, layout validation, radio state, upgrades | P1 | L | R1 | `src/app/shared/lib/kitchen/**` (all of it, incl. the new host inputs in `kitchen-protocol.ts` / `kitchen-parse.ts`; once R10 merges, the five files R13 names pass to R13), `src/app/shared/config/restaurant/**` (incl. new `days.config*.ts`, the radio cell in the three blueprints), `src/app/shared/config/balance.config.ts` (the `restaurant:` block only) |
-| **R11** | Planning phase: ledger, tomorrow card, upgrades shop, layout editor, menu | P1 | L | R10, R3, R7 | `src/app/core/scenes/restaurant/planning/**`, `src/app/shared/components/overlays/restaurant/planning/**`, `src/app/core/services/restaurant/restaurant-planning*.ts` |
-| **R12** | Radio and the day's music | P2 | S | R10, R2 | `src/app/core/scenes/restaurant/radio/**`, `src/app/shared/config/music-registry.ts` (every restaurant row, **incl. the results sting — moved from R8**) |
-| **R13** | Hands-on cooking: strokes, the done window, wash, station prompts | P1 | M | R10 (sequential on its files), R4 | after R10 merges: `src/app/shared/lib/kitchen/kitchen-work*.ts` (new — the stroke/work step the machine calls), `src/app/shared/lib/kitchen/kitchen-protocol.ts`, `src/app/shared/lib/kitchen/kitchen-parse*.ts`, `src/app/shared/lib/kitchen/kitchen-protocol-surface.spec.ts`, `src/app/shared/lib/kitchen/kitchen-golden.spec.ts` (the re-pin); and `src/app/core/scenes/restaurant/input/work/**`, `src/app/core/scenes/restaurant/stations/prompts/**` (subdirectories R4 leaves empty) |
-| **R14** | Quests, milestones, rewards, café cosmetics, the run summary | P2 | M | R7, R10 | `src/app/shared/lib/economy/restaurant-quests*.ts`, `src/app/shared/lib/economy/restaurant-rewards*.ts`, `src/app/shared/config/restaurant-quests.config*.ts`, `src/app/shared/components/overlays/restaurant/summary/**`, `src/app/shared/components/overlays/restaurant/spinda-shop/**` |
-| **R15** | "Its own game": title card, day card + HUD badge, records board, pause, the world's modifier visuals | P2 | M | R11, R14, R7 | `src/app/shared/components/overlays/restaurant/title/**`, `…/restaurant/day-card/**`, `…/restaurant/records/**`, `…/restaurant/pause/**`, `src/app/core/scenes/restaurant/modifiers/**` (+ one mount line in R7's HUD template for the badge — sequential, R7 first) |
-| **R16** | Hats and cosmetics: toque, customer looks, reward hats, the face slot and ownership | P2 | M | R5, R7, R10 | `src/app/shared/config/accessories.config*.ts`, `src/app/features/dungeon/lib/dungeon-player/accessory-pose*.ts`, `src/app/core/scenes/restaurant/cosmetics/**`, `src/app/shared/components/dialog/wardrobe-dialog/**`, `src/app/core/services/appearance/appearance.service*.ts`, `src/app/core/services/wardrobe/**`, `src/app/core/services/database/database.service.ts` (the `wardrobe` `PmdTownRecords` field only — sequential, after R7's `restaurant` field) |
+| **R10** | The run in the machine: days, modifiers, planning phase, checkpoint, layout validation, radio state, upgrades | P1 | L | R1 | `src/app/features/restaurant/lib/kitchen/**` (all of it, incl. the new host inputs in `kitchen-protocol.ts` / `kitchen-parse.ts`; once R10 merges, the five files R13 names pass to R13), `src/app/features/restaurant/config/restaurant/**` (incl. new `days.config*.ts`, the radio cell in the three blueprints), `src/app/shared/config/balance.config.ts` (the `restaurant:` block only) |
+| **R11** | Planning phase: ledger, tomorrow card, upgrades shop, layout editor, menu | P1 | L | R10, R3, R7 | `src/app/features/restaurant/scenes/planning/**`, `src/app/features/restaurant/ui/planning/**`, `src/app/features/restaurant/services/restaurant-planning*.ts` |
+| **R12** | Radio and the day's music | P2 | S | R10, R2 | `src/app/features/restaurant/scenes/radio/**`, `src/app/shared/config/music-registry.ts` (every restaurant row, **incl. the results sting — moved from R8**) |
+| **R13** | Hands-on cooking: strokes, the done window, wash, station prompts | P1 | M | R10 (sequential on its files), R4 | after R10 merges: `src/app/features/restaurant/lib/kitchen/kitchen-work*.ts` (new — the stroke/work step the machine calls), `src/app/features/restaurant/lib/kitchen/kitchen-protocol.ts`, `src/app/features/restaurant/lib/kitchen/kitchen-parse*.ts`, `src/app/features/restaurant/lib/kitchen/kitchen-protocol-surface.spec.ts`, `src/app/features/restaurant/lib/kitchen/kitchen-golden.spec.ts` (the re-pin); and `src/app/features/restaurant/scenes/input/work/**`, `src/app/features/restaurant/scenes/stations/prompts/**` (subdirectories R4 leaves empty) |
+| **R14** | Quests, milestones, rewards, café cosmetics, the run summary | P2 | M | R7, R10 | `src/app/features/restaurant/lib/economy/restaurant-quests*.ts`, `src/app/features/restaurant/lib/economy/restaurant-rewards*.ts`, `src/app/features/restaurant/config/restaurant-quests.config*.ts`, `src/app/features/restaurant/ui/summary/**`, `src/app/features/restaurant/ui/spinda-shop/**` |
+| **R15** | "Its own game": title card, day card + HUD badge, records board, pause, the world's modifier visuals | P2 | M | R11, R14, R7 | `src/app/features/restaurant/ui/title/**`, `…/restaurant/day-card/**`, `…/restaurant/records/**`, `…/restaurant/pause/**`, `src/app/features/restaurant/scenes/modifiers/**` (+ one mount line in R7's HUD template for the badge — sequential, R7 first) |
+| **R16** | Hats and cosmetics: toque, customer looks, reward hats, the face slot and ownership | P2 | M | R5, R7, R10 | `src/app/shared/config/accessories.config*.ts`, `src/app/features/dungeon/lib/dungeon-player/accessory-pose*.ts`, `src/app/features/restaurant/scenes/cosmetics/**`, `src/app/shared/components/dialog/wardrobe-dialog/**`, `src/app/core/services/appearance/appearance.service*.ts`, `src/app/core/services/wardrobe/**`, `src/app/core/services/database/database.service.ts` (the `wardrobe` `PmdTownRecords` field only — sequential, after R7's `restaurant` field) |
 
 ### R10 — The run in the machine
 
@@ -2524,7 +2524,7 @@ the beret, and a day-10 completion puts the golden toque in the wardrobe.
 
 A café is renamed from a **Sign** field: the planning panel's Tomorrow tab
 (host edits, guests read) and, before day 1, the lobby's Blueprint tab
-(solo, or the table's host). The rule is `shared/lib/kitchen/cafe-sign.ts`:
+(solo, or the table's host). The rule is `features/restaurant/lib/kitchen/cafe-sign.ts`:
 1–`signMaxChars` (24) characters once trimmed, no control or bidi
 characters, nothing Team Talk's filter would hide; **empty is Spinda's own
 name**, which is a translated string and so is never stored or synced.
@@ -2636,8 +2636,8 @@ again against "2D is the only mode". **None changed**, for these reasons:
 
 Evidence: of the 24 commits in `git log -- src/app/features/cafe-3d
 src/app/shared/components/overlays/cafe-3d` (2026-09-25 → 2026-10-06), none
-changed a number in `BALANCE.restaurant` or a line of `shared/lib/kitchen/`
-or `shared/config/restaurant/` (the one that touched café config,
+changed a number in `BALANCE.restaurant` or a line of `features/restaurant/lib/kitchen/`
+or `features/restaurant/config/restaurant/` (the one that touched café config,
 `773a878d`, is the cross-cutting game-day clock change and only reworded
 "UTC day" comments), so nothing there was ever bent for 3D; the kitchen goldens (`kitchen-golden`, `kitchen-run.golden`)
 and `restaurant-sync.spec.ts` pass unchanged; and `pnpm run measure:kitchen`
@@ -2672,7 +2672,7 @@ Spinda's emblem gets her canon right-eye patch (the PMD portrait). A redraw
 bumps `CAFE_ART_VERSION`, so every upload is a new key and never a purge.
 `validate:content` runs the build's `--check`.
 
-**The room** (`core/scenes/restaurant/room/room-art.ts`, pure, held by
+**The room** (`features/restaurant/scenes/room/room-art.ts`, pure, held by
 `room-art.spec.ts`): oak boards (a 32 px repeat by cell parity) and cream
 kitchen tiles (`KITCHEN_FLOOR`, a rect per layout, presentation like
 `LOBBY_ANCHORS`), a brass threshold where open tile meets open board, the

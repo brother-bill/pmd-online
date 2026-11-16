@@ -194,7 +194,7 @@ const ENGINE_B = ENGINES[1] ?? ENGINES[0];
 const MDNS_LABEL = MDNS === 'default' ? 'default' : 'disabled (legacy Chromium comparison)';
 
 const appRoot = fileURLToPath(new URL('../../', import.meta.url));
-const configSource = readFileSync(join(appRoot, 'src/app/shared/config/signaling.config.ts'), 'utf8');
+const configSource = readFileSync(join(appRoot, 'src/app/features/multiplayer/config/signaling.config.ts'), 'utf8');
 const listOf = name => {
     const block = configSource.match(new RegExp(`export const ${name}[^=]*=\\s*\\[([\\s\\S]*?)\\]`));
     if (!block) throw new Error(`${name} not found in signaling.config.ts`);
@@ -478,9 +478,9 @@ window.ready = true;
 </script>`;
 
 const strip = path => stripTypeScriptTypes(readFileSync(join(appRoot, path), 'utf8'));
-const diagSource = strip('src/app/shared/lib/multiplayer/connection-diagnostics.ts');
+const diagSource = strip('src/app/features/multiplayer/lib/connection-diagnostics.ts');
 const balanceSource = strip('src/app/shared/config/balance.config.ts');
-const observerSource = strip('src/app/shared/lib/multiplayer/observed-peer-connection.ts')
+const observerSource = strip('src/app/features/multiplayer/lib/observed-peer-connection.ts')
     .replace(/from '\.\/connection-diagnostics'/, "from '/diag.js'")
     .replace(/from '\.\.\/\.\.\/config\/balance\.config'/, "from '/balance.js'");
 const SCRIPTS = { '/diag.js': diagSource, '/balance.js': balanceSource, '/observer.js': observerSource };

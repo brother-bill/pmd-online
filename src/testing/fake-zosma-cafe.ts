@@ -9,7 +9,7 @@ import {
     cafeMyOrder,
     cafeOfferUntil,
     cafeWaitPlace,
-} from '../app/shared/lib/kitchen/zosma-cafe';
+} from '../app/features/restaurant/lib/kitchen/zosma-cafe';
 
 /**
  * A stand-in `ZosmaCafeService` for the café's UI specs (doc 75 §6.2): the

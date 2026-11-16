@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { WorldRosterEntry } from '@singularity/pmd-contracts';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
-import { RestaurantSessionService } from '../../../core/services/restaurant/restaurant-session.service';
+import { RestaurantSessionService } from '../../restaurant/services/restaurant-session.service';
 import { injectActivityBusy } from './activity-busy';
 import { PartySessionService } from './party-session.service';
 import { TableSessionService } from './table-session.service';

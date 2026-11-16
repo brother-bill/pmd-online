@@ -1,0 +1,611 @@
+import { CafeThemeIdSchema, gameDayKey, hashString, healGameDayStamp } from '@singularity/pmd-contracts';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { RECIPES } from '../../config/recipes.config';
+import { BLUEPRINTS } from '../../config/restaurant/blueprints';
+import type { RestaurantCheckpoint } from '../kitchen/kitchen-run';
+import { budgetedShare, keepCheckpoints, survivalMult } from '../kitchen/kitchen-run';
+import { sanitizeRewardFields } from './restaurant-rewards';
+import type { CafeNameRefusal } from '../kitchen/cafe-sign';
+import { cafeNameOf, checkCafeName } from '../kitchen/cafe-sign';
+import { isRecord } from '../../../../shared/lib/util/is-record';
+import { cafeMealBuff } from '../../config/cafe-meals.config';
+import { cafeMealHolds } from './cafe-meal';
+import { RESTAURANT_RECORD_TRACKS } from '../../../../shared/config/music-registry';
+import { CAFE_COSMETICS } from '../../config/restaurant-quests.config';
+
+/**
+ * Spinda's Café's own save record (doc 45 §7.3, as §16.6 extends it) — and
+ * the only place its arithmetic is written: the pay-once ledger, D2's split
+ * under D5's Poké budget, the per-day bank and the run's payout, café level
+ * and what it unlocks, the best day per layout.
+ *
+ * Pure and local, like `dojo-tickets.ts`. Every client computes its OWN
+ * chef's pay from its own replicated final state (doc 45 §3.9: pay is an
+ * owner fact), so nothing here reads the network or trusts a peer — a
+ * modified client can pay itself more, and nothing it earns can reach the
+ * Post Vault, the same accepted risk as every other minigame (§7.1).
+ *
+ * The record is `v: 1` from its first day with every run and reward field
+ * (§16.6), so there is no migration step: `restaurantRecordOf` is a
+ * SANITISER — a save written by a newer or a broken client is read field by
+ * field, and a field that is not what it claims to be reads as empty.
+ *
+ * Day keys are the GAME day (`gameDayKey`, 02:00 America/New_York — owner
+ * decision #1453), the boundary every other cap and the daily content roll
+ * on. A save written before that holds device-local keys; the budget's
+ * stamp is healed on read (`restaurantRecordForDay`).
+ */
+
+const R = BALANCE.restaurant;
+const RUN = R.run;
+
+/** One banked day of a run (§16.4): the share the day earned you, paid at the run's end. */
+export interface RestaurantBankDay {
+    day: number;
+    share: number;
+}
+
+/** A run's bank on this player's save — one per run id, until the run pays. */
+export interface RestaurantBank {
+    runId: string;
+    days: RestaurantBankDay[];
+    /** Game day key the bank was opened on — the 7-day stale rule reads it. */
+    since: string;
+}
+
+export interface PmdRestaurantRecord {
+    /** This record's own version. */
+    v: 1;
+    /** Stars earned, all time → café level. Every service counts, including as a guest (§1.5). */
+    xp: number;
+    /** Dishes unlocked beyond the café level's tiers (prizes). */
+    dishes: string[];
+    /** Layouts unlocked beyond the café level's (prizes). */
+    blueprints: string[];
+    /** Per layout: the best DAY (§16.6). */
+    best: Record<string, { score: number; stars: number }>;
+    bestRun?: { days: number; takings: number; at: string };
+    /** Pay-once keys — a one-day service's id, or `runId:day` — newest last, bounded. */
+    paidServices: string[];
+    /** Game day key `pokeToday` counts for. */
+    dayKey?: string;
+    /** Café Poké minted today — D5's budget (replaces D2's service count). */
+    pokeToday?: number;
+    /** Spinda's tutorial shift played (§5.3) — the café's own copy of the beat. */
+    tutorialDone?: boolean;
+    /**
+     * The name on this player's café sign (R18) — the one a run they host
+     * carries. Absent = Spinda's own; never stored empty. `cafe-sign.ts` is the rule.
+     */
+    cafeName?: string;
+    /**
+     * This player's Zosma café preset (#4189, doc 75 §2.4): the menu and the
+     * theme sent when they take a public café as its head chef. The NAME is
+     * `cafeName`, so a player has one café name. Read defensively; a menu a
+     * service could not cook falls back to the Open Kitchen's at use.
+     */
+    zosmaMenu?: string[];
+    zosmaTheme?: string;
+    /**
+     * The Zosma café meal this player last ate (#4189, doc 75 §4.3): the
+     * dish and the game day it was served. ONE stamp, the food-buff slot: a
+     * new meal replaces it, and the next expedition's first floor spends it
+     * (`takeMeal`) while it is under `BALANCE.cafeMeal.validGameDays` old.
+     */
+    meal?: { dish: string; day: string };
+    /** The Zosma café wage earned on game day `day` (§2.6), up to `BALANCE.cafeMeal.wageDailyCap`. */
+    zosmaWage?: { day: string; earned: number };
+    // ── the run (§13.4) ──
+    /** Newest first, at most `checkpointsKept`. */
+    runs?: RestaurantCheckpoint[];
+    bank?: RestaurantBank[];
+    runsCompleted?: number;
+    // ── rewards (§16.4) — R14 and R16 fill these; they ride the record from v1 ──
+    quests?: { dayKey: string; progress: Record<string, number>; claimed: string[] };
+    milestones?: string[];
+    records?: string[];
+    cosmetics?: { owned: string[]; awning?: string; cloth?: string; sign?: string };
+}
+
+export function emptyRestaurantRecord(): PmdRestaurantRecord {
+    return { v: 1, xp: 0, dishes: [], blueprints: [], best: {}, paidServices: [] };
+}
+
+// ─── reading ───
+
+const strings = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+const count = (value: unknown): number =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0;
+
+/**
+ * The record as stored, read defensively. `townRecords` is `z.unknown()` in
+ * the save contract, so nothing upstream has checked this shape.
+ */
+export function restaurantRecordOf(raw: unknown): PmdRestaurantRecord {
+    if (!isRecord(raw) || raw['v'] !== 1) return emptyRestaurantRecord();
+    const best: PmdRestaurantRecord['best'] = {};
+    if (isRecord(raw['best'])) {
+        for (const [id, row] of Object.entries(raw['best'])) {
+            if (isRecord(row)) best[id] = { score: count(row['score']), stars: Math.min(3, count(row['stars'])) };
+        }
+    }
+    const bank: RestaurantBank[] = Array.isArray(raw['bank'])
+        ? raw['bank'].filter(isRecord).flatMap(row =>
+              typeof row['runId'] === 'string'
+                  ? [
+                        {
+                            runId: row['runId'],
+                            since: typeof row['since'] === 'string' ? row['since'] : '',
+                            days: Array.isArray(row['days'])
+                                ? row['days']
+                                      .filter(isRecord)
+                                      .map(d => ({ day: count(d['day']), share: count(d['share']) }))
+                                : [],
+                        },
+                    ]
+                  : [],
+          )
+        : [];
+    const record: PmdRestaurantRecord = {
+        ...(raw as unknown as PmdRestaurantRecord),
+        v: 1,
+        xp: count(raw['xp']),
+        dishes: strings(raw['dishes']),
+        blueprints: strings(raw['blueprints']),
+        best,
+        paidServices: strings(raw['paidServices']),
+        pokeToday: count(raw['pokeToday']),
+        bank,
+        runs: Array.isArray(raw['runs']) ? (raw['runs'].filter(isRecord) as unknown as RestaurantCheckpoint[]) : [],
+        runsCompleted: count(raw['runsCompleted']),
+    };
+    // The reward fields (§16.4) are read clean or not at all: the spread above
+    // copied whatever was stored under them.
+    const rewards = sanitizeRewardFields(raw);
+    delete record.quests;
+    delete record.milestones;
+    delete record.records;
+    delete record.cosmetics;
+    Object.assign(record, rewards);
+    if (typeof raw['dayKey'] !== 'string') delete record.dayKey;
+    if (raw['tutorialDone'] !== true) delete record.tutorialDone;
+    const cafeName = cafeNameOf(raw['cafeName']);
+    if (cafeName === undefined) delete record.cafeName;
+    else record.cafeName = cafeName;
+    const zosmaMenu = zosmaMenuOf(raw['zosmaMenu']);
+    if (zosmaMenu === undefined) delete record.zosmaMenu;
+    else record.zosmaMenu = zosmaMenu;
+    if (!CafeThemeIdSchema.safeParse(raw['zosmaTheme']).success) delete record.zosmaTheme;
+    const meal = raw['meal'];
+    if (isRecord(meal) && typeof meal['dish'] === 'string' && cafeMealBuff(meal['dish']) !== null && typeof meal['day'] === 'string') {
+        record.meal = { dish: meal['dish'], day: meal['day'] };
+    } else delete record.meal;
+    const wage = raw['zosmaWage'];
+    if (isRecord(wage) && typeof wage['day'] === 'string') {
+        record.zosmaWage = { day: wage['day'], earned: count(wage['earned']) };
+    } else delete record.zosmaWage;
+    return record;
+}
+
+// ─── the Zosma café's meal and wage (#4189, doc 75 §2.6, §4.3) ───
+
+/**
+ * The record with `dish` eaten on game day `dayKey`: the meal stamp
+ * REPLACED, never added to, so one meal (the last) is all a player carries.
+ * A dish this build has no meal row for leaves the record as it was.
+ */
+export function eatMeal(record: PmdRestaurantRecord, dish: string, dayKey: string): PmdRestaurantRecord {
+    if (cafeMealBuff(dish) === null) return record;
+    return { ...record, meal: { dish, day: dayKey } };
+}
+
+/**
+ * Spend the meal stamp for a run starting on game day `today`: the record
+ * with no stamp, and the dish when it still counted (`cafeMealHolds`), else
+ * `null`. A stale stamp is cleared too. One run per meal.
+ */
+export function takeMeal(record: PmdRestaurantRecord, today: string): { record: PmdRestaurantRecord; dish: string | null } {
+    const meal = record.meal;
+    if (!meal) return { record, dish: null };
+    const next: PmdRestaurantRecord = { ...record };
+    delete next.meal;
+    return { record: next, dish: cafeMealHolds(meal.day, today) ? meal.dish : null };
+}
+
+/**
+ * Credit one dish's wage on game day `dayKey` (§2.6): `BALANCE.cafeMeal.wage`,
+ * or what is left under `wageDailyCap` today (0 once it is reached). A new
+ * day starts the tally at 0; a stamp AHEAD of `dayKey` (a clock wound back)
+ * is healed onto it with its tally kept, never read as a new day.
+ */
+export function creditWage(record: PmdRestaurantRecord, dayKey: string): { record: PmdRestaurantRecord; credited: number } {
+    const { wage, wageDailyCap } = BALANCE.cafeMeal;
+    const was = record.zosmaWage;
+    const sameDay = was !== undefined && healGameDayStamp(was.day, dayKey) === dayKey;
+    const earned = sameDay ? was.earned : 0;
+    const credited = Math.max(0, Math.min(wage, wageDailyCap - earned));
+    if (credited === 0 && sameDay && was.day === dayKey) return { record, credited };
+    return { record: { ...record, zosmaWage: { day: dayKey, earned: earned + credited } }, credited };
+}
+
+/** A stored Zosma menu: distinct dish ids this build has a recipe for, at most a service's worth; else undefined. */
+function zosmaMenuOf(raw: unknown): string[] | undefined {
+    if (!Array.isArray(raw)) return undefined;
+    const known = new Set(RECIPES.map(dish => dish.id));
+    const menu = [...new Set(raw.filter((id): id is string => typeof id === 'string' && known.has(id)))];
+    return menu.length > 0 && menu.length <= BALANCE.restaurantLobby.menuMax ? menu : undefined;
+}
+
+/**
+ * The record with a new Zosma preset (doc 75 §2.4): the menu and the theme a
+ * head chef last set. The name is `renameCafe`'s. A menu `zosmaMenuOf` would
+ * not read back is left out rather than stored half-valid.
+ */
+export function setZosmaPreset(
+    record: PmdRestaurantRecord,
+    preset: { menu: readonly string[]; theme: string },
+): PmdRestaurantRecord {
+    const next: PmdRestaurantRecord = { ...record };
+    const menu = zosmaMenuOf([...preset.menu]);
+    if (menu === undefined) delete next.zosmaMenu;
+    else next.zosmaMenu = menu;
+    if (CafeThemeIdSchema.safeParse(preset.theme).success) next.zosmaTheme = preset.theme;
+    else delete next.zosmaTheme;
+    return next;
+}
+
+/**
+ * Rename the café (R18): the record with `raw` as its sign, `''` taking it
+ * back to Spinda's own — or why not (`addCafeCosmetic`'s shape).
+ */
+export function renameCafe(record: PmdRestaurantRecord, raw: string): PmdRestaurantRecord | CafeNameRefusal {
+    const check = checkCafeName(raw);
+    if (!check.ok) return check.reason;
+    const next: PmdRestaurantRecord = { ...record };
+    if (check.name === '') delete next.cafeName;
+    else next.cafeName = check.name;
+    return next;
+}
+
+/**
+ * The record with its budget's stamp healed onto the game day of `now`
+ * (`healGameDayStamp`) and nothing else moved: a stamp ahead of today — a
+ * device-local key written east of New York — is clamped to today, so the
+ * Poké it counted stays counted. The SAME object when nothing moved; a new
+ * one is a heal for the caller to persist, or the clamped stamp reads as
+ * "today" again on the next game day and that Poké counts twice.
+ */
+export function healRestaurantRecord(record: PmdRestaurantRecord, now: Date): PmdRestaurantRecord {
+    const dayKey = healGameDayStamp(record.dayKey, gameDayKey(now));
+    return dayKey === record.dayKey || !dayKey ? record : { ...record, dayKey };
+}
+
+/**
+ * The record with its budget rolled over to `dayKey`, a game day key: a new
+ * day starts at 0, and a stamp AHEAD of `dayKey` is healed to it with its
+ * count kept (see `healRestaurantRecord`), never read as a new day.
+ */
+export function restaurantRecordForDay(record: PmdRestaurantRecord, dayKey: string): PmdRestaurantRecord {
+    const healed = healGameDayStamp(record.dayKey, dayKey);
+    if (healed !== dayKey) return { ...record, dayKey, pokeToday: 0 };
+    return record.dayKey === dayKey ? record : { ...record, dayKey };
+}
+
+// ─── level and unlocks (§1.5) ───
+
+/** Café level from all-time stars: the last `levelStars` threshold reached. */
+export function cafeLevel(xp: number): number {
+    let level = 0;
+    R.levelStars.forEach((need, at) => {
+        if (xp >= need) level = at;
+    });
+    return level;
+}
+
+/** Stars still needed for the next level, or null at the top. */
+export function starsToNextLevel(xp: number): number | null {
+    const next = R.levelStars[cafeLevel(xp) + 1];
+    return next === undefined ? null : next - xp;
+}
+
+/**
+ * What reaching café `level` opens, by name key (§1.5, §15.1): the dishes of
+ * that tier, the layouts that unlock there, and the upgrades the shop starts
+ * selling. The results card names them on a level-up, so a level is a thing
+ * you can see rather than a number.
+ */
+export function levelUnlocks(level: number): string[] {
+    const upgrades = BALANCE.restaurant.upgrades as Record<string, { level: number }>;
+    return [
+        ...RECIPES.filter(dish => dish.tier === level).map(dish => dish.nameKey),
+        ...BLUEPRINTS.filter(blueprint => blueprint.unlockLevel === level).map(blueprint => blueprint.nameKey),
+        ...Object.keys(upgrades)
+            .filter(id => upgrades[id].level === level)
+            .map(id => `story.restaurant.upgrade.${id}.name`),
+    ];
+}
+
+/** Dish ids the café cooks: every dish at or under its level's tier, plus prizes. */
+export function unlockedDishes(record: PmdRestaurantRecord): string[] {
+    const level = cafeLevel(record.xp);
+    return RECIPES.filter(dish => dish.tier <= level || record.dishes.includes(dish.id)).map(dish => dish.id);
+}
+
+/** `have` with every id of `all` it lacks appended, in `all`'s order. */
+function withEvery(have: readonly string[], all: readonly string[]): string[] {
+    const held = new Set(have);
+    return [...have, ...all.filter(id => !held.has(id))];
+}
+
+/**
+ * Everything the café can unlock, at once — the Dev tools hub's *Unlock
+ * everything* (#4264 item 13), never a player's path. The top café level by
+ * `xp` (so every tier's dishes, every layout and every upgrade the till
+ * sells by level), and as prizes as well every dish, every layout, every
+ * radio record and every cosmetic owned. Additive only: nothing earned is
+ * lowered or dropped, the worn cosmetics stay worn, and an already-unlocked
+ * record comes back unchanged in content.
+ */
+export function unlockEverything(record: PmdRestaurantRecord): PmdRestaurantRecord {
+    const topXp = R.levelStars[R.levelStars.length - 1];
+    const cosmetics = record.cosmetics ?? { owned: [] };
+    return {
+        ...record,
+        xp: Math.max(record.xp, topXp),
+        dishes: withEvery(record.dishes, RECIPES.map(dish => dish.id)),
+        blueprints: withEvery(record.blueprints, BLUEPRINTS.map(blueprint => blueprint.id)),
+        records: withEvery(record.records ?? [], RESTAURANT_RECORD_TRACKS),
+        cosmetics: { ...cosmetics, owned: withEvery(cosmetics.owned, CAFE_COSMETICS.map(c => c.id)) },
+    };
+}
+
+// ─── pay ───
+
+/** A finished day as this player's client saw it — the machine's replicated final state, reduced. */
+export interface RestaurantDayOutcome {
+    /** The pay-once key: a one-day service's id, or `runId:day`. */
+    key: string;
+    blueprintId: string;
+    takings: number;
+    stars: number;
+    /** Chefs who cooked it — the D2 divisor. */
+    chefs: number;
+}
+
+/** What settling a day did, for the results dialog to report truthfully. */
+export interface RestaurantDaySettle {
+    record: PmdRestaurantRecord;
+    /** Your share of the day: paid now (a one-day service) or banked (a run day). */
+    share: number;
+    /** What D5's budget held back from the share (the half above the line) — shown, never silent. */
+    capped: number;
+    /** False when this key had already been settled (a reload): nothing moved. */
+    fresh: boolean;
+    /** The 3★ item (§7.1), or null. */
+    starItem: string | null;
+    /** Café level before and after the day's stars. */
+    levelBefore: number;
+    levelAfter: number;
+    /** A new best day on this layout. */
+    newBest: boolean;
+}
+
+/** The 3★ grant's item: a fixed pick per key, so a retried grant names the same item. */
+export function starGrantItem(key: string): string {
+    const pool = R.starGrantPool;
+    return pool[hashString(`restaurant-stars:${key}`) % pool.length];
+}
+
+/**
+ * Settle one finished day on this player's record: the pay-once key, D2's
+ * split under D5's budget, stars into café xp, the best day on the layout.
+ * A key already on the ledger is a no-op (`fresh: false`), which is what
+ * makes a reload unable to pay twice. Whether the share is paid now or
+ * banked is the caller's (`bankDay` / a one-day service's `earnMoney`).
+ */
+export function settleDay(
+    current: PmdRestaurantRecord,
+    outcome: RestaurantDayOutcome,
+    dayKey: string,
+): RestaurantDaySettle {
+    const record = restaurantRecordForDay(current, dayKey);
+    const levelBefore = cafeLevel(record.xp);
+    if (record.paidServices.includes(outcome.key)) {
+        return {
+            record: current,
+            share: 0,
+            capped: 0,
+            fresh: false,
+            starItem: null,
+            levelBefore,
+            levelAfter: levelBefore,
+            newBest: false,
+        };
+    }
+    const pokeToday = record.pokeToday ?? 0;
+    const share = budgetedShare(outcome.takings, outcome.chefs, pokeToday);
+    const uncapped = budgetedShare(outcome.takings, outcome.chefs, 0);
+    const stars = Math.max(0, Math.min(3, Math.floor(outcome.stars)));
+    const xp = record.xp + stars;
+    const was = record.best[outcome.blueprintId];
+    const newBest = !was || outcome.takings > was.score || stars > was.stars;
+    const best = newBest
+        ? {
+              ...record.best,
+              [outcome.blueprintId]: {
+                  score: Math.max(outcome.takings, was?.score ?? 0),
+                  stars: Math.max(stars, was?.stars ?? 0),
+              },
+          }
+        : record.best;
+    return {
+        record: {
+            ...record,
+            xp,
+            best,
+            pokeToday: pokeToday + share,
+            paidServices: [...record.paidServices, outcome.key].slice(-RUN.paidKeysKept),
+        },
+        share,
+        capped: Math.max(0, uncapped - share),
+        fresh: true,
+        starItem: stars >= 3 ? starGrantItem(outcome.key) : null,
+        levelBefore,
+        levelAfter: cafeLevel(xp),
+        newBest,
+    };
+}
+
+/** Put a settled day's share into its run's bank (§16.4). */
+export function bankDay(
+    record: PmdRestaurantRecord,
+    runId: string,
+    day: number,
+    share: number,
+    dayKey: string,
+): PmdRestaurantRecord {
+    const banks = record.bank ?? [];
+    const existing = banks.find(bank => bank.runId === runId);
+    const days = [...(existing?.days ?? []).filter(row => row.day !== day), { day, share }].sort(
+        (a, b) => a.day - b.day,
+    );
+    const next: RestaurantBank = { runId, since: existing?.since ?? dayKey, days };
+    return { ...record, bank: [...banks.filter(bank => bank.runId !== runId), next] };
+}
+
+/** A run's bank, summed. */
+export function bankTotal(record: PmdRestaurantRecord, runId: string): number {
+    return (record.bank ?? [])
+        .filter(bank => bank.runId === runId)
+        .reduce((sum, bank) => sum + bank.days.reduce((s, row) => s + row.share, 0), 0);
+}
+
+/** How a run ended for this player. */
+export interface RestaurantRunEnd {
+    runId: string;
+    /** The last day played (the lost day, day 10, or the day before retiring). */
+    daysPlayed: number;
+    completed: boolean;
+    /** The run's total takings, for the best-run record. */
+    takings: number;
+}
+
+export interface RestaurantRunPayout {
+    record: PmdRestaurantRecord;
+    /** Poké to pay now: the bank × the survival multiplier. 0 when already paid. */
+    pay: number;
+    banked: number;
+    mult: number;
+    newBestRun: boolean;
+}
+
+/**
+ * Pay a run's bank (D5): × `survivalMult` for how far it got, the bank then
+ * removed — so paying twice finds nothing to pay, whichever screen asks.
+ */
+export function payRun(current: PmdRestaurantRecord, end: RestaurantRunEnd, at: Date): RestaurantRunPayout {
+    const banked = bankTotal(current, end.runId);
+    const mult = survivalMult(end.daysPlayed, end.completed);
+    const had = (current.bank ?? []).some(bank => bank.runId === end.runId);
+    if (!had) return { record: current, pay: 0, banked: 0, mult, newBestRun: false };
+    const best = current.bestRun;
+    const newBestRun =
+        !best || end.daysPlayed > best.days || (end.daysPlayed === best.days && end.takings > best.takings);
+    return {
+        record: {
+            ...current,
+            bank: (current.bank ?? []).filter(bank => bank.runId !== end.runId),
+            runs: (current.runs ?? []).filter(cp => cp.runId !== end.runId),
+            runsCompleted: (current.runsCompleted ?? 0) + (end.completed ? 1 : 0),
+            bestRun: newBestRun ? { days: end.daysPlayed, takings: end.takings, at: at.toISOString() } : best,
+        },
+        pay: Math.round(banked * mult),
+        banked,
+        mult,
+        newBestRun,
+    };
+}
+
+/** Whole calendar days from one `YYYY-MM-DD` key to another. */
+function daysBetween(from: string, to: string): number {
+    const parse = (key: string) => Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10));
+    const a = parse(from);
+    const b = parse(to);
+    return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 86_400_000) : 0;
+}
+
+/**
+ * Banks a player walked away from (§16.4): a friend who leaves a party
+ * mid-run keeps their bank, and it pays at ×1.0 the next time they start or
+ * join a DIFFERENT run (`activeRunId`), or once it is `staleBankDays` old.
+ * Nothing depends on anyone else's client.
+ */
+export function payStaleBanks(
+    current: PmdRestaurantRecord,
+    activeRunId: string | null,
+    dayKey: string,
+): { record: PmdRestaurantRecord; pay: number; runs: string[] } {
+    const banks = current.bank ?? [];
+    const stale = banks.filter(
+        bank =>
+            (activeRunId !== null && bank.runId !== activeRunId) ||
+            (bank.since !== '' && daysBetween(bank.since, dayKey) >= RUN.staleBankDays),
+    );
+    if (stale.length === 0) return { record: current, pay: 0, runs: [] };
+    const pay = stale.reduce((sum, bank) => sum + bank.days.reduce((s, row) => s + row.share, 0), 0);
+    return {
+        record: { ...current, bank: banks.filter(bank => !stale.includes(bank)) },
+        pay: Math.round(pay),
+        runs: stale.map(bank => bank.runId),
+    };
+}
+
+/** Keep a run's checkpoint on this player's save (§13.4): newest first, `checkpointsKept`. */
+export function keepRunCheckpoint(
+    record: PmdRestaurantRecord,
+    checkpoint: RestaurantCheckpoint,
+): PmdRestaurantRecord {
+    return { ...record, runs: keepCheckpoints(record.runs ?? [], checkpoint) };
+}
+
+// ─── what the results dialog reports ───
+
+/** A run's payout, when a day's settle ended the run (lost or completed) or it was retired. */
+export interface RestaurantRunPaid {
+    pay: number;
+    banked: number;
+    mult: number;
+    completed: boolean;
+    newBestRun: boolean;
+}
+
+/**
+ * Everything settling one day did for THIS player — what the results dialog
+ * says, and nothing it has to recompute: a capped share is shown capped, a
+ * reload's second settle is shown as already paid.
+ */
+export interface RestaurantPayout {
+    /** Your share of the day (D2 split, D5 budget). */
+    share: number;
+    /** What the budget held back from it. */
+    capped: number;
+    /** False: this day was settled before (a reload) and nothing moved. */
+    fresh: boolean;
+    /** Poké that reached the wallet just now (a one-day service's share, a run's end, stale banks). */
+    paid: number;
+    /** In a run: the run's bank after this day, still unpaid. Null outside a run. */
+    bank: number | null;
+    /** The run's payout, when this settle ended it. */
+    run: RestaurantRunPaid | null;
+    /** Stale banks from runs you walked away from, paid at ×1.0 (§16.4). */
+    stale: number;
+    starItem: string | null;
+    levelBefore: number;
+    levelAfter: number;
+    newBest: boolean;
+    /** Today's quests this day completed (§16.4) — R14; absent when nothing moved. */
+    questsDone?: string[];
+    /** Milestones this day (or run end) earned. */
+    milestones?: string[];
+}

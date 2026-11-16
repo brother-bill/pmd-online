@@ -9,10 +9,10 @@ any of it.
 
 `?dev` is the flag. `?debug` is an alias that means exactly the same thing
 (old bookmarks, docs and scripts keep working); both are read in one
-function, `devFlag()` (`src/app/shared/lib/debug/debug-query.ts`).
+function, `devFlag()` (`src/app/features/dev-tools/lib/debug-query.ts`).
 
 The gate is one rule, `DebugToolsService.canUseDevTools()`
-(`src/app/core/services/debug-tools/`):
+(`src/app/features/dev-tools/services/`):
 
 > the dev server's build (`ng serve`), with or without the flag; otherwise
 > the flag is in the URL **AND** (a non-production build, i.e. the e2e
@@ -190,5 +190,5 @@ wide, the stage column sits on top and the tabs under it.
 The viewer is its own small Phaser game inside the dialog (input off, so it
 never captures the walker's keys), and the load is narrowed to Idle and
 widened on demand per animation, the same path a driver's upgrade takes.
-Code: `src/app/shared/lib/debug/sprite-viewer/` (the model and the stage),
-`src/app/shared/components/dialog/sprite-viewer-dialog/` (the dialog).
+Code: `src/app/features/dev-tools/lib/sprite-viewer/` (the model and the stage),
+`src/app/features/dev-tools/ui/dialog/sprite-viewer-dialog/` (the dialog).

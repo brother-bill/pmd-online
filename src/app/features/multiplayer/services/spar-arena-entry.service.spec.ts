@@ -16,7 +16,7 @@ import { BaseScene } from '../../../core/scenes/base/base.scene';
 import { DungeonScene } from '../../dungeon/scenes/dungeon.scene';
 import { Scenes } from '../../../shared/enums/scenes';
 import { DOJO_DEFAULT_RULESET } from '../lib/dojo-ruleset';
-import { emptyDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
+import { emptyDojoRecord } from '../../restaurant/lib/economy/dojo-tickets';
 import { buildDojoArena } from '../../dungeon/lib/dojo/dojo-arena-builder';
 import { resetGameplayRng } from '../../dungeon/lib/rng';
 import { RegistryService } from '../../../core/services/registry/registry.service';

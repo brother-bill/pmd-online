@@ -60,7 +60,7 @@ import type { MountedAnimLayer } from '../../town/scenes/district/district-anim-
 import { mountAnimLayer } from '../../town/scenes/district/district-anim-layer';
 import { campScenery } from './camp-scenery';
 import { HomeTerrainService } from '../services/home-terrain.service';
-import { MapPreviewStateService } from '../../../core/services/map-preview/map-preview-state.service';
+import { MapPreviewStateService } from '../../dev-tools/services/map-preview-state.service';
 import { DEFAULT_TERRAIN, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
 import { drawableHouse, houseForTier } from '../../../shared/config/house-registry';

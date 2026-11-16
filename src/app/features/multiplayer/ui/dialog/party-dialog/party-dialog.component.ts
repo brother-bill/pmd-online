@@ -15,7 +15,7 @@ import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/
 import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { openPartyStatus } from '../party-status-dialog/party-status-dialog.component';
-import { ZosmaRowComponent } from '../../../../../shared/components/dialog/zosma-row/zosma-row.component';
+import { ZosmaRowComponent } from '../../../../restaurant/ui/dialog/zosma-row/zosma-row.component';
 import { openWorldRoster } from '../world-roster/world-roster-dialog.component';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { TradePromptService, type TradeBlock } from '../../../services/trade-prompt.service';

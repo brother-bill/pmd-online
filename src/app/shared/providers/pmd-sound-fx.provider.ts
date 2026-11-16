@@ -2,7 +2,7 @@ import { inject, isDevMode } from '@angular/core';
 import { LIB_SOUND_FX_PLAYER, type LibSoundFxPlayer } from '@singularity/ngx-ui';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { AudioSettingsService } from '../../core/services/audio-settings/audio-settings.service';
-import { isKitchenSfxKey } from '../config/kitchen-sfx.config';
+import { isKitchenSfxKey } from '../../features/restaurant/config/kitchen-sfx.config';
 import { UI_SFX_ASSETS } from '../config/ui-sfx.config';
 
 /**

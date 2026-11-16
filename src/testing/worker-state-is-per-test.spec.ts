@@ -17,7 +17,7 @@ import { BUILT_IN_STORY_CAMPAIGNS } from '../app/features/story/lib/campaigns';
 import {
     testApiChunkLoadsInFlight,
     trackTestApiChunkLoad,
-} from '../app/core/services/debug-tools/test-api-chunk-loads';
+} from '../app/features/dev-tools/services/test-api-chunk-loads';
 
 /**
  * The guard for `worker-state.setup.ts`.

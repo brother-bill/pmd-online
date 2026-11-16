@@ -5,7 +5,7 @@ import { LandingScene } from './landing.scene';
 import { GuildGroundsScene } from './guild-grounds.scene';
 import { PlotScene } from '../../../home/scenes/plot.scene';
 import { HomeRoomScene } from '../../../home/scenes/home-room.scene';
-import { RestaurantScene } from '../../../../core/scenes/restaurant/restaurant.scene';
+import { RestaurantScene } from '../../../restaurant/scenes/restaurant.scene';
 import { ClubScene } from '../../../rhythm/scenes/club.scene';
 import { Scenes } from '../../../../shared/enums/scenes';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';

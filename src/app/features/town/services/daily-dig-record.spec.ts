@@ -10,7 +10,7 @@ import {
     digResult,
     emptyDailyRecord,
     recordDailyDig,
-} from '../../../shared/lib/economy/daily-records';
+} from '../../restaurant/lib/economy/daily-records';
 
 /**
  * "Today's Dig is played" — the half of the daily that lives in the save.

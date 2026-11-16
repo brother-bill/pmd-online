@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { Scenes } from '../../../../shared/enums/scenes';
 import { PlotScene } from '../../../home/scenes/plot.scene';
-import { RestaurantScene } from '../../../../core/scenes/restaurant/restaurant.scene';
+import { RestaurantScene } from '../../../restaurant/scenes/restaurant.scene';
 import { exitSigns } from './district-exit-signs';
 import type { ExitSign } from './district-exit-signs';
 import type { MapRect } from './district-map';

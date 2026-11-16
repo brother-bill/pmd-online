@@ -30,7 +30,7 @@ import { TOWN_FEATURES } from './town-features';
 const SCENE_WRITERS: Readonly<Record<string, { file: string; marks: string }>> = {
     'square.dojo': { file: 'features/town/scenes/district/guild-grounds.scene.ts', marks: "getTownFeature('dojo').beat" },
     'square.restaurant': {
-        file: 'core/services/restaurant/restaurant-records.service.ts',
+        file: 'features/restaurant/services/restaurant-records.service.ts',
         marks: "getTownFeature('restaurant').beat",
     },
     'square.oldwell': { file: 'features/town/scenes/hub-world/hub-world.scene.ts', marks: "getTownFeature('oldwell').beat" },

@@ -26,7 +26,7 @@ import {
     type SpawnEntry,
     type ThemeTag,
 } from '../src/app/features/dungeon/config/dungeon-registry.ts';
-import { hasSprite } from '../src/app/shared/config/sprite-coverage.ts';
+import { hasSprite } from '../src/app/features/dev-tools/config/sprite-coverage.ts';
 import { readFaqSource } from './faq-source.ts';
 
 const MAX_SPRITE_ID = 1025;

@@ -1,7 +1,7 @@
 import { DUNGEON_REGISTRY } from '../../dungeon/config/dungeon-registry';
 import { FISH_TIERS, type FishTier } from './fishing.config';
 import { FISHING_POOLS } from './fishing-pools.generated';
-import { hasSprite } from '../../../shared/config/sprite-coverage';
+import { hasSprite } from '../../dev-tools/config/sprite-coverage';
 
 /**
  * Structural proof over the generated pools (doc 27 §4): every entry can

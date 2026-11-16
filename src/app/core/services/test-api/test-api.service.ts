@@ -1,4 +1,4 @@
-import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
+import { MapPreviewStateService } from '../../../features/dev-tools/services/map-preview-state.service';
 import { WorldMapService } from '../../../features/town/services/world-map.service';
 import { StoryDevStateService } from '../../../features/story/services/story-dev-state.service';
 import { StoryDevService } from '../../../features/story/services/story-dev.service';

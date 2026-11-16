@@ -7,7 +7,7 @@ import type { StageActor } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import type { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
 import { freshSeed } from '../../../dungeon/lib/rng';
-import { customerSpecies } from '../../../../shared/lib/kitchen/kitchen-machine';
+import { customerSpecies } from '../../../restaurant/lib/kitchen/kitchen-machine';
 import type { LightingPhase } from '../../../../shared/lib/lighting/lighting-clock';
 import { CafeStreet, strollerAt, streetLane } from './cafe-street';
 import type { StreetStroller } from './cafe-street';

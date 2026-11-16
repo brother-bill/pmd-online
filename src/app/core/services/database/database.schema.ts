@@ -81,7 +81,7 @@ export const pmdProfileSchema = {
          * v4 (2026-09-10): a second ticket ledger, now DEAD. It spent against
          * `dojoTicketCapPerDay` while the dojo record earned against the same
          * constant, so "one ledger, one cap" was false twice over. Sparring
-         * spends the dojo's balance now (shared/lib/economy/dojo-tickets) and
+         * spends the dojo's balance now (features/restaurant/lib/economy/dojo-tickets) and
          * nothing reads this field. Left in place rather than migrated out:
          * removing it would cost a schema version to delete bytes that are
          * already ignored.

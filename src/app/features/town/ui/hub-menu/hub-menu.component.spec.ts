@@ -1,4 +1,4 @@
-import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
+import { DebugToolsService } from '../../../dev-tools/services/debug-tools.service';
 import { signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { TutorialSkipControlsService } from '../../../story/services/tutorial-skip-controls.service';

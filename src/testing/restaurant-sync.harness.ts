@@ -1,14 +1,14 @@
 import { CAFE_ORDER_STATES, mulberry32, type CafeOrderState } from '@singularity/pmd-contracts';
-import { CafeKitchenDriver } from '../app/core/services/restaurant/cafe-kitchen-driver';
-import type { CafeState } from '../app/shared/lib/kitchen/zosma-cafe';
+import { CafeKitchenDriver } from '../app/features/restaurant/services/cafe-kitchen-driver';
+import type { CafeState } from '../app/features/restaurant/lib/kitchen/zosma-cafe';
 import { fakeCafeState } from './fake-world-socket';
-import type { KitchenMessage, KitchenTransport } from '../app/core/services/restaurant/kitchen-transport';
-import { parseKitchenMessage } from '../app/core/services/restaurant/kitchen-transport';
-import type { KitchenSessionOptions } from '../app/core/services/restaurant/restaurant-session';
-import { KitchenSession } from '../app/core/services/restaurant/restaurant-session';
-import type { KitchenState } from '../app/shared/lib/kitchen/kitchen-machine';
-import { gridOf } from '../app/shared/lib/kitchen/kitchen-machine';
-import type { CkFramePayload, KitchenDir, KitchenHostInput } from '../app/shared/lib/kitchen/kitchen-protocol';
+import type { KitchenMessage, KitchenTransport } from '../app/features/restaurant/services/kitchen-transport';
+import { parseKitchenMessage } from '../app/features/restaurant/services/kitchen-transport';
+import type { KitchenSessionOptions } from '../app/features/restaurant/services/restaurant-session';
+import { KitchenSession } from '../app/features/restaurant/services/restaurant-session';
+import type { KitchenState } from '../app/features/restaurant/lib/kitchen/kitchen-machine';
+import { gridOf } from '../app/features/restaurant/lib/kitchen/kitchen-machine';
+import type { CkFramePayload, KitchenDir, KitchenHostInput } from '../app/features/restaurant/lib/kitchen/kitchen-protocol';
 
 /**
  * A lossy, seeded fake party room for the café's sync spec (doc 45 §8.2) —

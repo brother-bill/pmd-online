@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { DebugToolsService } from '../../../core/services/debug-tools/debug-tools.service';
+import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
 import { ColosseumGateService } from './colosseum-gate.service';
 
 describe('ColosseumGateService: the launch switch', () => {

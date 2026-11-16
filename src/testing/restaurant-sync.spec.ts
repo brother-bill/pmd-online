@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { KitchenSetup } from '../app/shared/lib/kitchen/kitchen-machine';
-import { KitchenBot } from '../app/shared/lib/kitchen/kitchen-bot';
-import { initKitchen, kitchenHash, stepKitchen } from '../app/shared/lib/kitchen/kitchen-machine';
-import { checkpointOf } from '../app/shared/lib/kitchen/kitchen-run';
-import type { CkFramePayload } from '../app/shared/lib/kitchen/kitchen-protocol';
-import { isHostInput } from '../app/shared/lib/kitchen/kitchen-protocol';
-import { layoutOf } from '../app/shared/lib/kitchen/kitchen-layout';
+import type { KitchenSetup } from '../app/features/restaurant/lib/kitchen/kitchen-machine';
+import { KitchenBot } from '../app/features/restaurant/lib/kitchen/kitchen-bot';
+import { initKitchen, kitchenHash, stepKitchen } from '../app/features/restaurant/lib/kitchen/kitchen-machine';
+import { checkpointOf } from '../app/features/restaurant/lib/kitchen/kitchen-run';
+import type { CkFramePayload } from '../app/features/restaurant/lib/kitchen/kitchen-protocol';
+import { isHostInput } from '../app/features/restaurant/lib/kitchen/kitchen-protocol';
+import { layoutOf } from '../app/features/restaurant/lib/kitchen/kitchen-layout';
 import { BALANCE } from '../app/shared/config/balance.config';
-import { getBlueprint } from '../app/shared/config/restaurant/blueprints';
-import { KitchenSession, nextRoster } from '../app/core/services/restaurant/restaurant-session';
-import { LoopbackKitchenTransport } from '../app/core/services/restaurant/kitchen-transport';
-import type { KitchenMessage } from '../app/core/services/restaurant/kitchen-transport';
-import { KitchenAutopilot } from '../app/shared/lib/kitchen/kitchen-autopilot';
+import { getBlueprint } from '../app/features/restaurant/config/restaurant/blueprints';
+import { KitchenSession, nextRoster } from '../app/features/restaurant/services/restaurant-session';
+import { LoopbackKitchenTransport } from '../app/features/restaurant/services/kitchen-transport';
+import type { KitchenMessage } from '../app/features/restaurant/services/kitchen-transport';
+import { KitchenAutopilot } from '../app/features/restaurant/lib/kitchen/kitchen-autopilot';
 import type { RandomChefTally } from './restaurant-sync.harness';
 import {
     FakeCafeRelay,

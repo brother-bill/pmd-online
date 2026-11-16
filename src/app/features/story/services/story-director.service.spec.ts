@@ -3,7 +3,7 @@ import { STORY_RECORD_VERSION } from '../lib/story-record';
 import { TestBed } from '@angular/core/testing';
 import { StoryDirectorService } from './story-director.service';
 import { StoryStateService } from './story-state.service';
-import { MapPreviewStateService } from '../../../core/services/map-preview/map-preview-state.service';
+import { MapPreviewStateService } from '../../dev-tools/services/map-preview-state.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { DatabaseService } from '../../../core/services/database/database.service';

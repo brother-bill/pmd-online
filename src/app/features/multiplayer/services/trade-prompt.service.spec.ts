@@ -14,7 +14,7 @@ import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { PartySessionService } from './party-session.service';
 import { TableSessionService } from './table-session.service';
-import { RestaurantSessionService } from '../../../core/services/restaurant/restaurant-session.service';
+import { RestaurantSessionService } from '../../restaurant/services/restaurant-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { TradeLedgerService } from './trade-ledger.service';
 import { TradePromptService } from './trade-prompt.service';

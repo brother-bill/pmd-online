@@ -18,7 +18,7 @@ import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { MpEventLogService } from './mp-event-log.service';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { TableSessionService } from './table-session.service';
-import { RestaurantSessionService } from '../../../core/services/restaurant/restaurant-session.service';
+import { RestaurantSessionService } from '../../restaurant/services/restaurant-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { TradeLedgerService, type TradeLedgerCommand } from './trade-ledger.service';
 import { TRADE_SECRET_STORAGE_KEY, TradeSessionService } from './trade-session.service';

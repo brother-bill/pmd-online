@@ -6,7 +6,7 @@ import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
 import { Scenes } from '../../../shared/enums/scenes';
 import { LoggerService } from '../../services/logger/logger.service';
-import { DebugToolsService } from '../../services/debug-tools/debug-tools.service';
+import { DebugToolsService } from '../../../features/dev-tools/services/debug-tools.service';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { SceneLoadingService } from '../../services/scene/scene-loading.service';
 import { BALANCE } from '../../../shared/config/balance.config';

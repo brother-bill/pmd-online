@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { initKitchen } from '../../lib/kitchen/kitchen-machine';
+import type { RestaurantCheckpoint } from '../../lib/kitchen/kitchen-run';
+import { pauseConfirmOf, pauseDataOf, pauseOptions } from '../pause/restaurant-pause.model';
+import { titleDataOf, titleOptions } from './restaurant-title.model';
+
+const CHECKPOINT = { runId: 'rn1', day: 6, blueprintId: 'terrace' } as RestaurantCheckpoint;
+const SOLO = [{ peer: 'aaa', species: 'Pikachu' }];
+const MENU = ['apple_slices', 'oran_stew', 'sitrus_sizzle'];
+
+describe('the title card (doc 45 §16.5)', () => {
+    it('leads with Continue — Day N when the save holds a run', () => {
+        const rows = titleOptions(titleDataOf([CHECKPOINT], true));
+        expect(rows.map(row => row.choice)).toEqual(['continue', 'new', 'together', 'records', 'settings']);
+        expect(rows[0].params).toEqual({ day: 6 });
+        expect(rows[0].detailKey).toBe('story.restaurant.blueprint.terrace');
+    });
+
+    it('offers no Continue with nothing to continue, and Spinda\'s shift on a first visit', () => {
+        const rows = titleOptions(titleDataOf(undefined, false));
+        expect(rows.map(row => row.choice)).toEqual(['new', 'together', 'records', 'settings']);
+        expect(rows[0].labelKey).toBe('story.restaurant.title.firstShift');
+    });
+});
+
+describe('the solo pause (doc 45 §12)', () => {
+    it('offers Restart only while a day is served, and says whether leaving keeps the run', () => {
+        const s = initKitchen({ seed: 3, blueprintId: 'diner', menu: MENU, chefs: SOLO, run: { dishes: MENU } });
+        const unsaved = pauseDataOf(s, null);
+        expect(pauseOptions(unsaved).map(row => row.choice)).toEqual(['resume', 'settings', 'restart', 'leave']);
+        expect(pauseConfirmOf('leave', unsaved).bodyKey).toBe('story.restaurant.pause.leaveUnsavedBody');
+        const planning = { ...s, phase: 'planning' as const };
+        const saved = pauseDataOf(planning, 4);
+        expect(pauseOptions(saved).map(row => row.choice)).toEqual(['resume', 'settings', 'leave']);
+        expect(pauseConfirmOf('leave', saved).params).toEqual({ day: 4 });
+    });
+});

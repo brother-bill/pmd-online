@@ -2,7 +2,7 @@ import {
     cafeMealBellyInterval,
     cafeMealXpMultiplier,
     type CafeMealEffect,
-} from '../../../../shared/lib/economy/cafe-meal';
+} from '../../../restaurant/lib/economy/cafe-meal';
 import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import type { RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';

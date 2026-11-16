@@ -182,9 +182,9 @@ describe('market ↔ save isolation (doc 24 §5)', () => {
         // localStorage while its dev save slot is up, to put the real save
         // back on Restore.
         expect(blobSenders).toEqual([
-            'core/services/map-preview/map-preview.service.ts',
             'core/services/sync/sync.service.ts',
             'core/services/test-api/test-api.service.ts',
+            'features/dev-tools/services/map-preview.service.ts',
             'features/story/services/story-dev.service.ts',
         ]);
     });

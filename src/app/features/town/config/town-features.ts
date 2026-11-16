@@ -193,7 +193,7 @@ export const TOWN_FEATURES: readonly TownFeatureDef[] = [
     // purpose — a new party should be able to cook together on its first
     // evening — so it opens on the first dungeon anybody clears, not beside
     // the Play Yard. Its beat's one writer is Spinda's tutorial shift
-    // (`core/scenes/restaurant/tutorial/`): the gate opens the door, the
+    // (`features/restaurant/scenes/tutorial/`): the gate opens the door, the
     // shift opens the kitchen.
     {
         id: 'restaurant',

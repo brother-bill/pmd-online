@@ -74,17 +74,17 @@ nothing in the game is a food buff.
 
 ### §1.1 How a player starts a shift
 
-- **The building.** `RestaurantScene` (`core/scenes/restaurant/restaurant.scene.ts`,
+- **The building.** `RestaurantScene` (`features/restaurant/scenes/restaurant.scene.ts`,
   a `DistrictScene`) is the café. Its door is the `restaurant` row of
   `TOWN_FEATURES` (`features/town/config/town-features.ts:199`, Charter + Tiny Woods
   cleared). Until it is worked, Spinda's one-minute **tutorial shift** gates
-  the kitchen (`core/scenes/restaurant/tutorial/tutorial-shift.ts`,
+  the kitchen (`features/restaurant/scenes/tutorial/tutorial-shift.ts`,
   `BALANCE.restaurant.tutorial`, the `open` layout and the steak).
 - **The chef's table** is the lobby (doc 45 §3.8):
   `RestaurantLobbyDialogComponent`
-  (`shared/components/restaurant-lobby/restaurant-lobby-dialog.component.ts`)
+  (`features/restaurant/ui/restaurant-lobby/restaurant-lobby-dialog.component.ts`)
   over `RestaurantLobbyService`
-  (`core/services/restaurant/restaurant-lobby.service.ts`), which is a
+  (`features/restaurant/services/restaurant-lobby.service.ts`), which is a
   `TableSessionService` table with `gameId: 'restaurant'` and one table id
   per café, `RESTAURANT_TABLE_ID = 'restaurant:chef-table'`
   (`restaurant-lobby.ts:55`).
@@ -114,14 +114,14 @@ party who walks in **spectates**. The party itself is capped at
 ### §1.3 Transport
 
 - **P2P only.** The kitchen speaks to `KitchenTransport`
-  (`core/services/restaurant/kitchen-transport.ts`), and three wires implement
+  (`features/restaurant/services/kitchen-transport.ts`), and three wires implement
   it: the party room (`PartyKitchenTransport`, `:150`, over
   `PartySessionService.sendKitchen`, which declares the eight `ck*` actions in
   a loop at `party-session.service.ts:1515`), the loopback for solo, and the
   sync spec's lossy fake room (`src/testing/restaurant-sync.harness.ts`).
-- The eight actions are `KITCHEN_ACTIONS` (`shared/lib/kitchen/kitchen-protocol.ts`):
+- The eight actions are `KITCHEN_ACTIONS` (`features/restaurant/lib/kitchen/kitchen-protocol.ts`):
   `ckIntent`, `ckFrame`, `ckHello`, `ckBye`, `ckSnapReq`, `ckSnap`, `ckHistReq`
-  and `ckHist`. Every payload is parsed in `shared/lib/kitchen/kitchen-parse.ts`
+  and `ckHist`. Every payload is parsed in `features/restaurant/lib/kitchen/kitchen-parse.ts`
   before a session sees it. The lobby rides the table protocol's `tbl*`.
 - **Never on the world.** `WORLD_ACTIONS` (`libs/pmd-contracts/src/world.ts:334`)
   lists no `ck*` or `tbl*` action, and `WorldRoom` drops them client-side
@@ -131,7 +131,7 @@ party who walks in **spectates**. The party itself is capped at
 
 ### §1.4 Who is authoritative
 
-`KitchenSession` (`core/services/restaurant/restaurant-session.ts`) owns the
+`KitchenSession` (`features/restaurant/services/restaurant-session.ts`) owns the
 session. `RestaurantSessionService` is its Angular face: the animation-frame
 loop, a 10 ms step timer and the tab's visibility.
 
@@ -144,7 +144,7 @@ loop, a 10 ms step timer and the tab's visibility.
 - **Every client replicates.** Each one applies frames strictly in sequence
   through the same `stepKitchen`. A gap costs a `ckHistReq`, and a hash
   mismatch or too short a journal costs a `ckSnapReq`. The machine
-  (`shared/lib/kitchen/kitchen-machine.ts`) is integer math, with its RNG in
+  (`features/restaurant/lib/kitchen/kitchen-machine.ts`) is integer math, with its RNG in
   the state, so customers cost nothing on the wire.
 - **Reliability is doc 39's**: per-chef seq (`intent-seen.ts`), the ack is
   `KitchenState.seen`, and one 150 ms outbox timer (`intent-outbox.ts`).
@@ -338,7 +338,7 @@ in the contract (`WORLD_CAFE`, §2.8). Numbers the client acts on live in
 ### §2.4 Settings, the head chef only
 
 - **Name**: at most 24 characters, trimmed. The client uses `checkCafeName`
-  (`shared/lib/kitchen/cafe-sign.ts`, the R18 rule, `signMaxChars` 24), and
+  (`features/restaurant/lib/kitchen/cafe-sign.ts`, the R18 rule, `signMaxChars` 24), and
   the relay applies the same rule again with the contract's `filterChatText`.
   It is reportable. `WORLD_CAFE_NAMES=preset` makes the relay ignore names
   and send `''`, which every client draws as the theme's default name.
@@ -359,7 +359,7 @@ in the contract (`WORLD_CAFE`, §2.8). Numbers the client acts on live in
 #### §2.4.1 Themes
 
 The café's look already has data: `CAFE_COSMETICS`
-(`shared/config/restaurant-quests.config.ts:148`), an awning, a tablecloth
+(`features/restaurant/config/restaurant-quests.config.ts:148`), an awning, a tablecloth
 and a sign slot. A theme is a named pair of those plus a default-name key.
 
 | Theme id | Awning | Cloth | Default name |
@@ -370,7 +370,7 @@ and a sign slot. A theme is a named pair of those plus a default-name key.
 | `navy` | `awning_navy` | `cloth_berry` | `story.zosma.cafe.theme.navy` |
 
 - The ids go in the contract (`WORLD_CAFE_THEMES`). The pairs and keys stay
-  client-side, in a new `shared/config/zosma-cafe.config.ts`. The English
+  client-side, in a new `features/restaurant/config/zosma-cafe.config.ts`. The English
   default names are content that client-cafe-ui writes.
 - The head chef is offered a theme only when they own both of its pieces
   (`cosmetics.owned`), so the 800–1500 Poké awnings keep their value. The
@@ -621,7 +621,7 @@ frames, deterministic on every client and covered by the hash:
 
 ### §4.1 Which dishes can go on a menu
 
-**All 13 dishes in `RECIPES`** (`shared/config/recipes.config.ts:106`).
+**All 13 dishes in `RECIPES`** (`features/restaurant/config/recipes.config.ts:106`).
 Measured on 2026-11-14 with `dishCookable` and `configProblem` in a
 throwaway spec:
 
@@ -779,12 +779,12 @@ the ticket and proven in CI.
 | `src/app/features/multiplayer/lib/world-contract.spec.ts` | Pins the café frames, `WORLD_CAFE` against `BALANCE` (`cafeActivityMinIntervalMs`, `maxChefs` = `cooksMax` + 1, `menuMin`/`menuMax` = `BALANCE.restaurantLobby`, `nameMaxChars` = `signMaxChars`), every `RECIPES` id against the dish-id pattern, every `WORLD_CAFE_THEMES` id against `zosma-cafe.config.ts`, and a worst-case `full` snapshot ≤ `WORLD_MAX_FRAME_BYTES` |
 | `src/app/features/multiplayer/services/party-session.service.ts` | Forwards the world room's café frames (`worldCafe` signal, `sendWorldCafe(op)`), torn down with the world room |
 | `src/app/features/multiplayer/services/party-session-world.spec.ts` | The forward, and that a party-only session has no café |
-| **new** `src/app/shared/lib/kitchen/zosma-cafe.ts` | Pure: apply `full` / `d`; derive my role (visitor, waiting #n, offered, cook, head chef), `canVolunteer`, `canOrder`, my open order, the served transitions as events; drop menu ids with no recipe |
-| **new** `src/app/shared/lib/kitchen/zosma-cafe.spec.ts` | The reducer, the derived views, a served event fired once |
-| **new** `src/app/core/services/restaurant/zosma-cafe.service.ts` | The Angular face: signals; ops; the activity signal on real input at most every `cafeActivityMinIntervalMs`; applies the head chef's preset on taking the role; on `crew { code }`, `joinParty(code)` after the "You'll leave your party" confirm; leaves the crew party when no longer crew, at the service's end |
-| **new** `src/app/core/services/restaurant/zosma-cafe.service.spec.ts` | Over `FakeWorldSocket`; signed-out and `worldCafe: false` send nothing |
-| `src/app/shared/lib/economy/restaurant-records.ts` (+ `.spec.ts`) | `zosmaMenu`, `zosmaTheme` read defensively; `cafeName` reused (no schema bump: `restaurant` is opaque) |
-| `src/app/core/services/restaurant/restaurant-records.service.ts` | Write the preset |
+| **new** `src/app/features/restaurant/lib/kitchen/zosma-cafe.ts` | Pure: apply `full` / `d`; derive my role (visitor, waiting #n, offered, cook, head chef), `canVolunteer`, `canOrder`, my open order, the served transitions as events; drop menu ids with no recipe |
+| **new** `src/app/features/restaurant/lib/kitchen/zosma-cafe.spec.ts` | The reducer, the derived views, a served event fired once |
+| **new** `src/app/features/restaurant/services/zosma-cafe.service.ts` | The Angular face: signals; ops; the activity signal on real input at most every `cafeActivityMinIntervalMs`; applies the head chef's preset on taking the role; on `crew { code }`, `joinParty(code)` after the "You'll leave your party" confirm; leaves the crew party when no longer crew, at the service's end |
+| **new** `src/app/features/restaurant/services/zosma-cafe.service.spec.ts` | Over `FakeWorldSocket`; signed-out and `worldCafe: false` send nothing |
+| `src/app/features/restaurant/lib/economy/restaurant-records.ts` (+ `.spec.ts`) | `zosmaMenu`, `zosmaTheme` read defensively; `cafeName` reused (no schema bump: `restaurant` is opaque) |
+| `src/app/features/restaurant/services/restaurant-records.service.ts` | Write the preset |
 | `src/app/shared/config/balance.config.ts` | `worldCafe`, `cafeActivityMinIntervalMs` |
 | `src/testing/fake-world-socket.ts` | Café frames, offers, the crew code |
 | `src/app/core/services/test-api/test-api.service.ts`, `test-api-hooks.service.ts` | `cafeState()` behind `environment.debugHooks` |
@@ -793,13 +793,13 @@ the ticket and proven in CI.
 
 | File | Change |
 |---|---|
-| **new** `src/app/shared/components/dialog/zosma-cafe/zosma-cafe-dialog.component.ts` (+ `.spec.ts`) | The counter: the café's status (vacant, claim window, "You're #3", offer with countdown, held, chef reconnecting, last orders); Volunteer / Withdraw / Accept / Decline; the head chef's settings (name through the existing `RestaurantSignFieldComponent`, `overlays/restaurant/sign/`; a 3–5-dish menu from `dishUnlocked`; owned themes; Open / Closed); the crew (asks, accept, remove, leave); the order book with marks; Report café name. `PmdDialogFrameComponent`, `libGameBtn`, `lib-game-menu`; keyboard, pad and touch parity |
-| **new** `src/app/shared/components/dialog/zosma-cafe/zosma-cafe-menu.component.ts` (+ `.spec.ts`) | The visitor's menu board: the menu with price and the meal's line, Order / Cancel, my order's state |
-| `src/app/core/scenes/restaurant/restaurant.scene.ts` | Two walk-up stations shown only once a café snapshot exists: the counter and the menu board (`promptTargets`); the room's sign draws the café's name and theme; the "still cooking?" prompt through `DialogService.confirm` with the relay's deadline |
-| `src/app/core/scenes/restaurant/restaurant-map.ts` (+ `restaurant-map.spec.ts`) | The two station markers |
+| **new** `src/app/features/restaurant/ui/dialog/zosma-cafe/zosma-cafe-dialog.component.ts` (+ `.spec.ts`) | The counter: the café's status (vacant, claim window, "You're #3", offer with countdown, held, chef reconnecting, last orders); Volunteer / Withdraw / Accept / Decline; the head chef's settings (name through the existing `RestaurantSignFieldComponent`, `overlays/restaurant/sign/`; a 3–5-dish menu from `dishUnlocked`; owned themes; Open / Closed); the crew (asks, accept, remove, leave); the order book with marks; Report café name. `PmdDialogFrameComponent`, `libGameBtn`, `lib-game-menu`; keyboard, pad and touch parity |
+| **new** `src/app/features/restaurant/ui/dialog/zosma-cafe/zosma-cafe-menu.component.ts` (+ `.spec.ts`) | The visitor's menu board: the menu with price and the meal's line, Order / Cancel, my order's state |
+| `src/app/features/restaurant/scenes/restaurant.scene.ts` | Two walk-up stations shown only once a café snapshot exists: the counter and the menu board (`promptTargets`); the room's sign draws the café's name and theme; the "still cooking?" prompt through `DialogService.confirm` with the relay's deadline |
+| `src/app/features/restaurant/scenes/restaurant-map.ts` (+ `restaurant-map.spec.ts`) | The two station markers |
 | `src/testing/station-reach.ts` | Both stations proved standable |
-| `src/app/core/scenes/restaurant/room/room-art.ts` (+ `room-art.spec.ts`) | Awning and cloth from the theme's `CAFE_COSMETICS` pair |
-| **new** `src/app/shared/config/zosma-cafe.config.ts` (+ `.spec.ts`) | `ZOSMA_CAFE_THEMES`: id → awning, cloth, default-name key |
+| `src/app/features/restaurant/scenes/room/room-art.ts` (+ `room-art.spec.ts`) | Awning and cloth from the theme's `CAFE_COSMETICS` pair |
+| **new** `src/app/features/restaurant/config/zosma-cafe.config.ts` (+ `.spec.ts`) | `ZOSMA_CAFE_THEMES`: id → awning, cloth, default-name key |
 | `public/i18n/en.json`, `es.json`, `ja.json` | `story.zosma.cafe.*` (statuses, buttons, prompts, refusals, theme names) |
 | `i18n/translation-state.json` | `pnpm run i18n:state` after adding es/ja |
 | `src/app/i18n-keys.spec.ts` | `FAMILIES` for the template keys (theme ids, order states) |
@@ -810,10 +810,10 @@ the ticket and proven in CI.
 | File | Change |
 |---|---|
 | `src/app/shared/config/balance.config.ts` | `cafeMeal` (§4.4) |
-| **new** `src/app/shared/config/cafe-meals.config.ts` (+ `.spec.ts`) | Dish → buff and belly bonus for the 13; the spec fails a `RECIPES` id with no row |
-| `src/app/shared/lib/economy/restaurant-records.ts` (+ `.spec.ts`) | `meal: { dish, day }`, `zosmaWage: { day, earned }` read defensively |
-| `src/app/core/services/restaurant/restaurant-records.service.ts` (+ spec) | `eatMeal(dish)` (replaces), `takeMeal()` (Well rested's shape, valid `validGameDays`), `creditWage()` up to the cap |
-| `src/app/core/services/restaurant/zosma-cafe.service.ts` | On my order's `served`: `SaveService.spendMoney(price)` then `eatMeal`; on a `served` that lists me as crew: `creditWage()` (writes nobody awaits end in `.catch(crashReports.reportRejection(...))`) |
+| **new** `src/app/features/restaurant/config/cafe-meals.config.ts` (+ `.spec.ts`) | Dish → buff and belly bonus for the 13; the spec fails a `RECIPES` id with no row |
+| `src/app/features/restaurant/lib/economy/restaurant-records.ts` (+ `.spec.ts`) | `meal: { dish, day }`, `zosmaWage: { day, earned }` read defensively |
+| `src/app/features/restaurant/services/restaurant-records.service.ts` (+ spec) | `eatMeal(dish)` (replaces), `takeMeal()` (Well rested's shape, valid `validGameDays`), `creditWage()` up to the cap |
+| `src/app/features/restaurant/services/zosma-cafe.service.ts` | On my order's `served`: `SaveService.spendMoney(price)` then `eatMeal`; on a `served` that lists me as crew: `creditWage()` (writes nobody awaits end in `.catch(crashReports.reportRejection(...))`) |
 | `src/app/features/dungeon/services/dungeon-run.service.ts` | Arm and take the meal beside Well rested (`takeRestedBellyBonus`, `:730`); `RunResume.cafeMeal?: { dish, floorsLeft }` |
 | **new** `src/app/features/dungeon/services/cafe-meal.spec.ts` | Beside `well-rested.spec.ts`: expedition only, spent once, resume keeps floors left, ends on any run end |
 | `src/app/features/dungeon/scenes/dungeon.scene.ts` | Hand the meal to the engine at floor build (beside `:3056`), count floors down, write it into the quicksave and resume (`:9585`, `:9697`, `:9772`), the log line |
@@ -827,16 +827,16 @@ the ticket and proven in CI.
 
 | File | Change |
 |---|---|
-| `src/app/shared/lib/kitchen/kitchen-protocol.ts` | `KitchenHostInput` gains `guest { o, dish, sp }` and `guestGone { o }` |
-| `src/app/shared/lib/kitchen/kitchen-parse.ts` (+ `kitchen-parse.spec.ts`) | Parse both, field by field |
-| `src/app/shared/lib/kitchen/kitchen-protocol-surface.spec.ts` | Pins the two kinds |
-| `src/app/shared/lib/kitchen/kitchen-machine.ts` (+ `kitchen-machine.spec.ts`) | Apply them: a one-member `Arrival` through `arrive()`, middle band for a timed dish, never storms off, `Order.mult` 0, a guest tag on the customer and order; `guestGone` leaves uncounted; served guest orders readable from the state |
-| `src/app/shared/lib/kitchen/kitchen-golden.spec.ts`, `kitchen-run.golden.spec.ts` | Unchanged outputs (no guests) |
-| `src/app/core/services/restaurant/restaurant-session.ts` | Host-side `injectGuest` / `removeGuest` queued onto the next frame; `onGuestServed`; a new host marks only what the state shows unmarked |
-| `src/app/core/services/restaurant/restaurant-session.service.ts` | Wire to `ZosmaCafeService`: inject queued orders during `service`, mark `cooking` / `served`, put unserved guests back to `queued` at the end |
-| `src/app/core/services/restaurant/restaurant-lobby.ts`, `restaurant-lobby.service.ts` (+ `restaurant-lobby.spec.ts`) | The Zosma card (café's room, café's menu, locked) when this party is the café's crew; the sit rule seats only peers whose `wid` is in the café's `crew` |
-| `src/app/shared/components/restaurant-lobby/restaurant-lobby-dialog.component.ts` | The locked card's view ("Today's menu is the café's") |
-| `src/app/core/scenes/restaurant/customers/customer-bubbles.ts` | A guest's bubble names the visitor by pseudonym |
+| `src/app/features/restaurant/lib/kitchen/kitchen-protocol.ts` | `KitchenHostInput` gains `guest { o, dish, sp }` and `guestGone { o }` |
+| `src/app/features/restaurant/lib/kitchen/kitchen-parse.ts` (+ `kitchen-parse.spec.ts`) | Parse both, field by field |
+| `src/app/features/restaurant/lib/kitchen/kitchen-protocol-surface.spec.ts` | Pins the two kinds |
+| `src/app/features/restaurant/lib/kitchen/kitchen-machine.ts` (+ `kitchen-machine.spec.ts`) | Apply them: a one-member `Arrival` through `arrive()`, middle band for a timed dish, never storms off, `Order.mult` 0, a guest tag on the customer and order; `guestGone` leaves uncounted; served guest orders readable from the state |
+| `src/app/features/restaurant/lib/kitchen/kitchen-golden.spec.ts`, `kitchen-run.golden.spec.ts` | Unchanged outputs (no guests) |
+| `src/app/features/restaurant/services/restaurant-session.ts` | Host-side `injectGuest` / `removeGuest` queued onto the next frame; `onGuestServed`; a new host marks only what the state shows unmarked |
+| `src/app/features/restaurant/services/restaurant-session.service.ts` | Wire to `ZosmaCafeService`: inject queued orders during `service`, mark `cooking` / `served`, put unserved guests back to `queued` at the end |
+| `src/app/features/restaurant/services/restaurant-lobby.ts`, `restaurant-lobby.service.ts` (+ `restaurant-lobby.spec.ts`) | The Zosma card (café's room, café's menu, locked) when this party is the café's crew; the sit rule seats only peers whose `wid` is in the café's `crew` |
+| `src/app/features/restaurant/ui/restaurant-lobby/restaurant-lobby-dialog.component.ts` | The locked card's view ("Today's menu is the café's") |
+| `src/app/features/restaurant/scenes/customers/customer-bubbles.ts` | A guest's bubble names the visitor by pseudonym |
 | `src/testing/restaurant-sync.spec.ts`, `restaurant-sync.harness.ts` | Guests over the lossy room: injected once, served once, the host leaves with a guest seated, `guestGone` mid-cook, every client on the same hash |
 | `src/testing/restaurant-balance.spec.ts` | Unchanged (guests pay nothing) |
 
@@ -844,14 +844,14 @@ the ticket and proven in CI.
 
 - **`features/zosma-cafe/**` does not fit this repo.** `features/` holds the
   3D views and the wiki only. The UI belongs in
-  `shared/components/dialog/zosma-cafe/**`, the service in
-  `core/services/restaurant/**`, and the pure state in
-  `shared/lib/kitchen/zosma-cafe*.ts`.
-- **`core/scenes/restaurant/**`** is too wide for every ticket.
+  `features/restaurant/ui/dialog/zosma-cafe/**`, the service in
+  `features/restaurant/services/**`, and the pure state in
+  `features/restaurant/lib/kitchen/zosma-cafe*.ts`.
+- **`features/restaurant/scenes/**`** is too wide for every ticket.
   client-cafe-ui needs `restaurant.scene.ts`, `restaurant-map.ts` and
   `room/room-art.ts`. client-kitchen needs only
   `customers/customer-bubbles.ts`, and most of its work is
-  `shared/lib/kitchen/**` and `core/services/restaurant/**`.
+  `features/restaurant/lib/kitchen/**` and `features/restaurant/services/**`.
 - **`features/multiplayer/lib/**`** narrows to `world-room.ts`,
   `world-room.spec.ts` and `world-contract.spec.ts` (client-cafe-state).
   `parse.ts` is not touched: café frames are parsed by the contract's
@@ -866,7 +866,7 @@ the ticket and proven in CI.
     `features/dungeon/scenes/dungeon.scene.ts` and
     `features/dungeon/lib/turn-system/turn-engine.ts`, which collide with any
     dungeon lane running at the same time.
-  - client-kitchen needs `shared/lib/kitchen/kitchen-machine.ts`, under the
+  - client-kitchen needs `features/restaurant/lib/kitchen/kitchen-machine.ts`, under the
     kitchen goldens.
 - **Order:** client-cafe-state first. Then client-cafe-ui, client-kitchen and
   client-dishes in parallel, except client-dishes' `zosma-cafe.service.ts`

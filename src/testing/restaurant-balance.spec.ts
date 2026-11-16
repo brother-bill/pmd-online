@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { KitchenSetup } from '../app/shared/lib/kitchen/kitchen-machine';
-import { KitchenAutopilot } from '../app/shared/lib/kitchen/kitchen-autopilot';
-import { BLUEPRINTS } from '../app/shared/config/restaurant/blueprints';
+import type { KitchenSetup } from '../app/features/restaurant/lib/kitchen/kitchen-machine';
+import { KitchenAutopilot } from '../app/features/restaurant/lib/kitchen/kitchen-autopilot';
+import { BLUEPRINTS } from '../app/features/restaurant/config/restaurant/blueprints';
 import { FakeKitchenRoom, SyncRig } from './restaurant-sync.harness';
 
 /**

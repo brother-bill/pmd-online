@@ -314,7 +314,7 @@ import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { followRunIn } from '../district/town-run-follow';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { GateStepInLatch, gateStepInZone } from './gate-step-in';
-import { MapPreviewStateService } from '../../../../core/services/map-preview/map-preview-state.service';
+import { MapPreviewStateService } from '../../../dev-tools/services/map-preview-state.service';
 
 /** The town's notice board — `objects/` key, and how it is drawn (W1). */
 const MISSION_BOARD_KEY = 'Mission_Board.None';

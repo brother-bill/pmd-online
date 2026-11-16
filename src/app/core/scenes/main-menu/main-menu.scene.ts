@@ -21,7 +21,7 @@ import { AssetService } from '../../services/asset.service';
 import { SaveService } from '../../services/save/save.service';
 import { DialogService } from '../../services/dialog/dialog.service';
 import { SignInDialogComponent } from '../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
-import { DebugToolsService } from '../../services/debug-tools/debug-tools.service';
+import { DebugToolsService } from '../../../features/dev-tools/services/debug-tools.service';
 import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { MusicService } from '../../services/music/music.service';
 import { GraphicsNoticeService } from '../../services/graphics-notice/graphics-notice.service';

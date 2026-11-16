@@ -8,7 +8,7 @@ import { StoryDevCoverageService } from '../../../services/story-dev-coverage.se
 import { openStoryDevPanel } from '../../../services/open-story-dev-panel';
 import type { StoryDevPanelData, StoryDevTab } from '../../../services/open-story-dev-panel';
 import type { OverviewAction, OverviewRow, OverviewSection } from '../../../services/game-overview';
-import { MapBrowserDialogComponent } from '../../../../../shared/components/dialog/map-browser-dialog/map-browser-dialog.component';
+import { MapBrowserDialogComponent } from '../../../../dev-tools/ui/dialog/map-browser-dialog/map-browser-dialog.component';
 import { STORY_QUESTS } from '../../../config/story-quests';
 import { DUNGEON_REGISTRY } from '../../../../dungeon/config/dungeon-registry';
 import { storyCampaigns } from '../../../lib/campaign-registry';

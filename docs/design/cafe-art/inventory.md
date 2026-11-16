@@ -2,9 +2,9 @@
 
 The sources are current `origin/main`:
 
-- `shared/config/restaurant/cafe-furniture.ts`
-- `core/scenes/restaurant/restaurant-map.ts` and `restaurant.scene.ts`
-- `shared/components/overlays/restaurant/*`
+- `features/restaurant/config/restaurant/cafe-furniture.ts`
+- `features/restaurant/scenes/restaurant-map.ts` and `restaurant.scene.ts`
+- `features/restaurant/ui/*`
 - `features/town/scenes/district/restaurant-facade.ts`
 - the four blueprints
 

@@ -15,7 +15,7 @@ import { join, relative } from 'node:path';
 const DIRECT_CALLERS: Readonly<Record<string, number>> = {
     // Follow-up: the clock measures the round trip around the fetch itself.
     'core/services/clock/server-clock.service.ts': 1,
-    'core/services/debug-tools/debug-tools.service.ts': 1,
+    'features/dev-tools/services/debug-tools.service.ts': 1,
     'features/multiplayer/services/friends.service.ts': 1,
     'features/home/services/friend-plots.service.ts': 1,
     'features/home/services/home.service.ts': 4,

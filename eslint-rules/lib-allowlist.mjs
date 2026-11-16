@@ -72,15 +72,15 @@ export const LIB_ALLOWLIST = {
             count: 2,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
-        'src/app/shared/components/overlays/debug-menu/debug-asset-gallery.component.ts': {
+        'src/app/features/dev-tools/ui/debug-menu/debug-asset-gallery.component.ts': {
             count: 7,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },
-        'src/app/shared/components/overlays/debug-menu/debug-asset-map.component.ts': {
+        'src/app/features/dev-tools/ui/debug-menu/debug-asset-map.component.ts': {
             count: 6,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },
-        'src/app/shared/components/overlays/debug-menu/debug-zone-browser.component.ts': {
+        'src/app/features/dev-tools/ui/debug-menu/debug-zone-browser.component.ts': {
             count: 6,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },
@@ -108,7 +108,7 @@ export const LIB_ALLOWLIST = {
             count: 5,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
-        'src/app/shared/components/restaurant-lobby/restaurant-lobby-dialog.component.ts': {
+        'src/app/features/restaurant/ui/restaurant-lobby/restaurant-lobby-dialog.component.ts': {
             count: 5,
             reason: 'Café overlays with custom-styled controls; migrate to libGameBtn (card/primary) when the café is next touched.',
         },
@@ -146,7 +146,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/shared/components/dialog/map-browser-dialog/map-browser-dialog.component.ts': {
+        'src/app/features/dev-tools/ui/dialog/map-browser-dialog/map-browser-dialog.component.ts': {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
@@ -194,11 +194,11 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/shared/components/overlays/debug-menu/debug-asset-gallery.component.ts': {
+        'src/app/features/dev-tools/ui/debug-menu/debug-asset-gallery.component.ts': {
             count: 1,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },
-        'src/app/shared/components/overlays/debug-menu/debug-zone-browser.component.ts': {
+        'src/app/features/dev-tools/ui/debug-menu/debug-zone-browser.component.ts': {
             count: 1,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },
@@ -210,7 +210,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'The town Tab menu\'s rows and the ground menu\'s bag rows still draw their own .selected cursor; the ground menu\'s list pages moved onto lib-game-menu (2026-11-01). Goes when the hub menu does.',
         },
-        'src/app/shared/components/restaurant-lobby/restaurant-lobby-dialog.component.ts': {
+        'src/app/features/restaurant/ui/restaurant-lobby/restaurant-lobby-dialog.component.ts': {
             count: 1,
             reason: 'Café overlays with custom-styled controls; migrate to libGameBtn (card/primary) when the café is next touched.',
         },

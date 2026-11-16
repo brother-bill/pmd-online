@@ -141,9 +141,9 @@ import {
 } from '../lib/connection-diagnostics';
 import { SaveService } from '../../../core/services/save/save.service';
 import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
-import type { KitchenMessage } from '../../../core/services/restaurant/kitchen-transport';
-import { parseKitchenMessage } from '../../../core/services/restaurant/kitchen-transport';
-import { KITCHEN_ACTIONS } from '../../../shared/lib/kitchen/kitchen-protocol';
+import type { KitchenMessage } from '../../restaurant/services/kitchen-transport';
+import { parseKitchenMessage } from '../../restaurant/services/kitchen-transport';
+import { KITCHEN_ACTIONS } from '../../restaurant/lib/kitchen/kitchen-protocol';
 import { rankForRp } from '../../dungeon/lib/progression';
 import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../dungeon/lib/heading';
 import { createRosterStats } from '../../dungeon/lib/turn-system/entity-stats-factory';

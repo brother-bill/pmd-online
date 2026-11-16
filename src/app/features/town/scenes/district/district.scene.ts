@@ -157,7 +157,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { TownRunFollow, claimRunStartSlot } from './town-run-follow';
 import type { Subscription } from 'rxjs';
 import { RosterIdentityService } from '../../../../core/services/save/roster-identity.service';
-import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
+import { DebugToolsService } from '../../../dev-tools/services/debug-tools.service';
 import { markDistrictStage } from './district-timing';
 
 /** One walk-up target for the `[E]` prompt. */

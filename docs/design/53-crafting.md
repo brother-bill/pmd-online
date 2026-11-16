@@ -813,7 +813,7 @@ the specs enforce:
   sample (`:104-127`), so the v6→v7 path is tested with a real v6 save.
 
 **`craftingRecordOf(raw: unknown)`** is modeled on `restaurantRecordOf`
-(`shared/lib/economy/restaurant-records.ts:103`):
+(`features/restaurant/lib/economy/restaurant-records.ts:103`):
 
 - it reads `v`;
 - it keeps `known` as a sorted, de-duplicated array of strings, capped at a

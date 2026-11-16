@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { hasSprite } from '../../../shared/config/sprite-coverage';
+import { hasSprite } from '../../dev-tools/config/sprite-coverage';
 import {
     LAKESIDE_FLYER_COUNT,
     LAKESIDE_FLYER_DEX_ID,

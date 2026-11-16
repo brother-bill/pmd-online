@@ -29,7 +29,7 @@ import { evaluateGate } from '../lib/progression/gate';
 // Side-effecting import: registers the campaigns that ship with the game.
 import '../lib/campaigns';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
-import { MapPreviewStateService } from '../../../core/services/map-preview/map-preview-state.service';
+import { MapPreviewStateService } from '../../dev-tools/services/map-preview-state.service';
 import { StoryDevStateService } from './story-dev-state.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 
