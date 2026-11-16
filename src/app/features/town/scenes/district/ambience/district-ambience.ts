@@ -1,0 +1,125 @@
+import type Phaser from 'phaser';
+import type { SheetLoaderService } from '../../../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import type { ZoneRegistryEntry } from '../../../lib/zones/zone-contract';
+import type { ZoneAmbienceDependencies, ZoneAmbienceDiagnostics, ZoneAmbienceRenderer, ZonePaintingDimensions } from '../../../lib/zones/zone-ambience-contract';
+import { parseZoneAmbienceSpec } from '../../../lib/zones/zone-ambience-contract';
+import type { ZoneAmbiencePresentation } from '../../../lib/zones/zone-ambience-presentation';
+import type { PixelBuffer } from '../district-water-mask';
+import { WaterRenderer, ZoneAmbienceBudget } from './water';
+import { BiomeRenderer } from './biome';
+
+export interface DistrictAmbienceOptions {
+    slug: string;
+    sidecarUrl?: string;
+    presentation?: ZoneAmbiencePresentation;
+    biome?: Pick<ZoneRegistryEntry, 'source' | 'slug' | 'group' | 'tags'>;
+}
+export interface DistrictAmbienceArt {
+    paintingKey: string;
+    painting: ZonePaintingDimensions;
+    pixels: (signal: AbortSignal) => Promise<PixelBuffer | null>;
+    sheets: Pick<SheetLoaderService, 'get' | 'ensureLoaded' | 'frameNames'>;
+    alwaysDaytime: () => boolean;
+}
+
+/** One visit-wide budget. Adapters own their event bindings; never tick them twice. */
+export class DistrictAmbience {
+    readonly ready: Promise<boolean>;
+    private dead = false;
+    private loaded = false;
+    private failed = false;
+    private readonly abort = new AbortController();
+    private readonly renderers: ZoneAmbienceRenderer[] = [];
+    private readonly issues: string[] = [];
+    private readonly shutdown = (): void => this.destroy();
+
+    constructor(private readonly scene: Phaser.Scene, private readonly options: DistrictAmbienceOptions,
+        private readonly dependencies: ZoneAmbienceDependencies, private readonly art: DistrictAmbienceArt) {
+        scene.events.once('shutdown', this.shutdown);
+        scene.events.once('destroy', this.shutdown);
+        this.ready = this.prepare().catch(() => {
+            this.failed = true;
+            this.issues.push('Ambience decoration unavailable');
+            for (const renderer of this.renderers) renderer.destroy();
+            return false;
+        });
+    }
+    private valid(): boolean {
+        if (this.dead) return false;
+        if (!this.dependencies.isVisitValid()) { this.destroy(); return false; }
+        return true;
+    }
+    private async prepare(): Promise<boolean> {
+        let input: unknown = { version: 1, slug: this.options.slug, painting: this.art.painting, water: [] };
+        if (this.options.sidecarUrl) {
+            try {
+                const response = await fetch(this.options.sidecarUrl, { signal: this.abort.signal });
+                if (!this.valid()) return false;
+                if (response.ok) {
+                    try { input = await response.json() as unknown; }
+                    catch { input = null; }
+                }
+                else if (response.status !== 404) this.issues.push('Ambience sidecar unavailable');
+            } catch {
+                if (!this.valid()) return false;
+                this.issues.push('Ambience sidecar unavailable');
+            }
+        }
+        if (!this.valid()) return false;
+        const spec = parseZoneAmbienceSpec(input, this.options.slug, this.art.painting);
+        if (!spec) {
+            this.failed = true; this.issues.push('Invalid ambience sidecar'); return false;
+        }
+        const budget = new ZoneAmbienceBudget();
+        if (spec.water.length) this.renderers.push(new WaterRenderer(this.scene, spec, this.dependencies, {
+            paintingKey: this.art.paintingKey, pixels: () => this.art.pixels(this.abort.signal), budget,
+            presentation: this.options.presentation, depth: this.options.presentation?.depth,
+        }));
+        if (this.options.biome) this.renderers.push(new BiomeRenderer(this.scene, spec, this.dependencies, {
+            row: this.options.biome, sheets: this.art.sheets, budget, alwaysDaytime: this.art.alwaysDaytime,
+            presentation: this.options.presentation, depth: this.options.presentation?.depth,
+        }));
+        const results = await Promise.all(this.renderers.map(renderer => renderer.ready));
+        if (!this.valid()) return false;
+        this.loaded = true;
+        this.failed = results.some(result => !result);
+        return !this.failed;
+    }
+    destroy(): void {
+        if (this.dead) return;
+        this.dead = true; this.abort.abort();
+        for (const renderer of this.renderers) renderer.destroy();
+        this.scene.events.off('shutdown', this.shutdown);
+        this.scene.events.off('destroy', this.shutdown);
+    }
+    diagnostics(): ZoneAmbienceDiagnostics {
+        const rows = this.renderers.map(renderer => renderer.diagnostics());
+        return {
+            state: this.dead ? 'destroyed' : this.failed ? 'failed' : !this.loaded ? 'loading' :
+                rows.some(row => row.state === 'suspended') ? 'suspended' : 'ready',
+            regionCount: rows.reduce((n, row) => n + row.regionCount, 0),
+            particleCount: rows.reduce((n, row) => n + row.particleCount, 0),
+            textureCount: rows.reduce((n, row) => n + row.textureCount, 0),
+            retainedBytes: rows.reduce((n, row) => n + row.retainedBytes, 0),
+            issues: [...this.issues, ...rows.flatMap(row => row.issues)],
+        };
+    }
+}
+
+/** Re-read CORS pixels rather than risk tainting Phaser's original image canvas. */
+export async function readAmbiencePixels(url: string, isCurrent: () => boolean, signal?: AbortSignal): Promise<PixelBuffer | null> {
+    let bitmap: ImageBitmap | undefined;
+    try {
+        const response = await fetch(url, { mode: 'cors', signal });
+        if (!response.ok || !isCurrent()) return null;
+        bitmap = await createImageBitmap(await response.blob());
+        if (!isCurrent()) return null;
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width; canvas.height = bitmap.height;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        if (!context) return null;
+        context.drawImage(bitmap, 0, 0);
+        return context.getImageData(0, 0, canvas.width, canvas.height);
+    } catch { return null; }
+    finally { bitmap?.close(); }
+}

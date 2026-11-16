@@ -48,10 +48,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { reachGrid } from '../src/testing/station-reach.ts';
 import type { ObstacleFixture } from '../src/testing/station-reach.ts';
-import type { ColliderSpec, MapPoint, TiledMapJson } from '../src/app/core/scenes/district/district-map.ts';
-import { HUB_DESCRIPTOR } from '../src/app/core/scenes/hub-world/square-stations.ts';
-import { NORTH_DESCRIPTOR } from '../src/app/core/scenes/district/guild-grounds-stations.ts';
-import { SOUTH_DESCRIPTOR } from '../src/app/core/scenes/district/landing-stations.ts';
+import type { ColliderSpec, MapPoint, TiledMapJson } from '../src/app/features/town/scenes/district/district-map.ts';
+import { HUB_DESCRIPTOR } from '../src/app/features/town/scenes/hub-world/square-stations.ts';
+import { NORTH_DESCRIPTOR } from '../src/app/features/town/scenes/district/guild-grounds-stations.ts';
+import { SOUTH_DESCRIPTOR } from '../src/app/features/town/scenes/district/landing-stations.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 

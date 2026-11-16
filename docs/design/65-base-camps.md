@@ -227,7 +227,7 @@ says who can now come along.
 | Resident layout and strolls | `features/home/lib/camps/camp-layout.ts` |
 | Gate, purchase, ledger | `SaveService` (`campHousing`, `buyCamp`, `ensureCampLedger`) |
 | Camps by resident | `features/home/services/camps.service.ts` |
-| Friend Areas list | `shared/components/dialog/friend-areas-dialog/` |
-| Camp scene | `core/scenes/zone/zone.scene.ts` (camp mode), `camp-residents.ts` |
+| Friend Areas list | `features/town/ui/dialog/friend-areas-dialog/` |
+| Camp scene | `features/town/scenes/zone/zone.scene.ts` (camp mode), `camp-residents.ts` |
 | The plea | `HubWorldScene.maybeAskForHome` |
 | e2e journey | `e2e/tests/base-camps.spec.ts` |

@@ -1,0 +1,205 @@
+import type { CutsceneDirector } from '../../../../shared/lib/dungeon/cutscene/cutscene-director';
+import type {
+    CutsceneAnimationDecl,
+    CutsceneStage,
+    StagePoint,
+} from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import type {
+    StoryLine,
+    StoryTextResult,
+} from '../../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryScript } from '../../../../shared/lib/story/story-script';
+
+/** Everything the Team Alakazam beat needs from the hub scene. */
+export interface TeamAlakazamContext {
+    stage: CutsceneStage;
+    director: CutsceneDirector;
+    /** Keyed line pipeline, cast params pre-injected (doc 14 §3). */
+    script: StoryScript;
+    /** Species display name through i18n (doc 13 §14 rule 5). */
+    speciesName(species: string): string;
+    /** Show dialogue boxes and block until the last line is advanced. */
+    say(lines: (string | StoryLine)[]): Promise<StoryTextResult>;
+    /** Named hub waypoint (anchored to the live map, doc 13). */
+    waypoint(name: 'gate' | 'spawn', dx?: number, dy?: number): StagePoint;
+    /** Live position of a manned hub station's NPC (null when absent). */
+    npcAt(stationKey: string): StagePoint | null;
+    /** The local player's sprite (for facing/emotes). */
+    playerSprite: { x: number; y: number; displayHeight?: number };
+    playSfx(key: string): void;
+    /** One-scene music sting in/out (Team Charm's Theme, doc 15 A1-3). */
+    playSting(): void;
+    endSting(): void;
+    /** Re-follow the player when the camera comes back. */
+    restoreCamera(): void;
+}
+
+const TEAM = {
+    alakazam: { species: 'Alakazam', dexNo: 65 },
+    charizard: { species: 'Charizard', dexNo: 6 },
+    tyranitar: { species: 'Tyranitar', dexNo: 248 },
+} as const;
+
+/**
+ * The starstruck exposition, said by whoever is actually standing in the
+ * square (doc 32 §3, H2).
+ *
+ * It used to be Chansey, flatly — she was the team desk and the desk was on
+ * the path. H2 moved the register to the Guild Grounds, and a scene that
+ * names an NPC the player cannot see is a bug in the fiction, not a missing
+ * sprite. So the witness became the first of these the map HAS: the order is
+ * who would most plausibly be counting a gold-rank team's visit.
+ *
+ * That day came — the owner's 2026-09-15 playtest sent the register back to
+ * the gate end of the square, so `npcAt('team')` resolves again and Chansey
+ * leads the scene as she originally did. The lookup stays: it is what made
+ * the move survivable in the first place, and it is what will hold if a
+ * later district takes one of these counters away again.
+ *
+ * Her line survives the swap by design: "that's Team Alakazam" is a
+ * clerk's line, not hers. (The guest-book line went to the Partner,
+ * 2026-11-03.)
+ */
+const WITNESSES = [
+    { station: 'team', species: 'Chansey', dexNo: 113 },
+    { station: 'storage', species: 'Kangaskhan', dexNo: 115 },
+    { station: 'bank', species: 'Persian', dexNo: 53 },
+] as const;
+
+/**
+ * Who visibly reacts, in preference order. Whichever two the map has: a
+ * cutscene staged in the square must not go silent because a station moved
+ * districts, and an emote over nobody is worse than one emote.
+ */
+const REACTION_STATIONS = ['team', 'quiz', 'storage', 'bank', 'party', 'post', 'shop'] as const;
+
+/** Portrait dex numbers, for the caller's portrait pre-warm. */
+export const TEAM_ALAKAZAM_DEX_NOS = [
+    ...Object.values(TEAM).map(m => m.dexNo),
+    ...WITNESSES.map(witness => witness.dexNo),
+];
+
+/**
+ * What this scene asks of its cast (see `CutsceneStage.ensureLoaded`).
+ *
+ * All three walk in from the gate and turn to face the player. The witnesses
+ * are in TEAM_ALAKAZAM_DEX_NOS for their portraits only — each is a station
+ * NPC already standing there, never a staged actor, so none is declared.
+ */
+export function teamAlakazamAnimations(): CutsceneAnimationDecl {
+    return Object.values(TEAM).map(member => ({
+        species: member.species,
+        animations: CUTSCENE_WALK_ANIMATIONS,
+    }));
+}
+
+/**
+ * Doc 15 A1-2 `alakazam-intro`: after Tiny Woods falls, the region's famous
+ * gold-rank team appears in the square. The townsfolk reacting is what
+ * sells the celebrity (a starstruck clerk names them so the player knows
+ * who's on screen), and the team's lines stay CONCRETE — the forest went
+ * silent before the player ever set foot in it. Still fast: in, one
+ * exchange, gone.
+ */
+export async function playTeamAlakazamIntro(ctx: TeamAlakazamContext): Promise<void> {
+    const { stage, director, script } = ctx;
+    const alakazam = script.as({ ...TEAM.alakazam, name: ctx.speciesName(TEAM.alakazam.species) });
+    const charizard = script.as({
+        ...TEAM.charizard,
+        name: ctx.speciesName(TEAM.charizard.species),
+    });
+    const tyranitar = script.as({
+        ...TEAM.tyranitar,
+        name: ctx.speciesName(TEAM.tyranitar.species),
+    });
+    // The witness is whoever is standing here — see WITNESSES.
+    const witness = WITNESSES.find(candidate => ctx.npcAt(candidate.station)) ?? WITNESSES[0];
+    const clerk = script.as({
+        species: witness.species,
+        dexNo: witness.dexNo,
+        name: ctx.speciesName(witness.species),
+    });
+
+    // They appear at the dungeon gate in a flash of light
+    const gate = ctx.waypoint('gate', 0, 24);
+    ctx.playSfx('EVT_CH01_Transition');
+    await director.flashWhite(1);
+    // Sorted by their feet with the square (`StageFooting`); the depth is what a
+    // stage without the map's sort would pin.
+    const leader = await stage.spawn(TEAM.alakazam.species, gate, { facing: 'down', depth: 40 });
+    const muscle = await stage.spawn(
+        TEAM.charizard.species,
+        { x: gate.x - 40, y: gate.y + 14 },
+        { depth: 40 },
+    );
+    const anchor = await stage.spawn(
+        TEAM.tyranitar.species,
+        { x: gate.x + 40, y: gate.y + 14 },
+        { depth: 40 },
+    );
+    if (!leader) {
+        // Sprite load failed — skip the staging, keep the story beat
+        await ctx.say([
+            alakazam('story.act1.alakazam.meet.2'),
+            alakazam('story.act1.alakazam.meet.3'),
+        ]);
+        stage.destroyAll();
+        ctx.restoreCamera();
+        return;
+    }
+
+    await director.panTo(gate, 600);
+
+    // The town notices FIRST — celebrity is told through reactions
+    const reacting = REACTION_STATIONS.map(station => ctx.npcAt(station))
+        .filter((point): point is StagePoint => point !== null)
+        .slice(0, 2);
+    for (const point of reacting) void director.emote(point, '!');
+    await ctx.say([clerk('story.act1.alakazam.react.1', 'Surprised')]);
+
+    // The team walks into the square — flankers keep pace while the
+    // walk-and-talk lands (talking over un-awaited walks)
+    ctx.playSting();
+    const square = ctx.waypoint('gate', 0, 120);
+    void muscle?.walkTo({ x: square.x - 44, y: square.y - 6 });
+    void anchor?.walkTo({ x: square.x + 44, y: square.y - 6 });
+    const leaderWalk = leader.walkTo(square);
+    await ctx.say([
+        alakazam('story.act1.alakazam.walk.1'),
+        charizard('story.act1.alakazam.walk.2', 'Angry'),
+        tyranitar('story.act1.alakazam.walk.3'),
+    ]);
+    await leaderWalk;
+
+    // They notice the player
+    await director.exclaim(leader.sprite);
+    leader.faceToward(ctx.playerSprite);
+    muscle?.faceToward(ctx.playerSprite);
+    anchor?.faceToward(ctx.playerSprite);
+    await director.wait(300);
+
+    await ctx.say([
+        alakazam('story.act1.alakazam.meet.1'),
+        alakazam('story.act1.alakazam.meet.2'),
+        alakazam('story.act1.alakazam.meet.3'),
+        charizard('story.act1.alakazam.meet.4', 'Surprised'),
+        // Its own box, so the player presses through the "…" into it
+        charizard('story.act1.alakazam.meet.5', 'Angry'),
+        charizard('story.act1.alakazam.meet.6', 'Happy'),
+        alakazam('story.act1.alakazam.meet.7'),
+    ]);
+
+    // Gone between two flashes
+    ctx.playSfx('EVT_CH01_Transition');
+    await director.flashWhite(2, 160, 120);
+    stage.destroyAll();
+    ctx.endSting();
+    await director.emote(ctx.playerSprite, '?');
+
+    // The dry-witness button (doc 13 §12 rule 3), the Partner's aside
+    // since 2026-11-03 (owner): an inside voice, so it is in parentheses
+    await ctx.say([script.partner('story.act1.alakazam.after.1')]);
+
+    ctx.restoreCamera();
+}

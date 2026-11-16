@@ -11,7 +11,7 @@ import { Home3dOverlayService, type Home3dRoomFrame } from '../../services/home-
 import { HomeEditorStore } from '../../services/home-editor.store';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
-import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
+import { TownLightingService } from '../../../town/services/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { getFurnitureDef, type FurnitureDef } from '../../config/furniture-registry';

@@ -187,8 +187,8 @@ tree with `dirty: false`. Missing CDN assets make the test skip, and a skip is
 
 | Check | Result |
 |---|---|
-| `pnpm run test:dir src/app/core/scenes/zone` | 7 files, 46 tests passed |
-| `pnpm run test:dir` over `district/ambience`, `services/test-api`, `plot/home-zone-water-geometry.spec.ts`, `shared/lib/zone`, `shared/config` | 81 files, 1491 tests passed |
+| `pnpm run test:dir src/app/features/town/scenes/zone` | 7 files, 46 tests passed |
+| `pnpm run test:dir` over `district/ambience`, `services/test-api`, `plot/home-zone-water-geometry.spec.ts`, `features/town/lib/zone`, `shared/config` | 81 files, 1491 tests passed |
 | `pnpm run typecheck` (app + spec; needs `NODE_OPTIONS=--max-old-space-size=4096` on this box, default heap exits 134) | passed |
 | `pnpm exec tsc --noEmit -p e2e/tsconfig.json` | passed |
 | `pnpm run lint`, plus `eslint --no-cache` on every touched file | passed |

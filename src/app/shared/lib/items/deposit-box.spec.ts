@@ -5,8 +5,8 @@ import {
     DEPOSIT_BOX_IDS,
     depositBox,
     isDepositBox,
-} from '../../config/deposit-box.config';
-import type { DepositBoxTier } from '../../config/deposit-box.config';
+} from '../../../features/town/config/deposit-box.config';
+import type { DepositBoxTier } from '../../../features/town/config/deposit-box.config';
 import { chamberTreasure, depositBoxPrizes, openDepositBox } from './deposit-box';
 import {
     FLOOR_LOOT_POOL,

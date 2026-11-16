@@ -14,9 +14,9 @@ import { HOME_ZONE_IDS } from '../../../shared/config/terrain-registry';
 import { CELL_PX } from '../lib/furniture-draw';
 import { EXTERIOR_ID, exteriorSize, validatePlacement } from '../lib/placement';
 import type { PlacedItem, RoomLayout } from '../lib/placement';
-import { safeGroundSurfaces, supportedGroundColliders } from '../../../core/scenes/district/district-ground-surfaces';
-import { readDistrictMap } from '../../../core/scenes/district/district-map';
-import type { MapPoint, MapRect } from '../../../core/scenes/district/district-map';
+import { safeGroundSurfaces, supportedGroundColliders } from '../../town/scenes/district/district-ground-surfaces';
+import { readDistrictMap } from '../../town/scenes/district/district-map';
+import type { MapPoint, MapRect } from '../../town/scenes/district/district-map';
 import { blockedYardCells, houseArtBox, houseSolidBox, yardOrigin } from './base-ground';
 
 /**

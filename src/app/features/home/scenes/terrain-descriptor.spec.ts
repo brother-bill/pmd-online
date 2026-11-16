@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../../../shared/config/friend-areas.config';
+import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../../town/config/friend-areas.config';
 import { describe, expect, it } from 'vitest';
-import { readDistrictMap } from '../../../core/scenes/district/district-map';
+import { readDistrictMap } from '../../town/scenes/district/district-map';
 import { terrainMapJson, zonePainting } from '../../../../testing/home-zone-maps';
-import { districtCacheKey } from '../../../core/scenes/district/district-descriptor';
+import { districtCacheKey } from '../../town/scenes/district/district-descriptor';
 import {
     CAMPS,
     HOME_ZONES,
@@ -21,12 +21,12 @@ import {
 import { HOME_ZONE_BATCHES } from '../config/home-zones';
 import { HOUSES, houseForTier, sanitizeHouseId } from '../../../shared/config/house-registry';
 import { Scenes } from '../../../shared/enums/scenes';
-import { HUB_DESCRIPTOR } from '../../../core/scenes/hub-world/square-stations';
+import { HUB_DESCRIPTOR } from '../../town/scenes/hub-world/square-stations';
 import { PARTNER_CANDIDATES } from '../../../shared/config/partner-registry';
-import { ZONE_REGISTRY } from '../../../shared/config/zone-registry';
+import { ZONE_REGISTRY } from '../../town/config/zone-registry';
 import { pmdGenerations } from '../../../shared/lib/pokemon-data/pmd-generations';
-import { friendAreaFor } from '../../../shared/lib/zone/friend-area';
-import { zoneMusic } from '../../../core/scenes/zone/zone-descriptor';
+import { friendAreaFor } from '../../town/lib/zone/friend-area';
+import { zoneMusic } from '../../town/scenes/zone/zone-descriptor';
 
 /**
  * Every camp a base can stand on actually parses (design doc 33 §2/§3, W5a).

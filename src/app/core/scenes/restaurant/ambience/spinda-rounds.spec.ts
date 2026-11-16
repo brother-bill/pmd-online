@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { BLUEPRINTS } from '../../../../shared/config/restaurant/blueprints';
-import type { MapPoint } from '../../district/district-map';
+import type { MapPoint } from '../../../../features/town/scenes/district/district-map';
 import { ROOM_CELL_PX, cellCentre, lobbyWalkable, restaurantLayout, restaurantStations } from '../restaurant-map';
 import { SpindaRounds, cellAt, nextSpot, spindaRoute, spindaSpots, spindaWalkable } from './spinda-rounds';
 import type { SpindaHost } from './spinda-rounds';

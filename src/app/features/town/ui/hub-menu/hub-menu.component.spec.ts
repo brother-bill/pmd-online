@@ -1,0 +1,1246 @@
+import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
+import { signal } from '@angular/core';
+import type { WritableSignal } from '@angular/core';
+import { TutorialSkipControlsService } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { Subject } from 'rxjs';
+import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { HubMenuComponent } from './hub-menu.component';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { JournalService } from '../../../../core/services/journal/journal.service';
+import { HubMenuService } from '../../services/hub-menu.service';
+import { SceneService } from '../../../../core/services/scene/scene.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
+import { pullPageTrigger } from '../../../../../testing/fake-gamepad';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
+import { Scenes } from '../../../../shared/enums/scenes';
+import { LastRunLogDialogComponent } from '../../../../shared/components/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
+import { AudioSettingsDialogComponent } from '../../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { TeamLogDialogComponent } from '../../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
+import { StatusPanelDialogComponent } from '../../../../shared/components/dialog/status-panel-dialog/status-panel-dialog.component';
+import { TeamManagementDialogComponent } from '../../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
+import { WorldRosterDialogComponent } from '../../../../shared/components/dialog/world-roster/world-roster-dialog.component';
+import { PartyStatusDialogComponent } from '../../../../shared/components/dialog/party-status-dialog/party-status-dialog.component';
+import { TeamNameDialogComponent } from '../../../../shared/components/dialog/team-name-dialog/team-name-dialog.component';
+import { PartySessionService, type WorldSessionState } from '../../../../core/services/party/party-session.service';
+import { ChatService } from '../../../../core/services/chat/chat.service';
+import { WorldMapService } from '../../services/world-map.service';
+import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
+import { environment } from '../../../../../environments/environment';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+
+const MOVES = ['Tackle', 'Growl', 'Ember', 'Quick Attack'];
+
+/** The saved party, leader first — what `SaveService.getParty` returns. */
+const PARTY = [
+    { id: 'lead', species: 'Bulbasaur', dexNo: 1, level: 5, xp: 0, moves: MOVES, partySlot: 0, isBossRecruit: false },
+    { id: 'mate', species: 'Charmander', dexNo: 4, level: 7, xp: 0, moves: ['Scratch'], partySlot: 1, isBossRecruit: false },
+];
+
+/** The main page's labels, in order — the identity translation's keys. */
+const MAIN_LABELS = [
+    'story.hub_menu.bag',
+    'story.hub_menu.moves',
+    'story.hub_menu.team',
+    'story.hub_menu.online',
+    'story.hub_menu.wiki',
+    'story.hub_menu.settings',
+];
+
+/**
+ * The scene the overlay thinks it is standing on. A writable signal, like
+ * the real `SceneService`'s, so the component's scene has a value the
+ * moment it is created — and so a test can walk from one map to the next.
+ */
+function sceneStream(key: string | undefined) {
+    return signal<unknown>(key ? { scene: { key } } : undefined);
+}
+
+function harness(options: {
+    scene: WritableSignal<unknown>;
+    pad?: Subject<{ type: string; action: string }>;
+    hubMenu?: Partial<HubMenuService>;
+    hasOpenDialogs?: () => boolean;
+    openDialog?: (component: unknown) => void;
+    openJournal?: () => Promise<void>;
+    tutorialSkip?: { eligible: () => boolean; busy: () => boolean; request: () => Promise<void> };
+    /** Only read with a world configured (the Zosma row). */
+    worldState?: () => WorldSessionState;
+    /** The saved bag rows; one Oran Berry when absent. */
+    bag?: { itemId: string; qty: number; stickyQty?: number }[];
+    rankPoints?: number;
+    /** Translation stand-in; the bare key when absent. */
+    instant?: (key: string, params?: Record<string, unknown>) => string;
+    /** Chat's capture flags (the Escape guard); both false when absent. */
+    chat?: { inputCaptured?: () => boolean; panelOpen?: () => boolean };
+    worldMapOpen?: () => boolean;
+    galleryOpen?: () => boolean;
+    /** A phone held upright (the sheet); false when absent. */
+    portrait?: WritableSignal<boolean>;
+    /** The developer gate is open (the Dev tools row). */
+    devTools?: boolean;
+}) {
+    const pad = options.pad ?? new Subject<{ type: string; action: string }>();
+    TestBed.configureTestingModule({ providers: [
+        // A player's menu: the developer gate shut, so no Dev tools row.
+        { provide: DebugToolsService, useValue: { canUseDevTools: () => options.devTools ?? false, openHub: vi.fn(() => true) } },
+        { provide: SaveService, useValue: {
+            getProfile: async () => ({ teamName: 'Team', rankPoints: options.rankPoints ?? 0 }),
+            getBag: async () => options.bag ?? [{ itemId: 'oran-berry', qty: 1 }],
+            getParty: async () => PARTY,
+        } },
+        { provide: TutorialSkipControlsService, useValue: options.tutorialSkip ?? { eligible: () => false, busy: () => false, request: vi.fn(async () => undefined) } },
+        { provide: JournalService, useValue: { openJournal: options.openJournal ?? vi.fn(async () => undefined) } },
+        { provide: HubMenuService, useValue: {
+            setOpen: vi.fn(), sceneAllows: () => true, ...options.hubMenu,
+        } },
+        { provide: SceneService, useValue: {
+            getCurrentScene: () => options.scene(),
+            currentScene: options.scene,
+        } },
+        { provide: DialogService, useValue: {
+            hasOpenDialogs: options.hasOpenDialogs ?? (() => false),
+            open: options.openDialog ?? vi.fn(),
+            // No CDK pane: the menu is an overlay pane of its own.
+            inputPane: () => null,
+        } },
+        { provide: LibGamepadService, useValue: {
+            registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
+            // The pad family the page cue's lib-game-glyph prints for.
+            deviceFamily: signal('xbox'),
+        } },
+        { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+        { provide: TranslationService, useValue: { instant: options.instant ?? ((key: string) => key) } },
+        { provide: PartySessionService, useValue: { worldState: options.worldState ?? (() => ({ state: 'off' })) } },
+        { provide: ChatService, useValue: {
+            inputCaptured: () => false, panelOpen: () => false, ...options.chat,
+        } },
+        { provide: WorldMapService, useValue: { isOpen: options.worldMapOpen ?? (() => false) } },
+        { provide: AssetGalleryService, useValue: { open: options.galleryOpen ?? (() => false) } },
+        { provide: TouchDeviceService, useValue: {
+            isTouchDevice: options.portrait ?? signal(false),
+            isPortraitTouch: options.portrait ?? signal(false),
+        } },
+    ] });
+    return TestBed.createComponent(HubMenuComponent);
+}
+
+describe('hub move menu', () => {
+    it('shows all four moves with one roving cursor and supports keyboard, pad, and pointer selection', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const useMove = vi.fn();
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            pad,
+            hubMenu: { onUseMove: useMove },
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        const open = async () => {
+            key('Tab');
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const button = [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'story.hub_menu.moves')!;
+            // refreshData starts outside Angular's pending-task tracking.
+            // Wait for the saved moves to arrive before trying to open them.
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(button.disabled).toBe(false);
+            });
+            button.click();
+            fixture.detectChanges();
+        };
+        try {
+            await open();
+            expect(root.querySelectorAll('.item-entry'), root.innerHTML).toHaveLength(4);
+            const list = fixture.debugElement.query(By.directive(PmdCursorListDirective)).injector.get(PmdCursorListDirective);
+            expect(list.windowSize()).toBe(4);
+            expect(list.pageCount()).toBe(1);
+            expect([...root.querySelectorAll('.item-name')].map(el => el.textContent?.trim())).toEqual(MOVES);
+            expect(root.querySelectorAll('.item-entry[tabindex="0"]')).toHaveLength(1);
+            key('ArrowDown');
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            fixture.detectChanges();
+            expect(list.cursor()).toBe(2);
+            key('Enter');
+            expect(useMove).toHaveBeenLastCalledWith('Ember');
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            await open();
+            (root.querySelectorAll('.item-entry')[3] as HTMLButtonElement).click();
+            expect(useMove).toHaveBeenLastCalledWith('Quick Attack');
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('disables Moves on a map with no flourish hook, and keeps the rest of the menu', async () => {
+        // Off the square nothing registers `onUseMove` (the VFX ride the
+        // hub's particle manifest), so the row would confirm and do nothing.
+        const fixture = harness({ scene: sceneStream(Scenes.Plot) });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const row = (label: string) =>
+                [...root.querySelectorAll<HTMLButtonElement>('button')]
+                    .find(b => b.textContent?.trim() === label)!;
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(row('story.hub_menu.bag').disabled).toBe(false);
+            });
+            expect(row('story.hub_menu.moves').disabled).toBe(true);
+            expect(row('story.hub_menu.team').disabled).toBe(false);
+            expect(row('story.hub_menu.settings').disabled).toBe(false);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+describe('hub menu — Bag counter', () => {
+    it('titles the Bag page with slots used out of the rank cap, counting stacks rather than rows', async () => {
+        // 120 Oran Berries are two slots, three Power Bands are three, and a
+        // stuck Pecha never shares a slot with its clean twin: 2 + 3 + 2 = 7
+        // slots from three rows. Bronze (100 RP) carries 20.
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            bag: [
+                { itemId: 'oran_berry', qty: 120 },
+                { itemId: 'power_band', qty: 3 },
+                { itemId: 'pecha_berry', qty: 2, stickyQty: 1 },
+            ],
+            rankPoints: 100,
+            instant: (key, params) => (params ? `${key}:${params['used']}/${params['max']}` : key),
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            await fixture.whenStable();
+            const bagRow = () =>
+                [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'story.hub_menu.bag')!;
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(bagRow().disabled).toBe(false);
+            });
+            bagRow().click();
+            fixture.detectChanges();
+            const counter = root.querySelector('.menu-title .capacity')!;
+            expect(counter, root.innerHTML).not.toBeNull();
+            // The glyphs are hidden from a screen reader, which hears the sentence
+            expect(counter.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('capacity.bag:7/20');
+            expect(counter.querySelector('.sr-only')!.textContent!.trim()).toBe('capacity.aria.bag:7/20');
+            expect(root.querySelectorAll('.item-entry')).toHaveLength(3);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * The Bag's rail shows the LT/RT (PgUp/PgDn) cue, so those page it — while
+ * the menu is open, with DOM focus left on the canvas (the menu never takes
+ * it), through `PageOwnerService`'s overlay pane.
+ */
+describe('hub menu — Bag pages', () => {
+    it('turns on PgDn and RT/LT with focus on the canvas, and not once the menu is shut', async () => {
+        // jsdom has no layout, so `pageSize="auto"` keeps its fallback window.
+        const page = BALANCE.cursorListWindow;
+        const bag = Array.from({ length: page * 2 + 2 }, (_, i) => ({ itemId: `item-${i}`, qty: 1 }));
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), bag });
+        const root = fixture.nativeElement as HTMLElement;
+        const pages = TestBed.inject(DialogPageInputService);
+        const first = () => root.querySelector('.item-entry .item-name')?.textContent?.trim();
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            await fixture.whenStable();
+            const bagRow = () =>
+                [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'story.hub_menu.bag')!;
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(bagRow().disabled).toBe(false);
+            });
+            bagRow().click();
+            fixture.detectChanges();
+            expect(first()).toBe('item-0');
+            (document.activeElement as HTMLElement | null)?.blur();
+
+            const key = new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true });
+            document.body.dispatchEvent(key);
+            fixture.detectChanges();
+            expect(key.defaultPrevented).toBe(true);
+            expect(first()).toBe(`item-${page}`);
+            pullPageTrigger(pages, 1);
+            fixture.detectChanges();
+            expect(first()).toBe(`item-${page * 2}`);
+            pullPageTrigger(pages, -1);
+            fixture.detectChanges();
+            expect(first()).toBe(`item-${page}`);
+            expect(document.activeElement).toBe(document.body);
+
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            fixture.detectChanges();
+            const shut = new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true });
+            document.body.dispatchEvent(shut);
+            expect(shut.defaultPrevented).toBe(false);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * The menu is mounted ONCE for the whole game (`base-ui-overlay`), so which
+ * scene it opens on is a question this component answers rather than a
+ * question the overlay's switch answered for it — the bug being that the
+ * switch answered "the square, and nowhere else".
+ */
+describe('hub menu — where Tab opens it', () => {
+    const townSide = [
+        Scenes.HubWorld,
+        Scenes.DistrictNorth,
+        Scenes.DistrictSouth,
+        Scenes.Club,
+        Scenes.Plot,
+        Scenes.HomeRoom,
+    ];
+    // The dungeon's Tab is the ground menu's (dungeon-ground-menu.component),
+    // and the pre-game scenes have no bag, team or leader to show.
+    const elsewhere = [Scenes.Dungeon, Scenes.MainMenu, Scenes.PersonalityQuiz, Scenes.Title];
+
+    it('opens on every town-side scene', () => {
+        for (const key of townSide) {
+            const fixture = harness({ scene: sceneStream(key) });
+            try {
+                fixture.detectChanges();
+                expect(fixture.componentInstance.canOpen(), key).toBe(true);
+            } finally {
+                fixture.destroy();
+                TestBed.resetTestingModule();
+            }
+        }
+    });
+
+    it('stays shut on the dungeon floor, the pre-game scenes and an unknown key', () => {
+        for (const key of [...elsewhere, 'SomeSceneThatDoesNotExist', undefined]) {
+            const fixture = harness({ scene: sceneStream(key) });
+            const root = fixture.nativeElement as HTMLElement;
+            try {
+                fixture.detectChanges();
+                expect(fixture.componentInstance.canOpen(), String(key)).toBe(false);
+                // …and Tab is passed on rather than swallowed: the key still
+                // has to move focus wherever this menu does not exist.
+                const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+                fixture.componentInstance.onGlobalKeydown(event);
+                fixture.detectChanges();
+                expect(event.defaultPrevented, String(key)).toBe(false);
+                expect(root.querySelector('.ground-menu'), String(key)).toBeNull();
+            } finally {
+                fixture.destroy();
+                TestBed.resetTestingModule();
+            }
+        }
+    });
+
+    it('refuses while the scene vetoes (a cutscene, a staging dialog, a rhythm run)', () => {
+        const fixture = harness({
+            scene: sceneStream(Scenes.DistrictNorth),
+            hubMenu: { sceneAllows: () => false },
+        });
+        try {
+            fixture.detectChanges();
+            expect(fixture.componentInstance.canOpen()).toBe(false);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('refuses while a dialog owns the keyboard, and leaves Tab to it', () => {
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            hasOpenDialogs: () => true,
+        });
+        try {
+            fixture.detectChanges();
+            expect(fixture.componentInstance.canOpen()).toBe(false);
+            const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+            fixture.componentInstance.onGlobalKeydown(event);
+            expect(event.defaultPrevented).toBe(false);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('drops the menu when the player leaves the map it was opened on', async () => {
+        // The panel is a snapshot of the bag and the leader taken on open. It
+        // used to fall with the component (the overlay destroyed it on every
+        // scene change); mounted once, it has to be closed deliberately —
+        // otherwise it floats over the next map, dungeon included.
+        const open = vi.fn();
+        const scene = sceneStream(Scenes.HubWorld);
+        const fixture = harness({ scene, hubMenu: { setOpen: open } });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu')).not.toBeNull();
+            expect(open).toHaveBeenLastCalledWith(true);
+
+            scene.set({ scene: { key: Scenes.Dungeon } });
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            // …and the scene-side flag with it: a stuck `open` freezes the
+            // walker on the map we just arrived on.
+            expect(open).toHaveBeenLastCalledWith(false);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * The pad's START is the same door as Tab (doc 08) — it goes through the same
+ * `toggleMenu`, so the gate has to hold for a pad player too.
+ */
+describe('hub menu — START on a pad', () => {
+    const press = (pad: Subject<{ type: string; action: string }>) =>
+        pad.next({ type: 'down', action: 'hubMenuToggle' });
+
+    it('opens and closes the menu on a town map', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const fixture = harness({ scene: sceneStream(Scenes.DistrictSouth), pad });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.detectChanges();
+            press(pad);
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu')).not.toBeNull();
+            press(pad);
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu')).toBeNull();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('does nothing on the dungeon floor, where the ground menu owns START', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const fixture = harness({ scene: sceneStream(Scenes.Dungeon), pad });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.detectChanges();
+            press(pad);
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu')).toBeNull();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/** The main page's row labels, top to bottom. */
+function mainLabels(root: HTMLElement): string[] {
+    return [...root.querySelectorAll<HTMLButtonElement>('.ground-menu > button.menu-item')]
+        .map(b => b.textContent?.trim() ?? '');
+}
+
+/**
+ * Six rows (doc 59 §3.2, regrouped 2026-10-28): Bag, Moves, Team, Online,
+ * Wiki, Settings. The Register, the Status row, the Team Name row, the two
+ * log rows, Co-op, Zosma, Options and Controls are not on the main page —
+ * folded into the Team and Online pages and the settings dialog, or left to
+ * Chansey — and every one of them is at most two steps away.
+ */
+describe('hub menu — the main page', () => {
+    it('lists Bag, Moves, Team, Online, Wiki and Settings, in that order', async () => {
+        const openDialog = vi.fn();
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), openDialog });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.detectChanges();
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.detectChanges();
+            expect(mainLabels(root)).toEqual(MAIN_LABELS);
+            // No row of this menu opens the Register any more — Chansey's
+            // station is its one door.
+            for (const button of root.querySelectorAll<HTMLButtonElement>('.ground-menu > button.menu-item')) {
+                if (!button.disabled) button.click();
+                fixture.detectChanges();
+                fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+                fixture.detectChanges();
+                if (!root.querySelector('.ground-menu')) {
+                    fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+                    fixture.detectChanges();
+                }
+            }
+            expect(openDialog).not.toHaveBeenCalledWith(TeamManagementDialogComponent);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('behind the developer gate: a Dev tools row after Settings, which closes the menu and opens the hub', async () => {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), devTools: true });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.detectChanges();
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.detectChanges();
+            expect(mainLabels(root)).toEqual([...MAIN_LABELS, 'devTools.open']);
+            root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-dev-tools"]')!.click();
+            fixture.detectChanges();
+            expect(TestBed.inject(DebugToolsService).openHub).toHaveBeenCalledOnce();
+            expect(root.querySelector('.ground-menu')).toBeNull();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('draws every row as a ghost libGameBtn, with the cursor on the shared panel row', async () => {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld) });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.detectChanges();
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.detectChanges();
+            const rows = [...root.querySelectorAll<HTMLButtonElement>('.ground-menu > button.menu-item')];
+            expect(rows).toHaveLength(MAIN_LABELS.length);
+            for (const row of rows) {
+                expect(row.classList).toContain('lib-game-btn');
+                expect(row.getAttribute('data-variant')).toBe('ghost');
+                expect(row.type).toBe('button');
+            }
+            expect(root.querySelector('.ground-menu')!.classList).toContain('lib-game-focus-strong');
+            expect(rows.filter(row => row.classList.contains('selected'))).toEqual([rows[0]]);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * The Team page, like the dungeon ground menu's party page: the leader and
+ * the party, read on open with the rest of the menu, each opening the Status
+ * panel the dungeon shows, then the Team Log, the last expedition and Rename.
+ */
+describe('hub menu — Team page', () => {
+    async function openTeamPage(
+        fixture: ReturnType<typeof harness>,
+        key: (value: string) => void,
+    ): Promise<void> {
+        key('Tab');
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            const title = (fixture.nativeElement as HTMLElement).querySelector('.menu-title')?.textContent ?? '';
+            // The title is the saved name ('Team'), read on open.
+            expect(title).not.toContain('Rescue Team');
+        });
+        key('ArrowDown');
+        key('ArrowDown');
+        key('Enter');
+    }
+
+    // Owner, 2026-11-06: every button-like control activates on Space as on
+    // Enter. The cursor here is a value, so the menu answers both keys
+    // itself, by the button rule (LibKeyActivation).
+    it('confirms the cursor row on Space at its keyup, once however long it is held', async () => {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld) });
+        const root = fixture.nativeElement as HTMLElement;
+        const send = (type: 'keydown' | 'keyup', value: string, repeat = false) => {
+            const event = new KeyboardEvent(type, { key: value, repeat, cancelable: true });
+            if (type === 'keydown') fixture.componentInstance.onGlobalKeydown(event);
+            else fixture.componentInstance.onGlobalKeyup(event);
+            fixture.detectChanges();
+            return event;
+        };
+        try {
+            fixture.detectChanges();
+            send('keydown', 'Tab');
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(root.querySelector('.menu-title')?.textContent ?? '').not.toContain('Rescue Team');
+            });
+            send('keydown', 'ArrowDown');
+            send('keydown', 'ArrowDown');
+            // The keydown is cancelled (no focused row's click, no scroll)
+            // and confirms nothing yet, nor do its repeats
+            expect(send('keydown', ' ').defaultPrevented).toBe(true);
+            send('keydown', ' ', true);
+            send('keydown', ' ', true);
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).not.toBe('story.hub_menu.team');
+            send('keyup', ' ');
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.team');
+            // A keyup with no keydown of its own is no press
+            send('keyup', ' ');
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.team');
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('lists the leader and the party, and opens a member\'s Status', async () => {
+        const openDialog = vi.fn();
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), openDialog });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        try {
+            fixture.detectChanges();
+            await openTeamPage(fixture, key);
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.team');
+            expect([...root.querySelectorAll('.item-entry .item-name')].map(el => el.textContent?.trim()))
+                .toEqual(['Bulbasaur', 'Charmander']);
+            // Opening a page opens nothing else.
+            expect(openDialog).not.toHaveBeenCalled();
+
+            // Keyboard: down one to the partner, Enter.
+            key('ArrowDown');
+            key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(StatusPanelDialogComponent, {
+                data: { subject: expect.objectContaining({ speciesName: 'Charmander' }), weather: null },
+            });
+            expect(root.querySelector('.ground-menu')).toBeNull();
+
+            // Pointer: the leader's row is a button.
+            await openTeamPage(fixture, key);
+            (root.querySelectorAll<HTMLButtonElement>('.item-entry')[0]).click();
+            expect(openDialog).toHaveBeenLastCalledWith(StatusPanelDialogComponent, {
+                data: { subject: expect.objectContaining({ speciesName: 'Bulbasaur' }), weather: null },
+            });
+
+            // Back from the page lands on the Team row, not on Bag.
+            await openTeamPage(fixture, key);
+            key('Backspace');
+            const team = [...root.querySelectorAll<HTMLButtonElement>('button')]
+                .find(b => b.textContent?.trim() === 'story.hub_menu.team');
+            expect(team?.classList).toContain('selected');
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('renames the team from its last row, by keyboard, by pad and by pointer', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const openDialog = vi.fn();
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        const rename = () =>
+            [...root.querySelectorAll<HTMLButtonElement>('button')]
+                .find(b => b.textContent?.trim() === 'story.hub_menu.rename');
+        const opened = { data: { mode: 'rename', current: 'Team' } };
+        try {
+            fixture.detectChanges();
+            // Keyboard: the page wraps, so Up from the leader is Rename.
+            await openTeamPage(fixture, key);
+            key('ArrowUp');
+            expect(rename()?.classList).toContain('selected');
+            key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(TeamNameDialogComponent, opened, { prompt: false });
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            // Pad: START, down two, A (the page), down past the party and
+            // the two logs, A.
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            for (let i = 0; i < 4; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            fixture.detectChanges();
+            expect(rename()?.classList).toContain('selected');
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            expect(openDialog).toHaveBeenCalledTimes(2);
+            expect(openDialog).toHaveBeenLastCalledWith(TeamNameDialogComponent, opened, { prompt: false });
+            // Pointer.
+            await openTeamPage(fixture, key);
+            rename()!.click();
+            expect(openDialog).toHaveBeenCalledTimes(3);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * The team's records, on the Team page under the party: the Team Log
+ * (doc 19) and the previous run's combat log, read back in town. Both are
+ * always offered — with nothing behind them the dialog says so, rather than
+ * being a row that silently does nothing.
+ */
+describe('hub menu — Team page records', () => {
+    it('opens the Team Log and the last expedition by keyboard, by pad and by pointer', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const openDialog = vi.fn();
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        const row = (label: string) =>
+            [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === label);
+        const openTeam = async () => {
+            key('Tab');
+            // The party is read on open; the records sit after it.
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(root.textContent).not.toContain('Rescue Team');
+            });
+            key('ArrowDown');
+            key('ArrowDown');
+            key('Enter');
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(root.querySelectorAll('.item-entry')).toHaveLength(PARTY.length);
+            });
+        };
+        try {
+            fixture.detectChanges();
+            // Keyboard: Team, then down past the party, Enter.
+            await openTeam();
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.team');
+            key('ArrowDown');
+            key('ArrowDown');
+            expect(row('story.hub_menu.team_log')?.classList).toContain('selected');
+            key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(TeamLogDialogComponent);
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            // The page wraps: up two from the leader, past Rename.
+            await openTeam();
+            key('ArrowUp');
+            key('ArrowUp');
+            expect(row('story.dungeon.lastLog.open')?.classList).toContain('selected');
+            key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(LastRunLogDialogComponent);
+            // Pad: START, down two, A, down three, A.
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(root.textContent).not.toContain('Rescue Team');
+            });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            for (let i = 0; i < 3; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            fixture.detectChanges();
+            expect(row('story.dungeon.lastLog.open')?.classList).toContain('selected');
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            expect(openDialog).toHaveBeenCalledTimes(3);
+            expect(openDialog).toHaveBeenLastCalledWith(LastRunLogDialogComponent);
+            // Pointer / touch: the rows are buttons.
+            await openTeam();
+            row('story.hub_menu.team_log')!.click();
+            expect(openDialog).toHaveBeenLastCalledWith(TeamLogDialogComponent);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * Settings is one row, last, and opens the settings dialog — which links to
+ * Controls itself, so the Options and Controls rows are gone. The pad
+ * reaches it in one press from the top, because the main page wraps.
+ */
+describe('hub menu — Settings', () => {
+    it('opens the settings dialog by keyboard, by pad and by pointer', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const openDialog = vi.fn();
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        const row = () =>
+            [...root.querySelectorAll<HTMLButtonElement>('button')]
+                .find(b => b.textContent?.trim() === 'story.hub_menu.settings');
+        try {
+            fixture.detectChanges();
+            key('Tab');
+            for (let i = 0; i < 5; i++) key('ArrowDown');
+            expect(row()?.classList).toContain('selected');
+            key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(AudioSettingsDialogComponent);
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            pad.next({ type: 'down', action: 'hubMenuUp' });
+            fixture.detectChanges();
+            expect(row()?.classList).toContain('selected');
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            expect(openDialog).toHaveBeenCalledTimes(2);
+            key('Tab');
+            row()!.click();
+            expect(openDialog).toHaveBeenCalledTimes(3);
+            expect(openDialog).toHaveBeenLastCalledWith(AudioSettingsDialogComponent);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * Escape opens the menu in town (the square's Escape → audio settings
+ * handler is gone), on the scenes the registry says `escOpensMenu`, and with
+ * the deleted handler's guards: one press must never both close something
+ * and open this.
+ */
+describe('hub menu — Escape', () => {
+    const escape = (init: KeyboardEventInit = {}) =>
+        new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, ...init });
+
+    function pressEscape(options: Parameters<typeof harness>[0], init?: KeyboardEventInit) {
+        const fixture = harness(options);
+        fixture.detectChanges();
+        const event = escape(init);
+        fixture.componentInstance.onGlobalKeydown(event);
+        fixture.detectChanges();
+        const opened = !!(fixture.nativeElement as HTMLElement).querySelector('.ground-menu');
+        return { fixture, event, opened };
+    }
+
+    it('opens the menu on the square, and Escape again closes it', async () => {
+        const { fixture, event, opened } = pressEscape({ scene: sceneStream(Scenes.HubWorld) });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            expect(opened).toBe(true);
+            expect(event.defaultPrevented).toBe(true);
+            expect(mainLabels(root)).toEqual(MAIN_LABELS);
+            const close = escape();
+            fixture.componentInstance.onGlobalKeydown(close);
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            expect(close.defaultPrevented).toBe(true);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('opens it on the districts, the plot and the house too', async () => {
+        for (const key of [Scenes.DistrictNorth, Scenes.DistrictSouth, Scenes.Plot, Scenes.HomeRoom]) {
+            const { fixture, opened } = pressEscape({ scene: sceneStream(key) });
+            try {
+                expect(opened, key).toBe(true);
+                await fixture.whenStable();
+            } finally {
+                fixture.destroy();
+                TestBed.resetTestingModule();
+            }
+        }
+    });
+
+    it('leaves Escape to the Stadium and the café, which answer it themselves', () => {
+        for (const key of [Scenes.Club, Scenes.Restaurant]) {
+            const { fixture, event, opened } = pressEscape({ scene: sceneStream(key) });
+            try {
+                expect(opened, key).toBe(false);
+                // Passed on, not swallowed: the scene's own leave / pause
+                // listens on window, after this.
+                expect(event.defaultPrevented, key).toBe(false);
+                // …and Tab still opens the menu there, as before.
+                expect(fixture.componentInstance.canOpen(), key).toBe(true);
+            } finally {
+                fixture.destroy();
+                TestBed.resetTestingModule();
+            }
+        }
+    });
+
+    it('does nothing on the dungeon floor or a pre-game scene', () => {
+        for (const key of [Scenes.Dungeon, Scenes.MainMenu, Scenes.Title]) {
+            const { fixture, event, opened } = pressEscape({ scene: sceneStream(key) });
+            try {
+                expect(opened, key).toBe(false);
+                expect(event.defaultPrevented, key).toBe(false);
+            } finally {
+                fixture.destroy();
+                TestBed.resetTestingModule();
+            }
+        }
+    });
+
+    it('stays shut while chat owns the keyboard, or just let go of it', () => {
+        // `inputCaptured` covers the grace after the input blurs: the Escape
+        // that closed the composer is this same event (doc 23 §4).
+        for (const chat of [{ inputCaptured: () => true }, { panelOpen: () => true }]) {
+            const { fixture, event, opened } = pressEscape({ scene: sceneStream(Scenes.HubWorld), chat });
+            try {
+                expect(opened).toBe(false);
+                expect(event.defaultPrevented).toBe(false);
+            } finally {
+                fixture.destroy();
+                TestBed.resetTestingModule();
+            }
+        }
+    });
+
+    it('stays shut over the world map, the gallery, a dialog or a scene veto', () => {
+        const cases: Parameters<typeof harness>[0][] = [
+            { scene: sceneStream(Scenes.HubWorld), worldMapOpen: () => true },
+            { scene: sceneStream(Scenes.HubWorld), galleryOpen: () => true },
+            { scene: sceneStream(Scenes.HubWorld), hasOpenDialogs: () => true },
+            // A cutscene or `dialogBusy` (the district's `hubMenuAllowed`).
+            { scene: sceneStream(Scenes.HubWorld), hubMenu: { sceneAllows: () => false } },
+        ];
+        for (const options of cases) {
+            const { fixture, opened } = pressEscape(options);
+            try {
+                expect(opened).toBe(false);
+            } finally {
+                fixture.destroy();
+                TestBed.resetTestingModule();
+            }
+        }
+    });
+
+    it('ignores an Escape something else already answered, and a held key', () => {
+        // A CDK dialog closing prevents the Escape it answers on the body,
+        // before this document listener; so do the world map, the chat panel
+        // and the home editor.
+        const answered = escape();
+        answered.preventDefault();
+        for (const event of [answered, escape({ repeat: true })]) {
+            const fixture = harness({ scene: sceneStream(Scenes.HubWorld) });
+            try {
+                fixture.detectChanges();
+                fixture.componentInstance.onGlobalKeydown(event);
+                fixture.detectChanges();
+                expect((fixture.nativeElement as HTMLElement).querySelector('.ground-menu')).toBeNull();
+            } finally {
+                fixture.destroy();
+                TestBed.resetTestingModule();
+            }
+        }
+    });
+
+    it('leaves a focused text field alone', () => {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld) });
+        const input = document.createElement('input');
+        document.body.appendChild(input);
+        try {
+            fixture.detectChanges();
+            const event = escape({ bubbles: true });
+            Object.defineProperty(event, 'target', { value: input });
+            fixture.componentInstance.onGlobalKeydown(event);
+            fixture.detectChanges();
+            expect((fixture.nativeElement as HTMLElement).querySelector('.ground-menu')).toBeNull();
+            expect(event.defaultPrevented).toBe(false);
+        } finally {
+            input.remove();
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * Online (doc 59 §3.2, regrouped 2026-10-28): Co-op Status and the world
+ * roster's way in (doc 50 §7a.2). Zosma exists only with a world configured
+ * and not shut by the beta gate; without it Online is one action, so the
+ * row opens Co-op Status itself rather than a page of one row.
+ */
+describe('hub menu — Online', () => {
+    const worldUrl = environment.worldUrl;
+    afterEach(() => {
+        environment.worldUrl = worldUrl;
+    });
+
+    const button = (root: HTMLElement, label: string) =>
+        [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === label);
+    const zosmaRow = (root: HTMLElement) => button(root, 'story.zosma.menu');
+
+    it('opens Co-op Status straight away with no world configured', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const openDialog = vi.fn();
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        try {
+            fixture.detectChanges();
+            key('Tab');
+            expect(zosmaRow(root)).toBeUndefined();
+            expect(mainLabels(root)).toEqual(MAIN_LABELS);
+            // Keyboard: down three from Bag, Enter.
+            for (let i = 0; i < 3; i++) key('ArrowDown');
+            key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(PartyStatusDialogComponent);
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            // Pad: START, down three, A.
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            for (let i = 0; i < 3; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            expect(openDialog).toHaveBeenCalledTimes(2);
+            // Pointer / touch.
+            key('Tab');
+            button(root, 'story.hub_menu.online')!.click();
+            expect(openDialog).toHaveBeenCalledTimes(3);
+            expect(openDialog).toHaveBeenLastCalledWith(PartyStatusDialogComponent);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('is a page of Co-op Status and Zosma with a world, by keyboard, by pad and by pointer', async () => {
+        environment.worldUrl = 'wss://world.test';
+        const pad = new Subject<{ type: string; action: string }>();
+        const openDialog = vi.fn();
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        try {
+            fixture.detectChanges();
+            key('Tab');
+            // The main page does not grow a row for the world.
+            expect(mainLabels(root)).toEqual(MAIN_LABELS);
+            for (let i = 0; i < 3; i++) key('ArrowDown');
+            key('Enter');
+            // Opening the page opens nothing else.
+            expect(openDialog).not.toHaveBeenCalled();
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.online');
+            expect(mainLabels(root)).toEqual(['story.party.status.open', 'story.zosma.menu']);
+            expect(button(root, 'story.party.status.open')?.classList).toContain('selected');
+            key('ArrowDown');
+            expect(zosmaRow(root)?.classList).toContain('selected');
+            key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(WorldRosterDialogComponent);
+            // Pad: START, down three, A (the page), A on Co-op Status.
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            for (let i = 0; i < 3; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            expect(openDialog).toHaveBeenCalledTimes(2);
+            expect(openDialog).toHaveBeenLastCalledWith(PartyStatusDialogComponent);
+            // Pointer / touch: Online, then Zosma.
+            key('Tab');
+            button(root, 'story.hub_menu.online')!.click();
+            fixture.detectChanges();
+            zosmaRow(root)!.click();
+            expect(openDialog).toHaveBeenCalledTimes(3);
+            expect(openDialog).toHaveBeenLastCalledWith(WorldRosterDialogComponent);
+            // Back from the page lands on the Online row.
+            key('Tab');
+            for (let i = 0; i < 3; i++) key('ArrowDown');
+            key('Enter');
+            key('Backspace');
+            expect(button(root, 'story.hub_menu.online')?.classList).toContain('selected');
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('drops Zosma once the beta gate refuses, and Online opens Co-op Status again', async () => {
+        environment.worldUrl = 'wss://world.test';
+        const openDialog = vi.fn();
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            openDialog,
+            worldState: () => ({ state: 'refused', reason: 'closed' }),
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.detectChanges();
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.detectChanges();
+            button(root, 'story.hub_menu.online')!.click();
+            fixture.detectChanges();
+            expect(zosmaRow(root)).toBeUndefined();
+            expect(openDialog).toHaveBeenLastCalledWith(PartyStatusDialogComponent);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+describe('hub menu — Wiki', () => {
+    it('opens the handbook through the same pointer, keyboard and pad row', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const openJournal = vi.fn(async () => undefined);
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openJournal });
+        const root: HTMLElement = fixture.nativeElement;
+        fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' })); fixture.detectChanges();
+        const wiki = [...root.querySelectorAll<HTMLButtonElement>('button')]
+            .find(button => button.textContent?.trim() === 'story.hub_menu.wiki');
+        expect(wiki).toBeDefined();
+        wiki!.click(); fixture.detectChanges();
+        expect(openJournal).toHaveBeenCalledTimes(1);
+        expect(root.querySelector('.ground-menu')).toBeNull();
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        key('Tab'); key('ArrowUp'); key('ArrowUp'); key('Enter');
+        expect(openJournal).toHaveBeenCalledTimes(2);
+        pad.next({ type: 'down', action: 'hubMenuToggle' });
+        pad.next({ type: 'down', action: 'hubMenuUp' });
+        pad.next({ type: 'down', action: 'hubMenuUp' });
+        pad.next({ type: 'down', action: 'hubMenuConfirm' });
+        fixture.detectChanges();
+        expect(openJournal).toHaveBeenCalledTimes(3);
+        expect(root.querySelector('.ground-menu')).toBeNull();
+        fixture.destroy();
+    });
+});
+
+
+describe('tutorial skip menu row', () => {
+    it('offers only the eligible owner action and closes the menu before requesting', async () => {
+        const eligible = signal(true), request = vi.fn(async () => undefined);
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), tutorialSkip: { eligible, busy: () => false, request } });
+        fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+        await fixture.whenStable(); fixture.detectChanges();
+        const row = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button')]
+            .find(button => button.textContent?.includes('story.tutorial.skip.label'))!;
+        expect(row).toBeDefined(); row.click(); fixture.detectChanges();
+        expect(request).toHaveBeenCalledOnce();
+        expect((fixture.nativeElement as HTMLElement).querySelector('.ground-menu')).toBeNull();
+        eligible.set(false);
+        fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+        await fixture.whenStable(); fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('story.tutorial.skip.label');
+    });
+});
+
+// Hub UI audit 2026-11-06: on a portrait phone the panel was drawn inside the
+// 16:9 canvas strip at 23px a row. There it is a sheet in the band under the
+// canvas (PmdBandSheetDirective, out in the CDK overlay container), with its
+// own Back / Close, since the deck's B is under it. The layout numbers (44px
+// rows, 14px text) are measured in a browser; this holds the wiring.
+describe('hub menu — the portrait sheet', () => {
+    function sheetHarness(portrait: WritableSignal<boolean>) {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), portrait });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value, cancelable: true }));
+            fixture.detectChanges();
+        };
+        const open = async () => {
+            fixture.detectChanges();
+            key('Tab');
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(document.querySelector('.ground-menu .menu-title')?.textContent ?? '').not.toContain('Rescue Team');
+            });
+        };
+        const panel = () => document.querySelector<HTMLElement>('.ground-menu');
+        const dismiss = () => document.querySelector<HTMLButtonElement>('.sheet-dismiss');
+        return { fixture, root, key, open, panel, dismiss };
+    }
+
+    it('draws the panel out of the canvas overlay as a sheet, with Close on the main page and Back on a sub-page', async () => {
+        const { fixture, root, key, open, panel, dismiss } = sheetHarness(signal(true));
+        try {
+            await open();
+            expect(root.querySelector('.ground-menu'), 'still drawn in the canvas strip').toBeNull();
+            expect(panel()?.closest('.cdk-overlay-container .pmd-band-sheet-pane')).not.toBeNull();
+            expect(panel()?.classList).toContain('sheet');
+            // The backdrop stays over the canvas: a tap there still closes
+            expect(root.querySelector('.ground-menu-backdrop')).not.toBeNull();
+            // The rows are the same libGameBtn rows, and the cursor still draws
+            expect(panel()?.querySelector('.menu-item.selected')?.textContent?.trim()).toBe('story.hub_menu.bag');
+
+            expect(dismiss()?.textContent?.trim()).toBe('story.hub_menu.close');
+            expect(dismiss()?.hasAttribute('libgamebtn')).toBe(true);
+
+            // Team by the cursor, then Back by the sheet's own button: it
+            // lands on the row that opened the page, like B does
+            key('ArrowDown');
+            key('ArrowDown');
+            key('Enter');
+            expect(panel()?.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.team');
+            expect(dismiss()?.textContent?.trim()).toBe('story.hub_menu.back');
+            dismiss()!.focus();
+            dismiss()!.click();
+            fixture.detectChanges();
+            expect(panel()?.querySelector('.menu-item.selected')?.textContent?.trim()).toBe('story.hub_menu.team');
+            // It hands focus back: the cursor is this menu's only "you are here"
+            expect(document.activeElement).not.toBe(dismiss());
+
+            // Close shuts the menu and takes the pane with it
+            dismiss()!.click();
+            fixture.detectChanges();
+            expect(panel()).toBeNull();
+            expect(document.querySelector('.pmd-band-sheet-pane')).toBeNull();
+        } finally {
+            fixture.destroy();
+        }
+        expect(document.querySelector('.pmd-band-sheet-pane'), 'pane left behind by the component').toBeNull();
+    });
+
+    it('keeps the centered panel in place, with no sheet button, on a desktop or a phone on its side', async () => {
+        const portrait = signal(false);
+        const { fixture, root, open, dismiss } = sheetHarness(portrait);
+        try {
+            await open();
+            expect(root.querySelector('.ground-menu:not(.sheet)')).not.toBeNull();
+            expect(dismiss()).toBeNull();
+            expect(document.querySelector('.pmd-band-sheet-pane')).toBeNull();
+
+            // Turned upright with the menu open: it moves into the band, on
+            // the same page
+            portrait.set(true);
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            expect(document.querySelector('.pmd-band-sheet-pane .ground-menu.sheet')).not.toBeNull();
+            portrait.set(false);
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu:not(.sheet)')).not.toBeNull();
+            expect(document.querySelector('.pmd-band-sheet-pane')).toBeNull();
+        } finally {
+            fixture.destroy();
+        }
+    });
+});

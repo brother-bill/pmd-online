@@ -30,7 +30,7 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { View3dTouchService } from '../../../../core/services/touch-device/view-3d-touch.service';
-import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
+import { TownLightingService } from '../../../town/services/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { keyName } from '../../../../shared/components/dialog/controls-dialog/controls-labels';
 import { View3dCameraToolsComponent, type View3dCameraTool } from '../../../../shared/components/overlays/view-3d/view-3d-camera-tools.component';

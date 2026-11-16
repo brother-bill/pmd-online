@@ -1,4 +1,4 @@
-import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
+import { CRAFT_RECIPES } from '../../../features/town/config/craft-recipes.config';
 import { WATERING_CAN_ID } from '../../config/item-registry';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../../features/home/config/home.config';

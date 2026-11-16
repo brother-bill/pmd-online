@@ -15,7 +15,7 @@ import {
 } from '../../services/home-3d-overlay.service';
 import { HomeEditorStore } from '../../services/home-editor.store';
 import { SceneService } from '../../../../core/services/scene/scene.service';
-import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
+import { TownLightingService } from '../../../town/services/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { FRIEND_PLOT_LOT, PLOT_SIGN_ART, friendLotRoom, showHouseFor } from '../../config/friend-plots';
 import { getFurnitureDef } from '../../config/furniture-registry';

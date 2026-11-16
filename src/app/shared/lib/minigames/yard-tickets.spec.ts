@@ -1,5 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
-import { YARD_PRIZES, getYardPrize } from '../../config/yard-prizes';
+import { YARD_PRIZES, getYardPrize } from '../../../features/town/config/yard-prizes';
 import { gameDayKey } from '@singularity/pmd-contracts';
 import {
     claimYardPrize,

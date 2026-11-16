@@ -3,7 +3,7 @@ import type { ObjectConfig } from '../../../shared/types/dungeon-object-types';
 import { animatedObject, type AnimatedObject } from '../../../shared/config/animated-objects.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
-import type { CraftStationId } from '../../../shared/config/craft-recipes.config';
+import type { CraftStationId } from '../../town/config/craft-recipes.config';
 import type { IndefiniteArticle } from '../../../shared/lib/items/indefinite-item';
 
 /**

@@ -7,7 +7,7 @@ import {
     WALKER_FEET_DY,
     districtActorDepth,
     districtPropDepth,
-} from '../../district/district-plumbing';
+} from '../../../../features/town/scenes/district/district-plumbing';
 import type { KitchenLayerContext } from '../kitchen-layers';
 import { chefAt } from '../kitchen-view';
 import { ROOM_CELL_PX, unitsToWorld } from '../restaurant-map';

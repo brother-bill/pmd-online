@@ -1,13 +1,14 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { STORY_BACKDROPS, STORY_PROPS, backdropTextureKey, loadStoryBackdrop, type StoryBackdrop } from './story-backdrops';
 
 /** Every scene file that stages a story beat: the square's, the districts', the Keepers'. */
 const SCENES = join(import.meta.dirname, '..');
-const sceneSources = ['hub-world', 'district', 'dungeon'].flatMap(dir =>
+const TOWN_SCENES = '../../features/town/scenes';
+const sceneSources = [`${TOWN_SCENES}/hub-world`, `${TOWN_SCENES}/district`, 'dungeon'].flatMap(dir =>
     readdirSync(join(SCENES, dir))
         .filter(file => file.endsWith('.ts') && !file.endsWith('.spec.ts') && /cutscene|keeper-scene|epilogue/.test(file))
-        .map(file => ({ file: `${dir}/${file}`, text: readFileSync(join(SCENES, dir, file), 'utf8') })),
+        .map(file => ({ file: `${basename(dir)}/${file}`, text: readFileSync(join(SCENES, dir, file), 'utf8') })),
 );
 /** A painting named in a scene: `overBackdrop(scene, 'x'`, `backdrop: 'x'`, or `toldOverBlack(..., 'x')`. */
 const NAMED = /overBackdrop\([^,]+,\s*'([a-z-]+)'|backdrop: '([a-z-]+)'|\]\s*,\s*'([a-z-]+)'\s*[,)]/g;

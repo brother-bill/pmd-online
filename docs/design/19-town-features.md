@@ -3,7 +3,7 @@
 _Provenance: **written by the owner** (PR #18, 2026-09-11 — an owner-written PR body, no fleet-runner footer; folds in the owner's decisions of 2026-09-09). Fleet jobs have since edited it in place as each part shipped._
 
 **Status (2026-11-03): current.** The thread, the Charter and the feature
-registry are built as written (`shared/config/town-features.ts`,
+registry are built as written (`features/town/config/town-features.ts`,
 `shared/lib/story/campaigns/square.campaign.ts`). §3.1's ladder is the
 2026-09 recommendation; the shipped ladder and the owner's 2026-11-03 order
 are in the note under it.
@@ -127,7 +127,7 @@ is never told about a feature by a tooltip.
 One config module, sibling to `story-quests.ts`:
 
 ```ts
-// shared/config/town-features.ts
+// features/town/config/town-features.ts
 export type TownFeatureId =
   | 'chat' | 'pond' | 'plot' | 'yard' | 'dojo' | 'post';
 
@@ -366,7 +366,7 @@ named here so no two features build it twice.
 
 **Client**
 
-- `shared/config/town-features.ts` + `FeatureGateService` + the Gate evaluator (§3).
+- `features/town/config/town-features.ts` + `FeatureGateService` + the Gate evaluator (§3).
 - **Team Log** with the **Charter** page (this document) and doc 20's "What the town thinks" page. One dialog, tabbed like the bulletin board.
 - The **locked-place** hub pattern: a `forgotten` variant of `HubStation` that draws a gray prop and plays `<keyBase>.closed` on interact.
 - RxDB `pmdTownRecords` (one optional-field doc, identity migration): fishing log, dojo and yard records, tickets, unlocked quick-chat phrases, muted peers, chat opt-in. RxDB `pmdHome` is its own collection (doc 22) because it is large and written often.
@@ -451,7 +451,7 @@ key, both of which fall back to the local day key identically.
 
 ## Definition of done (umbrella)
 
-- [x] `town-features.ts` + `FeatureGateService` + Gate evaluator, with the ladder in §3.1 as data — shipped (`shared/config/town-features.ts`, `town-features.spec.ts`, `progression/gate.ts`, `offline-gates.spec.ts`)
+- [x] `town-features.ts` + `FeatureGateService` + Gate evaluator, with the ladder in §3.1 as data — shipped (`features/town/config/town-features.ts`, `town-features.spec.ts`, `progression/gate.ts`, `offline-gates.spec.ts`)
 - [x] Team Log dialog with the Charter page; forgotten-place hub props with closed lines — shipped (`team-log-dialog.component.ts:81,386`; forgotten tint `district.scene.ts:880-918`, closed line `hub-world.scene.ts:607`)
 - [x] `square.charter` scene shipped and i18n-keyed in en/es/ja; `validate-story-keys` reads `keyBase` values — shipped (`charter-cutscene.ts:80`, played from `hub-world.scene.ts:1966`; `story.square.charter.*` in all three packs; `scripts/validate-story-keys.ts:182-190`)
 - [x] `pmdTownRecords` collection; save-blob fields added after M-A — both shipped (`database.schema.ts:692`; `townRecords` in `libs/pmd-contracts/src/save-schema.ts:233`)

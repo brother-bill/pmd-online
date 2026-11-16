@@ -22,7 +22,7 @@ import {
 import { BALANCE } from '../../../shared/config/balance.config';
 import { flowerLook } from '../lib/garden';
 import type { PlacedItem } from '../lib/placement';
-import { registerDistrictArt } from '../../../core/scenes/district/district-lighting';
+import { registerDistrictArt } from '../../town/scenes/district/district-lighting';
 
 /**
  * Draw ONE placed piece (design doc 31 §2.3, ticket D2).

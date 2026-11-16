@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
-import { TownRecordsService } from '../town-records/town-records.service';
+import { TownRecordsService } from '../../../features/town/services/town-records.service';
 import { FakeCollection } from '../database/database.testing';
 import type { PmdProfile, PmdTownRecords } from '../database/database.service';
 import type { QueuedRegistration } from '../../../shared/lib/registry/registry-types';
-import { getDojoBout } from '../../../shared/config/dojo.config';
+import { getDojoBout } from '../../../features/town/config/dojo.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 /**

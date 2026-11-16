@@ -1,5 +1,5 @@
-import type { GroundSurfaceTile } from '../../../core/scenes/district/district-ground-surfaces';
-import { GROUND_TIMBER_TEXTURE, groundTimberReady } from '../../../core/scenes/district/district-ground-surfaces-renderer';
+import type { GroundSurfaceTile } from '../../town/scenes/district/district-ground-surfaces';
+import { GROUND_TIMBER_TEXTURE, groundTimberReady } from '../../town/scenes/district/district-ground-surfaces-renderer';
 import type { LightingRegistration } from '../../../shared/lib/lighting/lighting.types';
 import { boxViewKey } from '../lib/box-views';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -37,7 +37,7 @@ import {
     type YardGroundCut,
 } from '../lib/yard-ground';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
-import { registerDistrictArt } from '../../../core/scenes/district/district-lighting';
+import { registerDistrictArt } from '../../town/scenes/district/district-lighting';
 import type { HouseVisualMounts } from './house-visual-controller';
 import { drawPlacedItem, type ShadowArt } from './placed-props';
 import { plotStructureTarget } from './plot-lighting';

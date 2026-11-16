@@ -1,6 +1,6 @@
 import type { WorldRosterEntry } from '@singularity/pmd-contracts';
 import { getDungeonById } from '../../../config/dungeon-registry';
-import { getRegion } from '../../../config/regions.config';
+import { getRegion } from '../../../../features/town/config/regions.config';
 import { locationKeyFor, PRESENCE_LOCATIONS } from '../../../config/scene-registry';
 import { partyTagMark, type PartyTagMark } from '../../../config/party-tag.config';
 

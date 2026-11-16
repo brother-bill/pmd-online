@@ -8,7 +8,7 @@ import { inject } from '@angular/core';
 import Phaser from 'phaser';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BaseScene } from '../base/base.scene';
-import { HubWorldScene } from '../hub-world/hub-world.scene';
+import { HubWorldScene } from '../../../features/town/scenes/hub-world/hub-world.scene';
 import { DungeonScene } from '../dungeon/dungeon.scene';
 import { PlotScene } from '../../../features/home/scenes/plot.scene';
 import { Scenes } from '../../../shared/enums/scenes';
@@ -24,17 +24,17 @@ import { StoryDirectorService } from '../../services/story/story-director.servic
 import {
     TownLightingService,
     atGameCivilHour,
-} from '../../services/town-lighting/town-lighting.service';
+} from '../../../features/town/services/town-lighting.service';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
-import { DistrictLighting } from '../district/district-lighting';
-import type { LightingClock } from '../district/district-lighting';
-import { mountPaintedWater } from '../district/district-painted-water';
-import type { PixelBuffer } from '../district/district-water-mask';
+import { DistrictLighting } from '../../../features/town/scenes/district/district-lighting';
+import type { LightingClock } from '../../../features/town/scenes/district/district-lighting';
+import { mountPaintedWater } from '../../../features/town/scenes/district/district-painted-water';
+import type { PixelBuffer } from '../../../features/town/scenes/district/district-water-mask';
 import { BEACH_BACKDROP_KEY, BEACH_STAGE, beachCoverRect, paintPlaceholderBeach } from './beach-stage';
 import { offViewPoint } from '../../../shared/lib/dungeon/cutscene/off-view';
 import { beachIntroAnimations, playBeachIntro, type BeachIntroContext } from './beach-intro-cutscene';

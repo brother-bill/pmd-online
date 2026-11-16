@@ -5,7 +5,7 @@ The sources are current `origin/main`:
 - `shared/config/restaurant/cafe-furniture.ts`
 - `core/scenes/restaurant/restaurant-map.ts` and `restaurant.scene.ts`
 - `shared/components/overlays/restaurant/*`
-- `core/scenes/district/restaurant-facade.ts`
+- `features/town/scenes/district/restaurant-facade.ts`
 - the four blueprints
 
 **Why it looks wrong today:**

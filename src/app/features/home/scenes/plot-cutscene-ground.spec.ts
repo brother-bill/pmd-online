@@ -9,9 +9,9 @@ import { stageGround } from '../../../shared/lib/dungeon/cutscene/stage-ground';
 import type { StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { playHomeArrival } from '../../../shared/lib/story/home-arrival-cutscene';
 import { StoryScript } from '../../../shared/lib/story/story-script';
-import { arrivalPoint } from '../../../core/scenes/district/district-descriptor';
-import { readDistrictMap } from '../../../core/scenes/district/district-map';
-import type { MapPoint } from '../../../core/scenes/district/district-map';
+import { arrivalPoint } from '../../town/scenes/district/district-descriptor';
+import { readDistrictMap } from '../../town/scenes/district/district-map';
+import type { MapPoint } from '../../town/scenes/district/district-map';
 import { playTutorialThanks } from './tutorial-thanks-cutscene';
 
 /**

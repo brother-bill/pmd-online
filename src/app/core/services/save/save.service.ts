@@ -24,7 +24,7 @@ import type { PrizeSource, UnlockRunRef } from '@singularity/pmd-contracts';
 import { FurnitureTransferJournal } from '../../../features/home/services/furniture-transfer.journal';
 import { isPlaced, movedInstance, ownedCopies } from '../../../features/home/lib/transfer-recovery';
 import { decideDeedRepair, readDeedReceipt } from '../../../features/home/lib/deed-recovery';
-import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
+import { BLOB_CARRIES_BANK_MONEY } from '../../../features/town/lib/market/blob-capabilities';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import {
     buildRosterSelector,

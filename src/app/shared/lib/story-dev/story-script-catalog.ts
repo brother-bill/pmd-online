@@ -47,10 +47,10 @@ import { MEW_QUESTIONS, mewQuestionKey } from '../../../core/scenes/dungeon/mew-
 import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../config/tutorial-lines';
 import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../config/tutorial.config';
 import { STORY_QUESTS } from '../../config/story-quests';
-import { JIRACHI_WEEK_LINES } from '../../../core/scenes/hub-world/jirachi-week-cutscene';
-import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../../core/scenes/hub-world/act2-square-cutscenes';
-import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../../core/scenes/district/act2-landing-cutscenes';
-import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../../core/scenes/district/act2-cafe-cutscene';
+import { JIRACHI_WEEK_LINES } from '../../../features/town/scenes/hub-world/jirachi-week-cutscene';
+import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../../features/town/scenes/hub-world/act2-square-cutscenes';
+import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../../features/town/scenes/district/act2-landing-cutscenes';
+import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../../features/town/scenes/district/act2-cafe-cutscene';
 import type { SceneCastMember, SceneLine } from '../../../core/scenes/base/story-staging';
 import {
     AZELF_FIRST,
@@ -79,11 +79,11 @@ import {
     ACT2_KEEPER_SCENES,
 } from '../../../core/scenes/dungeon/keeper-scenes.act2';
 import { CHIME_GUEST, CHIME_SKY_TOWER_GUEST, JIRACHI_GUEST, type StoryGuestDef } from '../../../core/scenes/dungeon/story-guests';
-import { ACT2_SHORE_CAST, ACT2_SHORE_LINES } from '../../../core/scenes/hub-world/act2-shore-cutscenes';
-import { ACT2_WELL_LINES, WELL_REPLY_CHOICE } from '../../../core/scenes/hub-world/act2-well-cutscene';
-import { ACT2_FESTIVAL_CAST, ACT2_FESTIVAL_LINES, BLANK_LANTERN_CHOICE } from '../../../core/scenes/district/act2-festival-cutscene';
-import { ACT2_DINNER_CAST, ACT2_DINNER_LINES } from '../../../core/scenes/hub-world/act2-kecleon-dinner';
-import { ACT2_SALTLIGHT_EPILOGUE_CAST, ACT2_SALTLIGHT_EPILOGUE_LINES } from '../../../core/scenes/district/act2-saltlight-epilogue';
+import { ACT2_SHORE_CAST, ACT2_SHORE_LINES } from '../../../features/town/scenes/hub-world/act2-shore-cutscenes';
+import { ACT2_WELL_LINES, WELL_REPLY_CHOICE } from '../../../features/town/scenes/hub-world/act2-well-cutscene';
+import { ACT2_FESTIVAL_CAST, ACT2_FESTIVAL_LINES, BLANK_LANTERN_CHOICE } from '../../../features/town/scenes/district/act2-festival-cutscene';
+import { ACT2_DINNER_CAST, ACT2_DINNER_LINES } from '../../../features/town/scenes/hub-world/act2-kecleon-dinner';
+import { ACT2_SALTLIGHT_EPILOGUE_CAST, ACT2_SALTLIGHT_EPILOGUE_LINES } from '../../../features/town/scenes/district/act2-saltlight-epilogue';
 import { KECLEON_DINNER_BEAT, SALTLIGHT_EPILOGUE_BEAT } from '../story/campaigns/act2-epilogue.campaign';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../config/story-runs.config';
 import {
@@ -119,9 +119,9 @@ import {
     ZEKROM_REVISIT,
     ACT3_KEEPER_SCENES,
 } from '../../../core/scenes/dungeon/keeper-scenes.act3';
-import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../../core/scenes/hub-world/act3-north-cutscenes';
-import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE } from '../../../core/scenes/hub-world/act4-square-cutscenes';
-import { ACT4_FESTIVAL_CAST, ACT4_FESTIVAL_LINES } from '../../../core/scenes/district/act4-festival-cutscene';
+import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../../features/town/scenes/hub-world/act3-north-cutscenes';
+import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE } from '../../../features/town/scenes/hub-world/act4-square-cutscenes';
+import { ACT4_FESTIVAL_CAST, ACT4_FESTIVAL_LINES } from '../../../features/town/scenes/district/act4-festival-cutscene';
 import {
     CALYREX_FIRST,
     CALYREX_REVISIT,
@@ -150,9 +150,9 @@ import {
     NIB_NICKNAME_CHOICE,
     REFUSAL_CHOICE,
     REFUSAL_WELL_LINES,
-} from '../../../core/scenes/hub-world/act3-square-cutscenes';
-import { ACT3_SOUL_DEW_CAST, ACT3_SOUL_DEW_LINES, SOUL_DEW_BEAT } from '../../../core/scenes/district/act3-soul-dew-cutscene';
-import type { JirachiLine } from '../../../core/scenes/hub-world/jirachi-week-cutscene';
+} from '../../../features/town/scenes/hub-world/act3-square-cutscenes';
+import { ACT3_SOUL_DEW_CAST, ACT3_SOUL_DEW_LINES, SOUL_DEW_BEAT } from '../../../features/town/scenes/district/act3-soul-dew-cutscene';
+import type { JirachiLine } from '../../../features/town/scenes/hub-world/jirachi-week-cutscene';
 import type { StoryStep } from './story-timeline';
 
 // ─── the shape ───

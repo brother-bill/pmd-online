@@ -3,14 +3,14 @@ import { inject } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { firstValueFrom } from 'rxjs';
-import { DistrictScene } from '../district/district.scene';
-import type { DistrictStationDef } from '../district/district-stations';
-import type { DistrictDescriptor } from '../district/district-descriptor';
-import { districtCacheKey } from '../district/district-descriptor';
-import type { MapPoint } from '../district/district-map';
-import { TableProp } from '../hub-world/table-prop';
+import { DistrictScene } from '../../../features/town/scenes/district/district.scene';
+import type { DistrictStationDef } from '../../../features/town/scenes/district/district-stations';
+import type { DistrictDescriptor } from '../../../features/town/scenes/district/district-descriptor';
+import { districtCacheKey } from '../../../features/town/scenes/district/district-descriptor';
+import type { MapPoint } from '../../../features/town/scenes/district/district-map';
+import { TableProp } from '../../../features/town/scenes/hub-world/table-prop';
 import { INTERIOR_DEPTHS } from '../../../features/home/scenes/interior-set';
-import { districtPropDepth } from '../district/district-plumbing';
+import { districtPropDepth } from '../../../features/town/scenes/district/district-plumbing';
 import { queueKitchenSfx } from '../../../shared/config/kitchen-sfx.config';
 import {
     CAFE_ATLAS,
@@ -97,7 +97,7 @@ import { RestaurantSessionService } from '../../services/restaurant/restaurant-s
 import { framesFlow } from '../../services/restaurant/restaurant-session';
 import { RestaurantLobbyService } from '../../services/restaurant/restaurant-lobby.service';
 import { MapPreviewStateService } from '../../services/map-preview/map-preview-state.service';
-import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
+import { TownLightingService } from '../../../features/town/services/town-lighting.service';
 import { lightingPhaseAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { CafeAmbience } from './ambience/cafe-ambience';
 import type { CafeRoomMode } from './ambience/cafe-ambience';
@@ -150,7 +150,7 @@ import { ZosmaCafeService } from '../../services/restaurant/zosma-cafe.service';
 import { ZosmaCafePromptsService } from '../../services/restaurant/zosma-cafe-prompts.service';
 import { ZosmaCafeMealService } from '../../services/restaurant/zosma-cafe-meal.service';
 import { ZosmaCafeKitchenService } from '../../services/restaurant/zosma-cafe-kitchen.service';
-import { FeatureGateService } from '../../services/town/feature-gate.service';
+import { FeatureGateService } from '../../../features/town/services/feature-gate.service';
 import {
     ZosmaCafeDialogComponent,
     type ZosmaCafeDialogData,

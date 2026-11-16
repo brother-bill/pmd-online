@@ -9,7 +9,7 @@ import { ItemGrantService } from '../../../core/services/grant/item-grant.servic
 import type { GrantRequest } from '../../../core/services/grant/item-grant.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import { TownRecordsService } from '../../../core/services/town-records/town-records.service';
+import { TownRecordsService } from '../../town/services/town-records.service';
 import { campPickupsFor } from '../config/camp-pickups.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 

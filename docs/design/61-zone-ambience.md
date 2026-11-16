@@ -3,7 +3,7 @@
 Zone ambience augments the native painting with masked water animation and sparse
 biome particles. It is cosmetic, local and service-free. It changes no collision,
 movement, save data or multiplayer state. The app-local API is
-`src/app/shared/lib/zones/zone-ambience-contract.ts`; all shared defaults and
+`src/app/features/town/lib/zones/zone-ambience-contract.ts`; all shared defaults and
 resource caps live in `BALANCE.zoneAmbience`. This is implementation guidance.
 
 ## Sidecar schema (version 1)

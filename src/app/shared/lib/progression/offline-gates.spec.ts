@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { emptyGateSnapshot, evaluateGate } from './gate';
 import { evaluateUnlocks } from './unlock';
-import { REGIONS, THREADS, allPlacements } from '../../config/regions.config';
+import { REGIONS, THREADS, allPlacements } from '../../../features/town/config/regions.config';
 
 /**
  * Doc 21 §6, OFF-1: **no progression gate may depend on a server answer.**
@@ -41,7 +41,7 @@ function source(relative: string): string {
 const EVALUATOR_SOURCES = {
     'gate.ts': 'shared/lib/progression/gate.ts',
     'unlock.ts': 'shared/lib/progression/unlock.ts',
-    'regions.config.ts': 'shared/config/regions.config.ts',
+    'regions.config.ts': 'features/town/config/regions.config.ts',
     'gate-snapshot.ts': 'core/services/progression/gate-snapshot.ts',
     'progression.service.ts': 'core/services/progression/progression.service.ts',
     'progress.service.ts': 'core/services/progress/progress.service.ts',

@@ -15,7 +15,7 @@ result goes through `pixelize.py --palette <Object-only>` and is judged
 against `previews/annotated-x3.png`, the same as this package was.
 
 Coordinates are SOURCE px of the 640×360 painting. They equal
-`WORLD_MAP_NODES` in `src/app/shared/config/world-map.config.ts` divided by
+`WORLD_MAP_NODES` in `src/app/features/town/config/world-map.config.ts` divided by
 three, never the superseded first-draft table in early doc 41.
 
 ## Shared invariants

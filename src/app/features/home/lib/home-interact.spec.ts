@@ -14,7 +14,7 @@ import {
     visitorRefusal,
 } from './home-interact';
 import { CAMP_PICKUP_KEYS } from '../config/camp-pickups.config';
-import { CRAFT_STATIONS } from '../../../shared/config/craft-recipes.config';
+import { CRAFT_STATIONS } from '../../town/config/craft-recipes.config';
 import { EXTERIOR_ID } from './placement';
 import { YARD_GAME_IDS } from '../../../shared/lib/minigames/yard-games';
 import { MAX_ID_CHARS, parseTableHello } from '../../../shared/lib/multiplayer/parse';

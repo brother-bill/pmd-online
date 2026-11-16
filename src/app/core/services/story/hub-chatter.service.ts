@@ -17,14 +17,14 @@ import {
     hubCast,
     pickChatter,
     suppressedChatterIds,
-} from '../../../shared/config/hub-chatter';
+} from '../../../features/town/config/hub-chatter';
 import type {
     ChatterConditions,
     ChatterDef,
     ChatterHistoryEntry,
     ChatterState,
     HubCastId,
-} from '../../../shared/config/hub-chatter';
+} from '../../../features/town/config/hub-chatter';
 import { CrashReportService } from '../crash-report/crash-report.service';
 
 /** One resolved line of an exchange, ready to float over its speaker. */

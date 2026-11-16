@@ -4,7 +4,7 @@ import { SaveService } from '../save/save.service';
 import { ItemGrantService } from '../grant/item-grant.service';
 import { StoryStateService } from '../story/story-state.service';
 import { ServerClock } from '../clock/server-clock.service';
-import { getTownFeature } from '../../../shared/config/town-features';
+import { getTownFeature } from '../../../features/town/config/town-features';
 import type { KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
 import type { RestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-run';
 import {

@@ -264,7 +264,7 @@ object layer).
 - **Launch games** — chess (full rules; perft matches published counts to
   depth 3 on five standard positions), Gummi Drop (connect-four with gummi
   sprites), Concentration (seeded portrait pairs, 2–4 seats).
-- **Personas** — `shared/config/yard-personas.ts`: Munchlax (capture bias),
+- **Personas** — `features/town/config/yard-personas.ts`: Munchlax (capture bias),
   Alakazam (depth-3 alpha-beta, node-capped), Bidoof, Chatot, Wobbuffet. Every
   persona move is re-checked against `legal()` before it leaves the harness.
 - **Rewards** — `yardTicketsPerWin` / `yardTicketCapPerDay` in `BALANCE`,
@@ -293,7 +293,7 @@ Doc 20 §5's ambient layer: the hub's station NPCs now talk without being
 asked. The system half is done; the content is a seed pool, not the finished
 cast (the story-production pass writes the rest).
 
-- **Content model** — `shared/config/hub-chatter.ts`: `ChatterDef`
+- **Content model** — `features/town/config/hub-chatter.ts`: `ChatterDef`
   (1 speaker = overhead line, 2 = an alternating exchange), `HUB_CAST` (14
   station NPCs, keyed names), and conditions over state that already exists —
   rank tier, story beats, recorded choices, party composition, UTC weekday,

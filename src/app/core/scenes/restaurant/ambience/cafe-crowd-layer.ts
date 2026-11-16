@@ -5,7 +5,7 @@ import { CutsceneStage, stageDirection } from '../../../../shared/lib/dungeon/cu
 import type { PokemonLoaderService } from '../../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import type { LightingPhase } from '../../../../shared/lib/lighting/lighting-clock';
 import type { AssetService } from '../../../services/asset.service';
-import { sortMonByFeet } from '../../district/district-plumbing';
+import { sortMonByFeet } from '../../../../features/town/scenes/district/district-plumbing';
 import { customerLooks } from '../cosmetics/customer-looks';
 import { CustomerBubbles, dishIconKey, loadDishIcons } from '../customers/customer-bubbles';
 import type { BubbleContent } from '../customers/customer-bubbles';

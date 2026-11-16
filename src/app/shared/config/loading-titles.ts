@@ -1,10 +1,10 @@
 import { Scenes } from '../enums/scenes';
-import { isPresentable, ZONE_REGISTRY } from './zone-registry';
+import { isPresentable, ZONE_REGISTRY } from '../../features/town/config/zone-registry';
 import type { LoadingTitle } from '../../core/services/scene/scene-loading.service';
 import { REGION_ICON_IDS, type RegionIconId } from '../components/region-icon/region-icon.types';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
 import { PIT_NAME } from './pit-config';
-import { REGIONS, placementFor, type RegionDef } from './regions.config';
+import { REGIONS, placementFor, type RegionDef } from '../../features/town/config/regions.config';
 
 /**
  * What the loading curtain's title card names, per scene (doc 66 §2).

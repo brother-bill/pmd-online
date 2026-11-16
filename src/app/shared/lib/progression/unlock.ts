@@ -12,7 +12,7 @@
 
 import { evaluateGate } from './gate';
 import type { Gate, GateSnapshot } from './gate';
-import { REGIONS, THREADS, allPlacements } from '../../config/regions.config';
+import { REGIONS, THREADS, allPlacements } from '../../../features/town/config/regions.config';
 
 /** What the web evaluates to. All three sets are ids. */
 export interface UnlockState {

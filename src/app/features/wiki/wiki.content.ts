@@ -7,7 +7,7 @@ import {
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import {
     CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds, type CraftStationId,
-} from '../../shared/config/craft-recipes.config';
+} from '../town/config/craft-recipes.config';
 import {
     DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, MIN_DUNGEON_FLOORS,
     bossLevel, dungeonLevel, enemyLevelForFloor, floorsForDungeon, rankBand, recommendedLevel,
@@ -23,14 +23,14 @@ import { ITEM_REGISTRY, WATERING_CAN_ID, describeItem, getItemDef } from '../../
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_SEGMENT_FLOORS } from '../../shared/config/pit-config';
 import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidBossLevel } from '../../shared/config/raid-config';
 import { RANK_TIERS } from '../../shared/config/rank.config';
-import { REGIONS, THREADS } from '../../shared/config/regions.config';
+import { REGIONS, THREADS } from '../town/config/regions.config';
 import {
     RESCUE_CODE_GROUP_SIZE, RESCUE_CODE_LENGTH,
 } from '../../shared/lib/rescue-code/rescue-code';
 import { STARTER_HOME_THEMES } from '../home/config/starter-home.config';
 import { STORY_QUESTS } from '../../shared/config/story-quests';
 import { TRAP_DEFS, TrapType, trapDisplayName } from '../../shared/config/trap-table';
-import { TOWN_FEATURES } from '../../shared/config/town-features';
+import { TOWN_FEATURES } from '../town/config/town-features';
 import { STATUS_META, wonderTileCureLists } from '../../shared/lib/dungeon/turn-system/status-engine';
 import { isMoveImplemented } from '../../shared/lib/dungeon/turn-system/move-support';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
@@ -1123,9 +1123,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/dungeon/turn-system/iq-skills.ts',
             'src/app/core/services/party/floor-sync.service.ts',
             'src/app/shared/lib/multiplayer/floor-state.ts',
-            'src/app/core/scenes/hub-world/hub-world.scene.ts',
+            'src/app/features/town/scenes/hub-world/hub-world.scene.ts',
             'src/app/shared/lib/rescue-code/rescue-code.ts',
-            'src/app/shared/config/town-features.ts',
+            'src/app/features/town/config/town-features.ts',
             'src/app/shared/lib/dungeon/progression/first-clear-cap.ts',
         ],
         topics: [
@@ -1170,8 +1170,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Build a rescue team, take on expeditions, and return to a town with more to do as you progress.',
         sources: [
             'src/app/shared/config/dungeon-registry.ts',
-            'src/app/shared/config/regions.config.ts',
-            'src/app/shared/config/town-features.ts',
+            'src/app/features/town/config/regions.config.ts',
+            'src/app/features/town/config/town-features.ts',
             'src/app/shared/lib/dungeon/turn-system/turn-engine.ts',
             'src/app/core/services/dungeon-run/dungeon-run.service.ts',
             'src/app/shared/lib/dungeon/progression/first-clear-cap.ts',
@@ -1217,7 +1217,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'controls', title: 'Menus & controls',
         summary: 'One menu for the things you need anywhere, and one door for everything a character in town looks after.',
         sources: [
-            'src/app/shared/components/overlays/hub-menu/hub-menu.component.ts',
+            'src/app/features/town/ui/hub-menu/hub-menu.component.ts',
             'src/app/shared/config/scene-registry.ts',
             'src/app/shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component.ts',
             'src/app/shared/components/dialog/controls-dialog/controls-dialog.component.ts',
@@ -1801,7 +1801,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/config/crops.config.ts',
             'src/app/features/home/services/home-3d-walk.service.ts',
             'src/app/features/home/services/home-renderer-preference.service.ts',
-            'src/app/core/services/town-records/town-records.service.ts',
+            'src/app/features/town/services/town-records.service.ts',
             'src/app/features/home/lib/home-interact.ts',
         ],
         topics: [
@@ -1843,10 +1843,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'crafting', title: 'Crafting',
         summary: 'Bring materials home from dungeons, learn recipes, and make tools, furniture and clothes at stations in your house.',
         sources: [
-            'src/app/shared/config/craft-recipes.config.ts',
-            'src/app/core/services/crafting/crafting.service.ts',
-            'src/app/shared/lib/crafting/material-haul.ts',
-            'src/app/shared/config/shop.config.ts',
+            'src/app/features/town/config/craft-recipes.config.ts',
+            'src/app/features/town/services/crafting.service.ts',
+            'src/app/features/town/lib/crafting/material-haul.ts',
+            'src/app/features/town/config/shop.config.ts',
             'src/app/features/home/lib/home-interact.ts',
             'src/app/shared/config/balance.config.ts',
         ],
@@ -1933,7 +1933,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'dojo', title: 'The dojo',
         summary: 'Practice against authored teams and take part in friendly sparring.',
-        sources: ['src/app/shared/config/dojo.config.ts', 'src/app/core/services/party/dojo-session.service.ts'],
+        sources: ['src/app/features/town/config/dojo.config.ts', 'src/app/core/services/party/dojo-session.service.ts'],
         topics: [
             { title: 'The belt ladder', paragraphs: [
                 'Solo bouts award a belt on the first clear and unlock the next challenge. The ladder runs from Marowak through the Bidoof gang, Magnemite patrol, Kecleon dispute, Team Rascal, Team Alakazam, and a final Marowak bout.',
@@ -2016,10 +2016,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/shared/lib/minigames/yard-games.ts',
             'src/app/shared/lib/minigames/casino.ts',
-            'src/app/core/services/casino/casino.service.ts',
+            'src/app/features/town/services/casino.service.ts',
             'src/app/shared/lib/minigames/rock-paper-scissors.ts',
-            'src/app/shared/config/yard-prizes.ts',
-            'src/app/core/services/yard/yard-prize.service.ts',
+            'src/app/features/town/config/yard-prizes.ts',
+            'src/app/features/town/services/yard-prize.service.ts',
             'src/app/core/services/party/table-session.service.ts',
             'src/app/features/rhythm/scenes/club.scene.ts',
         ],
@@ -2080,7 +2080,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/core/services/trade/trade-session.service.ts',
             'src/app/core/services/trade/trade-ledger.service.ts',
             'src/app/core/services/party/activity-busy.ts',
-            'src/app/core/services/market/market.service.ts',
+            'src/app/features/town/services/market.service.ts',
             'src/app/core/services/rescue/rescue.service.ts',
             'src/app/shared/config/item-registry.ts',
         ],

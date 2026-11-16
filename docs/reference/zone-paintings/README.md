@@ -4,7 +4,7 @@ First deliverable of the friend-areas epic. The art is 69 Red/Blue Rescue Team
 scene captures (58 friend areas, 11 boss arenas), prepared for publication under
 `feature/zone/` on the asset CDN with a `feature/zone/manifest.json` that
 `pnpm run generate:zone-registry` turns into the game's zone registry
-(`src/app/shared/config/zone-registry.generated.ts`).
+(`src/app/features/town/config/zone-registry.generated.ts`).
 
 **Status: real inbox processed and reviewed; upload and deployment pending.**
 The committed `staging/feature/zone/` contains 69 native-size RGBA PNGs plus
@@ -106,7 +106,7 @@ are new. Any already-present objects are handled by the host plan.
 
 ```bash
 pnpm run generate:zone-registry docs/reference/zone-paintings/staging/feature/zone/manifest.json
-pnpm run test:dir src/app/shared/config/zone-registry.spec.ts
+pnpm run test:dir src/app/features/town/config/zone-registry.spec.ts
 python3 -m unittest discover -s docs/reference/zone-paintings/pipeline -p 'test_*.py'
 ```
 
@@ -118,8 +118,8 @@ The count remains 69 paintings (58 friend areas and 11 boss arenas).
 
 ## Source-independent registry
 
-`shared/lib/zones/zone-contract.ts` is the canonical row contract. The generator
-creates the single table in `shared/config/zone-registry.generated.ts`;
+`features/town/lib/zones/zone-contract.ts` is the canonical row contract. The generator
+creates the single table in `features/town/config/zone-registry.generated.ts`;
 `zone-registry.ts` exposes that same table with optional metadata visible, and
 the manifest's legacy type export is a compatibility alias.
 

@@ -9,7 +9,7 @@ import { getFurnitureDef } from '../config/furniture-registry';
 import { HOUSES, getHouse } from '../../../shared/config/house-registry';
 import { CELL_PX } from '../lib/furniture-draw';
 import { EXTERIOR_ID, exteriorSize, validatePlacement, type PlacedItem, type RoomLayout } from '../lib/placement';
-import { readDistrictMap, type MapRect } from '../../../core/scenes/district/district-map';
+import { readDistrictMap, type MapRect } from '../../town/scenes/district/district-map';
 import { blockedYardCells, houseArtBox, houseSolidBox, yardOrigin } from './base-ground';
 
 const fixture = FIXTURE as ObstacleFixture;

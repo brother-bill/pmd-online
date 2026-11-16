@@ -5,8 +5,8 @@ import { HOUSES } from '../app/shared/config/house-registry';
 import { hasPlotPropColliders } from '../app/features/home/config/camp-3d-pilot.config';
 import type { TerrainId } from '../app/shared/config/terrain-registry';
 import { houseColliderBoxes } from '../app/features/home/scenes/plot-prop-colliders';
-import { nearestWithin } from '../app/core/scenes/district/district-map';
-import type { ColliderSpec, Facing, MapPoint, MapRect } from '../app/core/scenes/district/district-map';
+import { nearestWithin } from '../app/features/town/scenes/district/district-map';
+import type { ColliderSpec, Facing, MapPoint, MapRect } from '../app/features/town/scenes/district/district-map';
 
 /**
  * Can a player actually WALK to each station on an outdoor map? (doc 08, and

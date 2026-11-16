@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { inflateSync } from 'node:zlib';
 import { authorCampHeightmap, distanceFromLevel, edgeBand, encodeGrayPng, run } from './author-camp-heightmap.ts';
 import { campYardSquare, decodeCampHeightfield } from '../src/app/features/home/view-3d/camp/camp-heightfield.ts';
-import type { TiledMapJson } from '../src/app/core/scenes/district/district-map.ts';
+import type { TiledMapJson } from '../src/app/features/town/scenes/district/district-map.ts';
 import { CAMP_3D } from '../src/app/features/home/config/camp-3d.config.ts';
 import { decodePng } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
 

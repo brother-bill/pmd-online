@@ -10,8 +10,8 @@ import { getFurnitureDef } from '../config/furniture-registry';
 import { getHouse } from '../../../shared/config/house-registry';
 import { CELL_PX } from '../lib/furniture-draw';
 import { EXTERIOR_ID, exteriorSize, validatePlacement, type PlacedItem, type RoomLayout } from '../lib/placement';
-import { edgeFacing, readDistrictMap } from '../../../core/scenes/district/district-map';
-import type { TiledMapJson } from '../../../core/scenes/district/district-map';
+import { edgeFacing, readDistrictMap } from '../../town/scenes/district/district-map';
+import type { TiledMapJson } from '../../town/scenes/district/district-map';
 import { blockedYardCells, houseArtBox, houseSolidBox, yardOrigin } from './base-ground';
 
 /** Native 480×360 ice basin: the upper ice wall/stairs and side cliffs are

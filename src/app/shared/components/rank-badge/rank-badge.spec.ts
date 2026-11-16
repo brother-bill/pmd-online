@@ -175,7 +175,7 @@ describe('no surface keeps its own copy of the badge', () => {
      */
     const SRC = join(import.meta.dirname, '../..');
     const SURFACES = [
-        'components/overlays/hub-menu/hub-menu.component.ts',
+        '../features/town/ui/hub-menu/hub-menu.component.ts',
         'components/dialog/team-management-dialog/team-management-dialog.component.ts',
         'components/overlays/dungeon-hud-overlay/party-sidebar.component.ts',
         'components/dialog/party-dialog/party-dialog.component.ts',

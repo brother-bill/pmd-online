@@ -10,8 +10,8 @@ haul and pond flotsam (#630), `CraftingService` (#632), CR-4's dialog
 the §13 Q2 gate (#644) landed on 2026-10-04/05, and haul recipe discovery
 on 2026-10-07 (#749, doc 58). The *As built* notes below record where the
 build departed from the plan. The paths in this doc are the built ones:
-the haul is `shared/lib/crafting/material-haul.ts`, the recipes
-`shared/config/craft-recipes.config.ts`.)
+the haul is `features/town/lib/crafting/material-haul.ts`, the recipes
+`features/town/config/craft-recipes.config.ts`.)
 Every claim below was read in the code at `6d69a925`. Line numbers drift, so
 a child re-reads its lines before building on them. The decisions this doc
 makes are the planning run's, and each one is marked **Decided**. The two
@@ -275,7 +275,7 @@ least one tag, and many carry two. Raids inherit their source dungeon's tags
 (`raid-config.ts:65-73`).
 
 **The roll.** Here is the pure function as planned. It was built in
-`shared/lib/crafting/material-haul.ts` as `haulFor(themeTags, floorsCleared,
+`features/town/lib/crafting/material-haul.ts` as `haulFor(themeTags, floorsCleared,
 runSeed, dungeonId, known)`: the materials come from `mixSeed(runSeed,
 HAUL_SEED_SALT)` and the scroll from its own
 `hashString('crafting:scroll:<dungeon>:<runSeed>')` stream, neither from
@@ -537,7 +537,7 @@ Ownership is read from the bag **and** storage, as the can's is
 
 ### 3.1 The recipe row
 
-The recipe table lives in `shared/config/craft-recipes.config.ts`, as data
+The recipe table lives in `features/town/config/craft-recipes.config.ts`, as data
 (built as `CRAFT_RECIPES: readonly CraftRecipeDef[]`, with the stations
 `table | anvil | spinning | loom | sewing | potter`; the sketch below is the
 plan's, 2026-10-12 note):
@@ -940,7 +940,7 @@ bands satisfy it, and so does the can, whose `buyPrice` is 400 and
 
 ## §8 UI: the crafting dialog
 
-`shared/components/dialog/crafting-dialog/crafting-dialog.component.ts`
+`features/town/ui/dialog/crafting-dialog/crafting-dialog.component.ts`
 is opened by `PlotScene`'s verb dispatcher (`plot.scene.ts:1900-1946`) with
 `DialogService.open<CraftingDialogComponent, CraftingDialogData, void>`. Its
 data is `{ station, stationsOnPlot, ownPlot }`.
@@ -1187,11 +1187,11 @@ authoring grid with 16 px placement cells, using the half-cell overhang rule.
 | # | Ticket | Touches | Depends on |
 |---|---|---|---|
 | CR-1 | **Categories.** `material` and `tool`. The §1.3 sites. The Watering Can → `tool`. The generator filter (§1.4). `EXCLUDED_REWARD_CATEGORIES` (§9). The green counter's 0-Poké sell fix. The wiki table. | `item-registry.ts`, `dungeon-item-types.ts`, `storage-dialog`, `kecleon-shop*`, `wiki.content.ts`, `scripts/generate-market-items.ts`, superproject `libs/pmd-contracts/src/board-rewards.ts` | — |
-| CR-2 | **Save + service.** `pmdTownRecords` v7, `crafting`, `craftingRecordOf`, `CraftingService` (`known`, `learn`, `learnStarterSet`, `craft`). Storage-first base items (§1.5, built as pool order, not `GrantRequest.prefer`). | `database.schema.ts`, `database.service.ts`, fixture, `core/services/crafting/`, `item-grant.service.ts` | CR-1 |
-| CR-3 | **Recipes + stations.** `craft-recipes.config.ts`, the material, tool and crafted-furniture rows (placeholders), `FurnitureDef.station`, the `craft` verb + `HOME_INTERACT` row, the `PlotScene` dispatch, `BALANCE.crafting`, the economy spec. | `shared/config/craft-recipes.config.ts`, `furniture-registry.ts`, `home-interact.ts`, `plot.scene.ts`, `balance.config.ts` | CR-1, CR-2 |
-| CR-4 | **Crafting dialog** (§8) + `story.crafting.*` in en/es/ja | `shared/components/dialog/crafting-dialog/`, `public/i18n/*.json` | CR-3 |
+| CR-2 | **Save + service.** `pmdTownRecords` v7, `crafting`, `craftingRecordOf`, `CraftingService` (`known`, `learn`, `learnStarterSet`, `craft`). Storage-first base items (§1.5, built as pool order, not `GrantRequest.prefer`). | `database.schema.ts`, `database.service.ts`, fixture, `features/town/services/`, `item-grant.service.ts` | CR-1 |
+| CR-3 | **Recipes + stations.** `craft-recipes.config.ts`, the material, tool and crafted-furniture rows (placeholders), `FurnitureDef.station`, the `craft` verb + `HOME_INTERACT` row, the `PlotScene` dispatch, `BALANCE.crafting`, the economy spec. | `features/town/config/craft-recipes.config.ts`, `furniture-registry.ts`, `home-interact.ts`, `plot.scene.ts`, `balance.config.ts` | CR-1, CR-2 |
+| CR-4 | **Crafting dialog** (§8) + `story.crafting.*` in en/es/ja | `features/town/ui/dialog/crafting-dialog/`, `public/i18n/*.json` | CR-3 |
 | CR-5 | **Workshop shelf** (§2.3) | `shop.config.ts`, `kecleon-shop-dialog` | CR-2, CR-3 |
-| CR-6 | **Biome haul** (§2.1) + the results-dialog line | `shared/lib/crafting/material-haul.ts`, `BALANCE.crafting.haul` (`balance.config.ts`), `dungeon.scene.ts` clear branch, `expedition-results-dialog` | CR-2, CR-3 |
+| CR-6 | **Biome haul** (§2.1) + the results-dialog line | `features/town/lib/crafting/material-haul.ts`, `BALANCE.crafting.haul` (`balance.config.ts`), `dungeon.scene.ts` clear branch, `expedition-results-dialog` | CR-2, CR-3 |
 | CR-7 | **Pond material junk** (§2.2) | `fishing.config.ts`, `fishing-roll.ts`, `fishing.service.ts`, `balance.config.ts` | CR-1, CR-2 |
 | CR-8 | **Recipe prize kind** on the yard and pond walls (§3.3) | `yard-prizes.ts`, `yard-prize.service.ts`, `fishing.config.ts`, pond overlay | CR-2, CR-3 |
 | CR-9 | **Art** (§10), in doc 42 batches, reconciled against #1438 first | CDN `objects/`, `item/`, the accessory sheets; registry rows lose `placeholder` | CR-3 |

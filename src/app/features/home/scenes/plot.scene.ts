@@ -39,25 +39,25 @@ import { roomFrame, roomPeers } from './room-frame';
 import type { RoomPeerFilter, WorldActor } from './room-frame';
 import { plotFrame } from './plot-frame';
 import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
-import { buildColliders, followWithFixedZoom } from '../../../core/scenes/district/district-plumbing';
+import { buildColliders, followWithFixedZoom } from '../../town/scenes/district/district-plumbing';
 import { interactCells } from '../lib/home-interact';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
-import { DistrictScene } from '../../../core/scenes/district/district.scene';
-import type { DistrictPromptTarget } from '../../../core/scenes/district/district.scene';
-import type { GhostLabelView } from '../../../core/scenes/district/town-peers';
+import { DistrictScene } from '../../town/scenes/district/district.scene';
+import type { DistrictPromptTarget } from '../../town/scenes/district/district.scene';
+import type { GhostLabelView } from '../../town/scenes/district/town-peers';
 import type { PeerPresence } from '../../../core/services/party/party-session.service';
 import { PMD_INFO } from '../../../shared/config/ui-colours.config';
-import { belowTextureKey, districtCacheKey } from '../../../core/scenes/district/district-descriptor';
-import type { DistrictExit } from '../../../core/scenes/district/district-descriptor';
-import type { DistrictDescriptor, MountedDistrictMap } from '../../../core/scenes/district/district-descriptor';
-import { readDistrictMap } from '../../../core/scenes/district/district-map';
-import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from '../../../core/scenes/district/district-map';
-import type { DistrictPropSet } from '../../../core/scenes/district/district-props';
-import { mountMapDecorations } from '../../../core/scenes/district/district-props';
-import { BASE_FRAME, DISTRICT_DEPTHS } from '../../../core/scenes/district/district-plumbing';
+import { belowTextureKey, districtCacheKey } from '../../town/scenes/district/district-descriptor';
+import type { DistrictExit } from '../../town/scenes/district/district-descriptor';
+import type { DistrictDescriptor, MountedDistrictMap } from '../../town/scenes/district/district-descriptor';
+import { readDistrictMap } from '../../town/scenes/district/district-map';
+import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from '../../town/scenes/district/district-map';
+import type { DistrictPropSet } from '../../town/scenes/district/district-props';
+import { mountMapDecorations } from '../../town/scenes/district/district-props';
+import { BASE_FRAME, DISTRICT_DEPTHS } from '../../town/scenes/district/district-plumbing';
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { MountedAnimLayer } from '../../../core/scenes/district/district-anim-layer';
-import { mountAnimLayer } from '../../../core/scenes/district/district-anim-layer';
+import type { MountedAnimLayer } from '../../town/scenes/district/district-anim-layer';
+import { mountAnimLayer } from '../../town/scenes/district/district-anim-layer';
 import { campScenery } from './camp-scenery';
 import { HomeTerrainService } from '../services/home-terrain.service';
 import { MapPreviewStateService } from '../../../core/services/map-preview/map-preview-state.service';
@@ -85,7 +85,7 @@ import { campDressingItems } from '../config/camp-dressing.config';
 import { drawPlacedItem } from './placed-props';
 import { plotPropColliders } from './plot-prop-colliders';
 import { hasPlotPropColliders } from '../config/camp-3d-pilot.config';
-import { releaseCollider } from '../../../core/scenes/district/collider-swap';
+import { releaseCollider } from '../../town/scenes/district/collider-swap';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindings.config';
@@ -96,7 +96,7 @@ import type { DialogService } from '../../../core/services/dialog/dialog.service
 import { Home3dWalkService } from '../services/home-3d-walk.service';
 import { Camp3dWalkService } from '../services/camp-3d-walk.service';
 import type { PlotFacts, PlotFrame, PlotSceneSource } from '../services/camp-3d-walk.service';
-import { exitNameOfPromptKey } from '../../../core/scenes/district/district-exit-signs';
+import { exitNameOfPromptKey } from '../../town/scenes/district/district-exit-signs';
 import { HomeEditorStore } from '../services/home-editor.store';
 import { HomeResidentsDialogComponent } from '../ui/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../services/home-residents.service';
@@ -107,14 +107,14 @@ import {
     FriendAreasDialogComponent,
     type FriendAreasData,
     type FriendAreasResult,
-} from '../../../shared/components/dialog/friend-areas-dialog/friend-areas-dialog.component';
+} from '../../town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
 import {
     TerrainPickerDialogComponent,
     type TerrainPickerData,
 } from '../../../shared/components/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
 import type { CampSlug } from '../config/camps.config';
-import type { ZoneSceneData } from '../../../core/scenes/zone/zone.scene';
+import type { ZoneSceneData } from '../../town/scenes/zone/zone.scene';
 import type { HomeVisitResult } from '../ui/dialog/home-visit-dialog/home-visit-dialog.component';
 import type { HomeResidentSnap } from '../lib/home-snapshot';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
@@ -192,7 +192,7 @@ import type { YardSet } from './yard-set';
 import type { ShadowArt } from './placed-props';
 import { SHADOW_SHEET, WALL_FACE_PX, worldToTile } from '../lib/furniture-draw';
 import { stillFrameName } from '../../../shared/lib/dungeon/sheets/animated-prop';
-import { TownRecordsService } from '../../../core/services/town-records/town-records.service';
+import { TownRecordsService } from '../../town/services/town-records.service';
 import { asCrop, CROP_RIPE_STAGE, flowerLook, plantedFlower } from '../lib/garden';
 import { GardenService, isFlowerPlacement } from '../services/garden.service';
 import type { GardenRollReport, WaterRefusal } from '../services/garden.service';
@@ -202,15 +202,15 @@ import { CAMP_PICKUP_ITEMS, CAMP_PICKUP_KEYS } from '../config/camp-pickups.conf
 import type { CampPickupNode } from '../config/camp-pickups.config';
 import { pickupSfxFor } from '../../../shared/config/pickup-sfx.config';
 import type { WalkPickupFrame } from '../services/walk-frame';
-import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
-import type { StorageDialogData } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
+import { StorageDialogComponent } from '../../town/ui/dialog/storage-dialog/storage-dialog.component';
+import type { StorageDialogData } from '../../town/ui/dialog/storage-dialog/storage-dialog.component';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
-import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
-import type { TableDialogData } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
-import { CraftingDialogComponent } from '../../../shared/components/dialog/crafting-dialog/crafting-dialog.component';
-import type { CraftingDialogData } from '../../../shared/components/dialog/crafting-dialog/crafting-dialog.component';
+import { TableDialogComponent } from '../../town/ui/dialog/table-dialog/table-dialog.component';
+import type { TableDialogData } from '../../town/ui/dialog/table-dialog/table-dialog.component';
+import { CraftingDialogComponent } from '../../town/ui/dialog/crafting-dialog/crafting-dialog.component';
+import type { CraftingDialogData } from '../../town/ui/dialog/crafting-dialog/crafting-dialog.component';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
-import { districtArtVisit } from '../../../core/scenes/district/district-lighting';
+import { districtArtVisit } from '../../town/scenes/district/district-lighting';
 import { PLOT_LIGHTING, litPlotDescriptor, plotStructureTarget } from './plot-lighting';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { FriendPlotsService } from '../services/friend-plots.service';
@@ -3691,7 +3691,7 @@ export class PlotScene extends DistrictScene {
         await this.fadeOut(300);
         if (!this.scene.isActive()) return false;
         const data: ZoneSceneData = { slug, camp: true, from: 'plot' };
-        await this.transitionToLazy(Scenes.Zone, () => import('../../../core/scenes/zone/zone.scene').then(m => m.ZoneScene), data);
+        await this.transitionToLazy(Scenes.Zone, () => import('../../town/scenes/zone/zone.scene').then(m => m.ZoneScene), data);
         return true;
     }
 

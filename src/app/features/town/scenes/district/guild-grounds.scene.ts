@@ -1,0 +1,1065 @@
+import { TownLightingService } from '../../services/town-lighting.service';
+import {
+    ACT2_CAFE_DEX_NOS,
+    CAFE_STATION,
+    CAFE_VISITOR_BEAT,
+    cafeVisitorAnimations,
+    playCafeVisitor,
+} from './act2-cafe-cutscene';
+import { ACT3_SOUL_DEW_DEX_NOS, SOUL_DEW_BEAT, playSoulDew } from './act3-soul-dew-cutscene';
+import { LATIAS_HOME_CHOICE_ID } from '../../../../core/scenes/dungeon/keeper-scenes.act2';
+import { ColosseumGateService } from '../../../colosseum/services/colosseum-gate.service';
+import { lightingAtTime, lightingPhaseAtTime } from '../../../../shared/lib/lighting/lighting-clock';
+import { GUILD_GROUNDS_LIGHTING, GUILD_GROUNDS_OPENINGS, GuildOpeningLight } from './guild-grounds-lighting';
+import { districtArtVisit } from './district-lighting';
+import { acquireGlowTexture } from '../../../../shared/lib/lighting/lighting-textures';
+import { inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { DistrictScene, type DistrictPromptTarget } from './district.scene';
+import type { MapPoint } from './district-map';
+import type { AmbientNpcSet, DistrictPropSet } from './district-props';
+import { mountAmbientNpcs, mountMapDecorations, objectSheetFor } from './district-props';
+import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS, WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
+import { GUILD_GROUNDS_LAMP_LAYOUTS, GUILD_LAMP_SHEETS } from './guild-grounds-lamps';
+import { LampLightLayer } from '../../../../shared/lib/lighting/lamp-light-layer';
+import type { LampLightReport } from '../../../../shared/lib/lighting/lamp-light-layer';
+import { CLUB_MARQUEE, ClubMarquee } from './club-marquee';
+import { RESTAURANT_FACADE_TEXTURE, RestaurantFacade, picnicBaskets } from './restaurant-facade';
+import { CafeStreetCrowd } from './cafe-street-crowd';
+import { COLOSSEUM_BUILDING_TEXTURE, ColosseumBuilding, standsBehindColosseum, underColosseum } from './colosseum-building';
+import { RestaurantRecordsService } from '../../../../core/services/restaurant/restaurant-records.service';
+import { cafeFacadeStyle } from '../../../../shared/lib/economy/restaurant-rewards';
+import type { DistrictStationDef } from './district-stations';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import type { NorthStationKey } from './guild-grounds-stations';
+import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
+import type { DistrictPoi } from './district-poi';
+import { GUILD_GROUNDS_POIS } from './guild-grounds-pois';
+import { TableProp } from '../hub-world/table-prop';
+import { Scenes } from '../../../../shared/enums/scenes';
+// The concrete scenes this map hands off to, imported directly rather than
+// through `scenes/index` — the barrel exports this file too, and a cycle
+// through it resolves to `undefined` at construction time.
+import { DungeonScene } from '../../../../core/scenes/dungeon/dungeon.scene';
+import { PersonalityQuizScene } from '../../../../core/scenes/personality-quiz/personality-quiz.scene';
+import type { PersonalityQuizSceneData } from '../../../../core/scenes/personality-quiz/quiz-return';
+import { ChatService } from '../../../../core/services/chat/chat.service';
+import { DatabaseService } from '../../../../core/services/database/database.service';
+import type { PmdRunState } from '../../../../core/services/database/database.service';
+import { TownRecordsService } from '../../services/town-records.service';
+import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
+import { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { FeatureGateService } from '../../services/feature-gate.service';
+import { getTownFeature } from '../../config/town-features';
+import { dailySpecial } from '../../../../core/scenes/restaurant/daily-special';
+import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
+import { stillFrameName } from '../../../../shared/lib/dungeon/sheets/animated-prop';
+import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
+import { TeamLogDialogComponent } from '../../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
+import { KecleonShopDialogComponent } from '../../ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
+import { TableDialogComponent } from '../../ui/dialog/table-dialog/table-dialog.component';
+import { CasinoDialogComponent } from '../../ui/dialog/casino-dialog/casino-dialog.component';
+import { RpsDialogComponent } from '../../ui/dialog/rps-dialog/rps-dialog.component';
+import type { RpsDialogData } from '../../ui/dialog/rps-dialog/rps-dialog.component';
+import type { RpsMatchResult } from '../../../../shared/lib/minigames/rock-paper-scissors';
+import { DojoDialogComponent } from '../../ui/dialog/dojo-dialog/dojo-dialog.component';
+import {
+    type DojoBoutChoice,
+    type DojoChoice,
+} from '../../ui/dialog/dojo-dialog/dojo-dialog.component';
+import { LevelSyncDialogComponent } from '../../../../shared/components/dialog/level-sync-dialog/level-sync-dialog.component';
+import type {
+    LevelSyncBriefRow,
+    LevelSyncData,
+} from '../../../../shared/components/dialog/level-sync-dialog/level-sync-dialog.component';
+import { getDojoBout, getDojoRuleset } from '../../config/dojo.config';
+import type { DojoBout } from '../../config/dojo.config';
+import type { DueStoryBeat } from '../../../../shared/lib/story/story-director';
+import { previewLevelSync } from '../../../../shared/lib/dungeon/dojo/level-sync';
+import {
+    YARD_OPENING_BEAT,
+    YARD_OPENING_DEX_NOS,
+    playYardOpening,
+    yardOpeningAnimations,
+} from '../hub-world/yard-opening-cutscene';
+import { ServerClock } from '../../../../core/services/clock/server-clock.service';
+
+/**
+ * The Guild Grounds — the town's north district (doc 32 §2–§4, H2).
+ *
+ * Doc 32 §1 measured the square: 24 stations on 59×44 tiles, with the four
+ * Kecleon brothers 17px apart and Munchlax and Pelipper sharing a tile. §3
+ * moved the training-and-guild-business half up here, onto a painting that
+ * already has the places to put them — a plaza for the dojo, a fenced lawn
+ * for the yard, a market stall for the mega stones, and a guild tree-hut
+ * whose door opens the team's own book.
+ *
+ * (That door held Chansey's register until the owner's 2026-09-15 playtest
+ * sent it back to the square — parties are made and dispatched at the
+ * dungeon gate. The door itself stayed: see `guildhall` below.)
+ *
+ * Everything that makes an outdoor map work — the painting, the colliders,
+ * the camera, the walker, the `[E]` prompt, the exits, presence and ghosts,
+ * the story-scene host and the chatter layer — is `DistrictScene`'s. What is
+ * in this file is what the Guild Grounds IS: nine stations, 29 neighbours,
+ * 48 flower beds, and the way home.
+ */
+export class GuildGroundsScene extends DistrictScene {
+    private readonly groundsClock = inject(TownLightingService);
+    private readonly colosseumGate = inject(ColosseumGateService);
+    /** Through the player's profile, so always-daytime and reduced motion reach the facades too. */
+    private readonly facadeProfile = this.groundsClock.profile(GUILD_GROUNDS_LIGHTING);
+    private readonly facadeFrame = () => lightingAtTime(this.groundsClock.now(), this.facadeProfile);
+    private readonly chat = inject(ChatService);
+    private readonly db = inject(DatabaseService);
+    private readonly townRecords = inject(TownRecordsService);
+    private readonly battleSfx = inject(BattleSfxService);
+    private readonly sheetLoader = inject(SheetLoaderService);
+    private readonly featureGates = inject(FeatureGateService);
+    private readonly cafeRecords = inject(RestaurantRecordsService);
+    private readonly serverClock = inject(ServerClock);
+
+    private stationProps: { destroy(): void }[] = [];
+    /** Placeholder table props, destroyed once the real stump art lands. */
+    private readonly tableStandIns = new Map<NorthStationKey, TableProp>();
+    private decorations?: DistrictPropSet;
+    private cafeBaskets?: DistrictPropSet;
+    private ambientNpcs?: AmbientNpcSet;
+    /** The Stadium's lit doorway, outside the club (doc 32 §7). */
+    private marquee?: ClubMarquee;
+    /** Spinda's Café, from outside (doc 45 §5.2). */
+    private cafe?: RestaurantFacade;
+    /** Pokémon strolling in and out of the café's door (owner 2026-11-06). */
+    private cafeStreet?: CafeStreetCrowd;
+    /** Marowak's Colosseum, from outside (doc 64 §7): only while the arena is open. */
+    private arena?: ColosseumBuilding;
+    private lamps?: LampLightLayer;
+    /** Resolved on create: has the town remembered the café (doc 45 D3)? */
+    private cafeOpen = false;
+
+    /** Resolved on create: false while the dojo's doors are still shut. */
+    private dojoUnlocked = false;
+    /** A dungeon-select-style dialog owns the scene (the dojo's mat list). */
+    private selectOpen = false;
+    /**
+     * This visit's arrival moment (doc 35 §2.1 `hub-enter` at this district),
+     * asked on arrival and read when the Play Yard's opening plays — the
+     * registry homes `square.yard` here, but Munchlax still opens it at the
+     * yard's own table.
+     */
+    private arrivalBeat: Promise<DueStoryBeat | null> = Promise.resolve(null);
+
+    constructor() {
+        super(NORTH_DESCRIPTOR);
+    }
+
+    protected override onDistrictPreload(): void {
+        // icon/objects/bg/beam registries (doc 30 §3), 404-tolerant — the
+        // map's own flower beds and stump furniture come from `objects/`.
+        this.sheetLoader.preloadManifests(this);
+        // The café's painted front (doc 45 §5.4). A failed load leaves no
+        // texture, and the facade draws its shapes instead.
+        if (!this.textures.exists(RESTAURANT_FACADE_TEXTURE.key)) {
+            this.load.image(RESTAURANT_FACADE_TEXTURE.key, this.assetService.getAssetUrl(RESTAURANT_FACADE_TEXTURE.path));
+        }
+        // The Colosseum's building, fetched only for a session the arena is
+        // open to: a player it is still dark for downloads nothing of it.
+        if (this.colosseumGate.open() && !this.textures.exists(COLOSSEUM_BUILDING_TEXTURE.key)) {
+            this.load.image(COLOSSEUM_BUILDING_TEXTURE.key, this.assetService.getAssetUrl(COLOSSEUM_BUILDING_TEXTURE.path));
+        }
+        // The street lamps' posts (`guild-grounds-lamps.ts`): the square's
+        // two v5 lamp sheets, loaded with the painting so the posts and
+        // their light are up before the fade-in.
+        for (const sheet of Object.values(GUILD_LAMP_SHEETS)) {
+            if (!this.textures.exists(sheet.key)) this.load.image(sheet.key, this.assetService.getAssetUrl(sheet.path));
+        }
+    }
+
+    protected override resetVisitState(): void {
+        this.sheetLoader.initFromCache(this);
+        this.stationProps = [];
+        this.tableStandIns.clear();
+        this.decorations = undefined;
+        this.cafeBaskets = undefined;
+        this.ambientNpcs = undefined;
+        this.marquee = undefined;
+        this.cafe = undefined;
+        this.cafeStreet = undefined;
+        this.arena = undefined;
+        this.lamps = undefined;
+        this.selectOpen = false;
+        this.arrivalBeat = Promise.resolve(null);
+    }
+
+    protected override districtStations(): readonly DistrictStationDef[] {
+        // Both movepool flags off (doc 30 §1.5) and Electivire's counter
+        // stands down entirely — no keeper drawn, no walk-up prompt, no dead
+        // dialog. Filtered HERE rather than in the registry because the
+        // registry is what `district-station-reach.spec.ts` walks: a station
+        // a flag happens to hide today still has to be one a player could
+        // reach tomorrow.
+        return NORTH_STATIONS.filter(station => {
+            if (station.key === 'relearner') return BALANCE.moveRelearnerEnabled || BALANCE.eggMovesEnabled;
+            // The arena gate stays dark until the Colosseum launches (`ColosseumGateService`).
+            if (station.key === 'colosseum') return this.colosseumGate.open();
+            return true;
+        });
+    }
+
+    /** The picnic, the stall row, the hedge avenues (`guild-grounds-pois.ts`). */
+    protected override districtPois(): readonly DistrictPoi[] {
+        return GUILD_GROUNDS_POIS;
+    }
+
+    /**
+     * The chat field owns 'e'/space while it has focus — typing must never
+     * open a station (doc 23 §4), the same gate the square keeps.
+     */
+    protected override isUiCaptured(): boolean {
+        return super.isUiCaptured() || this.chat.inputCaptured() || this.selectOpen;
+    }
+
+    protected override async onDistrictCreate(): Promise<void> {
+        // The dojo's Gate (doc 19 §3.1 row 5), re-read per visit: a player
+        // can finish Act 1 and walk straight up the road.
+        this.dojoUnlocked = await this.isDojoUnlocked();
+        // The café's gate (doc 45 D3) is a plain town feature — one local
+        // read, re-taken per visit like the dojo's.
+        this.cafeOpen = await this.isCafeOpen();
+        if (!this.scene.isActive()) return;
+        await this.createStations();
+    }
+
+    protected override async onDistrictReady(): Promise<void> {
+        const visit = districtArtVisit(this);
+        // The column of light the south road out plays (doc 30 §3.3, A5).
+        this.installColumnChannel();
+        this.mountChatter(this.stationChatterHost(), text =>
+            createSpeechBubble(this, text, {
+                zoom: this.cameras.main?.zoom ?? NORTH_DESCRIPTOR.zoom,
+                textSizeWorldPx: 8,
+                depth: 62,
+                maxWidthPx: 130,
+                reducedMotion: prefersReducedMotion(),
+            }),
+        );
+
+        this.installStationInput();
+        // Before anything is awaited: the lamps are lit (or dark) at the
+        // hour it is on the first frame the fade-in shows.
+        this.createStreetLamps();
+        if (this.worldArt.below) {
+            const openings = new GuildOpeningLight(this, this.worldArt.below, GUILD_GROUNDS_OPENINGS, DISTRICT_DEPTHS.prop + 1);
+            const tick = (): void => openings.update(this.facadeFrame().emissiveStrength);
+            this.onFrame('postupdate', tick);
+            this.events.once('shutdown', () => openings.destroy());
+            await openings.ready;
+            if (!visit() || !this.scene.isActive()) return;
+        }
+        // The town's soft glow, for the Stadium's halos. A 64px canvas bake, so
+        // waiting for it does not leave the club's door dark for a visible frame.
+        const glow = acquireGlowTexture(this.textures);
+        this.events.once('shutdown', () => glow.release());
+        const glowTexture = (await glow.ready)?.texture.key;
+        if (!visit() || !this.scene.isActive()) return;
+        this.createClubMarquee(glowTexture);
+        this.createCafeFacade();
+        this.createColosseumBuilding(glowTexture);
+
+        // Scenery LAST and un-awaited: the grounds are complete without a
+        // flower, and each sheet is a separate atlas fetch — holding the
+        // fade-in on them would trade a visible delay for a lawn.
+        void this.createSetDressing();
+
+        this.raiseArrivalMoment();
+    }
+
+    /**
+     * The street lamps (`guild-grounds-lamps.ts`): each post on its foot's
+     * sort row, graded by the town's light like the rest of the painted
+     * props, solid round its foot, and lit by the square's lamp layer on the
+     * town's dusk. A post whose sheet failed is left out with its light and
+     * its collider, never an invisible post.
+     */
+    private createStreetLamps(): void {
+        const placed = GUILD_GROUNDS_LAMP_LAYOUTS.filter(lamp => this.textures.exists(lamp.sheet.key));
+        if (placed.length === 0) return;
+        for (const lamp of placed) {
+            const post = this.add.image(lamp.image.x, lamp.image.y, lamp.sheet.key)
+                .setOrigin(0, 0)
+                .setDepth(districtPropDepth(lamp.spot.y))
+                .setName(`lamp:${lamp.spot.id}`);
+            this.registerLightingArt({ sprite: post, kind: 'surface' });
+            this.addSolidRect(lamp.solid);
+        }
+        this.lamps = new LampLightLayer(this, {
+            lamps: placed.map(lamp => lamp.light),
+            // The pool on the ground under everyone; the lantern's glow over the walkers and the canopy.
+            depths: { pool: DISTRICT_LIGHTING_DEPTHS.groundLight, head: DISTRICT_DEPTHS.above - 0.25 },
+            duskMix: () => this.outdoorLightingFrame().duskMix,
+            reducedMotion: this.effectiveReducedMotion,
+            // Smooth, as the square's are: no rings round a lamp (owner 2026-10-24).
+            smooth: true,
+        });
+    }
+
+    /** The lamps' state, for `__pmdTestApi.guildLamps()`. */
+    streetLampReport(): LampLightReport | null {
+        return this.lamps?.report() ?? null;
+    }
+
+    /**
+     * Arriving here is a story moment: `hub-enter` at this district (doc 35
+     * §2.1). Nothing plays on arrival — the one beat the registry homes on
+     * this district waits for the Play Yard's table — so the answer is only
+     * held for `openPlayYard`.
+     */
+    private raiseArrivalMoment(): void {
+        this.arrivalBeat = this.raiseStoryMoment({
+            kind: 'hub-enter',
+            where: this.descriptor.key,
+        });
+        // The one beat that DOES play on arrival: Act 2's café visitor
+        // (doc 68 §2.4). The director hands one beat per moment, so an
+        // arrival handed the café is never the yard's.
+        void this.arrivalBeat.then(due => (due?.beat.id === CAFE_VISITOR_BEAT ? this.playCafeVisitorBeat(due) : undefined));
+        // …and Act 3's Soul Dew coming home to the café (doc 70 A3-3c).
+        void this.arrivalBeat.then(due => (due?.beat.id === SOUL_DEW_BEAT ? this.playSoulDewBeat(due) : undefined));
+    }
+
+    /** A3-3c at Spinda's door (`act3-soul-dew-cutscene.ts`). */
+    private async playSoulDewBeat(due: DueStoryBeat): Promise<void> {
+        try {
+            const script = await this.buildStoryScript();
+            if (!script || !this.scene.isActive()) return;
+            const home = await this.storyState.getChoice(LATIAS_HOME_CHOICE_ID);
+            const latiasHome = home === 'stay' || home === 'come' ? home : null;
+            await this.runStoryScene(script, [...ACT3_SOUL_DEW_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
+                playSoulDew(
+                    {
+                        scene: this,
+                        director: this.sceneDirector!,
+                        script,
+                        speciesName: species => this.storyState.speciesName(species),
+                        say: lines => this.sayStory(lines),
+                        cafeAt: () => this.stationAt(CAFE_STATION),
+                        restoreCamera: () => this.restoreCameraFollow(),
+                    },
+                    { latiasHome },
+                ),
+            );
+            await this.recordStoryBeat(due, SOUL_DEW_BEAT);
+        } catch (error) {
+            this.crashReports.reportRejection('guild-grounds/soul-dew')(error);
+        }
+    }
+
+    /** A2-2a at Spinda's door (`act2-cafe-cutscene.ts`). */
+    private async playCafeVisitorBeat(due: DueStoryBeat): Promise<void> {
+        try {
+            const script = await this.buildStoryScript();
+            if (!script || !this.scene.isActive()) return;
+            await this.runStoryScene(
+                script,
+                [...ACT2_CAFE_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                () =>
+                    playCafeVisitor({
+                        scene: this,
+                        director: this.sceneDirector!,
+                        stage: this.sceneStage!,
+                        script,
+                        speciesName: species => this.storyState.speciesName(species),
+                        say: lines => this.sayStory(lines),
+                        cafeAt: () => this.stationAt(CAFE_STATION),
+                        cafeTableAt: () => this.cafeTableAt(),
+                        restoreCamera: () => this.restoreCameraFollow(),
+                    }),
+                cafeVisitorAnimations(),
+            );
+            await this.recordStoryBeat(due, CAFE_VISITOR_BEAT);
+        } catch (error) {
+            this.crashReports.reportRejection('guild-grounds/cafe-visitor')(error);
+        }
+    }
+
+    /**
+     * The café's lawn table nearest its door: one of the picnic ground's two
+     * `stump_table` points, which `createSetDressing` also dresses as the
+     * café's seating. Where A2-2a seats Latias.
+     */
+    private cafeTableAt(): MapPoint | null {
+        const door = this.stationAt(CAFE_STATION);
+        const tables = this.map.stations.filter(station => station.name === 'stump_table');
+        if (!door || tables.length === 0) return null;
+        const nearest = tables.reduce((best, table) =>
+            Math.hypot(table.x - door.x, table.y - door.y) < Math.hypot(best.x - door.x, best.y - door.y) ? table : best,
+        );
+        return { x: nearest.x, y: nearest.y };
+    }
+
+    // ─── the stations (doc 32 §3) ───
+
+    /**
+     * The walk-up prompt states the dojo's live condition in WORDS
+     * rather than by colour while its doors are shut (WCAG 1.4.1) — the
+     * square's rule, carried over with the station.
+     */
+    protected override stationPromptLabel(station: DistrictStationDef): string {
+        if (station.key === 'dojo' && !this.dojoUnlocked) {
+            return this.storyText('story.square.dojo.label.closed');
+        }
+        return super.stationPromptLabel(station);
+    }
+
+    protected override stationForgotten(station: DistrictStationDef): boolean {
+        if (station.key === 'restaurant') return !this.cafeOpen;
+        // The Colosseum's gate is the dojo's (Marowak hosts it, doc 64 §7).
+        return (station.key === 'dojo' || station.key === 'colosseum') && !this.dojoUnlocked;
+    }
+
+    /**
+     * The table primitive is a STAND-IN only: `createSetDressing` swaps in
+     * PMDO's own stump table once that sheet lands, and a sheet that never
+     * lands must still leave something to walk up to (doc 26 §2's whole
+     * reason for drawing a placeholder at all).
+     */
+    protected override decorateStation(station: DistrictStationDef, point: MapPoint): void {
+        if (!station.table) return;
+        this.tableStandIns.set(station.key as NorthStationKey, new TableProp(this, point.x, point.y));
+    }
+
+    /** Re-read the dojo gate for its walk-up prompt and keeper tint. */
+    protected override onUiClosed(): void {
+        super.onUiClosed();
+        void this.isDojoUnlocked().then(unlocked => {
+            if (!this.scene.isActive() || unlocked === this.dojoUnlocked) return;
+            this.dojoUnlocked = unlocked;
+            this.refreshStationTints();
+        });
+    }
+
+    // ─── Spinda's Café (doc 45 §5) ───
+
+    /** An unreadable save is a shut café, never a dead scene (the read is total). */
+    private isCafeOpen(): Promise<boolean> {
+        return this.featureGates.isRemembered('restaurant');
+    }
+
+    /**
+     * The café's front, on Spinda's post: the painting preloaded with the
+     * map (its shapes if that failed), with crisp text like the club's marquee.
+     */
+    private createCafeFacade(): void {
+        const anchor = this.stationAt('restaurant');
+        if (!anchor) return;
+        const special = dailySpecial(this.serverClock.gameDay());
+        this.cafe = new RestaurantFacade(this, anchor, {
+            open: this.cafeOpen,
+            isOpen: () => this.featureGates.remembered().restaurant,
+            lighting: this.facadeFrame,
+            registerArt: sprite => this.registerLightingArt({ sprite, kind: 'surface' }),
+            lightOpenings: (sprite, seeds) => new GuildOpeningLight(this, sprite, seeds, sprite.depth + 0.00001),
+            reducedMotion: prefersReducedMotion(),
+            name: this.storyText('story.square.restaurant.name'),
+            special: this.storyText('story.square.restaurant.special', {
+                dish: this.storyText(special.nameKey),
+            }),
+            addText: (at, text, size, colour) =>
+                this.addDistrictText(at.x, at.y, text, size, { color: colour }).setOrigin(0.5, 0.5),
+            walkerAt: () => this.player?.sprite,
+            // Everyone visible in the café: the party and, in a world, the
+            // strangers there too, less any we muted (doc 50 §7.1, §10.3).
+            inside: () => (this.session.hasCompany() ? this.visiblePeersIn('restaurant').length : 0),
+            busyLabel: count =>
+                this.storyText('story.square.restaurant.busy', { count: String(count) }),
+        });
+        // The awning and sign this player bought at Spinda's shop (doc 45
+        // §16.4) — read after the front is up, so the door is never held for a save read.
+        const cafe = this.cafe;
+        void this.cafeRecords
+            .load()
+            .then(record => {
+                if (this.cafe !== cafe) return;
+                cafe.restyle(cafeFacadeStyle(record));
+                // The name this player hung on their café (R18) — Spinda's until they do.
+                const name = this.cafeRecords.cafeName();
+                if (name) cafe.rename(name);
+            })
+            .catch(() => undefined);
+        // The street outside: a regular stepping out now and then, or going in.
+        this.cafeStreet = new CafeStreetCrowd({
+            scene: this,
+            loader: this.pokemonLoader,
+            anchor,
+            phase: () => lightingPhaseAtTime(this.groundsClock.now(), this.facadeProfile),
+            open: () => this.featureGates.remembered().restaurant,
+            quiet: () => this.cutsceneActive,
+        });
+        const tick = (time: number, delta: number): void => {
+            this.cafe?.update(time);
+            this.cafeStreet?.update(delta);
+        };
+        this.onFrame('update', tick);
+    }
+
+    /**
+     * Walk in (doc 45 §4.1), or hear why not. Shut, Spinda answers in her
+     * own register with the feature's `.closed` line; open, the door is a
+     * scene transition, lazily imported like the Stadium's so a player who
+     * never cooks never pays for the kitchen's bundle. `from` is the way
+     * home: `restaurant-door`, facing down the lawn.
+     */
+    private async openCafe(): Promise<void> {
+        this.cafeOpen = await this.isCafeOpen();
+        if (!this.scene.isActive()) return;
+        if (!this.cafeOpen) {
+            await this.sayStory([this.storyText(`${getTownFeature('restaurant').keyBase}.closed`)]);
+            return;
+        }
+        await this.transitionToLazy(Scenes.Restaurant,
+            () => import('../../../../core/scenes/restaurant/restaurant.scene').then(m => m.RestaurantScene),
+            { from: this.scene.key });
+    }
+
+    // ─── Marowak's Colosseum (doc 64 §7) ───
+
+    /**
+     * From behind the arena the gate is on the far side of a stone wall, so
+     * Hitmonchan's prompt is not offered there even inside the walk-up
+     * radius: the door is walked round to, as a door is.
+     */
+    protected override promptTargets(): DistrictPromptTarget[] {
+        const targets = super.promptTargets();
+        const arena = this.arena;
+        if (!arena || !standsBehindColosseum(this.player?.sprite, arena.layout, WALKER_FEET_DY)) return targets;
+        return targets.filter(target => target.key !== 'colosseum');
+    }
+
+    /**
+     * The arena on the east lawn, with Hitmonchan on its gate step
+     * (`colosseum-building.ts`). Gated exactly as his station is
+     * (`districtStations`), and only once its painting has loaded: the
+     * colliders go up with the building, never without it, so a failed
+     * fetch leaves the open lawn and the keeper rather than an invisible
+     * wall.
+     */
+    private createColosseumBuilding(glowTexture?: string): void {
+        if (!this.colosseumGate.open() || !this.textures.exists(COLOSSEUM_BUILDING_TEXTURE.key)) return;
+        const anchor = this.stationAt('colosseum');
+        if (!anchor) return;
+        const arena = new ColosseumBuilding(this, anchor, {
+            lighting: this.facadeFrame,
+            registerArt: sprite => this.registerLightingArt({ sprite, kind: 'surface' }),
+            lightOpenings: (sprite, seeds) => new GuildOpeningLight(this, sprite, seeds, sprite.depth + 0.00001),
+            reducedMotion: prefersReducedMotion(),
+            glowTexture,
+            walkerAt: () => this.player?.sprite,
+        });
+        this.arena = arena;
+        for (const rect of arena.layout.solids) this.addSolidRect(rect);
+        const tick = (): void => this.arena?.update();
+        this.onFrame('update', tick);
+    }
+
+    /**
+     * Walk into the arena: from the arena gate (Hitmonchan) or the dojo
+     * dialog's Colosseum tab. Behind the dojo's own Gate, because Marowak
+     * hosts it; lazily imported like the Stadium, so the arena's bundle is
+     * paid for only by a player who goes in. `from` brings them back to the
+     * gate, facing the plaza.
+     */
+    private async openColosseum(): Promise<void> {
+        if (!this.colosseumGate.open()) return;
+        if (!(await this.isDojoUnlocked())) {
+            await this.sayStory([this.storyText('story.colosseum.gate.closed')]);
+            return;
+        }
+        if (!this.scene.isActive()) return;
+        await this.transitionToLazy(Scenes.Colosseum,
+            () => import('../../../colosseum/scenes/colosseum.scene').then(m => m.ColosseumScene),
+            { from: this.scene.key });
+    }
+
+    // ─── the Stadium's doorway (doc 32 §7) ───
+
+    /**
+     * The club, from outside.
+     *
+     * The owner asked for this twice — once in the feature's original brief
+     * ("a simple light outside of the building so it is known that its a
+     * dance club from outside") and once after playing it ("I want those rgb
+     * dancing lights outside the dance room too, by the bellossom... so that
+     * players can see its a club from the outside"). Until now Bellossom was
+     * a Pokémon standing on grass.
+     *
+     * Built here rather than in `createSetDressing` because it needs no asset
+     * at all — it is shapes and one line of text — so holding it behind two
+     * atlas fetches would leave the club's door dark for the first second of
+     * every visit, which is exactly the second a player arriving up the
+     * south road is looking across the grounds.
+     *
+     * Anchored off the station rather than typed: moving `stadium` in
+     * `guild-grounds-stations.ts` moves its doorway with it.
+     */
+    private createClubMarquee(glowTexture?: string): void {
+        const anchor = this.stationAt('stadium');
+        if (!anchor) return;
+        this.marquee = new ClubMarquee(this, anchor, {
+            lighting: this.facadeFrame,
+            reducedMotion: prefersReducedMotion(),
+            addSign: (at, size) =>
+                this.addDistrictText(
+                    at.x,
+                    at.y,
+                    this.storyText('story.rhythm.club.marquee'),
+                    size,
+                    { color: CLUB_MARQUEE.signColour },
+                ).setOrigin(0.5, 0.5),
+            // The arch is walk-through, so the one thing it must not do is
+            // swallow the player standing in its mouth.
+            walkerAt: () => this.player?.sprite,
+            glowTexture,
+        });
+        // Same cadence and the same teardown as the walker's own y-sort: one
+        // listener, released on shutdown rather than left on a dead scene.
+        const sweep = (time: number): void => this.marquee?.update(time);
+        this.onFrame('update', sweep);
+    }
+
+    // ─── set dressing: the map's own NPCs and decorations (doc 32 §2) ───
+
+    /**
+     * 29 townsfolk and 48 decorations, straight off the map.
+     *
+     * PMDO placed all of them as entities rather than painting them in, so
+     * the obstacle layer already has a hole where each stump table stands and
+     * the grounds look empty until something draws them. Nothing here is
+     * interactive: they are the reason the district reads as a town rather
+     * than as nine counters on a lawn.
+     */
+    private async createSetDressing(): Promise<void> {
+        const reducedMotion = prefersReducedMotion();
+        const visit = districtArtVisit(this);
+        const alive = () => visit() && this.scene.isActive();
+
+        // The two stump tables PMDO placed in the picnic ground north-east
+        // of the guild, plus the flower beds and stump chairs.
+        const stumpTables = this.map.stations
+            .filter(station => station.name === 'stump_table')
+            .map(station => ({ ...station, name: 'Stump_Table' }));
+        // A flower bed the Colosseum now stands on is left out, not drawn
+        // behind its wall (`underColosseum`).
+        const arena = this.arena?.layout;
+        const decorations = await mountMapDecorations(
+            this,
+            this.sheetLoader,
+            [...this.map.decorations, ...stumpTables].filter(point => !arena || !underColosseum(point, arena)),
+            { reducedMotion, stillAlive: alive },
+        );
+        if (!alive()) { decorations.destroy(); return; }
+        this.decorations = decorations;
+
+        // …which are also Spinda's Café's lawn tables (doc 45 §5.2): a berry
+        // basket on each, just over the stump they stand on.
+        const cafeBaskets = await mountMapDecorations(
+            this,
+            this.sheetLoader,
+            picnicBaskets(stumpTables),
+            { reducedMotion, stillAlive: alive, depth: DISTRICT_DEPTHS.prop + 0.01 },
+        );
+        if (!alive()) { cafeBaskets.destroy(); return; }
+        this.cafeBaskets = cafeBaskets;
+
+        // The Play Yard's three games get the same stump table the picnic
+        // ground has — real art beats the square's placeholder primitive.
+        const tableSheet = objectSheetFor(this.sheetLoader, 'Stump_Table');
+        if (tableSheet && this.sheetLoader.isLoaded('objects', tableSheet)) {
+            for (const station of NORTH_STATIONS.filter(row => row.table)) {
+                const point = this.stationPoint(station);
+                const table = this.add
+                    .sprite(
+                        point.x,
+                        point.y,
+                        this.sheetLoader.textureKey('objects', tableSheet),
+                        stillFrameName(tableSheet),
+                    )
+                    .setDepth(DISTRICT_DEPTHS.prop);
+                this.registerLightingArt({ sprite: table, kind: 'actor' });
+                this.stationProps.push(table);
+                // The real table is standing there now — the primitive would
+                // otherwise sit inside it.
+                this.tableStandIns.get(station.key)?.destroy();
+                this.tableStandIns.delete(station.key);
+            }
+        }
+
+        await this.createAmbientNpcs();
+    }
+
+    /**
+     * The map's own townsfolk (`mountAmbientNpcs`), each one that has a
+     * `townsfolk.config.ts` row registered as a walk-up interactable at its
+     * body (ticket #1887).
+     */
+    private async createAmbientNpcs(): Promise<void> {
+        const currentVisit = districtArtVisit(this);
+        const alive = () => currentVisit() && this.scene.isActive();
+        const npcs = await mountAmbientNpcs(this, this.pokemonLoader, {
+            npcs: this.map.npcs,
+            stations: NORTH_STATIONS.map(station => this.stationPoint(station)),
+            sceneKey: this.descriptor.key,
+            map: 'north',
+            stillAlive: alive,
+        });
+        if (!alive()) { npcs.destroy(); return; }
+        this.ambientNpcs = npcs;
+        for (const npc of npcs.npcs) {
+            if (npc.interactable) this.addInteractable(npc.interactable, npc);
+        }
+    }
+
+    // ─── what walking up and pressing E does ───
+
+    protected override async openStation(key: string): Promise<void> {
+        switch (key as NorthStationKey) {
+            // The tree-hut door. Chansey's register went back to the square
+            // (owner playtest 2026-09-15) and the door stayed: the guild
+            // keeps the team's book, so this opens the Team Log — the
+            // Charter page of what the town has and has not remembered, and
+            // the transcript of what it has been saying (doc 19, doc 20 §5).
+            case 'guildhall':
+                this.openSimpleDialog(TeamLogDialogComponent);
+                return;
+            case 'megashop':
+                this.openSimpleDialog(KecleonShopDialogComponent, { kind: 'megas' });
+                return;
+            // Electivire's counter (doc 30 §1.5). Lazily imported like the
+            // scene transitions below: it drags the dex learnset reader in
+            // with it, and a player who never relearns a move should never
+            // pay for that bundle.
+            case 'relearner': {
+                const { MoveRelearnerDialogComponent } = await import(
+                    '../../ui/dialog/move-relearner-dialog/move-relearner-dialog.component'
+                );
+                this.openSimpleDialog(MoveRelearnerDialogComponent);
+                return;
+            }
+            case 'quiz':
+                this.openQuizTent();
+                return;
+            case 'dojo':
+                await this.openDojoStation();
+                return;
+            case 'yard':
+                await this.openPlayYard();
+                return;
+            case 'casino':
+                this.openSimpleDialog(CasinoDialogComponent);
+                return;
+            case 'rps':
+                await this.openHandGame();
+                return;
+            // The Stadium (doc 26 §10). Lazily imported like the other scene
+            // transitions here: the club drags Phaser stage code and the
+            // rhythm machine in with it, and a player who never dances should
+            // never pay for that bundle.
+            //
+            // `from` is the return address — `ClubScene.leave()` hands the
+            // player back to whatever key opened it, so arriving from the
+            // Guild Grounds returns to the Guild Grounds rather than the hub.
+            case 'stadium': {
+                await this.transitionToLazy(Scenes.Club,
+                    () => import('../../../rhythm/scenes/club.scene').then(m => m.ClubScene),
+                    { from: this.scene.key });
+                return;
+            }
+            case 'restaurant':
+                await this.openCafe();
+                return;
+            case 'colosseum':
+                await this.openColosseum();
+                return;
+            case 'yard-chess':
+                this.openSimpleDialog(TableDialogComponent, { gameId: 'chess' });
+                return;
+            case 'yard-gummi':
+                this.openSimpleDialog(TableDialogComponent, { gameId: 'gummi-drop' });
+                return;
+            case 'yard-memory':
+                this.openSimpleDialog(TableDialogComponent, { gameId: 'concentration' });
+                return;
+        }
+    }
+
+    private openSimpleDialog(
+        component: Parameters<typeof this.dialogService.open>[0],
+        data?: unknown,
+    ): void {
+        this.dialogBusy = true;
+        const ref = this.dialogService.open(component, data === undefined ? undefined : { data });
+        void firstValueFrom(ref.closed).then(() => {
+            this.dialogBusy = false;
+        });
+    }
+
+    /** Quiz tent (doc 08 §6): retakes add starters, never wipe progress. */
+    private openQuizTent(): void {
+        this.dialogBusy = true;
+        // disableClose off: backing out of the tent must stay possible
+        void this.dialogService
+            .confirm(
+                {
+                    title: this.storyText('story.district.north.station.quiz'),
+                    body: this.storyText('story.district.north.quiz.retake'),
+                    confirmLabel: this.storyText('story.district.north.quiz.yes'),
+                    cancelLabel: this.storyText('story.district.north.quiz.no'),
+                },
+                { disableClose: false },
+            )
+            .then(async confirmed => {
+                this.dialogBusy = false;
+                if (!confirmed || !this.scene.isActive()) return;
+                // The return address, same idiom as the stadium below: a
+                // retake at the tent ends back AT the tent, not wherever the
+                // quiz's own first-run exit happens to point. The spawn name
+                // is this scene's key on the far side — `from` — so
+                // `NORTH_DESCRIPTOR.spawns` picks the pitch outside the tent.
+                await this.transitionTo(Scenes.PersonalityQuiz, PersonalityQuizScene, {
+                    returnTo: { scene: this.scene.key, spawn: Scenes.PersonalityQuiz },
+                } satisfies PersonalityQuizSceneData);
+            });
+    }
+
+    // ─── the Marowak Dojo (doc 19 §1, dojo-config) ───
+
+    /**
+     * The dojo Gate is its town-feature row (doc 19 §3.1 row 5: Act 1
+     * complete, or Silver rank), read through the service the Charter page
+     * reads — so the door and the ledger give one answer. Every read is
+     * LOCAL (doc 21 §6 OFF-1), so the doors behave identically offline, and
+     * an unreadable save is shut, never crashed open.
+     */
+    private isDojoUnlocked(): Promise<boolean> {
+        return this.featureGates.isRemembered('dojo');
+    }
+
+    /**
+     * Gated per doc 19 §3.1 row 5. Before the doors open the building is a
+     * forgotten place with a closed line, not an error and not an invisible
+     * door: the player is told there is something here and what it waits for.
+     */
+    private async openDojoStation(): Promise<void> {
+        if (this.selectOpen || this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
+        this.dojoUnlocked = await this.isDojoUnlocked();
+        if (!this.dojoUnlocked) {
+            await this.sayStory([this.storyText('story.square.dojo.closed')]);
+            return;
+        }
+
+        // Marowak has to be beaten once before he stays (doc 20 §8): until
+        // then he is a visitor sweeping a wall of names that aren't there.
+        const record = await this.townRecords.dojo();
+        await this.sayStory([
+            this.storyText(
+                record.marowakResident ? 'story.square.dojo.open' : 'story.square.dojo.first.1',
+            ),
+        ]);
+        // The first opening IS the dojo's unlock scene (doc 25 §7, as
+        // shipped): it writes the feature's beat, which keeps the door open
+        // if a Silver-rank player later falls below it, and posts the
+        // board's reopening notice. The café's tutorial shift is the same
+        // pattern (`RestaurantRecordsService.completeTutorial`).
+        const dojoBeat = getTownFeature('dojo').beat;
+        if (!(await this.storyState.hasBeat(dojoBeat))) await this.storyState.markBeat(dojoBeat);
+
+        // Loop, because backing out of the level-sync brief means "not this
+        // bout", not "not the dojo".
+        for (;;) {
+            this.selectOpen = true;
+            const ref = this.dialogService.open<DojoDialogComponent, undefined, DojoChoice>(
+                DojoDialogComponent,
+            );
+            const choice = await firstValueFrom(ref.closed);
+            this.selectOpen = false;
+            if (!choice) return;
+            if ((await this.launchDojoBout(choice)) !== 'declined') return;
+        }
+    }
+
+    /**
+     * Enter a bout. A team still awaiting rescue stays home — sparring while
+     * your own team is down is the one thing Marowak would refuse to
+     * officiate. The level-sync brief runs LAST, immediately before the run
+     * starts: it is the only place the game says out loud that a capped copy
+     * fights with a derived moveset (doc 25 §5.1).
+     */
+    private async launchDojoBout(
+        choice: DojoBoutChoice,
+    ): Promise<'started' | 'declined' | 'blocked'> {
+        const bout = getDojoBout(choice.boutId);
+        if (!bout) return 'blocked';
+        const sos = await this.pendingSosState();
+        if (sos) {
+            await this.sayStory([
+                this.storyText('story.hub.sos.down.1', {
+                    dungeon: this.runDisplayName(sos.dungeonId),
+                }),
+                this.storyText('story.square.dojo.sos.2'),
+            ]);
+            return 'blocked';
+        }
+        if (!(await this.confirmLevelSync(bout, choice.unrestricted))) return 'declined';
+        if (!this.run.startDojoBout(choice.boutId, undefined, choice.unrestricted)) {
+            return 'blocked';
+        }
+        this.dialogService.closeAll();
+        await this.transitionTo(Scenes.Dungeon, DungeonScene);
+        return 'started';
+    }
+
+    /**
+     * The level-sync brief (doc 25 §5.1): what the cap does to THIS party,
+     * member by member, before a single turn is taken. On the open mat the
+     * cap is null and the brief says so. False when the player backs out.
+     */
+    private async confirmLevelSync(bout: DojoBout, unrestricted: boolean): Promise<boolean> {
+        const levelCap = unrestricted ? null : getDojoRuleset(bout.ruleset).levelCap;
+        const party = await this.save.getParty();
+        const rows: LevelSyncBriefRow[] = previewLevelSync(party, levelCap).map(row => ({
+            ...row,
+            name: this.storyState.speciesName(row.species),
+        }));
+        const ref = this.dialogService.open<LevelSyncDialogComponent, LevelSyncData, boolean>(
+            LevelSyncDialogComponent,
+            {
+                // A question the player must answer, like every other
+                // confirm: the role belongs to the CDK container.
+                role: 'alertdialog',
+                disableClose: true,
+                data: {
+                    levelCap,
+                    boutName: this.storyText(`story.dojo.bout.${bout.id}.name`),
+                    rows,
+                },
+            },
+        );
+        return (await firstValueFrom(ref.closed)) === true;
+    }
+
+    private async pendingSosState(): Promise<PmdRunState | null> {
+        const states = await this.db.listRunStates();
+        return states.find(state => state.status === 'awaiting-rescue') ?? null;
+    }
+
+    // ─── the Play Yard (doc 26 §6) ───
+
+    /**
+     * Munchlax's opening plays once, then the notice board opens the table
+     * picker. Everything here works with the server down and with nobody else
+     * online — the personas are the authored offline face of the yard.
+     */
+    private async openPlayYard(): Promise<void> {
+        try {
+            if (!(await this.storyState.hasBeat(YARD_OPENING_BEAT))) {
+                const script =
+                    (await this.buildStoryScript()) ?? (await this.buildLeaderStandInScript());
+                if (script && this.scene.isActive()) {
+                    await this.runStoryScene(
+                        script,
+                        YARD_OPENING_DEX_NOS,
+                        () =>
+                            playYardOpening({
+                                stage: this.sceneStage!,
+                                director: this.sceneDirector!,
+                                script,
+                                speciesName: species =>
+                                    this.storyState.speciesName(species),
+                                say: lines => this.sayStory(lines),
+                                tableAt: key => this.stationAt(key),
+                                sitterAt: key => this.sitterAt(key),
+                                playerSprite: this.player.sprite,
+                                playSfx: key => void this.battleSfx.play(key),
+                                restoreCamera: () => this.restoreCameraFollow(),
+                            }),
+                        yardOpeningAnimations(),
+                    );
+                    // Through the director when this visit's arrival was
+                    // handed the yard; the table has always opened it with
+                    // no gate but the beat, while the registry waits for the
+                    // charter and Mt. Thunder.
+                    await this.recordStoryBeat(await this.arrivalBeat, YARD_OPENING_BEAT);
+                }
+            }
+        } catch (error) {
+            // A cutscene failure must never gate the feature behind it.
+            this.crashReports.reportRejection('guild-grounds/yard-opening')(error);
+        }
+        this.openSimpleDialog(TableDialogComponent);
+    }
+
+    /**
+     * Munchlax's hand game (doc 21 §4) — the rock-paper-scissors minigame's
+     * demonstration caller: walk up, play a set, take the result back as a
+     * value, and say something about it. No network on any branch.
+     */
+    private async openHandGame(): Promise<void> {
+        if (this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
+        this.dialogBusy = true;
+        try {
+            await this.sayStory([this.storyText('story.rps.hub.walk-up')]);
+            // `onResult` rather than the close value alone: Escape, the pad's
+            // B button and a scene handoff all close with `undefined`, and a
+            // set the player finished must not evaporate because of how they
+            // shut the panel.
+            let settled: RpsMatchResult | undefined;
+            const ref = this.dialogService.open<RpsDialogComponent, RpsDialogData, RpsMatchResult>(
+                RpsDialogComponent,
+                { data: { onResult: match => (settled = match) } },
+            );
+            const closedWith = await firstValueFrom(ref.closed);
+            const result = closedWith ?? settled;
+            // Walking out mid-set is not a loss — an undecided set has no
+            // result, and he says so rather than claiming one.
+            await this.sayStory([
+                this.storyText(
+                    result === undefined
+                        ? 'story.rps.hub.after-away'
+                        : result.won
+                          ? 'story.rps.hub.after-win'
+                          : 'story.rps.hub.after-loss',
+                ),
+            ]);
+        } finally {
+            this.dialogBusy = false;
+        }
+    }
+
+    // ─── ambient chatter (doc 20 §5) ───
+
+    /** The chat panel is a surface the town must not talk over. */
+    protected override chatterBusy(): boolean {
+        return this.chat.panelOpen();
+    }
+
+    protected override onShutdown(): void {
+        for (const prop of this.stationProps) prop.destroy();
+        this.stationProps = [];
+        for (const stand of this.tableStandIns.values()) stand.destroy();
+        this.tableStandIns.clear();
+        this.ambientNpcs?.destroy();
+        this.ambientNpcs = undefined;
+        this.marquee?.destroy();
+        this.marquee = undefined;
+        this.cafe?.destroy();
+        this.cafe = undefined;
+        this.cafeStreet?.destroy();
+        this.cafeStreet = undefined;
+        this.arena?.destroy();
+        this.arena = undefined;
+        this.decorations?.destroy();
+        this.decorations = undefined;
+        this.cafeBaskets?.destroy();
+        this.cafeBaskets = undefined;
+        super.onShutdown();
+    }
+}

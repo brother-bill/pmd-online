@@ -5,8 +5,8 @@ import { STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { CAVES_ISLANDS } from '../config/home-zones/caves-islands';
-import { readDistrictMap } from '../../../core/scenes/district/district-map';
-import type { MapPoint } from '../../../core/scenes/district/district-map';
+import { readDistrictMap } from '../../town/scenes/district/district-map';
+import type { MapPoint } from '../../town/scenes/district/district-map';
 
 /**
  * The cave and island homes' painted hazards (#2613).

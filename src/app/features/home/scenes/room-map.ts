@@ -5,8 +5,8 @@ import { CELL_PX, WALL_FACE_PX, cellToWorld } from '../lib/furniture-draw';
 import type { RoomOrigin } from '../lib/furniture-draw';
 import { cellKey, reachableFrom, roomBlocked, roomDoor } from '../lib/placement';
 import type { Cell, RoomLayout } from '../lib/placement';
-import type { DistrictDescriptor } from '../../../core/scenes/district/district-descriptor';
-import type { ColliderSpec, TiledMapJson } from '../../../core/scenes/district/district-map';
+import type { DistrictDescriptor } from '../../town/scenes/district/district-descriptor';
+import type { ColliderSpec, TiledMapJson } from '../../town/scenes/district/district-map';
 
 /**
  * Where cell (0,0) of the room sits in the room scene's world (ticket #1583).

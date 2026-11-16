@@ -2,7 +2,7 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import type { StageActor, StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { OffViewMark } from '../../../shared/lib/dungeon/cutscene/off-view';
 import { GAME_HEIGHT, MAX_GAME_ASPECT } from '../../components/phaser-game/game-aspect';
-import type { PixelBuffer, WaterMaskSpec } from '../district/district-water-mask';
+import type { PixelBuffer, WaterMaskSpec } from '../../../features/town/scenes/district/district-water-mask';
 
 /**
  * The beach the hero wakes on (doc 15 A1-1), as data.

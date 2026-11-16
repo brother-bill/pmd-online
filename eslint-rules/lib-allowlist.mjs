@@ -32,7 +32,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Public wiki reader (also embedded in the Journal): native links/buttons with its own page styling; migrate to libGameBtn.',
         },
-        'src/app/shared/components/dialog/casino-dialog/daily-dig.component.ts': {
+        'src/app/features/town/ui/dialog/casino-dialog/daily-dig.component.ts': {
             count: 1,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
@@ -48,7 +48,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
-        'src/app/shared/components/dialog/storage-dialog/storage-dialog.component.ts': {
+        'src/app/features/town/ui/dialog/storage-dialog/storage-dialog.component.ts': {
             count: 1,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
@@ -56,7 +56,7 @@ export const LIB_ALLOWLIST = {
             count: 3,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
-        'src/app/shared/components/dialog/table-dialog/board-grid.component.ts': {
+        'src/app/features/town/ui/dialog/table-dialog/board-grid.component.ts': {
             count: 1,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
@@ -100,7 +100,7 @@ export const LIB_ALLOWLIST = {
             count: 5,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
-        'src/app/shared/components/overlays/hub-menu/hub-menu.component.ts': {
+        'src/app/features/town/ui/hub-menu/hub-menu.component.ts': {
             count: 1,
             reason: 'Rows are libGameBtn (2026-10-28); left is the aria-hidden pointer backdrop\'s (click) close, which Escape / B mirror. Goes with the ground menu\'s backdrop.',
         },
@@ -142,7 +142,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component.ts': {
+        'src/app/features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component.ts': {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
@@ -158,11 +158,11 @@ export const LIB_ALLOWLIST = {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/shared/components/dialog/storage-dialog/storage-dialog.component.ts': {
+        'src/app/features/town/ui/dialog/storage-dialog/storage-dialog.component.ts': {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/shared/components/dialog/storage-dialog/travelling-pokemon-pane.component.ts': {
+        'src/app/features/town/ui/dialog/storage-dialog/travelling-pokemon-pane.component.ts': {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
@@ -178,7 +178,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/shared/components/dialog/trade-post-dialog/trade-post-dialog.component.ts': {
+        'src/app/features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component.ts': {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },

@@ -1763,7 +1763,7 @@ plus reuse, 160 plan generations, $0 of credits):**
 
 - **Region maps** (item 2, §5, doc 69 R2/D7): three regions now set
   `mapSceneKey`, so the gate's Regions tab and **Visit [region]** light up.
-  `core/scenes/region/` (`region-maps.ts` data, `region.scene.ts` scenes,
+  `features/town/scenes/region/` (`region-maps.ts` data, `region.scene.ts` scenes,
   `region-scene-loaders.ts` lazy chunks, which the square's visit handler
   and the dev hook `__pmdTestApi.enterRegion(key)` use).
   - **Saltlight** (`SaltlightScene`, the Sealed Coast): the Shallow Beach

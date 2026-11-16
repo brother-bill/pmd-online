@@ -16,8 +16,8 @@ import {
 } from './rng';
 import { floorHasSealedStairs, hiddenStairsDestination, sealedStairsIndex } from './secret-room/dungeon-detour';
 import { chamberTreasure } from '../items/deposit-box';
-import { DEPOSIT_BOXES } from '../../config/deposit-box.config';
-import type { DepositBoxTier } from '../../config/deposit-box.config';
+import { DEPOSIT_BOXES } from '../../../features/town/config/deposit-box.config';
+import type { DepositBoxTier } from '../../../features/town/config/deposit-box.config';
 import { dungeonShopPlacement, isPurpleStall } from '../../config/kecleon-shop.config';
 import { BALANCE } from '../../config/balance.config';
 import { casinoDeck } from '../minigames/casino';

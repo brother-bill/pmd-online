@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { TiledMapJson } from '../app/core/scenes/district/district-map';
+import type { TiledMapJson } from '../app/features/town/scenes/district/district-map';
 import { isHomeZone } from '../app/shared/config/terrain-registry';
 import type { TerrainId } from '../app/shared/config/terrain-registry';
 import type { ObstacleFixture } from './station-reach';

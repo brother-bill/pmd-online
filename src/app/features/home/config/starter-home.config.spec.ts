@@ -14,9 +14,9 @@ import {
 } from '../../../shared/config/house-registry';
 import { STARTER_HOME_FAMILIES, STARTER_HOME_THEMES, starterHomeTheme, starterTerrainFor } from './starter-home.config';
 import { PARTNER_CANDIDATES } from '../../../shared/config/partner-registry';
-import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../../../shared/config/friend-areas.config';
+import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../../town/config/friend-areas.config';
 import { CAMP_IDS, HOME_ZONE_IDS, nearestCamp } from '../../../shared/config/terrain-registry';
-import { friendAreaFor } from '../../../shared/lib/zone/friend-area';
+import { friendAreaFor } from '../../town/lib/zone/friend-area';
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 
 /** Every species `species` can ever become, itself included. */

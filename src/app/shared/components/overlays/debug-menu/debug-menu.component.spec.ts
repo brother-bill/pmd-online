@@ -20,7 +20,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { DebugMenuComponent, HUB_TOGGLES } from './debug-menu.component';
 import { DEV_TOOL_TOGGLES, type DevToolToggle } from '../../../../core/services/debug-tools/dev-tool-toggles';
-import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
+import { TownLightingService } from '../../../../features/town/services/town-lighting.service';
 import { SaveSlotsService } from '../../../../core/services/save-slots/save-slots.service';
 import { RestaurantRecordsService } from '../../../../core/services/restaurant/restaurant-records.service';
 import type { CafeDevAction, CafeDevRefusal } from '../../../../core/services/debug-tools/cafe-dev-actions';

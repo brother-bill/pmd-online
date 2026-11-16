@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { deflateSync } from 'node:zlib';
 import { authorMap, mergeObstacles, run, walkablePixels } from './author-zone-collision.ts';
-import { readDistrictMap, type TiledMapJson } from '../src/app/core/scenes/district/district-map.ts';
+import { readDistrictMap, type TiledMapJson } from '../src/app/features/town/scenes/district/district-map.ts';
 
 function pixels(rows: string[]): Uint8Array {
     const width = rows[0].length * 8;

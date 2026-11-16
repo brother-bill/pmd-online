@@ -1,4 +1,4 @@
-import { GROUND_TIMBER_TEXTURE, groundTimberReady } from '../../../core/scenes/district/district-ground-surfaces-renderer';
+import { GROUND_TIMBER_TEXTURE, groundTimberReady } from '../../town/scenes/district/district-ground-surfaces-renderer';
 import { describe, beforeEach, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 // Real Phaser cannot be imported under jsdom (`phaser.mock.ts`), and

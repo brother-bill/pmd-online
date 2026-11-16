@@ -13,14 +13,14 @@ import type { ElementRef } from '@angular/core';
 import { AssetService } from '../../../../core/services/asset.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import type { BaseScene } from '../../../../core/scenes/base/base.scene';
-import { readDistrictMap } from '../../../../core/scenes/district/district-map';
-import type { ColliderSpec, DistrictMapData, MapRect, TiledMapJson } from '../../../../core/scenes/district/district-map';
-import { enterZone, returnToSquare } from '../../../../core/scenes/zone/enter-zone';
-import { zoneMapAvailable } from '../../../../core/scenes/zone/zone-content';
-import { ZONE_REGISTRY } from '../../../config/zone-registry';
+import { readDistrictMap } from '../../../../features/town/scenes/district/district-map';
+import type { ColliderSpec, DistrictMapData, MapRect, TiledMapJson } from '../../../../features/town/scenes/district/district-map';
+import { enterZone, returnToSquare } from '../../../../features/town/scenes/zone/enter-zone';
+import { zoneMapAvailable } from '../../../../features/town/scenes/zone/zone-content';
+import { ZONE_REGISTRY } from '../../../../features/town/config/zone-registry';
 import { HOME_ZONE_IDS } from '../../../config/terrain-registry';
-import { ZONE_KINDS } from '../../../lib/zones/zone-manifest';
-import type { ZoneKind } from '../../../lib/zones/zone-manifest';
+import { ZONE_KINDS } from '../../../../features/town/lib/zones/zone-manifest';
+import type { ZoneKind } from '../../../../features/town/lib/zones/zone-manifest';
 
 export interface ZoneBrowserRow {
     slug: string;

@@ -119,11 +119,11 @@ describe('scene registry — ENTER ownership is declared once', () => {
         // the plaza, and Enter is chat's. So the hub's scene file carries no
         // Enter binding in any shape, its step-in carries no keyboard read
         // at all, and the registry leaves the key to chat there.
-        const hub = readFileSync(join(appRoot, 'src/app/core/scenes/hub-world/hub-world.scene.ts'), 'utf8');
+        const hub = readFileSync(join(appRoot, 'src/app/features/town/scenes/hub-world/hub-world.scene.ts'), 'utf8');
         expect(ENTER_BINDING.test(hub)).toBe(false);
         // The CALLS, not the word: the file's header names the keyboard as
         // one of the ways a walker moves, which is the point of it.
-        const stepIn = readFileSync(join(appRoot, 'src/app/core/scenes/hub-world/gate-step-in.ts'), 'utf8');
+        const stepIn = readFileSync(join(appRoot, 'src/app/features/town/scenes/hub-world/gate-step-in.ts'), 'utf8');
         expect(/input\.keyboard|keydown-|KeyCodes\.|addKeys?\(/.test(stepIn)).toBe(false);
         expect(sceneClaimsEnter(Scenes.HubWorld)).toBe(false);
     });
@@ -132,7 +132,7 @@ describe('scene registry — ENTER ownership is declared once', () => {
         // The same stray binding, looked for where a player can also talk
         // from: the floor, and every outdoor map (the square included, as a
         // district since doc 32 §6 H4).
-        for (const dir of ['core/scenes/dungeon', 'core/scenes/district', 'core/scenes/hub-world']) {
+        for (const dir of ['core/scenes/dungeon', 'features/town/scenes/district', 'features/town/scenes/hub-world']) {
             const bound = sourceFiles(dir).filter(file =>
                 ENTER_BINDING.test(readFileSync(join(appRoot, 'src/app', file), 'utf8')),
             );

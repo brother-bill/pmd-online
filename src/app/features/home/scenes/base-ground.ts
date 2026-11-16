@@ -4,7 +4,7 @@ import type { HouseDef } from '../../../shared/config/house-registry';
 import { CELL_PX } from '../lib/furniture-draw';
 import { cellKey, exteriorSize, footprintCells, validatePlacement, yardDoorCell } from '../lib/placement';
 import type { PlacedItem, RoomLayout } from '../lib/placement';
-import type { ColliderSpec, DistrictObject, MapPoint } from '../../../core/scenes/district/district-map';
+import type { ColliderSpec, DistrictObject, MapPoint } from '../../town/scenes/district/district-map';
 
 /**
  * The ground a base actually owns (design doc 33 §3, W5a) — a PURE module.

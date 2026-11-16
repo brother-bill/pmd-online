@@ -11,7 +11,7 @@ import { Camp3dWalkService, type PlotFacts, type PlotFrame } from '../app/featur
 import { GardenService } from '../app/features/home/services/garden.service';
 import { InputBindingsService } from '../app/core/services/input/input-bindings.service';
 import { SceneService } from '../app/core/services/scene/scene.service';
-import { TownLightingService } from '../app/core/services/town-lighting/town-lighting.service';
+import { TownLightingService } from '../app/features/town/services/town-lighting.service';
 import { UiSettingsService } from '../app/core/services/ui-settings/ui-settings.service';
 import { TouchDeviceService } from '../app/core/services/touch-device/touch-device.service';
 import type { Camp3dBench, Camp3dScene, Camp3dSceneOptions } from '../app/features/home/view-3d/camp/camp-3d-scene';

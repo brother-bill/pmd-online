@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
-import type { MapPoint } from '../../district/district-map';
+import type { MapPoint } from '../../../../features/town/scenes/district/district-map';
 import { HUD_BANDS, ROOM_CELL_PX, WALL_ROWS_ABOVE } from '../restaurant-map';
 import type { RestaurantLayout } from '../restaurant-map';
 

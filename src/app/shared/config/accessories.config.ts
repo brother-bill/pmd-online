@@ -1,5 +1,5 @@
 import type { AccessoryDefinition, AccessoryFrameRule, AccessorySlot } from '../lib/dungeon/dungeon-player/accessory-pose';
-import { craftedAccessoryEarnedBy } from './craft-recipes.config';
+import { craftedAccessoryEarnedBy } from '../../features/town/config/craft-recipes.config';
 
 /** Original, code-authored pixel art. '.' is transparent; no CDN deployment needed. */
 export const ACCESSORY_PALETTE = {

@@ -270,10 +270,10 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { ProgressService } from '../../services/progress/progress.service';
 import { ProgressionService } from '../../services/progression/progression.service';
 import { SaveService } from '../../services/save/save.service';
-import { CraftingService } from '../../services/crafting/crafting.service';
+import { CraftingService } from '../../../features/town/services/crafting.service';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { HomeDeedsService } from '../../../features/home/services/home-deeds.service';
-import { haulFor, haulGrantId } from '../../../shared/lib/crafting/material-haul';
+import { haulFor, haulGrantId } from '../../../features/town/lib/crafting/material-haul';
 import { SyncService } from '../../services/sync/sync.service';
 import { PartyVoteService } from '../../services/party/party-vote.service';
 import { PartySessionService } from '../../services/party/party-session.service';
@@ -284,8 +284,8 @@ import type { FloorAdoption, ReplicatedTrap } from '../../services/party/floor-s
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import { PIT_ENTRY_LEVEL, PIT_ID } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
-import { DOJO_TRAP_POOL, dojoHeadCount } from '../../../shared/config/dojo.config';
-import type { DojoBout } from '../../../shared/config/dojo.config';
+import { DOJO_TRAP_POOL, dojoHeadCount } from '../../../features/town/config/dojo.config';
+import type { DojoBout } from '../../../features/town/config/dojo.config';
 import { buildDojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
 import type { DojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
 import { buildSecretRoom } from '../../../shared/lib/dungeon/secret-room/secret-room-builder';
@@ -307,11 +307,11 @@ import { chamberTreasure } from '../../../shared/lib/items/deposit-box';
 import { SecretBazaarDialogComponent } from '../../../shared/components/dialog/secret-bazaar-dialog/secret-bazaar-dialog.component';
 import { secondaryTerrainFor } from '../../../shared/config/secondary-terrain.config';
 import { applyLevelSync } from '../../../shared/lib/dungeon/dojo/level-sync';
-import { TownRecordsService } from '../../services/town-records/town-records.service';
-import type { DojoTicketCredit } from '../../services/town-records/town-records.service';
+import { TownRecordsService } from '../../../features/town/services/town-records.service';
+import type { DojoTicketCredit } from '../../../features/town/services/town-records.service';
 import { sparOutcome } from '../../../shared/lib/economy/dojo-tickets';
-import { DojoResultsDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
-import type { DojoResultsData } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
+import { DojoResultsDialogComponent } from '../../../features/town/ui/dialog/dojo-dialog/dojo-results-dialog.component';
+import type { DojoResultsData } from '../../../features/town/ui/dialog/dojo-dialog/dojo-results-dialog.component';
 import { ExpeditionResultsDialogComponent } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { ExpeditionResultsData } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { PmdPitPartyMember } from '../../services/database/database.service';
@@ -348,8 +348,8 @@ import type { ShopCheckoutChoice } from '../../../shared/lib/dungeon/kecleon-sho
 import {
     KecleonCheckoutDialogComponent,
     KecleonSellDialogComponent,
-} from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-counter-dialog.component';
-import type { KecleonSellOffer } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-counter-dialog.component';
+} from '../../../features/town/ui/dialog/kecleon-shop-dialog/kecleon-counter-dialog.component';
+import type { KecleonSellOffer } from '../../../features/town/ui/dialog/kecleon-shop-dialog/kecleon-counter-dialog.component';
 import {
     TRAP_TEXTURE_LOADS,
     trapBandForDl,

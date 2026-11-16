@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlotScene } from './plot.scene';
-import { readDistrictMap } from '../../../core/scenes/district/district-map';
-import { GROUND_TIMBER } from '../../../core/scenes/district/district-ground-surfaces';
+import { readDistrictMap } from '../../town/scenes/district/district-map';
+import { GROUND_TIMBER } from '../../town/scenes/district/district-ground-surfaces';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
 describe('PlotScene consumes only this visit mounted supports', () => {
@@ -24,8 +24,8 @@ describe('PlotScene consumes only this visit mounted supports', () => {
 // ─── native home admission (Safari today) ───
 import { Subject } from 'rxjs';
 import SAFARI from '../../../../../public/maps/zone-safari.json';
-import { mountDistrictMap, type MountedDistrictMap } from '../../../core/scenes/district/district-descriptor';
-import type { TiledMapJson } from '../../../core/scenes/district/district-map';
+import { mountDistrictMap, type MountedDistrictMap } from '../../town/scenes/district/district-descriptor';
+import type { TiledMapJson } from '../../town/scenes/district/district-map';
 import { terrainFor, type TerrainId } from '../../../shared/config/terrain-registry';
 import { Scenes } from '../../../shared/enums/scenes';
 
@@ -717,7 +717,7 @@ import { HomeVisitStore } from '../services/home-visit.store';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import { TownRecordsService } from '../../../core/services/town-records/town-records.service';
+import { TownRecordsService } from '../../town/services/town-records.service';
 import { campPickupsFor, CAMP_PICKUP_KEYS } from '../config/camp-pickups.config';
 import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
 import { getItemDef } from '../../../shared/config/item-registry';

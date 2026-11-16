@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { YardPersona } from '../../../shared/config/yard-personas';
-import { personasFor } from '../../../shared/config/yard-personas';
+import type { YardPersona } from '../../../features/town/config/yard-personas';
+import { personasFor } from '../../../features/town/config/yard-personas';
 import { getYardGame } from '../../../shared/lib/minigames/yard-games';
 import { personaMoveById } from '../../../shared/lib/minigames/yard-games';
 import type {

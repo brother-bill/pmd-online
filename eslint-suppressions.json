@@ -19,12 +19,12 @@
       "count": 1
     }
   },
-  "src/app/core/scenes/district/district-lighting.ts": {
+  "src/app/features/town/scenes/district/district-lighting.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 4
     }
   },
-  "src/app/core/scenes/district/district.scene.ts": {
+  "src/app/features/town/scenes/district/district.scene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     }

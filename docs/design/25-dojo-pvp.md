@@ -60,7 +60,7 @@ leaves on a wall — is budgeted for the `square.dojo` scene and nowhere else.
 **Unlock** (doc 19 §3.1, row 5; all local, OFF-1):
 
 ```ts
-// shared/config/town-features.ts
+// features/town/config/town-features.ts
 { id: 'dojo', station: 'dojo', keeper: 'marowak', beat: 'square.dojo',
   keyBase: 'story.square.dojo',
   unlock: { kind: 'all', of: [
@@ -97,7 +97,7 @@ ladder.
 ### 2.1 The ladder
 
 Opponents are the doc 20 cast, because the cast already has sprites, lines
-and grudges. Data lives in `shared/config/dojo.config.ts`:
+and grudges. Data lives in `features/town/config/dojo.config.ts`:
 
 ```ts
 export interface DojoTeamMember {
@@ -161,7 +161,7 @@ Everything a maze pays goes through one function so the cap is one number:
 Tickets and records live in `pmdTownRecords.dojo` (doc 19 §8):
 `{ tickets, ticketsEarnedDayKey, ticketsEarnedToday, mazesWon: Record<id, {count, best: turns}>, sparring: {wins, losses, draws} }`.
 The day key comes from `DailyCycleService`
-(`core/services/daily/daily-cycle.service.ts`, shipped — doc 21 M-F, client
+(`features/town/services/daily-cycle.service.ts`, shipped — doc 21 M-F, client
 half) and from `localDayKey()` otherwise. **Names corrected 2026-09-21:** the
 class is `DailyCycleService`, not `DayCycleService`, and the pure function is
 `localDayKey` / `utcDayKey` in `libs/pmd-contracts/src/day-key.ts`, not
@@ -359,7 +359,7 @@ server. From the code as of this document:
 ### 4.2 Rulesets
 
 ```ts
-// shared/config/dojo.config.ts
+// features/town/config/dojo.config.ts
 export interface DojoRuleset {
   id: string;                                  // 'basics' | 'no-items' | 'traps' | 'terrain' | 'hazards' | 'grandmaster' | custom
   mode: '1v1' | '2v2' | 'ffa';
@@ -686,7 +686,7 @@ Arena geometry (`DOJO_ARENA_SIZES`, `DOJO_PILLARS_MAX`, `DOJO_POOLS_MAX`,
 
 ## §6 UI
 
-**The dojo dialog** (`shared/components/dialog/dojo-dialog/`, opened from
+**The dojo dialog** (`features/town/ui/dialog/dojo-dialog/`, opened from
 station `dojo`, registered in `HUB_STATION_DIALOGS` for e2e) is the bulletin
 board's shape: `PmdDialogFrameComponent`, a `role="tablist"` header slot,
 three panels:
@@ -819,7 +819,7 @@ thread; the dojo only inherits the belt.
 - [x] `DOJO_ID` + `startDojoBout` + `isDojo` on `DungeonRunService`; the eleven `isPit` sites in `dungeon.scene.ts` honor it; no XP/recruit/belly/bag/run-state writes in dojo mode (spec) — shipped (`dojo.config.ts:26`, `dungeon-run.service.ts:299,356`; `dojo-writes-nothing.spec.ts` pins no XP, no belly clock, no roster/bag/run-state writes, and audits the scene's write paths — persistLeader, quicksave, recruit, Rest — for an `isDojo` guard rather than counting `isPit` sites)
 - [x] `dojo.config.ts`: rulesets, bouts for belts 0–4, prizes; `balance.config.ts` keys from §5.4 — **shipped; `DOJO_KIT` and `dojoTicketsPerLoss` followed on 2026-09-28** (§2.3, §5.3), and with the arena as chances rather than tables (see §5.4's box)
 - [x] `buildDojoArena` with symmetry, pools, salted traps, spawn rings, reachability retries, goldens — shipped (`shared/lib/dungeon/dojo/dojo-arena-builder.ts`, `dojo-arena-builder.spec.ts`), though as per-tile chances rather than the `DOJO_*_MAX` tables §5.4 proposed
-- [x] Dojo dialog (Mazes / Spar / Belts & Prizes), `HUB_STATION_DIALOGS` entry, `dojo` station + forgotten-door prop — shipped (`dojo-dialog/`); **`DOJO_BGM` was not added**. _2026-09-28 (docs audit): `HUB_STATION_DIALOGS` is a private map in `core/services/test-api/test-api.service.ts:199` that only `__pmdTestApi.openHubStation` reads, so its `dojo` row is the e2e shortcut (as §6 says), not the player's way in. The production opener is `GuildGroundsScene.openDojoStation()` (`core/scenes/district/guild-grounds.scene.ts:644`), which opens `DojoDialogComponent` at `:665`._
+- [x] Dojo dialog (Mazes / Spar / Belts & Prizes), `HUB_STATION_DIALOGS` entry, `dojo` station + forgotten-door prop — shipped (`dojo-dialog/`); **`DOJO_BGM` was not added**. _2026-09-28 (docs audit): `HUB_STATION_DIALOGS` is a private map in `core/services/test-api/test-api.service.ts:199` that only `__pmdTestApi.openHubStation` reads, so its `dojo` row is the e2e shortcut (as §6 says), not the player's way in. The production opener is `GuildGroundsScene.openDojoStation()` (`features/town/scenes/district/guild-grounds.scene.ts:644`), which opens `DojoDialogComponent` at `:665`._
 - [ ] `square.dojo` scene + visitor bout + notice + hint, i18n in en/es/ja, `validate-story-keys` green
 - [ ] `FloorSimState.teams`, `isAlly` derived from teams, arena-mode `engagedPeers`, `peerFainted`/`matchEnded`/`forfeit`, `vfx` on `peerAttackApplied`, speed-ordered same-round hits
 - [ ] Table lobby on the party layer with seats and spectators; `dojoStart` payload; rematch; series
@@ -835,12 +835,12 @@ thread; the dojo only inherits the belt.
 
 ### T5a — The Marowak Dojo: station, solo mazes, and the fair arena
 
-**touches:** `src/app/shared/config/dojo.config.ts`,
+**touches:** `src/app/features/town/config/dojo.config.ts`,
 `src/app/shared/config/balance.config.ts`,
 `src/app/shared/lib/dungeon/dojo/**`,
 `src/app/core/services/dungeon-run/**`,
-`src/app/shared/components/dialog/dojo-dialog/**`,
-`src/app/core/scenes/hub-world/**`,
+`src/app/features/town/ui/dialog/dojo-dialog/**`,
+`src/app/features/town/scenes/hub-world/**`,
 `src/app/core/scenes/dungeon/dungeon.scene.ts`,
 `apps/pmd-online/public/i18n/**`
 
@@ -872,7 +872,7 @@ Spar tab on the party roster and say so in the PR.
 `src/app/shared/lib/dungeon/turn-system/remote-peer-entity.ts`,
 `src/app/shared/lib/dungeon/turn-system/turn-engine.ts`,
 `src/app/shared/components/overlays/dungeon-hud-overlay/party-sidebar.component.ts`,
-`src/app/shared/components/dialog/dojo-dialog/**`,
+`src/app/features/town/ui/dialog/dojo-dialog/**`,
 `src/app/core/scenes/dungeon/dungeon.scene.ts`
 
 **Build.** §4.3–4.6 (the lobby, `dojoStart`, teams, arena-mode engagement,

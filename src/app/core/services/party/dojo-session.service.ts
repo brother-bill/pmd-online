@@ -3,7 +3,7 @@ import { mirrorOf, toBase64 } from '@singularity/pmd-contracts';
 import { SparBettingService } from './spar-betting.service';
 import { PartySessionService } from './party-session.service';
 import { ServerClock } from '../clock/server-clock.service';
-import { TownRecordsService } from '../town-records/town-records.service';
+import { TownRecordsService } from '../../../features/town/services/town-records.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { RegistryService } from '../registry/registry.service';
 import { SaveService } from '../save/save.service';

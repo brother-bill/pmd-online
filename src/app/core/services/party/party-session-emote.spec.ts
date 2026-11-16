@@ -3,7 +3,7 @@ import { NEVER } from 'rxjs';
 import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
-import { playHubGhostMove } from '../../scenes/hub-world/hub-ghost-animation';
+import { playHubGhostMove } from '../../../features/town/scenes/hub-world/hub-ghost-animation';
 
 interface Action {
     send: ReturnType<typeof vi.fn>;

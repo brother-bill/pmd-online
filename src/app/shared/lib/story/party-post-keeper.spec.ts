@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PARTY_POST_HANDOVER_BEAT, PARTY_POST_KEEPERS, PARTY_POST_RETURN_BEAT, partyPostKeeper } from './party-post-keeper';
-import { HUB_CHATTER, eligibleChatter } from '../../config/hub-chatter';
+import { HUB_CHATTER, eligibleChatter } from '../../../features/town/config/hub-chatter';
 
 const holding = (...beats: string[]) => (beat: string) => beats.includes(beat);
 

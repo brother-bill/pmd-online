@@ -32,7 +32,7 @@ a one-line pointer and are otherwise as written._
 
 _Status (2026-09-28): the owner's decisions D1–D5 have no recorded ruling in
 this doc. The build follows the recommendations for D1 (Spinda's Café —
-`keeper: 'Spinda'` in `shared/config/town-features.ts`) and D3 (the gate:
+`keeper: 'Spinda'` in `features/town/config/town-features.ts`) and D3 (the gate:
 Charter + Tiny Woods cleared, the same file's `restaurant` row)._
 
 Links: [doc 10](10-multiplayer.md) (Trystero rooms, host = lowest peer id,
@@ -1300,7 +1300,7 @@ R4, R5, R7, R8 and R9 are in §17.)_
 | Id | Title | Pri | Size | Depends on | Touches |
 |---|---|---|---|---|---|
 | **R1** | Kitchen contracts, protocol and the pure machine | P1 | L | — | `src/app/shared/lib/kitchen/**`, `src/app/shared/lib/multiplayer/intent-seen*.ts`, `src/app/shared/lib/multiplayer/intent-outbox*.ts`, `src/app/shared/config/recipes.config*.ts`, `src/app/shared/config/restaurant/**`, `src/app/shared/config/balance.config.ts` (the `restaurant:` block only) |
-| **R2** | Restaurant scene, blueprint rendering, hub station + facade | P1 | M | R1 | `src/app/core/scenes/restaurant/*.ts` (top-level files only; every subdirectory belongs to a later ticket), `src/app/core/scenes/district/restaurant-facade*.ts`, `src/app/core/scenes/district/guild-grounds-stations.ts`, `src/app/core/scenes/district/guild-grounds.scene.ts`, `public/maps/north.json`, `src/testing/fixtures/north-obstacles.json`, `src/testing/station-reach.ts`, `src/app/shared/enums/scenes.ts`, `src/app/shared/config/scene-registry.ts`, `src/app/shared/config/town-features*.ts`, `src/app/shared/config/sprite-animation-sets.ts`, `src/app/core/services/test-api/test-api.service.ts` |
+| **R2** | Restaurant scene, blueprint rendering, hub station + facade | P1 | M | R1 | `src/app/core/scenes/restaurant/*.ts` (top-level files only; every subdirectory belongs to a later ticket), `src/app/features/town/scenes/district/restaurant-facade*.ts`, `src/app/features/town/scenes/district/guild-grounds-stations.ts`, `src/app/features/town/scenes/district/guild-grounds.scene.ts`, `public/maps/north.json`, `src/testing/fixtures/north-obstacles.json`, `src/testing/station-reach.ts`, `src/app/shared/enums/scenes.ts`, `src/app/shared/config/scene-registry.ts`, `src/app/features/town/config/town-features*.ts`, `src/app/shared/config/sprite-animation-sets.ts`, `src/app/core/services/test-api/test-api.service.ts` |
 | **R3** | Lobby: seats, blueprint pick, dish pick, veto, ready-up | P1 | M | R1, R2 | `src/app/shared/lib/multiplayer/seq-table*.ts`, `src/app/shared/components/restaurant-lobby/**`, `src/app/core/services/restaurant/restaurant-lobby*.ts` |
 | **R4** | Stations and carrying (client view + input) | P1 | M | R1, R2 | `src/app/core/scenes/restaurant/stations/**`, `src/app/core/scenes/restaurant/input/**` |
 | **R5** | Customers, seating, orders and bubbles (client view) | P1 | M | R1, R2 | `src/app/core/scenes/restaurant/customers/**` |

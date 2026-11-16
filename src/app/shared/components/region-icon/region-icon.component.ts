@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { getRegion } from '../../config/regions.config';
+import { getRegion } from '../../../features/town/config/regions.config';
 import { onReducedMotionChange, prefersReducedMotion } from '../../lib/motion/reduced-motion';
 import { REGION_ICON_ART } from './region-icon.art';
 import { parseRuns, type RegionIconId, type RegionIconRect, type RegionIconSize } from './region-icon.types';

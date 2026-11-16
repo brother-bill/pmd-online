@@ -1,0 +1,433 @@
+import type Phaser from 'phaser';
+import { PMDAnimationDriver } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { Direction8, IntendedSpritePolicy } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { PokemonLoaderService } from '../../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import {
+    peerSpriteIdentity,
+    peerSpriteVariant,
+} from '../../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import type { PeerPresence } from '../../../../core/services/party/party-session.service';
+import { peerFacing } from '../../../../shared/lib/multiplayer/presence-pose';
+import { HUB_NPC_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
+import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
+import { PMD_INFO } from '../../../../shared/config/ui-colours.config';
+import type { GhostLabelView } from './town-peers';
+
+/**
+ * A peer's body, drawn in the room you are BOTH standing in (doc 10 §2) — a
+ * party-mate, or in a world a stranger too (doc 50 §7.1).
+ *
+ * This was `DistrictScene`'s private ghost reconcile until the Stadium needed
+ * one too (owner 2026-09-21: "players aren't able to see each other in there").
+ * The club is not a district — it is a painted room, not a tilemap, and it does
+ * not extend `DistrictScene` — so the choice was a second copy of the reconcile
+ * or one layer both rooms mount. This is the layer; the districts call it and
+ * so does `ClubScene`, and neither of them owns a `Map<peerId, ghost>` any more.
+ *
+ * What a room still says for itself is only what differs between rooms: how big
+ * a body is drawn (`scale` — a district is scale 1 under a camera zoomed to 3,
+ * the club is scale 3 at zoom 1), how its floating name label is rastered
+ * (`addLabel`, each room's own crisp-text factory at its own zoom) and what row
+ * a body sorts into (`sort` — `sortMonByFeet` outdoors, `sortClubActor` in the
+ * club). Everything else — reconcile, the species-change rebuild, the lerp, the
+ * warp, the walk/idle animation edges, the accessory push — is the same
+ * question everywhere and is answered once, here.
+ *
+ * Deliberately `import type Phaser` only, like `district-plumbing`: nothing
+ * here reaches a Phaser runtime symbol (the lerp and the distance are plain
+ * arithmetic, not `Phaser.Math`), so a spec can drive the whole reconcile
+ * against scene doubles without booting the bundle under jsdom.
+ */
+
+/** The bits of a body this layer moves. */
+export interface GhostSprite {
+    x: number;
+    y: number;
+    depth: number;
+    setPosition(x: number, y: number): unknown;
+    setAlpha(alpha: number): unknown;
+    setScale(scale: number): unknown;
+    setDepth(depth: number): unknown;
+    destroy(): unknown;
+}
+
+interface GhostShadow {
+    x: number;
+    y: number;
+    depth: number;
+    setAlpha(alpha: number): unknown;
+    setScale(scale: number): unknown;
+    setDepth(depth: number): unknown;
+    destroy(): unknown;
+}
+
+/**
+ * A floating name label: positioned, re-worded and re-coloured as presence
+ * changes (a party tag lands, a peer joins our party), destroyed with its body.
+ */
+export interface GhostLabel {
+    setPosition(x: number, y: number): unknown;
+    setText(text: string): unknown;
+    setColor(colour: string): unknown;
+    destroy(): unknown;
+}
+
+interface PeerGhost {
+    species: string;
+    /** Species + coat the body was built in (`peerSpriteIdentity`). */
+    identity: string;
+    sprite: GhostSprite;
+    shadow: GhostShadow;
+    label: GhostLabel;
+    /** What the label shows now — rewritten only when it changes (a re-raster). */
+    labelView: GhostLabelView;
+    driver: PMDAnimationDriver;
+    direction: Direction8;
+    walking: boolean;
+    /** What this body is WEARING, as the driver accepted it — see `snapshot`. */
+    accessories: string[];
+}
+
+/** What a room says about its own ghosts. */
+export interface PeerGhostOptions {
+    /**
+     * Sprite scale for a ghost body. A district draws Pokémon at 1 under a
+     * camera zoomed to 3; the club is a painting at zoom 1 and draws them at 3.
+     */
+    scale?: number;
+    /** How far above the sprite's origin the name label hangs, in WORLD px. */
+    labelDy: number;
+    /**
+     * Build the name label. The room's own text factory, because the raster
+     * rule depends on the camera zoom it will be read at (`addWorldText`).
+     */
+    addLabel(x: number, y: number, view: GhostLabelView): GhostLabel;
+    /**
+     * What a peer's label says and in which colour, asked on every presence
+     * tick so the name and the party tag follow presence (doc 50 §7a.3). The
+     * bare name in `PMD_INFO` by default.
+     */
+    labelFor?(peer: PeerPresence): GhostLabelView;
+    /** Put this body on its row — the room's own y-sort. */
+    sort(sprite: GhostSprite, shadow: GhostShadow): void;
+    /** Animation set to load a ghost with; the hub NPC set by default. */
+    animations?: readonly string[];
+    /** Omit to retain fallback art; intended-only waits for the peer's own frame. */
+    readinessPolicy?: IntendedSpritePolicy;
+    /** Is the room still open? A sheet that lands after it closed is dropped. */
+    isActive(): boolean;
+    /**
+     * A body just arrived — for whatever the room hangs off one. The club
+     * mirrors it into its polished floor; a district does nothing.
+     *
+     * Paired with `onDespawn`, and the pairing is the point: a room that
+     * registers a per-ghost object here MUST be told when that ghost goes, or
+     * it is left holding a destroyed sprite it still reads every frame.
+     *
+     * The `driver` comes along because a body is not only its sprite: the club
+     * mirrors what a teammate is WEARING too, and the hat is the driver's
+     * (`accessoryImages`), not the body sprite's.
+     */
+    onSpawn?(peerId: string, sprite: GhostSprite, driver: PMDAnimationDriver): void;
+    /** That body is gone — drop anything `onSpawn` hung off it. */
+    onDespawn?(peerId: string): void;
+}
+
+/** Ghost body alpha — present, but clearly not the thing you control. */
+const GHOST_ALPHA = 0.85;
+const GHOST_SHADOW_ALPHA = 0.4;
+
+/**
+ * How far a peer may jump before the ghost SNAPS instead of sliding.
+ *
+ * A scene change or a visit swap moves a peer further in one presence tick
+ * than any walk can, and easing across that reads as a body skating over the
+ * map. World px, so it is the same distance in a district and in the club.
+ */
+const WARP_DISTANCE_PX = 160;
+
+/** How much of the gap to the peer's last reported position to close a frame. */
+const GHOST_LERP = 0.25;
+
+export class PeerGhostLayer {
+    private readonly ghosts = new Map<string, PeerGhost>();
+    /** Identity (species + coat) loading per peer; a changed one may supersede it. */
+    private readonly loading = new Map<string, string>();
+    /** Newest presence row per peer, used to reject a late old-species atlas. */
+    private readonly wanted = new Map<string, PeerPresence>();
+    /**
+     * Identity whose sheet did not arrive, per peer. Not asked for again
+     * while that peer stays in the room as that identity: `render` runs every
+     * presence tick, and a retry there was a fresh CDN request per tick for
+     * as long as the sheet kept failing (and a scene loader that never went
+     * idle). A new leader or coat, leaving and coming back, or re-entering
+     * the room asks again — the room's own rule for its cast and avatar,
+     * "one body short this visit".
+     */
+    private readonly failed = new Map<string, string>();
+    /** A re-entered room must never adopt a previous visit's pending load. */
+    private generation = 0;
+
+    constructor(
+        private readonly scene: Phaser.Scene,
+        private readonly loader: PokemonLoaderService,
+        private readonly opts: PeerGhostOptions,
+    ) {}
+
+    /** How many bodies are on screen — the shutdown/idle guard reads it. */
+    get size(): number {
+        return this.ghosts.size;
+    }
+
+    /**
+     * Who this room believes is standing in it, for `__pmdTestApi.worldGhosts()`.
+     *
+     * The two-client harness (`scripts/mp-two-clients.mjs`) can only ask a
+     * client what it SEES, and until now the only thing it could ask about was
+     * the square (`hubGhosts`, a Map private to `HubWorldScene`). Every other
+     * shared room — the three districts, the plot, and now the Stadium — was
+     * unaskable, which is a large part of why the club could ship without
+     * anyone noticing it had no ghosts at all.
+     *
+     * `accessories` is what this body is actually WEARING — the ids the driver
+     * accepted, not the string that arrived on the wire. A probe that compared
+     * wire to wire would pass while every hat in the room was still in the
+     * wardrobe (owner 2026-09-22: "is it replicated to other players for them
+     * to see too?"), so the harness asks the body instead.
+     */
+    snapshot(): {
+        peerId: string;
+        x: number;
+        y: number;
+        depth: number;
+        direction: string;
+        walking: boolean;
+        species: string;
+        accessories: string[];
+        /** The label as drawn — the name, and any party tag (doc 50 §7a.3). */
+        label: string;
+    }[] {
+        return [...this.ghosts.entries()].map(([peerId, ghost]) => ({
+            peerId,
+            x: ghost.sprite.x,
+            y: ghost.sprite.y,
+            depth: ghost.sprite.depth,
+            direction: ghost.direction,
+            walking: ghost.walking,
+            species: ghost.species,
+            accessories: [...ghost.accessories],
+            label: ghost.labelView.text,
+        }));
+    }
+
+    /**
+     * Reconcile the bodies on screen against the peers reported HERE.
+     *
+     * Deliberately simpler than the dungeon's interpolation buffer: a room you
+     * stand and talk in is not a floor where a mispredicted step costs a turn,
+     * so a direct lerp reads fine and is a third of the code.
+     */
+    render(peers: readonly PeerPresence[]): void {
+        const present = new Set(peers.map(peer => peer.peerId));
+        for (const peer of peers) this.wanted.set(peer.peerId, peer);
+        for (const peerId of this.wanted.keys()) {
+            if (!present.has(peerId)) this.wanted.delete(peerId);
+        }
+        for (const peerId of this.failed.keys()) {
+            if (!present.has(peerId)) this.failed.delete(peerId);
+        }
+        for (const [peerId, ghost] of this.ghosts) {
+            if (present.has(peerId)) continue;
+            this.destroyGhost(peerId, ghost);
+            this.ghosts.delete(peerId);
+        }
+
+        for (const peer of peers) {
+            let ghost = this.ghosts.get(peer.peerId);
+            const identity = peerSpriteIdentity(peer, 'town');
+            if (ghost && ghost.identity !== identity) {
+                // A leader change needs a new body, not just a position update
+                // — and so does a new coat on the same species (a shiny
+                // made leader over a normal one).
+                this.destroyGhost(peer.peerId, ghost);
+                this.ghosts.delete(peer.peerId);
+                ghost = undefined;
+            }
+            if (!ghost) {
+                // A Wartortle request must not wait behind (or be vetoed by)
+                // the Squirtle request it superseded. Both CDN loads may
+                // finish, but only the identity still wanted may mount.
+                if (this.loading.get(peer.peerId) === identity) continue;
+                if (this.failed.get(peer.peerId) === identity) continue;
+                this.loading.set(peer.peerId, identity);
+                void this.spawn(peer);
+                continue;
+            }
+            this.step(ghost, peer);
+        }
+    }
+
+    /** One body, one presence tick. */
+    private step(ghost: PeerGhost, peer: PeerPresence): void {
+        ghost.accessories = ghost.driver.setAccessories(parseAccessoryIds(peer.accessories));
+        // Ease toward the last reported position; a warp snaps instead.
+        const dx = peer.x - ghost.sprite.x;
+        const dy = peer.y - ghost.sprite.y;
+        const warped = dx * dx + dy * dy > WARP_DISTANCE_PX * WARP_DISTANCE_PX;
+        const x = warped ? peer.x : ghost.sprite.x + dx * GHOST_LERP;
+        const y = warped ? peer.y : ghost.sprite.y + dy * GHOST_LERP;
+        ghost.sprite.setPosition(x, y);
+        ghost.shadow.x = x;
+        ghost.shadow.y = y;
+        ghost.label.setPosition(x, y - this.opts.labelDy);
+        this.relabel(ghost, peer);
+        // A teammate who walks past you has to pass BEHIND you and then in
+        // front, the same as you do past them (W8).
+        this.opts.sort(ghost.sprite, ghost.shadow);
+
+        // By `hd` when the peer sends one, `dir` otherwise (doc 73 §4).
+        const dir = peerFacing(peer) ?? ghost.direction;
+        const moving = peer.mv === 1;
+        if (moving && (!ghost.walking || dir !== ghost.direction)) {
+            ghost.driver.playWalk(dir);
+            ghost.walking = true;
+        } else if (!moving && (ghost.walking || dir !== ghost.direction)) {
+            ghost.driver.setIdle(dir);
+            ghost.walking = false;
+        }
+        ghost.direction = dir;
+    }
+
+    private labelView(peer: PeerPresence): GhostLabelView {
+        return this.opts.labelFor?.(peer) ?? { text: peer.name, colour: PMD_INFO };
+    }
+
+    private relabel(ghost: PeerGhost, peer: PeerPresence): void {
+        const view = this.labelView(peer);
+        if (view.text !== ghost.labelView.text) ghost.label.setText(view.text);
+        if (view.colour !== ghost.labelView.colour) ghost.label.setColor(view.colour);
+        ghost.labelView = view;
+    }
+
+    /**
+     * A peer's body, built from the presence record that asked for it.
+     *
+     * The WHOLE record rather than five loose fields, because everything a
+     * body wears or faces has to be true on the first frame it is drawn: a
+     * ghost that spawns bare-headed and is dressed by the next `step` is a
+     * visible pop, and a peer's hat is hidden for an `up` facing anyway
+     * (`accessories.config`), so spawning everyone facing `down` and idle
+     * could hide a wardrobe that had in fact arrived.
+     */
+    private async spawn(peer: PeerPresence): Promise<void> {
+        const { peerId, species } = peer;
+        const identity = peerSpriteIdentity(peer, 'town');
+        const generation = this.generation;
+        // Only a sheet that did not arrive (or a body that would not build)
+        // is a failure; a load the room no longer wants is not.
+        let failed = true;
+        try {
+            const spriteInfo = getPMDSpriteInfo(species);
+            // A ghost WALKS (`render` plays it), so unlike a district's station
+            // keepers it pays for the Walk atlas on purpose. Town coat: the
+            // peer's shiny, never a mega (`peerSpriteVariant`).
+            const manager = await this.loader.loadPokemon(this.scene, spriteInfo.spriteId, species, {
+                ...peerSpriteVariant(peer, 'town'),
+                animations: this.opts.animations ?? HUB_NPC_ANIMATIONS,
+            });
+            // The player may have walked out or evolved while the sprite
+            // loaded. In the latter case a newer spawn owns the slot; release
+            // this manager's scoped atlas claim before it can mount the old body.
+            const latest = this.wanted.get(peerId);
+            if (!manager) return;
+            failed = false;
+            if (
+                generation !== this.generation ||
+                !latest ||
+                peerSpriteIdentity(latest, 'town') !== identity ||
+                this.ghosts.has(peerId) ||
+                !this.opts.isActive()
+            ) {
+                manager.destroy();
+                return;
+            }
+            const driver = new PMDAnimationDriver(this.scene, manager, spriteInfo.spriteId, this.opts.readinessPolicy);
+            const sprites = driver.initSprites(latest.x, latest.y);
+            driver.ensureAnimations();
+            const direction = peerFacing(latest) ?? 'down';
+            driver.setIdle(direction);
+            // Dressed before it is ever drawn.
+            const accessories = driver.setAccessories(parseAccessoryIds(latest.accessories));
+            const scale = this.opts.scale ?? 1;
+            if (scale !== 1) {
+                sprites.sprite.setScale(scale);
+                sprites.shadow.setScale(scale);
+            }
+            sprites.sprite.setAlpha(GHOST_ALPHA);
+            sprites.shadow.setAlpha(GHOST_SHADOW_ALPHA);
+            this.opts.sort(sprites.sprite, sprites.shadow);
+            const labelView = this.labelView(latest);
+            const label = this.opts.addLabel(latest.x, latest.y - this.opts.labelDy, labelView);
+            this.opts.onSpawn?.(peerId, sprites.sprite, driver);
+            this.ghosts.set(peerId, {
+                species,
+                identity,
+                sprite: sprites.sprite,
+                shadow: sprites.shadow,
+                label,
+                labelView,
+                driver,
+                direction,
+                walking: false,
+                accessories,
+            });
+        } catch {
+            /* a ghost sprite is flavor — the party sidebar still shows them */
+            failed = true;
+        } finally {
+            if (generation === this.generation && this.loading.get(peerId) === identity) {
+                this.loading.delete(peerId);
+                const latest = this.wanted.get(peerId);
+                if (failed && latest && peerSpriteIdentity(latest, 'town') === identity) {
+                    this.failed.set(peerId, identity);
+                }
+            }
+        }
+    }
+
+    private destroyGhost(peerId: string, ghost: PeerGhost): void {
+        // Before the sprite dies, so a room reading it in `onDespawn` still can.
+        this.opts.onDespawn?.(peerId);
+        ghost.sprite.destroy();
+        ghost.shadow.destroy();
+        ghost.label.destroy();
+    }
+
+    /**
+     * One peer's body and its driver, or undefined when they are not standing
+     * here — what the room's chat layer hangs their bubble over (doc 23 §2).
+     */
+    body(peerId: string): { sprite: GhostSprite; driver: PMDAnimationDriver } | undefined {
+        const ghost = this.ghosts.get(peerId);
+        return ghost ? { sprite: ghost.sprite, driver: ghost.driver } : undefined;
+    }
+
+    /** Every body gone — a session that ended, or a room that is closing. */
+    destroyAll(): void {
+        for (const [peerId, ghost] of this.ghosts) this.destroyGhost(peerId, ghost);
+        this.ghosts.clear();
+    }
+
+    /**
+     * …and forget the sheets still in flight, so a re-entered room does not
+     * refuse to spawn a ghost whose previous fetch never resolved.
+     */
+    reset(): void {
+        this.generation++;
+        this.destroyAll();
+        this.loading.clear();
+        this.wanted.clear();
+        this.failed.clear();
+    }
+}

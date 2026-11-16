@@ -8,7 +8,7 @@ import { DebugToolsService } from './core/services/debug-tools/debug-tools.servi
 import { HomeVisitStore } from './features/home/services/home-visit.store';
 import { SaveConflictHostService } from './core/services/sync/save-conflict-host.service';
 import { SaveDatabaseFailureHostService } from './core/services/database/save-database-failure-host.service';
-import { VaultWithdrawalService } from './core/services/market/vault-withdrawal.service';
+import { VaultWithdrawalService } from './features/town/services/vault-withdrawal.service';
 import { GiftService } from './core/services/grant/gift.service';
 import { ConnectionBannerComponent } from './shared/components/overlays/connection-banner/connection-banner.component';
 import { BootNoticeComponent } from './shared/components/overlays/boot-notice/boot-notice.component';

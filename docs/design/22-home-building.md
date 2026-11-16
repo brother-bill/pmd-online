@@ -82,7 +82,7 @@ past the map on the right and bottom. The camera is bounded to the background
 image (`hub-world.scene.ts:1545`). Collision is object-layer only
 (reads the `obstacles` layer; **renamed since — the hub was rebased onto the
 shared district helpers, so this is `collidersFrom()` in
-`core/scenes/district/district-map.ts` plus `buildColliders()` in
+`features/town/scenes/district/district-map.ts` plus `buildColliders()` in
 `district-plumbing.ts`, not a `createColliders` method on the hub scene**);
 the west edge is open ground
 except for two rectangles beside the Luminous Spring station at (60, 340).
@@ -97,7 +97,7 @@ rectangle object named `plot` spanning the walkable strip at x ∈ [0, 12] for
 the road's height (authored around y ∈ [380, 440] — below the spring, above
 the storage path). Reading it follows the shared anchor pass — **shipped as
 `anchorPointsFrom()` / `exitRectsFrom()` in
-`core/scenes/district/district-map.ts` (`district-map.ts:452` reads the
+`features/town/scenes/district/district-map.ts` (`district-map.ts:452` reads the
 `Exits` layer for every district), not `applyStationAnchors` on the hub
 scene**: object layer by name, rects by name.
 **Hardcoded fallback** when the layer is absent, exactly as stations fall back
@@ -1049,7 +1049,7 @@ _(corrected 2026-10-12: the map shipped in-repo as `public/maps/plot.json`,
 not under `feature/plot/` on the CDN, so no map was ever HEAD-checked; it was
 deleted in W5a — §3.1's note.)_
 **Touches:** `src/app/features/home/scenes/**`,
-`src/app/core/scenes/hub-world/hub-world.scene.ts`,
+`src/app/features/town/scenes/hub-world/hub-world.scene.ts`,
 `src/app/shared/enums/scenes.ts`,
 `src/app/features/home/config/home.config.ts`,
 `src/app/core/services/database/**`,
@@ -1077,9 +1077,9 @@ per §5.5; tier 1–4 deeds purchasable from Persian; residents (§7) with lines
 **Touches:** `src/app/features/home/scenes/**`,
 `src/app/features/home/config/furniture-registry.ts`,
 `src/app/shared/config/item-registry.ts`,
-`src/app/shared/config/shop.config.ts`,
+`src/app/features/town/config/shop.config.ts`,
 `src/app/shared/config/balance.config.ts`,
-`src/app/shared/components/dialog/kecleon-shop-dialog/**`,
+`src/app/features/town/ui/dialog/kecleon-shop-dialog/**`,
 `src/app/shared/components/dialog/home-editor/**`,
 `src/app/core/services/save/**`, `apps/pmd-online/public/i18n/**`.
 **Acceptance:** every validator rule has a spec; placing then picking up

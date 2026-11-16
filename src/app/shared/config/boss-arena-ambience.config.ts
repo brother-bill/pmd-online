@@ -1,4 +1,4 @@
-import type { ZonePaintingDimensions } from '../lib/zones/zone-ambience-contract';
+import type { ZonePaintingDimensions } from '../../features/town/lib/zones/zone-ambience-contract';
 
 /** Native painting geometry, independent of animation pages and display crops. */
 export const BOSS_ARENA_AMBIENCE: Readonly<Record<string, Readonly<{

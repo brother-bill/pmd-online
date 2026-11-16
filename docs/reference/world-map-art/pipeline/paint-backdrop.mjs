@@ -11,7 +11,7 @@
 // shipped <=64-colour Object subset.
 //
 // Every motif is placed in SCREEN coordinates equal to the node table in
-// `src/app/shared/config/world-map.config.ts` divided by three, and
+// `src/app/features/town/config/world-map.config.ts` divided by three, and
 // `previews.mjs` overlays that table on the result to prove it.
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';

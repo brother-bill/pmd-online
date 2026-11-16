@@ -10,7 +10,7 @@ import {
 } from './item-registry';
 import { BALANCE } from './balance.config';
 import { ITEM_CONFIGS } from '../types/dungeon-item-types';
-import { SHOP_PRICING, dailyShopStock } from './shop.config';
+import { SHOP_PRICING, dailyShopStock } from '../../features/town/config/shop.config';
 import { dungeonShopStock } from './kecleon-shop.config';
 
 describe('item registry (doc 06)', () => {

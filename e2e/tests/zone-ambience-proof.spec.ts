@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { rasterWaterRegions } from '@pmd-app/core/scenes/district/ambience/water/water-regions';
-import { parseZoneAmbienceSpec } from '@pmd-app/shared/lib/zones/zone-ambience-contract';
+import { rasterWaterRegions } from '@pmd-app/features/town/scenes/district/ambience/water/water-regions';
+import { parseZoneAmbienceSpec } from '@pmd-app/features/town/lib/zones/zone-ambience-contract';
 
 /**
  * Zone water ambience on an authored real zone, day and night

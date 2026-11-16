@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import SPRING from '../../../../../public/maps/spring.json';
 import SOUTH from '../../../../../public/maps/south.json';
 import type { AssetService } from '../../../core/services/asset.service';
-import { mountAnimLayer } from '../../../core/scenes/district/district-anim-layer';
-import { readDistrictMap } from '../../../core/scenes/district/district-map';
+import { mountAnimLayer } from '../../town/scenes/district/district-anim-layer';
+import { readDistrictMap } from '../../town/scenes/district/district-map';
 import { campScenery } from './camp-scenery';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
