@@ -645,6 +645,22 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   (`completeQuiz`, `recruitPartner`, `markStoryBeat`, `openHubStation`,
   `dungeonState`, `currentScene`, …).
 
+## Where a file goes
+
+- A feature is one folder: `src/app/features/<feature>/` with `config/`,
+  `lib/`, `scenes/`, `services/`, `ui/`, `ui/dialog/` and `view-3d/` (only
+  the ones it needs). The features are colosseum, dev-tools, dungeon,
+  fishing, home, multiplayer, restaurant, rhythm, story, town and wiki. A new
+  file for one of them goes in its folder, never in `core/` or `shared/`.
+- `src/app/core/` and `src/app/shared/` are the platform: what several
+  features use. They do not import a feature (`pmd/no-feature-import`; the
+  existing imports are counted in `eslint-suppressions.json` and only
+  shrink).
+- A feature's dialog goes in `ui/dialog/`: the dialog audits sweep that
+  folder and no other feature folder.
+- Moving files: `scripts/restructure/README.md` (the move tool, the path
+  checks to run after it).
+
 ## Canonical helpers — never re-inline these
 
 - Dialog chrome: `PmdDialogFrameComponent` (+ global `.pmd-button`,

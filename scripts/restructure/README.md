@@ -19,10 +19,27 @@ src/app/features/<feature>/
 ```
 
 Only the folders a feature needs exist. Code that several features use stays
-in `core/` and `shared/` until the last phase, which sorts what is left into
-a platform layer and adds the lint rule that fixes the import direction
-(features may import the platform, never the reverse, never each other's
-internals).
+in `core/` and `shared/`: together they are the platform.
+
+## Import direction
+
+A feature may import the platform. The platform does not import a feature
+(`pmd/no-feature-import`, eslint-rules/no-feature-import.mjs; specs are
+exempt). When the rule landed, 87 platform files held 351 such imports; they
+are counted in `eslint-suppressions.json`, which only shrinks, so a new one
+fails lint and a removed one must be pruned
+(`pnpm exec eslint . --prune-suppressions`). The largest holders are the
+test API (98), the Phaser game host that mounts every overlay (40) and the
+shared dialogs (38).
+
+To remove one: move the piece several features share down into `core/` or
+`shared/`, or have the feature hand itself to the platform (a registry, an
+injection token) instead of being named by it.
+
+Not ruled yet: one feature importing another's internals. Town, home and
+the dungeon import each other heavily (plots are districts, the square
+starts a run), and a rule there needs each feature to say what it exports
+first.
 
 ## How a move is made
 
@@ -105,4 +122,4 @@ typecheck, the full unit suite) and mergeable on its own.
 | 8 | story, tutorial and intro | moved |
 | 9 | multiplayer and party | moved |
 | 10 | dungeon | moved |
-| 11 | platform layer and the import-direction lint rule | |
+| 11 | import-direction lint rule (`core/` and `shared/` stay as the platform) | done |
