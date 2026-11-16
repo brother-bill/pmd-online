@@ -733,14 +733,14 @@ exactly — without pretending a song is a board.
 Files:
 
 ```
-shared/config/rhythm.config.ts              windows, payout ladder, cast, light rig
-shared/lib/minigames/rhythm/beatmap.ts      the chart format + parser
-shared/lib/minigames/rhythm/rhythm-machine.ts   judgment, combo, the highway
-shared/lib/minigames/rhythm/rhythm-scoring.ts   score, accuracy, grade, payout
-shared/lib/minigames/rhythm/rhythm-input.ts     keys/WASD/pad -> lane edges
-core/services/rhythm/rhythm.service.ts      the clock, the chart fetch, the payout
-shared/components/overlays/rhythm/…         the note highway (DOM)
-core/scenes/club/club.scene.ts + club-stage.ts  the room
+features/rhythm/config/rhythm.config.ts              windows, payout ladder, cast, light rig
+features/rhythm/lib/beatmap.ts      the chart format + parser
+features/rhythm/lib/rhythm-machine.ts   judgment, combo, the highway
+features/rhythm/lib/rhythm-scoring.ts   score, accuracy, grade, payout
+features/rhythm/lib/rhythm-input.ts     keys/WASD/pad -> lane edges
+features/rhythm/services/rhythm.service.ts      the clock, the chart fetch, the payout
+features/rhythm/ui/…         the note highway (DOM)
+features/rhythm/scenes/club.scene.ts + club-stage.ts  the room
 public/beatmaps/stadium-rave.json           the chart, as data
 scripts/rhythm-chart/build_chart.py         the chart generator, format v2 (doc 72)
 ```
@@ -878,7 +878,7 @@ C ≥ 65%, D below.
 
 ## §10.4 The room
 
-`ClubScene` (`core/scenes/club/`). A one-screen painted interior — one camera,
+`ClubScene` (`features/rhythm/scenes/`). A one-screen painted interior — one camera,
 zoom 1, no scrolling — **that you walk around in** (see §10.4c). It shipped
 without an avatar at all, on the reasoning that a walkable club would need a
 map, a collision layer and an exit zone, i.e. the whole of `DistrictScene`,

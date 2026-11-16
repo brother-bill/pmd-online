@@ -1,7 +1,7 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { describe, expect, it, vi } from 'vitest';
 
-import { FISHING_3D } from '../../config/fishing-3d.config';
+import { FISHING_3D } from '../../../features/fishing/config/fishing-3d.config';
 import { PmdOrbitCamera, type OrbitConfig } from './pmd-orbit-camera';
 
 /**

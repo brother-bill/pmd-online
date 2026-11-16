@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { FISHING_3D as F } from '../../config/fishing-3d.config';
+import { FISHING_3D as F } from '../../../features/fishing/config/fishing-3d.config';
 import { billboardTexelScale, PmdBillboard } from './pmd-billboard';
 import { snappedFrameOrigin, texelToScreenPx } from './pmd-billboard-math';
 import type { PmdAnimationSheet, PmdSpriteSheet } from './pmd-sprite-sheets';

@@ -39,7 +39,7 @@ pnpm run rhythm:validate
 
 Then, by hand:
 
-1. Add a row to `RHYTHM_SONGS` in `src/app/shared/config/rhythm.config.ts`:
+1. Add a row to `RHYTHM_SONGS` in `src/app/features/rhythm/config/rhythm.config.ts`:
    `{ id: '<slug>', titleKey: 'story.rhythm.chart.<camelSlug>', difficulty: 'normal' }`.
 2. Add `story.rhythm.chart.<camelSlug>` to `public/i18n/en.json`, `es.json`
    and `ja.json` (a song title is usually the same in all three), then run
@@ -64,7 +64,7 @@ diff shows only what changed.
 ## 2. The format (v2)
 
 One JSON file per song in `public/beatmaps/<id>.json`, validated by
-`validateRhythmChart` (`src/app/shared/lib/minigames/rhythm/rhythm-chart.ts`),
+`validateRhythmChart` (`src/app/features/rhythm/lib/rhythm-chart.ts`),
 which reports every problem with its path rather than the first one.
 
 | Field | Meaning |
@@ -140,7 +140,7 @@ grid, and `club-stage.spec.ts` holds the two equal.
 ## 4. Timing at runtime
 
 What used to make the song feel off, and what replaced it
-(`src/app/shared/lib/minigames/rhythm/rhythm-clock.ts`, `RhythmService`):
+(`src/app/features/rhythm/lib/rhythm-clock.ts`, `RhythmService`):
 
 - **The clock is the audio, smoothed.** `HTMLMediaElement.currentTime` moves
   in steps (a few ms in Chrome, tens elsewhere). `AudioClockFilter` keeps a

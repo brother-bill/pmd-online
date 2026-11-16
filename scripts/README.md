@@ -151,6 +151,15 @@ The title screen's intro video, trailer and wordmark. Neither has a
 
 Their READMEs have the end-to-end steps; they need Playwright and ffmpeg.
 
+## Restructure (`restructure/`)
+
+[`restructure/move.mjs`](restructure/move.mjs) moves source files to the
+feature layout from the move map [`restructure/moves.json`](restructure/moves.json)
+and rewrites every import and path that named them. Run it directly
+(`node scripts/restructure/move.mjs`, `--check` for the plan);
+[`restructure/README.md`](restructure/README.md) has the target layout and
+the slices.
+
 ## Tests of the scripts themselves
 
 | File | Run by |

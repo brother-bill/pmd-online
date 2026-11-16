@@ -1906,7 +1906,7 @@ describe('UI phone floors — a finger\'s target and the smallest text, in a pan
         'src/app/shared/components/pokemon-icon',
         'src/app/shared/components/restaurant-lobby',
         'src/app/shared/components/scrollbar',
-        'src/app/shared/components/overlays/pond',
+        'src/app/features/fishing/ui/pond',
         'src/app/shared/components/overlays/full-view',
         'src/app/shared/components/overlays/restaurant/day-card',
         'src/app/shared/components/overlays/restaurant/planning',

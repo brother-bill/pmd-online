@@ -111,7 +111,7 @@ A `FishingSpot` is the unit everything else keys on. Three kinds, one shipped
 at T3, one at doc 22's yard upgrade, one deferred:
 
 ```ts
-// shared/config/fishing.config.ts
+// features/fishing/config/fishing.config.ts
 export interface FishingSpot {
   id: string;             // 'hub-pond' | 'home-pond' | `dungeon:${dungeonId}`
   poolId: string;         // key into the generated pools (§5)
@@ -201,7 +201,7 @@ export interface FishingModifiers {
 
 Six phases, promise-sequenced on `CutsceneDirector` (`cutscene-director.ts`
 — `wait`, `emote`, `exclaim` are already the right primitives) inside a small
-`FishingSession` class in `shared/lib/fishing/`. Input is collected by a
+`FishingSession` class in `features/fishing/lib/`. Input is collected by a
 `FishingInput` adapter that listens to all three worlds: keyboard
 (`Space`/`E`), pad (`LibGamepadButton.A` polled via `padButtonPressed`, the
 Phaser-side world), and touch (a tap anywhere on the canvas, or the
@@ -317,7 +317,7 @@ presentation.
 
 > **Status 2026-09-28 (docs audit):** true when written, not today.
 > `fishing-machine.ts` and `fishing-machine.spec.ts` were deleted in
-> `cc4b24a1` (2026-09-25, "make pond 3d-only"). The machine is now `shared/lib/fishing/fishing-machine-3d.ts`,
+> `cc4b24a1` (2026-09-25, "make pond 3d-only"). The machine is now `features/fishing/lib/fishing-machine-3d.ts`,
 > pinned by `fishing-machine-3d.spec.ts`; `fishing-roll.spec.ts` is still
 > there.
 
@@ -371,7 +371,7 @@ listed because each was invisible in the code and obvious in a picture:
 ### 5.1 Generation — a script, not runtime
 
 `scripts/generate-fishing-pools.ts` mirrors `scripts/generate-spawn-tables.ts`
-and writes `shared/config/fishing-pools.generated.ts`. The filter is the
+and writes `features/fishing/config/fishing-pools.generated.ts`. The filter is the
 spawn-table filter verbatim, with one clause changed:
 
 ```ts
@@ -787,9 +787,9 @@ ticket (§2.3) is separate and not part of T3.
 **Touches** (declare narrowly so T3 runs beside T1/T2a; the hub scene lease
 serializes with them, which is correct):
 `src/app/core/scenes/hub-world/hub-world.scene.ts`,
-`src/app/shared/lib/fishing/**`,
-`src/app/shared/config/fishing.config.ts`,
-`src/app/shared/config/fishing-pools.generated.ts`,
+`src/app/features/fishing/lib/**`,
+`src/app/features/fishing/config/fishing.config.ts`,
+`src/app/features/fishing/config/fishing-pools.generated.ts`,
 `scripts/generate-fishing-pools.ts`,
 `src/app/shared/components/dialog/pond-dialog/**`,
 `src/app/shared/components/overlays/fishing/**`,

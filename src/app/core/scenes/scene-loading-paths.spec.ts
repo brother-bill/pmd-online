@@ -79,7 +79,7 @@ const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; ro
         routes: ['Café rebuilt for a resumed layout', 'Café rebuilt for a dealt start',
             'Café rebuilt for a service on another layout (Spinda\'s tutorial shift)', 'Café rebuilt to watch a party service',
             'Test API → the café in another layout (restaurantRoom)'] },
-    { file: 'core/scenes/club/club.scene.ts', calls: { transitionToKey: 2 },
+    { file: 'features/rhythm/scenes/club.scene.ts', calls: { transitionToKey: 2 },
         routes: ['Stadium → Square (party Follow)', 'Stadium → the map it was opened from'] },
     { file: 'core/scenes/colosseum/colosseum.scene.ts', calls: { transitionToKey: 1 },
         routes: ['Colosseum → the map it was opened from'] },
@@ -118,7 +118,7 @@ const UNCURTAINED: readonly { file: string; method: string; count: number; why: 
     { file: 'features/camp-3d/camp-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
     { file: 'features/home-3d/home-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
     { file: 'features/colosseum-3d/colosseum-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
-    { file: 'features/fishing-3d/lakeside-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
+    { file: 'features/fishing/view-3d/lakeside-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
 ];
 
 function sourceFiles(dir: string, found: string[] = []): string[] {

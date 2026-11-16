@@ -1,0 +1,27 @@
+[
+    {
+        "file": "eslint.config.mjs",
+        "find": "    files: ['src/app/core/scenes/**/*.ts'],",
+        "replace": "    files: ['src/app/core/scenes/**/*.ts', 'src/app/features/*/scenes/**/*.ts'],"
+    },
+    {
+        "file": "eslint.config.mjs",
+        "find": "    files: ['src/app/shared/lib/**/*.ts'],",
+        "replace": "    files: ['src/app/shared/lib/**/*.ts', 'src/app/features/*/lib/**/*.ts'],"
+    },
+    {
+        "file": "src/app/features/fishing/view-3d/lakeside-chunk.spec.ts",
+        "find": "expect(libImports).toEqual(['../../shared/lib/three/three-view-capability']);",
+        "replace": "expect(libImports).toEqual(['../../../shared/lib/three/three-view-capability']);"
+    },
+    {
+        "file": "src/app/features/fishing/view-3d/lakeside-chunk.spec.ts",
+        "find": "/fishing-3d\\/lakeside-(view\\.component|scene|shaders)['\"]/",
+        "replace": "/view-3d\\/lakeside-(view\\.component|scene|shaders)['\"]/"
+    },
+    {
+        "file": "src/app/features/fishing/view-3d/lakeside-chunk.spec.ts",
+        "find": "join('src', 'app', 'shared', 'components', 'overlays', 'pond', 'pond-overlay.component.ts')",
+        "replace": "join('src', 'app', 'features', 'fishing', 'ui', 'pond', 'pond-overlay.component.ts')"
+    }
+]

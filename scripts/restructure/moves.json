@@ -1,0 +1,18 @@
+[
+    ["src/app/features/fishing-3d", "src/app/features/fishing/view-3d"],
+    ["src/app/core/services/fishing", "src/app/features/fishing/services"],
+    ["src/app/shared/lib/fishing", "src/app/features/fishing/lib"],
+    ["src/app/shared/components/overlays/pond", "src/app/features/fishing/ui/pond"],
+    ["src/app/shared/config/fishing-3d.config.ts", "src/app/features/fishing/config/fishing-3d.config.ts"],
+    ["src/app/shared/config/fishing-pools.generated.ts", "src/app/features/fishing/config/fishing-pools.generated.ts"],
+    ["src/app/shared/config/fishing-pools.spec.ts", "src/app/features/fishing/config/fishing-pools.spec.ts"],
+    ["src/app/shared/config/fishing-prizes-placeable.spec.ts", "src/app/features/fishing/config/fishing-prizes-placeable.spec.ts"],
+    ["src/app/shared/config/fishing.config.spec.ts", "src/app/features/fishing/config/fishing.config.spec.ts"],
+    ["src/app/shared/config/fishing.config.ts", "src/app/features/fishing/config/fishing.config.ts"],
+    ["src/app/core/scenes/club", "src/app/features/rhythm/scenes"],
+    ["src/app/core/services/rhythm", "src/app/features/rhythm/services"],
+    ["src/app/shared/lib/minigames/rhythm", "src/app/features/rhythm/lib"],
+    ["src/app/shared/components/overlays/rhythm", "src/app/features/rhythm/ui"],
+    ["src/app/shared/config/rhythm.config.ts", "src/app/features/rhythm/config/rhythm.config.ts"],
+    ["src/app/shared/config/rhythm.config.spec.ts", "src/app/features/rhythm/config/rhythm.config.spec.ts"]
+]

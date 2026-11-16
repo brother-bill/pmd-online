@@ -28,7 +28,7 @@ const APP_ROOT = ['.', 'apps/pmd-online'].find(root => existsSync(join(root, 'sr
 const SHADER_DIRS = [
     'src/app/features/camp-3d',
     'src/app/features/colosseum-3d',
-    'src/app/features/fishing-3d',
+    'src/app/features/fishing/view-3d',
     'src/app/features/home-3d',
     'src/app/shared/lib/three',
 ];

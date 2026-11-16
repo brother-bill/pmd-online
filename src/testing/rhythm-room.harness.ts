@@ -22,15 +22,15 @@ import { EnvironmentInjector, createEnvironmentInjector, type Provider } from '@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
-import { RhythmSessionService } from '../app/core/services/rhythm/rhythm-session.service';
-import { RHYTHM_SERVER_TIME, type RhythmServerTime } from '../app/core/services/rhythm/rhythm-server-time';
+import { RhythmSessionService } from '../app/features/rhythm/services/rhythm-session.service';
+import { RHYTHM_SERVER_TIME, type RhythmServerTime } from '../app/features/rhythm/services/rhythm-server-time';
 import {
     RHYTHM_CLOCK,
     RHYTHM_TRANSPORT,
     type RhythmClock,
     type RhythmTransport,
     type RhythmTransportHandlers,
-} from '../app/core/services/rhythm/rhythm-transport';
+} from '../app/features/rhythm/services/rhythm-transport';
 import type { SyncedHealth, SyncedPlayResult, SyncedPrepareResult } from '../app/core/services/music/music.service';
 import { parseRhythmMessage } from '../app/shared/lib/multiplayer/parse';
 import type { RhythmMessage } from '../app/shared/lib/multiplayer/rhythm-protocol';

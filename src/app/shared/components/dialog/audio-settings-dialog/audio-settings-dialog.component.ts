@@ -8,7 +8,7 @@ import { UnstuckRowComponent } from '../../overlays/dungeon-hud-overlay/unstuck-
 import { VideoSettingsSectionComponent } from './video-settings-section.component';
 import { AccountSettingsSectionComponent } from './account-settings-section.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
-import { RhythmCalibrationService } from '../../../../core/services/rhythm/rhythm-calibration.service';
+import { RhythmCalibrationService } from '../../../../features/rhythm/services/rhythm-calibration.service';
 import { BALANCE } from '../../../config/balance.config';
 import { UiSettingsService, type ReadLogAloud } from '../../../../core/services/ui-settings/ui-settings.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';

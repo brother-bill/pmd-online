@@ -1711,7 +1711,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/core/services/party/party-invite.service.ts',
             'src/app/shared/lib/multiplayer/world-room.ts',
             'src/app/shared/lib/multiplayer/intent-outbox.ts',
-            'src/app/core/services/rhythm/rhythm-session.service.ts',
+            'src/app/features/rhythm/services/rhythm-session.service.ts',
             'src/app/core/services/party/party-rejoin.service.ts',
             'src/app/core/services/party/floor-sync.service.ts',
             'src/app/core/services/chat/chat.service.ts',
@@ -1909,11 +1909,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'fishing', title: 'Fishing',
         summary: 'Fish at the Landing pond for Pokémon, records, prizes, and Whiscash’s lost lines.',
         sources: [
-            'src/app/shared/config/fishing.config.ts',
+            'src/app/features/fishing/config/fishing.config.ts',
             'src/app/shared/config/balance.config.ts',
-            'src/app/shared/lib/fishing/fishing-machine-3d.ts',
-            'src/app/core/services/fishing/fishing.service.ts',
-            'src/app/features/fishing-3d/lakeside-view.component.ts',
+            'src/app/features/fishing/lib/fishing-machine-3d.ts',
+            'src/app/features/fishing/services/fishing.service.ts',
+            'src/app/features/fishing/view-3d/lakeside-view.component.ts',
         ],
         topics: [
             { title: 'One strike at the bite', paragraphs: [
@@ -2021,7 +2021,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/config/yard-prizes.ts',
             'src/app/core/services/yard/yard-prize.service.ts',
             'src/app/core/services/party/table-session.service.ts',
-            'src/app/core/scenes/club/club.scene.ts',
+            'src/app/features/rhythm/scenes/club.scene.ts',
         ],
         topics: [
             { title: 'Tables in the Play Yard', bullets: [

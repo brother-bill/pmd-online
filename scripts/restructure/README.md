@@ -1,0 +1,62 @@
+# Feature layout restructure
+
+`src/app` was split by file type (`core/scenes`, `core/services`,
+`shared/lib`, `shared/components`, `shared/config`), so one feature sat in
+five to seven sibling trees. It is being regrouped so a feature is one
+folder.
+
+## Target
+
+```
+src/app/features/<feature>/
+    config/     tables and tuning that only this feature reads
+    lib/        pure logic, no Angular, no Phaser scene (lint: lib rules apply)
+    scenes/     Phaser scenes and what they draw (lint: scene rules apply)
+    services/   Angular services and stores
+    ui/         dialogs, overlays and other components
+    view-3d/    the three.js view, where the feature has one
+```
+
+Only the folders a feature needs exist. Code that several features use stays
+in `core/` and `shared/` until the last phase, which sorts what is left into
+a platform layer and adds the lint rule that fixes the import direction
+(features may import the platform, never the reverse, never each other's
+internals).
+
+## How a move is made
+
+`moves.json` is the whole restructure as data: `[from, to]` pairs, a folder
+or one file. `move.mjs` applies it: `git mv`, then every relative import,
+`templateUrl`, SCSS `@use` and literal `src/app/...` path that named a moved
+file (its header has the details). Nothing is moved by hand.
+
+```bash
+node scripts/restructure/move.mjs --check   # the plan
+node scripts/restructure/move.mjs           # apply
+```
+
+`main` takes many merges a day, so this branch is not rebased through them.
+To catch up: reset to `origin/main`, restore `scripts/restructure/` (and its
+section in `scripts/README.md`), run the tool again. `patches.json` carries
+the few edits no scanner can make: the lint globs for the new folders, and
+specs that build or match a path themselves. A rule whose source is gone
+is skipped, so a slice that has already merged is a no-op.
+
+## Slices
+
+One feature per slice, smallest first, each verified on its own (lint,
+typecheck, the full unit suite) and mergeable on its own.
+
+| # | Feature | State |
+|---|---|---|
+| 1 | fishing | moved |
+| 2 | rhythm club | moved |
+| 3 | colosseum | |
+| 4 | restaurant and kitchen | |
+| 5 | wiki, dev tools | |
+| 6 | home, plot and camps | |
+| 7 | town and economy | |
+| 8 | story, tutorial and intro | |
+| 9 | multiplayer and party | |
+| 10 | dungeon | |
+| 11 | platform layer and the import-direction lint rule | |

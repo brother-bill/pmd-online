@@ -10,7 +10,7 @@ import { MainMenuOverlayComponent } from '../../../../shared/components/overlays
 import { PersonalityQuizOverlayComponent } from '../../../../shared/components/overlays/personality-quiz-overlay/personality-quiz-overlay.component';
 import { DungeonHudOverlayComponent } from '../../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component';
 import { HubMenuComponent } from '../../../../shared/components/overlays/hub-menu/hub-menu.component';
-import { RhythmOverlayComponent } from '../../../../shared/components/overlays/rhythm/rhythm-overlay.component';
+import { RhythmOverlayComponent } from '../../../../features/rhythm/ui/rhythm-overlay.component';
 import { RestaurantHudComponent } from '../../../../shared/components/overlays/restaurant/hud/restaurant-hud.component';
 import { RestaurantPlanningDockComponent } from '../../../../shared/components/overlays/restaurant/planning/restaurant-planning-dock.component';
 import { ColosseumHudComponent } from '../../../../shared/components/overlays/colosseum/colosseum-hud.component';
