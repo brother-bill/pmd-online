@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
 import { AppEvents, type EventMap } from '../../../shared/events';
-import { parseFloorIntent } from '../../../shared/lib/multiplayer/parse';
+import { parseFloorIntent } from '../../../features/multiplayer/lib/parse';
 
 /**
  * Take (ticket #3111), the scene half of `take-held-item.spec.ts`, driven

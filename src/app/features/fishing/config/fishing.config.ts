@@ -15,7 +15,7 @@
  */
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { emotePrizeId, fishingEmotes } from '../../../shared/config/emote-registry';
+import { emotePrizeId, fishingEmotes } from '../../multiplayer/config/emote-registry';
 
 // ─── Tiers ───
 

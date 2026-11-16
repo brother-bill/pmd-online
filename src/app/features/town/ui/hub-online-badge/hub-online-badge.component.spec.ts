@@ -4,13 +4,13 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../services/hub-menu.service';
-import { PopulationService } from '../../../../core/services/presence/population.service';
+import { PopulationService } from '../../../multiplayer/services/population.service';
 import { SceneLoadingService } from '../../../../core/services/scene/scene-loading.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { setReducedMotionOverride } from '../../../../shared/lib/motion/reduced-motion';
-import type { Population } from '../../../../shared/lib/presence/population';
+import type { Population } from '../../../multiplayer/lib/presence/population';
 import { HubOnlineBadgeComponent } from './hub-online-badge.component';
 
 const ROWS: Record<string, string> = {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../testing/en-pack';
-import type { PartyInviteOutcome } from '../../../../../core/services/party/party-invite.service';
+import type { PartyInviteOutcome } from '../../../../../features/multiplayer/services/party-invite.service';
 import { peerState, settingOutMembers, type SettingOutInput } from './setting-out';
 
 /**

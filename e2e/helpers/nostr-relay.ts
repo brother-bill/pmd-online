@@ -1,5 +1,5 @@
 import type { BrowserContext, WebSocketRoute } from '@playwright/test';
-import { PARTY_SIGNALING_RELAYS } from '@pmd-app/shared/config/signaling.config';
+import { PARTY_SIGNALING_RELAYS } from '@pmd-app/features/multiplayer/config/signaling.config';
 
 /**
  * A stand-in for the party's Nostr signalling relays, so two pages in the

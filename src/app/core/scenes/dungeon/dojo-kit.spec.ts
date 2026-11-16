@@ -9,8 +9,8 @@ import { fakeDatabaseService } from '../../services/database/database.testing';
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 import { DOJO_BOUTS, DOJO_KIT } from '../../../features/town/config/dojo.config';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
-import { normalizeRuleset } from '../../../shared/lib/multiplayer/dojo-ruleset';
-import type { DojoItems } from '../../../shared/lib/multiplayer/dojo-ruleset';
+import { normalizeRuleset } from '../../../features/multiplayer/lib/dojo-ruleset';
+import type { DojoItems } from '../../../features/multiplayer/lib/dojo-ruleset';
 
 /**
  * The matching kit (doc 25 §2.3, owner's call 2026-09-28): a spar under

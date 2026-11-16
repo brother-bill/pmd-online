@@ -4,17 +4,17 @@ vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import { TestApiService } from './test-api.service';
-import { TradeLedgerService } from '../trade/trade-ledger.service';
-import { TradePromptService } from '../trade/trade-prompt.service';
-import { TradeSessionService } from '../trade/trade-session.service';
+import { TradeLedgerService } from '../../../features/multiplayer/services/trade-ledger.service';
+import { TradePromptService } from '../../../features/multiplayer/services/trade-prompt.service';
+import { TradeSessionService } from '../../../features/multiplayer/services/trade-session.service';
 import type { BagRow, BagRowInput } from '../save/save.service';
-import type { TradeView } from '../../../shared/lib/trade/trade-machine';
+import type { TradeView } from '../../../features/multiplayer/lib/trade/trade-machine';
 import type {
     TradeLedgerRow,
     TradeMessage,
     TradeMessageKind,
     TradeRow,
-} from '../../../shared/lib/multiplayer/trade-protocol';
+} from '../../../features/multiplayer/lib/trade-protocol';
 
 /** The trade half of `window.__pmdTestApi` (doc 54 TR-6). */
 interface TradeHooks {

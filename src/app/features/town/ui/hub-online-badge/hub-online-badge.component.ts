@@ -2,13 +2,13 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../services/hub-menu.service';
-import { PopulationService } from '../../../../core/services/presence/population.service';
+import { PopulationService } from '../../../multiplayer/services/population.service';
 import { SceneLoadingService } from '../../../../core/services/scene/scene-loading.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
-import { onlineBadgeText } from '../../../../shared/lib/presence/population';
+import { onlineBadgeText } from '../../../multiplayer/lib/presence/population';
 
 /**
  * Where a visit's badge is: `waiting` for the square to be seen and a count

@@ -6,7 +6,7 @@ import { CrashReportService } from '../crash-report/crash-report.service';
 import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import { DOJO_BOUTS } from '../../../features/town/config/dojo.config';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { normalizeRuleset } from '../../../shared/lib/multiplayer/dojo-ruleset';
+import { normalizeRuleset } from '../../../features/multiplayer/lib/dojo-ruleset';
 
 /**
  * A Zosma café meal on a run (#4189, doc 75 §4.3), beside

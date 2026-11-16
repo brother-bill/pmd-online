@@ -7,7 +7,7 @@ import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-playe
 import type { RewardSceneSpec, RewardSceneStaging } from '../lib/reward-scene';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import { StorySayService } from '../../../core/services/dialog/story-say.service';
-import { PartySessionService } from '../../../core/services/party/party-session.service';
+import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';

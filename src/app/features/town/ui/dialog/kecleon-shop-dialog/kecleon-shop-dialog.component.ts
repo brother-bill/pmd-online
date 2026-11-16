@@ -62,8 +62,8 @@ import { TerrainPickerDialogComponent } from '../../../../../shared/components/d
 import type { TerrainPickerData } from '../../../../../shared/components/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
-import { getEmoteDef } from '../../../../../shared/config/emote-registry';
-import { EmoteService } from '../../../../../core/services/emote/emote.service';
+import { getEmoteDef } from '../../../../multiplayer/config/emote-registry';
+import { EmoteService } from '../../../../multiplayer/services/emote.service';
 import type { ShopKind, ShopStockEntry, WaresCategory } from '../../../config/shop.config';
 import { isPlaceholderFurniture } from '../../../../home/config/furniture-registry';
 import { CraftingService } from '../../../services/crafting.service';

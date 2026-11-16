@@ -98,7 +98,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   |---|---|---|---|
   | `src/app/shared/lib/kitchen` | 89s | 8s | — |
   | `src/app/shared/components/dialog` | 84s | 21s | 18s |
-  | `src/app/core/services/party` | 59s | 17s | 6s |
+  | `src/app/features/multiplayer/services` | 59s | 17s | 6s |
   | `src/app/features` | 61s | 19s | 7s |
   | `src` (everything) | 154s (`pnpm run test`) | 85s | — |
 
@@ -690,10 +690,10 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   multiplayer timings too (`partyPresenceIntervalMs`, `floorHashIntervalMs`,
   `yard*`, `homeVisitHostTickMs`); `multiplayer/protocol.ts` keeps only
   wire-semantic constants. `BALANCE.starterLevel` is THE starting level.
-- Multiplayer: `electHost()` (`shared/lib/multiplayer/host-election.ts`) is
+- Multiplayer: `electHost()` (`features/multiplayer/lib/host-election.ts`) is
   the one election — the channel owns only its candidate set. Every party
   channel's payload goes through a `parse*` validator in
-  `shared/lib/multiplayer/parse.ts` before it touches state; a new channel
+  `features/multiplayer/lib/parse.ts` before it touches state; a new channel
   without one is a bug.
 - Account session: ngx-auth's COOKIE session (owner 2026-11-10, LIB-05;
   doc 09 §3). `PmdAuthService` is the game's view of it (`isSignedIn`,

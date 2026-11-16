@@ -179,7 +179,7 @@ These ride the existing reliable `sparLobby` link, gated by §5.1:
 | `refuse` | seat → opener | `{ seed, reason }` | A `dojoStart` arrived and a seat is not eligible at receipt (§6). The opener aborts with a refund. |
 
 **Validation.** `parseSparSeal` / `parseSparNonce` / `parseSparRefuse` go in
-`shared/lib/multiplayer/parse.ts`, per the app rule that every channel payload
+`features/multiplayer/lib/parse.ts`, per the app rule that every channel payload
 passes a `parse*` validator, and `decodeSparLobby` calls them. The size bounds
 are:
 
@@ -196,7 +196,7 @@ copy should not imply otherwise.
 
 ### 5.3 Where it lives
 
-- **Pure:** `shared/lib/multiplayer/dojo-seal.ts`. This holds the proof's
+- **Pure:** `features/multiplayer/lib/dojo-seal.ts`. This holds the proof's
   canonical bytes, the four checks and the eligibility book (§6). It has no
   Angular dependency, so specs drive it with real WebCrypto and ephemeral
   keys.
@@ -311,7 +311,7 @@ narrowest known today.
    - Refresh after a save push.
    - Specs: real crypto, account swap, offline cache.
 4. **Lobby transport**.
-   - Files: `shared/lib/multiplayer/dojo-seal.ts`, `parse.ts`,
+   - Files: `features/multiplayer/lib/dojo-seal.ts`, `parse.ts`,
      `spar-lobby-link.ts`, `party-session.service.ts` (the `dsv` field only),
      `dojo-session.service.ts` (`seatAttested` from the book), and the
      i18n keys of §7 in en/es/ja.
@@ -497,7 +497,7 @@ proof      = Ed25519.sign(devicePrivateKey, proofBytes)
 
 - `peer` is the **sender's** own `session.selfId`.
 - **Where it lives.** The seat proof moves out of lane 1 into pmd-online
-  (`shared/lib/multiplayer/dojo-seal.ts`). The server never sees a seat proof,
+  (`features/multiplayer/lib/dojo-seal.ts`). The server never sees a seat proof,
   so contracts needs only `holder` and `mirrorOf`. That shrinks the
   cross-repo lane.
 - **`declDigest`** is what `seals` in the start payload names. One digest

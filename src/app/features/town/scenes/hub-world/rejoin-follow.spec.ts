@@ -2,7 +2,7 @@ import { classifyRejoinFollow, ownRunResume } from './rejoin-follow';
 import { PIT_ID } from '../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
-import type { RunStartPayload } from '../../../../shared/lib/multiplayer/protocol';
+import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 
 /**
  * Doc 52 §3.3 cause 1: a reload inside a co-op run left the player's own

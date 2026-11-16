@@ -66,7 +66,7 @@ import { RestaurantRecordsService } from '../../services/restaurant/restaurant-r
 import { WardrobeOwnershipService } from '../../services/wardrobe/wardrobe-ownership.service';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import type { PmdRosterEntry } from '../../services/database/database.service';
-import type { PeerPresence } from '../../services/party/party-session.service';
+import type { PeerPresence } from '../../../features/multiplayer/services/party-session.service';
 import type { RestaurantStart } from '../../services/restaurant/restaurant-lobby';
 import { checkpointEntriesOf, unlocksOfRecord } from '../../services/restaurant/restaurant-lobby';
 import { RestaurantLobbyDialogComponent } from '../../../shared/components/restaurant-lobby/restaurant-lobby-dialog.component';

@@ -2,8 +2,8 @@ import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-
 import { peerSpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import type { Home3dChatLine, Home3dKeyedActorFrame, Home3dRoomFrame } from '../services/home-3d-overlay.service';
-import type { PeerPresence } from '../../../core/services/party/party-session.service';
-import { peerFacing } from '../../../shared/lib/multiplayer/presence-pose';
+import type { PeerPresence } from '../../multiplayer/services/party-session.service';
+import { peerFacing } from '../../multiplayer/lib/presence-pose';
 import { ROOM_ORIGIN } from './room-map';
 
 /** Where a room-scene peer is: whose plot, and which room on it. */

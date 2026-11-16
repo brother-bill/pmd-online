@@ -578,11 +578,11 @@ modules and uses them on `ck*` only** — the floor and the Play Yard keep
 their current behavior until doc 39 gets its own ticket, which can then
 reuse them as they are.
 
-- `shared/lib/multiplayer/intent-seen.ts` — watermark math: `record(seen,
+- `features/multiplayer/lib/intent-seen.ts` — watermark math: `record(seen,
   ahead, from, seq)`, `isDuplicate`, `prune`. The host applies an intent
   only if `seq === seen[from] + 1` (buffering up to 16 ahead), so a resend
   is always safe.
-- `shared/lib/multiplayer/intent-outbox.ts` — `allocate`, `retireThrough`,
+- `features/multiplayer/lib/intent-outbox.ts` — `allocate`, `retireThrough`,
   `dueAt(now)`, `supersede(kind)`, `giveUpAt(now)`; clock passed in.
 - **The ack is state.** `KitchenState.seen` advances in the reducer when an
   input is applied, and every frame carries the changed watermarks (`w`), so
@@ -1299,12 +1299,12 @@ R4, R5, R7, R8 and R9 are in §17.)_
 
 | Id | Title | Pri | Size | Depends on | Touches |
 |---|---|---|---|---|---|
-| **R1** | Kitchen contracts, protocol and the pure machine | P1 | L | — | `src/app/shared/lib/kitchen/**`, `src/app/shared/lib/multiplayer/intent-seen*.ts`, `src/app/shared/lib/multiplayer/intent-outbox*.ts`, `src/app/shared/config/recipes.config*.ts`, `src/app/shared/config/restaurant/**`, `src/app/shared/config/balance.config.ts` (the `restaurant:` block only) |
+| **R1** | Kitchen contracts, protocol and the pure machine | P1 | L | — | `src/app/shared/lib/kitchen/**`, `src/app/features/multiplayer/lib/intent-seen*.ts`, `src/app/features/multiplayer/lib/intent-outbox*.ts`, `src/app/shared/config/recipes.config*.ts`, `src/app/shared/config/restaurant/**`, `src/app/shared/config/balance.config.ts` (the `restaurant:` block only) |
 | **R2** | Restaurant scene, blueprint rendering, hub station + facade | P1 | M | R1 | `src/app/core/scenes/restaurant/*.ts` (top-level files only; every subdirectory belongs to a later ticket), `src/app/features/town/scenes/district/restaurant-facade*.ts`, `src/app/features/town/scenes/district/guild-grounds-stations.ts`, `src/app/features/town/scenes/district/guild-grounds.scene.ts`, `public/maps/north.json`, `src/testing/fixtures/north-obstacles.json`, `src/testing/station-reach.ts`, `src/app/shared/enums/scenes.ts`, `src/app/shared/config/scene-registry.ts`, `src/app/features/town/config/town-features*.ts`, `src/app/shared/config/sprite-animation-sets.ts`, `src/app/core/services/test-api/test-api.service.ts` |
-| **R3** | Lobby: seats, blueprint pick, dish pick, veto, ready-up | P1 | M | R1, R2 | `src/app/shared/lib/multiplayer/seq-table*.ts`, `src/app/shared/components/restaurant-lobby/**`, `src/app/core/services/restaurant/restaurant-lobby*.ts` |
+| **R3** | Lobby: seats, blueprint pick, dish pick, veto, ready-up | P1 | M | R1, R2 | `src/app/features/multiplayer/lib/seq-table*.ts`, `src/app/shared/components/restaurant-lobby/**`, `src/app/core/services/restaurant/restaurant-lobby*.ts` |
 | **R4** | Stations and carrying (client view + input) | P1 | M | R1, R2 | `src/app/core/scenes/restaurant/stations/**`, `src/app/core/scenes/restaurant/input/**` |
 | **R5** | Customers, seating, orders and bubbles (client view) | P1 | M | R1, R2 | `src/app/core/scenes/restaurant/customers/**` |
-| **R6** | Multiplayer sync: `ck*` channels, host, frames, prediction | P1 | L | R1, R2 | `src/app/core/services/party/party-session.service*.ts`, `src/app/core/services/restaurant/restaurant-session*.ts`, `src/app/core/services/restaurant/kitchen-transport*.ts`, `src/testing/restaurant-sync*.ts` |
+| **R6** | Multiplayer sync: `ck*` channels, host, frames, prediction | P1 | L | R1, R2 | `src/app/features/multiplayer/services/party-session.service*.ts`, `src/app/core/services/restaurant/restaurant-session*.ts`, `src/app/core/services/restaurant/kitchen-transport*.ts`, `src/testing/restaurant-sync*.ts` |
 | **R7** | HUD, results, payout, records, the gate's tutorial shift | P1 | M | R3, R4, R5 | `src/app/shared/components/overlays/restaurant/hud/**`, `src/app/shared/components/overlays/restaurant/results/**`, `src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.html`, `src/app/core/services/restaurant/restaurant-records*.ts`, `src/app/shared/lib/economy/restaurant-records*.ts`, `src/app/core/services/database/database.service.ts` (the `PmdTownRecords` field only), `src/app/core/scenes/restaurant/tutorial/**` |
 | **R8** | Audio, juice and the accessibility pass | P2 | M | R4, R5, R7 | `src/app/shared/config/music-registry.ts`, `src/app/core/scenes/restaurant/fx/**`, `src/app/shared/components/overlays/restaurant/announcer/**`, `src/app/shared/components/overlays/restaurant/assists/**` (+ one mount line in R7's HUD template — sequential, R7 is merged first) |
 | **R9** | Two-client probe, e2e, the kitchen measure | P2 | S | R6, R7 | `scripts/mp-restaurant.mjs`, `scripts/measure-kitchen.ts`, `package.json` (the two script rows), `e2e/tests/restaurant.spec.ts` |

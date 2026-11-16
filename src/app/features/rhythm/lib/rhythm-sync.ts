@@ -31,8 +31,8 @@ import {
     type RhythmJudgement,
     type RhythmRejection,
     type RhythmRunIdentity,
-} from '../../../shared/lib/multiplayer/rhythm-protocol';
-import { electHost } from '../../../shared/lib/multiplayer/host-election';
+} from '../../multiplayer/lib/rhythm-protocol';
+import { electHost } from '../../multiplayer/lib/host-election';
 import type { Beatmap } from './beatmap';
 
 // ─── clock estimation ───

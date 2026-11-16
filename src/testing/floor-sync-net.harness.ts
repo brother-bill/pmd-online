@@ -1,14 +1,14 @@
 import { Injector } from '@angular/core';
 import { vi, type Mock } from 'vitest';
-import type { FloorSimState } from '../app/shared/lib/multiplayer/floor-state';
+import type { FloorSimState } from '../app/features/multiplayer/lib/floor-state';
 import type {
     FloorEvent,
     FloorHistoryPage,
     FloorHistoryRequest,
     IntentEnvelope,
-} from '../app/shared/lib/multiplayer/protocol';
-import { FloorSyncService } from '../app/core/services/party/floor-sync.service';
-import { PartySessionService } from '../app/core/services/party/party-session.service';
+} from '../app/features/multiplayer/lib/protocol';
+import { FloorSyncService } from '../app/features/multiplayer/services/floor-sync.service';
+import { PartySessionService } from '../app/features/multiplayer/services/party-session.service';
 import { TurnEngine } from '../app/shared/lib/dungeon/turn-system/turn-engine';
 import { EntityGrid } from '../app/shared/lib/dungeon/turn-system/entity-grid';
 import { createEntityStats } from '../app/shared/lib/dungeon/turn-system/entity-stats-factory';

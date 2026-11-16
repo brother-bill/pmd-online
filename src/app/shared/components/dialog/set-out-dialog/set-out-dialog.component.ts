@@ -54,8 +54,8 @@ import { StoryStateService } from '../../../../features/story/services/story-sta
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { RaidScheduleService } from '../../../../core/services/raid/raid-schedule.service';
-import { PartySessionService } from '../../../../core/services/party/party-session.service';
-import { PartyInviteService } from '../../../../core/services/party/party-invite.service';
+import { PartySessionService } from '../../../../features/multiplayer/services/party-session.service';
+import { PartyInviteService } from '../../../../features/multiplayer/services/party-invite.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -72,7 +72,7 @@ import {
 import { STORY_DESCENTS, storyDescentFor } from '../../../../features/story/config/story-descents.config';
 import { revealedStoryDepth } from '../../../lib/dungeon/floor-reveal';
 import { entryInfo, gateEntrants, type EntryInfo, type EntryTarget, type GateInfoContext } from '../dungeon-select-dialog/gate-info';
-import { openWorldRoster } from '../world-roster/world-roster-dialog.component';
+import { openWorldRoster } from '../../../../features/multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import {
     FILTERED_GATE_TABS,
     defaultGateTab,
@@ -1665,7 +1665,7 @@ export class SetOutDialogComponent {
 
     /** Play Together: the party dialog, Chimecho's own (doc 69 §13 Q3). */
     protected openPlayTogether(): void {
-        import('../party-dialog/party-dialog.component')
+        import('../../../../features/multiplayer/ui/dialog/party-dialog/party-dialog.component')
             .then(m => this.dialogs.open(m.PartyDialogComponent))
             .catch(this.crashReports.reportRejection('SetOutDialog.openPlayTogether'));
     }

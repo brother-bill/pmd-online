@@ -1,0 +1,74 @@
+/**
+ * Where a party member is, in words (doc 69 §8.1, ticket R1).
+ *
+ * ONE function, so the party status dialog, the HUD's party cards and the
+ * gate's setting-out strip never disagree about where somebody is. It reads
+ * the coarse `location` every build sends, and the two party-only fields a
+ * newer build adds: `dungeonId` ("Mt. Faraway B6F" instead of "B6F") and
+ * `placeKey` (a region map's region, once region maps exist). Anything it
+ * cannot resolve falls back to what an older build would have said.
+ */
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
+import { RAID_ID } from '../../../shared/config/raid-config';
+import { getRegion, placementFor } from '../../town/config/regions.config';
+import { REGION_ICON_IDS, type RegionIconId } from '../../../shared/components/region-icon/region-icon.types';
+import { locationKeyFor, type PresenceLocation } from '../../../shared/config/scene-registry';
+
+/** The presence fields the label reads: a structural slice of `PeerPresence`. */
+export interface LocationLabelInput {
+    readonly location?: PresenceLocation;
+    readonly floor: number;
+    readonly dungeonId?: string;
+    readonly placeKey?: string;
+}
+
+export type LocationTranslate = (key: string, params?: Record<string, string | number>) => string;
+
+/** The dungeon's name for a location line, or null when the id is unknown. */
+export function dungeonNameFor(dungeonId: string | undefined, t: LocationTranslate): string | null {
+    if (!dungeonId) return null;
+    if (dungeonId === PIT_ID) return PIT_NAME;
+    if (dungeonId === RAID_ID) return t('story.party.location.raid');
+    return getDungeonById(dungeonId)?.displayName ?? null;
+}
+
+/**
+ * "Tiny Woods B3F", "B3F" (an older build, or an id this build does not
+ * know), "Square", a region's name, … Missing `location` is an older
+ * payload and reads as a dungeon floor, the same rule ghosts follow.
+ */
+export function locationLabelFor(presence: LocationLabelInput, t: LocationTranslate): string {
+    const inDungeon = presence.location === undefined || presence.location === 'dungeon';
+    if (inDungeon) {
+        const floor = Math.max(0, Math.round(presence.floor));
+        const dungeon = dungeonNameFor(presence.dungeonId, t);
+        return dungeon
+            ? t('story.party.location.dungeonFloor', { dungeon, floor })
+            : t('story.party.location.floor', { floor });
+    }
+    const region = presence.placeKey ? getRegion(presence.placeKey) : undefined;
+    if (region) return t(`${region.keyBase}.name`);
+    const key = locationKeyFor(presence.location);
+    return key ? t(key) : t('story.party.location.floor', { floor: presence.floor });
+}
+
+function asIcon(id: string | undefined): RegionIconId | null {
+    return id && (REGION_ICON_IDS as readonly string[]).includes(id) ? (id as RegionIconId) : null;
+}
+
+/**
+ * The region icon beside a location line (doc 69 §8.2, ticket R4): the
+ * dungeon's region (the Pit's and the raid's own icons), a region map's
+ * region, or null in town, where the words say enough. Decorative: the
+ * label beside it always names the place.
+ */
+export function locationRegionIcon(presence: LocationLabelInput): RegionIconId | null {
+    const inDungeon = presence.location === undefined || presence.location === 'dungeon';
+    if (inDungeon) {
+        if (presence.dungeonId === PIT_ID) return 'pit';
+        if (presence.dungeonId === RAID_ID) return 'raid';
+        return asIcon(presence.dungeonId ? placementFor(presence.dungeonId)?.regionId : undefined);
+    }
+    return asIcon(presence.placeKey ? getRegion(presence.placeKey)?.id : undefined);
+}

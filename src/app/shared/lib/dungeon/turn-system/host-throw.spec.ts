@@ -15,10 +15,10 @@ import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-ty
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import { gameplayRng, randInt, seedGameplayRng } from '../rng';
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
-import { FloorHost, type HostThrowOutcome } from '../../multiplayer/floor-host';
-import { applyEvent, initialFloorState, upsertPeer, type FloorSimState } from '../../multiplayer/floor-state';
-import { parseFloorEvent, parseFloorIntent } from '../../multiplayer/parse';
-import type { CombatSheet, FloorEventBody, FloorIntent } from '../../multiplayer/protocol';
+import { FloorHost, type HostThrowOutcome } from '../../../../features/multiplayer/lib/floor-host';
+import { applyEvent, initialFloorState, upsertPeer, type FloorSimState } from '../../../../features/multiplayer/lib/floor-state';
+import { parseFloorEvent, parseFloorIntent } from '../../../../features/multiplayer/lib/parse';
+import type { CombatSheet, FloorEventBody, FloorIntent } from '../../../../features/multiplayer/lib/protocol';
 
 /**
  * Doc 55 ticket 8, the engine and host half: a teammate's thrown item is

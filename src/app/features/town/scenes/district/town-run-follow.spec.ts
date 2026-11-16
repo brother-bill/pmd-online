@@ -8,7 +8,7 @@ import { HomeRoomScene } from '../../../home/scenes/home-room.scene';
 import { RestaurantScene } from '../../../../core/scenes/restaurant/restaurant.scene';
 import { ClubScene } from '../../../rhythm/scenes/club.scene';
 import { Scenes } from '../../../../shared/enums/scenes';
-import type { RunStartPayload } from '../../../../shared/lib/multiplayer/protocol';
+import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { claimRunStartSlot, followRunIn } from './town-run-follow';
 
 /**

@@ -64,11 +64,11 @@ export const LIB_ALLOWLIST = {
             count: 2,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
-        'src/app/shared/components/dialog/trade-dialog/trade-dialog.component.ts': {
+        'src/app/features/multiplayer/ui/dialog/trade-dialog/trade-dialog.component.ts': {
             count: 1,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
-        'src/app/shared/components/overlays/chat/chat-widget.component.ts': {
+        'src/app/features/multiplayer/ui/chat/chat-widget.component.ts': {
             count: 2,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
@@ -92,7 +92,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
-        'src/app/shared/components/overlays/emote-wheel/emote-wheel.component.ts': {
+        'src/app/features/multiplayer/ui/emote-wheel/emote-wheel.component.ts': {
             count: 3,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
@@ -174,7 +174,7 @@ export const LIB_ALLOWLIST = {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/shared/components/dialog/trade-dialog/trade-dialog.component.ts': {
+        'src/app/features/multiplayer/ui/dialog/trade-dialog/trade-dialog.component.ts': {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
@@ -186,11 +186,11 @@ export const LIB_ALLOWLIST = {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/shared/components/dialog/world-roster/world-roster-dialog.component.ts': {
+        'src/app/features/multiplayer/ui/dialog/world-roster/world-roster-dialog.component.ts': {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/shared/components/overlays/chat/chat-keyboard.component.ts': {
+        'src/app/features/multiplayer/ui/chat/chat-keyboard.component.ts': {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },

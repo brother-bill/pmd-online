@@ -4,7 +4,7 @@ import type { DistrictMapData } from '../district/district-map';
 import type { DistrictPoi } from '../district/district-poi';
 import type { DistrictStationDef } from '../district/district-stations';
 import type { LiveZoneAnimation } from '../../lib/zones/live-zone-animation';
-import type { PeerPresence } from '../../../../core/services/party/party-session.service';
+import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { ZONE_REGISTRY } from '../../config/zone-registry';
 import type { ZoneRegistryEntry } from '../../config/zone-registry';
 import type { DistrictAnimLayer } from '../district/district-map';

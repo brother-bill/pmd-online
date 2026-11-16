@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../config/balance.config';
-import { overheadStackFor } from '../../chat/overhead-stack';
+import { overheadStackFor } from '../../../../features/multiplayer/lib/chat/overhead-stack';
 import { prefersReducedMotion } from '../../motion/reduced-motion';
 import { stillFrameName } from '../sheets/animated-prop';
 import type { SheetLoaderService } from '../sheets/sheet-loader.service';

@@ -19,7 +19,7 @@ import {
     type CafeServedEvent,
     type CafeState,
 } from '../../../shared/lib/kitchen/zosma-cafe';
-import { PartySessionService } from '../party/party-session.service';
+import { PartySessionService } from '../../../features/multiplayer/services/party-session.service';
 
 /** The real input that counts as a head chef still being there (doc 75 §2.2: keys and pointer, never timers). */
 const ACTIVITY_EVENTS = ['keydown', 'pointerdown'] as const;

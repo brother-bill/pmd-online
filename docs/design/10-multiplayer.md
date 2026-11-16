@@ -258,7 +258,7 @@ orbs matter in MP).
 > **Measured and partly acted on:
 > [doc 49](49-multiplayer-connectivity.md).** Only one of the five derived
 > relays below could carry a signaling event. The app now pins its own list
-> (`relayConfig.urls`, `shared/config/signaling.config.ts`), which cut the
+> (`relayConfig.urls`, `features/multiplayer/config/signaling.config.ts`), which cut the
 > measured join from about 1.2 s to about 0.26 s. The first paragraph below
 > describes the build before that change. The rest still stands, and doc 49
 > §6 turns it into follow-ups.

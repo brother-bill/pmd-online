@@ -6,7 +6,7 @@ import { DatabaseService } from '../../../core/services/database/database.servic
 import type { PmdPendingGrant, PmdTownRecords } from '../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../core/services/database/database.testing';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { ChatService } from '../../../core/services/chat/chat.service';
+import { ChatService } from '../../multiplayer/services/chat.service';
 import { YardPrizeService } from './yard-prize.service';
 import { emptyYardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';

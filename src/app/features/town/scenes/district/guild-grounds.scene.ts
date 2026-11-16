@@ -43,7 +43,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { DungeonScene } from '../../../../core/scenes/dungeon/dungeon.scene';
 import { PersonalityQuizScene } from '../../../story/scenes/personality-quiz/personality-quiz.scene';
 import type { PersonalityQuizSceneData } from '../../../story/scenes/personality-quiz/quiz-return';
-import { ChatService } from '../../../../core/services/chat/chat.service';
+import { ChatService } from '../../../multiplayer/services/chat.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import { TownRecordsService } from '../../services/town-records.service';

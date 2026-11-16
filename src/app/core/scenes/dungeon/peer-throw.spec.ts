@@ -15,10 +15,10 @@ import type {
 import type { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 import { randInt } from '../../../shared/lib/dungeon/rng';
 import { ITEM_THROW_LAUNCH_MS } from '../../../shared/lib/dungeon/item-throw-animation';
-import { FloorHost } from '../../../shared/lib/multiplayer/floor-host';
-import { initialFloorState, upsertPeer } from '../../../shared/lib/multiplayer/floor-state';
-import { parseFloorEvent } from '../../../shared/lib/multiplayer/parse';
-import type { FloorEventBody, ReplicatedHit } from '../../../shared/lib/multiplayer/protocol';
+import { FloorHost } from '../../../features/multiplayer/lib/floor-host';
+import { initialFloorState, upsertPeer } from '../../../features/multiplayer/lib/floor-state';
+import { parseFloorEvent } from '../../../features/multiplayer/lib/parse';
+import type { FloorEventBody, ReplicatedHit } from '../../../features/multiplayer/lib/protocol';
 
 /**
  * Doc 55 ticket 8 at the scene seam: a thrown item the floor host resolved

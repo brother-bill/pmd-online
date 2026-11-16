@@ -238,7 +238,7 @@ describe('HudDockComponent — its sizing and its mount point', () => {
         // screen raises to a 12px rendered size of the game font.
         const host = /font-size:\s*max\(var\(--pmd-hud-text-floor, 12px\),\s*calc\(12px \* var\(--ui-magnification, 3\)\)\)/;
         expect(styles).toMatch(host);
-        expect(read('src/app/shared/components/overlays/chat/chat-widget.component.ts')).toMatch(host);
+        expect(read('src/app/features/multiplayer/ui/chat/chat-widget.component.ts')).toMatch(host);
         expect([...styles.matchAll(/font-size:/g)]).toHaveLength(1);
         expect(styles).not.toMatch(/--ui-font-scale/);
         // No pane mechanism: zoom would multiply the safe-area gutters.
@@ -265,7 +265,7 @@ describe('HudDockComponent — its sizing and its mount point', () => {
 
     it('is where the corner items render, with free orders', () => {
         const orders = [
-            ['src/app/shared/components/overlays/chat/chat-widget.component.ts', 0],
+            ['src/app/features/multiplayer/ui/chat/chat-widget.component.ts', 0],
             ['src/app/features/home/ui/home-3d/home-3d-walk-host.component.ts', 10],
             ['src/app/features/home/ui/home-editor/home-editor.component.ts', 20],
             ['src/app/features/home/ui/home-editor/home-editor.component.ts', 21],

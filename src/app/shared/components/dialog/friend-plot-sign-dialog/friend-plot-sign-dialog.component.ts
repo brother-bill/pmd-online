@@ -7,7 +7,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { FriendPlotsService } from '../../../../features/home/services/friend-plots.service';
 import type { FriendPlotsActionResult, FriendPlotsRead } from '../../../../features/home/services/friend-plots.service';
-import { friendCardName } from '../friend-action/friend-action.component';
+import { friendCardName } from '../../../../features/multiplayer/ui/dialog/friend-action/friend-action.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**

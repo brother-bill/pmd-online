@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import { devFlag } from '../../../shared/lib/debug/debug-query';
-import { setMpLogConsole } from '../../../shared/lib/multiplayer/mp-debug';
+import { setMpLogConsole } from '../../../features/multiplayer/lib/mp-debug';
 import {
     type DevToolToggle,
     type DevToolToggleState,

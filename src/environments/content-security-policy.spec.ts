@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { worldDirectoryUrl } from '../app/core/services/world/world-directory.service';
+import { worldDirectoryUrl } from '../app/features/multiplayer/services/world-directory.service';
 import { CONNECTION_STATUS_URL } from '../app/shared/config/connection.config';
-import { PARTY_SIGNALING_RELAYS } from '../app/shared/config/signaling.config';
+import { PARTY_SIGNALING_RELAYS } from '../app/features/multiplayer/config/signaling.config';
 import { environment as prod } from './environment.prod';
 
 /**

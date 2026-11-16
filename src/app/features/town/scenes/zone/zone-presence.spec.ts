@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parsePresence } from '../../../../shared/lib/multiplayer/parse';
+import { parsePresence } from '../../../multiplayer/lib/parse';
 import { peersInZone } from './zone-presence';
-import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 
 const wire = {
     name: 'Team', species: 'Pikachu', badge: '', floor: 0,

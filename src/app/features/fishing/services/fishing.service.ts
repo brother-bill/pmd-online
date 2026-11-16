@@ -42,7 +42,7 @@ import { getFurnitureDef } from '../../home/config/furniture-registry';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { getDefaultMoveset } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
 import { ProgressService } from '../../../core/services/progress/progress.service';
-import { PartySessionService } from '../../../core/services/party/party-session.service';
+import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ItemGrantService, type GrantResult } from '../../../core/services/grant/item-grant.service';
 import { StoryStateService } from '../../story/services/story-state.service';

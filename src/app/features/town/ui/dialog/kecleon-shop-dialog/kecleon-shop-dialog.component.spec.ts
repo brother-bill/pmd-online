@@ -14,7 +14,7 @@ import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { EmoteService } from '../../../../../core/services/emote/emote.service';
+import { EmoteService } from '../../../../multiplayer/services/emote.service';
 import { TownRecordsService } from '../../../services/town-records.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
 import { SWATCH_LIST } from '../../../../../shared/config/swatch-registry';

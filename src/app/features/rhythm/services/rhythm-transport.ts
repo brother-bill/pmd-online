@@ -1,8 +1,8 @@
 import { InjectionToken, Injector, inject } from '@angular/core';
 
-import type { RhythmMessage } from '../../../shared/lib/multiplayer/rhythm-protocol';
-import { ChatService } from '../../../core/services/chat/chat.service';
-import { PartySessionService } from '../../../core/services/party/party-session.service';
+import type { RhythmMessage } from '../../multiplayer/lib/rhythm-protocol';
+import { ChatService } from '../../multiplayer/services/chat.service';
+import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { mintId } from '../../../shared/lib/util/mint-id';
 
 /**

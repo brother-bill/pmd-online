@@ -11,9 +11,9 @@ import type {
 } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { SUPERSEDED_INTENT_KINDS, isHostInput, kitchenRunId } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { KitchenRunner } from '../../../shared/lib/kitchen/kitchen-runner';
-import type { AheadBook, SeenBook } from '../../../shared/lib/multiplayer/intent-seen';
-import { record } from '../../../shared/lib/multiplayer/intent-seen';
-import type { Outbox, OutboxTiming } from '../../../shared/lib/multiplayer/intent-outbox';
+import type { AheadBook, SeenBook } from '../../../features/multiplayer/lib/intent-seen';
+import { record } from '../../../features/multiplayer/lib/intent-seen';
+import type { Outbox, OutboxTiming } from '../../../features/multiplayer/lib/intent-outbox';
 import {
     allocate,
     createOutbox,
@@ -22,8 +22,8 @@ import {
     reanchorOutbox,
     retireThrough,
     supersede,
-} from '../../../shared/lib/multiplayer/intent-outbox';
-import { electHost } from '../../../shared/lib/multiplayer/host-election';
+} from '../../../features/multiplayer/lib/intent-outbox';
+import { electHost } from '../../../features/multiplayer/lib/host-election';
 import { moveKey } from '../../../shared/lib/minigames/minigame-def';
 import type { KitchenMessage, KitchenTransport } from './kitchen-transport';
 

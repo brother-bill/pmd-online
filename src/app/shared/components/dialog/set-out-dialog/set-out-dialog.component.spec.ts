@@ -7,8 +7,8 @@ import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { PartySessionService } from '../../../../core/services/party/party-session.service';
-import { PartyInviteService, type PartyInviteOutcome } from '../../../../core/services/party/party-invite.service';
+import { PartySessionService } from '../../../../features/multiplayer/services/party-session.service';
+import { PartyInviteService, type PartyInviteOutcome } from '../../../../features/multiplayer/services/party-invite.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../../../features/story/services/progression.service';
 import { RaidScheduleService } from '../../../../core/services/raid/raid-schedule.service';
@@ -22,7 +22,7 @@ import { DUNGEON_REGISTRY, dungeonLevel } from '../../../config/dungeon-registry
 import { PIT_NAME } from '../../../config/pit-config';
 import { availableStoryQuests } from '../../../../features/story/config/story-quests';
 import { enInstant, enText } from '../../../../../testing/en-pack';
-import { WorldRosterDialogComponent } from '../world-roster/world-roster-dialog.component';
+import { WorldRosterDialogComponent } from '../../../../features/multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import { SetOutDialogComponent, setOutLayoutFor, type SetOutResult } from './set-out-dialog.component';
 
 /**

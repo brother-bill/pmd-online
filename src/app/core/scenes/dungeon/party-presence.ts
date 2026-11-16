@@ -14,8 +14,8 @@ import type { ParticleLoaderService } from '../../../shared/lib/dungeon/particle
 import type { PlayerEntityAdapter } from '../../../shared/lib/dungeon/turn-system';
 import { getPMDMove, getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { MAX_MOVES } from '../../../shared/types/pokemon';
-import type { FloorSyncService } from '../../services/party/floor-sync.service';
-import type { PartySessionService, PeerPresence } from '../../services/party/party-session.service';
+import type { FloorSyncService } from '../../../features/multiplayer/services/floor-sync.service';
+import type { PartySessionService, PeerPresence } from '../../../features/multiplayer/services/party-session.service';
 
 /**
  * Party presence on a dungeon floor (doc 10 §2), the half of it that is

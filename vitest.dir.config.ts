@@ -247,7 +247,7 @@ export default defineConfig({
         setupFiles: ['src/testing/angular-jit.setup.ts', ...ngTestSetupFiles],
         sequence: { setupFiles: 'list' },
         // Transformed modules persist between runs (34s -> 8s for a warm
-        // `core/services/party`). Keyed on content, the config files and the
+        // `features/multiplayer/services`). Keyed on content, the config files and the
         // lockfile; `vitest --clearCache` or deleting the folder resets it.
         experimental: { fsModuleCache: true, fsModuleCachePath: 'node_modules/.cache/vitest-dir' },
         maxWorkers: vitestWorkers({ memory: DIR_RUN_MEMORY }),

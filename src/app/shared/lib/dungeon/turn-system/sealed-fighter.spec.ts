@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { SealDeclaration } from '../../multiplayer/dojo-seal';
-import type { CombatSheet } from '../../multiplayer/protocol';
+import type { SealDeclaration } from '../../../../features/multiplayer/lib/dojo-seal';
+import type { CombatSheet } from '../../../../features/multiplayer/lib/protocol';
 import { applyCombatSheet, applyPeerPresenceToMirror } from './remote-peer-entity';
 import { createEntityStats } from './entity-stats-factory';
 import {

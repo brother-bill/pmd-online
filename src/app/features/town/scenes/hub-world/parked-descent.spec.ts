@@ -9,7 +9,7 @@ import { startPartyRun, type PartyRunStartDeps } from './party-run-start';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import { getDungeonById, type DungeonDef } from '../../../../shared/config/dungeon-registry';
-import type { RunStartPayload } from '../../../../shared/lib/multiplayer/protocol';
+import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 
 /**
  * A parked expedition resumes as what it WAS (owner 2026-11-04): a

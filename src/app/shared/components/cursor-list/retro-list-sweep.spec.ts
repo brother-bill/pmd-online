@@ -58,7 +58,6 @@ interface Surface {
 }
 
 const DIALOGS = 'src/app/shared/components/dialog';
-const OVERLAYS = 'src/app/shared/components/overlays';
 
 const SURFACES: readonly Surface[] = [
     // The two that shipped before this sweep (§6, §6b). The register has
@@ -81,7 +80,7 @@ const SURFACES: readonly Surface[] = [
     { name: 'trade-post-dialog', file: 'src/app/features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component.ts', windows: true },
     // §8: the surfaces that keep free scrolling ON PURPOSE. Listed here so
     // "finishing the migration" by converting the combat log fails loudly.
-    { name: 'chat-widget', file: `${OVERLAYS}/chat/chat-widget.component.ts`, windows: false },
+    { name: 'chat-widget', file: 'src/app/features/multiplayer/ui/chat/chat-widget.component.ts', windows: false },
     { name: 'story-text-dialog', file: 'src/app/features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts', windows: false },
     { name: 'team-log-dialog', file: `${DIALOGS}/team-log-dialog/team-log-dialog.component.ts`, windows: false },
 ];

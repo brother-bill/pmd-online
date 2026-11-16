@@ -1,4 +1,4 @@
-import type { CombatSheet } from '../app/shared/lib/multiplayer/protocol';
+import type { CombatSheet } from '../app/features/multiplayer/lib/protocol';
 import { createEntityStats } from '../app/shared/lib/dungeon/turn-system/entity-stats-factory';
 import type {
     DungeonEntity,

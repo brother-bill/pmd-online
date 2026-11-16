@@ -22,7 +22,7 @@ import { dungeonShopPlacement, isPurpleStall } from '../../config/kecleon-shop.c
 import { BALANCE } from '../../config/balance.config';
 import { casinoDeck } from '../minigames/casino';
 import { freshMatchSeed } from '../minigames/rock-paper-scissors';
-import { TableSessionService } from '../../../core/services/party/table-session.service';
+import { TableSessionService } from '../../../features/multiplayer/services/table-session.service';
 import { genderOf } from './turn-system/gender';
 import type { DungeonEntity } from './turn-system/entity-types';
 import { rollGender } from '../pokemon-data';

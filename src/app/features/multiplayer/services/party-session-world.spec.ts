@@ -1,0 +1,724 @@
+import { onTestFinished } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { NEVER } from 'rxjs';
+import { WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
+import type { joinRoom } from 'trystero';
+import { FakeWorldSocket, fakeCafeState } from '../../../../testing/fake-world-socket';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { partyTag } from '../lib/party-tag';
+import { partyTagMark } from '../config/party-tag.config';
+import { PMD_INFO } from '../../../shared/config/ui-colours.config';
+import { townGhostLabel, visibleTownPeers } from '../../town/scenes/district/town-peers';
+import { WorldRoom } from '../lib/world-room';
+import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
+import { SaveService } from '../../../core/services/save/save.service';
+import { PartyRejoinService } from './party-rejoin.service';
+import { JOIN_ROOM, PartySessionService, WORLD_ROOM } from './party-session.service';
+import { rememberParty } from './remembered-party';
+import { recallWorld, rememberWorld } from './remembered-world';
+
+/**
+ * `PartySessionService` holding a Zosma world room AND a party room at once
+ * (doc 50 §7, §7.1, §7.2, §7a.3, §7a.5, §7a.6).
+ *
+ * Both transports are fakes. The world is a real `WorldRoom` over a
+ * `FakeWorldSocket`, so the test plays the relay by hand and reads back the
+ * exact frames that would have left the browser; the party is a recording
+ * `JOIN_ROOM` room the test can deliver messages into. Neither is shared
+ * between tests (the `JOIN_ROOM` rationale).
+ */
+
+interface PartyAction {
+    send: (payload: unknown, options?: { target?: string }) => Promise<void>;
+    onMessage?: (payload: unknown, context: { peerId: string }) => void;
+}
+
+const WELCOME = {
+    t: 'welcome',
+    self: 'w-me',
+    world: { id: 'zosma', name: 'Zosma', capacity: 50 },
+    resume: 'r.tok',
+};
+
+/** A party heartbeat, as a party-mate's session sends it. */
+const MATE = {
+    name: 'Team Bolt', species: 'Pikachu', badge: '⚪', floor: 0, hp: 20, maxHp: 20,
+    x: 100, y: 80, location: 'hub',
+};
+
+/** A world record, as the relay hands it over: town keys only, the pseudonym stamped. */
+const worldRecord = (name: string, location = 'hub') => ({
+    name, species: 'Squirtle', badge: '⚪', location, x: 10, y: 20, dir: 'down', mv: 0,
+});
+
+function harness() {
+    /** Which room was opened when: `world:<id>` and `party:<code>`. */
+    const opened: string[] = [];
+    const sockets: FakeWorldSocket[] = [];
+    const tickets: string[] = [];
+    const openWorld = (world: string): WorldRoom => {
+        opened.push(`world:${world}`);
+        return new WorldRoom({
+            url: 'wss://world.test',
+            getTicket: () => {
+                tickets.push(world);
+                return Promise.resolve('ticket-1');
+            },
+            build: 'test-build',
+            world,
+            createSocket: () => {
+                const socket = new FakeWorldSocket();
+                sockets.push(socket);
+                return socket;
+            },
+            random: () => 0.5,
+        });
+    };
+
+    const party = {
+        actions: new Map<string, PartyAction>(),
+        sent: [] as { name: string; payload: unknown }[],
+        linked: {} as Record<string, unknown>,
+        leaves: 0,
+        room: null as null | { onPeerJoin?: (peerId: string) => void },
+    };
+    const fakeJoin: typeof joinRoom = ((_config: unknown, roomId: string) => {
+        opened.push(`party:${roomId.replace(/^party-/, '')}`);
+        party.actions.clear();
+        const room: {
+            onPeerJoin?: (peerId: string) => void;
+            makeAction: (name: string) => PartyAction;
+            getPeers: () => Record<string, unknown>;
+            leave: () => Promise<void>;
+        } = {
+            makeAction: (name: string) => {
+                const action: PartyAction = {
+                    send: (payload: unknown) => {
+                        party.sent.push({ name, payload });
+                        return Promise.resolve();
+                    },
+                };
+                party.actions.set(name, action);
+                return action;
+            },
+            getPeers: () => party.linked,
+            leave: () => {
+                party.leaves += 1;
+                return Promise.resolve();
+            },
+        };
+        party.room = room;
+        return room;
+    }) as unknown as typeof joinRoom;
+
+    /** A party-mate's link comes up and their message lands. */
+    const deliver = (name: string, payload: unknown, peerId: string) => {
+        if (!(peerId in party.linked)) {
+            party.linked[peerId] = {};
+            party.room?.onPeerJoin?.(peerId);
+        }
+        party.actions.get(name)?.onMessage?.(payload, { peerId });
+    };
+
+    const run = {
+        describeForParty: vi.fn(() => ({ dungeonId: 'tiny-woods', runSeed: 7 })),
+        dungeon: () => null,
+        notePartyPresence: () => undefined,
+    };
+
+    TestBed.configureTestingModule({
+        providers: [
+            {
+                provide: SaveService,
+                useValue: {
+                    profileChanges: () => NEVER,
+                    getProfile: async () => ({ teamName: 'Team Me', rankPoints: 0 }),
+                    getLeader: async () => ({ species: 'Eevee', shiny: true }),
+                },
+            },
+            { provide: DungeonRunService, useValue: run },
+            { provide: WORLD_ROOM, useValue: openWorld },
+            { provide: JOIN_ROOM, useValue: fakeJoin },
+        ],
+    });
+    const session = TestBed.inject(PartySessionService);
+    const socket = (): FakeWorldSocket => sockets.at(-1)!;
+
+    /** Connect the world, get welcomed, and stand in `room` with `peers` there. */
+    async function enterWorld(peers: { id: string; d: object }[] = [], room = 'hub') {
+        session.updateLocalStatus({ location: room as 'hub' });
+        expect(session.joinWorld('auto')).toBe(true);
+        await vi.advanceTimersByTimeAsync(0);
+        socket().open();
+        socket().frame(WELCOME);
+        socket().frame({ t: 'peers', room, join: peers, leave: [] });
+        await vi.advanceTimersByTimeAsync(0);
+    }
+
+    /** Every frame the world ever carried, across reconnects. */
+    const worldFrames = () => sockets.flatMap(s => s.sent);
+
+    return { session, opened, sockets, socket, tickets, party, deliver, run, enterWorld, worldFrames };
+}
+
+describe('PartySessionService — world and party held at once (doc 50 §7)', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(async () => {
+        const session = TestBed.inject(PartySessionService);
+        session.leaveWorld();
+        await session.leaveParty();
+        vi.useRealTimers();
+        TestBed.resetTestingModule();
+    });
+
+    describe('the dedupe (§7.2)', () => {
+        it('shows a party-mate once, as the party copy, and strangers as the world sees them', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([
+                { id: 'w-bob', d: worldRecord('Brave Charizard #4821') },
+                { id: 'w-eve', d: worldRecord('Calm Oddish #0007') },
+            ]);
+            // Before Bob's party presence says which world peer he is, he
+            // shows twice: accepted, for up to one heartbeat.
+            h.deliver('presence', { ...MATE, wid: '' }, 'p-bob');
+            expect(h.session.townPeersIn('hub').map(p => p.peerId).sort()).toEqual(['p-bob', 'w-bob', 'w-eve']);
+
+            h.deliver('presence', { ...MATE, wid: 'w-bob' }, 'p-bob');
+            const town = h.session.townPeersIn('hub');
+            expect(town.map(p => p.peerId)).toEqual(['p-bob', 'w-eve']);
+            // The party copy wins: the team name, not the pseudonym.
+            expect(town[0].name).toBe('Team Bolt');
+            expect(town[1].name).toBe('Calm Oddish #0007');
+            expect(h.session.partyPeerForWorldId('w-bob')).toBe('p-bob');
+        });
+
+        it('filters world peers by location like party peers', async () => {
+            const h = harness();
+            await h.enterWorld([{ id: 'w-eve', d: worldRecord('Calm Oddish #0007', 'north') }]);
+            expect(h.session.townPeersIn('hub')).toEqual([]);
+            expect(h.session.townPeersIn('north').map(p => p.peerId)).toEqual(['w-eve']);
+        });
+
+        it('never includes our own world id', async () => {
+            const h = harness();
+            await h.enterWorld([
+                { id: 'w-me', d: worldRecord('Shy Eevee #1200') },
+                { id: 'w-eve', d: worldRecord('Calm Oddish #0007') },
+            ]);
+            h.socket().frame({ t: 'tick', s: { 'w-me': { x: 99 } } });
+            expect(h.session.worldSelfId()).toBe('w-me');
+            expect(h.session.townPeersIn('hub').map(p => p.peerId)).toEqual(['w-eve']);
+        });
+
+        it('tells the party our world id at once, and takes it back on leaving the world', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld();
+            const lastPartyPresence = () =>
+                h.party.sent.filter(s => s.name === 'presence').at(-1)?.payload as { wid?: string };
+            expect(lastPartyPresence().wid).toBe('w-me');
+            h.session.leaveWorld();
+            expect(lastPartyPresence().wid).toBe('');
+        });
+
+        it('keeps a stranger from claiming party-only fields through the world', async () => {
+            const h = harness();
+            await h.enterWorld([
+                { id: 'w-eve', d: { ...worldRecord('Calm Oddish #0007'), wid: 'p-x', floor: 9, homeOwner: 'me' } },
+            ]);
+            const [eve] = h.session.townPeersIn('hub');
+            expect(eve).toMatchObject({ floor: 0, hp: 0 });
+            expect(eve.wid).toBeUndefined();
+            expect(eve.homeOwner).toBeUndefined();
+        });
+    });
+
+    describe('what reaches the world (§6)', () => {
+        it.each([
+            [false, ['q']],
+            [true, ['t', 'q']],
+        ])('never carries a party channel — and Team Talk only with world talk on (%s)', async (on, kinds) => {
+            const flags = BALANCE as { worldTeamTalk: boolean };
+            const before = flags.worldTeamTalk;
+            flags.worldTeamTalk = on;
+            onTestFinished(() => void (flags.worldTeamTalk = before));
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([{ id: 'w-eve', d: worldRecord('Calm Oddish #0007') }]);
+            h.deliver('presence', MATE, 'p-bob');
+
+            h.session.broadcastRunStart('tiny-woods', 42);
+            h.session.sendFloorIntent({ seq: 1, from: 'me', intent: { kind: 'wait' } } as never);
+            h.session.announceTable('t1', 'chess', 'me', 0);
+            h.session.requestWhereabouts();
+            h.session.sendKitchen({ a: 'ckHello', p: {} } as never);
+            h.session.sendChat({ k: 't', p: '', t: 'secret plan', ts: 1, seq: 1 });
+            h.session.sendChat({ k: 'q', p: 'greet.hello', t: '', ts: 2, seq: 2 });
+            h.session.sendEmote('Tackle');
+
+            const frames = h.worldFrames();
+            const actions = new Set(frames.filter(f => f['t'] === 'msg' || f['t'] === 'state').map(f => f['a']));
+            for (const action of actions) expect(['presence', 'chat', 'emote', 'pInvite', 'pInviteRe']).toContain(action);
+            const chats = frames.filter(f => f['a'] === 'chat').map(f => f['d'] as { k: string });
+            expect(chats.map(c => c.k)).toEqual(kinds);
+            expect(frames.filter(f => f['a'] === 'emote')).toEqual([{ t: 'msg', a: 'emote', d: { move: 'Tackle' } }]);
+            // …while the party room still had every one of them.
+            expect(h.party.sent.filter(s => s.name === 'chat')).toHaveLength(2);
+            expect(h.party.sent.some(s => s.name === 'runStart')).toBe(true);
+        });
+
+        it('projects presence onto the town keys and strips every party-only field', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld();
+            h.session.updateLocalStatus({
+                location: 'north', x: 5, y: 6, floor: 3, hp: 4, maxHp: 9, st: 'burn', stg: 'atk:1',
+                atk: 11, def: 12, spa: 13, spd: 14, rc: 1, homeOwner: 'someone', homeRoom: 'den',
+                level: 30, mega: 'x', atStairs: 1, mvs: 'Ember,Tackle', placeKey: 'the-sealed-coast',
+            });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            const states = h.worldFrames().filter(f => f['t'] === 'state');
+            expect(states.length).toBeGreaterThan(0);
+            const allowed: readonly string[] = WORLD_PRESENCE_KEYS;
+            for (const frame of states) {
+                const keys = Object.keys(frame['d'] as object);
+                for (const key of keys) expect(allowed, key).toContain(key);
+                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'mvs', 'dsv', 'dungeonId', 'placeKey']) {
+                    expect(keys).not.toContain(partyOnly);
+                }
+            }
+            const full = states.filter(f => f['full'] === 1).at(-1)!['d'] as Record<string, unknown>;
+            // The coat is town-public like the species (a stranger's shiny
+            // shows in Zosma); the mega forme is not a town key at all.
+            expect(full).toMatchObject({ location: 'north', x: 5, y: 6, name: 'Team Me', species: 'Eevee', shiny: 1 });
+            expect(full).not.toHaveProperty('mega');
+        });
+
+        it('sends the doc 73 pose to the world, with hd and dir always naming one facing', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld();
+            const lastFull = () =>
+                h.worldFrames().filter(f => f['t'] === 'state' && f['full'] === 1).at(-1)!['d'] as Record<string, unknown>;
+
+            h.session.updateLocalStatus({ location: 'north', x: 412.25, y: 96.75, hd: 225, dir: 'up-right' });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(lastFull()).toMatchObject({ x: 412.25, y: 96.75, hd: 225, dir: 'up-right' });
+
+            // A dir-only patch (the dungeon's, a spawn facing) moves hd with it:
+            // the relay never deletes a key, so a stale hd would outrank it.
+            h.session.updateLocalStatus({ dir: 'left' });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(lastFull()).toMatchObject({ hd: 90, dir: 'left' });
+
+            // An hd-only patch is quantized and derives dir.
+            h.session.updateLocalStatus({ hd: 314.6 });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(lastFull()).toMatchObject({ hd: 315, dir: 'down-right' });
+        });
+
+        it('tells the party which dungeon or place it is in, and never the world (doc 69 §8.1)', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld();
+            const lastParty = () =>
+                h.party.sent.filter(s => s.name === 'presence').at(-1)?.payload as Record<string, unknown>;
+            h.session.updateLocalStatus({ location: 'north', x: 1, y: 2, placeKey: 'the-sealed-coast', dungeonId: 'tiny-woods' });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            // Above ground: the place, and no dungeon.
+            expect(lastParty()).toMatchObject({ placeKey: 'the-sealed-coast', dungeonId: '' });
+            h.session.updateLocalStatus({ location: 'dungeon', floor: 2, dungeonId: 'tiny-woods' });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            // Underground: the dungeon, and no place.
+            expect(lastParty()).toMatchObject({ dungeonId: 'tiny-woods', placeKey: '' });
+            // A value the parser would refuse is never sent (it would drop the whole beat).
+            h.session.updateLocalStatus({ location: 'dungeon', dungeonId: 'Not A Slug' });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(lastParty()).toMatchObject({ dungeonId: '' });
+            for (const frame of h.worldFrames()) {
+                const d = frame['d'];
+                if (d && typeof d === 'object') {
+                    expect(d).not.toHaveProperty('dungeonId');
+                    expect(d).not.toHaveProperty('placeKey');
+                }
+            }
+        });
+
+        it('wears a stable three-hex-digit party tag in a party, and none outside one', async () => {
+            expect(partyTag('ABCDEF')).toMatch(/^[0-9a-f]{3}$/);
+            expect(partyTag('ABCDEF')).toBe(partyTag('ABCDEF'));
+            expect(partyTag('ABCDEF')).not.toBe(partyTag('ZZZZZZ'));
+
+            const h = harness();
+            await h.enterWorld();
+            const lastFull = () =>
+                h.worldFrames().filter(f => f['t'] === 'state' && f['full'] === 1).at(-1)!['d'] as Record<string, unknown>;
+            expect(lastFull()).not.toHaveProperty('pt');
+            await h.session.joinParty('ABCDEF');
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(lastFull()['pt']).toBe(partyTag('ABCDEF'));
+            await h.session.leaveParty();
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(lastFull()).not.toHaveProperty('pt');
+        });
+
+        it('sends the invite wire only to one peer, with our current code', async () => {
+            const h = harness();
+            await h.enterWorld([{ id: 'w-eve', d: worldRecord('Calm Oddish #0007') }]);
+            expect(h.session.sendPartyInvite('w-eve')).toBe(false);
+            await h.session.joinParty('ABCDEF');
+            expect(h.session.sendPartyInvite('w-eve')).toBe(true);
+            h.session.sendPartyInviteReply('w-eve', 'busy');
+            expect(h.worldFrames().filter(f => f['a'] === 'pInvite' || f['a'] === 'pInviteRe')).toEqual([
+                { t: 'msg', a: 'pInvite', d: { c: 'ABCDEF', v: 1 }, to: 'w-eve' },
+                { t: 'msg', a: 'pInviteRe', d: { r: 'busy' }, to: 'w-eve' },
+            ]);
+            expect(h.party.sent.some(s => s.name === 'pInvite')).toBe(false);
+        });
+    });
+
+    describe('what the world delivers', () => {
+        it.each([false, true])('tags chat and emotes with the room they came by — Team Talk from strangers only with world talk on (%s)', async on => {
+            const flags = BALANCE as { worldTeamTalk: boolean };
+            const before = flags.worldTeamTalk;
+            flags.worldTeamTalk = on;
+            onTestFinished(() => void (flags.worldTeamTalk = before));
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([{ id: 'w-eve', d: worldRecord('Calm Oddish #0007') }]);
+            const chat = vi.fn();
+            const emote = vi.fn();
+            h.session.onChat = chat;
+            h.session.onEmote = emote;
+            const quick = { k: 'q', p: 'greet.hello', t: '', ts: 1, seq: 1 };
+            h.socket().frame({ t: 'msg', a: 'chat', d: quick, from: 'w-eve' });
+            h.socket().frame({ t: 'msg', a: 'chat', d: { k: 't', p: '', t: 'hi', ts: 2, seq: 2 }, from: 'w-eve' });
+            h.socket().frame({ t: 'msg', a: 'emote', d: { move: 'Growl' }, from: 'w-eve' });
+            h.deliver('chat', quick, 'p-bob');
+            const talk = { k: 't', p: '', t: 'hi', ts: 2, seq: 2 };
+            expect(chat.mock.calls).toEqual([
+                [quick, 'w-eve', 'world'],
+                ...(on ? [[talk, 'w-eve', 'world']] : []),
+                [quick, 'p-bob'],
+            ]);
+            expect(emote.mock.calls).toEqual([['Growl', 'w-eve', 'world']]);
+        });
+
+        it('parses invites and their answers before anyone hears them', async () => {
+            const h = harness();
+            await h.enterWorld([{ id: 'w-eve', d: worldRecord('Calm Oddish #0007') }]);
+            const invites = vi.fn();
+            const replies = vi.fn();
+            h.session.onPartyInvite = invites;
+            h.session.onPartyInviteReply = replies;
+            h.socket().frame({ t: 'msg', a: 'pInvite', d: { c: 'abcdef', v: 1 }, from: 'w-eve' });
+            h.socket().frame({ t: 'msg', a: 'pInvite', d: { c: 'ABCDEF', v: 1 }, from: 'w-eve' });
+            h.socket().frame({ t: 'msg', a: 'pInviteRe', d: { r: 'later' }, from: 'w-eve' });
+            h.socket().frame({ t: 'msg', a: 'pInviteRe', d: { r: 'accept' }, from: 'w-eve' });
+            expect(invites.mock.calls).toEqual([[{ c: 'ABCDEF', v: 1 }, 'w-eve']]);
+            expect(replies.mock.calls).toEqual([[{ r: 'accept' }, 'w-eve']]);
+        });
+
+        it('keeps the world roster', async () => {
+            const h = harness();
+            await h.enterWorld();
+            const entry = { id: 'w-eve', alias: 'Calm Oddish #0007', room: null, away: 'tiny-woods', pt: '3fa' };
+            h.socket().frame({ t: 'roster', full: 1, set: [entry], drop: [] });
+            expect(h.session.worldRoster()).toEqual([entry]);
+        });
+    });
+
+    describe('away (§5.1, §7a.5)', () => {
+        it('goes away into the run’s dungeon, home to no room, and back into a public room', async () => {
+            const h = harness();
+            await h.enterWorld();
+            h.session.updateLocalStatus({ location: 'dungeon', floor: 1 });
+            h.session.updateLocalStatus({ location: 'dungeon', floor: 2 });
+            h.session.updateLocalStatus({ location: 'plot', homeOwner: 'me' });
+            h.session.updateLocalStatus({ location: 'south' });
+            expect(h.socket().framesOf('room')).toEqual([
+                { t: 'room', key: 'hub' },
+                { t: 'room', key: null, away: 'tiny-woods' },
+                { t: 'room', key: null },
+                { t: 'room', key: 'south' },
+            ]);
+        });
+
+        it('does not reconnect a socket lost while away until the player is back in town', async () => {
+            const h = harness();
+            await h.enterWorld();
+            h.session.updateLocalStatus({ location: 'dungeon', floor: 1 });
+            h.socket().drop();
+            await vi.advanceTimersByTimeAsync(BALANCE.worldReconnectMaxMs * 10);
+            expect(h.sockets).toHaveLength(1);
+            // No "Lost connection to Zosma" mid-fight: the seat is being kept.
+            expect(h.session.worldState()).toEqual({ state: 'connecting' });
+            expect(h.session.inWorld()).toBe(true);
+            h.session.updateLocalStatus({ location: 'dungeon', floor: 2 });
+            await vi.advanceTimersByTimeAsync(BALANCE.worldReconnectMaxMs);
+            expect(h.sockets).toHaveLength(1);
+
+            h.session.updateLocalStatus({ location: 'hub' });
+            await vi.advanceTimersByTimeAsync(0);
+            expect(h.sockets).toHaveLength(2);
+            h.socket().open();
+            expect(h.socket().framesOf('hello')[0]).toMatchObject({ resume: 'r.tok' });
+            h.socket().frame(WELCOME);
+            expect(h.session.worldState()).toEqual({ state: 'in' });
+            expect(h.socket().framesOf('room')).toEqual([{ t: 'room', key: 'hub' }]);
+        });
+
+        it('comes back from a long run with a fresh ticket instead of a stale resume', async () => {
+            const h = harness();
+            await h.enterWorld();
+            expect(h.tickets).toHaveLength(1);
+            h.session.updateLocalStatus({ location: 'dungeon', floor: 1 });
+            h.socket().drop();
+            await vi.advanceTimersByTimeAsync(BALANCE.worldResumeTtlMs + 1);
+            h.session.updateLocalStatus({ location: 'hub' });
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            expect(h.tickets).toHaveLength(2);
+            expect(h.socket().framesOf('hello')[0]).toMatchObject({ ticket: 'ticket-1' });
+        });
+    });
+
+    /**
+     * What a town scene draws (#1114 ticket 1b-6): `DistrictScene.peersHere`,
+     * the square's reconcile, the Stadium and the café sign all read
+     * `visibleTownPeers` over this session, with `ChatService.isMuted`.
+     */
+    describe('what a town scene draws (§7.1, §7a.3, §10.3)', () => {
+        const nobodyMuted = () => false;
+
+        it('draws the union with no duplicate party-mate, and never ourselves', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([
+                { id: 'w-me', d: worldRecord('Shy Eevee #1200') },
+                { id: 'w-bob', d: worldRecord('Brave Charizard #4821') },
+                { id: 'w-eve', d: { ...worldRecord('Calm Oddish #0007'), pt: '3a7' } },
+            ]);
+            h.deliver('presence', { ...MATE, wid: 'w-bob' }, 'p-bob');
+
+            const here = visibleTownPeers(h.session, 'hub', nobodyMuted);
+            expect(here.map(p => p.peerId)).toEqual(['p-bob', 'w-eve']);
+            expect(here.map(p => p.name)).toEqual(['Team Bolt', 'Calm Oddish #0007']);
+            // Somewhere else in town, nobody.
+            expect(visibleTownPeers(h.session, 'north', nobodyMuted)).toEqual([]);
+        });
+
+        it('hides a muted stranger, and never a party-mate', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([
+                { id: 'w-bob', d: worldRecord('Brave Charizard #4821') },
+                { id: 'w-eve', d: worldRecord('Calm Oddish #0007') },
+                { id: 'w-sam', d: worldRecord('Quick Pidgey #3310') },
+            ]);
+            h.deliver('presence', { ...MATE, wid: 'w-bob' }, 'p-bob');
+
+            // Eve is muted; so is Bob, under BOTH the names we could know him by.
+            const muted = new Set(['Calm Oddish #0007', 'Brave Charizard #4821', 'Team Bolt']);
+            const here = visibleTownPeers(h.session, 'hub', name => muted.has(name));
+            expect(here.map(p => p.peerId)).toEqual(['p-bob', 'w-sam']);
+        });
+
+        it('hides a muted party-mate’s world copy only while the dedupe has not caught up', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([{ id: 'w-bob', d: worldRecord('Brave Charizard #4821') }]);
+            // His party presence has not said which world peer he is yet.
+            h.deliver('presence', { ...MATE, wid: '' }, 'p-bob');
+            const isMuted = (name: string) => name === 'Brave Charizard #4821';
+            expect(visibleTownPeers(h.session, 'hub', isMuted).map(p => p.peerId)).toEqual(['p-bob']);
+        });
+
+        it('marks a stranger by their tag, and our own party by `wid`, never by `pt`', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            const ours = partyTag('ABCDEF');
+            await h.enterWorld([
+                { id: 'w-bob', d: worldRecord('Brave Charizard #4821') },
+                // A stranger whose tag collides with ours: still a stranger.
+                { id: 'w-eve', d: { ...worldRecord('Calm Oddish #0007'), pt: ours } },
+                { id: 'w-sam', d: worldRecord('Quick Pidgey #3310') },
+            ]);
+            h.deliver('presence', { ...MATE, wid: 'w-bob' }, 'p-bob');
+            const mark = partyTagMark(ours)!;
+            const [bob, eve, sam] = visibleTownPeers(h.session, 'hub', nobodyMuted);
+
+            expect(townGhostLabel(h.session, bob, 'your party')).toEqual({
+                text: `${mark.glyph} Team Bolt · your party`,
+                colour: mark.colour,
+            });
+            expect(townGhostLabel(h.session, eve, 'your party')).toEqual({
+                text: `${mark.glyph} Calm Oddish #0007`,
+                colour: mark.colour,
+            });
+            // No party, no tag: the name as party ghosts have always shown it.
+            expect(townGhostLabel(h.session, sam, 'your party')).toEqual({
+                text: 'Quick Pidgey #3310',
+                colour: PMD_INFO,
+            });
+        });
+
+        it('leaves a party-only session’s labels exactly as they were', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            h.deliver('presence', MATE, 'p-bob');
+            const [bob] = visibleTownPeers(h.session, 'hub', nobodyMuted);
+            expect(townGhostLabel(h.session, bob, 'your party')).toEqual({ text: 'Team Bolt', colour: PMD_INFO });
+        });
+    });
+
+    describe('two rooms, two lifetimes', () => {
+        it('leaving the party leaves the world alone', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([{ id: 'w-eve', d: worldRecord('Calm Oddish #0007') }]);
+            const epoch = h.session.connectionEpoch();
+            await h.session.leaveParty();
+            expect(h.session.connectionEpoch()).toBe(epoch + 1);
+            expect(h.session.inWorld()).toBe(true);
+            expect(h.session.worldState()).toEqual({ state: 'in' });
+            expect(h.socket().closedWith).toBeNull();
+            expect(h.session.townPeersIn('hub').map(p => p.peerId)).toEqual(['w-eve']);
+            expect(recallWorld()?.id).toBe('zosma');
+        });
+
+        it('leaving the world leaves the party alone', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld();
+            h.deliver('presence', MATE, 'p-bob');
+            const epoch = h.session.connectionEpoch();
+            h.session.leaveWorld();
+            expect(h.socket().closedWith).toBe(1000);
+            expect(h.session.inWorld()).toBe(false);
+            expect(h.session.worldState()).toEqual({ state: 'off' });
+            expect(recallWorld()).toBeNull();
+            expect(h.session.connectionEpoch()).toBe(epoch);
+            expect(h.session.shareCode()).toBe('ABCDEF');
+            expect(h.party.leaves).toBe(0);
+            expect(h.session.peers().map(p => p.peerId)).toEqual(['p-bob']);
+            expect(h.session.hasCompany()).toBe(true);
+        });
+
+        it('has company in a world alone, and reports a refusal without touching the party', async () => {
+            const h = harness();
+            expect(h.session.hasCompany()).toBe(false);
+            h.session.joinWorld('zosma');
+            expect(h.session.hasCompany()).toBe(true);
+            expect(h.session.isActive()).toBe(false);
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            h.socket().frame({ t: 'refuse', reason: 'full' });
+            expect(h.session.worldState()).toEqual({ state: 'refused', reason: 'full' });
+            expect(h.session.inWorld()).toBe(false);
+        });
+    });
+
+    describe('the café (#4189, doc 75 §6.1)', () => {
+        function cafeFlag(on: boolean): void {
+            const flags = BALANCE as { worldCafe: boolean };
+            const before = flags.worldCafe;
+            flags.worldCafe = on;
+            onTestFinished(() => void (flags.worldCafe = before));
+        }
+
+        it('forwards the world room’s café state and requests, and drops both with the world', async () => {
+            cafeFlag(true);
+            const h = harness();
+            const heard: unknown[] = [];
+            h.session.onWorldCafe = cafe => heard.push(cafe);
+            await h.enterWorld([], 'restaurant');
+            const state = { ...fakeCafeState(), full: 1 as const };
+            h.socket().frame(state);
+            expect(h.session.worldCafe()).toEqual(state);
+            expect(h.session.sendWorldCafe({ t: 'cafe', op: 'volunteer' })).toBe(true);
+            expect(h.socket().framesOf('cafe')).toEqual([{ t: 'cafe', op: 'volunteer' }]);
+
+            h.session.leaveWorld();
+            expect(h.session.worldCafe()).toBeNull();
+            expect(heard).toEqual([state, null]);
+            expect(h.session.sendWorldCafe({ t: 'cafe', op: 'volunteer' })).toBe(false);
+        });
+
+        it('has no café in a party-only session, even in the restaurant', async () => {
+            cafeFlag(true);
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            h.session.updateLocalStatus({ location: 'restaurant' });
+            await vi.advanceTimersByTimeAsync(0);
+            expect(h.session.worldCafe()).toBeNull();
+            expect(h.session.sendWorldCafe({ t: 'cafe', op: 'volunteer' })).toBe(false);
+            expect(h.party.sent.map(s => s.name)).not.toContain('cafe');
+        });
+    });
+
+    describe('rejoin (§7a.6)', () => {
+        it('reopens the world first, then the party', async () => {
+            rememberWorld('zosma');
+            rememberParty('ABCDEF');
+            const h = harness();
+            TestBed.inject(PartyRejoinService).attemptRejoin();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(h.opened).toEqual(['world:zosma', 'party:ABCDEF']);
+        });
+
+        it('falls back to the party alone when the world refuses', async () => {
+            rememberWorld('zosma');
+            rememberParty('ABCDEF');
+            const h = harness();
+            const rejoin = TestBed.inject(PartyRejoinService);
+            rejoin.attemptRejoin();
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            h.socket().frame({ t: 'refuse', reason: 'closed' });
+            h.deliver('presence', MATE, 'p-bob');
+            TestBed.tick();
+            expect(h.session.worldState()).toEqual({ state: 'refused', reason: 'closed' });
+            expect(rejoin.status()).toBe('rejoined');
+            expect(h.session.shareCode()).toBe('ABCDEF');
+        });
+
+        it('follows a dungeon answer with the world already away', async () => {
+            rememberWorld('zosma');
+            rememberParty('ABCDEF');
+            const h = harness();
+            const rejoin = TestBed.inject(PartyRejoinService);
+            h.session.updateLocalStatus({ location: 'hub' });
+            rejoin.attemptRejoin();
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            h.socket().frame(WELCOME);
+            h.deliver('presence', MATE, 'p-bob');
+            TestBed.tick();
+            expect(rejoin.status()).toBe('rejoined');
+
+            const followed = vi.fn();
+            rejoin.followRejoinedParty(followed);
+            const run = { dungeonId: 'mt-steel', runSeed: 9, floor: 3 };
+            h.deliver('whereAt', { location: 'dungeon', run }, 'p-bob');
+            expect(followed).toHaveBeenCalledWith(run);
+            expect(h.socket().framesOf('room').at(-1)).toEqual({ t: 'room', key: null, away: 'mt-steel' });
+            // The square's own presence beat does not undo it while the follow starts…
+            h.session.updateLocalStatus({ location: 'hub', x: 3 });
+            expect(h.socket().framesOf('room').at(-1)).toEqual({ t: 'room', key: null, away: 'mt-steel' });
+            // …and once the dungeon's does, the run governs the away.
+            h.session.updateLocalStatus({ location: 'dungeon', floor: 3 });
+            expect(h.socket().framesOf('room').at(-1)).toEqual({ t: 'room', key: null, away: 'tiny-woods' });
+        });
+
+        it('lets a pinned away lapse if the follow never reaches the dungeon', async () => {
+            const h = harness();
+            await h.enterWorld();
+            h.session.holdWorldAway('mt-steel');
+            expect(h.socket().framesOf('room').at(-1)).toEqual({ t: 'room', key: null, away: 'mt-steel' });
+            await vi.advanceTimersByTimeAsync(BALANCE.worldAwayPinMs);
+            expect(h.socket().framesOf('room').at(-1)).toEqual({ t: 'room', key: 'hub' });
+        });
+    });
+});

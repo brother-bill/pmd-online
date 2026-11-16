@@ -8,7 +8,7 @@ import SQUARE from '../../../../../../public/maps/square.json';
 import { mapReach } from '../../../../../testing/station-reach';
 import type { MapReach, ObstacleFixture, PromptTarget } from '../../../../../testing/station-reach';
 import { DAILY_VISITOR_PERSONAS } from '../../config/daily-visitor';
-import { getEmoteDef } from '../../../../shared/config/emote-registry';
+import { getEmoteDef } from '../../../multiplayer/config/emote-registry';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import { TALK_TO_KEY, isInteractableKey, pickTalkLine } from '../district/district-interactables';
 import type { DistrictInteractable } from '../district/district-interactables';

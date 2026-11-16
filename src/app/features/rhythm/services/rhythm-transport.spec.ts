@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { RHYTHM_VERSION, type RhythmMessage } from '../../../shared/lib/multiplayer/rhythm-protocol';
-import { ChatService } from '../../../core/services/chat/chat.service';
-import { PartySessionService } from '../../../core/services/party/party-session.service';
+import { RHYTHM_VERSION, type RhythmMessage } from '../../multiplayer/lib/rhythm-protocol';
+import { ChatService } from '../../multiplayer/services/chat.service';
+import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import {
     RHYTHM_TRANSPORT,
     createRhythmTransport,

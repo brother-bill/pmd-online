@@ -64,7 +64,7 @@ section is unchanged.
 ## §2 Transport
 
 One new Trystero action, declared beside `emote` in
-`core/services/party/party-session.service.ts` (the `emote` action is at
+`features/multiplayer/services/party-session.service.ts` (the `emote` action is at
 `:258-262`, its send wrapper at `:373-375`, the callback field at `:199`,
 and `leaveParty()` clears the wrappers at `:290-308`):
 
@@ -101,14 +101,14 @@ writer of its own messages; nothing is contested, nothing is persisted):
   modified client cannot flood a room.
   _(corrected 2026-10-12: no receive floor was built — `chatReceiveFloodMs`
   is in no file under `src/` and never was. The client's rate limit is the
-  local `ChatSendThrottle` only (`shared/lib/chat/chat-protocol.ts:119-123`, on
+  local `ChatSendThrottle` only (`features/multiplayer/lib/chat/chat-protocol.ts:119-123`, on
   `BALANCE.chatRateLimitMs`, `balance.config.ts:2906`); in Zosma the relay
   also limits chat per connection (`apps/pmd-world/src/limits.ts:37`, rate 1,
   burst 3), but the P2P party room has nothing like it. On receive, a peer's
   lines are parsed (`parseChatPayload`, `:44`) and de-duplicated by
   (peerId, seq) in `ChatLog`, and the only per-sender bound is the queue of
   lines parked before that sender's presence lands (`PENDING_PER_PEER`,
-  `core/services/chat/chat.service.ts:66,478`). The "flood floor" that
+  `features/multiplayer/services/chat.service.ts:66,478`). The "flood floor" that
   `chat-protocol.ts:11` and `emote.service.ts:39` mention does not exist.)_
 - **Ordering** for the log is `(ts, peerId)`. Clocks differ between peers by
   seconds at most; a message that arrives with a `ts` older than the log's
@@ -116,7 +116,7 @@ writer of its own messages; nothing is contested, nothing is persisted):
   end rather than inserted, so nothing ever appears "above" what the reader
   already saw.
   _(corrected 2026-10-12: there is no reorder window — `chatReorderWindowMs`
-  was never built. `ChatLog.insert` (`shared/lib/chat/chat-log.ts:225-236`)
+  was never built. `ChatLog.insert` (`features/multiplayer/lib/chat/chat-log.ts:225-236`)
   always insertion-sorts by `compareChatEntries`, (ts, peerId, seq)
   (`chat-protocol.ts:100-104`), however old the `ts`, then trims to
   `BALANCE.chatLogCap` (200). So a late line CAN land above what the reader
@@ -200,7 +200,7 @@ texture key and the bubble nine-slices instead, at an integer source scale.
 — the hub's interact prompt (`:345-355`) exists because setting a position
 before physics resolves lags one step, and the pmd-hub-visuals memory names
 this as a known trap. The anchor is the bubble's TAIL TIP and it is
-computed in one place, `chatBubbleAnchor` (`shared/lib/chat/bubble-anchor.ts`):
+computed in one place, `chatBubbleAnchor` (`features/multiplayer/lib/chat/bubble-anchor.ts`):
 `BALANCE.chatBubbleHeadGapPx` (2) above the topmost pixel the sprite's current
 atlas actually draws, measured once per texture. It replaced a fixed `y - 26`
 in the square and `0.55 × frame height` in the dungeon, which floated the
@@ -228,7 +228,7 @@ sender replaces the bubble immediately; a third arriving inside
 _(corrected 2026-10-12: the numbers are `chatBubbleMinMs: 4500` and
 `chatBubblePerCharMs: 60` (`balance.config.ts:2919-2920`, raised on
 2026-09-29), with no cap — `chatBubbleMaxMs` and `chatBubbleQueueMs` do not
-exist. `ChatBubbleManager.show` (`shared/lib/chat/chat-bubbles.ts:60-74`)
+exist. `ChatBubbleManager.show` (`features/multiplayer/lib/chat/chat-bubbles.ts:60-74`)
 replaces a speaker's bubble on every message, with no queue; an emote passes
 its own `lifetimeMs`.)_
 
@@ -260,7 +260,7 @@ present in every scene, and never clipped. `base-ui-overlay.component.html`
 (the other candidate, beside `<app-debug-menu>`) would give free scaling but
 loses the portrait phone entirely.
 
-**Component:** `shared/components/overlays/chat/chat-widget.component.ts`.
+**Component:** `features/multiplayer/ui/chat/chat-widget.component.ts`.
 `ChatService` owns chat transport, throttling and mutes. `ChatTranscript`
 combines its entries with `DungeonTurnStore.messages()` in local arrival order,
 without adding timestamps to deterministic combat state. The displayed history
@@ -396,8 +396,8 @@ scene: dungeon → `stairs`, `wait`, `follow`; hub → `hi`, `ready`, `visit`;
 pond/dojo/yard/plot scenes → their group's first three. Everything else is
 grouped below.
 
-**UI.** Shipped as `shared/components/overlays/chat/chat-widget.component.ts`
-over `shared/config/quick-chat.config.ts` — there is no
+**UI.** Shipped as `features/multiplayer/ui/chat/chat-widget.component.ts`
+over `features/multiplayer/config/quick-chat.config.ts` — there is no
 `quick-chat-menu.component.ts`. It wraps `LibGameMenuComponent` the way
 `menu-overlay.component.ts` does (retro cursor, `--lib-game-menu-*` tokens):
 d-pad/arrows + A/Enter, **number keys 1–9** select the top rows on desktop,
@@ -466,7 +466,7 @@ on send and receive, and is pmd-contracts' `filterChatText`, the one list
 the Zosma relay also runs. In Zosma, "nothing is stored" has one exception:
 the hash of a REPORTED line goes into the relay's log, never the line, doc
 50 §11.)* If a wordlist is ever wanted, the
-shape is a `shared/lib/chat/chat-filter.ts` module (per-locale lists as data,
+shape is a `features/multiplayer/lib/chat/chat-filter.ts` module (per-locale lists as data,
 normalized matching, replacement with `▯` glyphs, applied on send and on
 receive so a modified client cannot bypass it for others). It is a content
 file and a two-call insertion; nothing else in this document changes.
@@ -551,7 +551,7 @@ Chatter entries follow doc 20 §5's `ChatterDef` shape (`requires.beats:
   reorder window appends rather than inserts, log cap 200, mute drops `t`
   and glyph-only renders `q`.
 - ~~`chat-sim.spec.ts`~~ — never created under that name; the two-peer
-  exchange is covered by `core/services/party/party-chat-roundtrip.spec.ts`
+  exchange is covered by `features/multiplayer/services/party-chat-roundtrip.spec.ts`
   plus `chat-log.spec.ts` / `chat-transcript.spec.ts`. Two in-memory peers
   exchanging via a fake action,
   modeled on `floor-sim.spec.ts:28-40`'s seeded-state helpers: both logs
@@ -611,7 +611,7 @@ vocabulary that a peer can never mint a new member of. A third `k` on
 
 ### §11.1 Three kinds, one registry
 
-`shared/config/emote-registry.ts`, data-only, the `swatch-registry.ts` shape:
+`features/multiplayer/config/emote-registry.ts`, data-only, the `swatch-registry.ts` shape:
 
 | kind | what the player sees | art source |
 |---|---|---|
@@ -666,7 +666,7 @@ mute on a surface that has no particle layer.
 The glyph bubble and the particle go up **together**, glyph first. The
 sheets are authored centered on the head and reach up to 26 px above it, so
 with the bubble sitting on the head (§3) they would overlap; instead
-`placeEmoteParticle` (`shared/lib/emote/emote-particle-placement.ts`) draws
+`placeEmoteParticle` (`features/multiplayer/lib/emote/emote-particle-placement.ts`) draws
 the particle **above the bubble**, still centered over the speaker, its center
 `BALANCE.emoteParticleOverBubblePx` (12, the furthest any sheet draws below
 its center) over the bubble's top edge — and **beside** it, level with the
@@ -678,7 +678,7 @@ the particle plays on the head.
 
 ### §11.2 The wheel
 
-`shared/components/overlays/emote-wheel/` — a sibling of
+`features/multiplayer/ui/emote-wheel/` — a sibling of
 `<app-chat-widget>` in `phaser-game.component.html`, screen space, for §4's
 reasons (a portrait phone's canvas box is a 390×180 strip and a radial menu
 clipped to it is not a radial menu). `dungeon-move-wheel.component.ts` is
@@ -796,13 +796,13 @@ for it: `EmoteService.grantPurchase()` instead of `addToBag`, after the same
 
 ## Definition of done
 
-- [x] `chat` action + `ChatPayload` + `onChat`, cleared in `leaveParty()` — shipped (`shared/lib/chat/chat-protocol.ts`, `parseChatPayload`)
-- [x] `ChatService` (log, throttle, flood floor, ordering, mute) — shipped (`core/services/chat/chat.service.ts`, `chat-log.ts`, `chat-filter.ts`)
+- [x] `chat` action + `ChatPayload` + `onChat`, cleared in `leaveParty()` — shipped (`features/multiplayer/lib/chat/chat-protocol.ts`, `parseChatPayload`)
+- [x] `ChatService` (log, throttle, flood floor, ordering, mute) — shipped (`features/multiplayer/services/chat.service.ts`, `chat-log.ts`, `chat-filter.ts`)
 - [x] `SpeechBubble` factory; hub and dungeon scenes glue bubbles on `postupdate` and destroy on shutdown — shipped (`shared/lib/canvas-text/speech-bubble.ts`, `chat-bubbles.ts`; the ambient-NPC layer reuses it on a second `ChatBubbleManager`)
-- [x] Corner widget mounted in `phaser-game.component.html`; desktop pill/panel; portrait deck tab; landscape panel — shipped as `shared/components/overlays/chat/chat-widget.component.ts` (+ #201: a resting transparent state, Enter to compose, a parkable panel)
+- [x] Corner widget mounted in `phaser-game.component.html`; desktop pill/panel; portrait deck tab; landscape panel — shipped as `features/multiplayer/ui/chat/chat-widget.component.ts` (+ #201: a resting transparent state, Enter to compose, a parkable panel)
 - [x] Dungeon/district `isUiCaptured` gates include `chat.inputCaptured()`; `T` / `Y` / `/` open; Esc returns to gameplay — shipped: `dungeon.scene.ts:2419`, `district.scene.ts:787`, `guild-grounds.scene.ts:176` (plus `landing.scene.ts:105`, `hub-world.scene.ts:331`); `CHAT_TOGGLE_KEYS = ['t', 'y', '/']` (`chat-widget.component.ts:92`, a toggle, handled at `:1580`); Esc in the field or the open panel calls `closePanel()`, which hands focus back to the canvas (`chat-widget.component.ts:1561,1704,1720`)
 - [ ] Gamepad action set with overlay-prefixed ids; touch button; native `<input>`
-- [x] Quick Chat: 60 keys × 3 locales, context top row, collection via `rank.config.ts` + `pmdTownRecords.quickChatUnlocked` — shipped (`shared/config/quick-chat.config.ts`)
+- [x] Quick Chat: 60 keys × 3 locales, context top row, collection via `rank.config.ts` + `pmdTownRecords.quickChatUnlocked` — shipped (`features/multiplayer/config/quick-chat.config.ts`)
 - [x] Team Talk on in a party + settings switch; first-focus notice; mute by team-name hash — shipped: `teamTalk` defaults on (`chat.service.ts:39,155`; it works solo too, see §7), the switch is `audio-settings-dialog.component.ts:148` (`setTeamTalkOn`), the send path `chat-widget.component.ts:1750` → `chat.service.ts:293` `sendTeamTalk`; mutes are `hashTeamName` sets in `profile.settings.chatMutedNameHashes` (`chat.service.ts:40,456`) rather than §7's `pmdTownRecords.mutedPeers`. The notice shipped as a standing line, not a first-focus one-shot: `story.chat.sessionNotice` under the panel's Help disclosure (`chat-widget.component.ts:350`), and no `story.chat.notice.*` keys exist
 - [ ] Charter gating + the §8 keys; `validate:story-keys` green
 - [ ] §9 checklist verified on keyboard, pad and touch
@@ -856,10 +856,10 @@ and gated on the Charter once T0 merges (say so in the PR).
 > save from before the move keeps its phrases.
 
 **Touches (narrow, so it serializes only where it must):**
-`src/app/core/services/party/party-session.service.ts`,
-`src/app/core/services/chat/**`,
-`src/app/shared/components/overlays/chat/**`,
-`src/app/shared/lib/chat/**`,
+`src/app/features/multiplayer/services/party-session.service.ts`,
+`src/app/features/multiplayer/services/**`,
+`src/app/features/multiplayer/ui/chat/**`,
+`src/app/features/multiplayer/lib/chat/**`,
 `src/app/shared/lib/canvas-text/speech-bubble.ts`,
 `src/app/core/components/phaser-game/phaser-game.component.html`,
 `src/app/features/town/scenes/hub-world/hub-world.scene.ts`,
@@ -891,12 +891,12 @@ the emote rides the bubble/event path T1 built and adds one character to
 its wire format.
 
 **Touches:**
-`src/app/shared/config/emote-registry.ts` (new),
-`src/app/shared/lib/emote/**` (new),
-`src/app/shared/components/overlays/emote-wheel/**` (new),
-`src/app/core/services/emote/**` (new),
-`src/app/shared/lib/chat/{chat-protocol,chat-log}.ts`,
-`src/app/core/services/chat/chat.service.ts`,
+`src/app/features/multiplayer/config/emote-registry.ts` (new),
+`src/app/features/multiplayer/lib/emote/**` (new),
+`src/app/features/multiplayer/ui/emote-wheel/**` (new),
+`src/app/features/multiplayer/services/**` (new),
+`src/app/features/multiplayer/lib/chat/{chat-protocol,chat-log}.ts`,
+`src/app/features/multiplayer/services/chat.service.ts`,
 `src/app/shared/events/event-types.ts`,
 `src/app/core/scenes/{hub-world,dungeon}/*.scene.ts`,
 `src/app/shared/config/{balance,shop,fishing}.config.ts`,

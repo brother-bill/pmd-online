@@ -12,9 +12,9 @@ import {
     type FakeSprite,
 } from '../../../../../testing/phaser-scene.fake';
 import { BALANCE } from '../../../config/balance.config';
-import { chatBubbleAnchor } from '../../chat/bubble-anchor';
-import { ChatBubbleManager } from '../../chat/chat-bubbles';
-import { overheadStackFor } from '../../chat/overhead-stack';
+import { chatBubbleAnchor } from '../../../../features/multiplayer/lib/chat/bubble-anchor';
+import { ChatBubbleManager } from '../../../../features/multiplayer/lib/chat/chat-bubbles';
+import { overheadStackFor } from '../../../../features/multiplayer/lib/chat/overhead-stack';
 import { DEFAULT_PMD_STAT_STAGES } from '../../pokemon-data';
 import { STATUS_META } from '../turn-system/status-engine';
 import type { EntityStatus, StatusType } from '../turn-system/entity-types';

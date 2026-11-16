@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { arenaSlotsAround, buildBossArena } from './boss-arena-builder';
-import { assignArenaSlots } from '../../multiplayer/mp-spawn';
+import { assignArenaSlots } from '../../../../features/multiplayer/lib/mp-spawn';
 import { TerrainType } from '../../dungeon-mystery';
 
 /**

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FISHING_PRIZES } from '../../fishing/config/fishing.config';
 import { getFurnitureDef } from '../../home/config/furniture-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
-import { QUICK_CHAT_GROUPS, baseQuickChatIds, findQuickChatGroup } from '../../../shared/config/quick-chat.config';
+import { QUICK_CHAT_GROUPS, baseQuickChatIds, findQuickChatGroup } from '../../multiplayer/config/quick-chat.config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { YARD_PRIZES, yardPrizeOnSale } from './yard-prizes';
 import { YARD_GAMES } from '../../../shared/lib/minigames/yard-games';

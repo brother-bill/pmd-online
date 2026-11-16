@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { getDish } from '../../../../shared/config/recipes.config';
 import { CUSTOMER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { chatBubbleAnchor } from '../../../../shared/lib/chat/bubble-anchor';
+import { chatBubbleAnchor } from '../../../../features/multiplayer/lib/chat/bubble-anchor';
 import { CutsceneStage, stageDirection } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { PokemonLoaderService } from '../../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import type { CustomerMember, CustomerState, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';

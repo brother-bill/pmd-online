@@ -77,7 +77,7 @@ shares only relay.mostro.network with 0.25.2, the relay that relays
 nothing. A routine lockfile refresh would have left old and new builds with
 no working relay in common.
 
-**The fix** (`shared/config/signaling.config.ts`): pass
+**The fix** (`features/multiplayer/config/signaling.config.ts`): pass
 `relayConfig.urls` explicitly with six relays that each delivered 5/5 in
 the probe. They run four different relay implementations (strfry, bucket,
 nostr-rs-relay, nogringo) on six separate domains, and all six are in
@@ -152,7 +152,7 @@ relays' NIP-11 `software` and a connect-probe run are in
 
 `PartySessionService.connectionDiagnostics()` returns a sanitized snapshot of
 the current party. It is built from the browser's own
-`RTCPeerConnection.getStats()` by `shared/lib/multiplayer/connection-diagnostics.ts`:
+`RTCPeerConnection.getStats()` by `features/multiplayer/lib/connection-diagnostics.ts`:
 
 | Field | Source | Honest about |
 |---|---|---|

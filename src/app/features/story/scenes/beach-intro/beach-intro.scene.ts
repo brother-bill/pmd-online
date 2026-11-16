@@ -2,7 +2,7 @@ import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../service
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
-import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import type { StorySaySession } from '../../../../core/services/dialog/story-say.service';
 import { inject } from '@angular/core';
 import Phaser from 'phaser';

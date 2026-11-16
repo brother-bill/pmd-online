@@ -56,7 +56,7 @@ const NO_X_FRAMES: Record<string, { component: string; openedIn: string }> = {
         component: 'DungeonDefeatDialogComponent',
         openedIn: 'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-result-overlay.component.ts',
     },
-    'src/app/shared/components/dialog/spar-result-dialog/spar-result-dialog.component.ts': {
+    'src/app/features/multiplayer/ui/dialog/spar-result-dialog/spar-result-dialog.component.ts': {
         component: 'SparResultDialogComponent',
         openedIn: 'src/app/core/scenes/dungeon/dungeon.scene.ts',
     },

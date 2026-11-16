@@ -5,7 +5,7 @@ import { AttackTimeline } from '../../../shared/lib/dungeon/turn-system/attack-t
 import { AppEvents, EventBus } from '../../../shared/events';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { HostStrikeRequest, HostStrikeTicket } from '../../../shared/lib/dungeon/turn-system';
-import type { ReplicatedHit } from '../../../shared/lib/multiplayer/protocol';
+import type { ReplicatedHit } from '../../../features/multiplayer/lib/protocol';
 
 /**
  * Doc 55 §4.4–§4.6 (ticket 7), at the scene seam. A non-host attacker on a

@@ -21,9 +21,9 @@ import { resolvePartyItem } from './party-strike-resolver';
 import { applyCombatSheet, RemotePeerEntity } from './remote-peer-entity';
 import { gameplayRng, seedGameplayRng } from '../rng';
 import { mulberry32 } from '@singularity/pmd-contracts';
-import { FloorHost } from '../../multiplayer/floor-host';
-import { initialFloorState, upsertPeer } from '../../multiplayer/floor-state';
-import { parseFloorEvent } from '../../multiplayer/parse';
+import { FloorHost } from '../../../../features/multiplayer/lib/floor-host';
+import { initialFloorState, upsertPeer } from '../../../../features/multiplayer/lib/floor-state';
+import { parseFloorEvent } from '../../../../features/multiplayer/lib/parse';
 import { DungeonScene } from '../../../../core/scenes/dungeon/dungeon.scene';
 
 /**

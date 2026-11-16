@@ -4,8 +4,8 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { getModelHome } from '../config/model-homes';
 import { boundHomeSnapshot, sanitizeHomeSnapshot } from '../lib/home-snapshot';
 import type { HomeSnapshot, SnapshotPlots } from '../lib/home-snapshot';
-import type { PlotDirtyPayload } from '../../../shared/lib/multiplayer/protocol';
-import { PartySessionService } from '../../../core/services/party/party-session.service';
+import type { PlotDirtyPayload } from '../../multiplayer/lib/protocol';
+import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { HomeService } from './home.service';
 import { FriendPlotsService } from './friend-plots.service';
 

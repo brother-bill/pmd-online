@@ -2,7 +2,7 @@ import type { EnvironmentInjector } from '@angular/core';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { RhythmChartIdentity, RhythmHit } from '../lib/rhythm-sync';
-import { RHYTHM_VERSION } from '../../../shared/lib/multiplayer/rhythm-protocol';
+import { RHYTHM_VERSION } from '../../multiplayer/lib/rhythm-protocol';
 import {
     FakeRhythmRoom,
     FakeTime,

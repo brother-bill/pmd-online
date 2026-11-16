@@ -867,8 +867,8 @@ authored line ("The mats are empty.") behind the tab so T5b has a home.
 for the lobby — if T4 has not landed, ship a minimal seat list inside the
 Spar tab on the party roster and say so in the PR.
 
-**touches:** `src/app/shared/lib/multiplayer/**`,
-`src/app/core/services/party/**`,
+**touches:** `src/app/features/multiplayer/lib/**`,
+`src/app/features/multiplayer/services/**`,
 `src/app/shared/lib/dungeon/turn-system/remote-peer-entity.ts`,
 `src/app/shared/lib/dungeon/turn-system/turn-engine.ts`,
 `src/app/shared/components/overlays/dungeon-hud-overlay/party-sidebar.component.ts`,

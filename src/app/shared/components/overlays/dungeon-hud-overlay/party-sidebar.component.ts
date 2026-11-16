@@ -14,26 +14,26 @@ import {
     PartySessionService,
     type PeerConnectionView,
     type PeerPresence,
-} from '../../../../core/services/party/party-session.service';
-import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
-import { ChatService } from '../../../../core/services/chat/chat.service';
+} from '../../../../features/multiplayer/services/party-session.service';
+import { FloorSyncService } from '../../../../features/multiplayer/services/floor-sync.service';
+import { ChatService } from '../../../../features/multiplayer/services/chat.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
-import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
-import { TurnClockAnnouncer, visibleTurnClocks } from '../../../lib/multiplayer/turn-clock';
-import { teamLetter, teamShape } from '../../../lib/multiplayer/dojo-ruleset';
+import { DANGER_RANGE_TILES } from '../../../../features/multiplayer/lib/floor-state';
+import { TurnClockAnnouncer, visibleTurnClocks } from '../../../../features/multiplayer/lib/turn-clock';
+import { teamLetter, teamShape } from '../../../../features/multiplayer/lib/dojo-ruleset';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
 import {
     CONNECTION_CHIP_KEY,
     CONNECTION_TEXT,
     openPartyStatus,
-} from '../../dialog/party-status-dialog/party-status-dialog.component';
+} from '../../../../features/multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { RegisteredSealComponent } from '../../registered-seal/registered-seal.component';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { rankBadgeView } from '../../../config/rank.config';
 import { REGISTERED_LABEL_KEY, UNREGISTERED_LABEL_KEY } from '../../../config/registry.config';
-import { locationLabelFor } from '../../../lib/multiplayer/location-label';
-import { parsePresenceStatuses } from '../../../lib/multiplayer/party-status';
+import { locationLabelFor } from '../../../../features/multiplayer/lib/location-label';
+import { parsePresenceStatuses } from '../../../../features/multiplayer/lib/party-status';
 import { statusNameKey } from '../../../lib/status/status-name';
 import type { StatusType } from '../../../lib/dungeon/turn-system';
 import { clamp } from '../../../lib/util/clamp';

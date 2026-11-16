@@ -1053,7 +1053,7 @@ deleted in W5a — §3.1's note.)_
 `src/app/shared/enums/scenes.ts`,
 `src/app/features/home/config/home.config.ts`,
 `src/app/core/services/database/**`,
-`src/app/core/services/party/party-session.service.ts`,
+`src/app/features/multiplayer/services/party-session.service.ts`,
 `apps/pmd-online/public/i18n/**`.
 **Acceptance:** walking left off the hub reaches the plot and back with no
 dialog on the path; a save without `square.plot` sees the sign and the
@@ -1103,7 +1103,7 @@ entity registered in `mikro-orm.config.ts` `entities`; `PmdHomeSchema` in
 `@Public()` on the reads and a named throttler on the PUT; 404-not-403.
 **Depends on:** T2b, doc 21 M-A, the contracts `home?` field.
 **Touches (client):** `src/app/features/home/scenes/**`,
-`src/app/core/services/party/**`,
+`src/app/features/multiplayer/services/**`,
 `src/app/features/home/services/**`,
 `src/app/shared/components/dialog/home-directory/**`.
 **Touches (server):** `apps/api-time/src/app-modules/pmd/**`,

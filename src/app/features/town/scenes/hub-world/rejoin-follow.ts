@@ -1,6 +1,6 @@
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import type { RunResume } from '../../../../core/services/dungeon-run/dungeon-run.service';
-import type { RunStartPayload } from '../../../../shared/lib/multiplayer/protocol';
+import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 
 /**
  * What a parked expedition means for a party run we are about to follow

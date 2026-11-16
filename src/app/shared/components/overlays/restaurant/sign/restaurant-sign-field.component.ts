@@ -17,7 +17,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { BALANCE } from '../../../../config/balance.config';
 import { CAFE_NAME_DEFAULT_KEY, CAFE_NAME_REFUSAL_KEYS, checkCafeName } from '../../../../lib/kitchen/cafe-sign';
-import { ChatKeyboardComponent } from '../../chat/chat-keyboard.component';
+import { ChatKeyboardComponent } from '../../../../../features/multiplayer/ui/chat/chat-keyboard.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 let nextId = 0;

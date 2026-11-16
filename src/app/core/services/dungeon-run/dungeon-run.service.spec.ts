@@ -14,7 +14,7 @@ import { firstClearLevelCap } from '../../../shared/lib/dungeon/progression/firs
 import type { TurnMessage } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import type { joinRoom } from 'trystero';
-import { JOIN_ROOM, PartySessionService } from '../party/party-session.service';
+import { JOIN_ROOM, PartySessionService } from '../../../features/multiplayer/services/party-session.service';
 import { SaveService } from '../save/save.service';
 
 describe('DungeonRunService', () => {

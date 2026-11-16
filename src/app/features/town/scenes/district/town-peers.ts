@@ -1,7 +1,7 @@
 import type { PresenceLocation } from '../../../../shared/config/scene-registry';
-import { partyTagMark } from '../../../../shared/config/party-tag.config';
+import { partyTagMark } from '../../../multiplayer/config/party-tag.config';
 import { PMD_INFO } from '../../../../shared/config/ui-colours.config';
-import type { PeerPresence } from '../../../../core/services/party/party-session.service';
+import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 
 /**
  * Who a town room draws, and what their label says (doc 50 §7.1, §7a.3,

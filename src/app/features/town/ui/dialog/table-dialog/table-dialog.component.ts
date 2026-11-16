@@ -9,7 +9,7 @@ import {
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../../core/services/asset.service';
-import { TableSessionService } from '../../../../../core/services/party/table-session.service';
+import { TableSessionService } from '../../../../multiplayer/services/table-session.service';
 import { getPersona } from '../../../config/yard-personas';
 import { YARD_GAMES, YARD_GAME_IDS } from '../../../../../shared/lib/minigames/yard-games';
 import type { MinigameArt, MinigameView } from '../../../../../shared/lib/minigames/minigame-def';

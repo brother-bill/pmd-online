@@ -1409,7 +1409,7 @@ describe('UI magnification — the formulas behind the retired browser probes', 
         ].map(match => match[1].trim());
 
     describe('the chat widget, a screen-space overlay sibling', () => {
-        const widget = read('src/app/shared/components/overlays/chat/chat-widget.component.ts');
+        const widget = read('src/app/features/multiplayer/ui/chat/chat-widget.component.ts');
         const styles = widget.slice(widget.indexOf('styles: ['));
         const fontSizes = declarations(styles, 'font-size');
         const HOST_FONT =
@@ -1993,12 +1993,12 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
             'src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.scss',
             'src/app/features/town/ui/hub-clock/hub-clock.component.ts',
             'src/app/shared/components/overlays/hud-dock/hud-dock.component.ts',
-            'src/app/shared/components/overlays/chat/chat-widget.component.ts',
+            'src/app/features/multiplayer/ui/chat/chat-widget.component.ts',
             'src/app/shared/components/overlays/touch-controls/touch-controls.component.ts',
-            'src/app/shared/components/overlays/emote-wheel/emote-wheel.component.ts',
+            'src/app/features/multiplayer/ui/emote-wheel/emote-wheel.component.ts',
             'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component.ts',
             'src/app/shared/components/overlays/gift-prompt/gift-prompt.component.ts',
-            'src/app/shared/components/overlays/party-rejoin/party-rejoin-banner.component.ts',
+            'src/app/features/multiplayer/ui/party-rejoin/party-rejoin-banner.component.ts',
             'src/app/features/story/ui/story-dev/story-dev-banner.component.ts',
             'src/app/shared/components/overlays/app-update/app-update-prompt.component.ts',
             'src/app/shared/components/overlays/map-preview/map-preview-banner.component.ts',

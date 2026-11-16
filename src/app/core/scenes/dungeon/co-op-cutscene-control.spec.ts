@@ -7,10 +7,10 @@ import { StoryScript } from '../../../features/story/lib/story-script';
 import type { BossEncounterContext } from './boss-cutscene';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { bossEncounter, GUARDIAN_TEMPLATE_SHORT } from '../../../shared/config/boss-encounters.config';
-import { PartyVoteService, PartyVoteCancelledError, PartyVoteUnsupportedError } from '../../services/party/party-vote.service';
-import { PartySessionService } from '../../services/party/party-session.service';
+import { PartyVoteService, PartyVoteCancelledError, PartyVoteUnsupportedError } from '../../../features/multiplayer/services/party-vote.service';
+import { PartySessionService } from '../../../features/multiplayer/services/party-session.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { PartyVoteMessage } from '../../../shared/lib/multiplayer/party-vote';
+import type { PartyVoteMessage } from '../../../features/multiplayer/lib/party-vote';
 import type { StoryLine } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 const proto = DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;

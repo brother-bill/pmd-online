@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PeerPresence } from '../../../core/services/party/party-session.service';
+import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import { plotFrame } from './plot-frame';
 import type { PlotFrameInput } from './plot-frame';
 import { roomPeers } from './room-frame';

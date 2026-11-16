@@ -6,14 +6,14 @@ import { TranslationService } from '@singularity/ngx-utils';
 import {
     PartySessionService,
     type PeerPresence,
-} from '../../../../core/services/party/party-session.service';
-import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
-import { ChatService } from '../../../../core/services/chat/chat.service';
+} from '../../../../features/multiplayer/services/party-session.service';
+import { FloorSyncService } from '../../../../features/multiplayer/services/floor-sync.service';
+import { ChatService } from '../../../../features/multiplayer/services/chat.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { BALANCE } from '../../../config/balance.config';
-import type { PeerConnectionView } from '../../../lib/multiplayer/party-status';
+import type { PeerConnectionView } from '../../../../features/multiplayer/lib/party-status';
 import { PartySidebarComponent } from './party-sidebar.component';
 import { HUD_ICON_PATHS } from './hud-icon.component';
 import { WEATHER_ICONS } from './leader-panel/weather-name';

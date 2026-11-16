@@ -1,7 +1,7 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { RHYTHM } from '../config/rhythm.config';
-import { parseRhythmMessage } from '../../../shared/lib/multiplayer/parse';
-import { RHYTHM_LIMITS, RHYTHM_VERSION } from '../../../shared/lib/multiplayer/rhythm-protocol';
+import { parseRhythmMessage } from '../../multiplayer/lib/parse';
+import { RHYTHM_LIMITS, RHYTHM_VERSION } from '../../multiplayer/lib/rhythm-protocol';
 import { parseBeatmap } from './beatmap';
 import {
     anchorAt,

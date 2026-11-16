@@ -23,7 +23,7 @@ import { TurnEngine } from './turn-engine';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import { bankedLevel, firstClearEntrant, firstClearLevelCap } from '../progression/first-clear-cap';
 import { xpForLevel } from '../progression/xp-engine';
-import { parseRunStart } from '../../multiplayer/parse';
+import { parseRunStart } from '../../../../features/multiplayer/lib/parse';
 
 /**
  * The first-clear cap in a live run (doc 02 §3.1): what the ENGINE does with

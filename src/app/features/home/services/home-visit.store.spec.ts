@@ -4,7 +4,7 @@ import { MODEL_HOMES } from '../config/model-homes';
 import { HomeVisitStore } from './home-visit.store';
 import { HomeService } from './home.service';
 import type { HomeVisitResult } from './home.service';
-import { PartySessionService } from '../../../core/services/party/party-session.service';
+import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { HomeResidentsService } from './home-residents.service';

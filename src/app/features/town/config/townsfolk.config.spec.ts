@@ -11,7 +11,7 @@ import type { DistrictStationDef } from '../scenes/district/district-stations';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from '../scenes/district/guild-grounds-stations';
 import { SOUTH_DESCRIPTOR, SOUTH_STATIONS } from '../scenes/district/landing-stations';
 import { TALK_TO_KEY } from '../scenes/district/district-interactables';
-import { getEmoteDef } from '../../../shared/config/emote-registry';
+import { getEmoteDef } from '../../multiplayer/config/emote-registry';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import {
     TOWNSFOLK_BY_SPECIES,

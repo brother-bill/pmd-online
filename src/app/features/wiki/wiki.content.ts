@@ -1,4 +1,4 @@
-import { DANGER_RANGE_TILES } from '../../shared/lib/multiplayer/floor-state';
+import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import {
@@ -1121,8 +1121,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/shared/lib/dungeon/turn-system/turn-engine.ts',
             'src/app/shared/lib/dungeon/turn-system/iq-skills.ts',
-            'src/app/core/services/party/floor-sync.service.ts',
-            'src/app/shared/lib/multiplayer/floor-state.ts',
+            'src/app/features/multiplayer/services/floor-sync.service.ts',
+            'src/app/features/multiplayer/lib/floor-state.ts',
             'src/app/features/town/scenes/hub-world/hub-world.scene.ts',
             'src/app/shared/lib/rescue-code/rescue-code.ts',
             'src/app/features/town/config/town-features.ts',
@@ -1707,15 +1707,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'A party is peer to peer, the dungeon is shared by its seed, the public town has one relay, and your save is always yours.',
         sources: [
             'docs/design/10-multiplayer.md',
-            'src/app/core/services/party/party-session.service.ts',
-            'src/app/core/services/party/party-invite.service.ts',
-            'src/app/shared/lib/multiplayer/world-room.ts',
-            'src/app/shared/lib/multiplayer/intent-outbox.ts',
+            'src/app/features/multiplayer/services/party-session.service.ts',
+            'src/app/features/multiplayer/services/party-invite.service.ts',
+            'src/app/features/multiplayer/lib/world-room.ts',
+            'src/app/features/multiplayer/lib/intent-outbox.ts',
             'src/app/features/rhythm/services/rhythm-session.service.ts',
-            'src/app/core/services/party/party-rejoin.service.ts',
-            'src/app/core/services/party/floor-sync.service.ts',
-            'src/app/core/services/chat/chat.service.ts',
-            'src/app/shared/lib/multiplayer/floor-host.ts',
+            'src/app/features/multiplayer/services/party-rejoin.service.ts',
+            'src/app/features/multiplayer/services/floor-sync.service.ts',
+            'src/app/features/multiplayer/services/chat.service.ts',
+            'src/app/features/multiplayer/lib/floor-host.ts',
             'src/app/shared/lib/dungeon/rng.ts',
             'src/app/shared/lib/dungeon/turn-system/entity-types.ts',
             'src/app/core/services/database/database.service.ts',
@@ -1933,7 +1933,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'dojo', title: 'The dojo',
         summary: 'Practice against authored teams and take part in friendly sparring.',
-        sources: ['src/app/features/town/config/dojo.config.ts', 'src/app/core/services/party/dojo-session.service.ts'],
+        sources: ['src/app/features/town/config/dojo.config.ts', 'src/app/features/multiplayer/services/dojo-session.service.ts'],
         topics: [
             { title: 'The belt ladder', paragraphs: [
                 'Solo bouts award a belt on the first clear and unlock the next challenge. The ladder runs from Marowak through the Bidoof gang, Magnemite patrol, Kecleon dispute, Team Rascal, Team Alakazam, and a final Marowak bout.',
@@ -2020,7 +2020,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/minigames/rock-paper-scissors.ts',
             'src/app/features/town/config/yard-prizes.ts',
             'src/app/features/town/services/yard-prize.service.ts',
-            'src/app/core/services/party/table-session.service.ts',
+            'src/app/features/multiplayer/services/table-session.service.ts',
             'src/app/features/rhythm/scenes/club.scene.ts',
         ],
         topics: [
@@ -2076,10 +2076,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Hand items to a friend in your party, or buy and sell through Pelipper’s Post — two different things with two different rules.',
         sources: [
             'src/app/shared/lib/items/item-trade.ts',
-            'src/app/shared/lib/trade/trade-machine.ts',
-            'src/app/core/services/trade/trade-session.service.ts',
-            'src/app/core/services/trade/trade-ledger.service.ts',
-            'src/app/core/services/party/activity-busy.ts',
+            'src/app/features/multiplayer/lib/trade/trade-machine.ts',
+            'src/app/features/multiplayer/services/trade-session.service.ts',
+            'src/app/features/multiplayer/services/trade-ledger.service.ts',
+            'src/app/features/multiplayer/services/activity-busy.ts',
             'src/app/features/town/services/market.service.ts',
             'src/app/core/services/rescue/rescue.service.ts',
             'src/app/shared/config/item-registry.ts',

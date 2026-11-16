@@ -15,7 +15,7 @@ import type { AuthIdentity } from '@singularity/contracts/angular';
 import { BrobotTransferService } from '../../../../core/services/transfer/brobot-transfer.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
-import { ChatService } from '../../../../core/services/chat/chat.service';
+import { ChatService } from '../../../../features/multiplayer/services/chat.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DEV_TOOLS_WITHOUT_FLAG, DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';

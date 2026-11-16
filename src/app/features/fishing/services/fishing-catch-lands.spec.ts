@@ -10,7 +10,7 @@ import { DatabaseService } from '../../../core/services/database/database.servic
 import { fakeDatabaseService } from '../../../core/services/database/database.testing';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
-import { PartySessionService } from '../../../core/services/party/party-session.service';
+import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from '../../story/services/story-state.service';

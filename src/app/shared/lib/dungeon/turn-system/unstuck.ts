@@ -1,4 +1,4 @@
-import type { FloorRoundDiagnostics } from '../../multiplayer/connection-diagnostics';
+import type { FloorRoundDiagnostics } from '../../../../features/multiplayer/lib/connection-diagnostics';
 import { bufferedActionLabel, bufferedActionTag } from './buffered-action';
 import type { EntityAction } from './entity-types';
 import { logLine, type LogLine } from './log-line';

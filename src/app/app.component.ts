@@ -19,8 +19,8 @@ import { OWNS_BOOT_SPLASH, retireBootSplash } from './core/boot/boot-splash';
 import { prefersReducedMotion } from './shared/lib/motion/reduced-motion';
 import { UI_SCALE_VARS, computeUiScaleVars } from './shared/config/ui-scale.config';
 import { UiSettingsService } from './core/services/ui-settings/ui-settings.service';
-import { InstallIdService } from './core/services/presence/install-id.service';
-import { PresenceHeartbeatService } from './core/services/presence/presence-heartbeat.service';
+import { InstallIdService } from './features/multiplayer/services/install-id.service';
+import { PresenceHeartbeatService } from './features/multiplayer/services/presence-heartbeat.service';
 
 @Component({
     imports: [RouterModule, ConnectionBannerComponent, BootNoticeComponent, AppUpdatePromptComponent],

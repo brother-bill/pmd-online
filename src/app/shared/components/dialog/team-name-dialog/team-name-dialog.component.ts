@@ -16,7 +16,7 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import { TeamNameService } from '../../../../core/services/team/team-name.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { ChatKeyboardComponent } from '../../overlays/chat/chat-keyboard.component';
+import { ChatKeyboardComponent } from '../../../../features/multiplayer/ui/chat/chat-keyboard.component';
 import {
     DEFAULT_TEAM_NAME,
     TEAM_NAME_MAX_LENGTH,

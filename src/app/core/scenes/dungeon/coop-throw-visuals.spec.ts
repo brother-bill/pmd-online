@@ -13,8 +13,8 @@ import { toLogLine, type LogLine, type LogParams } from '../../../shared/lib/dun
 import type { DungeonEntity, GridPosition, TurnEngineContext } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs, type ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-animation';
-import type { FloorSyncService } from '../../services/party/floor-sync.service';
-import type { HostThrowOutcome } from '../../../shared/lib/multiplayer/floor-host';
+import type { FloorSyncService } from '../../../features/multiplayer/services/floor-sync.service';
+import type { HostThrowOutcome } from '../../../features/multiplayer/lib/floor-host';
 import { FakeNet, type LinkedSession, dungeonPresence } from '../../../../testing/floor-sync-net.harness';
 
 /**

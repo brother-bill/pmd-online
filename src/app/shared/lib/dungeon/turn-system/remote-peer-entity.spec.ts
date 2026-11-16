@@ -12,7 +12,7 @@ import {
     applyPeerPresenceToMirror,
     peerPresenceStatuses,
 } from './remote-peer-entity';
-import { parsePresence } from '../../multiplayer/parse';
+import { parsePresence } from '../../../../features/multiplayer/lib/parse';
 
 /**
  * A teammate's presence `st` reaches combat (the grid mirror the host swings

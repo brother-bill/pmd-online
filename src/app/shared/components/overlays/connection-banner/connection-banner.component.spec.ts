@@ -13,7 +13,7 @@ import {
 import { TranslateModule } from '@ngx-translate/core';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService, type InputDevice } from '../../../../core/services/input/input-device.service';
-import { PartyRejoinService } from '../../../../core/services/party/party-rejoin.service';
+import { PartyRejoinService } from '../../../../features/multiplayer/services/party-rejoin.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { CONNECTION_STATUS_PAD_BUTTON } from '../../../config/connection.config';
 import { Scenes } from '../../../enums/scenes';

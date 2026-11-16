@@ -16,7 +16,7 @@ import {
     locationRegionIcon,
     type LocationLabelInput,
     type LocationTranslate,
-} from '../../../../shared/lib/multiplayer/location-label';
+} from '../../../multiplayer/lib/location-label';
 
 /**
  * The world map's story layer (doc 69 §9, ticket R3): the campaign's road

@@ -1,0 +1,1379 @@
+import { floorStateHash, initialFloorState, upsertPeer } from './floor-state';
+import type { FloorSimState } from './floor-state';
+import { FloorHost } from './floor-host';
+import {
+    MAX_SHARED_MISSIONS,
+    parseFloorEvent,
+    parseFloorIntent,
+    parseFloorSnapshot,
+    parseIntentEnvelope,
+    parsePresence,
+    parseRunStart,
+    parseStairsVote,
+    parseTableBye,
+    parseTableEvent,
+    parseTableHello,
+    parseTableIntentEnvelope,
+    parseTableSnapReq,
+    parseTableSnapshot,
+    parseWhereabouts,
+    parsePartyInvite,
+    parsePartyInviteReply,
+} from './parse';
+import type { PresenceBody } from './parse';
+import { parsePresenceStatuses } from './party-status';
+import { TEAM_NAME_MAX_LENGTH } from '../../../shared/lib/team/team-name';
+import type { FloorEventBody, FloorIntent } from './protocol';
+import type { TableEvent, TableIntentEnvelope, TableSnapshot } from './seq-table';
+import { initialTableState } from './seq-table';
+import { DOJO_DEFAULT_RULESET } from './dojo-ruleset';
+import { startSparringMatch } from './floor-state';
+import type { MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
+import { STATUS_META } from '../../../shared/lib/dungeon/turn-system/status-engine';
+
+/**
+ * F1 — the parse gate (doc 19 §1, MP-1).
+ *
+ * Four channels used to reach the reducer (and, through it, a bag and a save)
+ * on a cast: `runStart`, `intent`, `event`/`snap` and the `tbl*` trio. These
+ * are the tests that fail if any of them goes back to casting.
+ *
+ * Both halves matter and the first is the one that bites in practice: the gate
+ * must refuse a forged payload AND pass the game's own traffic through
+ * unchanged, or closing MP-1 would simply break multiplayer instead.
+ */
+
+/** Anything at all, in the shapes a hostile or broken client really sends. */
+const HOSTILE: unknown[] = [
+    undefined,
+    null,
+    0,
+    '',
+    'itemDropped',
+    [],
+    [{ kind: 'move' }],
+    {},
+    { kind: 'nope' },
+    { kind: null },
+    true,
+    NaN,
+];
+
+describe('parse gate — move VFX', () => {
+    // Both co-op attacks and peer hits carry the same geometry in each direction.
+    function messages(vfx: unknown[]) {
+        return [
+            {
+                parse: parseFloorIntent,
+                payload: { kind: 'attack', direction: 'right', moveName: 'Thunder', vfx },
+            },
+            {
+                parse: parseFloorIntent,
+                payload: { kind: 'attackHitPeer', targetPeerId: 'peer-b', damage: 12, vfx },
+            },
+            {
+                parse: parseFloorEvent,
+                payload: { seq: 1, floor: 1, body: {
+                    kind: 'peerActed', peerId: 'peer-a', direction: 'right', moveName: 'Thunder', vfx,
+                } },
+            },
+            {
+                parse: parseFloorEvent,
+                payload: { seq: 1, floor: 1, body: {
+                    kind: 'peerAttackApplied', byPeerId: 'peer-a', targetPeerId: 'peer-b', damage: 12, vfx,
+                } },
+            },
+        ];
+    }
+
+    it('preserves beam geometry and per-client fallbacks through JSON', () => {
+        const hits: MoveVfxHit[] = [
+            {
+                particleKey: 'Thunder',
+                fallbackKey: 'electric',
+                animationType: 'projectile',
+                beamKey: 'Lightning',
+                beamFallbackKey: 'Lightning_RSE',
+                beamShape: 'column',
+                attacker: { x: 1, y: 1 },
+                target: { x: 3, y: 1 },
+            },
+            { beamKey: 'Beam', beamShape: 'line', attacker: { x: 1, y: 1 } },
+            { particleKey: 'Ember', fallbackKey: 'fire' },
+            { particleKey: 'Thunder', beamFallbackKey: 'Lightning_RSE' },
+            // Older clients omit every beam/fallback field.
+            { particleKey: 'normal', attacker: { x: 1, y: 1 }, target: { x: 2, y: 1 } },
+        ];
+        for (const { parse, payload } of messages(hits)) {
+            expect(parse(JSON.parse(JSON.stringify(payload)))).toEqual(payload);
+        }
+    });
+
+    it.each(['fallbackKey', 'beamKey', 'beamFallbackKey'])(
+        'refuses a malformed %s instead of silently dropping it',
+        field => {
+            for (const value of [null, '', 'x'.repeat(65), 1, true, [], {}]) {
+                for (const { parse, payload } of messages([{ [field]: value }])) {
+                    expect(parse(payload)).toBeNull();
+                }
+            }
+        },
+    );
+
+    it('refuses any beam shape other than line or column', () => {
+        for (const beamShape of [null, '', 'cone', 'LINE', 1, true, [], {}]) {
+            for (const { parse, payload } of messages([{ beamShape }])) {
+                expect(parse(payload)).toBeNull();
+            }
+        }
+    });
+});
+
+describe('parse gate — floor intents', () => {
+    it('carries a follow-up strike through both wire directions, and nothing else in its place', () => {
+        const vfx = [{ particleKey: 'normal', attacker: { x: 1, y: 1 }, target: { x: 2, y: 1 } }];
+        const intent = { kind: 'attack', direction: 'right', moveName: 'Fury Attack', vfx, followUp: true };
+        expect(parseFloorIntent(JSON.parse(JSON.stringify(intent)))).toEqual(intent);
+        const event = {
+            seq: 1, floor: 1,
+            body: { kind: 'peerActed', peerId: 'peer-a', direction: 'right', moveName: 'Fury Attack', vfx, followUp: true },
+        };
+        expect(parseFloorEvent(JSON.parse(JSON.stringify(event)))).toEqual(event);
+        for (const followUp of [1, 'true', null]) {
+            expect(parseFloorIntent({ ...intent, followUp })).toBeNull();
+            expect(parseFloorEvent({ ...event, body: { ...event.body, followUp } })).toBeNull();
+        }
+    });
+
+    it("carries a strike's timeline and sounds through both wire directions (doc 51 §2)", () => {
+        const timing = {
+            hitDelayMs: 283,
+            animMs: 667,
+            sfx: { outcome: 'hit', eff: 1.4, impactMs: 218, critMs: 218 },
+        };
+        const intent = { kind: 'attack', direction: 'right', moveName: 'Ember', ...timing };
+        expect(parseFloorIntent(JSON.parse(JSON.stringify(intent)))).toEqual(intent);
+        const event = {
+            seq: 1, floor: 1,
+            body: { kind: 'peerActed', peerId: 'peer-a', direction: 'right', moveName: 'Ember', ...timing },
+        };
+        expect(parseFloorEvent(JSON.parse(JSON.stringify(event)))).toEqual(event);
+        // A whiff and a strike with no sound of its own are strikes too
+        for (const sfx of [{ outcome: 'miss' }, {}]) {
+            expect(parseFloorIntent({ ...intent, sfx })).toEqual({ ...intent, sfx });
+        }
+    });
+
+    it("refuses a strike whose timeline or sounds are malformed rather than dropping them", () => {
+        const intent = { kind: 'attack', direction: 'right', moveName: 'Ember' };
+        const event = { seq: 1, floor: 1, body: { kind: 'peerActed', peerId: 'peer-a', direction: 'right', moveName: 'Ember' } };
+        const malformed: Record<string, unknown>[] = [
+            { hitDelayMs: -1 },
+            { hitDelayMs: 283.5 },
+            { hitDelayMs: '283' },
+            { hitDelayMs: 5001 },
+            { animMs: NaN },
+            { animMs: Infinity },
+            { animMs: null },
+            { sfx: 'hit' },
+            { sfx: [] },
+            { sfx: { outcome: 'crit' } },
+            { sfx: { eff: -1 } },
+            { sfx: { eff: 99 } },
+            { sfx: { impactMs: 10_000 } },
+            { sfx: { critMs: true } },
+        ];
+        for (const field of malformed) {
+            expect(parseFloorIntent({ ...intent, ...field }), JSON.stringify(field)).toBeNull();
+            expect(parseFloorEvent({ ...event, body: { ...event.body, ...field } }), JSON.stringify(field)).toBeNull();
+        }
+    });
+
+    it('passes every intent kind the game actually sends, unchanged', () => {
+        const intents: FloorIntent[] = [
+            { kind: 'move', to: { x: 4, y: 9 }, roomIndex: 2, spd: 1, swap: true },
+            { kind: 'move', to: { x: 4, y: 9 }, roomIndex: 2, spd: 1, swapOffer: true },
+            { kind: 'move', to: { x: 0, y: 0 } },
+            { kind: 'attack', direction: 'down', moveName: 'Ember', spd: 1, vfx: [
+                { particleKey: 'fire', attacker: { x: 1, y: 1 }, target: { x: 1, y: 2 } },
+            ], hitDelayMs: 250, animMs: 600, sfx: { outcome: 'miss' } },
+            { kind: 'claimItem', at: { x: 3, y: 3 }, itemKey: 'oran_berry' },
+            { kind: 'claimItem', at: { x: 3, y: 3 }, itemKey: 'oran_berry', consumed: true },
+            { kind: 'adoptMissionItem', missionId: 'daily-find-berry' },
+            { kind: 'reviveTeammate', targetPeerId: 'peer-b' },
+            { kind: 'itemHitPeer', targetPeerId: 'peer-b', itemKey: 'reviver_seed' },
+            {
+                kind: 'attackHitPeer',
+                targetPeerId: 'peer-b',
+                damage: 17,
+                moveName: 'Surf',
+                status: ['burn'],
+                crit: true,
+                eff: 1.4,
+                speed: 80,
+            },
+            { kind: 'faint', by: 'peer-b' },
+            { kind: 'forfeit' },
+            { kind: 'stairsWait', waiting: true, floor: 2, transitionId: 3 },
+            { kind: 'defeatEnemy', enemyId: 'enemy-3' },
+            { kind: 'damageEnemy', enemyId: 'enemy-3', damage: 9 },
+            { kind: 'damageEscort', escortId: 'escort-daily', damage: 3 },
+            { kind: 'enemyEffect', enemyId: 'enemy-3', status: ['sleep'], boosts: { atk: -1 } },
+            { kind: 'throwItem', direction: 'up', itemKey: 'gravelerock', spd: 1 },
+            {
+                kind: 'throwItem', direction: 'up', itemKey: 'gravelerock', spd: 1,
+                flight: { from: { x: 2, y: 5 }, to: { x: 2, y: 0 }, pierce: false, impactMs: 144 },
+                hitDelayMs: 180, animMs: 180,
+            },
+            { kind: 'dropItem', at: { x: 2, y: 8 }, itemKey: 'apple_red' },
+            { kind: 'dropItem', at: { x: 2, y: 8 }, itemKey: 'apple_red', catcher: 'peer-b' },
+            { kind: 'kecleonTheft', cause: 'unpaid' },
+            { kind: 'shopkeeperSwap', from: { x: 4, y: 1 }, to: { x: 3, y: 1 } },
+            {
+                kind: 'kecleonCheckout',
+                action: 'returned',
+                items: [{ x: 4, y: 4 }],
+                transactionId: 2,
+            },
+            {
+                kind: 'trapSprung',
+                reportId: 3,
+                at: { x: 11, y: 7 },
+                trapType: 'Slow',
+                outcome: 'sprung',
+                targetEnemyId: 'enemy-3',
+                status: ['sleep'],
+                boosts: { speed: -1 },
+            },
+            {
+                kind: 'trapSprung',
+                reportId: 1,
+                at: { x: 11, y: 7 },
+                trapType: 'Wonder Tile',
+                outcome: 'revealed',
+            },
+            { kind: 'wait', spd: 2 },
+        ];
+        for (const intent of intents) {
+            // Through JSON, exactly as Trystero delivers it.
+            expect(parseFloorIntent(JSON.parse(JSON.stringify(intent)))).toEqual(intent);
+        }
+    });
+
+    it('never throws, whatever arrives', () => {
+        for (const raw of HOSTILE) {
+            expect(() => parseFloorIntent(raw)).not.toThrow();
+            expect(parseFloorIntent(raw)).toBeNull();
+            expect(parseIntentEnvelope(raw)).toBeNull();
+        }
+    });
+
+    /**
+     * The MP-1 chain starts here: an `itemKey` nobody can look up would still
+     * have been materialised on every floor, picked up, and written to the save
+     * by `returnLootToBag`. Same rule `sanitizePlaced` uses for furniture.
+     */
+    it('carries a status list as long as the table, and refuses a longer one', () => {
+        // `list` REFUSES rather than truncating, so a ceiling below the
+        // table's size does not trim a greedy message — it silently drops
+        // the whole hit, and the peer stops seeing a teammate's conditions.
+        // That is what a status list at the bound has to prove it survives.
+        const every = (Object.keys(STATUS_META) as string[]);
+        const hit = (status: string[]): FloorIntent => ({
+            kind: 'attackHitPeer',
+            targetPeerId: 'peer-b',
+            damage: 1,
+            moveName: 'Surf',
+            status,
+        });
+        expect(parseFloorIntent(JSON.parse(JSON.stringify(hit(every))))).toEqual(hit(every));
+        // And one past it is still a refusal — the bound is real.
+        expect(parseFloorIntent(JSON.parse(JSON.stringify(hit([...every, 'burn']))))).toBeNull();
+    });
+
+    /**
+     * A trap type travels straight into the tile state and out again as a
+     * sprite key and a display name, so it is held to the trap TABLE the way
+     * an item key is held to the registry. The report counter is 1-based:
+     * zero would sit at the initial watermark and be deduped into silence.
+     */
+    it('refuses a trap this build does not have, and a report numbered zero', () => {
+        const good = {
+            kind: 'trapSprung',
+            reportId: 1,
+            at: { x: 4, y: 4 },
+            trapType: 'Mud',
+            outcome: 'sprung',
+        };
+        expect(parseFloorIntent(good)).toEqual(good);
+        expect(parseFloorIntent({ ...good, trapType: 'Nonexistent Trap' })).toBeNull();
+        expect(parseFloorIntent({ ...good, outcome: 'defused' })).toBeNull();
+        expect(parseFloorIntent({ ...good, reportId: 0 })).toBeNull();
+        expect(parseFloorIntent({ ...good, reportId: 1.5 })).toBeNull();
+        // Present-but-wrong is a refusal, absent is absent (file rule 1)
+        expect(parseFloorIntent({ ...good, boosts: { atk: 99 } })).toBeNull();
+        expect(
+            parseFloorEvent({
+                seq: 1,
+                floor: 2,
+                body: { ...good, kind: 'trapResolved', byPeerId: 'p' },
+            }),
+        ).not.toBeNull();
+        expect(
+            parseFloorEvent({
+                seq: 1,
+                floor: 2,
+                body: { ...good, kind: 'trapResolved' },
+            }),
+        ).toBeNull();
+    });
+
+    it('refuses a claim whose consumed flag is not a flag', () => {
+        const intent = { kind: 'claimItem', at: { x: 1, y: 1 }, itemKey: 'oran_berry' };
+        const event = {
+            seq: 1,
+            floor: 1,
+            body: { kind: 'itemClaimed', peerId: 'p', at: { x: 1, y: 1 }, itemKey: 'oran_berry', instanceId: 'i1:1' },
+        };
+        for (const consumed of ['yes', 1, null, {}]) {
+            expect(parseFloorIntent({ ...intent, consumed }), JSON.stringify(consumed)).toBeNull();
+            expect(parseFloorEvent({ ...event, body: { ...event.body, consumed } }), JSON.stringify(consumed)).toBeNull();
+        }
+    });
+
+    it('refuses an item key this build does not have', () => {
+        expect(
+            parseFloorIntent({ kind: 'dropItem', at: { x: 1, y: 1 }, itemKey: 'forged_mythic' }),
+        ).toBeNull();
+        expect(
+            parseFloorIntent({ kind: 'claimItem', at: { x: 1, y: 1 }, itemKey: '../../etc/passwd' }),
+        ).toBeNull();
+        expect(
+            parseFloorIntent({ kind: 'throwItem', direction: 'up', itemKey: '' }),
+        ).toBeNull();
+    });
+
+    it('refuses a throw whose flight is not a flight', () => {
+        expect(parseFloorIntent({
+            kind: 'throwItem', direction: 'up', itemKey: 'gravelerock',
+            flight: { from: { x: 2, y: 5 }, to: 'the moon', pierce: false },
+        })).toBeNull();
+    });
+
+    it('refuses a tile that is not a tile', () => {
+        for (const at of [
+            { x: -1, y: 4 },
+            { x: 1.5, y: 4 },
+            { x: 1e99, y: 4 },
+            { x: Number.NaN, y: 4 },
+            { x: '4', y: 4 },
+            { x: 4 },
+            null,
+        ]) {
+            expect(parseFloorIntent({ kind: 'dropItem', at, itemKey: 'apple_red' })).toBeNull();
+        }
+    });
+
+    it('refuses a caught throw whose catcher is not a peer id', () => {
+        for (const catcher of [null, 7, '', { peerId: 'p' }]) {
+            expect(
+                parseFloorIntent({ kind: 'dropItem', at: { x: 1, y: 1 }, itemKey: 'apple_red', catcher }),
+            ).toBeNull();
+        }
+    });
+
+    it('refuses a hit that would HEAL its target, and a malformed optional field', () => {
+        expect(
+            parseFloorIntent({ kind: 'attackHitPeer', targetPeerId: 'p', damage: -9999 }),
+        ).toBeNull();
+        expect(
+            parseFloorIntent({ kind: 'damageEnemy', enemyId: 'e', damage: -5 }),
+        ).toBeNull();
+        expect(
+            parseFloorIntent({ kind: 'damageEscort', escortId: 'enemy-1', damage: 5 }),
+        ).toBeNull();
+        // Present-but-wrong is a refusal, not a silent drop.
+        expect(
+            parseFloorIntent({ kind: 'move', to: { x: 1, y: 1 }, swap: 'yes' }),
+        ).toBeNull();
+        expect(parseFloorIntent({ kind: 'shopkeeperSwap', from: { x: 1, y: 1 } })).toBeNull();
+        expect(
+            parseFloorIntent({ kind: 'shopkeeperSwap', from: { x: 1, y: 1 }, to: 'there' }),
+        ).toBeNull();
+        expect(
+            parseFloorIntent({ kind: 'attack', direction: 'up', moveName: 'Tackle', vfx: 'boom' }),
+        ).toBeNull();
+        for (const transitionId of [0, -1, 1.5, Infinity, '2']) {
+            expect(parseFloorIntent({
+                kind: 'stairsWait', waiting: true, transitionId,
+            })).toBeNull();
+        }
+    });
+
+    /**
+     * F2's wire half: `from` keeps travelling so older peers still parse the
+     * envelope — what changed is that nothing downstream reads it.
+     */
+    it('keeps envelope.from on the wire and still refuses a bad intent inside it', () => {
+        expect(
+            parseIntentEnvelope({
+                from: 'peer-b',
+                sentAt: 1000,
+                intent: { kind: 'wait' },
+            }),
+        ).toEqual({ from: 'peer-b', sentAt: 1000, intent: { kind: 'wait' } });
+        expect(
+            parseIntentEnvelope({ from: 'peer-b', sentAt: 1000, intent: { kind: 'explode' } }),
+        ).toBeNull();
+        expect(parseIntentEnvelope({ from: 'peer-b', intent: { kind: 'wait' } })).toBeNull();
+        expect(
+            parseIntentEnvelope({
+                from: 'peer-b', sentAt: 1000, seq: 7, intent: { kind: 'wait' },
+            }),
+        ).toEqual({ from: 'peer-b', sentAt: 1000, seq: 7, intent: { kind: 'wait' } });
+        for (const seq of [0, -1, 1.5, Number.NaN]) {
+            expect(parseIntentEnvelope({
+                from: 'peer-b', sentAt: 1000, seq, intent: { kind: 'wait' },
+            })).toBeNull();
+        }
+    });
+});
+
+describe('parse gate — floor events', () => {
+    it('passes every event the host actually emits, unchanged', () => {
+        const bodies: FloorEventBody[] = [
+            { kind: 'intentsSeen', through: { p: 3 } },
+            { kind: 'peerMoved', peerId: 'p', to: { x: 1, y: 2 }, roomIndex: 0xff, free: true },
+            { kind: 'peerMoved', peerId: 'p', to: { x: 1, y: 2 }, roomIndex: 0, spd: 1, swap: true },
+            { kind: 'peerActed', peerId: 'p', direction: 'up', moveName: 'Ember', spd: 1 },
+            {
+                kind: 'peerActed', peerId: 'p', direction: 'up', moveName: 'Ember', spd: 1,
+                hitDelayMs: 250, animMs: 600, sfx: { outcome: 'hit', eff: 0.7, impactMs: 145 },
+            },
+            { kind: 'peerWaited', peerId: 'p', spd: 1 },
+            { kind: 'roundAdvanced', round: 4 },
+            {
+                kind: 'itemClaimed',
+                peerId: 'p',
+                at: { x: 1, y: 2 },
+                itemKey: 'oran_berry',
+                instanceId: 'shop:1,2',
+                count: 1,
+                shopPrice: 120,
+            },
+            {
+                kind: 'itemClaimed',
+                peerId: 'p',
+                at: { x: 1, y: 2 },
+                itemKey: 'oran_berry',
+                instanceId: 'i1:3',
+                consumed: true,
+            },
+            {
+                kind: 'missionItemAdopted',
+                missionId: 'daily-find-berry',
+                recipientPeerId: 'new-owner',
+            },
+            { kind: 'peerRevived', peerId: 'p', byPeerId: 'q' },
+            { kind: 'reviveRejected', peerId: 'p', byPeerId: 'q' },
+            { kind: 'peerItemApplied', targetPeerId: 'p', byPeerId: 'q', itemKey: 'reviver_seed' },
+            {
+                kind: 'peerAttackApplied',
+                targetPeerId: 'p',
+                byPeerId: 'q',
+                damage: 12,
+                moveName: 'Surf',
+                status: ['burn'],
+                crit: false,
+                eff: 2,
+            },
+            { kind: 'peerFainted', peerId: 'p', by: 'q' },
+            { kind: 'peerForfeited', peerId: 'p', reason: 'disconnect' },
+            { kind: 'matchEnded', winnerTeam: null, reason: 'turnLimit', game: 2 },
+            { kind: 'matchRestarted', game: 2, round: 7 },
+            { kind: 'enemyDefeated', enemyId: 'e', byPeerId: 'p' },
+            {
+                kind: 'enemyReinforced',
+                enemyId: 'e',
+                species: 'Caterpie',
+                level: 12,
+                at: { x: 5, y: 5 },
+                shiny: false,
+            },
+            {
+                kind: 'enemyActed',
+                enemyId: 'e',
+                action: 'attack',
+                direction: 'left',
+                at: { x: 5, y: 5 },
+                moveName: 'Tackle',
+                hits: [
+                    { targetPeerId: 'p', damage: 6, eff: 1, miss: false, heal: 0 },
+                    { targetEscortId: 'escort-daily', damage: 2 },
+                ],
+            },
+            // The shopkeeper trading places with a walker — the host replays it too
+            {
+                kind: 'enemyActed',
+                enemyId: 'kecleon-shopkeeper',
+                action: 'move',
+                direction: 'up',
+                to: { x: 5, y: 5 },
+                swap: true,
+            },
+            { kind: 'enemyHpSet', enemyId: 'e', hp: 0 },
+            // Whose strike did it: the observer's number waits for that swing
+            { kind: 'enemyHpSet', enemyId: 'e', hp: 3, byPeerId: 'p' },
+            { kind: 'escortMoved', escortId: 'escort-daily', to: { x: 4, y: 5 }, direction: 'right' },
+            { kind: 'escortHpSet', escortId: 'escort-daily', hp: 6 },
+            { kind: 'escortDefeated', escortId: 'escort-daily' },
+            { kind: 'escortsCarried' },
+            { kind: 'enemyEffectSet', enemyId: 'e', byPeerId: 'p', boosts: { def: -2 } },
+            // The host's own report: what its copy of the enemy lost this round
+            { kind: 'enemyEffectSet', enemyId: 'e', byPeerId: 'h', ended: ['sleep', 'immobilized'] },
+            { kind: 'peerThrew', peerId: 'p', direction: 'up', itemKey: 'gravelerock' },
+            { kind: 'itemDropped', byPeerId: 'p', at: { x: 9, y: 9 }, itemKey: 'apple_red', count: 3, instanceId: 'i2:8' },
+            { kind: 'itemDropped', byPeerId: 'p', at: { x: 9, y: 9 }, itemKey: 'apple_red', instanceId: 'i2:9', catcherPeerId: 'q' },
+            { kind: 'moveRejected', peerId: 'p', at: { x: 1, y: 1 }, reason: 'occupied' },
+            { kind: 'peerAtStairs', peerId: 'p', waiting: true, transitionId: 3 },
+            {
+                kind: 'itemClaimRejected',
+                peerId: 'p',
+                at: { x: 1, y: 1 },
+                itemKey: 'apple_red',
+            },
+            {
+                kind: 'trapResolved',
+                byPeerId: 'p',
+                reportId: 2,
+                at: { x: 11, y: 7 },
+                trapType: 'Self-Destruct',
+                outcome: 'smashed',
+                targetPeerId: 'p',
+            },
+            { kind: 'shopTurnedHostile', byPeerId: 'p', value: 120 },
+            {
+                kind: 'shopDebtSettled',
+                peerId: 'p',
+                action: 'returned',
+                transactionId: 2,
+                items: [{
+                    at: { x: 1, y: 2 },
+                    instanceId: 'shop:1,2',
+                    itemKey: 'oran_berry',
+                    count: 1,
+                    price: 120,
+                }],
+            },
+            { kind: 'peerLeftFloor', peerId: 'p' },
+            { kind: 'hostChanged', hostId: 'q' },
+            { kind: 'stateHash', hash: 4294967295 },
+        ];
+        for (const body of bodies) {
+            const event = { seq: 3, floor: 2, body };
+            expect(parseFloorEvent(JSON.parse(JSON.stringify(event)))).toEqual(event);
+        }
+    });
+
+    it('passes a real FloorHost batch through untouched', () => {
+        const host = new FloorHost(2);
+        let state = initialFloorState(2, 'aaa');
+        state = upsertPeer(state, 'aaa', { x: 5, y: 5 }, 0);
+        const events = host.validate(state, 'aaa', {
+            kind: 'dropItem',
+            at: { x: 5, y: 6 },
+            itemKey: 'oran_berry',
+        });
+        expect(events).toHaveLength(1);
+        expect(parseFloorEvent(JSON.parse(JSON.stringify(events[0])))).toEqual(events[0]);
+    });
+
+    it('never throws, and refuses an unknown or malformed body', () => {
+        for (const raw of HOSTILE) {
+            expect(() => parseFloorEvent(raw)).not.toThrow();
+            expect(parseFloorEvent(raw)).toBeNull();
+        }
+        expect(
+            parseFloorEvent({ seq: 1, floor: 1, body: { kind: 'giveMeEverything' } }),
+        ).toBeNull();
+        expect(parseFloorEvent({ seq: -1, floor: 1, body: { kind: 'peerLeftFloor', peerId: 'p' } }))
+            .toBeNull();
+        // Whose strike an HP belongs to is a peer id, when it is anything
+        for (const byPeerId of ['', 7, null, 'x'.repeat(65)]) {
+            expect(parseFloorEvent({ seq: 1, floor: 1, body: { kind: 'enemyHpSet', enemyId: 'e', hp: 3, byPeerId } }))
+                .toBeNull();
+        }
+        // What an enemy's host copy lost is a status list, when it is anything
+        for (const ended of ['sleep', [7], [''], {}, null]) {
+            expect(parseFloorEvent({ seq: 1, floor: 1, body: { kind: 'enemyEffectSet', enemyId: 'e', byPeerId: 'h', ended } }))
+                .toBeNull();
+        }
+        // A forged drop of an item that does not exist dies at the boundary,
+        // whether or not the sender bothered to pretend to be the host.
+        expect(
+            parseFloorEvent({
+                seq: 2,
+                floor: 1,
+                body: {
+                    kind: 'itemDropped',
+                    byPeerId: 'p',
+                    at: { x: 1, y: 1 },
+                    itemKey: 'x_cash',
+                    instanceId: 'i1:2',
+                },
+            }),
+        ).toBeNull();
+    });
+});
+
+describe('parse gate — floor snapshots', () => {
+    function sampleState(): FloorSimState {
+        let state = initialFloorState(3, 'aaa');
+        state = upsertPeer(state, 'aaa', { x: 5, y: 5 }, 1);
+        state = upsertPeer(state, 'bbb', { x: 6, y: 5 }, 1);
+        return {
+            ...state,
+            seq: 11,
+            round: 4,
+            freeMoves: 2,
+            items: {
+                '5,6': {
+                    id: 'i3:4', itemKey: 'oran_berry', count: 1, by: 'bbb', shopPrice: 120,
+                },
+                '7,8': { id: 'i3:9', itemKey: 'apple_red', count: 2 },
+            },
+            shopHostile: false,
+            shopTransactions: { bbb: 2 },
+            traps: {
+                '11,7': { trapType: 'Slow' },
+                '12,7': { trapType: 'Mud', gone: true },
+            },
+            trapReports: { bbb: 4 },
+            atStairs: ['bbb'],
+            stairsTransitions: { bbb: 3 },
+            defeatedEnemies: ['enemy-1'],
+            reinforcements: [
+                { enemyId: 'enemy-9', species: 'Caterpie', level: 7, at: { x: 2, y: 2 } },
+            ],
+            enemies: {
+                'enemy-2': { pos: { x: 4, y: 9 }, dir: 'down', hp: 12, species: 'Caterpie', level: 7, shiny: true },
+                // Minted by an event before anybody told us who it is.
+                'enemy-3': { pos: { x: -1, y: -1 }, dir: 'down', hp: -1, species: '', level: 0, shiny: false },
+            },
+        };
+    }
+
+    /**
+     * The gate must be invisible to honest traffic: a snapshot that survives
+     * it has to hash identically, or the desync detector would start chasing
+     * a divergence the parser itself introduced.
+     */
+    it('round-trips a real snapshot with an identical state hash', () => {
+        const state = sampleState();
+        const parsed = parseFloorSnapshot(JSON.parse(JSON.stringify(state)));
+        expect(parsed).toEqual(state);
+        expect(floorStateHash(parsed!)).toBe(floorStateHash(state));
+    });
+
+    it('round-trips a sparring snapshot, match and all', () => {
+        const state = startSparringMatch(sampleState(), DOJO_DEFAULT_RULESET, ['aaa', 'bbb']);
+        const parsed = parseFloorSnapshot(JSON.parse(JSON.stringify(state)));
+        expect(parsed).toEqual(state);
+        expect(floorStateHash(parsed!)).toBe(floorStateHash(state));
+    });
+
+    it('leaves absent optional fields absent — a co-op floor must hash as one', () => {
+        const state = initialFloorState(1, 'aaa');
+        const bare = {
+            floor: 1,
+            seq: 0,
+            hostId: 'aaa',
+            peers: {},
+            round: 0,
+            items: {},
+            defeatedEnemies: [],
+            reinforcements: [],
+        };
+        const parsed = parseFloorSnapshot(bare)!;
+        expect('teams' in parsed).toBe(false);
+        expect('match' in parsed).toBe(false);
+        expect('freeMoves' in parsed).toBe(false);
+        expect(floorStateHash(parsed)).toBe(
+            floorStateHash({ ...state, freeMoves: undefined, enemies: undefined }),
+        );
+    });
+
+    /**
+     * The robustness half of F3: `peers: null` reached
+     * `Object.values(this.state.peers)` inside a WebRTC message handler, where
+     * a throw has nowhere to go.
+     */
+    it('refuses a snapshot with no peer map rather than throwing later', () => {
+        const state: Record<string, unknown> = { ...sampleState(), peers: null };
+        expect(() => parseFloorSnapshot(state)).not.toThrow();
+        expect(parseFloorSnapshot(state)).toBeNull();
+        expect(parseFloorSnapshot({ ...sampleState(), items: 'all of them' })).toBeNull();
+        // A ledger key that is not a tile, and an entry that is not an item.
+        expect(
+            parseFloorSnapshot({ ...sampleState(), items: { '; DROP TABLE': { id: 'i', itemKey: 'oran_berry', count: 1 } } }),
+        ).toBeNull();
+        expect(
+            parseFloorSnapshot({ ...sampleState(), items: { '5,6': { id: 'i', itemKey: 'x_cash', count: 1 } } }),
+        ).toBeNull();
+        for (const raw of HOSTILE) expect(parseFloorSnapshot(raw)).toBeNull();
+    });
+
+    /**
+     * Enemy identity (doc 51 §3) is what the state hash and the scene's
+     * roster repair read, so a snapshot entry without it is refused rather
+     * than defaulted: a guessed species would be spawned on screen.
+     */
+    it('checks every enemy entry\'s species, level and shininess', () => {
+        const withEnemy = (enemy: Record<string, unknown>) => ({
+            ...sampleState(),
+            enemies: { 'enemy-2': enemy },
+        });
+        const honest = { pos: { x: 4, y: 9 }, dir: 'down', hp: 12, species: 'Caterpie', level: 7, shiny: true };
+        expect(parseFloorSnapshot(withEnemy(honest))?.enemies).toEqual({ 'enemy-2': honest });
+        for (const field of ['species', 'level', 'shiny']) {
+            const missing: Record<string, unknown> = { ...honest };
+            delete missing[field];
+            expect(parseFloorSnapshot(withEnemy(missing))).toBeNull();
+        }
+        for (const forged of [
+            { ...honest, species: 7 },
+            { ...honest, species: 'x'.repeat(65) },
+            { ...honest, level: 201 },
+            { ...honest, level: 2.5 },
+            { ...honest, level: -1 },
+            { ...honest, shiny: 'yes' },
+            // Half a sentinel is not a state any reducer writes.
+            { ...honest, species: '' },
+            { ...honest, level: 0 },
+        ]) {
+            expect(parseFloorSnapshot(withEnemy(forged))).toBeNull();
+        }
+        // The whole "not known yet" identity is honest traffic.
+        const unknown = { ...honest, species: '', level: 0, shiny: false };
+        expect(parseFloorSnapshot(withEnemy(unknown))?.enemies).toEqual({ 'enemy-2': unknown });
+    });
+
+    it('refuses a match on a floor with no teams — that is not a state we reduce', () => {
+        const sparring = startSparringMatch(sampleState(), DOJO_DEFAULT_RULESET, ['aaa', 'bbb']);
+        const noTeams: Record<string, unknown> = { ...sparring };
+        delete noTeams['teams'];
+        expect(parseFloorSnapshot(noTeams)).toBeNull();
+    });
+});
+
+describe('parse gate — runStart', () => {
+    const mission = {
+        id: 'm-1',
+        kind: 'daily',
+        type: 'find-item',
+        dungeonId: 'tiny-woods',
+        targetFloor: 2,
+        client: 'Bidoof',
+        target: 'oran_berry',
+        difficulty: 1,
+        reward: { money: 100, rp: 10 },
+    };
+
+    it('passes a real run start, missions included', () => {
+        const payload = {
+            dungeonId: 'tiny-woods',
+            runSeed: 12345,
+            floor: 3,
+            missions: [mission],
+            raidWeekKey: '2026-W37',
+        };
+        expect(parseRunStart(JSON.parse(JSON.stringify(payload)))).toEqual(payload);
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1 })).toEqual({
+            dungeonId: 'tiny-woods',
+            runSeed: 1,
+        });
+    });
+
+    it('passes the starter’s story beat, including the empty "none" (doc 68 §3.8)', () => {
+        expect(parseRunStart({ dungeonId: 'foggy-forest', runSeed: 1, storyBeat: 'act2.uxie' })?.storyBeat).toBe('act2.uxie');
+        expect(parseRunStart({ dungeonId: 'foggy-forest', runSeed: 1, storyBeat: '' })?.storyBeat).toBe('');
+        expect(parseRunStart({ dungeonId: 'foggy-forest', runSeed: 1, storyBeat: 7 })).toBeNull();
+    });
+
+    it('passes an owner-aware union plan for host and guest missions', () => {
+        const payload = {
+            dungeonId: 'tiny-woods',
+            runSeed: 42,
+            missionPlan: {
+                dungeonId: 'tiny-woods',
+                entries: [
+                    { mission, ownerPeerIds: ['guest-peer', 'host-peer'] },
+                ],
+            },
+        };
+        expect(parseRunStart(payload)).toEqual(payload);
+        expect(parseRunStart({
+            ...payload,
+            missionPlan: {
+                dungeonId: 'tiny-woods',
+                entries: [{ mission, ownerPeerIds: [] }],
+            },
+        })).toBeNull();
+    });
+
+    it('refuses a mission list that is not a list of missions', () => {
+        for (const missions of [
+            'all of them',
+            [{ ...mission, targetFloor: 99 }],
+            [{ ...mission, type: 'mint-me-an-item' }],
+            [{ ...mission, reward: { money: -1, rp: 0 } }],
+            [null],
+            [mission, 'and one more'],
+            Array.from({ length: MAX_SHARED_MISSIONS + 1 }, (_, i) => ({ ...mission, id: `m-${i}` })),
+        ]) {
+            expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, missions })).toBeNull();
+        }
+    });
+
+    describe('hostFirstClear (owner, 2026-10-05: the host\'s first clear caps the party)', () => {
+        const start = { dungeonId: 'tiny-woods', runSeed: 9, floor: 2 };
+
+        it('passes the host\'s first clear through', () => {
+            const payload = { ...start, hostFirstClear: true };
+            expect(parseRunStart(JSON.parse(JSON.stringify(payload)))).toEqual(payload);
+        });
+
+        it('reads an explicit false as no field at all', () => {
+            expect(parseRunStart({ ...start, hostFirstClear: false })).toEqual(start);
+        });
+
+        it('refuses anything but a real boolean, rather than guessing a cap', () => {
+            for (const hostFirstClear of ['true', 1, 0, null, {}, []]) {
+                expect(parseRunStart({ ...start, hostFirstClear }), String(hostFirstClear)).toBeNull();
+            }
+        });
+
+        it('a host on an older build (no field) parses exactly as before', () => {
+            const parsed = parseRunStart(start);
+            expect(parsed).toEqual(start);
+            expect(parsed).not.toHaveProperty('hostFirstClear');
+        });
+
+        it('is purely additive: every field an older peer reads is unchanged beside it', () => {
+            // An older follower reads the fields it knows and drops the rest,
+            // so the run it builds from this payload is the run it always built.
+            const { hostFirstClear, ...rest } = parseRunStart({ ...start, hostFirstClear: true })!;
+            expect(hostFirstClear).toBe(true);
+            expect(rest).toEqual(parseRunStart(start));
+        });
+
+        it('rides a whereabouts answer the same way', () => {
+            const run = { ...start, hostFirstClear: true };
+            expect(parseWhereabouts({ location: 'dungeon', run })).toEqual({ location: 'dungeon', run });
+            expect(parseWhereabouts({ location: 'dungeon', run: { ...start, hostFirstClear: 'yes' } }))
+                .toBeNull();
+        });
+    });
+
+    it('never throws, and refuses a run start with no dungeon or seed', () => {
+        for (const raw of HOSTILE) {
+            expect(() => parseRunStart(raw)).not.toThrow();
+            expect(parseRunStart(raw)).toBeNull();
+        }
+        expect(parseRunStart({ dungeonId: 'tiny-woods' })).toBeNull();
+        expect(parseRunStart({ runSeed: 1 })).toBeNull();
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: Number.POSITIVE_INFINITY }))
+            .toBeNull();
+    });
+});
+
+describe('parse gate — whereabouts (reload → rejoin)', () => {
+    it('passes the hub answer and the dungeon answer', () => {
+        expect(parseWhereabouts({ location: 'hub' })).toEqual({ location: 'hub' });
+        // The Stadium since 2026-09-21: it broadcasts `location: 'club'` like
+        // any other world scene, so a peer answering from the dance floor has
+        // to get through this gate. It used to be refused here — correctly, at
+        // the time, because no peer could be standing in a room that had no
+        // presence tag.
+        expect(parseWhereabouts({ location: 'club' })).toEqual({ location: 'club' });
+        const underground = {
+            location: 'dungeon',
+            run: { dungeonId: 'tiny-woods', runSeed: 7, floor: 3 },
+        };
+        expect(parseWhereabouts(JSON.parse(JSON.stringify(underground)))).toEqual(underground);
+    });
+
+    it('holds the nested run to the same gate a broadcast runStart goes through', () => {
+        // It ends up in `followPartyRun`, which starts a real run off it —
+        // arriving as an answer rather than an announcement earns it nothing.
+        expect(parseWhereabouts({ location: 'dungeon', run: { dungeonId: 'tiny-woods' } }))
+            .toBeNull();
+        expect(parseWhereabouts({ location: 'dungeon', run: 'tiny-woods' })).toBeNull();
+    });
+
+    it('never throws, and refuses a place no peer could be standing in', () => {
+        for (const raw of HOSTILE) {
+            expect(() => parseWhereabouts(raw)).not.toThrow();
+            expect(parseWhereabouts(raw)).toBeNull();
+        }
+        expect(parseWhereabouts({ location: 'atlantis' })).toBeNull();
+        // A scene key is not a presence tag, and the gate reads the registry's
+        // tags — `MainMenu` has none, so it never becomes a place.
+        expect(parseWhereabouts({ location: 'MainMenu' })).toBeNull();
+    });
+});
+
+describe('parse gate — party invites (doc 50 §7a.2)', () => {
+    it('accepts a share code exactly as the generator writes it', () => {
+        expect(parsePartyInvite({ c: 'ABCDEF', v: 1 })).toEqual({ c: 'ABCDEF', v: 1 });
+        expect(parsePartyInvite({ c: 'Q7R2TX', v: 1, extra: 'dropped' })).toEqual({ c: 'Q7R2TX', v: 1 });
+    });
+
+    it('refuses a code it would have to repair, an unknown version and hostile shapes', () => {
+        for (const raw of [
+            { c: 'abcdef', v: 1 },
+            { c: ' ABCDEF', v: 1 },
+            { c: 'ABC-DEF', v: 1 },
+            { c: 'ABCDE0', v: 1 },
+            { c: 'ABCDEFG', v: 1 },
+            { c: 'ABCDEF', v: 2 },
+            { c: 'ABCDEF' },
+            { c: 123456, v: 1 },
+            ...HOSTILE,
+        ]) {
+            expect(() => parsePartyInvite(raw)).not.toThrow();
+            expect(parsePartyInvite(raw)).toBeNull();
+        }
+    });
+
+    it('answers are one of four words, nothing else', () => {
+        for (const r of ['accept', 'decline', 'busy', 'full']) {
+            expect(parsePartyInviteReply({ r })).toEqual({ r });
+        }
+        for (const raw of [{ r: 'maybe' }, { r: 1 }, {}, ...HOSTILE]) {
+            expect(parsePartyInviteReply(raw)).toBeNull();
+        }
+    });
+});
+
+describe('parse gate — tables (doc 26 §2)', () => {
+    it('passes real table intents and events, opaque move and all', () => {
+        const envelope: TableIntentEnvelope = {
+            tableId: 'yard:chess',
+            from: 'peer-b',
+            intent: { kind: 'move', move: { from: 12, to: 28 } },
+        };
+        expect(parseTableIntentEnvelope(JSON.parse(JSON.stringify(envelope)))).toEqual(envelope);
+
+        const event: TableEvent = {
+            tableId: 'yard:chess',
+            seq: 4,
+            body: { kind: 'moved', seat: 1, move: { from: 12, to: 28 } },
+        };
+        expect(parseTableEvent(JSON.parse(JSON.stringify(event)))).toEqual(event);
+        expect(
+            parseTableEvent({
+                tableId: 'yard:chess',
+                seq: 5,
+                body: { kind: 'ended', outcome: { winner: null, reasonKey: 'story.yard.end.x' } },
+            }),
+        ).toEqual({
+            tableId: 'yard:chess',
+            seq: 5,
+            body: { kind: 'ended', outcome: { winner: null, reasonKey: 'story.yard.end.x' } },
+        });
+    });
+
+    it('never throws, and refuses unknown kinds or a missing table id', () => {
+        for (const raw of HOSTILE) {
+            expect(() => parseTableEvent(raw)).not.toThrow();
+            expect(parseTableEvent(raw)).toBeNull();
+            expect(parseTableIntentEnvelope(raw)).toBeNull();
+            expect(parseTableSnapshot(raw)).toBeNull();
+        }
+        expect(parseTableIntentEnvelope({ from: 'p', intent: { kind: 'sit' } })).toBeNull();
+        expect(
+            parseTableEvent({ tableId: 't', seq: 1, body: { kind: 'payMeTickets' } }),
+        ).toBeNull();
+        expect(
+            parseTableEvent({ tableId: 't', seq: 1, body: { kind: 'moved', seat: -1, move: 1 } }),
+        ).toBeNull();
+    });
+
+    it('round-trips a table snapshot and refuses one that names another table', () => {
+        const state = initialTableState('yard:chess', 'chess', 'aaa');
+        const snapshot: TableSnapshot = { tableId: 'yard:chess', state };
+        expect(parseTableSnapshot(JSON.parse(JSON.stringify(snapshot)))).toEqual(snapshot);
+        expect(
+            parseTableSnapshot({ tableId: 'yard:chess', state: { ...state, tableId: 'yard:other' } }),
+        ).toBeNull();
+        expect(
+            parseTableSnapshot({ tableId: 'yard:chess', state: { ...state, phase: 'winning' } }),
+        ).toBeNull();
+        expect(
+            parseTableSnapshot({ tableId: 'yard:chess', state: { ...state, seats: null } }),
+        ).toBeNull();
+    });
+
+    it('carries the intent-delivery seq and watermark (doc 39 §2.10), and tolerates their absence', () => {
+        const envelope: TableIntentEnvelope = {
+            tableId: 'yard:chess',
+            from: 'peer-b',
+            intent: { kind: 'sit' },
+            seq: 3,
+        };
+        expect(parseTableIntentEnvelope(JSON.parse(JSON.stringify(envelope)))).toEqual(envelope);
+        // An older build's envelope has no seq, and still parses.
+        expect(parseTableIntentEnvelope({ ...envelope, seq: undefined })).toEqual({
+            tableId: 'yard:chess',
+            from: 'peer-b',
+            intent: { kind: 'sit' },
+        });
+        for (const seq of [0, -1, 1.5, '3', null]) {
+            expect(parseTableIntentEnvelope({ ...envelope, seq })).toBeNull();
+        }
+
+        const ack: TableEvent = {
+            tableId: 'yard:chess',
+            seq: 6,
+            body: { kind: 'intentsSeen', through: { 'peer-b': 3, gone: 0 } },
+        };
+        expect(parseTableEvent(JSON.parse(JSON.stringify(ack)))).toEqual(ack);
+        expect(parseTableEvent({ ...ack, body: { kind: 'intentsSeen', through: {} } })).toBeNull();
+        expect(
+            parseTableEvent({ ...ack, body: { kind: 'intentsSeen', through: { 'peer-b': -1 } } }),
+        ).toBeNull();
+
+        const state = { ...initialTableState('yard:chess', 'chess', 'aaa'), intentSeen: { aaa: 2 } };
+        expect(parseTableSnapshot({ tableId: 'yard:chess', state })?.state.intentSeen).toEqual({ aaa: 2 });
+        expect(
+            parseTableSnapshot({ tableId: 'yard:chess', state: { ...state, intentSeen: { aaa: 0 } } }),
+        ).toBeNull();
+    });
+});
+
+describe('parse gate — stairs vote / readiness (doc 10 §3)', () => {
+    it('round-trips a vote, a detour vote and a readiness unchanged', () => {
+        for (const payload of [
+            { floor: 3, secret: 0 },
+            { floor: 3, secret: 1 },
+            { floor: 7, secret: 3 },
+        ]) {
+            expect(parseStairsVote(JSON.parse(JSON.stringify(payload)))).toEqual(payload);
+        }
+    });
+
+    it('reads an absent detour code as the plain stairs, which is what it always meant', () => {
+        expect(parseStairsVote({ floor: 2 })).toEqual({ floor: 2, secret: 0 });
+    });
+
+    it('never throws on null or wrong types', () => {
+        for (const raw of HOSTILE) {
+            expect(() => parseStairsVote(raw)).not.toThrow();
+            expect(parseStairsVote(raw)).toBeNull();
+        }
+        for (const floor of ['3', null, true, NaN, Infinity]) {
+            expect(parseStairsVote({ floor, secret: 0 })).toBeNull();
+        }
+        expect(parseStairsVote({ floor: 3, secret: '1' })).toBeNull();
+        expect(parseStairsVote({ floor: 3, secret: null })).toBeNull();
+    });
+
+    it('refuses floors and detour codes out of range', () => {
+        for (const floor of [0, -1, 2.5, 1e99]) {
+            expect(parseStairsVote({ floor, secret: 0 })).toBeNull();
+        }
+        // An unknown detour is refused rather than decoded as the plain exit.
+        for (const secret of [-1, 0.5, 99]) {
+            expect(parseStairsVote({ floor: 3, secret })).toBeNull();
+        }
+    });
+
+    it('drops fields it does not know', () => {
+        expect(parseStairsVote({ floor: 3, secret: 1, from: 'forged', hp: 999 })).toEqual({
+            floor: 3,
+            secret: 1,
+        });
+    });
+});
+
+describe('parse gate — table hello / bye / snapshot request (doc 26 §2)', () => {
+    const hello = { tableId: 'yard:chess', gameId: 'chess', hostId: 'peer-a', seq: 4 };
+
+    it('round-trips each message unchanged', () => {
+        expect(parseTableHello(JSON.parse(JSON.stringify(hello)))).toEqual(hello);
+        // A late joiner says seq 0, and a table before its election has no host.
+        expect(parseTableHello({ ...hello, hostId: '', seq: 0 })).toEqual({ ...hello, hostId: '', seq: 0 });
+        expect(parseTableBye({ tableId: 'yard:chess' })).toEqual({ tableId: 'yard:chess' });
+        expect(parseTableSnapReq({ tableId: 'yard:chess' })).toEqual({ tableId: 'yard:chess' });
+    });
+
+    it('never throws on null or wrong types', () => {
+        for (const raw of HOSTILE) {
+            for (const parse of [parseTableHello, parseTableBye, parseTableSnapReq]) {
+                expect(() => parse(raw)).not.toThrow();
+                expect(parse(raw)).toBeNull();
+            }
+        }
+        // `payload.seq < now.seq` against a string or NaN is a comparison that lies.
+        for (const seq of ['9', null, NaN, true]) {
+            expect(parseTableHello({ ...hello, seq })).toBeNull();
+        }
+        expect(parseTableHello({ ...hello, tableId: 7 })).toBeNull();
+        expect(parseTableHello({ ...hello, gameId: undefined })).toBeNull();
+        expect(parseTableHello({ ...hello, hostId: null })).toBeNull();
+        for (const tableId of [undefined, null, 7, '', ['yard:chess']]) {
+            expect(parseTableBye({ tableId })).toBeNull();
+            expect(parseTableSnapReq({ tableId })).toBeNull();
+        }
+    });
+
+    it('refuses out-of-range values', () => {
+        for (const seq of [-1, 1.5, Number.MAX_SAFE_INTEGER + 2]) {
+            expect(parseTableHello({ ...hello, seq })).toBeNull();
+        }
+        const long = 'x'.repeat(65);
+        expect(parseTableHello({ ...hello, tableId: long })).toBeNull();
+        expect(parseTableHello({ ...hello, hostId: long })).toBeNull();
+        expect(parseTableBye({ tableId: long })).toBeNull();
+        expect(parseTableSnapReq({ tableId: long })).toBeNull();
+    });
+
+    it('drops fields it does not know', () => {
+        expect(parseTableHello({ ...hello, seats: ['forged'], state: {} })).toEqual(hello);
+        expect(parseTableBye({ tableId: 't', from: 'forged' })).toEqual({ tableId: 't' });
+        expect(parseTableSnapReq({ tableId: 't', from: 'forged' })).toEqual({ tableId: 't' });
+    });
+});
+
+describe('parse gate — presence', () => {
+    /** What `PartySessionService.localStatus` broadcasts, field for field. */
+    const presence: PresenceBody = {
+        accessories: 'straw-hat',
+        name: 'Rescue Team',
+        species: 'Pikachu',
+        badge: '🥉',
+        rankTier: 2,
+        location: 'dungeon',
+        homeOwner: '',
+        homeRoom: '',
+        floor: 4,
+        hp: 31,
+        maxHp: 40,
+        x: 12,
+        y: 9,
+        dir: 'down-left',
+        hd: 45,
+        mv: 1,
+        inCutscene: 0,
+        atStairs: 0,
+        level: 12,
+        st: 'burn,sleep',
+        stg: 'atk:11',
+        atk: 30,
+        def: 25,
+        spa: 28,
+        spd: 22,
+        mega: '',
+        shiny: 1,
+        mvs: 'Ember,Tackle,Quick Attack',
+        rc: 0,
+        vf: 1,
+        dsv: 1,
+        fs: 2,
+    };
+    const minimal = {
+        name: 'Rescue Team', species: 'Pikachu', badge: '⚪', floor: 0, hp: 0, maxHp: 0, x: 0, y: 0,
+    };
+
+    it('round-trips a full heartbeat unchanged', () => {
+        expect(parsePresence(JSON.parse(JSON.stringify(presence)))).toEqual(presence);
+        // A town beat: scene pixels, not tiles, on doc 73's 1/4-px quantum.
+        const town = { ...presence, location: 'north', floor: 0, x: 1480.25, y: 612.75 };
+        expect(parsePresence(town)).toEqual(town);
+    });
+
+    it('reads the heading hd and the elevation z, and leaves both out for an older peer (doc 73)', () => {
+        const pose = { ...minimal, x: 412.25, y: 96.75, z: 12.5, hd: 225, dir: 'up-right' };
+        expect(parsePresence(pose)).toEqual(pose);
+        // Every heading a sender can write, and 360 as the same facing as 0.
+        for (const hd of [0, 1, 179.5, 359, 360]) expect(parsePresence({ ...minimal, hd })?.hd, String(hd)).toBe(hd);
+        // A pre-doc-73 peer sends neither: no heading assumed, no height.
+        expect(parsePresence(minimal)).not.toHaveProperty('hd');
+        expect(parsePresence(minimal)).not.toHaveProperty('z');
+        expect(parsePresence({ ...minimal, z: -4 })?.z).toBe(-4);
+    });
+
+    it('carries the party-only dungeon id and place key, and refuses a forged one (doc 69 §8.1)', () => {
+        const below = { ...minimal, location: 'dungeon', floor: 3, dungeonId: 'tiny-woods', placeKey: '' };
+        expect(parsePresence(below)).toEqual(below);
+        const above = { ...minimal, location: 'north', dungeonId: '', placeKey: 'the-sealed-coast' };
+        expect(parsePresence(above)).toEqual(above);
+        // Absent on an older peer: nothing is assumed.
+        expect(parsePresence(minimal)).not.toHaveProperty('dungeonId');
+        for (const value of ['Tiny Woods', 'tiny_woods', '-x', 'x-', 'a'.repeat(65), 7, null, '<b>']) {
+            expect(parsePresence({ ...minimal, dungeonId: value }), String(value)).toBeNull();
+            expect(parsePresence({ ...minimal, placeKey: value }), String(value)).toBeNull();
+        }
+    });
+
+    it('reads the advertised vote protocol without assuming an older peer supports it', () => {
+        expect(parsePresence({ ...minimal, partyVoteVersion: 1 })?.partyVoteVersion).toBe(1);
+        expect(parsePresence(minimal)?.partyVoteVersion).toBeUndefined();
+        for (const value of [-1, 256, 1.5, '1', null]) expect(parsePresence({ ...minimal, partyVoteVersion: value })).toBeNull();
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 42, runId: 'shared-run', partyVoteVersion: 1 })?.partyVoteVersion).toBe(1);
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 42 })?.partyVoteVersion).toBeUndefined();
+    });
+
+    it('lets an older peer leave out every optional field', () => {
+        expect(parsePresence(minimal)).toEqual(minimal);
+    });
+
+    it('filters a name and keeps an unknown status for the receiver to drop', () => {
+        const parsed = parsePresence({ ...minimal, name: 'Team b1tch', st: 'burn,zombified' });
+        expect(parsed?.name).toBe('Team ♪♪♪');
+        // `st` stays wire text: the readers drop what this build has no status for.
+        expect(parsed?.st).toBe('burn,zombified');
+        expect(parsePresenceStatuses(parsed?.st)).toEqual(['burn']);
+    });
+
+    it('bounds a name to TEAM_NAME_MAX_LENGTH, never splitting a surrogate pair', () => {
+        expect(parsePresence({ ...minimal, name: 'x'.repeat(128) })?.name).toBe('x'.repeat(TEAM_NAME_MAX_LENGTH));
+        // The filter judges the whole word before the cut, so no fragment of it survives.
+        const pad = 'x'.repeat(TEAM_NAME_MAX_LENGTH - 3);
+        expect(parsePresence({ ...minimal, name: `${pad} bitch` })?.name).toBe(`${pad} ♪♪`);
+        // An emoji straddling the cut goes whole, not as half a pair.
+        const straddled = `${'x'.repeat(TEAM_NAME_MAX_LENGTH - 1)}🦊`;
+        expect(parsePresence({ ...minimal, name: straddled })?.name).toBe('x'.repeat(TEAM_NAME_MAX_LENGTH - 1));
+        // An honest name is untouched.
+        expect(parsePresence(minimal)?.name).toBe('Rescue Team');
+    });
+
+    it('keeps a world peer id (wid) and a party tag (pt), and refuses malformed ones (doc 50 §7.2, §7a.3)', () => {
+        expect(parsePresence({ ...minimal, wid: 'w-7', pt: '3fa' })).toEqual({ ...minimal, wid: 'w-7', pt: '3fa' });
+        expect(parsePresence({ ...minimal, wid: '' })).toEqual({ ...minimal, wid: '' });
+        for (const bad of [{ wid: 'has space' }, { wid: 'x'.repeat(33) }, { wid: 7 }, { pt: '3FA' }, { pt: '3fa0' }, { pt: 3 }]) {
+            expect(parsePresence({ ...minimal, ...bad }), JSON.stringify(bad)).toBeNull();
+        }
+    });
+
+    it('reads the seal capability dsv as exactly 1, and absent as legacy (doc 62 §10.2a)', () => {
+        expect(parsePresence({ ...minimal, dsv: 1 })).toEqual({ ...minimal, dsv: 1 });
+        // A legacy build sends nothing, and reads as no capability.
+        expect(parsePresence(minimal)?.dsv).toBeUndefined();
+        // One version exists: a 0, a future 2 or a wrong type is not a capability we speak.
+        for (const value of [0, 2, 1.5, '1', true, null]) {
+            expect(parsePresence({ ...minimal, dsv: value }), String(value)).toBeNull();
+        }
+    });
+
+    it('never throws on null or wrong types', () => {
+        for (const raw of HOSTILE) {
+            expect(() => parsePresence(raw)).not.toThrow();
+            expect(parsePresence(raw)).toBeNull();
+        }
+        const wrong: Record<string, unknown> = {
+            name: 7, species: 25, badge: null, floor: '4', hp: '31', maxHp: null, x: NaN, y: Infinity,
+            accessories: ['straw-hat'], rankTier: '2', location: 42, homeOwner: {}, homeRoom: 1,
+            dir: 1, hd: '45', z: '2', mv: true, inCutscene: '1', atStairs: null, level: '12', st: ['burn'],
+            stg: {}, atk: '30', def: [], spa: null, spd: false, mega: 0, shiny: true, mvs: ['Ember'], rc: 'yes', vf: true, fs: '1',
+        };
+        for (const [key, value] of Object.entries(wrong)) {
+            expect(parsePresence({ ...presence, [key]: value }), key).toBeNull();
+        }
+        // The eight fields `PeerPresence` requires are required here.
+        for (const key of Object.keys(minimal)) {
+            expect(parsePresence({ ...presence, [key]: undefined }), key).toBeNull();
+        }
+    });
+
+    it('refuses out-of-range values and unknown enums', () => {
+        const out: [string, unknown][] = [
+            ['name', 'x'.repeat(129)],
+            ['species', ''],
+            ['species', 'x'.repeat(65)],
+            ['badge', 'x'.repeat(17)],
+            ['floor', -1],
+            ['floor', 1.5],
+            ['floor', 1e99],
+            ['hp', -1],
+            ['maxHp', 1e99],
+            ['x', 1e99],
+            ['y', -1e99],
+            ['accessories', 'x'.repeat(1025)],
+            ['rankTier', 0],
+            ['rankTier', 11],
+            ['location', 'atlantis'],
+            ['location', 'MainMenu'],
+            ['homeOwner', 'x'.repeat(129)],
+            ['dir', 'sideways'],
+            ['hd', -1],
+            ['hd', 360.5],
+            ['hd', 1e99],
+            ['z', 1e99],
+            ['z', -1e99],
+            ['mv', 2],
+            ['inCutscene', -1],
+            ['atStairs', 0.5],
+            ['level', 0],
+            ['level', 201],
+            ['st', 'x'.repeat(1025)],
+            ['atk', -5],
+            ['mega', 'x'.repeat(65)],
+            ['rc', 2],
+            ['vf', 2],
+            ['fs', 3],
+        ];
+        for (const [key, value] of out) {
+            expect(parsePresence({ ...presence, [key]: value }), `${key}=${String(value)}`).toBeNull();
+        }
+    });
+
+    it('drops fields it does not know, and never reads an identity off the wire', () => {
+        const parsed = parsePresence({
+            ...presence,
+            peerId: 'forged',
+            lastSeen: 9e15,
+            isHost: 1,
+        });
+        expect(parsed).toEqual(presence);
+        expect(parsed && 'peerId' in parsed).toBe(false);
+        expect(parsed && 'lastSeen' in parsed).toBe(false);
+    });
+});
+
+describe('parsePartyVoteMessage', () => {
+    it('accepts arrivals, choices and host results', async () => {
+        const { parsePartyVoteMessage } = await import('./parse');
+        for (const option of [null, 'fight']) {
+            const ballot = { kind: 'ballot', voteId: 'boss-1', option };
+            expect(parsePartyVoteMessage(ballot)).toEqual(ballot);
+        }
+        const message = { kind: 'result', result: { voteId: 'boss-1', option: 'fight', tally: { fight: 8 }, reason: 'timeout' } };
+        expect(parsePartyVoteMessage(message)).toEqual(message);
+    });
+    it('rejects malformed payloads and oversized tallies', async () => {
+        const { parsePartyVoteMessage } = await import('./parse');
+        for (const raw of [null, {}, { kind: 'ballot', voteId: '', option: null },
+            { kind: 'ballot', voteId: 'x', option: 3 },
+            { kind: 'ballot', voteId: 'x', option: 'a'.repeat(129) },
+            ...[{}, { a: -1 }, { a: 1.5 }, { a: 9 }, { b: 1 },
+                Object.fromEntries(Array.from({ length: 65 }, (_, i) => [String(i), 0]))]
+                .map(tally => ({ kind: 'result', result: { voteId: 'x', option: 'a', tally, reason: 'timeout' } })),
+            { kind: 'result', result: { voteId: 'x', option: 'a', tally: { a: 1 }, reason: 'fake' } },
+        ]) expect(parsePartyVoteMessage(raw)).toBeNull();
+    });
+});
+
+
+describe('run identity parsing', () => {
+    it('keeps the starter identity and rejects malformed or oversized identities', async () => {
+        const { parseRunStart } = await import('./parse');
+        const base = { dungeonId: 'tiny-woods', runSeed: 42 };
+        expect(parseRunStart({ ...base, runId: 'shared-instance' })?.runId).toBe('shared-instance');
+        for (const runId of ['', 'x'.repeat(65), 123]) {
+            expect(parseRunStart({ ...base, runId })).toBeNull();
+        }
+        expect(parseRunStart(base)).toEqual(base);
+    });
+});

@@ -141,7 +141,7 @@ a *ledger* system with two bounded, audited honesty gaps.
 
 **Verification upgrade path (separate ticket, not built):** rescue
 completion can carry a proof — the rescuer's floor-state hash sequence for
-the same-seed run (`floorStateHash`, `shared/lib/multiplayer/floor-state.ts`)
+the same-seed run (`floorStateHash`, `features/multiplayer/lib/floor-state.ts`)
 — which the server compares against the poster's recorded run; board
 completion can require the run's seed-derived clear token once doc 21's
 revisit economy assigns seeds server-side. Until then, the audit in §5 item

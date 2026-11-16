@@ -14,7 +14,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
-import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { PartySessionService } from '../../../../features/multiplayer/services/party-session.service';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import type { RosterQueryStore } from '../../../lib/roster/roster-query.store';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';

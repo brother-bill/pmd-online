@@ -1,0 +1,78 @@
+import { hashString, mulberry32 } from '@singularity/pmd-contracts';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { mixSeed } from '../../../shared/lib/dungeon/rng';
+
+export const VOTE_ACTIONS = { message: 'pVote' } as const;
+export const MAX_VOTE_OPTIONS = 64;
+export interface VoteSpec {
+    voteId: string;
+    options: readonly string[];
+    /** An option key, or 'seeded' to choose among tied leaders on a private stream. */
+    tieBreak: string;
+    seed?: number;
+}
+export interface VoteBallot { voter: string; option: string | null }
+export interface VoteResult {
+    voteId: string;
+    option: string;
+    tally: Record<string, number>;
+    reason: 'all-in' | 'left' | 'timeout';
+}
+export type PartyVoteMessage =
+    | { kind: 'ballot'; voteId: string; option: string | null }
+    | { kind: 'result'; result: VoteResult };
+
+export function validateVoteSpec(spec: VoteSpec): void {
+    if (!spec.options.length || spec.options.length > MAX_VOTE_OPTIONS ||
+        new Set(spec.options).size !== spec.options.length ||
+        spec.options.some(option => !option || option.length > 128 || option === 'seeded') ||
+        !spec.voteId || spec.voteId.length > 128 ||
+        (spec.tieBreak !== 'seeded' && !spec.options.includes(spec.tieBreak)) ||
+        (spec.seed !== undefined && !Number.isSafeInteger(spec.seed))) {
+        throw new Error('Invalid party vote spec');
+    }
+}
+
+/** Clock-driven only: arrivals start the deadline; duplicate and late ballots are harmless. */
+export class PartyVoteResolver {
+    readonly ballots = new Map<string, string | null>();
+    deadlineAt: number | null = null;
+    private result: VoteResult | null = null;
+    private expected: readonly string[] | null = null;
+    constructor(readonly spec: VoteSpec) { validateVoteSpec(spec); }
+
+    ingest(ballot: VoteBallot, now: number): void {
+        if (this.result || (ballot.option !== null && !this.spec.options.includes(ballot.option))) return;
+        this.deadlineAt ??= now + BALANCE.partyVoteTimeoutMs;
+        // A retry of an arrival must never erase a choice; the first choice is final.
+        if (this.ballots.get(ballot.voter) != null) return;
+        this.ballots.set(ballot.voter, ballot.option);
+    }
+
+    resolve(voters: readonly string[], now: number): VoteResult | null {
+        if (this.result) return this.result;
+        const left = this.expected?.some(voter => !voters.includes(voter)) ?? false;
+        this.expected = [...voters];
+        if (this.deadlineAt === null) return null;
+        const allIn = voters.every(voter => this.ballots.get(voter) != null);
+        if (!allIn && now < this.deadlineAt) return null;
+        // Leaving removes the obligation to vote, not a choice already broadcast.
+        this.result = buildVoteResult(this.spec, this.ballots.values(),
+            allIn ? (left ? 'left' : 'all-in') : 'timeout');
+        return this.result;
+    }
+}
+
+/** Shared plurality calculation, also used for an untimed solo choice. */
+export function buildVoteResult(spec: VoteSpec, choices: Iterable<string | null>, reason: VoteResult['reason']): VoteResult {
+    const tally = Object.fromEntries(spec.options.map(option => [option, 0]));
+    for (const option of choices) {
+        if (option !== null && spec.options.includes(option)) tally[option]++;
+    }
+    const max = Math.max(...Object.values(tally));
+    const tied = spec.options.filter(option => tally[option] === max);
+    const fallback = spec.tieBreak === 'seeded'
+        ? tied[Math.floor(mulberry32(mixSeed(spec.seed ?? 0, hashString(spec.voteId)))() * tied.length)]
+        : spec.tieBreak;
+    return { voteId: spec.voteId, option: tied.length === 1 ? tied[0] : fallback, tally, reason };
+}

@@ -11,14 +11,14 @@ import {
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { WorldDirectory } from '@singularity/pmd-contracts';
-import { PartySessionService } from '../../../../core/services/party/party-session.service';
-import { WorldDirectoryService } from '../../../../core/services/world/world-directory.service';
-import { WorldConfigService } from '../../../../core/services/world/world-config.service';
+import { PartySessionService } from '../../../../features/multiplayer/services/party-session.service';
+import { WorldDirectoryService } from '../../../../features/multiplayer/services/world-directory.service';
+import { WorldConfigService } from '../../../../features/multiplayer/services/world-config.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SignInDialogComponent } from '../sign-in-dialog/sign-in-dialog.component';
-import { PopulationService } from '../../../../core/services/presence/population.service';
-import { populationStats } from '../../../lib/presence/population';
+import { PopulationService } from '../../../../features/multiplayer/services/population.service';
+import { populationStats } from '../../../../features/multiplayer/lib/presence/population';
 import { zosmaRowView, type ZosmaRowView } from './zosma-row-view';
 import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 

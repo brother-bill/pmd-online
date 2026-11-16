@@ -1,7 +1,7 @@
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { LOG_SIDES, type LogLine, type LogParamValue } from '../../../shared/lib/dungeon/turn-system/log-line';
 import type { TurnMessage } from '../../../shared/lib/dungeon/turn-system/entity-types';
-import type { DojoStartPayload, RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
+import type { DojoStartPayload, RunStartPayload } from '../../../features/multiplayer/lib/protocol';
 import type { DojoRuleset as ArenaRuleset } from '../../../features/town/config/dojo.config';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonMissionPlan } from '../../../shared/lib/missions/run-missions';

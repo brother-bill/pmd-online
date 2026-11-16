@@ -40,7 +40,7 @@ import { BALANCE } from '../../../config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { CombatResolver } from './combat-resolver';
 import { logLine, type LogLine } from './log-line';
-import type { PeerItemFlight, PeerSelfEffect, ReplicatedHit } from '../../multiplayer/protocol';
+import type { PeerItemFlight, PeerSelfEffect, ReplicatedHit } from '../../../../features/multiplayer/lib/protocol';
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { who } from './log-ref';

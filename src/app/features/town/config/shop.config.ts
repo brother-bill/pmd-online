@@ -3,7 +3,7 @@ import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
 import { ITEM_REGISTRY, WATERING_CAN_ID } from '../../../shared/config/item-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getSwatchDef, unlockedSwatches } from '../../../shared/config/swatch-registry';
-import { emotePrice, getEmoteDef, shopEmotes } from '../../../shared/config/emote-registry';
+import { emotePrice, getEmoteDef, shopEmotes } from '../../multiplayer/config/emote-registry';
 import { FURNITURE_REGISTRY, getFurnitureDef } from '../../home/config/furniture-registry';
 import { CRAFT_RECIPES, CRAFT_STATIONS, getCraftRecipe } from './craft-recipes.config';
 import type { CraftRecipeDef } from './craft-recipes.config';

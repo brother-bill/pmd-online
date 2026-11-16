@@ -9,9 +9,9 @@ import {
 } from '../../../shared/lib/dungeon/turn-system/remote-peer-entity';
 import { sealedStats } from '../../../shared/lib/dungeon/turn-system/sealed-fighter';
 import type { TurnEngineContext } from '../../../shared/lib/dungeon/turn-system/entity-types';
-import { DOJO_DEFAULT_RULESET } from '../../../shared/lib/multiplayer/dojo-ruleset';
-import type { SealDeclaration } from '../../../shared/lib/multiplayer/dojo-seal';
-import type { CombatSheet, DojoStartPayload } from '../../../shared/lib/multiplayer/protocol';
+import { DOJO_DEFAULT_RULESET } from '../../../features/multiplayer/lib/dojo-ruleset';
+import type { SealDeclaration } from '../../../features/multiplayer/lib/dojo-seal';
+import type { CombatSheet, DojoStartPayload } from '../../../features/multiplayer/lib/protocol';
 
 /**
  * Doc 62 §10.6 lane 6 at the scene seam: on a sparring floor, a seat's

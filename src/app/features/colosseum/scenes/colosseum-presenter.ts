@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
-import { chatBubbleAnchor, drawnBoxAboutCentre, drawnFrameBoxes } from '../../../shared/lib/chat/bubble-anchor';
+import { chatBubbleAnchor, drawnBoxAboutCentre, drawnFrameBoxes } from '../../multiplayer/lib/chat/bubble-anchor';
 import { layoutBars, type BarBox, type BarRequest, type BarSpot } from './colosseum-bar-layout';
 import type { ColosseumBoutPlan } from '../services/colosseum-run.service';
 import type { ColosseumSide } from '../lib/colosseum-types';
