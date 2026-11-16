@@ -1,7 +1,7 @@
-import { GROUND_TIMBER, subtractGroundRect } from '../../../shared/lib/home/yard-ground';
-import type { GroundSurface } from '../../../shared/lib/home/yard-ground';
-export { GROUND_TIMBER, groundSurfaceTiles, groundSupportTiles, subtractGroundRect } from '../../../shared/lib/home/yard-ground';
-export type { GroundSurface, GroundSurfaceTile } from '../../../shared/lib/home/yard-ground';
+import { GROUND_TIMBER, subtractGroundRect } from '../../../features/home/lib/yard-ground';
+import type { GroundSurface } from '../../../features/home/lib/yard-ground';
+export { GROUND_TIMBER, groundSurfaceTiles, groundSupportTiles, subtractGroundRect } from '../../../features/home/lib/yard-ground';
+export type { GroundSurface, GroundSurfaceTile } from '../../../features/home/lib/yard-ground';
 import type { ColliderSpec, MapRect, TiledMapJson } from './district-map';
 import { propsOf } from './district-map';
 

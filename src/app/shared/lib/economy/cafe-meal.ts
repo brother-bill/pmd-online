@@ -2,7 +2,7 @@ import { healGameDayStamp, parseDayKey } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { cafeMealBuff, type CafeMealBuff } from '../../config/cafe-meals.config';
 import { getDish } from '../../config/recipes.config';
-import { daysBetweenKeys } from '../home/garden';
+import { daysBetweenKeys } from '../../../features/home/lib/garden';
 import { isRecord } from '../util/is-record';
 
 /**

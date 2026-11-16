@@ -123,7 +123,7 @@ assert preflight['proposal']['pilot_submitted'] is False
 assert preflight['proposal']['separate_house_allocation_approved'] is True
 assert preflight['current_execution'] == execution
 
-starter = text('src/app/shared/config/starter-home.config.ts')
+starter = text('src/app/features/home/config/starter-home.config.ts')
 families = [(k, re.findall(r"'([^']+)'", v)) for k, v in re.findall(r'    (\w+): \[([^\]]+)\]', starter)]
 assert [(s['theme'], s['species_line']) for s in inventory['starters']] == families
 assert len(families) == 16
@@ -131,7 +131,7 @@ assert sum(len(f) for _, f in families) == 46
 partners = re.findall(r"^    '([^']+)',", text('src/app/shared/config/partner-registry.ts'), re.M)
 assert [p['species'] for p in inventory['partners']] == partners
 assert len(set(partners)) == 30
-spec_mapping = dict(re.findall(r"^            (\w+): '([^']+)',", text('src/app/shared/config/starter-home.config.spec.ts'), re.M))
+spec_mapping = dict(re.findall(r"^            (\w+): '([^']+)',", text('src/app/features/home/config/starter-home.config.spec.ts'), re.M))
 friends = text('src/app/shared/config/friend-areas.config.ts')
 rt = dict(re.findall(r"^    (\w+): '([^']+)',", friends.split('export const TYPE_FALLBACK_ZONE')[0], re.M))
 fallback = {k.strip("'"): v for k, v in re.findall(r"^    (\w+|'\?\?\?'): '([^']+)',", friends.split('export const TYPE_FALLBACK_ZONE')[1], re.M)}

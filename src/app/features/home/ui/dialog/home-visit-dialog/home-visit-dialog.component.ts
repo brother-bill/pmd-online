@@ -1,0 +1,1141 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    ElementRef,
+    Injector,
+    afterNextRender,
+    computed,
+    effect,
+    inject,
+    signal,
+    untracked,
+    viewChild,
+} from '@angular/core';
+import { DialogRef } from '@angular/cdk/dialog';
+import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
+import type { Friend, FriendRequest, PlayerCard } from '@singularity/pmd-contracts';
+import { TranslationService } from '@singularity/ngx-utils';
+import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
+import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
+import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
+import { HomeService } from '../../../services/home.service';
+import type { HomeDirectoryEntry } from '../../../services/home.service';
+import { HomeVisitStore } from '../../../services/home-visit.store';
+import type { VisitTarget } from '../../../services/home-visit.store';
+import { PartySessionService } from '../../../../../core/services/party/party-session.service';
+import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { HOME_VISIBILITIES } from '../../../lib/home-snapshot';
+import type { HomeVisibility } from '../../../lib/home-snapshot';
+import { HOME_TIERS, clampHomeTier } from '../../../config/home.config';
+import { rankBadgeView } from '../../../../../shared/config/rank.config';
+import type { RankBadgeView } from '../../../../../shared/config/rank.config';
+import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
+import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
+import { FriendsService } from '../../../../../core/services/friends/friends.service';
+import type { FriendsOutcome } from '../../../../../core/services/friends/friends.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { FriendActionComponent, friendCardName } from '../../../../../shared/components/dialog/friend-action/friend-action.component';
+import { FriendPlotsService } from '../../../services/friend-plots.service';
+import type { MyDeed } from '../../../services/friend-plots.service';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
+
+/**
+ * The road sign (design doc 22 §6, T2c): "Visit — <team name>".
+ *
+ * Three tabs:
+ *  - **Directory** — party members standing on the road right now (a LIVE
+ *    visit, doc 22 §6.1) pinned above the public homes the server knows
+ *    about (doc 22 §6.2).
+ *  - **Friends** — doc 19 §4's account friends (`FriendsService`): requests
+ *    waiting on me, then accepted friends (a card is a visit to their home,
+ *    friends-only doors included), then requests waiting on them. Data-driven
+ *    off `HomeService.friendsAvailable`. Signed out, loading, unreachable and
+ *    empty are four different lines, never one; a failed load keeps a Retry.
+ *    Under the list, **My deeds** (doc 22 §6.4, ticket #2018): each friend
+ *    plot this account holds, by host, slot and decoration permission,
+ *    with Visit (arrive at its sign), Pack up and Give up deed. Neither
+ *    exit needs a visit, so a private host cannot trap a deed.
+ *  - **Model homes** — the three authored neighbours (doc 22 §3.1). Always
+ *    available, no network, no account, no failure mode.
+ *
+ * **The offline face is the default, not the error path** (doc 19 §7). With
+ * the API down the Directory tab reads "The road is quiet today." and shows
+ * the model homes; a guest sees the same list plus an invitation to sign in.
+ * There is no spinner state that can strand a player and no error dialog.
+ *
+ * ## One windowed list, three tabs (doc 29 §7a / §7b)
+ *
+ * A row is a card with ONE button on it, so this is an `appPmdCursorList`
+ * rather than an Aria grid; the window is measured (`pageSize="auto"`), an
+ * `app-pmd-cursor-rail` replaces the bar, and the frame declares
+ * `scroll="none"`.
+ *
+ * The Directory tab used to render TWO lists — live peers under one heading,
+ * public homes under another. They are one list now, live rows pinned first,
+ * and the live ones still say so on their own detail line. Two windowed
+ * lists would have meant two 44px rails for a section that is empty unless a
+ * teammate happens to be standing on the road; storage pays that price
+ * because both of its lists always have contents, and this one does not.
+ *
+ * ## The selected card's actions
+ *
+ * A card stays ONE button. What else can be done with the selected card —
+ * Add friend, Accept / Decline, Remove friend — lives in an action area
+ * BELOW the list, with focus of its own, rather than as a second button
+ * inside a list row. Only a canonical account card ever gets one: a live
+ * peer, a model home and my own card have none, and nothing is guessed from
+ * a team name. Remove asks first (`DialogService.confirm`, Cancel focused),
+ * and what it captured — account, dialog, the friend — is checked again
+ * after the answer, after the DELETE and when the focus move it schedules
+ * actually runs, so an account switch or a newer prompt in between wins.
+ *
+ * Row height is uniform WITHIN a tab, which is all a measured window needs:
+ * directory rows are two lines, model rows are three (the authored
+ * neighbours carry a blurb). `blurb` is `string | null` rather than an
+ * optional, so a model entry whose blurb key is missing still renders the
+ * line and cannot make one row shorter than its neighbours.
+ */
+
+type VisitTab = 'directory' | 'friends' | 'model';
+
+/** What the sign hands back: a house to walk into, or "take me home". */
+export type HomeVisitResult = VisitTarget | { kind: 'home' };
+
+/** What activating a card does: walk in, or hand over to the action area. */
+type RowKind = 'visit' | 'incoming' | 'outgoing';
+
+/** Whose friends-tab state a scheduled callback was started under. */
+interface ActionOwner {
+    version: number;
+    userId: number | null;
+    epoch: number;
+}
+
+/** One card, whichever tab it came from (doc 29 §7b). */
+interface VisitRow {
+    key: string;
+    kind: RowKind;
+    /**
+     * The canonical account card, when the row IS an account — the only
+     * thing the action area will act on. Live peers and model homes: none.
+     */
+    card: Readonly<PlayerCard> | null;
+    /** Resolved once per row — the card is the only rank marker it has. */
+    badge: RankBadgeView | null;
+    teamName: string;
+    detail: string;
+    /**
+     * The third line, or `null` when this TAB has none. Not optional: a tab
+     * where one row skips the line has rows of two different heights, and a
+     * measured window divides by ONE stride.
+     */
+    blurb: string | null;
+    /** Null for a request row: there is no home to walk into yet. */
+    target: VisitTarget | null;
+}
+
+@Component({
+    selector: 'app-home-visit-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [LibGameButtonDirective, 
+        PmdDialogFrameComponent,
+        PmdTabStripComponent,
+        PmdCursorListDirective,
+        PmdCursorRowDirective,
+        PmdCursorRailComponent,
+        RankBadgeComponent,
+        AutoScrollOverflowDirective,
+        FriendActionComponent,
+    ],
+    template: `
+        <app-pmd-dialog-frame [label]="t('story.home.visit.title')" scroll="none">
+            <h2 class="title" pmdDialogHeader>{{ t('story.home.visit.title') }}</h2>
+
+            <app-pmd-tab-strip
+                #strip="pmdTabStrip"
+                class="tabs"
+                pmdDialogHeader
+                [tabs]="tabs()"
+                [selected]="tab()"
+                (selectedChange)="switchTab($event)"
+                [ariaLabel]="t('story.home.visit.title')" />
+
+            <div
+                class="tab-panel"
+                role="tabpanel"
+                [id]="strip.panelId(tab())"
+                [attr.aria-labelledby]="strip.tabId(tab())">
+                @if (tab() === 'directory') {
+                <h3 class="section-title">{{ t('story.home.visit.directory.title') }}</h3>
+                @if (quiet()) {
+                <p class="quiet" role="note">{{ t('story.home.visit.quiet') }}</p>
+                }
+                } @else if (tab() === 'model') {
+                <p class="quiet" role="note">{{ t('story.home.visit.model.intro') }}</p>
+                } @else if (tab() === 'friends' && friendsView() === 'ready' && friends.failure()) {
+                <!-- A refresh failed after a good load: the lists shown are
+                     the last verified ones, and saying so beats hiding them. -->
+                <p class="quiet" role="note">{{ t('story.home.visit.friends.stale') }}</p>
+                }
+
+                <!-- ONE list for every tab. A card is one button, so this is
+                     a cursor list and not a grid (doc 29 §7a). -->
+                <div class="pane">
+                    <ul
+                        class="rows"
+                        [appPmdCursorList]="rows()"
+                        pageSize="auto"
+                        #list="appPmdCursorList"
+                        [ariaLabel]="listLabel()">
+                        @for (slot of list.window(); track slot.item.key) { @let row = slot.item;
+                        <li class="row" [appPmdCursorRow]="slot">
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary" class="card"
+                                [attr.aria-current]="slot.active ? 'true' : null"
+                                [attr.aria-disabled]="row.kind === 'outgoing' ? 'true' : null"
+                                [attr.tabindex]="slot.active ? 0 : -1"
+                                (pointerenter)="hoverRow($event, list, slot.index)"
+                                (focus)="list.pointTo(slot.index)"
+                                (click)="activate(row)">
+                                <span class="card-name" appAutoScrollLine>
+                                    <app-rank-badge [rank]="row.badge" />
+                                    {{ row.teamName }}
+                                </span>
+                                <span class="card-detail" appAutoScrollLine>{{ row.detail }}</span>
+                                <!-- Rendered whenever the TAB has blurbs, even
+                                     if this entry's is empty: one short row
+                                     among tall ones is a window that no longer
+                                     matches the stride it measured. -->
+                                @if (row.blurb !== null) {
+                                <span class="card-blurb" appAutoScrollLine>{{ row.blurb }}</span>
+                                }
+                            </button>
+                        </li>
+                        } @empty {
+                        <li class="row empty">{{ emptyMessage() }}</li>
+                        }
+                    </ul>
+                    <app-pmd-cursor-rail [list]="list" />
+                </div>
+
+                <!-- The selected card's actions, OUTSIDE the list: a card is
+                     one button, and this area takes focus of its own. -->
+                @if (actionRow(); as row) {
+                <div
+                    class="row-actions"
+                    role="group"
+                    [attr.aria-label]="t('story.home.visit.friends.actions', { team: row.teamName })">
+                    @if (row.kind === 'visit' && tab() === 'friends') {
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        [attr.aria-label]="t('story.home.visit.friends.remove.name', { team: row.teamName })"
+                        [attr.aria-disabled]="removing() ? 'true' : null"
+                        [attr.aria-describedby]="removing() ? 'pmd-visit-remove-reason' : null"
+                        (click)="confirmRemove(row.card)">
+                        {{ t('story.home.visit.friends.remove.label') }}
+                    </button>
+                    @if (removing()) {
+                    <span class="reason" id="pmd-visit-remove-reason">{{ t('story.friends.action.reason.busy') }}</span>
+                    }
+                    } @else {
+                    <app-friend-action [card]="row.card" (outcome)="announce($event)" />
+                    }
+                </div>
+                }
+
+                @if (tab() === 'friends') {
+                @if (friendsRetry()) {
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="action retry"
+                    [attr.aria-disabled]="friends.loading() ? 'true' : null"
+                    (click)="retryFriends()">
+                    {{ t('story.home.visit.friends.retry') }}
+                </button>
+                }
+                @if (signedIn()) {
+                <!-- My deeds (doc 22 §6.4): the exits work without visiting,
+                     so a host going private never traps a deed. -->
+                <section class="deeds" data-slot="my-deeds" aria-labelledby="pmd-visit-deeds-title">
+                    <h3 class="section-title" id="pmd-visit-deeds-title">{{ t('story.home.plots.deeds.title') }}</h3>
+                    @if (plots.deeds(); as deeds) {
+                    @if (plots.deedsFailure()) {
+                    <p class="quiet" role="note">{{ t('story.home.plots.deeds.stale') }}</p>
+                    }
+                    <ul class="deed-list">
+                        @for (deed of deeds; track deedKey(deed)) {
+                        <li class="deed">
+                            <span class="deed-name">{{ deedName(deed) }}</span>
+                            <span class="deed-detail">{{ t(deed.mayDecorate ? 'story.home.plots.deeds.decorate-on' : 'story.home.plots.deeds.decorate-off') }}</span>
+                            <div class="deed-actions" role="group" [attr.aria-label]="deedName(deed)">
+                                <button
+                                    type="button"
+                                    libGameBtn variant="secondary" class="action"
+                                    [attr.aria-label]="t('story.home.plots.visit.name', deedParams(deed))"
+                                    (click)="visitDeed(deed)">
+                                    {{ t('story.home.plots.visit.label') }}
+                                </button>
+                                <button
+                                    type="button"
+                                    libGameBtn variant="secondary" class="action"
+                                    [attr.aria-label]="t('story.home.plots.pack-up.name', deedParams(deed))"
+                                    [attr.aria-disabled]="deedBusy(deed) ? 'true' : null"
+                                    (click)="packUpDeed(deed)">
+                                    {{ t('story.home.plots.pack-up.label') }}
+                                </button>
+                                <button
+                                    type="button"
+                                    libGameBtn variant="secondary" class="action"
+                                    [attr.aria-label]="t('story.home.plots.give-up.name', deedParams(deed))"
+                                    [attr.aria-disabled]="deedBusy(deed) ? 'true' : null"
+                                    (click)="giveUpDeed(deed)">
+                                    {{ t('story.home.plots.give-up.label') }}
+                                </button>
+                            </div>
+                        </li>
+                        } @empty {
+                        <li class="quiet">{{ t('story.home.plots.deeds.none') }}</li>
+                        }
+                    </ul>
+                    } @else {
+                    <p class="quiet">{{ t(plots.deedsLoading() ? 'story.home.plots.deeds.loading' : plots.deedsFailure()?.key ?? 'story.home.plots.deeds.unknown') }}</p>
+                    @if (!plots.deedsLoading()) {
+                    <button type="button" libGameBtn variant="secondary" class="action deeds-retry" (click)="retryDeeds()">
+                        {{ t('story.home.visit.friends.retry') }}
+                    </button>
+                    }
+                    }
+                </section>
+                }
+                }
+
+                @if (tab() === 'directory' && !signedIn()) {
+                <p class="sign-in" role="note">{{ t('story.home.visit.sign-in') }}</p>
+                }
+            </div>
+
+            <div class="footer" pmdDialogFooter>
+                <!-- Who may walk through MY house. A local save field, so it
+                     works offline; only publishing needs the network. -->
+                <fieldset class="visibility">
+                    <legend>{{ t('story.home.visit.visibility.legend') }}</legend>
+                    @for (option of visibilityOptions; track option) {
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="chip"
+                        [attr.aria-pressed]="visibility() === option"
+                        [class.active]="visibility() === option"
+                        (click)="setVisibility(option)">
+                        {{ visibilityLabel(option) }}
+                    </button>
+                    }
+                </fieldset>
+
+                @if (visitedOwner(); as owner) {
+                <!-- The owner of the house I am standing in, by their card. -->
+                <div class="visited">
+                    <span class="visited-name">{{ t('story.home.visit.friends.visiting', { team: ownerName(owner) }) }}</span>
+                    <app-friend-action [card]="owner" (outcome)="announce($event)" />
+                </div>
+                }
+
+                <p class="notice" role="status">{{ notice() }}</p>
+
+                @if (visiting()) {
+                <div class="actions">
+                    <button type="button" libGameBtn variant="secondary" class="action" (click)="goHome()">
+                        {{ t('story.home.visit.go-home') }}
+                    </button>
+                </div>
+                }
+            </div>
+        </app-pmd-dialog-frame>
+    `,
+    styles: [
+        `
+            app-pmd-dialog-frame {
+                width: 440px;
+                max-height: calc(min(85dvh, var(--pmd-dialog-room-h, 85dvh)) * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
+            .title {
+                margin: 0 0 6px;
+                font-size: calc(18px * var(--ui-font-scale, 1));
+            }
+
+            .tabs {
+                display: block;
+                margin-bottom: 6px;
+            }
+
+            .tab-panel {
+                display: flex;
+                flex-direction: column;
+                flex: 1;
+                min-height: 0;
+            }
+
+            /* The list's box, stated here rather than on the panel. A
+               measured window must not be derived from the rows it measures
+               (doc 29 §3.6) — that is circular and settles on one row — but
+               *definite* is the whole requirement, and a definite pane keeps
+               this sign the size of the question it asks. */
+            .pane {
+                display: flex;
+                flex-direction: column;
+                height: calc(260px * var(--ui-font-scale, 1));
+                max-height: calc(48dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
+            .section-title {
+                margin: 6px 0 3px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                color: var(--pmd-gold-bright);
+            }
+
+            .rows {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .row {
+                margin-bottom: 3px;
+            }
+
+            /* The cursor's row, so the window's position reads without
+               waiting for the focus ring on the card inside it. */
+            .row.pmd-cursor-active .card {
+                border-color: var(--pmd-gold);
+                background: rgba(128, 216, 255, 0.18);
+            }
+
+            .row.empty {
+                color: rgba(255, 255, 255, 0.75);
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                padding: 3px 8px;
+            }
+
+            /* Uniform by arithmetic, never by a clip (doc 29 §6.1):
+
+                 two-line card  12 + 10 + 1 gap + 12 padding + 2 border = 37
+                 three-line     + 10 + 1 gap                            = 48
+
+               Uniform WITHIN a tab is all the measurement needs, and that is
+               what a blurb of "string or null" buys: every row on a tab has
+               the third line or none of them does. */
+            .card {
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1px;
+                width: 100%;
+                box-sizing: border-box;
+                min-height: calc(37px * var(--ui-font-scale, 1));
+                text-align: left;
+                padding: 6px 8px;
+            }
+
+            /* One line each: a wrapped line is a taller row, and one taller
+               row desynchronises the measured window. Each states its box —
+               a team name can carry any glyph at all, and 'normal' is
+               re-resolved and re-rounded at every used size in a zoomed pane
+               (ui-scale.config.ts). NOT ellipsed: a visitor's blurb is the
+               whole point of the row, so appAutoScrollLine pans each line
+               (and owns its overflow) rather than cutting it. */
+            .card-name,
+            .card-detail,
+            .card-blurb {
+                display: block;
+                width: 100%;
+                white-space: nowrap;
+                line-height: 1;
+            }
+
+            /* NOT a flex row, though the badge sits inline in it: the rule
+               above makes this a nowrap block that appAutoScrollLine pans
+               when a team name outgrows the card, and flex items SHRINK
+               instead of overflowing — which would squash the badge and the
+               name to fit and give the directive nothing to scroll. The
+               badge's own host is inline-flex, so it rides the text's
+               baseline here with the template's own whitespace for a gap. */
+            .card-name {
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            .card-detail {
+                color: rgba(255, 255, 255, 0.72);
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                /* A stated MIN box, so a row whose detail is momentarily
+                   empty is still the height its neighbours are. */
+                min-height: calc(10px * var(--ui-font-scale, 1));
+            }
+
+            .card-blurb {
+                color: rgba(255, 255, 255, 0.6);
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                min-height: calc(10px * var(--ui-font-scale, 1));
+                font-style: italic;
+            }
+
+            .quiet,
+            .sign-in {
+                margin: 4px 0;
+                color: rgba(255, 255, 255, 0.8);
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+            }
+
+            .footer {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            .visibility {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                border: 0;
+                margin: 0;
+                padding: 0;
+            }
+
+            .visibility legend {
+                float: left;
+                margin-right: 6px;
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                color: rgba(255, 255, 255, 0.72);
+            }
+
+            .chip {
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                padding: 6px 8px;
+            }
+
+            .chip.active {
+                border-color: var(--pmd-gold);
+                color: var(--pmd-gold-bright);
+            }
+
+            .notice {
+                margin: 0;
+                min-height: calc(13px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                color: var(--pmd-info);
+            }
+
+            .actions {
+                display: flex;
+                justify-content: flex-end;
+                gap: 6px;
+            }
+
+            .row-actions,
+            .visited {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 6px;
+                margin-top: 4px;
+            }
+
+            .visited-name,
+            .reason {
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+                color: rgba(255, 255, 255, 0.78);
+            }
+
+            .retry,
+            .deeds-retry {
+                align-self: flex-start;
+                margin-top: 4px;
+            }
+
+            .retry[aria-disabled='true'],
+            .action[aria-disabled='true'] {
+                opacity: 0.6;
+                cursor: default;
+            }
+
+            /* At most three deeds (FRIEND_PLOT_CONFIG), so the section is
+               bounded by data and never scrolls: a windowed-list dialog
+               owns no scroller (doc 29 §7b). */
+            .deed-list {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .deed {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 2px 6px;
+                margin-bottom: 4px;
+            }
+
+            .deed-name {
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+            }
+
+            .deed-detail {
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+                color: rgba(255, 255, 255, 0.72);
+            }
+
+            .deed-actions {
+                display: flex;
+                gap: 4px;
+                width: 100%;
+            }
+
+            .action {
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                padding: 6px 12px;
+            }
+        `,
+    ],
+})
+export class HomeVisitDialogComponent {
+    protected readonly dialogRef = inject<DialogRef<HomeVisitResult | undefined>>(DialogRef);
+    private readonly homes = inject(HomeService);
+    private readonly visits = inject(HomeVisitStore);
+    private readonly session = inject(PartySessionService);
+    private readonly auth = inject(PmdAuthService);
+    private readonly trans = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly injector = inject(Injector);
+    protected readonly friends = inject(FriendsService);
+    protected readonly plots = inject(FriendPlotsService);
+
+    protected readonly tab = signal<VisitTab>('directory');
+    protected readonly notice = signal('');
+    protected readonly visibility = signal<HomeVisibility>('private');
+    protected readonly signedIn = this.auth.isSignedIn;
+    protected readonly visibilityOptions = HOME_VISIBILITIES;
+
+    private readonly page = signal(this.homes.lastDirectory());
+
+    /** The one cursor list; the tabs take turns filling it. */
+    private readonly list = viewChild(PmdCursorListDirective);
+
+    protected readonly visiting = computed(() => this.visits.visit() !== null);
+
+    /**
+     * Bumped by every friends-tab action that can schedule work for later
+     * (a confirm, a DELETE, a focus move). A callback that finds the epoch
+     * moved belongs to an action the player has since replaced.
+     */
+    private actionEpoch = 0;
+    private destroyed = false;
+
+    /** The friend whose removal is in progress, under the account that asked. */
+    private readonly removal = signal<{ userId: number; version: number; owner: number | null } | null>(null);
+    /** Read against the CURRENT account: an old account's pending remove never locks a new one out. */
+    protected readonly removing = computed(() => {
+        const removal = this.removal();
+        return !!removal && removal.version === this.auth.accountVersion && removal.owner === (this.auth.user()?.id ?? null);
+    });
+
+    /** Labels resolved here: the strip prints strings, not keys. */
+    protected readonly tabs = computed(() =>
+        [
+            { key: 'directory' as const, label: this.t('story.home.visit.tab.directory') },
+            ...(this.homes.friendsAvailable
+                ? [{ key: 'friends' as const, label: this.t('story.home.visit.tab.friends') }]
+                : []),
+            { key: 'model' as const, label: this.t('story.home.visit.tab.model') },
+        ],
+    );
+
+    /**
+     * Teammates standing on the road. Only peers on the PLOT are offered:
+     * a live visit needs the owner's client to answer, and a teammate deep
+     * in a dungeon is not going to.
+     */
+    protected readonly livePeers = computed(() =>
+        this.session
+            .peers()
+            .filter(peer => peer.location === 'plot' && peer.peerId !== this.session.selfId)
+            .map(peer => ({
+                key: peer.peerId,
+                teamName: peer.name,
+                leaderSpecies: peer.species,
+                badge: rankBadgeView(peer.rankTier ?? 0, peer.badge),
+                target: {
+                    kind: 'live' as const,
+                    peerId: peer.peerId,
+                    teamName: peer.name,
+                },
+            })),
+    );
+
+    protected readonly accountEntries = computed(() =>
+        (this.page()?.entries ?? []).filter(entry => entry.kind === 'account'),
+    );
+
+    /** The model rows always come from the constant, never from the page. */
+    protected readonly modelEntries = computed(() =>
+        (this.page()?.entries ?? []).filter(entry => entry.kind === 'model'),
+    );
+
+    /**
+     * Which face the Friends tab shows. Four of them are "no list", and each
+     * says something different: not signed in, still asking, could not ask,
+     * and the asking has not started. `ready` is a list — possibly empty, and
+     * possibly the last good one under a failed refresh.
+     */
+    protected readonly friendsView = computed<'signed-out' | 'loading' | 'failed' | 'unknown' | 'ready'>(() => {
+        if (!this.signedIn()) return 'signed-out';
+        if (!this.friends.unknown()) return 'ready';
+        if (this.friends.loading()) return 'loading';
+        return this.friends.failure() ? 'failed' : 'unknown';
+    });
+
+    /** A Retry whenever the lists are not known-good — never a dead end. */
+    protected readonly friendsRetry = computed(() => {
+        const view = this.friendsView();
+        return view === 'failed' || view === 'unknown' || (view === 'ready' && this.friends.failure() !== null);
+    });
+
+    /**
+     * Requests waiting on me first (they need an answer), then friends,
+     * then requests waiting on them. One list, one row height: every friends
+     * row is two lines, and its detail line says which of the three it is.
+     */
+    private readonly friendRows = computed<VisitRow[]>(() => {
+        if (this.friendsView() !== 'ready') return [];
+        return [
+            ...(this.friends.incoming() ?? []).map(request => this.requestRow(request, 'incoming')),
+            ...(this.friends.friends() ?? []).map(friend => this.friendRow(friend)),
+            ...(this.friends.outgoing() ?? []).map(request => this.requestRow(request, 'outgoing')),
+        ];
+    });
+
+    /**
+     * "The road is quiet today." — shown when the server did not answer, or
+     * answered with nobody. Never an error, never a spinner (doc 22 §6.3).
+     */
+    /**
+     * Every tab in one row shape. The live peers are PINNED FIRST rather
+     * than living in their own list: a teammate on the road beats a row in a
+     * directory, and their detail line still says "live".
+     */
+    protected readonly rows = computed<VisitRow[]>(() => {
+        if (this.tab() === 'friends') return this.friendRows();
+        if (this.tab() === 'model') {
+            return this.modelEntries().map(entry => ({
+                key: entry.key,
+                kind: 'visit' as const,
+                card: null,
+                badge: rankBadgeView(entry.rankTier, entry.badge),
+                teamName: entry.teamName,
+                detail: `${entry.leaderSpecies} · ${this.tierName(entry.tier)}`,
+                // Never undefined on this tab: a model entry with no blurb
+                // still renders the line, or it would be one short row among
+                // tall ones and the measured stride would stop matching.
+                blurb: entry.blurbKey ? this.t(entry.blurbKey) : '',
+                target: this.targetFor(entry),
+            }));
+        }
+        return [
+            ...this.livePeers().map(peer => ({
+                key: peer.key,
+                kind: 'visit' as const,
+                // A live peer is a party presence, not an account: no card.
+                card: null,
+                badge: peer.badge,
+                teamName: peer.teamName,
+                detail: `${peer.leaderSpecies} · ${this.t('story.home.visit.live')}`,
+                blurb: null,
+                target: peer.target as VisitTarget,
+            })),
+            ...this.accountEntries().map(entry => ({
+                key: entry.key,
+                kind: 'visit' as const,
+                card: entry.owner ?? null,
+                badge: rankBadgeView(entry.rankTier, entry.badge),
+                teamName: entry.teamName,
+                detail: `${entry.leaderSpecies} · ${this.tierName(entry.tier)}`,
+                blurb: null,
+                target: this.targetFor(entry),
+            })),
+        ];
+    });
+
+    /**
+     * The selected card, when it has actions: a canonical account card that
+     * is not mine, with the friends feature on. Everything else — a model
+     * home, a live peer, my own row — has an empty action area, not a guess.
+     */
+    protected readonly actionRow = computed(() => {
+        if (!this.homes.friendsAvailable) return null;
+        const list = this.list();
+        const row = list ? this.rows()[list.cursor()] : undefined;
+        if (!row?.card || row.card.userId === this.auth.user()?.id) return null;
+        return row as VisitRow & { card: Readonly<PlayerCard> };
+    });
+
+    /** The owner of the house I am standing in — only an async account visit has one. */
+    protected readonly visitedOwner = computed(() => {
+        if (!this.homes.friendsAvailable) return null;
+        const visit = this.visits.visit();
+        const owner = visit?.kind === 'async' ? visit.owner : undefined;
+        return owner && owner.userId !== this.auth.user()?.id ? owner : null;
+    });
+
+    protected readonly listLabel = computed(() =>
+        this.t(
+            this.tab() === 'model'
+                ? 'story.home.visit.tab.model'
+                : this.tab() === 'friends'
+                  ? 'story.home.visit.tab.friends'
+                  : 'story.home.visit.directory.title',
+        ),
+    );
+
+    protected readonly emptyMessage = computed(() => {
+        if (this.tab() !== 'friends') return this.t('story.home.visit.directory.none');
+        switch (this.friendsView()) {
+            case 'signed-out':
+                return this.t('story.home.visit.friends.signed-out');
+            case 'loading':
+                return this.t('story.home.visit.friends.loading');
+            case 'failed':
+                return this.t(this.friends.failure()?.key ?? 'story.friends.outcome.unavailable');
+            case 'unknown':
+                return this.t('story.home.visit.friends.unknown');
+            case 'ready':
+                return this.t('story.home.visit.friends.none');
+        }
+    });
+
+    /**
+     * Tabs share one list, so the cursor comes home with them: left where it
+     * was, a stale OFFSET survives into a shorter tab and the window shows
+     * page two's rows under a counter reading "Page 1" (doc 29 §3.1).
+     */
+    protected switchTab(tab: VisitTab): void {
+        if (this.tab() === tab) return;
+        this.tab.set(tab);
+        this.list()?.toEdge(-1);
+    }
+
+    /**
+     * Mouse hover moves the cursor; a TAP does not (doc 29 §3.4) — a phantom
+     * cursor move before the tap's own activation is the double-fire that
+     * gate exists to stop.
+     */
+    protected hoverRow(
+        event: PointerEvent,
+        list: { pointTo(index: number): void },
+        index: number,
+    ): void {
+        if (event.pointerType !== 'mouse') return;
+        list.pointTo(index);
+    }
+
+    protected readonly quiet = computed(
+        () => this.page()?.source === 'local' || this.accountEntries().length === 0,
+    );
+
+    constructor() {
+        inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+        void this.refresh();
+        // The lists also decide every directory card's Add friend, so they
+        // load with the sign, not with the tab — and again for whichever
+        // account signs in while it is open, whose lists start unknown.
+        effect(() => {
+            if (!this.homes.friendsAvailable) return;
+            this.captureOwner();
+            untracked(() => void this.loadFriends(false));
+            if (this.signedIn()) untracked(() => void this.plots.refreshDeeds());
+        });
+    }
+
+    private async refresh(): Promise<void> {
+        // `directory()` never throws and always includes the model homes, so
+        // there is no failure branch to write here — that is the point.
+        const [page, visibility] = await Promise.all([
+            this.homes.directory(),
+            this.homes.visibility(),
+        ]);
+        this.page.set(page);
+        this.visibility.set(visibility);
+    }
+
+    /**
+     * Ask for the friend lists. A failure is announced only when the player
+     * asked (Retry): the tab already shows it, and an unprompted error line
+     * on opening the sign would talk over the sign's own title.
+     */
+    private async loadFriends(announce: boolean): Promise<void> {
+        if (!this.signedIn()) return;
+        const owner = this.captureOwner();
+        await this.friends.refresh();
+        if (!announce || !this.owns(owner)) return;
+        const failure = this.friends.failure();
+        this.notice.set(this.t(failure ? failure.key : 'story.home.visit.friends.loaded'));
+    }
+
+    protected retryDeeds(): void {
+        if (this.plots.deedsLoading()) return;
+        void this.plots.refreshDeeds();
+    }
+
+    protected deedKey(deed: MyDeed): string {
+        return `${deed.host.userId}:${deed.slot}`;
+    }
+
+    protected deedName(deed: MyDeed): string {
+        return this.t('story.home.plots.deeds.row', this.deedParams(deed));
+    }
+
+    protected deedParams(deed: MyDeed): Record<string, string> {
+        return { team: friendCardName(deed.host), slot: String(deed.slot + 1) };
+    }
+
+    protected deedBusy(deed: MyDeed): boolean {
+        return this.plots.busy().includes(FriendPlotsService.target(deed.host.userId, deed.slot));
+    }
+
+    /** Walk into the host's home, arriving at my own sign. */
+    protected visitDeed(deed: MyDeed): void {
+        this.pick({
+            kind: 'async',
+            userId: String(deed.host.userId),
+            teamName: friendCardName(deed.host),
+            plotSlot: deed.slot,
+        });
+    }
+
+    /**
+     * Pack up: every piece comes back, the deed stays. Nothing on the plot
+     * is said rather than sent — an empty write is a version bump for
+     * nothing.
+     */
+    protected async packUpDeed(deed: MyDeed): Promise<void> {
+        if (this.deedBusy(deed)) return;
+        const params = this.deedParams(deed);
+        if (deed.placed.length === 0) {
+            this.notice.set(this.t('story.home.plots.pack-up.empty', params));
+            return;
+        }
+        const owner = this.captureOwner(++this.actionEpoch);
+        const confirmed = await this.dialogs.confirm({
+            title: this.t('story.home.plots.pack-up.title'),
+            body: this.t('story.home.plots.pack-up.body', params),
+            confirmLabel: this.t('story.home.plots.pack-up.confirm'),
+            cancelLabel: this.t('story.home.plots.pack-up.cancel'),
+            defaultTo: 'cancel',
+        });
+        if (!confirmed || !this.owns(owner)) return;
+        const result = await this.plots.packUp(deed.host.userId, deed.slot, deed.version);
+        if (result.code === 'stale' || !this.owns(owner)) return;
+        this.notice.set(this.t(result.code === 'success' ? 'story.home.plots.done.packed' : result.key));
+    }
+
+    /** Give up the deed — never refunded, and the confirm says so. */
+    protected async giveUpDeed(deed: MyDeed): Promise<void> {
+        if (this.deedBusy(deed)) return;
+        const params = this.deedParams(deed);
+        const owner = this.captureOwner(++this.actionEpoch);
+        const confirmed = await this.dialogs.confirm({
+            title: this.t('story.home.plots.give-up.title'),
+            body: this.t('story.home.plots.give-up.body', { ...params, price: String(FRIEND_PLOT_CONFIG.deedPrice) }),
+            confirmLabel: this.t('story.home.plots.give-up.confirm'),
+            cancelLabel: this.t('story.home.plots.give-up.cancel'),
+            defaultTo: 'cancel',
+        });
+        if (!confirmed || !this.owns(owner)) return;
+        const result = await this.plots.giveUp(deed.host.userId, deed.slot);
+        if (result.code === 'stale' || !this.owns(owner)) return;
+        this.notice.set(this.t(result.code === 'success' ? 'story.home.plots.done.given-up' : result.key));
+        if (result.code === 'success') this.refocusList(owner);
+    }
+
+    protected retryFriends(): void {
+        if (this.friends.loading()) return;
+        void this.loadFriends(true);
+    }
+
+    /** Directory key -> visit target; the key's prefix says which kind. */
+    private targetFor(entry: HomeDirectoryEntry): VisitTarget {
+        const [prefix, ...rest] = entry.key.split(':');
+        const id = rest.join(':');
+        return prefix === 'model'
+            ? { kind: 'model', id, teamName: entry.teamName }
+            : { kind: 'async', userId: id, teamName: entry.teamName };
+    }
+
+    /** A friend's card is a visit to their home, by account id — never by name. */
+    private friendRow(friend: Friend): VisitRow {
+        const teamName = friendCardName(friend);
+        return {
+            key: `friend:${friend.userId}`,
+            kind: 'visit',
+            card: friend,
+            badge: rankBadgeView(friend.rankTier),
+            teamName,
+            detail: `${this.leaderName(friend)} · ${this.t('story.home.visit.friends.friend')}`,
+            blurb: null,
+            target: { kind: 'async', userId: String(friend.userId), teamName },
+        };
+    }
+
+    private requestRow(request: FriendRequest, kind: 'incoming' | 'outgoing'): VisitRow {
+        const card = kind === 'incoming' ? request.from : request.to;
+        return {
+            key: `${kind}:${request.id}`,
+            kind,
+            card,
+            badge: rankBadgeView(card.rankTier),
+            teamName: friendCardName(card),
+            detail: `${this.leaderName(card)} · ${this.t(
+                kind === 'incoming' ? 'story.home.visit.friends.incoming' : 'story.home.visit.friends.outgoing',
+            )}`,
+            blurb: null,
+            target: null,
+        };
+    }
+
+    /** A save with no party leader still names something — never "null". */
+    private leaderName(card: Pick<PlayerCard, 'leaderSpecies'>): string {
+        return card.leaderSpecies ?? this.t('story.home.visit.friends.no-leader');
+    }
+
+    protected ownerName(card: Readonly<PlayerCard>): string {
+        return friendCardName(card);
+    }
+
+    /**
+     * A card's activation. A home walks in; a request has no home yet, so
+     * an incoming one hands focus to its Accept / Decline, and an outgoing
+     * one (aria-disabled — it is waiting on someone else) does nothing.
+     */
+    protected activate(row: VisitRow): void {
+        if (row.target) {
+            this.pick(row.target);
+            return;
+        }
+        if (row.kind !== 'incoming') return;
+        this.host.nativeElement.querySelector<HTMLElement>('.row-actions button')?.focus();
+    }
+
+    protected pick(target: VisitTarget): void {
+        this.dialogRef.close(target);
+    }
+
+    protected goHome(): void {
+        this.dialogRef.close({ kind: 'home' });
+    }
+
+    /** The one live region speaks every friend outcome, in the player's language. */
+    protected announce(outcome: FriendsOutcome): void {
+        if (this.destroyed) return;
+        this.notice.set(this.t(outcome.key));
+    }
+
+    /**
+     * Remove a friend, after asking. Cancel is the focused answer: this
+     * cannot be undone from here, and a press that reaches the prompt unread
+     * must cost nothing.
+     *
+     * Everything that resumes after an await re-checks what it captured.
+     * An account switch while the prompt is up sends no DELETE; one while
+     * the DELETE is in flight announces nothing (the service answers
+     * `stale`); and the focus move is decided when it RUNS, not when it was
+     * scheduled.
+     */
+    protected async confirmRemove(card: Readonly<PlayerCard>): Promise<void> {
+        if (this.removing()) return;
+        const owner = this.captureOwner(++this.actionEpoch);
+        const removal = { userId: card.userId, version: owner.version, owner: owner.userId };
+        this.removal.set(removal);
+        try {
+            const team = friendCardName(card);
+            const confirmed = await this.dialogs.confirm({
+                title: this.t('story.home.visit.friends.remove.title'),
+                body: this.t('story.home.visit.friends.remove.body', { team }),
+                confirmLabel: this.t('story.home.visit.friends.remove.confirm'),
+                cancelLabel: this.t('story.home.visit.friends.remove.cancel'),
+                defaultTo: 'cancel',
+            });
+            if (!confirmed || !this.owns(owner)) return;
+            // Still a friend under this account? A refresh in between may
+            // have taken them off already; there is nothing to delete then.
+            if (!this.friends.friends()?.some(friend => friend.userId === card.userId)) return;
+            const result = await this.friends.remove(card.userId);
+            if (result.code === 'stale' || !this.owns(owner)) return;
+            this.announce(result);
+            if (result.code === 'success') this.refocusList(owner);
+        } finally {
+            if (this.removal() === removal) this.removal.set(null);
+        }
+    }
+
+    /**
+     * The removed friend's row (and the Remove button with it) is gone, so
+     * focus goes back to the list's cursor — after the render that removed
+     * it, and only if nothing newer owns the screen by then: another action,
+     * another account, or another dialog that focus has since moved into.
+     */
+    private refocusList(owner: ActionOwner): void {
+        afterNextRender({
+            read: () => {
+                if (!this.owns(owner)) return;
+                const container = this.host.nativeElement.closest('cdk-dialog-container') ?? this.host.nativeElement;
+                const active = this.host.nativeElement.ownerDocument.activeElement;
+                const ours = !active || active === this.host.nativeElement.ownerDocument.body || container.contains(active);
+                if (!ours) return;
+                const list = this.list();
+                if (list && list.total() > 0) list.focusCursor();
+                else this.host.nativeElement.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+            },
+        }, { injector: this.injector });
+    }
+
+    private captureOwner(epoch = this.actionEpoch): ActionOwner {
+        return { version: this.auth.accountVersion, userId: this.auth.user()?.id ?? null, epoch };
+    }
+
+    private owns(owner: ActionOwner): boolean {
+        return !this.destroyed && owner.epoch === this.actionEpoch &&
+            owner.version === this.auth.accountVersion && owner.userId === (this.auth.user()?.id ?? null);
+    }
+
+    protected visibilityLabel(option: HomeVisibility): string {
+        return this.t(`story.home.visit.visibility.${option}`);
+    }
+
+    /**
+     * Announced in the footer's live region, not merely applied (WCAG
+     * 4.1.3). Going private also takes the server copy down.
+     */
+    protected async setVisibility(next: HomeVisibility): Promise<void> {
+        this.visibility.set(next);
+        this.notice.set(this.t(`story.home.visit.visibility.set.${next}`));
+        await this.homes.setVisibility(next);
+    }
+
+    protected tierName(tier: number): string {
+        const def = HOME_TIERS[clampHomeTier(tier)];
+        return this.t(def.nameKey);
+    }
+
+    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
+    protected t(key: string, params?: Record<string, string>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+}

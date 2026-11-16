@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newYorkTime } from '../../../../testing/civil-time';
 import { sheetFrameName } from '../dungeon/sheets/sheet-manifest';
-import { houseNightFrame } from '../home/house-visual';
-import type { ResolvedHouseVisual } from '../home/house-visual';
+import { houseNightFrame } from '../../../features/home/lib/house-visual';
+import type { ResolvedHouseVisual } from '../../../features/home/lib/house-visual';
 import { lightingAtMinute, mixTint } from './lighting-clock';
 import { canvasFixture, LightingSpriteFixture, sceneFixture } from './lighting-test-fixtures';
 import { lightingCache } from './lighting-textures';

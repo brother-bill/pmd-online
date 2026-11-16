@@ -1,17 +1,17 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
-import { GardenService } from '../../../../core/services/home/garden.service';
-import type { GardenDebugRain, GardenRollReport, GardenWaterAllResult } from '../../../../core/services/home/garden.service';
-import { HomeEditorStore } from '../../../../core/services/home/home-editor.store';
-import { HomeVisitStore } from '../../../../core/services/home/home-visit.store';
+import { GardenService } from '../../../../features/home/services/garden.service';
+import type { GardenDebugRain, GardenRollReport, GardenWaterAllResult } from '../../../../features/home/services/garden.service';
+import { HomeEditorStore } from '../../../../features/home/services/home-editor.store';
+import { HomeVisitStore } from '../../../../features/home/services/home-visit.store';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { CROPS } from '../../../config/crops.config';
 import { FLOWER_ROW_SEED_GENES } from '../../../config/flower-genetics';
 import { WATERING_CAN_ID } from '../../../config/item-registry';
-import { gardenReadout, gardenRollLines } from '../../../lib/home/garden-debug';
-import type { GardenReadoutRow } from '../../../lib/home/garden-debug';
+import { gardenReadout, gardenRollLines } from '../../../../features/home/lib/garden-debug';
+import type { GardenReadoutRow } from '../../../../features/home/lib/garden-debug';
 
 /**
  * The F3 menu's live Garden panel (owner request 2026-11-04: "how can I test

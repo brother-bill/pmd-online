@@ -1,0 +1,400 @@
+import { BALANCE } from '../../../shared/config/balance.config';
+import { cropOf } from '../../../shared/config/crops.config';
+import { isFlowerRow } from '../../../shared/config/flower-genetics';
+import { getFurnitureDef } from '../config/furniture-registry';
+import type { FurnitureDef } from '../config/furniture-registry';
+import type { HouseDef } from '../../../shared/config/house-registry';
+import { WALKER_BODY_PX, walkerBodyBox } from '../../../shared/class/walker-body';
+import { CELL_PX } from '../lib/furniture-draw';
+import { boxesOverlap, footprintBox, footprintSize } from '../lib/placement';
+import type { PlacedItem } from '../lib/placement';
+import type { ColliderSpec, MapPoint, MapRect } from '../../../core/scenes/district/district-map';
+import { houseSolidBox } from './base-ground';
+
+/**
+ * The pilot camp's prop colliders (ticket #3303 step 3: "no tile collision;
+ * use simple colliders on props") — a PURE module.
+ *
+ * Off the pilot, the plot gives its props no body at all, on purpose
+ * (`base-ground.ts`'s header says why). On a terrain in
+ * `PLOT_PROP_COLLIDER_TERRAINS` a walker going through a 3D house reads as
+ * broken, so two families of box go solid there, in both views at once (the
+ * 3D view draws the 2D walker, so they are one simulation):
+ *
+ *  - **the house**: its base as a foot box, from the art's width and the
+ *    door point, `houseColliderBoxes`. Everything above the doorway row is
+ *    solid; the doorway row itself, down to the art's feet, is solid either
+ *    side of a door-width gap, so the walker steps INTO the doorway and the
+ *    house is walked round, never through.
+ *  - **every standing yard piece**: one box inset from its footprint,
+ *    `yardPieceBox`. Standing means `layer: 'object'`; a floor tile, a rug, a
+ *    flower bed or a crop bed is walked over, as it is indoors.
+ *  - **the camp's own pieces** (`camp-dressing.config.ts`, the Forest's
+ *    campfire): the same box as a yard piece. One the owner's pieces already
+ *    cover yields to them, and one that would cut a route is dropped; a
+ *    dropped one is not drawn either, in either view.
+ *
+ * A yard has no door-path rule (`validatePlacement` skips it outdoors), so
+ * the owner may put a crate on the porch. `plotPropColliders` is therefore
+ * also the guard: it floods the camp from the arrival spawn and skips any
+ * piece whose box would cut a route the bare camp has: the door, the sign,
+ * a friend plot's sign, the road home. The piece is still drawn and still
+ * the owner's; it just is not solid.
+ */
+
+/** A rect a scene's static group can stand up (`buildColliders`). */
+export type RectCollider = Extract<ColliderSpec, { kind: 'rect' }>;
+
+/** Does this piece STAND on the ground, rather than lie on it? */
+export function isStandingPiece(def: FurnitureDef): boolean {
+    if (def.layer !== 'object' || def.walkable) return false;
+    // Both are floor rows today; named so a flower or a crop moved onto the
+    // object layer for drawing's sake still never becomes a wall.
+    return !isFlowerRow(def.id) && cropOf(def.id) === undefined;
+}
+
+/**
+ * The house's foot, as solid boxes: the rows above the doorway
+ * (`houseSolidBox`, which is also what the yard refuses to pieces), and the
+ * doorway band from there down to the art's feet on the door point, cut by
+ * a `doorGapPx` opening centred on the door.
+ *
+ * As wide as the footprint, never wider than the art: a house is mostly
+ * roof, and the eaves overhang ground a walker may stand on.
+ */
+export function houseColliderBoxes(
+    door: MapPoint,
+    house: Pick<HouseDef, 'art' | 'footprint'>,
+    gap = BALANCE.plotPropColliders.doorGapPx,
+): MapRect[] {
+    const solid = houseSolidBox(door, house);
+    const width = Math.min(solid.w, house.art.w);
+    const left = door.x - width / 2;
+    const right = door.x + width / 2;
+    const boxes: MapRect[] = [];
+    if (solid.h > 0) boxes.push({ x: left, y: solid.y, w: width, h: solid.h });
+    const band = { y: door.y - CELL_PX / 2, h: CELL_PX / 2 };
+    const gapLeft = Math.max(left, door.x - gap / 2);
+    const gapRight = Math.min(right, door.x + gap / 2);
+    if (gapLeft > left) boxes.push({ x: left, y: band.y, w: gapLeft - left, h: band.h });
+    if (right > gapRight) boxes.push({ x: gapRight, y: band.y, w: right - gapRight, h: band.h });
+    return boxes;
+}
+
+/**
+ * One standing piece's box in world px: its ROTATED footprint on the yard
+ * grid, inset by `pieceInsetPx` each side. Null for a piece that is walked
+ * over, or one this build does not know.
+ */
+export function yardPieceBox(
+    item: Pick<PlacedItem, 'furnitureId' | 'x' | 'y' | 'rot' | 'heading'>,
+    origin: MapPoint,
+    inset = BALANCE.plotPropColliders.pieceInsetPx,
+): MapRect | null {
+    const def = getFurnitureDef(item.furnitureId);
+    if (!def || !isStandingPiece(def)) return null;
+    const { w, h } = footprintSize(def, item);
+    const box = {
+        x: origin.x + item.x * CELL_PX + inset,
+        y: origin.y + item.y * CELL_PX + inset,
+        w: w * CELL_PX - inset * 2,
+        h: h * CELL_PX - inset * 2,
+    };
+    return box.w > 0 && box.h > 0 ? box : null;
+}
+
+export interface PlotPropColliderInput {
+    /** The map's `house` point: the structure's feet, and the door. */
+    door: MapPoint;
+    /** The structure ON SCREEN, or null when none is drawn (no art yet). */
+    house: Pick<HouseDef, 'art' | 'footprint'> | null;
+    /** The yard's pieces, in save order — that order decides who yields. */
+    placed: readonly PlacedItem[];
+    /** The yard grid's top-left (`yardOrigin`). */
+    origin: MapPoint;
+    /** The camp's own collision and size. */
+    map: { colliders: readonly ColliderSpec[]; widthPx: number; heightPx: number };
+    /** Where the road from the square puts the walker down: the flood's start. */
+    spawn: MapPoint;
+    /**
+     * Walk-up points that must stay walk-up-able: the sign, a friend plot's
+     * signs, the pond. The door is always one. Each also keeps the spot one
+     * cell below it standable, which is where the game puts a walker that
+     * arrives there (out of the house, back from a friend's plot).
+     */
+    stations: readonly MapPoint[];
+    /** The road home, which the walker's body must still be able to overlap. */
+    exit?: MapRect;
+    /** The camp's own pieces on the yard grid (`campDressingItems`); absent, none. */
+    dressing?: readonly PlacedItem[];
+}
+
+export interface PlotPropColliders {
+    /** Every solid box, house first, as `buildColliders` takes them. */
+    colliders: RectCollider[];
+    /** The house's boxes, empty when it would cut a route or is not drawn. */
+    house: MapRect[];
+    /** The pieces that went solid, in save order. */
+    pieces: { instanceId: string; box: MapRect }[];
+    /** The camp's own pieces that stand (drawn and solid), in config order. */
+    dressing: { instanceId: string; box: MapRect }[];
+    /** Standing pieces left walk-through because their box cuts a route. */
+    skipped: string[];
+}
+
+/**
+ * The camp's prop colliders, routes guarded.
+ *
+ * The routes that must survive are the ones open on the bare camp. The
+ * house keeps them all on a pilot camp (its reach specs say so); one that
+ * would cut any goes without a box, like a piece. Every piece is tried at once
+ * first, the yard nearly always being fine; only when that cuts something
+ * are they tried one at a time in save order, each kept only if the routes
+ * survive it — deterministic, so the owner and a visitor bump into the same
+ * yard.
+ */
+export function plotPropColliders(input: PlotPropColliderInput): PlotPropColliders {
+    const flood = new PropFlood(input);
+    const houseBoxes = input.house ? houseColliderBoxes(input.door, input.house) : [];
+    const candidates: { instanceId: string; box: MapRect }[] = [];
+    for (const item of input.placed) {
+        const box = yardPieceBox(item, input.origin);
+        if (box) candidates.push({ instanceId: item.instanceId, box });
+    }
+
+    // Boxes only ever close routes, so "what the house leaves open" is the
+    // bare camp's set whenever the house is kept at all.
+    const goal = flood.routes([]);
+    const house = houseBoxes.length > 0 && covers(flood.routes(houseBoxes), goal) ? houseBoxes : [];
+
+    // The camp's own pieces stand after the house and before the yard: one
+    // the owner's pieces already cover yields to them, and each is kept
+    // only if the routes survive it.
+    const dressing: { instanceId: string; box: MapRect }[] = [];
+    const fixed = [...house];
+    for (const item of input.dressing ?? []) {
+        const box = yardPieceBox(item, input.origin);
+        if (!box || input.placed.some(piece => footprintsOverlap(piece, item))) continue;
+        if (!covers(flood.routes([...fixed, box]), goal)) continue;
+        fixed.push(box);
+        dressing.push({ instanceId: item.instanceId, box });
+    }
+
+    let pieces = candidates;
+    const skipped: string[] = [];
+    if (candidates.length > 0 && !covers(flood.routes([...fixed, ...candidates.map(c => c.box)]), goal)) {
+        pieces = [];
+        const solid = [...fixed];
+        for (const candidate of candidates) {
+            if (covers(flood.routes([...solid, candidate.box]), goal)) {
+                solid.push(candidate.box);
+                pieces.push(candidate);
+            } else {
+                skipped.push(candidate.instanceId);
+            }
+        }
+    }
+    const boxes = [...fixed, ...pieces.map(piece => piece.box)];
+    return {
+        colliders: boxes.map(box => ({ kind: 'rect', ...box })),
+        house,
+        pieces,
+        dressing,
+        skipped,
+    };
+}
+
+/** Do two placements' footprint boxes share any area (touching edges do not)? */
+function footprintsOverlap(
+    a: Pick<PlacedItem, 'furnitureId' | 'x' | 'y' | 'rot' | 'heading'>,
+    b: Pick<PlacedItem, 'furnitureId' | 'x' | 'y' | 'rot' | 'heading'>,
+): boolean {
+    const da = getFurnitureDef(a.furnitureId);
+    const db = getFurnitureDef(b.furnitureId);
+    if (!da || !db) return false;
+    return boxesOverlap(footprintBox(da, a), footprintBox(db, b));
+}
+
+/** Which routes are open: one flag per requirement, in a fixed order. */
+type Routes = readonly boolean[];
+
+/** Does `now` keep every route `goal` had open? */
+function covers(now: Routes, goal: Routes): boolean {
+    return goal.every((open, index) => !open || now[index]);
+}
+
+/**
+ * The guard's flood: the walker's 16px feet box on a `reachStepPx` grid,
+ * 4-way, from the spawn, the way `src/testing/station-reach.ts` floods a map
+ * at 2px. The camp's own collision is sampled once; a candidate set of boxes
+ * only clears the samples it covers, so a flood per piece is cheap.
+ *
+ * Coarse is safe in one direction only, and it is the right one: two open
+ * samples 4px apart are joined by a sweep the 16px body covers, so the grid
+ * never calls a sealed gap open; it may call a 17px gap shut, and a piece
+ * there is skipped rather than kept.
+ */
+class PropFlood {
+    private readonly step = BALANCE.plotPropColliders.reachStepPx;
+    private readonly body = walkerBodyBox(WALKER_BODY_PX, WALKER_BODY_PX);
+    private readonly cols: number;
+    private readonly rows: number;
+    /** 1 where the body fits on the bare camp. */
+    private readonly ground: Uint8Array;
+
+    constructor(private readonly input: PlotPropColliderInput) {
+        const { widthPx, heightPx } = input.map;
+        this.cols = Math.floor(widthPx / this.step);
+        this.rows = Math.floor(heightPx / this.step);
+        this.ground = new Uint8Array(this.cols * this.rows);
+        for (let gy = 0; gy < this.rows; gy++) {
+            for (let gx = 0; gx < this.cols; gx++) {
+                const left = gx * this.step + this.step / 2 - this.body.halfWidth;
+                const top = gy * this.step + this.step / 2 - this.body.halfHeight;
+                this.ground[gy * this.cols + gx] = this.mapBlocks(left, top) ? 0 : 1;
+            }
+        }
+    }
+
+    /**
+     * Each requirement's state with these boxes standing: the spawn, the
+     * door's own point, then per walk-up point (the door first) "offered from
+     * somewhere reachable" and "the spot below it reachable", then the road
+     * home.
+     */
+    routes(boxes: readonly MapRect[]): Routes {
+        const walkable = this.ground.slice();
+        for (const box of boxes) this.clear(walkable, box);
+        const open = new Uint8Array(walkable.length);
+        const start = this.cellAt(this.input.spawn);
+        const startOpen = start >= 0 && !!walkable[start] && !this.blocksExactly(this.input.spawn, boxes);
+        if (startOpen) {
+            open[start] = 1;
+            const queue = [start];
+            for (let head = 0; head < queue.length; head++) {
+                const cell = queue[head];
+                const gx = cell % this.cols;
+                const next = [
+                    gx > 0 ? cell - 1 : -1,
+                    gx < this.cols - 1 ? cell + 1 : -1,
+                    cell - this.cols,
+                    cell + this.cols < walkable.length ? cell + this.cols : -1,
+                ];
+                for (const n of next) {
+                    if (n >= 0 && walkable[n] && !open[n]) {
+                        open[n] = 1;
+                        queue.push(n);
+                    }
+                }
+            }
+        }
+        const stands = (point: MapPoint): boolean => {
+            const cell = this.cellAt(point);
+            return cell >= 0 && !!open[cell] && !this.blocksExactly(point, boxes);
+        };
+        const below = (point: MapPoint): MapPoint => ({ x: point.x, y: point.y + CELL_PX });
+        // The door twice over: on its own point, which a piece in the
+        // doorway would take, and on the porch the walker comes out onto.
+        const out: boolean[] = [startOpen, stands(this.input.door)];
+        for (const point of [this.input.door, ...this.input.stations]) {
+            out.push(this.offered(open, point), stands(below(point)));
+        }
+        if (this.input.exit) out.push(this.overlapsExit(open, this.input.exit));
+        return out;
+    }
+
+    /** Is a reachable sample within the walk-up radius of this point? */
+    private offered(open: Uint8Array, point: MapPoint): boolean {
+        const radius = BALANCE.walkUpPromptRadiusPx;
+        return this.anyOpen(open, {
+            x: point.x + this.body.dx - radius,
+            y: point.y + this.body.dy - radius,
+            w: radius * 2,
+            h: radius * 2,
+        }, (cx, cy) => Math.hypot(cx - this.body.dx - point.x, cy - this.body.dy - point.y) < radius);
+    }
+
+    /** Does a reachable body overlap the exit rect (what `maybeDepart` fires on)? */
+    private overlapsExit(open: Uint8Array, exit: MapRect): boolean {
+        const { halfWidth, halfHeight } = this.body;
+        return this.anyOpen(open, {
+            x: exit.x - halfWidth,
+            y: exit.y - halfHeight,
+            w: exit.w + halfWidth * 2,
+            h: exit.h + halfHeight * 2,
+        }, (cx, cy) =>
+            cx + halfWidth > exit.x && cx - halfWidth < exit.x + exit.w &&
+            cy + halfHeight > exit.y && cy - halfHeight < exit.y + exit.h);
+    }
+
+    /** Any open sample whose body CENTRE lies in `area` and passes `test`. */
+    private anyOpen(open: Uint8Array, area: MapRect, test: (cx: number, cy: number) => boolean): boolean {
+        const half = this.step / 2;
+        const gx0 = Math.max(0, Math.floor((area.x - half) / this.step));
+        const gy0 = Math.max(0, Math.floor((area.y - half) / this.step));
+        const gx1 = Math.min(this.cols - 1, Math.ceil((area.x + area.w - half) / this.step));
+        const gy1 = Math.min(this.rows - 1, Math.ceil((area.y + area.h - half) / this.step));
+        for (let gy = gy0; gy <= gy1; gy++) {
+            for (let gx = gx0; gx <= gx1; gx++) {
+                if (open[gy * this.cols + gx] && test(gx * this.step + half, gy * this.step + half)) return true;
+            }
+        }
+        return false;
+    }
+
+    /** Close every sample whose body would overlap `box`. */
+    private clear(walkable: Uint8Array, box: MapRect): void {
+        const half = this.step / 2;
+        const { halfWidth, halfHeight } = this.body;
+        // Centre cx overlaps when box.x - halfWidth < cx < box.x + box.w + halfWidth.
+        const gx0 = Math.max(0, Math.floor((box.x - halfWidth - half) / this.step));
+        const gx1 = Math.min(this.cols - 1, Math.ceil((box.x + box.w + halfWidth - half) / this.step));
+        const gy0 = Math.max(0, Math.floor((box.y - halfHeight - half) / this.step));
+        const gy1 = Math.min(this.rows - 1, Math.ceil((box.y + box.h + halfHeight - half) / this.step));
+        for (let gy = gy0; gy <= gy1; gy++) {
+            const cy = gy * this.step + half;
+            if (!(cy + halfHeight > box.y && cy - halfHeight < box.y + box.h)) continue;
+            for (let gx = gx0; gx <= gx1; gx++) {
+                const cx = gx * this.step + half;
+                if (cx + halfWidth > box.x && cx - halfWidth < box.x + box.w) walkable[gy * this.cols + gx] = 0;
+            }
+        }
+    }
+
+    /** The grid sample a SPRITE position's body centre falls in, or -1. */
+    private cellAt(point: MapPoint): number {
+        const gx = Math.floor((point.x + this.body.dx) / this.step);
+        const gy = Math.floor((point.y + this.body.dy) / this.step);
+        if (gx < 0 || gy < 0 || gx >= this.cols || gy >= this.rows) return -1;
+        return gy * this.cols + gx;
+    }
+
+    /** The body at exactly this sprite position, against the camp and `boxes`. */
+    private blocksExactly(point: MapPoint, boxes: readonly MapRect[]): boolean {
+        const left = point.x + this.body.dx - this.body.halfWidth;
+        const top = point.y + this.body.dy - this.body.halfHeight;
+        if (this.mapBlocks(left, top)) return true;
+        const size = WALKER_BODY_PX;
+        return boxes.some(box =>
+            left < box.x + box.w && left + size > box.x && top < box.y + box.h && top + size > box.y);
+    }
+
+    /** The body's box at (left, top) against the map's edge and its colliders. */
+    private mapBlocks(left: number, top: number): boolean {
+        const right = left + this.body.halfWidth * 2;
+        const bottom = top + this.body.halfHeight * 2;
+        const { widthPx, heightPx, colliders } = this.input.map;
+        if (left < 0 || top < 0 || right > widthPx || bottom > heightPx) return true;
+        for (const c of colliders) {
+            if (c.kind === 'rect') {
+                if (right > c.x && left < c.x + c.w && bottom > c.y && top < c.y + c.h) return true;
+            } else {
+                // Arcade's own circle test, as `station-reach.ts` models it.
+                const nx = Math.min(Math.max(c.cx, left), right);
+                const ny = Math.min(Math.max(c.cy, top), bottom);
+                if ((c.cx - nx) ** 2 + (c.cy - ny) ** 2 < c.r * c.r) return true;
+            }
+        }
+        return false;
+    }
+}

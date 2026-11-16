@@ -28,11 +28,11 @@ import {
     type CampPoint,
     type CampSpot,
     type CampRect,
-} from '../../../shared/lib/camps/camp-layout';
+} from '../../../features/home/lib/camps/camp-layout';
 import { DISTRICT_DEPTHS, sortMonByFeet } from '../district/district-plumbing';
 import { liveDisplayHeight, sleeperLetter } from '../hub-world/square-sleeper';
 import type { PmdRosterEntry } from '../../services/database/database.service';
-import { CAMP_CHATTER_LINES } from '../../../shared/config/camps.config';
+import { CAMP_CHATTER_LINES } from '../../../features/home/config/camps.config';
 
 /**
  * A Friend Area's residents (doc 65 §5): the Pokémon that live there,

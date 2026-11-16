@@ -1,4 +1,4 @@
-import { PlotScene } from '../plot/plot.scene';
+import { PlotScene } from '../../../features/home/scenes/plot.scene';
 import { wheelReachesCamera } from '../../../shared/lib/dungeon/wheel-target';
 import { BeachIntroScene } from '../beach-intro/beach-intro.scene';
 import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../services/tutorial-skip/tutorial-skip-controls.service';
@@ -272,7 +272,7 @@ import { ProgressionService } from '../../services/progression/progression.servi
 import { SaveService } from '../../services/save/save.service';
 import { CraftingService } from '../../services/crafting/crafting.service';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
-import { HomeDeedsService } from '../../services/home/home-deeds.service';
+import { HomeDeedsService } from '../../../features/home/services/home-deeds.service';
 import { haulFor, haulGrantId } from '../../../shared/lib/crafting/material-haul';
 import { SyncService } from '../../services/sync/sync.service';
 import { PartyVoteService } from '../../services/party/party-vote.service';

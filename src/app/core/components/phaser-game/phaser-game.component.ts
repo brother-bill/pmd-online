@@ -49,14 +49,14 @@ import { MapPreviewBannerComponent } from '../../../shared/components/overlays/m
 import { StoryDevBannerComponent } from '../../../shared/components/overlays/story-dev/story-dev-banner.component';
 import { PondOverlayComponent } from '../../../features/fishing/ui/pond/pond-overlay.component';
 import { PondOverlayService } from '../../../features/fishing/services/pond-overlay.service';
-import { Home3dWalkHostComponent } from '../../../shared/components/overlays/home-3d/home-3d-walk-host.component';
-import { Home3dWalkService } from '../../services/home/home-3d-walk.service';
-import { Camp3dWalkHostComponent } from '../../../shared/components/overlays/camp-3d/camp-3d-walk-host.component';
-import { Camp3dWalkService } from '../../services/home/camp-3d-walk.service';
+import { Home3dWalkHostComponent } from '../../../features/home/ui/home-3d/home-3d-walk-host.component';
+import { Home3dWalkService } from '../../../features/home/services/home-3d-walk.service';
+import { Camp3dWalkHostComponent } from '../../../features/home/ui/camp-3d/camp-3d-walk-host.component';
+import { Camp3dWalkService } from '../../../features/home/services/camp-3d-walk.service';
 import { Colosseum3dHostComponent } from '../../../features/colosseum/ui/colosseum-3d-host.component';
 import { Colosseum3dViewService } from '../../../features/colosseum/services/colosseum-3d-view.service';
-import { Home3dOverlayComponent } from '../../../shared/components/overlays/home-3d/home-3d-overlay.component';
-import { Home3dOverlayService } from '../../services/home/home-3d-overlay.service';
+import { Home3dOverlayComponent } from '../../../features/home/ui/home-3d/home-3d-overlay.component';
+import { Home3dOverlayService } from '../../../features/home/services/home-3d-overlay.service';
 import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
 import { keepTweensOffClockSteps } from '../../../shared/lib/time/tween-clock';
@@ -72,7 +72,7 @@ import { InputBindingsService } from '../../services/input/input-bindings.servic
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { ChatService } from '../../services/chat/chat.service';
 import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
-import { HomeEditorStore } from '../../services/home/home-editor.store';
+import { HomeEditorStore } from '../../../features/home/services/home-editor.store';
 import { RhythmService } from '../../../features/rhythm/services/rhythm.service';
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 

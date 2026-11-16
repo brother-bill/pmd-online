@@ -9,7 +9,7 @@ import type { DistrictDescriptor } from '../district/district-descriptor';
 import { districtCacheKey } from '../district/district-descriptor';
 import type { MapPoint } from '../district/district-map';
 import { TableProp } from '../hub-world/table-prop';
-import { INTERIOR_DEPTHS } from '../plot/interior-set';
+import { INTERIOR_DEPTHS } from '../../../features/home/scenes/interior-set';
 import { districtPropDepth } from '../district/district-plumbing';
 import { queueKitchenSfx } from '../../../shared/config/kitchen-sfx.config';
 import {

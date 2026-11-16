@@ -13,7 +13,8 @@ src/app/features/<feature>/
     lib/        pure logic, no Angular, no Phaser scene (lint: lib rules apply)
     scenes/     Phaser scenes and what they draw (lint: scene rules apply)
     services/   Angular services and stores
-    ui/         dialogs, overlays and other components
+    ui/         overlays and other components
+    ui/dialog/  dialogs (the dialog audits sweep this folder)
     view-3d/    the three.js view, where the feature has one
 ```
 
@@ -42,6 +43,20 @@ the few edits no scanner can make: the lint globs for the new folders, and
 specs that build or match a path themselves. A rule whose source is gone
 is skipped, so a slice that has already merged is a no-op.
 
+## A spec that sweeps a folder
+
+Some specs audit every file in a folder (`readdirSync` over
+`shared/components/dialog`, say), so a file that leaves the folder leaves
+the audit in silence, and where the spec loops inside one test the test
+count does not change either. Two rules follow:
+
+- A dialog moves to its feature's `ui/dialog/`. The four dialog audits
+  list their folders through `src/testing/dialog-dirs.ts`, which covers the
+  shared folder and every `features/*/ui/dialog`.
+- Before a slice merges, compare the unit suite's test total with the
+  total before the move. A lower total is an audit that lost a file; fix
+  the sweep, never the count.
+
 ## Slices
 
 One feature per slice, smallest first, each verified on its own (lint,
@@ -54,7 +69,7 @@ typecheck, the full unit suite) and mergeable on its own.
 | 3 | colosseum | moved |
 | 4 | restaurant and kitchen | |
 | 5 | wiki, dev tools | |
-| 6 | home, plot and camps | |
+| 6 | home, plot and camps | moved |
 | 7 | town and economy | |
 | 8 | story, tutorial and intro | |
 | 9 | multiplayer and party | |

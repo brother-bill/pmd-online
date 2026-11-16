@@ -1,0 +1,1109 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PlotScene } from './plot.scene';
+import { readDistrictMap } from '../../../core/scenes/district/district-map';
+import { GROUND_TIMBER } from '../../../core/scenes/district/district-ground-surfaces';
+vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
+
+describe('PlotScene consumes only this visit mounted supports', () => {
+    it('ignores planned metadata and cached texture success, including retired and other terrain visits', () => {
+        const data = readDistrictMap({ width: 4, height: 4, tilewidth: 24, tileheight: 24, layers: [
+            { name: 'Ground Surfaces', type: 'objectgroup', objects: [{ x: 0, y: 0, width: 24, height: 24, properties: { style: 'wood-deck', sheet: GROUND_TIMBER.sheet } }] },
+        ] });
+        const scene = Object.create(PlotScene.prototype) as PlotScene;
+        Object.assign(scene, { map: data, descriptor: { key: 'river' }, textures: { exists: () => true }, cache: { tilemap: { get: () => ({ data }) } } });
+        const supports = (key: string) => Reflect.get(PlotScene.prototype, 'yardSupports').call(scene, { key });
+        expect(supports('river')).toEqual([]);
+        data.activeGroundSurfaces = data.groundSurfaces;
+        expect(supports('river')).toBe(data.activeGroundSurfaces);
+        expect(supports('other-terrain')).toEqual([]);
+        data.activeGroundSurfaces = [];
+        expect(supports('river')).toEqual([]);
+    });
+});
+
+// ─── native home admission (Safari today) ───
+import { Subject } from 'rxjs';
+import SAFARI from '../../../../../public/maps/zone-safari.json';
+import { mountDistrictMap, type MountedDistrictMap } from '../../../core/scenes/district/district-descriptor';
+import type { TiledMapJson } from '../../../core/scenes/district/district-map';
+import { terrainFor, type TerrainId } from '../../../shared/config/terrain-registry';
+import { Scenes } from '../../../shared/enums/scenes';
+
+/** Just enough of a scene for `mountDistrictMap` to draw and collide a painting. */
+function mountScene(painting?: { w: number; h: number }) {
+    const shape = () => {
+        const object = { setOrigin: () => object, setDepth: () => object, body: { setCircle: () => {} } };
+        return object;
+    };
+    return {
+        add: { image: shape, rectangle: shape, circle: shape },
+        physics: {
+            add: { staticGroup: () => ({ add: () => {} }), existing: () => {} },
+            world: { setBounds: () => {} },
+        },
+        textures: {
+            exists: () => painting !== undefined,
+            get: () => ({ get: () => ({ realWidth: painting?.w ?? 32, realHeight: painting?.h ?? 32 }) }),
+        },
+    };
+}
+
+function admission(opts: { terrain?: TerrainId; from?: string; painting?: { w: number; h: number } | null } = {}) {
+    const terrain = terrainFor(opts.terrain ?? 'safari');
+    const painting = opts.painting === null ? undefined : (opts.painting ?? { w: 480, h: 336 });
+    const fixture = mountScene(painting);
+    const mounted = mountDistrictMap(fixture as never, terrain.descriptor, SAFARI as unknown as TiledMapJson, { from: opts.from ?? 'hub' });
+    const scene = Object.create(PlotScene.prototype) as PlotScene;
+    Object.assign(scene, { terrain, descriptor: terrain.descriptor, roomScene: false, arrivedFrom: opts.from ?? 'hub', textures: fixture.textures });
+    const allowed = (map: MountedDistrictMap = mounted): boolean =>
+        Reflect.get(PlotScene.prototype, 'districtMapReady').call(scene, map);
+    return { scene, mounted, data: mounted.data, allowed };
+}
+
+describe('a native home is admitted only when it can be stood on as painted', () => {
+    it('admits Safari’s real map, from the square and back from the room', () => {
+        const f = admission();
+        expect(f.mounted.spawn).toEqual({ x: 440, y: 260 });
+        expect(f.allowed()).toBe(true);
+        expect(admission({ from: 'room' }).allowed()).toBe(true);
+    });
+
+    it('refuses a missing painting', () => {
+        expect(admission({ painting: null }).allowed()).toBe(false);
+    });
+
+    it('refuses a painting that is not the map’s exact size', () => {
+        expect(admission({ painting: { w: 479, h: 336 } }).allowed()).toBe(false);
+        expect(admission({ painting: { w: 480, h: 337 } }).allowed()).toBe(false);
+        expect(admission({ painting: { w: 960, h: 672 } }).allowed()).toBe(false);
+    });
+
+    it('refuses partially mounted supports, and admits every one of them mounted', () => {
+        const f = admission();
+        const surfaces = [
+            { x: 24, y: 24, w: 24, h: 24, style: 'wood-deck' as const, sheet: GROUND_TIMBER.sheet },
+            { x: 48, y: 24, w: 24, h: 24, style: 'wood-deck' as const, sheet: GROUND_TIMBER.sheet },
+        ];
+        f.data.groundSurfaces = surfaces;
+        f.data.activeGroundSurfaces = surfaces.slice(0, 1);
+        expect(f.allowed()).toBe(false);
+        f.data.activeGroundSurfaces = [surfaces[0], { ...surfaces[1], x: 72 }];
+        expect(f.allowed()).toBe(false);
+        f.data.activeGroundSurfaces = [];
+        expect(f.allowed()).toBe(false);
+        f.data.activeGroundSurfaces = [...surfaces].reverse();
+        expect(f.allowed()).toBe(true);
+    });
+
+    it('refuses a spawn whose real feet box a collider overlaps', () => {
+        const f = admission();
+        const clear = f.data.colliders;
+        // The 16px feet box hangs BELOW the sprite's point: (432..448, 260..276).
+        f.data.colliders = [...clear, { kind: 'circle', cx: 440, cy: 274, r: 1 }];
+        expect(f.allowed()).toBe(false);
+        f.data.colliders = [...clear, { kind: 'rect', x: 446, y: 250, w: 8, h: 12 }];
+        expect(f.allowed()).toBe(false);
+        // Above the feet is the sprite's head, which nothing collides with.
+        f.data.colliders = [...clear, { kind: 'circle', cx: 440, cy: 257, r: 2 }];
+        expect(f.allowed()).toBe(true);
+    });
+
+    it('refuses an arrival whose feet leave the map', () => {
+        const f = admission();
+        expect(f.allowed({ ...f.mounted, spawn: { x: 4, y: 100 } })).toBe(false);
+        expect(f.allowed({ ...f.mounted, spawn: { x: 100, y: 330 } })).toBe(false);
+    });
+
+    it('checks the porch below the door on a return from the room, not the spawn', () => {
+        const f = admission({ from: 'room' });
+        const door = f.data.anchors.get('house')!;
+        f.data.colliders = [{ kind: 'rect', x: door.x - 2, y: door.y + 16 + 4, w: 4, h: 4 }];
+        expect(f.allowed()).toBe(false);
+        Object.assign(f.scene, { arrivedFrom: 'hub' });
+        expect(f.allowed()).toBe(true);
+    });
+
+    it('keeps camps and the room on the base policy, however broken the mount', () => {
+        const camp = admission({ terrain: 'forest', painting: null });
+        camp.data.colliders = [{ kind: 'rect', x: 0, y: 0, w: 480, h: 336 }];
+        expect(camp.allowed()).toBe(true);
+        const room = admission({ painting: null });
+        Object.assign(room.scene, { roomScene: true });
+        expect(room.allowed()).toBe(true);
+    });
+});
+
+describe('the unavailable notice belongs to the visit that opened it', () => {
+    function notice(opts: { terrain?: TerrainId; roomScene?: boolean; stale?: boolean } = {}) {
+        const closed = new Subject<undefined>();
+        const ref = { closed, close: vi.fn(() => { closed.next(undefined); closed.complete(); }) };
+        const open = vi.fn(() => ref);
+        const transitionToKey = vi.fn();
+        const scene = Object.create(PlotScene.prototype) as PlotScene;
+        Object.assign(scene, {
+            terrain: terrainFor(opts.terrain ?? 'safari'),
+            roomScene: opts.roomScene ?? false,
+            dialogService: { open },
+            trans: { instant: (key: string) => key },
+            transitionToKey,
+            stagingGeneration: 0,
+            visits: { operation: () => 0 },
+            sheetLoader: { initFromCache: vi.fn() },
+            cache: { json: { get: () => undefined } },
+        });
+        let current = !opts.stale;
+        const pending: Promise<void> = Reflect.get(PlotScene.prototype, 'onDistrictUnavailable').call(scene, () => current);
+        return { scene, ref, open, transitionToKey, pending, retire: () => { current = false; } };
+    }
+
+    it('says so, and sends a still-current visit back to the square', async () => {
+        const f = notice();
+        expect(f.open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+            data: { lines: ['story.home.terrain.unavailable'] },
+            disableClose: true,
+        }));
+        expect(f.transitionToKey).not.toHaveBeenCalled();
+        f.ref.close();
+        await f.pending;
+        expect(f.transitionToKey).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, { from: 'plot' });
+    });
+
+    it('is closed by the next visit’s reset, which it cannot then move', async () => {
+        const f = notice();
+        f.retire();
+        Reflect.get(PlotScene.prototype, 'resetVisitState').call(f.scene);
+        await f.pending;
+        expect(f.ref.close).toHaveBeenCalledOnce();
+        expect(f.transitionToKey).not.toHaveBeenCalled();
+        expect(Reflect.get(f.scene, 'unavailableNotice')).toBeUndefined();
+    });
+
+    it('is closed by shutdown, which cannot then send anything to the square', async () => {
+        const f = notice();
+        f.retire();
+        // Only the notice matters here; the rest of the plot's teardown has
+        // nothing to tear down on this bare scene and is allowed to throw.
+        try {
+            Reflect.get(PlotScene.prototype, 'onShutdown').call(f.scene);
+        } catch { /* see above */ }
+        await f.pending;
+        expect(f.ref.close).toHaveBeenCalledOnce();
+        expect(f.transitionToKey).not.toHaveBeenCalled();
+    });
+
+    it('a late close from a retired visit moves nobody', async () => {
+        const f = notice();
+        f.retire();
+        f.ref.close();
+        await f.pending;
+        expect(f.transitionToKey).not.toHaveBeenCalled();
+    });
+
+    it('opens nothing for a camp, the room, or a visit already gone', async () => {
+        for (const opts of [{ terrain: 'forest' as const }, { roomScene: true }, { stale: true }]) {
+            const f = notice(opts);
+            await f.pending;
+            expect(f.open).not.toHaveBeenCalled();
+            expect(f.transitionToKey).not.toHaveBeenCalled();
+        }
+    });
+});
+
+
+import { signal } from '@angular/core';
+import { DatabaseService } from '../../../core/services/database/database.service';
+import { StoryScript } from '../../../shared/lib/story/story-script';
+import { HOME_ARRIVAL_BEAT } from '../../../shared/lib/story/home-arrival';
+
+function welcomeFixture(historic = false) {
+    const epoch = signal(0);
+    const db = Object.assign(Object.create(DatabaseService.prototype), { saveEpoch: epoch, saveOperations: Promise.resolve() }) as DatabaseService;
+    const auth = { accountVersion: 1, signedIn: true, isSignedIn: () => auth.signedIn };
+    const beats = new Set(['act1.tutorial', 'square.plot', ...(historic ? [HOME_ARRIVAL_BEAT] : [])]);
+    const profile = { storyFlags: { 'tutorial-skip-home-pending': true, unrelated: true } };
+    const visit = { operation: 1, foreign: false }, mode = { overlay: false, walk: false, camp: false };
+    const script = new StoryScript({ instant: key => key }, { hero: { species: 'Charmander', dexNo: 4, name: 'Hero' }, partner: { species: 'Pikachu', dexNo: 25, name: 'Partner' } });
+    const say = vi.fn(async (_lines: unknown[]) => ({}));
+    const walkTo = vi.fn(async () => undefined);
+    const markBeat = vi.fn(async (id: string, owned: () => boolean) => { if (owned()) beats.add(id); });
+    const mutate = vi.fn(async (write: (p: typeof profile) => { patch: Partial<typeof profile>; result: boolean }) => {
+        const mutation = write(profile); Object.assign(profile, mutation.patch); return mutation.result;
+    });
+    const scene = Object.assign(Object.create(PlotScene.prototype), {
+        mapPreview: { active: () => false },
+        interactionDb: db, interactionAuth: auth, roomScene: false, scene: { isActive: () => true },
+        stagingGeneration: 1, visits: { operation: () => visit.operation, readOnly: () => visit.foreign },
+        home3d: { isOpen: () => mode.overlay }, home3dWalk: { isOpen: () => mode.walk, toggle: vi.fn() },
+        // The camp pilot ships empty: the real `onDistrictReady` asks and attaches nothing.
+        terrain: terrainFor('forest'),
+        // A save already on a camp: no free re-pick is owed after the welcome.
+        terrains: { stale: () => false },
+        camp3dWalk: { pilots: vi.fn(() => false), attachSource: vi.fn(), leavePlot: vi.fn(async () => {}), holdsOther: () => false, toggle: vi.fn(), isOpen: () => mode.camp },
+        bindings: { actionFor: vi.fn(() => undefined), buttonsFor: () => [] },
+        isUiCaptured: () => false,
+        save: { getStoryFlag: async () => profile.storyFlags['tutorial-skip-home-pending'], getHome: async () => ({ tier: 0 }), mutateProfile: mutate },
+        storyState: { hasBeat: async (id: string) => beats.has(id), markBeat },
+        buildStoryScript: async () => script, homeDeeds: { healGrantedPlot: vi.fn() },
+        exitRects: new Map([['hub', { x: 300, y: 120, w: 8, h: 32 }]]),
+        player: { sprite: { x: 180, y: 180 } }, sayStory: say,
+        sceneStage: { spawn: vi.fn(async () => ({ sprite: {}, walkTo, face: vi.fn() })) },
+        sceneDirector: { panTo: vi.fn(async () => undefined), emote: vi.fn(async () => undefined) },
+        runStoryScene: vi.fn(async (_s: unknown, _portraits: number[], present: () => Promise<void>) => present()),
+    });
+    return { scene, db, auth, epoch, beats, profile, visit, mode, say, walkTo, markBeat, mutate,
+        play: () => Reflect.get(PlotScene.prototype, 'maybeWelcomeHome').call(scene, { generation: 1, owner: 1 }) as Promise<void> };
+}
+
+describe('the real unpaid 2D home welcome consumes only its owned pending presentation', () => {
+    it.each([false, true])('plays Partner and the actual road even with historic arrival %s; clears pending once', async historic => {
+        const f = welcomeFixture(historic); await f.play();
+        expect(f.say).toHaveBeenCalledTimes(2); expect(f.walkTo).toHaveBeenCalledWith({ x: 284, y: 136 });
+        expect(f.say.mock.calls[1][0]).toHaveLength(4);
+        expect(f.profile.storyFlags).toEqual({ 'tutorial-skip-home-pending': false, unrelated: true });
+        expect(f.beats.has(HOME_ARRIVAL_BEAT)).toBe(true);
+        expect(f.markBeat).toHaveBeenCalledTimes(historic ? 0 : 1);
+        await f.play(); expect(f.say).toHaveBeenCalledTimes(2);
+    });
+    it.each(['foreign', 'room', 'overlay', 'walk'])('cannot consume from a %s presentation', async reason => {
+        const f = welcomeFixture();
+        if (reason === 'foreign') f.visit.foreign = true; if (reason === 'room') f.scene.roomScene = true;
+        if (reason === 'overlay') f.mode.overlay = true; if (reason === 'walk') f.mode.walk = true;
+        await f.play(); expect(f.say).not.toHaveBeenCalled(); expect(f.mutate).not.toHaveBeenCalled();
+    });
+    it("plays with the camp's 3D view open, which draws its cast and its camera (B3D-12)", async () => {
+        const f = welcomeFixture();
+        f.mode.camp = true;
+        await f.play();
+        expect(f.say).toHaveBeenCalledTimes(2);
+        expect(f.beats.has(HOME_ARRIVAL_BEAT)).toBe(true);
+        expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(false);
+    });
+    it.each(['overlay', 'walk'])("stops when a room's 3D view (%s) opens mid-welcome, even over the camp's", async reason => {
+        const f = welcomeFixture(); let release!: () => void;
+        f.mode.camp = true;
+        const held = new Promise<void>(resolve => { release = resolve; });
+        f.say.mockImplementationOnce(async () => { await held; return {}; });
+        const work = f.play(); await vi.waitFor(() => expect(f.say).toHaveBeenCalled());
+        if (reason === 'overlay') f.mode.overlay = true; else f.mode.walk = true;
+        release(); await expect(work).rejects.toThrow('Scene load visit cancelled');
+        expect(f.markBeat).not.toHaveBeenCalled(); expect(f.mutate).not.toHaveBeenCalled();
+    });
+    it.each(['visit', 'account', 'session', 'save', 'shutdown'])('leaves pending after %s interrupts actual welcome playback', async reason => {
+        const f = welcomeFixture(); let release!: () => void;
+        const held = new Promise<void>(resolve => { release = resolve; });
+        f.say.mockImplementationOnce(async () => { await held; return {}; });
+        const work = f.play(); await vi.waitFor(() => expect(f.say).toHaveBeenCalled());
+        if (reason === 'visit') f.visit.operation++;
+        if (reason === 'account') f.auth.accountVersion++;
+        if (reason === 'session') f.auth.signedIn = false;
+        if (reason === 'save') f.epoch.update(n => n + 1);
+        if (reason === 'shutdown') f.scene.scene.isActive = () => false;
+        release(); await expect(work).rejects.toThrow('Scene load visit cancelled');
+        expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(true);
+        expect(f.markBeat).not.toHaveBeenCalled(); expect(f.mutate).not.toHaveBeenCalled();
+    });
+    it('leaves failed staging retryable instead of consuming its pending flag', async () => {
+        const f = welcomeFixture(); f.scene.runStoryScene.mockRejectedValueOnce(new Error('cast load failed'));
+        await expect(f.play()).rejects.toThrow('cast load failed'); expect(f.mutate).not.toHaveBeenCalled();
+        await f.play(); expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(false);
+    });
+    it('checks owner again inside the actual queued profile mutator', async () => {
+        const f = welcomeFixture(); let release!: () => void;
+        const held = new Promise<void>(resolve => { release = resolve; });
+        f.mutate.mockImplementationOnce(async write => { await held; const mutation = write(f.profile); Object.assign(f.profile, mutation.patch); return mutation.result; });
+        const work = f.play(); await vi.waitFor(() => expect(f.mutate).toHaveBeenCalled());
+        f.auth.signedIn = false; release(); await work;
+        expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(true);
+    });
+});
+
+
+it('does not let an old successful welcome clear pending in a replacement behind the real database queue', async () => {
+    const f = welcomeFixture(true); let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const blocker = f.db.withSaveMutation(0, () => true, async () => held);
+    const work = f.play(); await vi.waitFor(() => expect(f.say).toHaveBeenCalledTimes(2));
+    f.epoch.update(n => n + 1); release(); await Promise.all([blocker, work]);
+    expect(f.mutate).not.toHaveBeenCalled(); expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(true);
+});
+it('singleflights the actual welcome while Partner is speaking', async () => {
+    const f = welcomeFixture(true); let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    f.say.mockImplementationOnce(async () => { await held; return {}; });
+    const work = f.play(); await vi.waitFor(() => expect(f.say).toHaveBeenCalled());
+    await f.play(); expect(f.scene.runStoryScene).toHaveBeenCalledTimes(1);
+    release(); await work; expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(false);
+});
+
+
+describe('the installed Plot fade callback reports only unexpected welcome failures', () => {
+    async function fadeFixture() {
+        const f = welcomeFixture();
+        const cameraOnce = vi.fn();
+        const capture = vi.fn();
+        const reportRejection = vi.fn((_context: string) => capture);
+        Object.assign(f.scene, {
+            stagingOwner: 1,
+            cameras: { main: { once: cameraOnce } },
+            crashReports: { reportRejection },
+            loadShadowArt: vi.fn(async () => undefined),
+            loadGlintArt: vi.fn(async () => undefined),
+            rollGardenDay: vi.fn(async () => undefined),
+            seedCampFlowers: vi.fn(async () => undefined),
+            refreshYard: vi.fn(async () => undefined),
+            watchYard: vi.fn(),
+            createCampScenery: vi.fn(async () => undefined),
+            loadFriendPlots: vi.fn(async () => undefined),
+            saySettledLine: vi.fn(async () => undefined),
+            time: { addEvent: vi.fn() },
+            input: { on: vi.fn(), keyboard: { on: vi.fn() } },
+            events: { on: vi.fn(), once: vi.fn(), off: vi.fn() },
+        });
+        await Reflect.get(PlotScene.prototype, 'onDistrictReady').call(f.scene);
+        expect(cameraOnce).toHaveBeenCalledOnce();
+        const fade = cameraOnce.mock.calls[0][1] as () => void;
+        return { ...f, capture, reportRejection, fade };
+    }
+
+    it('tracks the home story as scene work until it settles, for a shared e2e page reset', async () => {
+        const f = await fadeFixture();
+        let release!: () => void;
+        const held = new Promise<void>(resolve => { release = resolve; });
+        f.say.mockImplementationOnce(async () => { await held; return {}; });
+        f.fade();
+        await vi.waitFor(() => expect(f.say).toHaveBeenCalledOnce());
+        expect(Reflect.get(f.scene, 'debugLifecyclePending')).toBe(true);
+        release();
+        await vi.waitFor(() => expect(Reflect.get(f.scene, 'debugLifecyclePending')).toBe(false));
+    });
+
+    it('silently cancels the actual welcome when its session retires between dialogue batches', async () => {
+        const f = await fadeFixture();
+        let release!: () => void;
+        const held = new Promise<void>(resolve => { release = resolve; });
+        f.say.mockImplementationOnce(async () => { await held; return {}; });
+        f.fade();
+        await vi.waitFor(() => expect(f.say).toHaveBeenCalledOnce());
+        f.auth.signedIn = false;
+        release();
+        await vi.waitFor(() => expect(Reflect.get(f.scene, 'homeWelcome')).toBeUndefined());
+        // Flush the callback's rejection handler after the real welcome finally.
+        await Promise.resolve();
+        expect(f.capture).not.toHaveBeenCalled();
+        expect(f.say).toHaveBeenCalledOnce();
+        expect(f.markBeat).not.toHaveBeenCalled();
+        expect(f.mutate).not.toHaveBeenCalled();
+        expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(true);
+    });
+
+    it.each([new Error('cast load failed'), 'unexpected playback rejection'])(
+        'forwards an unexpected rejection unchanged through the home-arrival reporter: %s', async failure => {
+            const f = await fadeFixture();
+            f.scene.runStoryScene.mockRejectedValueOnce(failure);
+            f.fade();
+            await vi.waitFor(() => expect(f.capture).toHaveBeenCalledExactlyOnceWith(failure));
+            expect(f.reportRejection).toHaveBeenCalledWith('PlotScene.homeArrival');
+            expect(f.capture.mock.calls[0][0]).toBe(failure);
+            expect(f.markBeat).not.toHaveBeenCalled();
+            expect(f.mutate).not.toHaveBeenCalled();
+            expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(true);
+        },
+    );
+
+    it('still completes a current welcome through the installed fade callback', async () => {
+        const f = await fadeFixture();
+        f.fade();
+        await vi.waitFor(() => expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(false));
+        expect(f.say).toHaveBeenCalledTimes(2);
+        expect(f.markBeat).toHaveBeenCalledExactlyOnceWith(HOME_ARRIVAL_BEAT, expect.any(Function));
+        expect(f.capture).not.toHaveBeenCalled();
+    });
+});
+
+
+// ─── the camp's 3D view (ticket #3303, step 2) ───
+import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
+
+describe('the outdoor plot and the camp 3D view', () => {
+    function campFixture(opts: { roomScene?: boolean; terrain?: TerrainId; pilot?: readonly TerrainId[] } = {}) {
+        const detach = vi.fn();
+        const pilot = opts.pilot ?? ['forest'];
+        const camp3dWalk = {
+            pilots: vi.fn((id: TerrainId) => pilot.includes(id)),
+            attachSource: vi.fn(() => detach),
+            leavePlot: vi.fn(async () => {}), holdsOther: () => false,
+            toggle: vi.fn(),
+            isOpen: () => false,
+            willShow: () => false,
+            whenDrawn: async () => undefined,
+        };
+        const home3dWalk = { toggle: vi.fn(), leaveRoom: vi.fn(async () => {}), isOpen: () => false };
+        const scene = Object.create(PlotScene.prototype) as PlotScene;
+        Object.assign(scene, {
+            roomScene: opts.roomScene ?? false,
+            terrain: terrainFor(opts.terrain ?? 'forest'),
+            camp3dWalk, home3dWalk,
+            isUiCaptured: () => false,
+        });
+        const attach = () => Reflect.get(PlotScene.prototype, 'attachCamp3d').call(scene);
+        return { scene, camp3dWalk, home3dWalk, detach, attach };
+    }
+
+    it('attaches its source outdoors on a pilot camp only', () => {
+        const forest = campFixture();
+        forest.attach();
+        expect(forest.camp3dWalk.pilots).toHaveBeenCalledWith('forest');
+        expect(forest.camp3dWalk.attachSource).toHaveBeenCalledOnce();
+        const [source] = forest.camp3dWalk.attachSource.mock.calls[0] as unknown as [{ facts: () => unknown; frame: () => unknown }];
+        expect(typeof source.facts).toBe('function');
+        expect(typeof source.frame).toBe('function');
+
+        const sacredField = campFixture({ terrain: 'sacred-field' });
+        sacredField.attach();
+        expect(sacredField.camp3dWalk.pilots).toHaveBeenCalledWith('sacred-field');
+        expect(sacredField.camp3dWalk.attachSource).not.toHaveBeenCalled();
+
+        const room = campFixture({ roomScene: true });
+        room.attach();
+        expect(room.camp3dWalk.pilots).not.toHaveBeenCalled();
+        expect(room.camp3dWalk.attachSource).not.toHaveBeenCalled();
+    });
+
+    it('a second attach (an exit that was cancelled) replaces the first', () => {
+        const f = campFixture();
+        f.attach();
+        f.attach();
+        expect(f.detach).toHaveBeenCalledOnce();
+        expect(f.camp3dWalk.attachSource).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves the plot and detaches on shutdown, before anything that can throw', () => {
+        const f = campFixture();
+        f.attach();
+        Object.assign(f.scene, { stagingGeneration: 0, structureLoad: 0 });
+        // The rest of the plot's teardown has nothing to tear down on this bare scene and may throw.
+        try {
+            Reflect.get(PlotScene.prototype, 'onShutdown').call(f.scene);
+        } catch { /* see above */ }
+        expect(f.camp3dWalk.leavePlot).toHaveBeenCalledOnce();
+        expect(f.home3dWalk.leaveRoom).not.toHaveBeenCalled();
+        expect(f.detach).toHaveBeenCalledOnce();
+        expect(Reflect.get(f.scene, 'detachCamp3d')).toBeUndefined();
+    });
+
+    it("the room scene's shutdown leaves the room, never the camp", () => {
+        const f = campFixture({ roomScene: true });
+        Object.assign(f.scene, { stagingGeneration: 0, structureLoad: 0 });
+        try {
+            Reflect.get(PlotScene.prototype, 'onShutdown').call(f.scene);
+        } catch { /* as above */ }
+        expect(f.home3dWalk.leaveRoom).toHaveBeenCalledOnce();
+        expect(f.camp3dWalk.leavePlot).not.toHaveBeenCalled();
+    });
+
+    it("facts are the camp in plot-world px: painting, yard origin and room, the house on the map's door, the sign", () => {
+        const f = campFixture();
+        const yard = { id: 'yard', w: 5, h: 5, placed: [] };
+        Object.assign(f.scene, {
+            descriptor: { key: 'PlotScene', cacheKey: 'plot-forest', image: 'feature/district/forest.png' },
+            map: { widthPx: 480, heightPx: 336 },
+            yardOrigin: { x: 200, y: 120 },
+            anchors: { door: { x: 260, y: 180 }, sign: { x: 300, y: 200 } },
+            spawnPoint: { x: 1, y: 1 },
+            viewStructure: () => ({ id: 'tent', sheet: 'Tent.None', art: { w: 48, h: 48 } }),
+            standingStructure: () => ({ id: 'tent', sheet: 'Tent.None', art: { w: 48, h: 48 } }),
+            sheetLoader: { exists: (_kind: string, key: string) => key === 'Tent.None' },
+            loadedHouseVisual: () => null,
+            yardRoom: () => yard,
+            dressingStanding: [],
+            // The road home as the 2D map draws it (district-exit-signs.ts).
+            exitSignsHere: [{
+                name: 'hub', to: 'HubWorldScene', dir: 'right', placeKey: 'story.loading.place.hub',
+                trigger: { x: 383, y: 304, w: 8, h: 16 }, path: { x: 343, y: 304, w: 40, h: 16 },
+            }],
+        });
+        const facts = Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene);
+        expect(facts).toEqual({
+            terrainId: 'forest',
+            painting: { key: 'plot-forest-below', image: 'feature/district/forest.png', w: 480, h: 336 },
+            yardOrigin: { x: 200, y: 120 },
+            yard,
+            dressing: [],
+            house: { structure: 'tent', sheet: 'Tent.None', w: 48, h: 48, door: { x: 260, y: 180 } },
+            sign: { x: 300, y: 200 },
+            exits: [{ dir: 'right', trigger: { x: 383, y: 304, w: 8, h: 16 }, path: { x: 343, y: 304, w: 40, h: 16 } }],
+        });
+        // Copies of the scene's points, so the view cannot move the yard.
+        expect(facts.yardOrigin).not.toBe(Reflect.get(f.scene, 'yardOrigin'));
+        // A themed house whose sheets are not up is drawn as the plain house, and the
+        // camp is told which house it stands for, so it can ask that house's model (#2474).
+        Object.assign(f.scene, {
+            viewStructure: () => ({ id: 'house', sheet: 'House.None', art: { w: 112, h: 112 } }),
+            standingStructure: () => ({ id: 'h1s10', sheet: 'House_Hero_Mudkip_V1.None', art: { w: 112, h: 112 } }),
+            sheetLoader: { exists: (_kind: string, key: string) => key === 'House.None' },
+        });
+        expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene).house)
+            .toEqual({ structure: 'house', intended: 'h1s10', sheet: 'House.None', w: 112, h: 112, door: { x: 260, y: 180 } });
+        Object.assign(f.scene, { standingStructure: () => ({ id: 'tent', sheet: 'Tent.None', art: { w: 48, h: 48 } }) });
+        // No sheet yet, no sign on this map, no yard: nulls, never a guess.
+        Object.assign(f.scene, { sheetLoader: { exists: () => false }, anchors: {}, yardRoom: () => undefined });
+        expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene)).toMatchObject({ house: null, sign: null, yard: null });
+        // A new camp with no yard room yet still stands its campfire, on an empty yard of its tier's size.
+        const fire = { instanceId: 'dressing:campfire', furnitureId: 'campfire', x: 4, y: 5, rot: 0, layer: 'object' };
+        Object.assign(f.scene, { dressingStanding: [fire], yardSize: () => ({ w: 5, h: 5 }) });
+        expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene)).toMatchObject({ yard: { id: 'yard', w: 5, h: 5, placed: [] }, dressing: [fire] });
+    });
+
+    it('the frame is the walker, the ghosts on this plot, the prompt, the chat and the camera, in plot px', () => {
+        const f = campFixture();
+        const sprite = { x: 488, y: 336 };
+        const yard = { id: 'yard', w: 6, h: 6, placed: [] };
+        Object.assign(f.scene, {
+            player: { sprite, direction: 'up', isMoving: true, running: true },
+            leader: { species: 'Pikachu', shiny: true },
+            sitting: undefined,
+            residentSprites: new Map(),
+            interactPrompt: { text: '[E] Sign', visible: true },
+            promptAnchor: { x: 300, y: 200 },
+            pickupSprites: new Map([['twig-pile', {
+                node: { id: 'twig-pile', itemId: 'twigs', qty: 2, x: 160, y: 360 },
+                sprite: {},
+            }]]),
+            session: { selfId: 'me', peers: () => [{
+                peerId: 'mate', name: 'Mate', species: 'Eevee', badge: '', floor: 0, hp: 1, maxHp: 1,
+                x: 340, y: 264, location: 'plot', homeOwner: 'owner', homeRoom: '', dir: 'left', mv: 1, lastSeen: 0,
+            }, {
+                peerId: 'indoors', name: 'In', species: 'Mew', badge: '', floor: 0, hp: 1, maxHp: 1,
+                x: 1, y: 1, location: 'plot', homeOwner: 'owner', homeRoom: 'main', dir: 'left', mv: 0, lastSeen: 0,
+            }] },
+            visits: { plotKey: () => 'owner', snapshot: () => ({ rooms: [yard] }) },
+            gardenDay: '2026-11-04',
+            friendPlots: { lot: () => null },
+            cameras: { main: { scrollX: 160, scrollY: 120, width: 640, height: 360, _follow: sprite } },
+        });
+        // `chatBubbles` is the district's getter over its chat layer.
+        Object.defineProperty(f.scene, 'chatBubbles', { value: { describe: () => [{ speakerId: 'self', text: 'hello', metrics: null }] } });
+        const frame = Reflect.get(PlotScene.prototype, 'campFrame').call(f.scene);
+        expect(frame).toEqual({
+            terrainId: 'forest',
+            leader: { species: 'Pikachu', variant: { shiny: true }, x: 488, y: 336, dir: 'up', moving: true, running: true, sitting: false },
+            ghosts: [{ id: 'mate', species: 'Eevee', variant: {}, x: 340, y: 264, dir: 'left', moving: true }],
+            residents: [],
+            prompt: { text: '[E] Sign', x: 300, y: 200 },
+            chat: [{ speaker: 'self', text: 'hello' }],
+            pickups: [{ id: 'twig-pile', itemId: 'twigs', x: 160, y: 360 }],
+            stageActors: [],
+            camera: { x: 480, y: 300, following: true },
+            garden: { yard, day: '2026-11-04' },
+        });
+        // The yard rides by reference: its identity is what the 3D view restages on.
+        expect(frame.garden.yard).toBe(yard);
+        // A cutscene's pan: the camera has let go of the walker. Its centre is
+        // read off the scroll the pan writes, not the `midPoint` only a
+        // rendered frame updates, which a headless step never runs.
+        Object.assign(f.scene, { cameras: { main: { midPoint: { x: 480, y: 300 }, scrollX: -220, scrollY: -90, width: 640, height: 360, _follow: null } } });
+        expect(Reflect.get(PlotScene.prototype, 'campFrame').call(f.scene).camera).toEqual({ x: 100, y: 90, following: false });
+        // A story's cast on the stage, as copies.
+        const cast = { id: '1', species: 'Lopunny', variant: { shiny: false }, x: 200, y: 210, dir: 'left', moving: true, alpha: 0.5 };
+        Object.assign(f.scene, { sceneStage: { actorFrames: () => [cast] } });
+        const staged = Reflect.get(PlotScene.prototype, 'campFrame').call(f.scene).stageActors;
+        expect(staged).toEqual([cast]);
+        expect(staged[0]).not.toBe(cast);
+        // No walker: no frame.
+        Object.assign(f.scene, { player: undefined });
+        expect(Reflect.get(PlotScene.prototype, 'campFrame').call(f.scene)).toBeNull();
+    });
+
+    it("J outdoors toggles the camp's view; in the room, the room's; never while UI owns input", () => {
+        const outdoors = campFixture();
+        Reflect.get(PlotScene.prototype, 'toggle3dView').call(outdoors.scene);
+        expect(outdoors.camp3dWalk.toggle).toHaveBeenCalledOnce();
+        expect(outdoors.home3dWalk.toggle).not.toHaveBeenCalled();
+
+        const room = campFixture({ roomScene: true });
+        Reflect.get(PlotScene.prototype, 'toggle3dView').call(room.scene);
+        expect(room.home3dWalk.toggle).toHaveBeenCalledOnce();
+        expect(room.camp3dWalk.toggle).not.toHaveBeenCalled();
+
+        const captured = campFixture();
+        Object.assign(captured.scene, { isUiCaptured: () => true });
+        Reflect.get(PlotScene.prototype, 'toggle3dView').call(captured.scene);
+        expect(captured.camp3dWalk.toggle).not.toHaveBeenCalled();
+    });
+
+    it('the real keydown listener routes HOME_VIEW_3D outdoors to the camp toggle, and not a key repeat', async () => {
+        const f = welcomeFixture();
+        const keydown = vi.fn();
+        Object.assign(f.scene, {
+            stagingOwner: 1,
+            cameras: { main: { once: vi.fn() } },
+            crashReports: { reportRejection: vi.fn(() => vi.fn()) },
+            loadShadowArt: vi.fn(async () => undefined),
+            loadGlintArt: vi.fn(async () => undefined),
+            rollGardenDay: vi.fn(async () => undefined),
+            seedCampFlowers: vi.fn(async () => undefined),
+            refreshYard: vi.fn(async () => undefined),
+            watchYard: vi.fn(),
+            createCampScenery: vi.fn(async () => undefined),
+            loadFriendPlots: vi.fn(async () => undefined),
+            saySettledLine: vi.fn(async () => undefined),
+            time: { addEvent: vi.fn() },
+            input: { on: vi.fn(), keyboard: { on: keydown } },
+            events: { on: vi.fn(), once: vi.fn(), off: vi.fn() },
+            bindings: { actionFor: vi.fn(() => INPUT_ACTIONS.HOME_VIEW_3D), buttonsFor: () => [] },
+            camp3dWalk: { pilots: vi.fn(() => true), attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => {}), holdsOther: () => false, toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
+        });
+        await Reflect.get(PlotScene.prototype, 'onDistrictReady').call(f.scene);
+        const camp3dWalk = Reflect.get(f.scene, 'camp3dWalk') as { attachSource: ReturnType<typeof vi.fn>; toggle: ReturnType<typeof vi.fn> };
+        // The plot stood on a pilot camp: attached once the yard was up.
+        expect(camp3dWalk.attachSource).toHaveBeenCalledOnce();
+        const handler = keydown.mock.calls.find(([event]) => event === 'keydown')?.[1] as (event: KeyboardEvent) => void;
+        expect(handler).toBeTypeOf('function');
+        handler({ repeat: false, target: null } as unknown as KeyboardEvent);
+        expect(camp3dWalk.toggle).toHaveBeenCalledOnce();
+        handler({ repeat: true, target: null } as unknown as KeyboardEvent);
+        expect(camp3dWalk.toggle).toHaveBeenCalledOnce();
+        expect((Reflect.get(f.scene, 'home3dWalk') as { toggle: ReturnType<typeof vi.fn> }).toggle).not.toHaveBeenCalled();
+    });
+
+    it('every road off the camp awaits leavePlot first: the door, a Friend Area, an exit', async () => {
+        const f = campFixture();
+        const order: string[] = [];
+        f.camp3dWalk.leavePlot.mockImplementation(async () => { order.push('leave'); });
+        const player = { sprite: {}, inputLocked: false };
+        Object.assign(f.scene, {
+            player,
+            departing: false,
+            scene: { isActive: () => true },
+            fadeOut: vi.fn(async () => { order.push('fade'); }),
+            transitionToLazy: vi.fn(async () => { order.push('transition'); }),
+            transitionToKey: vi.fn(() => { order.push('transition'); }),
+        });
+        await (f.scene as unknown as { visitCamp(slug: string): Promise<boolean> }).visitCamp('tiny-woods');
+        expect(order).toEqual(['leave', 'fade', 'transition']);
+
+        order.length = 0;
+        Object.assign(f.scene, { departing: false });
+        await Reflect.get(PlotScene.prototype, 'departTo').call(f.scene, { to: 'HubWorld', spawnOnArrival: 'plot' });
+        expect(order).toEqual(['leave', 'transition']);
+
+        // The door: a cancelled swing never leaves; an open one leaves before the fade and hand-off.
+        order.length = 0;
+        const visuals = { play: vi.fn(async () => { order.push('door'); return 'cancelled'; }), stage: vi.fn() };
+        Object.assign(f.scene, {
+            departing: false,
+            stagingGeneration: 1,
+            visits: { operation: () => 1 },
+            houseVisuals: visuals,
+            handoffInterior: vi.fn(async () => { order.push('handoff'); }),
+        });
+        await Reflect.get(PlotScene.prototype, 'enterInterior').call(f.scene);
+        expect(order).toEqual(['door']);
+        expect(Reflect.get(f.scene, 'departing')).toBe(false);
+        order.length = 0;
+        visuals.play.mockImplementation(async () => { order.push('door'); return 'open'; });
+        await Reflect.get(PlotScene.prototype, 'enterInterior').call(f.scene);
+        expect(order).toEqual(['door', 'leave', 'handoff']);
+    });
+});
+
+
+// ─── ground pickups (ticket #3303, step 6) ───
+import { TestBed } from '@angular/core/testing';
+import { CampPickupsService } from '../services/camp-pickups.service';
+import { GardenService } from '../services/garden.service';
+import { HomeTerrainService } from '../services/home-terrain.service';
+import { HomeVisitStore } from '../services/home-visit.store';
+import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
+import { SaveService } from '../../../core/services/save/save.service';
+import { ServerClock } from '../../../core/services/clock/server-clock.service';
+import { TownRecordsService } from '../../../core/services/town-records/town-records.service';
+import { campPickupsFor, CAMP_PICKUP_KEYS } from '../config/camp-pickups.config';
+import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
+import { getItemDef } from '../../../shared/config/item-registry';
+import { HOME_INTERACT, VISITOR_REFUSAL_KEY } from '../lib/home-interact';
+import { yardWalkerDepth } from './yard-set';
+import type { HomeInteraction } from '../lib/home-interact';
+
+describe('ground pickups on the plot (#3303 step 6)', () => {
+    const forest = campPickupsFor('forest');
+    const twigs = forest.find(node => node.itemId === 'twigs')!;
+    const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+    /**
+     * The scene over the REAL `CampPickupsService` and its real rules, with
+     * the save, the garden's day and the grant faked: so "gone after the
+     * take, back after the roll" is the service's own answer, not a stub's.
+     */
+    function pickupFixture() {
+        let records: Record<string, unknown> = {};
+        let day = '2026-11-02';
+        let rolledDay = day;
+        const visiting = signal(false);
+        const grant = vi.fn(async () => 'bag' as const);
+        const garden = {
+            today: async () => day,
+            rollToToday: vi.fn(async () => {
+                const rolled = rolledDay !== day;
+                rolledDay = day;
+                return { rolled, dayKey: day, events: [], firstBlooms: [], tickets: 0, completed: [], rained: false };
+            }),
+        };
+        const visits = { readOnly: visiting, plotKey: () => 'me' };
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [
+            CampPickupsService,
+            TownRecordsService,
+            { provide: ServerClock, useValue: { now: () => new Date(`${day}T12:00:00Z`) } },
+            { provide: SaveService, useValue: {
+                getTownRecords: async () => copy(records),
+                mutateTownRecords: async <T>(fn: (current: typeof records) => { patch: typeof records; result: T }) => {
+                    const next = fn(copy(records));
+                    records = { ...records, ...copy(next.patch) };
+                    return next.result;
+                },
+            } },
+            { provide: GardenService, useValue: garden },
+            { provide: HomeTerrainService, useValue: { terrain: signal<TerrainId>('forest') } },
+            { provide: HomeVisitStore, useValue: visits },
+            { provide: ItemGrantService, useValue: { grant } },
+        ] });
+        const campPickups = TestBed.inject(CampPickupsService);
+
+        const sprites: { x: number; y: number; texture: string; depth: number; destroy: ReturnType<typeof vi.fn> }[] = [];
+        const image = vi.fn((x: number, y: number, texture: string) => {
+            const sprite = { x, y, texture, depth: 0, destroy: vi.fn(), setDepth(depth: number) { sprite.depth = depth; return sprite; } };
+            sprites.push(sprite);
+            return sprite;
+        });
+        const say = vi.fn(async (_lines: string[]) => ({}));
+        const play = vi.fn(async () => undefined);
+        const scene = Object.create(PlotScene.prototype) as PlotScene;
+        Object.assign(scene, {
+            roomScene: false,
+            terrain: terrainFor('forest'),
+            scene: { isActive: () => true },
+            stagingGeneration: 1,
+            mapPreview: { active: () => false },
+            campPickups,
+            garden,
+            visits,
+            pickupSprites: new Map(),
+            pickupBusy: false,
+            anchors: { door: { x: 260, y: 180 } },
+            plotSigns: new Map(),
+            yardOrigin: { x: 200, y: 120 },
+            add: { image, circle: vi.fn() },
+            textures: { exists: () => true },
+            trans: { instant: (key: string, params?: Record<string, string>) => (params ? `${key} ${JSON.stringify(params)}` : key) },
+            storySay: { say },
+            battleSfx: { play },
+            crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
+            refreshInterior: vi.fn(),
+            refreshYard: vi.fn(async () => undefined),
+        });
+        const call = <T>(name: string, ...args: unknown[]): T => Reflect.get(PlotScene.prototype, name).call(scene, ...args) as T;
+        const targets = () => call<{ key: string; x: number; y: number }[]>('promptTargets');
+        const pickupKeys = () => targets().map(target => target.key).filter(key => key.startsWith('pickup:'));
+        return {
+            scene, call, targets, pickupKeys, sprites, image, say, play, grant, garden, visiting,
+            records: () => records,
+            nextDay: () => { day = '2026-11-03'; },
+        };
+    }
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('draws every available node with its item sprite, and offers each as a walk-up anchor', async () => {
+        const f = pickupFixture();
+        await f.call('refreshPickups');
+
+        expect(f.sprites.map(({ x, y, texture }) => ({ x, y, texture }))).toEqual(forest.map(node => ({
+            x: node.x, y: node.y, texture: getItemDef(node.itemId)!.texture,
+        })));
+        // Y-sorted with the walker, just under one standing on the same row.
+        expect(f.sprites[0].depth).toBeLessThan(yardWalkerDepth(120, forest[0].y));
+        expect(f.sprites[0].depth).toBeCloseTo(yardWalkerDepth(120, forest[0].y) - 0.001, 6);
+        // The camp's own anchors stay, and each node is one more at its own point.
+        expect(f.targets()).toEqual([
+            { key: 'door', x: 260, y: 180 },
+            ...forest.map(node => ({ key: `pickup:${node.id}`, x: node.x, y: node.y })),
+        ]);
+        // A second read draws nothing twice.
+        await f.call('refreshPickups');
+        expect(f.image).toHaveBeenCalledTimes(forest.length);
+    });
+
+    it('draws a stand-in disc where the item sprite did not load, rather than nothing', async () => {
+        const f = pickupFixture();
+        const disc = { setDepth: () => disc, destroy: vi.fn() };
+        const circle = vi.fn(() => disc);
+        Object.assign(f.scene, { textures: { exists: () => false }, add: { image: f.image, circle } });
+        await f.call('refreshPickups');
+        expect(f.image).not.toHaveBeenCalled();
+        expect(circle).toHaveBeenCalledTimes(forest.length);
+        expect(f.pickupKeys()).toHaveLength(forest.length);
+    });
+
+    it("prompts with HOME_INTERACT.pickup's verb name", async () => {
+        const f = pickupFixture();
+        await f.call('refreshPickups');
+        expect(f.call('promptLabel', `pickup:${twigs.id}`)).toBe(HOME_INTERACT.pickup.nameKey);
+        expect(f.call('promptLabel', `pickup:${twigs.id}`)).toBe('story.home.interact.verb.pickup');
+    });
+
+    it('a press takes the node: the grant, its sound, the line, and the sprite goes', async () => {
+        const f = pickupFixture();
+        await f.call('refreshPickups');
+        const drawn = f.sprites.find(sprite => sprite.x === twigs.x && sprite.y === twigs.y)!;
+
+        const result = await f.call<Promise<unknown>>('debugTakePickup', twigs.id);
+
+        expect(result).toMatchObject({ ok: true, node: twigs, dayKey: '2026-11-02', regrowsOn: '2026-11-03', grant: 'bag' });
+        expect(f.grant).toHaveBeenCalledWith({
+            id: `pickup:forest:${twigs.id}:2026-11-02`, itemId: 'twigs', qty: twigs.qty, source: 'pickup',
+        });
+        expect(f.play).toHaveBeenCalledExactlyOnceWith(PICKUP_SFX.item.key, { volume: PICKUP_SFX.item.volume });
+        expect(f.say).toHaveBeenCalledOnce();
+        expect(f.say.mock.calls[0][0]).toEqual([
+            `${CAMP_PICKUP_KEYS.taken} ${JSON.stringify({ item: 'Twigs', qty: String(twigs.qty) })}`,
+        ]);
+        expect(drawn.destroy).toHaveBeenCalledOnce();
+        expect(f.pickupKeys()).not.toContain(`pickup:${twigs.id}`);
+        expect(f.pickupKeys()).toHaveLength(forest.length - 1);
+        expect(f.call<{ id: string }[]>('debugPickups').map(node => node.id)).not.toContain(twigs.id);
+    });
+
+    it('the walk-up anchor is the same press, and a second one the same day says the node is regrowing', async () => {
+        const f = pickupFixture();
+        await f.call('refreshPickups');
+        expect(f.call('openAnchor', `pickup:${twigs.id}`)).toBe(true);
+        await vi.waitFor(() => expect(f.grant).toHaveBeenCalledOnce());
+        await vi.waitFor(() => expect(f.say).toHaveBeenCalledOnce());
+
+        const again = await f.call<Promise<unknown>>('debugTakePickup', twigs.id);
+        expect(again).toEqual({ ok: false, reason: 'regrowing', regrowsOn: '2026-11-03' });
+        expect(f.grant).toHaveBeenCalledOnce();
+        expect(f.play).toHaveBeenCalledOnce();
+        expect(f.say.mock.calls[1][0]).toEqual([CAMP_PICKUP_KEYS.regrowing]);
+    });
+
+    it('refuses a visitor OUT LOUD, takes nothing, and draws no pickup on somebody else\'s camp', async () => {
+        const f = pickupFixture();
+        await f.call('refreshPickups');
+        f.visiting.set(true);
+        // A visit begun on this same ground: the yard watcher re-syncs.
+        f.call('syncPickups');
+        expect(f.pickupKeys()).toEqual([]);
+        expect(f.sprites.every(sprite => sprite.destroy.mock.calls.length === 1)).toBe(true);
+
+        expect(f.call('openAnchor', `pickup:${twigs.id}`)).toBe(true);
+        await vi.waitFor(() => expect(f.say).toHaveBeenCalledOnce());
+        expect(f.say.mock.calls[0][0]).toEqual([VISITOR_REFUSAL_KEY]);
+        await expect(f.call<Promise<unknown>>('debugTakePickup', twigs.id)).resolves.toBeNull();
+        expect(f.grant).not.toHaveBeenCalled();
+        expect(f.play).not.toHaveBeenCalled();
+        expect(f.records()).toEqual({});
+    });
+
+    it('is gone after the take and back after the next day roll', async () => {
+        const f = pickupFixture();
+        await f.call('refreshPickups');
+        await f.call('debugTakePickup', twigs.id);
+        expect(f.pickupKeys()).not.toContain(`pickup:${twigs.id}`);
+
+        // The day timer's roll on the same day: nothing moved, nothing re-read.
+        await f.call('rollGardenDay');
+        expect(f.pickupKeys()).not.toContain(`pickup:${twigs.id}`);
+
+        f.nextDay();
+        await f.call('rollGardenDay');
+        expect(f.garden.rollToToday).toHaveBeenCalled();
+        expect(f.pickupKeys()).toContain(`pickup:${twigs.id}`);
+        expect(f.pickupKeys()).toHaveLength(forest.length);
+        // Drawn again: a fresh sprite at the node, alongside the others' first.
+        expect(f.image).toHaveBeenCalledTimes(forest.length + 1);
+        expect(f.image).toHaveBeenLastCalledWith(twigs.x, twigs.y, getItemDef('twigs')!.texture);
+    });
+
+    it('no furniture verb dispatches to pickup: the case exists and spends nothing', () => {
+        const f = pickupFixture();
+        const interaction = {
+            kind: 'verb',
+            target: { verb: HOME_INTERACT.pickup },
+        } as unknown as HomeInteraction;
+        expect(f.call('dispatch', interaction, { x: 0, y: 0 })).toBe(false);
+        expect(f.say).not.toHaveBeenCalled();
+    });
+});
+
+// ─── the pilot camp's prop colliders (ticket #3303, step 3) ───
+import { terrainObstacles } from '../../../../testing/home-zone-maps';
+import { getHouse } from '../../../shared/config/house-registry';
+import { yardOrigin } from './base-ground';
+import { houseColliderBoxes, plotPropColliders, yardPieceBox } from './plot-prop-colliders';
+import type { PlacedItem, RoomLayout } from '../lib/placement';
+
+describe('the outdoor plot stands its props up as solid on a pilot camp', () => {
+    function propFixture(opts: { terrain?: TerrainId; roomScene?: boolean; drawn?: boolean; placed?: PlacedItem[]; dressing?: PlacedItem[] } = {}) {
+        const terrain = opts.terrain ?? 'forest';
+        const fixture = terrainObstacles(terrain);
+        const at = (name: string) => {
+            const point = fixture.stations!.find(station => station.name === name)!;
+            return { x: point.x, y: point.y };
+        };
+        const door = at('house');
+        const groups: { boxes: { x: number; y: number; w: number; h: number }[]; destroy: ReturnType<typeof vi.fn> }[] = [];
+        const colliders: { world: object | null; active: boolean; destroy: ReturnType<typeof vi.fn> }[] = [];
+        const add = {
+            rectangle: (x: number, y: number, w: number, h: number) => ({ box: { x: x - w / 2, y: y - h / 2, w, h } }),
+            circle: () => ({ body: { setCircle: () => {} } }),
+            graphics: () => ({}),
+        };
+        const physics = {
+            add: {
+                staticGroup: () => {
+                    const group = { boxes: [] as { x: number; y: number; w: number; h: number }[], destroy: vi.fn(), add: (shape: { box: { x: number; y: number; w: number; h: number } }) => { group.boxes.push(shape.box); } };
+                    groups.push(group);
+                    return group;
+                },
+                existing: () => {},
+                collider: vi.fn(() => {
+                    const collider = { world: {} as object | null, active: true, destroy: vi.fn(() => { collider.world = null; }) };
+                    colliders.push(collider);
+                    return collider;
+                }),
+            },
+        };
+        const room: RoomLayout = { id: 'exterior', w: 5, h: 5, placed: opts.placed ?? [] };
+        const house = getHouse('house')!;
+        const scene = Object.create(PlotScene.prototype) as PlotScene;
+        Object.assign(scene, {
+            roomScene: opts.roomScene ?? false,
+            terrain: terrainFor(terrain),
+            scene: { isActive: () => true },
+            add,
+            physics,
+            player: { sprite: {} },
+            anchors: { door, sign: at('sign') },
+            yardOrigin: yardOrigin(door, 1),
+            map: {
+                colliders: fixture.colliders,
+                widthPx: fixture.mapWidth,
+                heightPx: fixture.mapHeight,
+                anchors: new Map([['spawn', at('spawn')]]),
+            },
+            spawnPoint: at('spawn'),
+            exitRects: new Map([['hub', fixture.exits!.find(rect => rect.name === 'hub')!]]),
+            sheetLoader: { exists: () => opts.drawn ?? true },
+            viewStructure: () => house,
+            standingStructure: () => house,
+            yardRoom: () => room,
+            // The camp's own pieces (the Forest's campfire): none unless a
+            // test asks, and drawn by a spy rather than the yard's builder.
+            campDressing: () => opts.dressing ?? [],
+            drawDressing: vi.fn(),
+        });
+        const refresh = () => Reflect.get(PlotScene.prototype, 'refreshPropColliders').call(scene);
+        const drawDressing = Reflect.get(scene, 'drawDressing') as ReturnType<typeof vi.fn>;
+        return { scene, groups, colliders, physics, refresh, door, house, room, drawDressing };
+    }
+
+    const crate = (x: number, y: number): PlacedItem => ({ instanceId: `crate-${x}-${y}`, furnitureId: 'crate', x, y, rot: 0, layer: 'object' });
+
+    it('on Forest: the house foot box and each standing piece, collided against the walker', () => {
+        const f = propFixture({ placed: [crate(0, 4), { instanceId: 'bed', furnitureId: 'flowers_town_3', x: 4, y: 4, rot: 0, layer: 'floor' }] });
+        f.refresh();
+        expect(f.groups).toHaveLength(1);
+        expect(f.groups[0].boxes).toEqual([
+            ...houseColliderBoxes(f.door, f.house),
+            yardPieceBox(crate(0, 4), Reflect.get(f.scene, 'yardOrigin')),
+        ]);
+        expect(f.physics.add.collider).toHaveBeenCalledExactlyOnceWith(Reflect.get(f.scene, 'player').sprite, f.groups[0]);
+        expect(Reflect.get(f.scene, 'propCollider')).toBe(f.colliders[0]);
+    });
+
+    it('is exactly what the pure module answers for the same camp', () => {
+        const f = propFixture({ placed: [crate(0, 4), crate(2, 2), crate(2, 3)] });
+        f.refresh();
+        const map = Reflect.get(f.scene, 'map') as { colliders: never; widthPx: number; heightPx: number; anchors: Map<string, { x: number; y: number }> };
+        const expected = plotPropColliders({
+            door: f.door,
+            house: f.house,
+            placed: f.room.placed,
+            origin: Reflect.get(f.scene, 'yardOrigin'),
+            map,
+            spawn: map.anchors.get('spawn')!,
+            stations: [Reflect.get(f.scene, 'anchors').sign],
+            exit: (Reflect.get(f.scene, 'exitRects') as Map<string, never>).get('hub'),
+        });
+        // The doorway and porch crates yield; the corner one stands.
+        expect(expected.skipped).toEqual(['crate-2-2', 'crate-2-3']);
+        expect(f.groups[0].boxes).toEqual(expected.colliders.map(({ x, y, w, h }) => ({ x, y, w, h })));
+    });
+
+    it('the campfire is solid where it is drawn, and only the pieces that stand are drawn', () => {
+        const fire: PlacedItem = { instanceId: 'dressing:campfire', furnitureId: 'campfire', x: 4, y: 4, rot: 0, layer: 'object' };
+        const f = propFixture({ placed: [], dressing: [fire] });
+        f.refresh();
+        const map = Reflect.get(f.scene, 'map') as { colliders: never; widthPx: number; heightPx: number; anchors: Map<string, { x: number; y: number }> };
+        const expected = plotPropColliders({
+            door: f.door,
+            house: f.house,
+            placed: [],
+            origin: Reflect.get(f.scene, 'yardOrigin'),
+            map,
+            spawn: map.anchors.get('spawn')!,
+            stations: [Reflect.get(f.scene, 'anchors').sign],
+            exit: (Reflect.get(f.scene, 'exitRects') as Map<string, never>).get('hub'),
+            dressing: [fire],
+        });
+        expect(expected.dressing.map(piece => piece.instanceId)).toEqual(['dressing:campfire']);
+        expect(f.groups[0].boxes).toEqual(expected.colliders.map(({ x, y, w, h }) => ({ x, y, w, h })));
+        expect(f.drawDressing).toHaveBeenLastCalledWith([fire]);
+    });
+
+    it('rebuilds on every yard change, letting the old group and collider go first', () => {
+        const f = propFixture({ placed: [crate(0, 4)] });
+        f.refresh();
+        f.room.placed = [crate(0, 4), crate(4, 4)];
+        f.refresh();
+        expect(f.groups).toHaveLength(2);
+        expect(f.groups[0].destroy).toHaveBeenCalledExactlyOnceWith(true, true);
+        expect(f.colliders[0].destroy).toHaveBeenCalledOnce();
+        expect(f.groups[1].boxes).toHaveLength(houseColliderBoxes(f.door, f.house).length + 2);
+        expect(Reflect.get(f.scene, 'propCollider')).toBe(f.colliders[1]);
+    });
+
+    it('no house box while the house is not drawn', () => {
+        const f = propFixture({ drawn: false, placed: [crate(0, 4)] });
+        f.refresh();
+        expect(f.groups[0].boxes).toHaveLength(1);
+    });
+
+    it('nothing on a camp off the pilot, nor in the room', () => {
+        for (const f of [propFixture({ terrain: 'sacred-field', placed: [crate(0, 4)] }), propFixture({ roomScene: true, placed: [crate(0, 4)] })]) {
+            f.refresh();
+            expect(f.groups).toEqual([]);
+            expect(f.physics.add.collider).not.toHaveBeenCalled();
+            expect(Reflect.get(f.scene, 'propObstacles')).toBeUndefined();
+        }
+    });
+
+    it('a walker sat on a yard bench is not pushed off it', () => {
+        const f = propFixture({ placed: [crate(0, 4)] });
+        Object.assign(f.scene, { sitting: { x: 0, y: 0, depth: 0, shadowDepth: 0, visible: true, at: 0 } });
+        f.refresh();
+        expect(f.colliders[0].active).toBe(false);
+    });
+
+    it('a rebuilt walker sprite is collided against the props again', () => {
+        const f = propFixture({ placed: [crate(0, 4)] });
+        f.refresh();
+        const sprite = {};
+        Object.assign(f.scene, { player: { sprite } });
+        Reflect.get(PlotScene.prototype, 'attachPlayerCollider').call(f.scene);
+        expect(f.colliders[0].destroy).toHaveBeenCalledOnce();
+        expect(f.physics.add.collider).toHaveBeenLastCalledWith(sprite, f.groups[0]);
+    });
+});

@@ -28,7 +28,7 @@ import type { DungeonEntity } from './turn-system/entity-types';
 import { rollGender } from '../pokemon-data';
 import { hashSerializable, moveKey } from '../minigames/minigame-def';
 import { dayOrder } from '../../config/restaurant/days.config';
-import { HomeResidentsService, RESIDENT_MOODS } from '../../../core/services/home/home-residents.service';
+import { HomeResidentsService, RESIDENT_MOODS } from '../../../features/home/services/home-residents.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 

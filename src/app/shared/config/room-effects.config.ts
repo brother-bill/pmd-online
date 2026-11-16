@@ -18,7 +18,7 @@
  * The declarations live on rows — `SwatchDef.effects` and
  * `FurnitureDef.effects` — and on the furniture sets table
  * (`furniture-sets.config.ts`, doc 58 §4.2.1: a completed set fills only what
- * the surfaces leave empty), and `shared/lib/home/room-effects.ts` resolves
+ * the surfaces leave empty), and `features/home/lib/room-effects.ts` resolves
  * the room's single set of effects from them. This file is types and tables
  * only, with no imports at all, because every one of those tables imports it.
  */

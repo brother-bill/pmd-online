@@ -3,7 +3,7 @@
  *
  * Reads `public/maps/<camp>.json` and writes `public/maps/heightmaps/<camp>.png`:
  * an 8-bit greyscale PNG, one texel per `CAMP_3D.texelPx` painting px, that
- * `features/camp-3d/camp-heightfield.ts` samples and `camp-3d-ground.ts`
+ * `features/home/view-3d/camp/camp-heightfield.ts` samples and `camp-3d-ground.ts`
  * draws the camp's ground from. Nothing here is the artefact: the PNG is, and it
  * stays hand-editable, so the script REFUSES to overwrite one that exists
  * unless told `--force`.
@@ -32,9 +32,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
-import { campYardSquare, type GrayImage } from '../src/app/features/camp-3d/camp-heightfield.ts';
+import { campYardSquare, type GrayImage } from '../src/app/features/home/view-3d/camp/camp-heightfield.ts';
 import { readDistrictMap, type ColliderSpec, type MapPoint, type MapRect, type TiledMapJson } from '../src/app/core/scenes/district/district-map.ts';
-import { CAMP_3D } from '../src/app/shared/config/camp-3d.config.ts';
+import { CAMP_3D } from '../src/app/features/home/config/camp-3d.config.ts';
 
 type AuthorConfig = Pick<typeof CAMP_3D, 'texelPx' | 'author'>;
 

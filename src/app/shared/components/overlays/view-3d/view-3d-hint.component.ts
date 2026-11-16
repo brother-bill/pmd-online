@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from
 import { LibGameButtonDirective, LibIconComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { Home3dWalkHintService } from '../../../../core/services/home/home-3d-walk-hint.service';
+import { Home3dWalkHintService } from '../../../../features/home/services/home-3d-walk-hint.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 

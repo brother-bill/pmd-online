@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+
+import type { PlotFrame } from '../../services/camp-3d-walk.service';
+import { CAMP_3D } from '../../config/camp-3d.config';
+import { CUTSCENE_WALK_ANIMATIONS, HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { campTestField, RAMP_BASE, RAMP_STEP } from '../../../../../testing/camp-3d-field';
+import { camp3dActors, camp3dCinematic } from './camp-3d-actors';
+
+/**
+ * The camp's bodies on its ground (ticket #3303): the plot's frame in
+ * plot-world px, laid on the heightfield, keyed as the room keys them.
+ */
+
+const body = { species: 'Pikachu', variant: { shiny: false }, dir: 'right' as const, moving: false };
+
+function frame(leader: { x: number; y: number }, ghosts: { id: string; x: number; y: number }[] = [], residents: { id: string; x: number; y: number }[] = []): PlotFrame {
+    return {
+        terrainId: 'forest',
+        leader: { ...body, ...leader, running: false, sitting: false },
+        ghosts: ghosts.map(ghost => ({ ...body, ...ghost })),
+        residents: residents.map(resident => ({ ...body, ...resident })),
+        prompt: null,
+        chat: [],
+        pickups: [],
+        stageActors: [],
+        camera: { x: 0, y: 0, following: true },
+    };
+}
+
+describe('camp3dActors', () => {
+    it('draws nobody without a frame', () => {
+        expect(camp3dActors(campTestField(), null)).toEqual([]);
+    });
+
+    it('stands each body on the slope at the heightfield\'s height, and higher uphill', () => {
+        const field = campTestField();
+        // Both on the ramp (texel columns 2..7), on the same row, the second further east.
+        const [low, high] = camp3dActors(field, frame({ x: 28, y: 300 }, [{ id: 'a', x: 52, y: 300 }]));
+        expect(low.feetY).toBeCloseTo(field.heightAt(28, 300), 12);
+        expect(high.feetY).toBeCloseTo(field.heightAt(52, 300), 12);
+        // Three texel columns east: three ramp steps up.
+        const perStep = (RAMP_STEP * CAMP_3D.heightWorld) / 255;
+        expect(high.feetY - low.feetY).toBeCloseTo(3 * perStep, 9);
+        expect(low.feetY).toBeGreaterThan((RAMP_BASE * CAMP_3D.heightWorld) / 255);
+        // And on the ground plane where the painting puts it.
+        expect(low.anchor).toEqual({ x: 28 * field.worldPerPx, z: 300 * field.worldPerPx });
+    });
+
+    it('keys the leader, ghosts and residents as the room does, with the room\'s animation sets', () => {
+        const actors = camp3dActors(campTestField(), frame({ x: 10, y: 10 }, [{ id: 'p1', x: 20, y: 20 }], [{ id: 'r1', x: 30, y: 30 }]));
+        expect(actors.map(actor => actor.id)).toEqual(['leader', 'peer:p1', 'roster:r1']);
+        expect(actors.map(actor => actor.animations)).toEqual([HUB_PLAYER_ANIMATIONS, HUB_PLAYER_ANIMATIONS, HUB_NPC_ANIMATIONS]);
+    });
+
+    it('faces the frame\'s direction on the ground and walks while moving', () => {
+        const [still] = camp3dActors(campTestField(), frame({ x: 10, y: 10 }));
+        expect(still.facing).toEqual({ x: 1, z: 0 });
+        expect(still.animation).toBe('Idle');
+        const moving = { ...frame({ x: 10, y: 10 }) };
+        const [walker] = camp3dActors(campTestField(), { ...moving, leader: { ...moving.leader, moving: true, dir: 'up' } });
+        expect(walker.facing).toEqual({ x: 0, z: -1 });
+        expect(walker.animation).toBe('Walk');
+    });
+
+    it("stands a story's cast after everybody else, keyed stage:<id>, on the cutscene's walk set (B3D-12)", () => {
+        const field = campTestField();
+        const cast = (id: string, alpha: number) => ({ ...body, id, x: 40, y: 300, moving: true, alpha });
+        const actors = camp3dActors(field, { ...frame({ x: 10, y: 10 }, [{ id: 'p1', x: 20, y: 20 }]), stageActors: [cast('1', 1), cast('2', 0.25), cast('3', 0)] });
+        expect(actors.map(actor => actor.id)).toEqual(['leader', 'peer:p1', 'stage:1', 'stage:2', 'stage:3']);
+        const [, , first] = actors;
+        expect(first.animations).toBe(CUTSCENE_WALK_ANIMATIONS);
+        expect(first.animation).toBe('Walk');
+        expect(first.feetY).toBeCloseTo(field.heightAt(40, 300), 12);
+        // A fading member still stands; one faded out (or hidden) is not drawn.
+        expect(actors.map(actor => actor.visible)).toEqual([true, true, true, true, false]);
+        expect(first).not.toHaveProperty('alpha');
+    });
+});
+
+describe('camp3dCinematic (B3D-12)', () => {
+    it("is the director's camera centre on the ground while it does not follow the walker", () => {
+        const field = campTestField();
+        const panned = { ...frame({ x: 10, y: 10 }), camera: { x: 200, y: 120, following: false } };
+        expect(camp3dCinematic(field, panned)).toEqual({ x: 200 * field.worldPerPx, z: 120 * field.worldPerPx });
+    });
+
+    it('is nothing while the camera follows, with no frame, or off any point', () => {
+        const field = campTestField();
+        expect(camp3dCinematic(field, frame({ x: 10, y: 10 }))).toBeNull();
+        expect(camp3dCinematic(field, null)).toBeNull();
+        expect(camp3dCinematic(field, { ...frame({ x: 10, y: 10 }), camera: { x: Number.NaN, y: 0, following: false } })).toBeNull();
+    });
+});

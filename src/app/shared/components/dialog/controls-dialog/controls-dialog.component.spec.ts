@@ -6,7 +6,7 @@ import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
-import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
+import { Home3dOverlayService } from '../../../../features/home/services/home-3d-overlay.service';
 import {
     ALL_INPUT_ACTIONS,
     DEFAULT_INPUT_BINDINGS,

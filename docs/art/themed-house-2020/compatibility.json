@@ -22,11 +22,11 @@
       "sha256": "1f146bd4ff8bf15fb7fba9ff5b0a4d300fddb8c718c553f050388864f277b806"
     },
     {
-      "path": "src/app/shared/config/starter-home.config.ts",
+      "path": "src/app/features/home/config/starter-home.config.ts",
       "sha256": "e6843603f636d7fc08d2fa829e640d639d08599a55eb148b58042785a3da9426"
     },
     {
-      "path": "src/app/shared/config/starter-home.config.spec.ts",
+      "path": "src/app/features/home/config/starter-home.config.spec.ts",
       "sha256": "9794de66005db255a8d6d4caec090e5ebecdb230236c844a0b8ff9a26dfaff87"
     },
     {
@@ -50,19 +50,19 @@
       "sha256": "7473af2986a0864510a475a2794094e8ca8002e249639f1883c817e121459e59"
     },
     {
-      "path": "src/app/core/services/home/home-terrain.service.ts",
+      "path": "src/app/features/home/services/home-terrain.service.ts",
       "sha256": "731be89e6e2d71e88090e596866aa29104dbcbc87b7de9756ce611386cb58147"
     },
     {
-      "path": "src/app/core/services/home/home-deeds.service.ts",
+      "path": "src/app/features/home/services/home-deeds.service.ts",
       "sha256": "cc33fa8734dc5781558b4d6e84b4d6783e781e9a1abb5c0eb4b1a05a8c447dd2"
     },
     {
-      "path": "src/app/core/services/home/home.service.ts",
+      "path": "src/app/features/home/services/home.service.ts",
       "sha256": "351f02e8056e9baa378f3d15d84dba3d6a0d569576a6a9b3ee44f1fc2e1b2609"
     },
     {
-      "path": "src/app/shared/lib/home/home-snapshot.ts",
+      "path": "src/app/features/home/lib/home-snapshot.ts",
       "sha256": "dab07fcfe4f3a00bb5dcec2046bcf6ff3b3fece00d01ac78a8d744ceba5f13d6"
     },
     {

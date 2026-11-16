@@ -9,7 +9,7 @@ import { BALANCE } from './balance.config';
  * would be a code path with an opinion, and the point of the table is that a
  * designer can change one genotype's colour without reasoning about four
  * others. The RULES that read these tables live in
- * `shared/lib/home/garden.ts`; balance.config.ts owns the breeding tables.
+ * `features/home/lib/garden.ts`; balance.config.ts owns the breeding tables.
  *
  * ## The genotype
  *

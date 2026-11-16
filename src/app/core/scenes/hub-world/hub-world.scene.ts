@@ -38,7 +38,7 @@ import type { RoadSignpost, SquareRoad, SquareStationKey } from './square-statio
 import { Scenes } from '../../../shared/enums/scenes';
 import { AppEvents } from '../../../shared/events';
 import { DungeonScene } from '../dungeon/dungeon.scene';
-import { PlotScene } from '../plot/plot.scene';
+import { PlotScene } from '../../../features/home/scenes/plot.scene';
 import { GuildGroundsScene } from '../district/guild-grounds.scene';
 import { LandingScene } from '../district/landing.scene';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
@@ -250,9 +250,9 @@ import {
 import type { SceneChatBody } from '../../../shared/lib/chat/scene-chat-layer';
 import { ChatService } from '../../services/chat/chat.service';
 import { TeamNameService } from '../../services/team/team-name.service';
-import { CampsService } from '../../services/home/camps.service';
-import { campNameKey, campPrice } from '../../../shared/config/camps.config';
-import { habitatOf } from '../../../shared/lib/camps/camp-housing';
+import { CampsService } from '../../../features/home/services/camps.service';
+import { campNameKey, campPrice } from '../../../features/home/config/camps.config';
+import { habitatOf } from '../../../features/home/lib/camps/camp-housing';
 import { WorldMapArtService } from '../../services/world-map/world-map-art.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
@@ -283,7 +283,7 @@ import {
 import { tutorialCast } from '../../../shared/config/tutorial.config';
 import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
 import { FeatureGateService } from '../../services/town/feature-gate.service';
-import { HomeDeedsService } from '../../services/home/home-deeds.service';
+import { HomeDeedsService } from '../../../features/home/services/home-deeds.service';
 import { getTownFeature } from '../../../shared/config/town-features';
 import type { TownFeatureId } from '../../../shared/config/town-features';
 import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';

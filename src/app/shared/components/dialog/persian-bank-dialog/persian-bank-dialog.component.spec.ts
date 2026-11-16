@@ -5,13 +5,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PersianBankDialogComponent } from './persian-bank-dialog.component';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
-import { HomeDeedsService } from '../../../../core/services/home/home-deeds.service';
-import type { DeedOffer } from '../../../../core/services/home/home-deeds.service';
-import { HomeService } from '../../../../core/services/home/home.service';
-import { HomeTerrainService } from '../../../../core/services/home/home-terrain.service';
+import { HomeDeedsService } from '../../../../features/home/services/home-deeds.service';
+import type { DeedOffer } from '../../../../features/home/services/home-deeds.service';
+import { HomeService } from '../../../../features/home/services/home.service';
+import { HomeTerrainService } from '../../../../features/home/services/home-terrain.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
-import { HOME_TIERS } from '../../../config/home.config';
+import { HOME_TIERS } from '../../../../features/home/config/home.config';
 
 /**
  * The west-road deeds (owner, 2026-11-04): "The prices aren't aligned with

@@ -185,7 +185,7 @@ export type InputAction = (typeof INPUT_ACTIONS)[keyof typeof INPUT_ACTIONS];
  * The right stick's two sideways flicks, bound as pad "buttons" past the
  * standard mapping's last index (META, 16), so a binding, a conflict check
  * and the Controls dialog treat them as any other route. Only
- * `padRouteTravel` (`features/camp-3d/camp-3d-input.ts`) reads them; the
+ * `padRouteTravel` (`features/home/view-3d/camp/camp-3d-input.ts`) reads them; the
  * Controls dialog cannot capture one (it hears buttons), so a remap moves
  * the turn onto a real button and Reset puts the flick back.
  */

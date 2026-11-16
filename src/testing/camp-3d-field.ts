@@ -1,4 +1,4 @@
-import { decodeCampHeightfield, type CampHeightfield } from '../app/features/camp-3d/camp-heightfield';
+import { decodeCampHeightfield, type CampHeightfield } from '../app/features/home/view-3d/camp/camp-heightfield';
 
 /**
  * A small camp ground for the camp-3d specs: 40×40 texels (320×320 painting

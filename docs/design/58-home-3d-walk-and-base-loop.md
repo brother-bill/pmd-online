@@ -54,7 +54,7 @@ building, MP-1).
 
 ### 1.1 What exists
 
-- `Home3dViewComponent` (`features/home-3d/home-3d-view.component.ts`)
+- `Home3dViewComponent` (`features/home/view-3d/home/home-3d-view.component.ts`)
   is reached only from the home editor's "3D view" toggle. It sits in a
   `FullViewHost` (`Home3dOverlayService`) that covers the canvas and
   everything above it, and it parks Phaser's loop (`PhaserLoopPark`) while
@@ -165,8 +165,8 @@ the whole camera. For walking:
   deliberate rotation.
 - **Reduced motion.** The follow and the entry snap instead of easing.
 - **Numbers.** The stops, clamps, flick and entry live in
-  `shared/config/home-3d-stage.config.ts`; the follow's damping stays in
-  `shared/config/home-3d-walk.config.ts`. Both are siblings of
+  `features/home/config/home-3d-stage.config.ts`; the follow's damping stays in
+  `features/home/config/home-3d-walk.config.ts`. Both are siblings of
   `home-3d.config.ts`, so the camera tickets and the furniture tickets do
   not edit the same const.
 
@@ -343,7 +343,7 @@ From the row's own sheet and its `propDrawBox`:
 ### 2.4 The rule, and the field — Decided
 
 `furniture3dKind(def): Furniture3dKind` in a new, pure
-`shared/lib/home/furniture-3d-kind.ts`:
+`features/home/lib/furniture-3d-kind.ts`:
 
 ```ts
 export type Furniture3dKind = 'floor-decal' | 'wall-decal' | 'card' | 'box' | 'turnaround';
@@ -610,7 +610,7 @@ Five features. The first three are cosmetic-plus. The last two are gameplay bene
    seeded from `hashString(dungeon id + run seed)`, never `gameplayRng`,
    and the results line is "📜 Learned: …". It gives the home loop a reason
    to go out: a set's missing piece is a recipe a biome teaches.
-4. **A Reviver Seed bed.** The owner: "being able to grow Reviver Seeds in a yard". It extends the garden (doc 31 §2.1, `shared/lib/home/garden.ts`); it does not copy it.
+4. **A Reviver Seed bed.** The owner: "being able to grow Reviver Seeds in a yard". It extends the garden (doc 31 §2.1, `features/home/lib/garden.ts`); it does not copy it.
    - **The bed.** `crop_bed_reviver` is a yard-only, floor-layer, 1×1 row, made at the Crafting Table from a scroll recipe. Its crop comes from its row (`CROPS` in `shared/config/crops.config.ts`), the way a flower's species comes from its bed (`FLOWER_SPECIES_ROW`). Placing it plants it as a `seed`.
    - **No contract change.** It uses the flower state already on the wire (`stage`, `wateredDay`, `birthDay`, with `genes` set to `'000'`).
    - **Growth.** The day roll grows it one stage per watered day, rain included: seed → sprout → bud → ripe, three watered days. It never breeds, never wilts and never turns to weeds; a dry crop just waits.
@@ -628,7 +628,7 @@ Five features. The first three are cosmetic-plus. The last two are gameplay bene
    - **Goldens.** A run that is not rested gets a bonus of 0, so the combat goldens hold.
 
 **Set membership lives in the sets table, not on the rows:**
-`shared/config/furniture-sets.config.ts` holds, per set, its id, name key,
+`features/home/config/furniture-sets.config.ts` holds, per set, its id, name key,
 `members` (furniture ids), `minPieces` and effect. Its spec checks that
 every member resolves in the registry and that no piece is in two sets.
 Keeping the list there leaves `furniture-registry.ts` to the furniture
@@ -723,24 +723,24 @@ Read from `git log` and the code on 2026-10-12. The PR numbers are pmd-online's;
 |---|---|---|
 | H58-C1 | #733 | The chest opens `StorageDialogComponent` with `scope: 'home'` (`plot.scene.ts`, the `'chest'` verb) |
 | H58-W1 | #734 | `PhaserLoopPark` (`shared/lib/rendering/phaser-park.ts`) can keep the loop on `Game.headlessStep` |
-| H58-W2 | #740 | `roomFrame()` (`core/scenes/plot/room-frame.ts`) publishes the per-frame `Home3dRoomFrame` |
-| H58-F1a | #735 | `view3d`, `boxTop` and `turnaround` on `FurnitureDef`; `furniture3dKind` (`shared/lib/home/furniture-3d-kind.ts`); the audit's `kind3d` |
-| H58-F1b | #742 | Cuts measured from the pixels (`src/testing/fixtures/furniture-box-cuts.json`): 19 of the 44 candidates; the rest stay cards, with reasons in `BOX_CUT_REJECTED` (`shared/lib/home/projection-audit.ts`). §8 item 10 has the detail |
-| H58-F2 | #743, #750 | The box renderer (`features/home-3d/home-3d-box.ts`) |
+| H58-W2 | #740 | `roomFrame()` (`features/home/scenes/room-frame.ts`) publishes the per-frame `Home3dRoomFrame` |
+| H58-F1a | #735 | `view3d`, `boxTop` and `turnaround` on `FurnitureDef`; `furniture3dKind` (`features/home/lib/furniture-3d-kind.ts`); the audit's `kind3d` |
+| H58-F1b | #742 | Cuts measured from the pixels (`src/testing/fixtures/furniture-box-cuts.json`): 19 of the 44 candidates; the rest stay cards, with reasons in `BOX_CUT_REJECTED` (`features/home/lib/projection-audit.ts`). §8 item 10 has the detail |
+| H58-F2 | #743, #750 | The box renderer (`features/home/view-3d/home/home-3d-box.ts`) |
 | H58-A1, F3 | #757 | The Driftwood pilot (`Turn8_driftwood_table`) and turnaround strips picked by rotation |
 | H58-R1 | — | No single PR found. All 19 `boxTop` rows carry `rotations: 4` in `furniture-registry.ts` |
 | H58-R2 | #767 | Turned turnaround frames in the 2D room |
 | H58-A2, F4 | #786 | Batch 1 wired (2026-10-08) |
 | H58-A3, F5 | #788 | Batch 2 wired (2026-10-08). 22 registry rows now carry a `turnaround` sheet |
-| H58-W3 | #748 | Live actors in the 3D view (`features/home-3d/home-3d-actors.ts`) |
-| H58-W4 | #752 | In-place walk mode and its lifecycle (`core/services/home/home-3d-walk.service.ts`) |
+| H58-W3 | #748 | Live actors in the 3D view (`features/home/view-3d/home/home-3d-actors.ts`) |
+| H58-W4 | #752 | In-place walk mode and its lifecycle (`features/home/services/home-3d-walk.service.ts`) |
 | H58-W5 | #764, #766 | The walk prompt and accessibility parity, and the walk draw-call budget; the ready event after mount |
 | H58-W6 | #737, #776 | Walk mode opens whenever the stored renderer is 3D, and 3D is the default (`DEFAULT_RENDERER`, `home-renderer-preference.service.ts:13`) |
-| H58-L1 | #738 | Six sets with room effects (`shared/config/furniture-sets.config.ts`, `shared/lib/home/furniture-sets.ts`) |
+| H58-L1 | #738 | Six sets with room effects (`features/home/config/furniture-sets.config.ts`, `features/home/lib/furniture-sets.ts`) |
 | H58-L2 | #744 | The editor's Sets panel and the completion announcement |
 | H58-L3 | #747 | Residents notice completed sets and room moods |
 | H58-L4 | #749 | The haul's themed scroll (`haulFor`, `shared/lib/crafting/material-haul.ts`), which answers §8 item 3's missing roll |
-| H58-M1 | #753, #756 | Layout reconcile on load (`shared/lib/home/layout-reconcile.ts`), returns journalled |
+| H58-M1 | #753, #756 | Layout reconcile on load (`features/home/lib/layout-reconcile.ts`), returns journalled |
 | H58-M2 | #763 | The statues take two cells |
 | H58-S1 | #754 | Box pieces host surface items |
 | H58-G1, G2 | #741, #746 | Crop beds (`shared/config/crops.config.ts`: one crop, the Reviver), and harvest with a daily cap |
@@ -750,7 +750,7 @@ Read from `git log` and the code on 2026-10-12. The PR numbers are pmd-online's;
 
 **After §7 (2026-10-12):** the walk-mode buttons get a readable text token (#795); a Paper Mario stage camera, as a model (#801) and then in walk mode and the 3D editor (#815, `home-3d-stage-camera.ts`); lifecycle hardening (#802); one room frame per tick (#809); lift-and-carry in the editor, 2D and 3D (#804); the 2D/3D choice stored only on the toggle (#816); click-to-select with a hover highlight (#818).
 
-§8 item 5 is answered: #764 added the walk draw-call budget, "pieces + 12 + actors" (`features/home-3d/home-3d-scene.spec.ts`).
+§8 item 5 is answered: #764 added the walk draw-call budget, "pieces + 12 + actors" (`features/home/view-3d/home/home-3d-scene.spec.ts`).
 
 ## §8 Found here, not in the request
 

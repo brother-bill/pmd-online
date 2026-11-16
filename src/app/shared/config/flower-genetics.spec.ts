@@ -12,7 +12,7 @@ import {
     isHybridColour,
     wildRowFor,
 } from './flower-genetics';
-import { FURNITURE_REGISTRY } from './furniture-registry';
+import { FURNITURE_REGISTRY } from '../../features/home/config/furniture-registry';
 
 /**
  * The tables are DATA (doc 31 §2.1), written out by hand rather than

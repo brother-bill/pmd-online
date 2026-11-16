@@ -13,7 +13,7 @@ import { CraftingService } from './crafting.service';
 import { starterCraftRecipeIds, type CraftRecipeDef } from '../../../shared/config/craft-recipes.config';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { FURNITURE_REGISTRY } from '../../../shared/config/furniture-registry';
+import { FURNITURE_REGISTRY } from '../../../features/home/config/furniture-registry';
 
 /**
  * Doc 53 §3.4 and its ticket: refusals write nothing, the spend is the

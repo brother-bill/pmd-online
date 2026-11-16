@@ -33,7 +33,7 @@ the two yard-only rows.
   - `batch-before.png`: the 22 batch pieces at both pitches. These are the
     "before" images for step 3.
 - Seed: [`furniture-projection-audit.json`](furniture-projection-audit.json)'s
-  `kind3d`, and `BOX_CUT_REJECTED` (`shared/lib/home/projection-audit.ts`):
+  `kind3d`, and `BOX_CUT_REJECTED` (`features/home/lib/projection-audit.ts`):
   the 25 box candidates whose art had no cut.
 
 ## 2. Why a piece reads wrong at this angle
@@ -83,7 +83,7 @@ Four failures follow, in order of how badly they read:
   "wings" beside them at both pitches: `dresser`, `piano_upright`,
   `crafting_table`, the three play tables, `stove` and others (see the
   table).
-  - `boxBack` (`shared/lib/home/box-views.ts`) fills an opaque panel across
+  - `boxBack` (`features/home/lib/box-views.ts`) fills an opaque panel across
     the art's whole canvas width. Wherever the front strip has clear
     columns, that panel shows through.
   - `bookshelf`, `arcade_cabinet` and `pool_table` fill their width, and
@@ -198,7 +198,7 @@ the picks, listed with their files in the PR so any can be swapped later.
    strip for a turnaround). Then run
    `pnpm run score:redraw-candidates <dir>`.
    - It applies the audit's own measures to every candidate
-     (`shared/lib/home/redraw-candidate.ts`): feet gap, rule (d), the box
+     (`features/home/lib/redraw-candidate.ts`): feet gap, rule (d), the box
      cut and its stretch, and the turnaround's baselines and fitted
      `art`/`feet`.
    - It adds the two the stage camera needs. A box must fill its width

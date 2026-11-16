@@ -15,7 +15,7 @@ import { RestaurantHudComponent } from '../../../../shared/components/overlays/r
 import { RestaurantPlanningDockComponent } from '../../../../shared/components/overlays/restaurant/planning/restaurant-planning-dock.component';
 import { ColosseumHudComponent } from '../../../../features/colosseum/ui/colosseum-hud.component';
 import { ColosseumPlacementComponent } from '../../../../features/colosseum/ui/placement/colosseum-placement.component';
-import { HomeEditorComponent } from '../../../../shared/components/overlays/home-editor/home-editor.component';
+import { HomeEditorComponent } from '../../../../features/home/ui/home-editor/home-editor.component';
 import { HubClockComponent } from '../../../../shared/components/overlays/hub-clock/hub-clock.component';
 import { HubOnlineBadgeComponent } from '../../../../shared/components/overlays/hub-online-badge/hub-online-badge.component';
 import { UI_SCALE_VARS, computeUiScaleVars } from '../../../../shared/config/ui-scale.config';

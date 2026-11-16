@@ -1,7 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { type Point, walkerRested, waitForPlayerControl } from '../helpers/walk';
-import { friendPlotKey, friendPlotSigns } from '../../src/app/shared/config/friend-plots';
+import { friendPlotKey, friendPlotSigns } from '../../src/app/features/home/config/friend-plots';
 
 /**
  * A base on real ground (design doc 33 §3, W5a).

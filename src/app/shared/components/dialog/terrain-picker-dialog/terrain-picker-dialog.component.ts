@@ -15,7 +15,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
-import { HomeTerrainService } from '../../../../core/services/home/home-terrain.service';
+import { HomeTerrainService } from '../../../../features/home/services/home-terrain.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { BaseTerrainId } from '../../../config/terrain-registry';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';

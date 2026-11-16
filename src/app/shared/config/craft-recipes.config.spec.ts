@@ -10,7 +10,7 @@ import {
     type CraftRecipeDef,
     type CraftStationId,
 } from './craft-recipes.config';
-import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY, getFurnitureDef } from './furniture-registry';
+import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY, getFurnitureDef } from '../../features/home/config/furniture-registry';
 import { ITEM_REGISTRY, WATERING_CAN_ID, getItemDef } from './item-registry';
 import { WORKSHOP_MATERIALS, scrollWareId, scrollWareRecipe } from './shop.config';
 import { spendPlan } from '../lib/crafting/craft-resolver';

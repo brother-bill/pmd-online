@@ -166,10 +166,10 @@ describe('game button text contrast', () => {
     const fullViewBg = /--full-view-bg,\s*(#[0-9a-f]{6})/i.exec(
         source('app/shared/components/overlays/full-view/full-view.component.ts'),
     )?.[1];
-    const VIEW = source('app/features/home-3d/home-3d-view.component.ts');
-    const CAMP_VIEW = source('app/features/camp-3d/camp-3d-view.component.ts');
-    const WALK_HOST = source('app/shared/components/overlays/home-3d/home-3d-walk-host.component.ts');
-    const CAMP_HOST = source('app/shared/components/overlays/camp-3d/camp-3d-walk-host.component.ts');
+    const VIEW = source('app/features/home/view-3d/home/home-3d-view.component.ts');
+    const CAMP_VIEW = source('app/features/home/view-3d/camp/camp-3d-view.component.ts');
+    const WALK_HOST = source('app/features/home/ui/home-3d/home-3d-walk-host.component.ts');
+    const CAMP_HOST = source('app/features/home/ui/camp-3d/camp-3d-walk-host.component.ts');
     // The camera strip and the dock's 2D/3D switch, one of each for the camp
     // and the house (owner 2026-11-04).
     const TOOLS = source('app/shared/components/overlays/view-3d/view-3d-camera-tools.component.ts');

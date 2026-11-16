@@ -1,4 +1,4 @@
-import { getFurnitureDef } from '../../config/furniture-registry';
+import { getFurnitureDef } from '../../../features/home/config/furniture-registry';
 import { getItemDef } from '../../config/item-registry';
 import { getSwatchDef } from '../../config/swatch-registry';
 

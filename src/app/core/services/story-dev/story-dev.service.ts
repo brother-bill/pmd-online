@@ -52,7 +52,7 @@ import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { ProgressService } from '../progress/progress.service';
 import { ProgressionService } from '../progression/progression.service';
 import { FeatureGateService } from '../town/feature-gate.service';
-import { HomeDeedsService } from '../home/home-deeds.service';
+import { HomeDeedsService } from '../../../features/home/services/home-deeds.service';
 import { StoryStateService } from '../story/story-state.service';
 import { StoryDirectorService } from '../story/story-director.service';
 import { JIRACHI_WEEK_LENGTH, jirachiDayBeat, previousGameDay } from '../../../shared/lib/story/jirachi-week';

@@ -90,7 +90,7 @@ HEAD-checks both `tilesets/<Name>/dungeon-atlas.png` and `.json`, then calls
 [dungeon-registry.ts](../src/app/shared/config/dungeon-registry.ts).
 Home floor/wall swatches are a separate consumer in
 [swatch-registry.ts](../src/app/shared/config/swatch-registry.ts) and
-[interior-set.ts](../src/app/core/scenes/plot/interior-set.ts): atlas swatches
+[interior-set.ts](../src/app/features/home/scenes/interior-set.ts): atlas swatches
 currently request index **0**, while the dungeon selector's fully surrounded
 slot is **7**. Do not assume those consumers select the same frame; inspect
 both when authoring a shared atlas. Sheet swatches use `objects/` strips.
@@ -108,7 +108,7 @@ camera supplies the magnification. See
 
 **This is not a global 24px rule.** The home placement renderer currently
 uses `CELL_PX = 16` in
-[furniture-draw.ts](../src/app/shared/lib/home/furniture-draw.ts).
+[furniture-draw.ts](../src/app/features/home/lib/furniture-draw.ts).
 Without an explicit `art: {w, h}`, a prop draws at its footprint ×16px.
 `art` is a display size, distinct from PNG frame size and collision footprint;
 feet are bottom-center and tall art may extend upward. Doc 31's proposed
@@ -133,7 +133,7 @@ tileset; do not outline every seamless floor cell like an inventory icon.
 Keep floor fills opaque, prop backgrounds transparent and sprite edges
 crisp. Inspect alpha over light and dark backgrounds for halos. Avoid baking
 a second ground shadow into furniture: the current
-[placed-props renderer](../src/app/core/scenes/plot/placed-props.ts) already
+[placed-props renderer](../src/app/features/home/scenes/placed-props.ts) already
 draws one for pieces that cast shadows.
 
 Object atlas contracts are in
@@ -275,7 +275,7 @@ existing props. The override persists in localStorage; clear it later with
 
 ### 3. Connect the existing catalog row
 
-In [furniture-registry.ts](../src/app/shared/config/furniture-registry.ts),
+In [furniture-registry.ts](../src/app/features/home/config/furniture-registry.ts),
 change only this row's helper and texture argument, keeping its existing
 options:
 
@@ -293,7 +293,7 @@ add the label and en/es/ja keys, then run `pnpm run generate:market-items`;
 it writes `../../libs/pmd-contracts/src/market-items.generated.ts` in the
 superproject, so coordinate that change with its maintainer.
 
-[plot.scene.ts](../src/app/core/scenes/plot/plot.scene.ts) loads still furniture
+[plot.scene.ts](../src/app/features/home/scenes/plot.scene.ts) loads still furniture
 from `objects/${def.baseTexture}.png` through `AssetService`; the manifest
 enables gallery discovery and animated-sheet loading. A static row does not
 become animated merely because its PNG contains multiple frames: use

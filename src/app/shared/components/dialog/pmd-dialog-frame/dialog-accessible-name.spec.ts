@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { dialogDirs, dialogLabel } from '../../../../../testing/dialog-dirs';
 import { join } from 'node:path';
 import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -23,7 +24,7 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
 // reach process via globalThis — a bare `process` fails the bundle step.
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
-const DIALOG_DIR = join(nodeProcess?.cwd() ?? '', 'src/app/shared/components/dialog');
+const APP_ROOT = nodeProcess?.cwd() ?? '';
 
 @Component({
     standalone: true,
@@ -135,14 +136,14 @@ describe('dialog accessible name', () => {
 
         const FRAME_TAG = /<app-pmd-dialog-frame\b[^>]*>/g;
 
-        const files = dialogComponentFiles(DIALOG_DIR).filter(f => !f.includes('pmd-dialog-frame'));
+        const files = dialogDirs(APP_ROOT).flatMap(dialogComponentFiles).filter(f => !f.includes('pmd-dialog-frame'));
 
         it('finds the dialog components (audit is not scanning an empty dir)', () => {
             expect(files.length).toBeGreaterThan(10);
         });
 
         for (const file of files) {
-            const name = file.slice(DIALOG_DIR.length + 1);
+            const name = dialogLabel(APP_ROOT, file);
             const source = readFileSync(file, 'utf8');
             if (!source.includes('<app-pmd-dialog-frame')) continue;
 

@@ -7,8 +7,8 @@ import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.compon
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { CampsService, type CampView } from '../../../../core/services/home/camps.service';
-import { campNameKey, type CampSlug } from '../../../config/camps.config';
+import { CampsService, type CampView } from '../../../../features/home/services/camps.service';
+import { campNameKey, type CampSlug } from '../../../../features/home/config/camps.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**

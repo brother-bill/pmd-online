@@ -35,10 +35,10 @@ ticket completion. Revalidated dispatch source contains the mapping and guards.
 
 Exact six-file lease:
 
-- `src/app/shared/config/starter-home.config.ts`
-- `src/app/shared/config/starter-home.config.spec.ts`
-- `src/app/core/services/home/home-deeds.service.ts`
-- `src/app/core/services/home/home-deeds.service.spec.ts`
+- `src/app/features/home/config/starter-home.config.ts`
+- `src/app/features/home/config/starter-home.config.spec.ts`
+- `src/app/features/home/services/home-deeds.service.ts`
+- `src/app/features/home/services/home-deeds.service.spec.ts`
 - `docs/design/22-home-building.md`
 - `docs/design/56-home-look.md`
 
@@ -54,7 +54,7 @@ before art/source work. Dome/hut are not silently added to tier-1 scope. The old
 Exact parent lease:
 
 - `src/app/shared/config/house-registry.ts`
-- `src/app/core/scenes/plot/**`
+- `src/app/features/home/scenes/**`
 
 The children below refine implementation ownership. Do not run overlapping parent
 and child source leases concurrently merely because both list a path.
@@ -110,16 +110,16 @@ Exact lease:
 
 - `src/app/shared/config/house-registry.ts`
 - `src/app/shared/config/house-registry.spec.ts`
-- `src/app/shared/config/starter-home.config.spec.ts`
+- `src/app/features/home/config/starter-home.config.spec.ts`
 - `src/app/shared/config/balance.config.ts`
-- `src/app/shared/lib/home/house-visual.ts`
-- `src/app/shared/lib/home/house-visual.spec.ts`
+- `src/app/features/home/lib/house-visual.ts`
+- `src/app/features/home/lib/house-visual.spec.ts`
 - `src/app/shared/lib/lighting/lighting.types.ts`
 - `src/app/shared/lib/lighting/town-lighting.ts`
 - `src/app/shared/lib/lighting/town-lighting.spec.ts`
 - `src/app/shared/lib/lighting/lighting-test-fixtures.ts`
-- `src/app/core/services/home/home-3d-overlay.service.ts`
-- `src/app/core/services/home/home-3d-overlay.service.spec.ts`
+- `src/app/features/home/services/home-3d-overlay.service.ts`
+- `src/app/features/home/services/home-3d-overlay.service.spec.ts`
 
 ## #2452 — plot and 2D yard integration
 
@@ -132,19 +132,19 @@ plus lint/types; no browser run in a worker.
 
 Exact lease:
 
-- `src/app/core/scenes/plot/plot.scene.ts`
-- `src/app/core/scenes/plot/plot-lighting.ts`
-- `src/app/core/scenes/plot/interior-set.ts`
-- `src/app/core/scenes/plot/house-visual-controller.ts`
-- `src/app/core/scenes/plot/house-visual-controller.spec.ts`
-- `src/app/core/scenes/plot/plot-lighting.spec.ts`
-- `src/app/core/scenes/plot/plot.scene.spec.ts`
-- `src/app/core/scenes/plot/home-room.scene.spec.ts`
-- `src/app/core/scenes/plot/interior-set.spec.ts`
-- `src/app/core/scenes/plot/starter-tent.spec.ts`
-- `src/app/core/scenes/plot/plot-preload.spec.ts`
-- `src/app/core/scenes/plot/terrain-descriptor.spec.ts`
-- `src/app/core/scenes/plot/plot-visit-ownership.spec.ts`
+- `src/app/features/home/scenes/plot.scene.ts`
+- `src/app/features/home/scenes/plot-lighting.ts`
+- `src/app/features/home/scenes/interior-set.ts`
+- `src/app/features/home/scenes/house-visual-controller.ts`
+- `src/app/features/home/scenes/house-visual-controller.spec.ts`
+- `src/app/features/home/scenes/plot-lighting.spec.ts`
+- `src/app/features/home/scenes/plot.scene.spec.ts`
+- `src/app/features/home/scenes/home-room.scene.spec.ts`
+- `src/app/features/home/scenes/interior-set.spec.ts`
+- `src/app/features/home/scenes/starter-tent.spec.ts`
+- `src/app/features/home/scenes/plot-preload.spec.ts`
+- `src/app/features/home/scenes/terrain-descriptor.spec.ts`
+- `src/app/features/home/scenes/plot-visit-ownership.spec.ts`
 
 ## #2453 — 3D yard facade
 
@@ -157,14 +157,14 @@ closed; actual transitions remain in PlotScene. Focused 3D suite plus lint/types
 
 Exact lease:
 
-- `src/app/features/home-3d/home-3d-art.ts`
-- `src/app/features/home-3d/home-3d-art.spec.ts`
-- `src/app/features/home-3d/home-3d-room.ts`
-- `src/app/features/home-3d/home-3d-room.spec.ts`
-- `src/app/features/home-3d/home-3d-scene.ts`
-- `src/app/features/home-3d/home-3d-scene.spec.ts`
-- `src/app/features/home-3d/home-3d-view.component.ts`
-- `src/app/features/home-3d/home-3d-view.component.spec.ts`
+- `src/app/features/home/view-3d/home/home-3d-art.ts`
+- `src/app/features/home/view-3d/home/home-3d-art.spec.ts`
+- `src/app/features/home/view-3d/home/home-3d-room.ts`
+- `src/app/features/home/view-3d/home/home-3d-room.spec.ts`
+- `src/app/features/home/view-3d/home/home-3d-scene.ts`
+- `src/app/features/home/view-3d/home/home-3d-scene.spec.ts`
+- `src/app/features/home/view-3d/home/home-3d-view.component.ts`
+- `src/app/features/home/view-3d/home/home-3d-view.component.spec.ts`
 
 ## #2454 — combined visual handoff and final validation
 

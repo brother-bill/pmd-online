@@ -16,7 +16,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
-        'src/app/features/home-3d/home-3d-view.component.ts': {
+        'src/app/features/home/view-3d/home/home-3d-view.component.ts': {
             count: 1,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
@@ -96,7 +96,7 @@ export const LIB_ALLOWLIST = {
             count: 3,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
-        'src/app/shared/components/overlays/home-editor/home-editor.component.ts': {
+        'src/app/features/home/ui/home-editor/home-editor.component.ts': {
             count: 5,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
@@ -118,7 +118,7 @@ export const LIB_ALLOWLIST = {
             count: 3,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/features/home-3d/home-3d-view.component.ts': {
+        'src/app/features/home/view-3d/home/home-3d-view.component.ts': {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
@@ -138,7 +138,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/shared/components/dialog/home-residents-dialog/home-residents-dialog.component.ts': {
+        'src/app/features/home/ui/dialog/home-residents-dialog/home-residents-dialog.component.ts': {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
@@ -202,7 +202,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },
-        'src/app/shared/components/overlays/home-editor/home-editor.component.ts': {
+        'src/app/features/home/ui/home-editor/home-editor.component.ts': {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },

@@ -9,11 +9,11 @@ import { PartySessionService } from '../../../../core/services/party/party-sessi
 import { TableSessionService } from '../../../../core/services/party/table-session.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
-import { getFurnitureDef } from '../../../config/furniture-registry';
+import { getFurnitureDef } from '../../../../features/home/config/furniture-registry';
 import { YARD_GAMES } from '../../../lib/minigames/yard-games';
 import { personasFor } from '../../../config/yard-personas';
-import { homeTableOpening, resolveHomeInteract } from '../../../lib/home/home-interact';
-import type { PlacedItem } from '../../../lib/home/placement';
+import { homeTableOpening, resolveHomeInteract } from '../../../../features/home/lib/home-interact';
+import type { PlacedItem } from '../../../../features/home/lib/placement';
 
 /**
  * A placed prize table opens the Play Yard's OWN lobby (doc 26 §5, #474).

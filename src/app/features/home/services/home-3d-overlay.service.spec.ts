@@ -1,0 +1,96 @@
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it, vi } from 'vitest';
+import { drawableHouse, getHouse, heroHouseFor } from '../../../shared/config/house-registry';
+import type { ResolvedHouseVisual } from '../lib/house-visual';
+import { Home3dOverlayService, home3dYardHouse, type Home3dRoomFrame, type Home3dSceneFacts } from './home-3d-overlay.service';
+import { HomeRendererPreferenceService } from './home-renderer-preference.service';
+import type { WalkChatLine, WalkKeyedActorFrame, WalkLeaderFrame, WalkPromptFrame } from './walk-frame';
+
+describe('Home3dOverlayService visit-owned yard facts', () => {
+    it('preserves exact mounted facts and ignores an old visit detaching after replacement', () => {
+        TestBed.configureTestingModule({ providers: [Home3dOverlayService,
+            { provide: HomeRendererPreferenceService, useValue: { setRenderer: vi.fn() } },
+        ] });
+        const overlay = TestBed.inject(Home3dOverlayService);
+        const supports = Object.freeze([{ at: { x: 0, y: 0, w: 8, h: 24 }, source: { x: 0, y: 0, w: 8, h: 24 } }]);
+        const old: Home3dSceneFacts = { style: 'house', residents: [], yard: { ground: null, house: null, supports } };
+        const next: Home3dSceneFacts = { style: 'house', residents: [], yard: { ground: null, house: null, supports: [] } };
+        const detach = overlay.attachScene({ room: () => undefined, facts: () => old, frame: () => null });
+        expect(overlay.sceneFacts()?.yard?.supports).toBe(supports);
+        overlay.attachScene({ room: () => undefined, facts: () => next, frame: () => null });
+        detach(); expect(overlay.sceneFacts()).toBe(next);
+        expect(overlay.sceneFacts()?.yard?.supports).toEqual([]);
+    });
+});
+
+describe('the yard house as the 3D view reads it', () => {
+    const house = getHouse('house')!;
+    const visual: ResolvedHouseVisual = {
+        day: 'House_Normal_V2.None', night: 'House_Normal_V2.Night', doorRows: ['closed', 'ajar', 'open'],
+        flickerColumns: 4, frame: { w: 112, h: 112 },
+    };
+
+    it('carries the resolved visual as static, serialisable local facts', () => {
+        const yard = home3dYardHouse(house, { x: 40, y: 72 }, visual);
+        expect(yard).toEqual({ structure: 'house', sheet: 'House_Normal_V2.None', w: 112, h: 112, door: { x: 40, y: 72 }, visual });
+        // A copy: the view's facts never alias the plot's live state.
+        expect(yard.visual).not.toBe(visual);
+        expect(yard.visual?.doorRows).not.toBe(visual.doorRows);
+        expect(JSON.parse(JSON.stringify(yard))).toEqual(yard);
+        // Nothing that ticks: no door pose, phase, column or clock among the keys.
+        expect(Object.keys(yard.visual!).sort()).toEqual(['day', 'doorRows', 'flickerColumns', 'frame', 'night']);
+    });
+
+    it('serialises identically however long the scene runs, so the surface key is stable', () => {
+        TestBed.configureTestingModule({ providers: [Home3dOverlayService,
+            { provide: HomeRendererPreferenceService, useValue: { setRenderer: vi.fn() } },
+        ] });
+        const overlay = TestBed.inject(Home3dOverlayService);
+        let now = 0;
+        overlay.attachScene({
+            room: () => undefined, frame: () => null,
+            facts: () => ({ style: 'house', residents: [], yard: { ground: null, house: home3dYardHouse(house, { x: now % 7, y: 72 }, visual) } }),
+        });
+        const key = () => JSON.stringify(overlay.sceneFacts()?.yard?.house?.visual);
+        const first = key();
+        for (now = 0; now < 5000; now += 250) expect(key()).toBe(first);
+    });
+
+    it('omits the visual for a day-only or legacy house, and for a visual of another sheet', () => {
+        const legacy = house.visual!.legacy;
+        expect(home3dYardHouse(legacy, { x: 0, y: 0 }, null)).toEqual({ structure: 'house', sheet: 'House_Normal.None', w: 112, h: 112, door: { x: 0, y: 0 } });
+        expect(home3dYardHouse(legacy, { x: 0, y: 0 }, visual).visual).toBeUndefined();
+        expect(home3dYardHouse(house, { x: 0, y: 0 }, { ...visual, night: null }).visual?.night).toBeNull();
+        expect(home3dYardHouse(getHouse('tent')!, { x: 0, y: 0 }, null)).not.toHaveProperty('visual');
+    });
+
+    it('carries the structure the plot stands only when the CDN draws a stand-in for it (#2474)', () => {
+        const hero = heroHouseFor('mudkip');
+        // The hero sheets not up: the plain house is drawn, the hero house is wanted.
+        const drawn = drawableHouse(hero, sheet => sheet === house.sheet);
+        expect(drawn.id).toBe('house');
+        const standIn = home3dYardHouse(drawn, { x: 0, y: 0 }, null, hero);
+        expect(standIn).toMatchObject({ structure: 'house', intended: 'h1s10', sheet: house.sheet });
+        expect(JSON.parse(JSON.stringify(standIn))).toEqual(standIn);
+        // Drawn as itself, nothing extra rides along.
+        expect(home3dYardHouse(hero, { x: 0, y: 0 }, null, hero)).not.toHaveProperty('intended');
+        expect(home3dYardHouse(house, { x: 0, y: 0 }, null)).not.toHaveProperty('intended');
+    });
+});
+
+describe('the room frame is made of the shared walk-frame vocabulary (ticket #3303)', () => {
+    it('serves a frame built from walk-frame types unchanged, so features/home/view-3d/home reads what it always did', () => {
+        TestBed.configureTestingModule({ providers: [Home3dOverlayService,
+            { provide: HomeRendererPreferenceService, useValue: { setRenderer: vi.fn() } },
+        ] });
+        const overlay = TestBed.inject(Home3dOverlayService);
+        const leader: WalkLeaderFrame = { species: 'Pikachu', variant: { shiny: true }, x: 8, y: 16, dir: 'down', moving: true, running: true, sitting: false };
+        const ghost: WalkKeyedActorFrame = { id: 'p-bob', species: 'Eevee', variant: {}, x: 24, y: 40, dir: 'left', moving: false };
+        const prompt: WalkPromptFrame = { text: '[E] Bed', x: 8, y: 16 };
+        const chat: WalkChatLine[] = [{ speaker: 'self', text: 'hi' }];
+        const frame: Home3dRoomFrame = { roomId: 'main', leader, ghosts: [ghost], residents: [], prompt, chat };
+        overlay.attachScene({ room: () => undefined, facts: () => ({ style: 'house', residents: [] }), frame: () => frame });
+        expect(overlay.roomFrame()).toBe(frame);
+        expect(overlay.roomFrame()?.leader).toBe(leader);
+    });
+});

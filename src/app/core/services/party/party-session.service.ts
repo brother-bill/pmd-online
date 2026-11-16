@@ -216,7 +216,7 @@ import { CrashReportService } from '../crash-report/crash-report.service';
 import { MissionPlanAnswerService } from './mission-plan-answer';
 import { leaveLegacyCutscene, localCutsceneForLegacyPeer } from '../../../shared/lib/multiplayer/cutscene-barrier';
 import type { SharedCutsceneSignal, SharedCutsceneState } from '../../../shared/lib/multiplayer/cutscene-barrier';
-import type { HomeSnapshot } from '../../../shared/lib/home/home-snapshot';
+import type { HomeSnapshot } from '../../../features/home/lib/home-snapshot';
 import { channelSend, type PartyChannel } from './party-channel';
 
 /**

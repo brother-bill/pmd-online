@@ -1,6 +1,6 @@
 import { zoneDescriptor } from '../../core/scenes/zone/zone-descriptor';
 import { ZONE_REGISTRY, type ZoneSlug, type ZoneTag } from './zone-registry';
-import { HOME_ZONE_ROWS } from './home-zones';
+import { HOME_ZONE_ROWS } from '../../features/home/config/home-zones';
 import type { DistrictDescriptor } from '../../core/scenes/district/district-descriptor';
 import type { MapPoint } from '../../core/scenes/district/district-map';
 import { Scenes } from '../enums/scenes';

@@ -19,10 +19,10 @@ import { zoneContent } from './zone-content';
 import { peersInZone } from './zone-presence';
 import type { DistrictExit } from '../district/district-descriptor';
 import { Scenes } from '../../../shared/enums/scenes';
-import { CAMP_TALK_LINES, isCampSlug, type CampSlug } from '../../../shared/config/camps.config';
-import { campGroundOf } from '../../../shared/lib/camps/camp-layout';
-import { campSwims } from '../../../shared/lib/camps/camp-housing';
-import { CampsService } from '../../services/home/camps.service';
+import { CAMP_TALK_LINES, isCampSlug, type CampSlug } from '../../../features/home/config/camps.config';
+import { campGroundOf } from '../../../features/home/lib/camps/camp-layout';
+import { campSwims } from '../../../features/home/lib/camps/camp-housing';
+import { CampsService } from '../../../features/home/services/camps.service';
 import { SyncService } from '../../services/sync/sync.service';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { inject } from '@angular/core';
@@ -251,7 +251,7 @@ export class ZoneScene extends DistrictScene {
     protected override departTo(exit: DistrictExit): Promise<void> | void {
         if (!this.camp) return super.departTo(exit);
         return this.transitionToLazy(Scenes.Plot,
-            () => import('../plot/plot.scene').then(m => m.PlotScene), { from: 'camp' });
+            () => import('../../../features/home/scenes/plot.scene').then(m => m.PlotScene), { from: 'camp' });
     }
 
     /** Native sheet/page adapters expose their sprite to the lighting bridge. */

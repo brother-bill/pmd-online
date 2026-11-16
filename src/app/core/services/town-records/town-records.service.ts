@@ -27,10 +27,10 @@ import {
     type DailyDigOutcome,
     type PmdDailyRecord,
 } from '../../../shared/lib/economy/daily-records';
-import { daysBetweenKeys, emptyGardenRecord } from '../../../shared/lib/home/garden';
-import type { PmdGardenRecord } from '../../../shared/lib/home/garden';
-import { pickupStamps } from '../../../shared/lib/home/camp-pickups';
-import type { PickupStamps } from '../../../shared/lib/home/camp-pickups';
+import { daysBetweenKeys, emptyGardenRecord } from '../../../features/home/lib/garden';
+import type { PmdGardenRecord } from '../../../features/home/lib/garden';
+import { pickupStamps } from '../../../features/home/lib/camp-pickups';
+import type { PickupStamps } from '../../../features/home/lib/camp-pickups';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DOJO_BELTS } from '../../../shared/config/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo.config';
@@ -365,7 +365,7 @@ export class TownRecordsService {
 
     /**
      * Read-modify-write the garden inside ONE serialised mutation, with a
-     * pure updater from `shared/lib/home/garden.ts` — the shape `mutateFishing`
+     * pure updater from `features/home/lib/garden.ts` — the shape `mutateFishing`
      * set, and for the same reason: the read that decides what bloomed and the
      * write that records it must not be split by a dojo win or a sleep stamp.
      *

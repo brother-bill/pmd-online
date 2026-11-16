@@ -4,11 +4,11 @@ vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import Phaser from 'phaser';
-import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../home/home-renderer-preference.service';
-import { CAMP_RENDERER_STORAGE_KEY, CampRendererPreferenceService } from '../home/camp-renderer-preference.service';
+import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../../../features/home/services/home-renderer-preference.service';
+import { CAMP_RENDERER_STORAGE_KEY, CampRendererPreferenceService } from '../../../features/home/services/camp-renderer-preference.service';
 import { Subject } from 'rxjs';
 import { signal } from '@angular/core';
-import { Home3dWalkService } from '../home/home-3d-walk.service';
+import { Home3dWalkService } from '../../../features/home/services/home-3d-walk.service';
 import { FullViewHost } from '../full-view/full-view-host';
 import { TestApiService } from './test-api.service';
 import { BaseScene } from '../../scenes/base/base.scene';

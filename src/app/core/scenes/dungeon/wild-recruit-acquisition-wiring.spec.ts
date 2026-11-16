@@ -22,7 +22,7 @@ import {
     MemoryDeviceKeyBackend,
 } from '../../services/registry/device-key.store';
 import { PendingGrantStore } from '../../services/grant/pending-grant.store';
-import { FurnitureTransferJournal } from '../../services/home/furniture-transfer.journal';
+import { FurnitureTransferJournal } from '../../../features/home/services/furniture-transfer.journal';
 import { RosterIdentityService } from '../../services/save/roster-identity.service';
 import { UnlockLedgerStore } from '../../services/unlock-ledger/unlock-ledger.store';
 import { PmdReadService } from '../../services/pmd-read/pmd-read.service';
@@ -30,7 +30,7 @@ import type { PmdProfile, PmdRosterEntry, PmdTownRecords } from '../../services/
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import type { CapRunKind } from '../../../shared/lib/dungeon/progression';
 import { enNode } from '../../../../testing/en-pack';
-import { campOwnedFlag, habitatOf } from '../../../shared/lib/camps/camp-housing';
+import { campOwnedFlag, habitatOf } from '../../../features/home/lib/camps/camp-housing';
 
 /**
  * The recruit slot's call site (doc 28 §3.1.9, ticket 7): `offerWildRecruit`

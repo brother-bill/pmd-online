@@ -5,7 +5,7 @@ import {
     fishingOwnables,
     type FishingOwnable,
 } from './fishing.config';
-import { FURNITURE_LAYERS, getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { FURNITURE_LAYERS, getFurnitureDef } from '../../home/config/furniture-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
 
 /**

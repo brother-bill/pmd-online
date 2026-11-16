@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
-import type { GrayImage } from '../app/features/camp-3d/camp-heightfield';
+import type { GrayImage } from '../app/features/home/view-3d/camp/camp-heightfield';
 import { decodePng } from '../app/shared/lib/wardrobe/wardrobe-art';
 
 /**

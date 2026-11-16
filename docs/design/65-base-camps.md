@@ -20,7 +20,7 @@ free Change of Ground (doc 22's 2026-11-05 note).
 ## 1. Habitats
 
 Every species lives in exactly one Friend Area: `habitatOf(species)` in
-`shared/lib/camps/camp-housing.ts`, which is `friendAreaFor()` (doc 33 §3):
+`features/home/lib/camps/camp-housing.ts`, which is `friendAreaFor()` (doc 33 §3):
 
 1. the Rescue Team row for the species (`RT_FRIEND_AREA_BY_SPECIES`, all 386
    originals plus the Unown forms, from the game's own table);
@@ -35,7 +35,7 @@ two tables ever disagree.
 ## 2. Prices
 
 `BALANCE.camps.price`, by tier (`CAMP_PRICE_TIER` in
-`shared/config/camps.config.ts`):
+`features/home/config/camps.config.ts`):
 
 | Tier | Price | Camps |
 |---|---|---|
@@ -108,7 +108,7 @@ the zone painting in **camp mode** (`ZoneScene` with `camp: true`):
 - **Residents** are the resting Pokémon whose habitat it is (not in the
   party, not living in the house), newest first, at most
   `BALANCE.camps.residentsShown` (10).
-- **Where they stand** (`shared/lib/camps/camp-layout.ts`): the map's own
+- **Where they stand** (`features/home/lib/camps/camp-layout.ts`): the map's own
   collision is flooded from the arrival with the walker's own 16×16 feet box,
   so a resident stands only where the player could stand and walk up to it.
   It also keeps clear of the painting's top edge (no clipped heads), the
@@ -222,11 +222,11 @@ says who can now come along.
 
 | Piece | Where |
 |---|---|
-| Prices, tiers, camps without a map | `shared/config/camps.config.ts`, `BALANCE.camps` |
-| Housing, the ledger pass, the plea order | `shared/lib/camps/camp-housing.ts` |
-| Resident layout and strolls | `shared/lib/camps/camp-layout.ts` |
+| Prices, tiers, camps without a map | `features/home/config/camps.config.ts`, `BALANCE.camps` |
+| Housing, the ledger pass, the plea order | `features/home/lib/camps/camp-housing.ts` |
+| Resident layout and strolls | `features/home/lib/camps/camp-layout.ts` |
 | Gate, purchase, ledger | `SaveService` (`campHousing`, `buyCamp`, `ensureCampLedger`) |
-| Camps by resident | `core/services/home/camps.service.ts` |
+| Camps by resident | `features/home/services/camps.service.ts` |
 | Friend Areas list | `shared/components/dialog/friend-areas-dialog/` |
 | Camp scene | `core/scenes/zone/zone.scene.ts` (camp mode), `camp-residents.ts` |
 | The plea | `HubWorldScene.maybeAskForHome` |

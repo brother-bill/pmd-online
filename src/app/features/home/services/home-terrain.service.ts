@@ -1,0 +1,198 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { SaveService } from '../../../core/services/save/save.service';
+import { SyncService } from '../../../core/services/sync/sync.service';
+import { HomeService, heroStarterTheme } from './home.service';
+import { StoryStateService } from '../../../core/services/story/story-state.service';
+import { MapPreviewStateService } from '../../../core/services/map-preview/map-preview-state.service';
+import {
+    CAMPS,
+    DEFAULT_TERRAIN,
+    isStaleBaseTerrain,
+    sanitizeBaseTerrain,
+    terrainFor,
+} from '../../../shared/config/terrain-registry';
+import type { BaseTerrainId, TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
+import { homeStructureFor, sanitizeHouseId } from '../../../shared/config/house-registry';
+import type { HouseDef, HouseId, StarterTentId } from '../../../shared/config/house-registry';
+import type { StarterHomeTheme } from '../config/starter-home.config';
+
+/**
+ * Which ground the base stands on (design doc 33 §3, W5a).
+ *
+ * Two fields on `pmdHome`, one reader, one writer. It exists as a service
+ * rather than as two more `SaveService` calls for one reason: the PLOT SCENE
+ * has to know the terrain before Phaser's `preload` runs, and `preload` is
+ * synchronous while RxDB is not. So the choice is mirrored into a signal that
+ * is hydrated once at startup and written through on every change, and the
+ * scene reads `terrain()` synchronously — with `load()` still available for
+ * the paths that can afford to await (the scene's own `resolveDescriptor`
+ * does await it, so a cold boot straight onto the plot is correct too, and
+ * the signal is what makes the warm case free).
+ *
+ * The first pick is FREE and it is the deed's (tier 1) to ask. Re-picking is
+ * a Wares row at `BALANCE.terrainRepickPrice`; neither price lives here,
+ * because this service only knows where the player's base is, not what
+ * moving it costs.
+ *
+ * ## Only the seven camps (owner 2026-11-05)
+ *
+ * A base stands on a camp: the 3D camp view is the base's default, and only
+ * the camps have one. Until then a base could also stand on any of the
+ * home-zone maps, and the plot grant put new saves on the partner's friend
+ * area, so saves out there still say a zone. Those are not rewritten on
+ * read: `load()` stands them on the nearest camp (`sanitizeBaseTerrain`) and
+ * raises `stale`, and the plot offers ONE free Change of Ground for it
+ * (`PlotScene.maybeOfferNewGround`). Picking writes the camp; leaving the
+ * picker writes the camp it stood on (`settleStale`). Either way the stored
+ * zone is gone after that one offer, so it is offered once. No schema bump:
+ * the stored value that is not a camp IS the record that the offer is owed.
+ */
+@Injectable({ providedIn: 'root' })
+export class HomeTerrainService {
+    private readonly save = inject(SaveService);
+    private readonly sync = inject(SyncService);
+    private readonly homes = inject(HomeService);
+    private readonly story = inject(StoryStateService);
+    private readonly mapPreview = inject(MapPreviewStateService);
+
+    /**
+     * The picked terrain, or the default until the save has been read.
+     *
+     * Never null: a base is always standing somewhere, and "we have not
+     * looked yet" and "the player has not chosen yet" want the same picture.
+     * `chosen` below is the one that can tell those apart.
+     */
+    private readonly _terrain = signal<BaseTerrainId>(DEFAULT_TERRAIN);
+    readonly terrain = this._terrain.asReadonly();
+
+    private readonly _house = signal<HouseId>('house');
+    readonly house = this._house.asReadonly();
+
+    /**
+     * The original hero's starter line (ticket #1583, part 4; #2474), or
+     * undefined for a hero on no starter line — and until the save has been
+     * read, so a cold first frame is the plain tent or house, not a guess.
+     */
+    private readonly _heroTheme = signal<StarterHomeTheme | undefined>(undefined);
+    readonly heroTheme = this._heroTheme.asReadonly();
+
+    /** The hero's starter tent, the line's tier-0 structure. */
+    readonly heroTent = computed<StarterTentId | undefined>(() => {
+        const theme = this._heroTheme();
+        return theme ? `tent_${theme}` : undefined;
+    });
+
+    /** Has the player actually been asked yet? Drives the deed's question. */
+    private readonly _chosen = signal(false);
+    readonly chosen = this._chosen.asReadonly();
+
+    /**
+     * Does the save still name a ground that is not a camp? Then the base is
+     * standing on the nearest camp in its place, and one free Change of
+     * Ground is owed (see the class comment).
+     */
+    private readonly _stale = signal(false);
+    readonly stale = this._stale.asReadonly();
+
+    /**
+     * Re-read `pmdHome`, and the hero's line with it (`heroStarterTheme`),
+     * so a cast that becomes readable shows the next time the plot opens.
+     * Cheap, and every caller may await it.
+     */
+    async load(): Promise<BaseTerrainId> {
+        const [home, heroTheme] = await Promise.all([this.save.getHome(), heroStarterTheme(this.story)]);
+        this._terrain.set(sanitizeBaseTerrain(home.terrain));
+        this._stale.set(isStaleBaseTerrain(home.terrain));
+        this._house.set(sanitizeHouseId(home.house));
+        this._heroTheme.set(heroTheme);
+        this._chosen.set(typeof home.terrain === 'string' && !!home.terrain);
+        return this._terrain();
+    }
+
+    /**
+     * The descriptor-carrying row, resolved with the default. A developer
+     * map preview of a camp (Dev tools → Maps → Map browser) stands the
+     * plot on THAT ground for the preview's length without touching the
+     * save, which still says the player's own pick (`terrain()`).
+     */
+    def(): TerrainDef {
+        return terrainFor(this.mapPreview.terrain() ?? this._terrain());
+    }
+
+    /**
+     * Every ground a base may stand on: the seven camps, in the registry's
+     * own picker order. The first pick and Change of Ground both read this.
+     */
+    options(): readonly TerrainDef[] {
+        return CAMPS;
+    }
+
+    /**
+     * Move the base onto another camp.
+     *
+     * The layout does NOT move with it, and that is deliberate: the yard is a
+     * grid of cells around the door, so it is the same grid on every terrain
+     * — what changes is which of those cells the new ground allows, and the
+     * editor says so cell by cell (`not-your-ground`). Nothing is deleted.
+     *
+     * Publishing is marked dirty rather than done here: a visitor has to
+     * arrive at the camp the owner is standing in (doc 22 §6.2's throttle
+     * still applies, this is just one more thing the snapshot carries).
+     */
+    async choose(id: BaseTerrainId): Promise<BaseTerrainId> {
+        const terrain = sanitizeBaseTerrain(id);
+        await this.save.updateHome({ terrain });
+        this._terrain.set(terrain);
+        this._chosen.set(true);
+        this._stale.set(false);
+        this.sync.markDirty();
+        this.homes.markDirty();
+        return terrain;
+    }
+
+    /**
+     * The free re-pick was offered and left: write the camp the base has been
+     * standing on in the zone's place, so it is not offered again. A save
+     * that is no longer stale (a pick landed in between) is left alone.
+     */
+    async settleStale(): Promise<void> {
+        const home = await this.save.getHome();
+        if (!isStaleBaseTerrain(home.terrain)) {
+            this._stale.set(false);
+            return;
+        }
+        await this.choose(sanitizeBaseTerrain(home.terrain));
+    }
+
+    /**
+     * What actually stands on the plot at this tier: at tier 0 the hero's
+     * starter tent (or the plain one), the picked structure from the deed
+     * on, and the hero's house wherever that pick is the house. The same
+     * resolver `HomeService.buildMine` publishes (`homeStructureFor`).
+     */
+    structureFor(tier: number): HouseDef {
+        return homeStructureFor(this._house(), tier, this._heroTheme());
+    }
+
+    // ─── the camp's own flower beds (doc 33 §2) ───
+
+    /** Have this camp's built-in beds already been handed to the owner? */
+    async seeded(id: TerrainId): Promise<boolean> {
+        const home = await this.save.getHome();
+        return (home.seededTerrains ?? []).includes(id);
+    }
+
+    /**
+     * Stamp a camp as handed over. Idempotent, and it stamps even when the
+     * seed produced nothing: "we looked and there was nothing in the yard" is
+     * an answer, and re-asking every visit would plant a bed the moment the
+     * owner cleared a cell.
+     */
+    async markSeeded(id: TerrainId): Promise<void> {
+        const home = await this.save.getHome();
+        const seeded = home.seededTerrains ?? [];
+        if (seeded.includes(id)) return;
+        await this.save.updateHome({ seededTerrains: [...seeded, id] });
+        this.sync.markDirty();
+    }
+}

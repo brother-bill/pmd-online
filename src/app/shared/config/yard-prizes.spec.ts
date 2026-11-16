@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FISHING_PRIZES } from '../../features/fishing/config/fishing.config';
-import { getFurnitureDef } from './furniture-registry';
+import { getFurnitureDef } from '../../features/home/config/furniture-registry';
 import { getItemDef } from './item-registry';
 import { QUICK_CHAT_GROUPS, baseQuickChatIds, findQuickChatGroup } from './quick-chat.config';
 import { RANK_TIERS } from './rank.config';

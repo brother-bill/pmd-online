@@ -21,17 +21,17 @@ import type { RosterOrigin } from './core/services/database/database.service';
 import type { LastRunOutcome } from './core/services/dungeon-run/dungeon-run.service';
 import type { ExitDirection } from './core/scenes/district/district-exit-signs';
 import type { FriendsOutcomeCode } from './core/services/friends/friends.service';
-import type { FriendPlotsOutcomeCode } from './core/services/home/friend-plots.service';
-import type { DeedRefusal } from './core/services/home/home-deeds.service';
+import type { FriendPlotsOutcomeCode } from './features/home/services/friend-plots.service';
+import type { DeedRefusal } from './features/home/services/home-deeds.service';
 import {
     RESIDENT_LINES,
     RESIDENT_MOODS,
     type ResidentRefusal,
-} from './core/services/home/home-residents.service';
+} from './features/home/services/home-residents.service';
 import type { SparBlockReason } from './core/services/party/dojo-session.service';
 import type { HudStage } from './shared/components/overlays/restaurant/hud/restaurant-hud.model';
 import { BOARD_NOTICES } from './shared/config/board-notices';
-import { CAMP_CHATTER_LINES, CAMP_TALK_LINES } from './shared/config/camps.config';
+import { CAMP_CHATTER_LINES, CAMP_TALK_LINES } from './features/home/config/camps.config';
 import type { FriendAreasMode } from './shared/components/dialog/friend-areas-dialog/friend-areas-dialog.component';
 import { CRAFT_STATIONS } from './shared/config/craft-recipes.config';
 import { RECIPES } from './shared/config/recipes.config';
@@ -48,8 +48,8 @@ import { KIT_EVENT_EFFECTS, KIT_TEMPLATES, KIT_TYPE_ITEMS } from './features/col
 import { CONSUMABLE_IDS } from './features/colosseum/lib/colosseum-consumables';
 import { EMOTE_REGISTRY, type EmoteKind } from './shared/config/emote-registry';
 import { FLOWER_COLOURS, FLOWER_SPECIES } from './shared/config/flower-genetics';
-import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './shared/config/furniture-registry';
-import { HOME_TIERS } from './shared/config/home.config';
+import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './features/home/config/furniture-registry';
+import { HOME_TIERS } from './features/home/config/home.config';
 import { HUB_CAST, HUB_CHATTER, chatterLineKeys } from './shared/config/hub-chatter';
 import { QUICK_CHAT_GROUPS } from './shared/config/quick-chat.config';
 import { DAY_MODIFIER_KINDS, DAYS } from './shared/config/restaurant/days.config';
@@ -64,7 +64,7 @@ import { RHYTHM_LANES, type RhythmGrade } from './features/rhythm/config/rhythm.
 import type { MoveDetails, PMDMoveRange, PMDMoveTarget } from './shared/lib/pokemon-data';
 import { RPS_LINE_SUFFIXES, RPS_OPPONENTS } from './shared/config/rps-opponents';
 import { STORY_QUESTS } from './shared/config/story-quests';
-import { STARTER_HOME_THEMES } from './shared/config/starter-home.config';
+import { STARTER_HOME_THEMES } from './features/home/config/starter-home.config';
 import type { BazaarServiceKind } from './shared/config/secret-bazaar.config';
 import type { SwatchSection } from './shared/config/swatch-registry';
 import { HOME_ZONE_IDS } from './shared/config/terrain-registry';
@@ -74,8 +74,8 @@ import { ALLY_TACTICS } from './shared/lib/dungeon/turn-system/ally-tactics';
 import type { StatusType } from './shared/lib/dungeon/turn-system/entity-types';
 import type { LeaderSwitchRefusal } from './shared/lib/dungeon/turn-system/leader-switch';
 import type { EngineRoundDiagnostics } from './shared/lib/dungeon/turn-system/turn-engine';
-import { HOME_VISIBILITIES } from './shared/lib/home/home-snapshot';
-import { EXTERIOR_ID, type PlacementReason } from './shared/lib/home/placement';
+import { HOME_VISIBILITIES } from './features/home/lib/home-snapshot';
+import { EXTERIOR_ID, type PlacementReason } from './features/home/lib/placement';
 import type { StationKind } from './shared/lib/kitchen/kitchen-grid';
 import { UPGRADE_IDS } from './shared/lib/kitchen/kitchen-run';
 import type { RhythmJudgement } from './features/rhythm/lib/rhythm-scoring';

@@ -84,7 +84,7 @@
       "count": 2
     }
   },
-  "src/app/core/scenes/plot/plot.scene.ts": {
+  "src/app/features/home/scenes/plot.scene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 4
     }
@@ -119,7 +119,7 @@
       "count": 1
     }
   },
-  "src/app/features/camp-3d/camp-3d-props.ts": {
+  "src/app/features/home/view-3d/camp/camp-3d-props.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 3
     }

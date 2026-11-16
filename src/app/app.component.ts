@@ -5,7 +5,7 @@ import { DOCUMENT } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { AssetService } from './core/services/asset.service';
 import { DebugToolsService } from './core/services/debug-tools/debug-tools.service';
-import { HomeVisitStore } from './core/services/home/home-visit.store';
+import { HomeVisitStore } from './features/home/services/home-visit.store';
 import { SaveConflictHostService } from './core/services/sync/save-conflict-host.service';
 import { SaveDatabaseFailureHostService } from './core/services/database/save-database-failure-host.service';
 import { VaultWithdrawalService } from './core/services/market/vault-withdrawal.service';

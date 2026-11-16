@@ -3,7 +3,7 @@ import { SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
 import { FakeCollection } from '../database/database.testing';
 import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
-import { CAMP_LEDGER_FLAG, campAskedFlag, campOwnedFlag } from '../../../shared/lib/camps/camp-housing';
+import { CAMP_LEDGER_FLAG, campAskedFlag, campOwnedFlag } from '../../../features/home/lib/camps/camp-housing';
 
 const entry = (overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
     id: 'pikachu-1',

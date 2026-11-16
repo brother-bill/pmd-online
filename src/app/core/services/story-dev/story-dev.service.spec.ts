@@ -13,7 +13,7 @@ import { DatabaseService } from '../database/database.service';
 import { DebugToolsService } from '../debug-tools/debug-tools.service';
 import { DialogService } from '../dialog/dialog.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
-import { HomeDeedsService } from '../home/home-deeds.service';
+import { HomeDeedsService } from '../../../features/home/services/home-deeds.service';
 import { MAP_PREVIEW_SCENE_LOADER } from '../map-preview/map-preview.service';
 import { ProgressService } from '../progress/progress.service';
 import { ProgressionService } from '../progression/progression.service';
