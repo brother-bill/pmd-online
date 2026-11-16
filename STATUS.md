@@ -74,7 +74,7 @@ within a week. Check the last CI run.
 | Sync / API | api-time (NestJS) | Save snapshots, daily board, rescue jobs, auth |
 | Multiplayer | Trystero 0.26 (WebRTC) | Party sessions, floor-host protocol, host-authoritative combat (doc 55) |
 | Town world (Zosma) | `apps/pmd-world` (WebSocket relay; client `WorldRoom`, prod `worldUrl` = `wss://world.pmd-online.com` since #557) | Public town presence, Quick Chat, emotes, party invites — fan-out only, never simulates ([doc 50](docs/design/50-zosma-world-server.md)) |
-| 3D views | three.js 0.185 (`shared/lib/three/`) | The home's 3D view, walk mode and editor (`features/home-3d/`, doc 58) the 3D pond (`features/fishing/view-3d/`, doc 44), the base camp (`features/camp-3d/`) and the Colosseum (`features/colosseum-3d/`); Phaser is parked or stepped headless beside it (`PhaserLoopPark`) |
+| 3D views | three.js 0.185 (`shared/lib/three/`) | The home's 3D view, walk mode and editor (`features/home-3d/`, doc 58) the 3D pond (`features/fishing/view-3d/`, doc 44), the base camp (`features/camp-3d/`) and the Colosseum (`features/colosseum/view-3d/`); Phaser is parked or stepped headless beside it (`PhaserLoopPark`) |
 | Dungeon Gen | PIGO-based generator (seeded) | Deterministic floor layout per (runSeed, floor) |
 | Assets | Cloudflare R2 (`assets.tahatime.com`) | Tilesets, sprites, portraits, particles, items — **dev and prod both use this CDN** (see Asset serving) |
 

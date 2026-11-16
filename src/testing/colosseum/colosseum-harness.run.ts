@@ -10,7 +10,7 @@ import type { DungeonEntity, GridPosition } from '../../app/shared/lib/dungeon/t
 import { getPMDMove, pmdGenerations } from '../../app/shared/lib/pokemon-data';
 import { calcPMDTypeEffectiveness } from '../../app/shared/lib/pokemon-data/pmd-type-effectiveness';
 import type { TypeName } from '@pkmn/data';
-import { armyLevelFor, armyMatchup, armyMoves } from '../../app/shared/lib/colosseum/colosseum-army';
+import { armyLevelFor, armyMatchup, armyMoves } from '../../app/features/colosseum/lib/colosseum-army';
 import {
     armyNextOpponent,
     armyPhase,
@@ -35,14 +35,14 @@ import {
     type ArmyRecruitChoice,
     type ArmyStepResult,
     type ColosseumDay,
-} from '../../app/shared/lib/colosseum/colosseum-army-receipt';
+} from '../../app/features/colosseum/lib/colosseum-army-receipt';
 import {
     finalBetStake,
     runCeiling,
     stallPrice,
     type ArmyEndReason,
     type BoutOutcome,
-} from '../../app/shared/lib/colosseum/colosseum-army-run';
+} from '../../app/features/colosseum/lib/colosseum-army-run';
 import {
     bankFileName,
     bankRowsFor,
@@ -50,20 +50,20 @@ import {
     drawCard,
     type ColosseumBank,
     type ColosseumBankRow,
-} from '../../app/shared/lib/colosseum/colosseum-bank';
+} from '../../app/features/colosseum/lib/colosseum-bank';
 import {
     COLOSSEUM_CONSUMABLES,
     CONSUMABLE_IDS,
     orbReach,
     stackPrice,
     type ConsumableStack,
-} from '../../app/shared/lib/colosseum/colosseum-consumables';
-import { colosseumSimVersion } from '../../app/shared/lib/colosseum/colosseum-fingerprint';
-import { copiesCap, fighterMoves, generateRow } from '../../app/shared/lib/colosseum/colosseum-generator';
-import { KIT_TEMPLATES, makePiece } from '../../app/shared/lib/colosseum/colosseum-kit';
-import { estimateOdds, favouriteShare } from '../../app/shared/lib/colosseum/colosseum-odds';
-import { FINAL_BOUT, opponentRepeats, resolveOpponents } from '../../app/shared/lib/colosseum/colosseum-opponents';
-import { ColosseumSim, formationArea, frontColumn, spawnTiles, validFormation } from '../../app/shared/lib/colosseum/colosseum-sim';
+} from '../../app/features/colosseum/lib/colosseum-consumables';
+import { colosseumSimVersion } from '../../app/features/colosseum/lib/colosseum-fingerprint';
+import { copiesCap, fighterMoves, generateRow } from '../../app/features/colosseum/lib/colosseum-generator';
+import { KIT_TEMPLATES, makePiece } from '../../app/features/colosseum/lib/colosseum-kit';
+import { estimateOdds, favouriteShare } from '../../app/features/colosseum/lib/colosseum-odds';
+import { FINAL_BOUT, opponentRepeats, resolveOpponents } from '../../app/features/colosseum/lib/colosseum-opponents';
+import { ColosseumSim, formationArea, frontColumn, spawnTiles, validFormation } from '../../app/features/colosseum/lib/colosseum-sim';
 import type {
     ColosseumFighterSpec,
     ColosseumMatchup,
@@ -71,7 +71,7 @@ import type {
     ConsumableUse,
     KitPiece,
     KitRarity,
-} from '../../app/shared/lib/colosseum/colosseum-types';
+} from '../../app/features/colosseum/lib/colosseum-types';
 
 /**
  * `pnpm sim:colosseum <command>` (doc 64 v2 §13.2): the offline harness.

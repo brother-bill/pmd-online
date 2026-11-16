@@ -53,8 +53,8 @@ import { Home3dWalkHostComponent } from '../../../shared/components/overlays/hom
 import { Home3dWalkService } from '../../services/home/home-3d-walk.service';
 import { Camp3dWalkHostComponent } from '../../../shared/components/overlays/camp-3d/camp-3d-walk-host.component';
 import { Camp3dWalkService } from '../../services/home/camp-3d-walk.service';
-import { Colosseum3dHostComponent } from '../../../shared/components/overlays/colosseum/colosseum-3d-host.component';
-import { Colosseum3dViewService } from '../../services/colosseum/colosseum-3d-view.service';
+import { Colosseum3dHostComponent } from '../../../features/colosseum/ui/colosseum-3d-host.component';
+import { Colosseum3dViewService } from '../../../features/colosseum/services/colosseum-3d-view.service';
 import { Home3dOverlayComponent } from '../../../shared/components/overlays/home-3d/home-3d-overlay.component';
 import { Home3dOverlayService } from '../../services/home/home-3d-overlay.service';
 import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';

@@ -51,7 +51,7 @@ typecheck, the full unit suite) and mergeable on its own.
 |---|---|---|
 | 1 | fishing | moved |
 | 2 | rhythm club | moved |
-| 3 | colosseum | |
+| 3 | colosseum | moved |
 | 4 | restaurant and kitchen | |
 | 5 | wiki, dev tools | |
 | 6 | home, plot and camps | |

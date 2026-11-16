@@ -33,12 +33,12 @@ import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { STATUS_META } from '../../shared/lib/dungeon/turn-system/status-engine';
 import { isMoveImplemented } from '../../shared/lib/dungeon/turn-system/move-support';
 import { COLOSSEUM_ACTIONS, COLOSSEUM_VIEW_ACTIONS, DEFAULT_INPUT_BINDINGS } from '../../shared/config/input-bindings.config';
-import { CONSUMABLE_IDS } from '../../shared/lib/colosseum/colosseum-consumables';
-import { KIT_TEMPLATES } from '../../shared/lib/colosseum/colosseum-kit';
-import { hopInBell } from '../../shared/lib/colosseum/colosseum-hop-in';
-import { FINAL_BOUT, ladderRowFor } from '../../shared/lib/colosseum/colosseum-opponents';
-import { prizeFor, runCeiling } from '../../shared/lib/colosseum/colosseum-army-run';
-import { colosseumTurnLimit } from '../../shared/lib/colosseum/colosseum-sim';
+import { CONSUMABLE_IDS } from '../colosseum/lib/colosseum-consumables';
+import { KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
+import { hopInBell } from '../colosseum/lib/colosseum-hop-in';
+import { FINAL_BOUT, ladderRowFor } from '../colosseum/lib/colosseum-opponents';
+import { prizeFor, runCeiling } from '../colosseum/lib/colosseum-army-run';
+import { colosseumTurnLimit } from '../colosseum/lib/colosseum-sim';
 
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const cwd = (): string => nodeProcess?.cwd() ?? '';

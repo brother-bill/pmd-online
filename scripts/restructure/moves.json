@@ -14,5 +14,13 @@
     ["src/app/shared/lib/minigames/rhythm", "src/app/features/rhythm/lib"],
     ["src/app/shared/components/overlays/rhythm", "src/app/features/rhythm/ui"],
     ["src/app/shared/config/rhythm.config.ts", "src/app/features/rhythm/config/rhythm.config.ts"],
-    ["src/app/shared/config/rhythm.config.spec.ts", "src/app/features/rhythm/config/rhythm.config.spec.ts"]
+    ["src/app/shared/config/rhythm.config.spec.ts", "src/app/features/rhythm/config/rhythm.config.spec.ts"],
+    ["src/app/features/colosseum-3d", "src/app/features/colosseum/view-3d"],
+    ["src/app/core/scenes/colosseum", "src/app/features/colosseum/scenes"],
+    ["src/app/core/services/colosseum", "src/app/features/colosseum/services"],
+    ["src/app/shared/lib/colosseum", "src/app/features/colosseum/lib"],
+    ["src/app/shared/components/overlays/colosseum-placement", "src/app/features/colosseum/ui/placement"],
+    ["src/app/shared/components/overlays/colosseum", "src/app/features/colosseum/ui"],
+    ["src/app/shared/config/colosseum-3d.config.ts", "src/app/features/colosseum/config/colosseum-3d.config.ts"],
+    ["src/app/shared/config/colosseum.config.ts", "src/app/features/colosseum/config/colosseum.config.ts"]
 ]

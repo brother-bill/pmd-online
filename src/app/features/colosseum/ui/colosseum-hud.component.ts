@@ -1,0 +1,1198 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    type ElementRef,
+    afterRenderEffect,
+    computed,
+    effect,
+    inject,
+    signal,
+    untracked,
+    viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { TranslationService } from '@singularity/ngx-utils';
+import { LibGameButtonDirective, LibGameScrollStripComponent, LibGamepadService } from '@singularity/ngx-ui';
+import { ColosseumRunService } from '../services/colosseum-run.service';
+import { ColosseumHudStore, type ColosseumPanel } from '../services/colosseum-hud.store';
+import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { JournalService } from '../../../core/services/journal/journal.service';
+import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
+import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { COLOSSEUM_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../../shared/config/input-bindings.config';
+import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { FINAL_BOUT } from '../lib/colosseum-opponents';
+import type { ArmyOffer } from '../lib/colosseum-army';
+import type { ArmyRecruitChoice, ArmySettled } from '../lib/colosseum-army-receipt';
+import type { ColosseumFighterSpec, ColosseumSide } from '../lib/colosseum-types';
+import { keyName, padButtonName } from '../../../shared/components/dialog/controls-dialog/controls-labels';
+import { ColosseumHopPanelComponent } from './colosseum-hop-panel.component';
+import { ColosseumItemPanelComponent } from './colosseum-item-panel.component';
+import { ColosseumKitPanelComponent } from './colosseum-kit-panel.component';
+import { ColosseumLogPanelComponent } from './colosseum-log-panel.component';
+import { ColosseumPhasePanelComponent } from './colosseum-phase-panel.component';
+import { ColosseumViewToggleComponent } from './colosseum-view-toggle.component';
+import { ColosseumArmyPickerComponent } from './army-picker/colosseum-army-picker.component';
+import { MovePreviewComponent } from '../../../shared/components/move-details/move-preview.component';
+import type { ArmyPickerCard, ArmyPickerView } from './army-picker/colosseum-army-picker.model';
+import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
+
+/** The picker's card id for a starter or recruit offer, and a defeated foe. */
+const OFFER_ID = 'o';
+const DEFEATED_ID = 'f:';
+
+/**
+ * Marowak's Colosseum overlay (doc 64 v2): DOM over the arena, in DESIGN
+ * space (inside `.overlay-wrapper`: raw 1920×1080 px, font sizes times
+ * `--ui-font-scale`).
+ *
+ * - **Top bar**: the venue and the bout, the hearts (an icon AND the words,
+ *   §1.4 R8), the purse, carried Poké, and the Kit (K / Y) and Log (L / X)
+ *   buttons and How to play (the manual, `JournalService`), which are
+ *   always there, and Leave.
+ *   While a bout plays, Pause (P / START, or Escape with nothing to close).
+ * - **Paused** (owner 2026-10-27): a card over the field while the bout
+ *   waits, with Resume. The log, the kit and the hop-in all still work.
+ * - **Right column**: between bouts the run's current step
+ *   (`ColosseumPhasePanelComponent`), after one the result; over either,
+ *   the kit or the log when opened. The camera keeps the fight left of it
+ *   (`ColosseumScene.view`).
+ * - **The army picker** (`ColosseumArmyPickerComponent`), centred in the
+ *   column's place, for the starter before bout 1 (1 of the starter offers,
+ *   §1.2 R1) and the new Pokémon after every bout: your army, the offers
+ *   (and after a win the foes just beaten), and the next opponent (§1.3).
+ *   Neither pick is skippable: the army grows by one a bout.
+ * - **Scoreboard** (bottom, while a bout plays): per side, fighters standing
+ *   of the total, a total-HP bar with its percentage, and the knock-outs it
+ *   has scored; between them the turn, a tug-of-war of the two sides' HP
+ *   shares, the momentum of the last few turns, and the speed.
+ * - **Hop-in** (above the scoreboard, while the bout waits on it).
+ * - **Move previews**: every list of a Pokémon's moves (the picker's cards,
+ *   the scouting report, the hop-in's order) shows what a move does when it
+ *   is pointed at, focused or tapped, in the one `app-move-preview` card,
+ *   drawn over the whole overlay beside the list it came from.
+ * - **Seeds and orbs** (doc 64 §4.3 S5): the top bar's Items button (U or
+ *   the pad's LB, both named on it) asks for the item panel at the next
+ *   turn boundary, and pressed again before then calls it off. The panel
+ *   takes the hop-in's place above the scoreboard while the bout waits.
+ *
+ * Input is the lib's (owner 2026-10-26: one focus fix for every screen):
+ * every control is a lib button or range, the overlay claims the pad and the
+ * arrow keys from `DialogService` while it is up (so the d-pad walks it, A
+ * presses, B closes a panel or answers a hop-in prompt), and the focus ring,
+ * hover and selected states are the global ones in `styles.scss`. This
+ * component styles layout only.
+ */
+@Component({
+    selector: 'app-colosseum-hud',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        LibGameButtonDirective,
+        LibGameScrollStripComponent,
+        ColosseumPhasePanelComponent,
+        ColosseumKitPanelComponent,
+        ColosseumLogPanelComponent,
+        ColosseumHopPanelComponent,
+        ColosseumItemPanelComponent,
+        ColosseumArmyPickerComponent,
+        MovePreviewComponent,
+        // The 2D/3D view toggle (its own component, in the top bar).
+        ColosseumViewToggleComponent,
+    ],
+    host: {
+        '(document:keydown)': 'onKeydown($event)',
+    },
+    template: `
+        @if (store.active()) {
+            <div #root class="hud lib-game-focus-strong" data-testid="colosseum-hud" [class.side-open]="columnOpen()">
+                <header class="topbar strip">
+                    <!-- One line that scrolls when it runs out of room (a phone), with
+                         an arrow at each end to page it; no arrows when it fits. -->
+                    <lib-game-scroll-strip
+                        class="topbar-items"
+                        data-testid="colosseum-topbar-strip"
+                        [prevLabel]="t('scroll_strip.back')"
+                        [nextLabel]="t('scroll_strip.on')">
+                        <span class="venue">{{ t('story.colosseum.venue') }}</span>
+                        @if (boutLabel(); as label) {
+                            <span class="chip" data-testid="colosseum-bout">{{ label }}</span>
+                        }
+                        <span class="lib-game-scroll-strip__grow"></span>
+                        @if (store.stage() === 'watching') {
+                            <button type="button"
+                                #pauseToggle
+                                libGameBtn variant="secondary"
+                                data-testid="colosseum-pause-toggle"
+                                [attr.aria-pressed]="store.paused()"
+                                (click)="togglePause()">
+                                {{ t(store.paused() ? 'story.colosseum.pause.resume' : 'story.colosseum.pause.pause', { key: hotkeyName(pauseAction) }) }}
+                            </button>
+                        }
+                        @if (store.stage() === 'watching' && store.control(); as c) {
+                            <span class="control" data-testid="colosseum-control-status" [attr.data-state]="controlState()">{{ controlText() }}</span>
+                            @if (c.open || c.pilot) {
+                                <button type="button"
+                                    libGameBtn variant="secondary"
+                                    data-testid="colosseum-control-toggle"
+                                    [attr.aria-pressed]="!!c.pilot"
+                                    [disabled]="store.hop()?.phase === 'pick' && !c.pilot"
+                                    (click)="toggleControl()">
+                                    {{ t(c.pilot ? 'story.colosseum.control.release' : 'story.colosseum.control.take', { key: hotkeyName(controlAction) }) }}
+                                </button>
+                            }
+                        }
+                        @if (store.stage() === 'watching' && store.items(); as it) {
+                            <button type="button"
+                                libGameBtn variant="secondary"
+                                data-testid="colosseum-items-toggle"
+                                [attr.aria-pressed]="it.pending"
+                                [attr.aria-disabled]="(!it.available && !it.pending) || null"
+                                [disabled]="!!store.item() || store.hop() !== null"
+                                [attr.aria-describedby]="'colosseum-items-status'"
+                                (click)="toggleItem()">
+                                {{ t('story.colosseum.items.button', { keys: itemKeys() }) }}
+                            </button>
+                            <span id="colosseum-items-status" class="control" data-testid="colosseum-items-status" [attr.data-state]="it.pending ? 'pending' : 'open'">{{ itemsText() }}</span>
+                        }
+                        <!-- The 2D/3D view toggle, beside the control toggle (absent where the device cannot draw 3D). -->
+                        <app-colosseum-view-toggle />
+                        @if (receipt(); as r) {
+                            @if (!r.paid) {
+                                <span class="hearts" data-testid="colosseum-hearts">
+                                    <span class="heart-icons" aria-hidden="true">{{ heartIcons(r.run.hearts) }}</span>
+                                    {{ t('story.colosseum.hearts', { n: r.run.hearts, max: rules.hearts }) }}
+                                </span>
+                                <span class="money" data-testid="colosseum-purse">
+                                    {{ t('story.colosseum.purse', { amount: fmt(r.run.purse) }) }}
+                                </span>
+                            }
+                        }
+                        <span class="money carried" data-testid="colosseum-carried">
+                            {{ t('story.colosseum.carried', { amount: fmt(run.money()) }) }}
+                        </span>
+                        <button type="button"
+                            #kitToggle
+                            libGameBtn variant="secondary"
+                            data-testid="colosseum-kit-toggle"
+                            aria-controls="colosseum-column"
+                            [attr.aria-pressed]="store.panel() === 'kit'"
+                            (click)="toggle('kit')">
+                            {{ t('story.colosseum.kit.hotkey', { key: hotkeyName(kitAction) }) }}
+                        </button>
+                        <button type="button"
+                            #logToggle
+                            libGameBtn variant="secondary"
+                            data-testid="colosseum-log-toggle"
+                            aria-controls="colosseum-column"
+                            [attr.aria-pressed]="store.panel() === 'log'"
+                            (click)="toggle('log')">
+                            {{ t('story.colosseum.log.hotkey', { key: hotkeyName(logAction) }) }}
+                        </button>
+                        <button type="button"
+                            #howTo
+                            libGameBtn variant="secondary"
+                            data-testid="colosseum-how-to"
+                            aria-haspopup="dialog"
+                            [attr.aria-expanded]="manualOpen()"
+                            (click)="openHowTo()">
+                            {{ t('story.colosseum.howTo') }}
+                        </button>
+                        @if (store.stage() !== 'watching') {
+                            <button type="button" libGameBtn variant="secondary" data-testid="colosseum-leave" [disabled]="store.busy()" (click)="leave()">
+                                {{ t('story.colosseum.leave') }}
+                            </button>
+                        }
+                    </lib-game-scroll-strip>
+                </header>
+
+                @if (columnOpen()) {
+                    <aside id="colosseum-column" class="column panel" [attr.data-panel]="store.panel() ?? store.stage()">
+                        <!-- The step and the result stay mounted under an open
+                             panel, so a stake, a pick and the focus survive it. -->
+                        @if (store.stage() === 'settled' && store.settled(); as s) {
+                            <section class="result" [class.away]="store.panel() !== null" data-testid="colosseum-result" [attr.aria-label]="t('story.colosseum.result.label')">
+                                <h2 class="result-title">{{ resultHeading(s) }}</h2>
+                                <p data-testid="colosseum-result-line">{{ resultLine(s) }}</p>
+                                @if (s.prize > 0) {
+                                    <p data-testid="colosseum-result-prize">{{ t('story.colosseum.result.prize', { amount: fmt(s.prize) }) }}</p>
+                                }
+                                @if (receipt(); as r) {
+                                    <p data-testid="colosseum-result-purse">{{ r.paid ? endLine() : t('story.colosseum.purse', { amount: fmt(r.run.purse) }) }}</p>
+                                }
+                                <button type="button" #continue libGameBtn data-testid="colosseum-continue" (click)="continueOn()">
+                                    {{ t('story.colosseum.continue') }}
+                                </button>
+                            </section>
+                        } @else if (store.stage() === 'ready' && !picker()) {
+                            <app-colosseum-phase-panel class="fill" [class.away]="store.panel() !== null" data-testid="colosseum-panel" />
+                        }
+                        @switch (store.panel()) {
+                            @case ('kit') {
+                                <app-colosseum-kit-panel
+                                    class="fill"
+                                    [matchup]="kitMatchup()"
+                                    [side]="kitSide()"
+                                    [hotkey]="hotkeyName(kitAction)"
+                                    (closed)="toggle('kit')" />
+                            }
+                            @case ('log') {
+                                <app-colosseum-log-panel class="fill" [hotkey]="hotkeyName(logAction)" (closed)="toggle('log')" />
+                            }
+                        }
+                    </aside>
+                }
+
+                @if (picker(); as p) {
+                    <div class="picker-wrap" [class.away]="store.panel() !== null" data-testid="colosseum-picker" [attr.data-phase]="p.view.mode">
+                        <app-colosseum-army-picker
+                            [view]="p.view"
+                            [army]="pickerArmy()"
+                            [picks]="p.picks"
+                            [busy]="store.busy()"
+                            (chosen)="choose($event)" />
+                        @if (refusalText(); as refusal) {
+                            <p class="refusal strip" data-testid="colosseum-refusal">{{ refusal }}</p>
+                        }
+                    </div>
+                }
+
+                @if (store.stage() === 'watching' && store.paused()) {
+                    <section class="paused panel" data-testid="colosseum-paused" aria-labelledby="colosseum-paused-title">
+                        <p id="colosseum-paused-title" class="paused-title">{{ t('story.colosseum.pause.title') }}</p>
+                        <p class="paused-hint">{{ t('story.colosseum.pause.hint', { key: hotkeyName(pauseAction) }) }}</p>
+                        <button type="button" #resume libGameBtn data-testid="colosseum-resume" (click)="setPaused(false)">
+                            {{ t('story.colosseum.pause.resumeButton') }}
+                        </button>
+                    </section>
+                }
+
+                @if (store.stage() === 'watching' && store.hop()) {
+                    <div class="hop-wrap panel">
+                        <app-colosseum-hop-panel />
+                    </div>
+                } @else if (store.stage() === 'watching' && store.item()) {
+                    <div class="hop-wrap panel">
+                        <app-colosseum-item-panel />
+                    </div>
+                }
+
+                @if (store.stage() === 'watching' && store.watch(); as w) {
+                    <section class="scoreboard strip" data-testid="colosseum-scoreboard" [attr.aria-label]="w.title">
+                        @for (side of store.screenSides(); track side; let first = $first) {
+                            <div class="team" [class]="'team ' + side + (first ? ' west' : ' east')" [attr.data-testid]="'colosseum-team-' + side">
+                                <div class="team-head">
+                                    <span class="badge" [class]="'badge ' + side">{{ sideName(side) }}</span>
+                                    @if (w.backed === side) {
+                                        <span class="backed" role="img" [attr.aria-label]="t('story.colosseum.strength.backed')">★</span>
+                                    }
+                                    <span class="standing" [attr.data-testid]="'colosseum-standing-' + side">
+                                        {{ t('story.colosseum.strength.standing', { n: w[side].standing, total: w[side].total }) }}
+                                    </span>
+                                    <span class="kos">{{ t('story.colosseum.strength.kos', { n: kos(side) }) }}</span>
+                                </div>
+                                <div class="hp" role="img" [attr.aria-label]="hpLabel(side)">
+                                    <span class="hpbar"><span class="fill" [style.width.%]="share(w[side].hp, w[side].maxHp)"></span></span>
+                                    <span class="pct">{{ t('story.colosseum.strength.hp', { pct: round(share(w[side].hp, w[side].maxHp)) }) }}</span>
+                                </div>
+                            </div>
+                            @if (first) {
+                                <div class="centre">
+                                    <div class="centre-head">
+                                        <span class="title">{{ w.title }}</span>
+                                        <span class="turn" data-testid="colosseum-turn">{{ t('story.colosseum.turn', { n: w.turn, limit: w.turnLimit }) }}</span>
+                                    </div>
+                                    <div class="tug" [class]="'tug west-' + store.west()" role="img" [attr.aria-label]="tugLabel()">
+                                        <span class="tug-west" [class]="'tug-west ' + store.west()" [style.width.%]="tugWest() * 100"></span>
+                                        <span class="tug-mid" aria-hidden="true"></span>
+                                    </div>
+                                    <div class="centre-foot">
+                                        <span class="momentum" data-testid="colosseum-momentum" [attr.data-leader]="mo()?.leader ?? 'even'">
+                                            {{ momentumText() }}
+                                        </span>
+                                        <span class="speeds" role="group" [attr.aria-label]="t('story.colosseum.speed.label')">
+                                            @for (s of speeds; track s) {
+                                                <button type="button"
+                                                    libGameBtn variant="secondary"
+                                                    class="speed"
+                                                    [attr.aria-pressed]="w.speed === s"
+                                                    [attr.data-testid]="'colosseum-speed-' + s"
+                                                    (click)="setSpeed(s)">
+                                                    {{ t('story.colosseum.speed.x', { n: s }) }}
+                                                </button>
+                                            }
+                                        </span>
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </section>
+                }
+                <p class="sr-only" aria-live="polite">{{ announce() }}</p>
+                <!-- What a move does, beside whichever move list it was asked from. -->
+                <app-move-preview />
+            </div>
+        }
+    `,
+    styles: [
+        `
+            :host {
+                position: absolute;
+                inset: 0;
+                pointer-events: none;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                color: #fff;
+            }
+            .hud {
+                position: absolute;
+                inset: 0;
+                --col-w: 640px;
+                --edge: 16px;
+            }
+            .panel {
+                pointer-events: auto;
+                box-sizing: border-box;
+                background: rgba(16, 24, 48, 0.97);
+                border: 6px solid #f8f8f8;
+                border-image: var(--pmd-menu-border);
+                border-radius: 8px;
+                text-shadow: var(--hud-text-shadow, 1px 1px 0 rgba(0, 0, 0, 0.85));
+                image-rendering: pixelated;
+                -webkit-font-smoothing: none;
+            }
+            .strip {
+                pointer-events: auto;
+                box-sizing: border-box;
+                /* Near-opaque: the stands run on under the bars, and a
+                   see-through bar shows half a crowd member through it. */
+                background: rgba(22, 19, 14, 0.96);
+                border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
+                border-radius: 6px;
+                text-shadow: var(--hud-text-shadow, 1px 1px 0 rgba(0, 0, 0, 0.85));
+                -webkit-font-smoothing: none;
+            }
+            /* One line, never wrapped and never squeezed: the items keep
+               their size, and when they outgrow the bar (every phone, and a
+               bout's full set on a desktop too) the strip scrolls sideways
+               with its paging arrows at the ends (owner 2026-11-06). Its
+               padding plus the bar's is the 16px / 12px inset the bar had. */
+            .topbar {
+                position: absolute;
+                top: 8px;
+                left: var(--edge);
+                right: var(--edge);
+                height: 60px;
+                display: flex;
+                align-items: stretch;
+                padding: 0 4px 0 8px;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                line-height: 1;
+                white-space: nowrap;
+            }
+            .topbar-items {
+                flex: 1 1 auto;
+                --lib-game-scroll-strip-gap: 18px;
+                --lib-game-scroll-strip-padding: 8px;
+                --lib-game-scroll-strip-arrow-gap: 0px;
+                --lib-game-scroll-strip-arrow-width: 72px;
+            }
+            .topbar .lib-game-btn {
+                line-height: 1;
+                padding: 8px 14px;
+            }
+            .venue {
+                color: var(--pmd-gold, #f8d030);
+            }
+            .chip {
+                padding: 6px 12px;
+                border: 1px solid rgba(255, 255, 255, 0.35);
+                border-radius: 6px;
+            }
+            .money.carried {
+                color: var(--pmd-gold, #f8d030);
+            }
+            .heart-icons {
+                color: #ff6b5e;
+                margin-right: 6px;
+                letter-spacing: 2px;
+            }
+            /* The starter and the recruit: centred under the top bar, in the
+               column's place (the picker draws its own panel). */
+            .picker-wrap {
+                position: absolute;
+                top: 80px;
+                left: 50%;
+                transform: translateX(-50%);
+                max-height: calc(100% - 92px);
+                overflow-y: auto;
+                display: flex;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 8px;
+                pointer-events: auto;
+            }
+            .picker-wrap.away {
+                display: none;
+            }
+            .picker-wrap .refusal {
+                margin: 0;
+                padding: 8px 12px;
+                color: var(--pmd-warn, #ffb347);
+            }
+            .control {
+                color: #c9d4e8;
+            }
+            .control[data-state='pilot'] {
+                color: var(--pmd-gold, #f8d030);
+            }
+            .control[data-state='pending'] {
+                color: var(--pmd-info, #9fd3ff);
+            }
+            /* As tall as what it holds, up to the full column: the stake
+               controls sit right under the side cards instead of a screen
+               of empty navy below them (owner 2026-10-26), and a long body
+               (a 30v30 scout, the log) still scrolls inside the cap. */
+            .column {
+                position: absolute;
+                top: 80px;
+                right: var(--edge);
+                max-height: calc(100% - 92px);
+                width: var(--col-w);
+                padding: 16px 14px 14px 18px;
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.25;
+            }
+            .column .away {
+                display: none;
+            }
+            .column .fill {
+                flex: 1 1 auto;
+                min-height: 0;
+            }
+            .column .lib-game-btn {
+                line-height: 1.15;
+                padding: 8px 14px;
+            }
+            .result {
+                display: flex;
+                flex-direction: column;
+                gap: 14px;
+                align-items: flex-start;
+            }
+            .result p {
+                margin: 0;
+            }
+            .result-title {
+                margin: 0;
+                font-weight: normal;
+                font-size: calc(16px * var(--ui-font-scale, 1));
+                line-height: 0.8;
+                color: var(--pmd-gold, #f8d030);
+            }
+            .scoreboard {
+                position: absolute;
+                bottom: 12px;
+                left: var(--edge);
+                right: var(--edge);
+                height: 120px;
+                box-sizing: border-box;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr);
+                align-items: center;
+                gap: 22px;
+                padding: 0 18px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+            }
+            .side-open .scoreboard,
+            .side-open .hop-wrap {
+                right: calc(var(--col-w) + 2 * var(--edge));
+            }
+            .team {
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                min-width: 0;
+            }
+            .team-head {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                white-space: nowrap;
+            }
+            .team.east .team-head,
+            .team.east .hp {
+                flex-direction: row-reverse;
+            }
+            .badge {
+                padding: 3px 9px;
+                border-radius: 4px;
+            }
+            .badge.red {
+                background: #b8322a;
+            }
+            .badge.blue {
+                background: #2d5fc4;
+            }
+            .backed {
+                color: var(--pmd-gold, #f8d030);
+            }
+            .standing {
+                flex: 1;
+            }
+            .team.east .standing {
+                text-align: right;
+            }
+            .kos {
+                color: #c9d4e8;
+            }
+            .hp {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+            }
+            .hpbar {
+                flex: 1;
+                display: block;
+                height: 16px;
+                background: #222;
+                border: 2px solid #000;
+                border-radius: 3px;
+                overflow: hidden;
+            }
+            .team.red .fill {
+                display: block;
+                height: 100%;
+                background: #ff6b5e;
+            }
+            .team.blue .fill {
+                display: block;
+                height: 100%;
+                background: #6fa3ff;
+                margin-left: auto;
+            }
+            .pct {
+                min-width: 5.2em;
+                text-align: center;
+            }
+            .centre {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                min-width: 0;
+            }
+            .centre-head,
+            .centre-foot {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                white-space: nowrap;
+            }
+            .centre-head .title {
+                color: var(--pmd-gold, #f8d030);
+            }
+            .tug {
+                position: relative;
+                height: 8px;
+                background: #6fa3ff;
+                border: 2px solid #000;
+                border-radius: 3px;
+                overflow: hidden;
+            }
+            .tug-west {
+                position: absolute;
+                left: 0;
+                top: 0;
+                bottom: 0;
+                background: #ff6b5e;
+            }
+            .tug.west-blue {
+                background: #ff6b5e;
+            }
+            .tug-west.blue {
+                background: #6fa3ff;
+            }
+            .tug-mid {
+                position: absolute;
+                left: 50%;
+                top: 0;
+                bottom: 0;
+                width: 2px;
+                margin-left: -1px;
+                background: #fff;
+            }
+            .momentum {
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .momentum[data-leader='red'] {
+                color: #ff9a8e;
+            }
+            .momentum[data-leader='blue'] {
+                color: #9fc0ff;
+            }
+            .speeds {
+                display: flex;
+                gap: 6px;
+            }
+            .speeds .lib-game-btn {
+                line-height: 1;
+                padding: var(--lib-game-ring-clearance) 10px;
+            }
+            /* Over the field under the top bar, centred on what the camera
+               keeps clear (left of an open panel), so the frozen fight
+               still shows round it. */
+            .paused {
+                position: absolute;
+                top: 84px;
+                left: 50%;
+                transform: translateX(-50%);
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 10px;
+                padding: 14px 28px 16px;
+                text-align: center;
+            }
+            .side-open .paused {
+                left: calc((100% - var(--col-w) - var(--edge)) / 2);
+            }
+            .paused p {
+                margin: 0;
+            }
+            .paused-title {
+                font-size: calc(24px * var(--ui-font-scale, 1));
+                line-height: 1;
+                letter-spacing: 0.12em;
+                color: var(--pmd-gold, #f8d030);
+            }
+            .paused-hint {
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+                color: #c9d4e8;
+            }
+            .paused .lib-game-btn {
+                line-height: 1.15;
+                padding: 8px 18px;
+            }
+            .hop-wrap {
+                position: absolute;
+                left: var(--edge);
+                right: var(--edge);
+                bottom: 144px;
+                max-height: 360px;
+                padding: 12px 18px;
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
+            }
+            .hop-wrap app-colosseum-hop-panel,
+            .hop-wrap app-colosseum-item-panel {
+                flex: 1 1 auto;
+                min-height: 0;
+            }
+            .hop-wrap .lib-game-btn {
+                line-height: 1.15;
+                padding: var(--lib-game-ring-clearance) 12px;
+            }
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip: rect(0 0 0 0);
+                white-space: nowrap;
+            }
+        `,
+    ],
+})
+export class ColosseumHudComponent {
+    protected readonly store = inject(ColosseumHudStore);
+    protected readonly run = inject(ColosseumRunService);
+    private readonly trans = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
+    private readonly gamepad = inject(LibGamepadService);
+    private readonly bindings = inject(InputBindingsService);
+    private readonly device = inject(InputDeviceService);
+    private readonly journal = inject(JournalService);
+    protected readonly t = colosseumT(this.trans);
+
+    protected readonly speeds = [1, 2, 3] as const;
+    protected readonly kitAction = INPUT_ACTIONS.COLOSSEUM_KIT;
+    protected readonly logAction = INPUT_ACTIONS.COLOSSEUM_LOG;
+    protected readonly controlAction = INPUT_ACTIONS.COLOSSEUM_CONTROL;
+    protected readonly pauseAction = INPUT_ACTIONS.COLOSSEUM_PAUSE;
+    protected readonly itemAction = INPUT_ACTIONS.COLOSSEUM_ITEM;
+    protected readonly receipt = this.run.receipt;
+    protected readonly rules = BALANCE.colosseum;
+
+    private readonly root = viewChild<ElementRef<HTMLElement>>('root');
+    private readonly continueButton = viewChild<ElementRef<HTMLElement>>('continue');
+    private readonly kitToggle = viewChild<ElementRef<HTMLElement>>('kitToggle');
+    private readonly logToggle = viewChild<ElementRef<HTMLElement>>('logToggle');
+    private readonly pauseToggle = viewChild<ElementRef<HTMLElement>>('pauseToggle');
+    private readonly resumeButton = viewChild<ElementRef<HTMLElement>>('resume');
+    private readonly howToButton = viewChild<ElementRef<HTMLElement>>('howTo');
+
+    /** The manual (the wiki's Colosseum section) is open over the arena. */
+    protected readonly manualOpen = signal(false);
+
+    protected readonly columnOpen = computed(() => {
+        const stage = this.store.stage();
+        return this.store.panel() !== null || (stage === 'ready' && !this.picker()) || stage === 'settled';
+    });
+
+    /** The kit goes on the army (Red) in the next bout, or the one playing. */
+    protected readonly kitMatchup = computed(() => this.run.nextMatchup());
+    protected readonly kitSide = computed<ColosseumSide | null>(() => (this.kitMatchup() ? 'red' : null));
+
+    // ─── The army picker (the starter, and the new Pokémon after each bout) ─
+
+    /** The picker's screen and its cards, while the run waits on its starter or a recruit. */
+    protected readonly picker = computed<{ view: ArmyPickerView; picks: number } | null>(() => {
+        if (this.store.stage() !== 'ready' || this.run.book() !== 'open' || this.run.refusal() === 'corrupt') return null;
+        const r = this.receipt();
+        const phase = this.run.phase();
+        if (!r || (phase !== 'starter' && phase !== 'recruit')) return null;
+        const bout = r.run.bout;
+        const opponent = this.opponentCards();
+        if (phase === 'starter') {
+            const cards = this.run.starterOffer().map((o, i) => this.offerCard(`${OFFER_ID}${i}`, o, bout));
+            return { view: { mode: 'starter', offers: cards, ...(opponent ? { opponent } : {}) }, picks: 1 };
+        }
+        const { offers, defeated } = this.run.recruitOffer();
+        const cards = [
+            ...offers.map((o, i) => this.offerCard(`${OFFER_ID}${i}`, o, bout)),
+            ...defeated.map(o => this.offerCard(`${DEFEATED_ID}${o.species}`, o, bout)),
+        ];
+        return { view: { mode: 'recruit', offers: cards, ...(opponent ? { opponent } : {}) }, picks: 1 };
+    });
+
+    /** The army as it stands, one card a Pokémon, at the next bout's level. */
+    protected readonly pickerArmy = computed<readonly ArmyPickerCard[]>(() => {
+        const r = this.receipt();
+        if (!r) return [];
+        return r.run.army.map(s => ({
+            id: `army:${s.species}`,
+            fighter: this.run.armyFighter(s.species, r.run.bout, !!s.shiny),
+            source: s.from,
+        }));
+    });
+
+    /** The next opponent, one card a species (its first fighter speaks for its coat). */
+    private readonly opponentCards = computed<readonly ArmyPickerCard[] | null>(() => {
+        const opponent = this.run.nextOpponent();
+        if (!opponent) return null;
+        const bySpecies = new Map<string, { fighter: ColosseumFighterSpec; count: number }>();
+        for (const f of opponent.fighters) {
+            const seen = bySpecies.get(f.species);
+            if (seen) seen.count++;
+            else bySpecies.set(f.species, { fighter: f, count: 1 });
+        }
+        return [...bySpecies.values()].map(({ fighter, count }) => ({
+            id: `foe:${fighter.species}`,
+            fighter,
+            count,
+            source: 'opponent' as const,
+        }));
+    });
+
+    private offerCard(id: string, offer: ArmyOffer, bout: number): ArmyPickerCard {
+        return { id, fighter: this.run.armyFighter(offer.species, bout, !!offer.shiny), source: offer.from };
+    }
+
+    protected async choose(cards: readonly ArmyPickerCard[]): Promise<void> {
+        const card = cards[0];
+        const mode = this.picker()?.view.mode;
+        if (!mode || !card) return;
+        if (mode === 'starter') {
+            await this.store.run(a => a.starter(Number(card.id.slice(OFFER_ID.length))));
+            return;
+        }
+        const choice: ArmyRecruitChoice = card.id.startsWith(DEFEATED_ID)
+            ? { kind: 'defeated', species: card.id.slice(DEFEATED_ID.length) }
+            : { kind: 'offer', index: Number(card.id.slice(OFFER_ID.length)) };
+        await this.store.run(a => a.recruit(choice));
+    }
+
+    protected readonly refusalText = computed(() => {
+        const reason = this.run.refusal();
+        return reason ? this.t(`story.colosseum.refusal.${reason}`) : '';
+    });
+
+    protected readonly mo = computed(() => momentum(this.store.samples()));
+    /** The west (screen-left) side's share of the tug, so the bar fills from its end. */
+    protected readonly tugWest = computed(() => (this.store.west() === 'red' ? this.tug() : 1 - this.tug()));
+    protected readonly tug = computed(() => {
+        const w = this.store.watch();
+        return w ? tugShare(w.red, w.blue) : 0.5;
+    });
+
+    protected readonly boutLabel = computed(() => {
+        const r = this.receipt();
+        if (!r || r.paid) return null;
+        const bout = Math.min(r.run.bout, FINAL_BOUT);
+        return bout >= FINAL_BOUT
+            ? this.t('story.colosseum.title.finale')
+            : this.t('story.colosseum.bout.of', { n: bout + 1, total: FINAL_BOUT + 1 });
+    });
+
+    protected readonly announce = computed(() => {
+        const s = this.store.settled();
+        if (this.store.stage() === 'settled' && s) return this.resultHeading(s);
+        const hop = this.store.hop();
+        const item = this.store.item();
+        if (item) return this.t('story.colosseum.items.title');
+        if (hop?.phase === 'pick') return this.t('story.colosseum.hop.bell', { side: this.sideName(this.store.watch()?.backed ?? 'red') });
+        if (hop?.phase === 'order') return this.t('story.colosseum.hop.title', { name: hop.pilot.label });
+        if (this.store.stage() === 'watching' && this.store.paused()) return this.t('story.colosseum.pause.title');
+        return this.store.control() ? this.controlText() : '';
+    });
+
+    /** The control strip's state: under control, a request waiting, open, or not yet. */
+    protected readonly controlState = computed(() => {
+        const c = this.store.control();
+        if (!c) return 'none';
+        if (c.pending) return 'pending';
+        if (c.pilot) return 'pilot';
+        return c.open ? 'open' : 'closed';
+    });
+
+    /** What the control strip says, naming the control key for the device in use. */
+    protected controlText(): string {
+        const c = this.store.control();
+        if (!c) return '';
+        const key = this.hotkeyName(this.controlAction);
+        if (c.pending === 'take') return this.t('story.colosseum.control.taking', { key });
+        if (c.pending === 'release') return this.t('story.colosseum.control.releasing', { name: c.pilot?.label ?? '', key });
+        if (c.pilot) return this.t('story.colosseum.control.pilot', { name: c.pilot.label });
+        if (c.open) return this.t('story.colosseum.control.open');
+        const w = this.store.watch();
+        if (c.bell !== null && w && w.turn < c.bell) return this.t('story.colosseum.control.bell', { n: c.bell });
+        return this.t('story.colosseum.control.spent');
+    }
+
+    protected toggleControl(): void {
+        this.store.act()?.hopToggle();
+    }
+
+    /** The item key, named for the keyboard AND the pad ("U / LB"), so the prompt reads right on either. */
+    protected itemKeys(): string {
+        const t = (key: string, params?: object) => this.t(key, params as Record<string, string | number>);
+        const key = this.bindings.keysFor(this.itemAction)[0];
+        const button = this.bindings.buttonsFor(this.itemAction)[0];
+        return [key ? keyName(key, t) : '', button === undefined ? '' : padButtonName(button, t)].filter(Boolean).join(' / ');
+    }
+
+    /** What the item strip says: a use asked for, how many are left this bout, or none. */
+    protected itemsText(): string {
+        const it = this.store.items();
+        if (!it) return '';
+        if (it.pending) return this.t('story.colosseum.items.pending');
+        if (!it.available) return this.t(it.used >= it.cap ? 'story.colosseum.items.capped' : 'story.colosseum.items.empty');
+        return this.t('story.colosseum.items.left', { n: it.cap - it.used });
+    }
+
+    protected toggleItem(): void {
+        this.store.act()?.itemToggle();
+    }
+
+    /** Where focus was when a panel opened, to hand it back when it closes. */
+    private returnFocus: HTMLElement | null = null;
+
+    constructor() {
+        const destroyRef = inject(DestroyRef);
+
+        // The pad and the arrow keys walk this overlay while it is up: one
+        // claim for the whole surface, the lib's own seam (`full-view`).
+        let releaseClaim: (() => void) | null = null;
+        afterRenderEffect(() => {
+            const el = this.root()?.nativeElement ?? null;
+            if (el && !releaseClaim) {
+                releaseClaim = this.dialogs.claimInput({ element: el, cancel: () => this.cancel() });
+            } else if (!el && releaseClaim) {
+                releaseClaim();
+                releaseClaim = null;
+            }
+        });
+
+        // The two panels on the pad, for as long as the overlay is up.
+        let registered = false;
+        effect(() => {
+            const active = this.store.active();
+            untracked(() => {
+                if (active && !registered) {
+                    for (const action of COLOSSEUM_ACTIONS) {
+                        this.gamepad.registerAction(action, { gamepad: { buttons: [...this.bindings.buttonsFor(action)] } });
+                    }
+                    registered = true;
+                } else if (!active && registered) {
+                    for (const action of COLOSSEUM_ACTIONS) this.gamepad.unregisterAction(action);
+                    registered = false;
+                }
+            });
+        });
+        this.gamepad
+            .buttonEvents()
+            .pipe(takeUntilDestroyed(destroyRef))
+            .subscribe(event => {
+                if (event.type !== 'down' || !this.store.active() || this.dialogs.hasOpenDialogs()) return;
+                // On the order panel the pad's Y is the dungeon's face-in-place
+                // (the panel turns the pilot with it); the kit is K or the button.
+                if (event.action === INPUT_ACTIONS.COLOSSEUM_KIT && this.store.hop()?.phase !== 'order') this.toggle('kit');
+                else if (event.action === INPUT_ACTIONS.COLOSSEUM_LOG) this.toggle('log');
+                else if (event.action === INPUT_ACTIONS.COLOSSEUM_CONTROL) this.toggleControl();
+                else if (event.action === INPUT_ACTIONS.COLOSSEUM_ITEM) this.toggleItem();
+                else if (event.action === INPUT_ACTIONS.COLOSSEUM_PAUSE) this.togglePause();
+            });
+
+        // The result's Continue takes focus when it appears.
+        let lastSettled: ArmySettled | null = null;
+        afterRenderEffect(() => {
+            const s = this.store.settled();
+            const el = this.continueButton()?.nativeElement;
+            if (!el || s === lastSettled) return;
+            lastSettled = s;
+            el.focus({ preventScroll: true });
+        });
+
+        // A panel opening takes focus to its Close; closing hands it back.
+        let lastPanel: ColosseumPanel | null = null;
+        afterRenderEffect(() => {
+            const panel = this.store.panel();
+            const root = this.root()?.nativeElement;
+            if (panel === lastPanel || !root) return;
+            const was = lastPanel;
+            lastPanel = panel;
+            if (panel) {
+                root.querySelector<HTMLElement>(`[data-testid="colosseum-${panel}-close"]`)?.focus({ preventScroll: true });
+            } else if (was) {
+                const back = this.returnFocus?.isConnected ? this.returnFocus : (was === 'kit' ? this.kitToggle() : this.logToggle())?.nativeElement;
+                back?.focus({ preventScroll: true });
+                this.returnFocus = null;
+            }
+        });
+
+        // Pausing puts focus on Resume, unless the player is in a panel or
+        // the hop-in (they paused to use it); resuming from Resume hands it
+        // to the Pause button, so the keyboard is never left on nothing.
+        let lastPaused = false;
+        afterRenderEffect(() => {
+            const paused = this.store.paused() && this.store.stage() === 'watching';
+            if (paused === lastPaused) return;
+            lastPaused = paused;
+            const root = this.root()?.nativeElement;
+            const active = root?.ownerDocument.activeElement as HTMLElement | null | undefined;
+            if (paused) {
+                const busy = this.store.panel() !== null || this.store.hop() !== null || this.store.item() !== null || this.manualOpen();
+                if (!busy) this.resumeButton()?.nativeElement.focus({ preventScroll: true });
+            } else if (root && (!active || active === root.ownerDocument.body || !active.isConnected)) {
+                this.pauseToggle()?.nativeElement.focus({ preventScroll: true });
+            }
+        });
+
+        // A new starter pick or recruit puts focus on its first offer (keyboard and pad
+        // players land on what the picker is asking for).
+        let lastPick = '';
+        afterRenderEffect(() => {
+            const p = this.picker();
+            const key = p ? `${p.view.mode}:${this.receipt()?.rev ?? -1}` : '';
+            if (key === lastPick) return;
+            lastPick = key;
+            const first = this.root()?.nativeElement.querySelector<HTMLElement>('[data-testid^="army-picker-offer-"]');
+            first?.focus({ preventScroll: true });
+        });
+
+        destroyRef.onDestroy(() => {
+            releaseClaim?.();
+            if (registered) for (const action of COLOSSEUM_ACTIONS) this.gamepad.unregisterAction(action);
+        });
+    }
+
+    /** "K", or the pad's "Y" when the pad is in use. */
+    protected hotkeyName(action: InputAction): string {
+        const t = (key: string, params?: object) => this.t(key, params as Record<string, string | number>);
+        if (this.device.device() === 'gamepad') {
+            const button = this.bindings.buttonsFor(action)[0];
+            return button === undefined ? '' : padButtonName(button, t);
+        }
+        const key = this.bindings.keysFor(action)[0];
+        return key ? keyName(key, t) : '';
+    }
+
+    protected toggle(panel: ColosseumPanel): void {
+        if (this.store.panel() === null) {
+            const active = this.root()?.nativeElement.ownerDocument.activeElement as HTMLElement | null;
+            this.returnFocus = active && this.root()?.nativeElement.contains(active) ? active : null;
+        }
+        this.store.togglePanel(panel);
+    }
+
+    /** B on the pad, Escape on the keyboard: close a panel, answer the hop-in, or resume. */
+    private cancel(): boolean {
+        const panel = this.store.panel();
+        if (panel) {
+            this.toggle(panel);
+            return true;
+        }
+        const item = this.store.item();
+        if (item) {
+            if (item.phase === 'target') this.store.act()?.itemTarget('back');
+            else this.store.act()?.itemPick(null);
+            return true;
+        }
+        const hop = this.store.hop();
+        if (hop?.phase === 'pick') {
+            this.store.act()?.hopPick(null);
+            return true;
+        }
+        if (hop?.phase === 'order') {
+            this.store.act()?.hopOrder('release');
+            return true;
+        }
+        if (this.store.paused()) {
+            this.setPaused(false);
+            return true;
+        }
+        return false;
+    }
+
+    protected onKeydown(event: KeyboardEvent): void {
+        if (!this.store.active() || event.defaultPrevented || event.repeat) return;
+        if (this.dialogs.hasOpenDialogs() && !this.root()?.nativeElement.contains(event.target as Node)) return;
+        if (event.key === 'Escape') {
+            // Ahead of the scene's own Escape (leave), which listens on the
+            // window. With nothing to close while a bout plays, it pauses.
+            if (this.cancel() || this.togglePause()) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            return;
+        }
+        if (event.ctrlKey || event.metaKey || event.altKey || acceptsTypedText(event.target as HTMLElement | null)) return;
+        const action = this.bindings.actionFor(event, COLOSSEUM_ACTIONS);
+        if (!action) return;
+        event.preventDefault();
+        if (action === INPUT_ACTIONS.COLOSSEUM_CONTROL) this.toggleControl();
+        else if (action === INPUT_ACTIONS.COLOSSEUM_ITEM) this.toggleItem();
+        else if (action === INPUT_ACTIONS.COLOSSEUM_PAUSE) this.togglePause();
+        else this.toggle(action === INPUT_ACTIONS.COLOSSEUM_KIT ? 'kit' : 'log');
+    }
+
+    protected fmt(n: number): string {
+        return Math.round(n).toLocaleString('en-US');
+    }
+
+    /** One filled heart a heart left, then the spent ones hollow (the words beside them carry the count). */
+    protected heartIcons(hearts: number): string {
+        const max = this.rules.hearts;
+        const n = Math.max(0, Math.min(max, hearts));
+        return '♥'.repeat(n) + '♡'.repeat(max - n);
+    }
+
+    protected round(n: number): number {
+        return Math.round(n);
+    }
+
+    protected sideName(side: ColosseumSide): string {
+        return this.t(`story.colosseum.side.${side}`);
+    }
+
+    protected resultHeading(s: ArmySettled): string {
+        return this.t(`story.colosseum.result.heading.${s.outcome}`);
+    }
+
+    protected resultLine(s: ArmySettled): string {
+        return this.t(`story.colosseum.result.${s.outcome}`, { hearts: this.receipt()?.run.hearts ?? 0, max: this.rules.hearts });
+    }
+
+    /** How the run ended and what it paid (set once it has). */
+    protected endLine(): string {
+        const run = this.receipt()?.run;
+        return run?.endReason ? this.t(`story.colosseum.end.${run.endReason}`, { amount: this.fmt(run.payout ?? 0) }) : '';
+    }
+
+    protected share(hp: number, max: number): number {
+        return max > 0 ? Math.max(0, Math.min(100, (hp / max) * 100)) : 0;
+    }
+
+    /** Knock-outs a side has scored: the other side's fallen. */
+    protected kos(side: ColosseumSide): number {
+        const w = this.store.watch();
+        if (!w) return 0;
+        const other = side === 'red' ? w.blue : w.red;
+        return Math.max(0, other.total - other.standing);
+    }
+
+    protected hpLabel(side: ColosseumSide): string {
+        const w = this.store.watch();
+        const s = w?.[side];
+        return this.t('story.colosseum.hp', { side: this.sideName(side), pct: s ? Math.round(this.share(s.hp, s.maxHp)) : 0 });
+    }
+
+    protected tugLabel(): string {
+        const red = Math.round(this.tug() * 100);
+        return this.t('story.colosseum.strength.tug', { red, blue: 100 - red });
+    }
+
+    protected momentumText(): string {
+        const m = this.mo();
+        const head = this.t('story.colosseum.strength.momentum');
+        if (!m || m.turns === 0) return `${head}: ${this.t('story.colosseum.strength.momentumEven')}`;
+        const lead = m.leader
+            ? this.t('story.colosseum.strength.momentumSide', { side: this.sideName(m.leader) })
+            : this.t('story.colosseum.strength.momentumEven');
+        return `${head}: ${lead}`;
+    }
+
+    protected continueOn(): void {
+        this.store.act()?.continueAfterSettle();
+    }
+
+    protected setSpeed(speed: 1 | 2 | 3): void {
+        this.store.act()?.setSpeed(speed);
+    }
+
+    /** Pause the bout playing, or resume it. False when no bout is playing. */
+    protected togglePause(): boolean {
+        if (this.store.stage() !== 'watching') return false;
+        this.setPaused(!this.store.paused());
+        return true;
+    }
+
+    protected setPaused(paused: boolean): void {
+        this.store.act()?.setPaused(paused);
+    }
+
+    /**
+     * How to play: the wiki's Colosseum section in the Journal dialog, over
+     * the arena. The dialog opens after the HUD's input claim, so the pad,
+     * the arrows and B are its until it closes (`DialogService.claimOnTop`);
+     * a bout playing waits meanwhile, as it does for a hidden tab, and stays
+     * paused for the player to resume. Focus comes back to this button.
+     */
+    protected async openHowTo(): Promise<void> {
+        if (this.manualOpen()) return;
+        this.manualOpen.set(true);
+        if (this.store.stage() === 'watching' && !this.store.paused()) this.setPaused(true);
+        try {
+            await this.journal.openJournal('colosseum');
+        } catch {
+            // A chunk that failed to load is the connection banner's to report.
+        } finally {
+            this.manualOpen.set(false);
+            const button = this.howToButton()?.nativeElement;
+            if (button?.isConnected && !this.dialogs.hasOpenDialogs()) button.focus({ preventScroll: true });
+        }
+    }
+
+    protected leave(): void {
+        this.store.act()?.leave();
+    }
+}

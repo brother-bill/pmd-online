@@ -39,10 +39,10 @@ import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-overrides';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
-import { COLOSSEUM_CONSUMABLES, CONSUMABLE_IDS } from '../../shared/lib/colosseum/colosseum-consumables';
-import { KIT_TEMPLATES } from '../../shared/lib/colosseum/colosseum-kit';
-import { FINAL_BOUT, ladderRowFor, opponentLevelFor } from '../../shared/lib/colosseum/colosseum-opponents';
-import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../../shared/lib/colosseum/colosseum-types';
+import { COLOSSEUM_CONSUMABLES, CONSUMABLE_IDS } from '../colosseum/lib/colosseum-consumables';
+import { KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
+import { FINAL_BOUT, ladderRowFor, opponentLevelFor } from '../colosseum/lib/colosseum-opponents';
+import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../colosseum/lib/colosseum-types';
 import { countsByStack } from '../../shared/lib/items/storage-pools';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { firstClearLevelCap } from '../../shared/lib/dungeon/progression/first-clear-cap';
@@ -1949,16 +1949,16 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'docs/design/64-colosseum.md',
             'src/app/shared/config/balance.config.ts',
             'src/app/shared/config/input-bindings.config.ts',
-            'src/app/shared/lib/colosseum/colosseum-army-run.ts',
-            'src/app/shared/lib/colosseum/colosseum-army.ts',
-            'src/app/shared/lib/colosseum/colosseum-army-receipt.ts',
-            'src/app/shared/lib/colosseum/colosseum-opponents.ts',
-            'src/app/shared/lib/colosseum/colosseum-kit.ts',
-            'src/app/shared/lib/colosseum/colosseum-consumables.ts',
-            'src/app/shared/lib/colosseum/colosseum-hop-in.ts',
-            'src/app/shared/lib/colosseum/colosseum-sim.ts',
-            'src/app/shared/components/overlays/colosseum/colosseum-hud.component.ts',
-            'src/app/shared/components/overlays/colosseum-placement/colosseum-placement.component.ts',
+            'src/app/features/colosseum/lib/colosseum-army-run.ts',
+            'src/app/features/colosseum/lib/colosseum-army.ts',
+            'src/app/features/colosseum/lib/colosseum-army-receipt.ts',
+            'src/app/features/colosseum/lib/colosseum-opponents.ts',
+            'src/app/features/colosseum/lib/colosseum-kit.ts',
+            'src/app/features/colosseum/lib/colosseum-consumables.ts',
+            'src/app/features/colosseum/lib/colosseum-hop-in.ts',
+            'src/app/features/colosseum/lib/colosseum-sim.ts',
+            'src/app/features/colosseum/ui/colosseum-hud.component.ts',
+            'src/app/features/colosseum/ui/placement/colosseum-placement.component.ts',
         ],
         topics: [
             { title: 'The run', paragraphs: [
