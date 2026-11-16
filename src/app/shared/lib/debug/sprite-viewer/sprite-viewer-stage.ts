@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import { PokemonSpriteManager } from '../../dungeon/dungeon-player/pokemon-sprite-manager';
-import { PMDAnimationDriver } from '../../dungeon/dungeon-player/pmd-animation-driver';
-import type { Direction8 } from '../../dungeon/dungeon-player/pmd-animation-driver';
-import type { OffsetFrame } from '../../dungeon/dungeon-player/accessory-pose';
-import { provideSpriteFallback } from '../../dungeon/dungeon-player/sprite-fallback';
-import { pmdDirIndex } from '../../dungeon/grid-util';
+import { PokemonSpriteManager } from '../../../../features/dungeon/lib/dungeon-player/pokemon-sprite-manager';
+import { PMDAnimationDriver } from '../../../../features/dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../features/dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { OffsetFrame } from '../../../../features/dungeon/lib/dungeon-player/accessory-pose';
+import { provideSpriteFallback } from '../../../../features/dungeon/lib/dungeon-player/sprite-fallback';
+import { pmdDirIndex } from '../../../../features/dungeon/lib/grid-util';
 import type {
     SheetSize,
     SpriteViewerFrameState,

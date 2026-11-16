@@ -1,0 +1,1627 @@
+import { getItemDef, isThrowOnlyItem } from '../../../../shared/config/item-registry';
+import { addCombatBonus } from './entity-stats-factory';
+import type {
+    ItemCategoryId,
+    ItemDef,
+    ItemEffect,
+    RoomEffect,
+} from '../../../../shared/config/item-registry';
+import { EventBus, AppEvents } from '../../../../shared/events';
+import { MAX_LEVEL } from '../../../../shared/types/pokemon';
+import { itemNeedsPartyTarget } from '../../../../shared/lib/items/item-target';
+import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
+// `pmdGenerations` is gone from here on purpose: the learnset read the TM
+// path used to do inline is `canLearnMove` now, so the bag menu's "can't
+// learn it" row and this file's refusal ask one function (doc 03 §5).
+import { applyLevelUpsWithSummary, bankedLevel, canLearnMove, isLevelCapped, xpForLevel } from '../progression';
+import type { DownedTeammate, DungeonTurnStore } from './dungeon-turn.store';
+import type {
+    DungeonEntity,
+    GridPosition,
+    StatusType,
+    TurnEngineContext,
+} from './entity-types';
+import type { PPTracker } from './pp-tracker';
+import type { StatusEngine } from './status-engine';
+import { isEmbargoed, isMuzzled, statusBeamKey } from './status-engine';
+import { raiseTimedTravelSpeedTo } from './travel-speed';
+import {
+    iqHealMultiplier,
+    iqSurvivalist,
+    iqThrowDamageMultiplier,
+    iqPierceHurler,
+    iqGapProber,
+} from './iq-skills';
+import { chance, pick } from '../rng';
+import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
+import { DIRECTION_OFFSETS } from '../grid-util';
+import { itemThrowPath, thrownItemRest } from './item-throw-path';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { RangeResolver } from './range-resolver';
+import { CombatResolver } from './combat-resolver';
+import { logLine, type LogLine } from './log-line';
+import type { PeerItemFlight, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
+import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
+import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import { who } from './log-ref';
+
+
+/**
+ * Executes item effects from the data-driven registry (design doc 06 §4).
+ * One executor per ItemEffect kind; using and throwing share them —
+ * a thrown Sleep Seed feeds its eat effect to the target, PMD-style.
+ * Pure logic, no Phaser.
+ */
+/** Effect kinds a thrown item may deliver TO a teammate (no friendly fire). */
+/**
+ * The room orbs that work by putting a STATUS on every foe, and which one.
+ * A table rather than a chain of `if`s so a new orb of this shape is one
+ * row here plus one registry row — and so the three read as one family,
+ * which is what they are.
+ */
+const ROOM_STATUS: Record<'confuse-foes' | 'hold-foes' | 'sleep-foes', StatusType> = {
+    'confuse-foes': 'confusion',
+    'hold-foes': 'petrified',
+    'sleep-foes': 'sleep',
+};
+
+/**
+ * What a mouthful of Grimy Food can leave behind (doc 30 §1.2). One draw
+ * from this list, whatever its length — see the call site for why that
+ * matters to the seeded stream.
+ */
+const GRIMY_STATUSES: readonly StatusType[] = ['poison', 'sleep', 'muzzled'];
+
+/**
+ * The bag categories a Muzzled Pokémon cannot get to its mouth (doc 30
+ * §1.1, G4d): food, berries, seeds, drinks and Gummis. An ORB is not eaten
+ * and a TM is not eaten, so both still work — Muzzled is "cannot eat", not
+ * "cannot use items", and the difference is the whole reason it is a
+ * separate state from the Embargo the shipped move data names elsewhere.
+ *
+ * By CATEGORY rather than by effect kind, because the question is what the
+ * thing IS: a Reviver Seed heals nobody and is still a seed you swallow,
+ * and an Escape Orb restores belly to nobody and is still an orb you smash.
+ * Gummis are filed under `food`, so they are covered without a row.
+ */
+const EATEN_CATEGORIES: readonly ItemCategoryId[] = ['food', 'berry', 'seed', 'drink'];
+
+/**
+ * Does this Pokémon's held item make everything it throws pierce?
+ * (Pierce Band, doc 06 §2.) A lookup and never a stored flag, so the answer
+ * changes the instant the item does.
+ */
+export function thrownPierceFromHeldItem(entity: DungeonEntity): boolean {
+    if (!entity.heldItem) return false;
+    return getItemDef(entity.heldItem)?.held?.thrownPierce === true;
+}
+
+/**
+ * The effects a thrown item may apply to the TEAMMATE it hits, on that
+ * teammate's own client. Food is deliberately absent (`heal-belly`): an
+ * Apple thrown to a friend is CAUGHT and goes in their bag, and eating it
+ * is their decision (owner report 2026-09-25) — see `isCatchableThrow`.
+ */
+export function isSupportiveEffect(kind: string): boolean {
+    return kind === 'heal-hp' || kind === 'cure-status' || kind === 'restore-pp';
+}
+
+/**
+ * Does a teammate this item hits CATCH it? True for everything a throw does
+ * nothing with — no damage, no effect on hit: Apples, Gummis, orbs, TMs,
+ * held items. Those are handed over rather than spent (PMD's own rule for
+ * an item thrown at an ally), where they used to bounce off a teammate and
+ * vanish. Ammunition, and the berries and seeds that go off on whoever they
+ * hit, keep their hit semantics.
+ */
+export function isCatchableThrow(def: ItemDef): boolean {
+    return !def.throwable?.damage && !def.throwable?.applyEffectOnHit;
+}
+
+/**
+ * What a thrown item does to whoever it hits: the item's own damage, which
+ * Power Pitcher IQ raises. Read off the THROWER's body, so on the floor host
+ * it is the thrower's sheet that decides it (doc 55 ticket 8).
+ */
+export function thrownItemDamage(def: ItemDef, thrower: DungeonEntity): number {
+    return Math.round((def.throwable?.damage ?? 0) * iqThrowDamageMultiplier(thrower));
+}
+
+/** "<who> used the <what>!" — the line every orb and room effect opens with. */
+const usedItem = (user: DungeonEntity, item: string): LogLine =>
+    logLine('dungeon.log.item.used', { name: who(user), item });
+
+/** Effects representable by itemUsed without owner-only bag/PP/save state. */
+export function hostResolvesItem(def: ItemDef): boolean {
+    return def.effect.kind === 'heal-hp' || def.effect.kind === 'apply-status' ||
+        (def.effect.kind === 'room-effect' && def.effect.effect in ROOM_STATUS);
+}
+
+export interface ItemResolution {
+    hits: ReplicatedHit[];
+    self: PeerSelfEffect;
+    log: LogLine[];
+}
+
+/**
+ * What the floor host's board takes a thrown item's hit for (doc 55 ticket
+ * 8): an enemy or an escort. A player-side body is its owner's.
+ */
+function isHostResolvedTarget(target: DungeonEntity): boolean {
+    return !target.isPlayer && !target.isRemotePeer;
+}
+
+/** One body as a thrown item found it — what its hit is measured against. */
+interface BodyState {
+    hp: number;
+    level: number;
+    statuses: Set<string>;
+    stages: Record<string, number>;
+    position: GridPosition;
+}
+
+function bodyState(body: DungeonEntity): BodyState {
+    return {
+        hp: body.stats.hp,
+        level: body.stats.level,
+        statuses: new Set((body.statuses ?? []).map(status => status.type)),
+        stages: { ...(body.stats.statStages as unknown as Record<string, number>) },
+        position: { ...body.position },
+    };
+}
+
+/** The wire's account of one thrown-item hit: what changed, measured. */
+function hitFrom(body: DungeonEntity, before: BodyState, damage: number, fainted: boolean): ReplicatedHit {
+    const hit: ReplicatedHit = body.id.startsWith('escort-')
+        ? { targetEscortId: body.id, damage }
+        : { targetEnemyId: body.id, damage };
+    const after = new Set<string>((body.statuses ?? []).map(entry => entry.type));
+    const status = [...after].filter(type => !before.statuses.has(type));
+    if (status.length > 0) hit.status = status;
+    // A thrown cure, or a status the new one superseded: gone on every copy.
+    const cured = [...before.statuses].filter(type => !after.has(type));
+    if (cured.length > 0) hit.cured = cured;
+    if (body.stats.level !== before.level) hit.levelAfter = body.stats.level;
+    const stages = body.stats.statStages as unknown as Record<string, number>;
+    const boosts: Record<string, number> = {};
+    for (const [key, stage] of Object.entries(before.stages)) {
+        if (stages[key] !== stage) boosts[key] = stages[key] - stage;
+    }
+    if (Object.keys(boosts).length > 0) hit.boosts = boosts;
+    // An overkill's clamp to 0 is not a heal.
+    const healed = fainted ? 0 : body.stats.hp - (before.hp - damage);
+    if (healed > 0) hit.heal = healed;
+    const { x, y } = body.position;
+    if (x !== before.position.x || y !== before.position.y) {
+        hit.displacement = { from: before.position, to: { x, y } };
+    }
+    hit.hpAfter = Math.max(0, body.stats.hp);
+    if (fainted) hit.fainted = true;
+    return hit;
+}
+
+/** What the floor host's board made of one thrown item (`resolveHostThrow`). */
+export interface HostThrowResolution {
+    /** The flight on the host's board: thrower's tile → where it stopped. */
+    flight: PeerItemFlight;
+    /** One hit per body the host owns on the line, in flight order. */
+    hits: ReplicatedHit[];
+    /** Enemies it knocked out, in the order they fell. */
+    defeats: string[];
+}
+
+/** One of the leader's throws, for the floor host to resolve (`sendThrow`). */
+export interface HostThrowRequest {
+    itemKey: string;
+    /** The thrower's body: the scene reads its `CombatSheet` off it. */
+    thrower: DungeonEntity;
+    direction: Direction8;
+    /** Swing start → the item leaving the hand (the whirl). */
+    hitDelayMs: number;
+}
+
+/**
+ * A throw that met nothing the floor host owns (the floor, a wall, a catch,
+ * a body), as its whirl starts (`announceThrow`): where it really flies, and
+ * how long the whirl holds it. Its thrower resolves it, so this is the cue
+ * that lets every other screen play it in the thrower's order.
+ */
+export interface LocalThrowCue {
+    itemKey: string;
+    direction: Direction8;
+    flight: PeerItemFlight;
+    /** Swing start → the item leaving the hand (the whirl). */
+    hitDelayMs: number;
+}
+
+/**
+ * How a host-resolved throw ended for its thrower: its outcome was drawn,
+ * the host refused it, or no answer came in time.
+ */
+export type HostThrowSettlement = 'drawn' | 'refused' | 'lost';
+
+/**
+ * Where a host-resolved throw that met nothing on the host's board came to
+ * rest (doc 55 ticket 8): the end of its flight, when the host said it
+ * landed. Its THROWER puts it down there — the one client whose bag it left,
+ * so the drop is ordered exactly once. Undefined for a throw that hit
+ * something, or vanished.
+ */
+export function thrownItemRestingAt(item: {
+    flight?: PeerItemFlight;
+    hits?: readonly ReplicatedHit[];
+    log: readonly LogLine[];
+}): GridPosition | undefined {
+    if (!item.flight || (item.hits?.length ?? 0) > 0) return undefined;
+    return item.log.some(line => line.key === 'dungeon.log.item.throw-landed') ? { ...item.flight.to } : undefined;
+}
+
+/** A throw on its way to the floor host. Settles once its outcome is drawn. */
+export interface HostThrowTicket {
+    settled: Promise<HostThrowSettlement>;
+}
+
+export class ItemUseHandler {
+    /** Installed only on host-combat floors. Bag validation/spending stays here. */
+    partyItemsEnabled?: () => boolean;
+    sendUse?: (itemKey: string, user: DungeonEntity, resolve: boolean) => void;
+    /** Host-combat floors: a throw at a host-owned body goes here (`throwViaHost`). */
+    sendThrow?: (request: HostThrowRequest) => HostThrowTicket | null;
+    /** A party floor: a throw resolved here goes on the wire as it starts. */
+    announceThrow?: (cue: LocalThrowCue) => void;
+
+    /** Synchronous: the caller holds this action's private RNG stream. */
+    resolveHostUse(itemKey: string, user: DungeonEntity, context: TurnEngineContext, resolve = true): ItemResolution {
+        const def = getItemDef(itemKey);
+        const result: ItemResolution = { hits: [], self: {}, log: [] };
+        if (!def) return result;
+        const say = (key: string | LogLine, params?: Parameters<TurnEngineContext['addMessage']>[1]) =>
+            result.log.push(typeof key === 'string' ? logLine(key, params) : key);
+        const effect = def.effect;
+        if (resolve && effect.kind === 'heal-hp') {
+            const amount = Math.min(Math.round(effect.amount * iqHealMultiplier(user)), user.stats.maxHp - user.stats.hp);
+            result.self.heal = Math.max(0, amount);
+            say('dungeon.log.item.heal-hp', { name: who(user), item: def.name, amount });
+        } else if (resolve && effect.kind === 'apply-status') {
+            // The actor is a detached mirror, including for the host's own use.
+            if (this.statusEngine?.apply(user, effect.status, say)) result.self.status = [effect.status];
+        } else if (resolve && effect.kind === 'room-effect' && effect.effect in ROOM_STATUS) {
+            say(usedItem(user, def.name));
+            const status = ROOM_STATUS[effect.effect as keyof typeof ROOM_STATUS];
+            for (const enemy of this.getRoomEnemies(user, context)) {
+                if (!this.statusEngine?.apply(enemy, status, say)) continue;
+                result.hits.push({ targetEnemyId: enemy.id, damage: 0, status: [status], hpAfter: enemy.stats.hp });
+            }
+            if (result.hits.length === 0) say('story.dungeon.item.orb-no-effect');
+        } else {
+            // Owner-only effects (belly, PP, teaching, permanent stats) have
+            // already happened locally. Only their use/eat cue is shared.
+            say(EATEN_CATEGORIES.includes(def.category) ? 'dungeon.log.item.ate' : 'dungeon.log.item.used', {
+                name: who(user), item: def.name,
+            });
+        }
+        return result;
+    }
+
+    constructor(
+        private readonly store: DungeonTurnStore,
+        private ppTracker?: PPTracker,
+        private statusEngine?: StatusEngine,
+        /** Missed throws land as floor items (doc 06 §3.6). */
+        private dungeonState?: {
+            getTileStateAt(x: number, y: number): { hasItem?: { pickedUp: boolean } } | undefined;
+            setItemAt(x: number, y: number, itemKey: string, count?: number): void;
+        },
+    ) {}
+
+    /**
+     * Use a bag item. `targetId` is the party member the bag menu picked
+     * (owner, 2026-09-21) — absent means the user, which is every flow that
+     * existed before the picker.
+     *
+     * `chosenMove` is the SECOND thing the bag menu may have picked (owner,
+     * 2026-09-22): which move an Elixir tops up. It arrives as a value and
+     * never as a callback, because the pick has to happen BEFORE the action
+     * commits — an item use is one committed action for turn order, the same
+     * convention confusion follows when it rewrites a direction at commit
+     * time. Absent means "nobody chose", and every effect that could use one
+     * falls back to the automatic pick it has always made: an AI ally's use,
+     * a thrown Leppa Berry, a peer's supportive throw landing on us.
+     */
+    async useItem(
+        itemKey: string,
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        targetId?: string,
+        chosenMove?: string,
+    ): Promise<boolean> {
+        if (!this.hasItem(itemKey, context)) return false;
+        const def = getItemDef(itemKey);
+        if (!def) {
+            context.addMessage('dungeon.log.item.unknown');
+            return false;
+        }
+
+        if (isThrowOnlyItem(def)) return false;
+
+        // Embargo (doc 30 §1.1): the USER's state, where Muzzled below is
+        // the eater's — "can't use items" is a fact about whose hand is in
+        // the bag. So an embargoed leader cannot feed its partner either,
+        // and a leader feeding an embargoed partner is not refused: that
+        // partner is not the one using anything. Same refusal shape as the
+        // muzzle: no item spent, no turn spent.
+        if (isEmbargoed(entity)) {
+            context.addMessage('dungeon.log.status.embargo.blocked', {
+                name: who(entity),
+                item: def.name,
+            });
+            return false;
+        }
+
+        const target = this.resolveUseTarget(def, entity, context, targetId);
+        if (!target) return false;
+
+        // Muzzled (doc 30 §1.1, G4d): the one gate, on the one path that
+        // means "put this in your mouth". Deliberately NOT in `throwItem`:
+        // throwing a Sleep Seed at a foe is the foe eating it, and a muzzle
+        // on your own face has nothing to say about that. Refused without
+        // spending the item or the turn — `useItem`'s `false` is already the
+        // "that did not happen" answer every caller handles.
+        //
+        // The muzzle checked is the EATER's, which is the target the bag menu
+        // picked and not necessarily the one holding the bag: "cannot eat" is
+        // a fact about a mouth, so a muzzled leader can still feed an Oran
+        // Berry to the partner, and a muzzled PARTNER refuses one held out to
+        // them. With no target picked the two are the same Pokémon, which is
+        // this gate exactly as it shipped.
+        if (EATEN_CATEGORIES.includes(def.category) && isMuzzled(target)) {
+            context.addMessage('dungeon.log.status.muzzled.blocked', {
+                name: who(target),
+                item: def.name,
+            });
+            return false;
+        }
+
+        const sendUse = this.partyItemsEnabled?.() ? this.sendUse : undefined;
+        if (sendUse && target === entity && hostResolvesItem(def)) {
+            this.store.removeFromInventory(itemKey);
+            sendUse(itemKey, entity, true);
+            return true;
+        }
+
+        // The EATER is both user and target: `restore-pp`, `teach-move`,
+        // `iq-gain` and the rest read only `target`, and the two kinds that
+        // read `user` (`damage`'s facing tile, `escape`'s exit column) never
+        // take a party target, so for them this is still `entity, entity`.
+        const used = await this.execute(def.effect, def, target, target, context, chosenMove);
+        if (used) {
+            this.store.removeFromInventory(itemKey);
+            sendUse?.(itemKey, entity, false);
+            // Orb flash etc. — the scene resolves and plays the particle
+            if (def.particle) {
+                EventBus.emit(AppEvents.PLAY_PARTICLE, { key: def.particle, mode: 'once' });
+            }
+        }
+        return used;
+    }
+
+    /**
+     * Who eats it (owner, 2026-09-21).
+     *
+     * `itemNeedsPartyTarget` is the SAME predicate the bag menu asks before
+     * it offers a picker, so an id arriving for an item that has no
+     * per-Pokémon target is ignored rather than honoured — a Blast Seed
+     * still goes off in front of the user no matter what the action carried.
+     *
+     * A target that is no longer there is refused out loud and the item is
+     * NOT consumed: between opening the picker and the turn resolving, an
+     * ally can faint, be recruited away or leave with a departing peer, and
+     * silently feeding the Max Elixir to the leader instead would spend it
+     * on the one Pokémon the player just chose not to.
+     *
+     * A peer's Pokémon is never a candidate — it is a cosmetic mirror that
+     * presence re-clamps within a tick (doc 10 §2 owner authority), so any
+     * effect applied here would be a lie. Throwing is still how you help one.
+     */
+    private resolveUseTarget(
+        def: ItemDef,
+        user: DungeonEntity,
+        context: TurnEngineContext,
+        targetId?: string,
+    ): DungeonEntity | null {
+        if (!targetId || targetId === user.id || !itemNeedsPartyTarget(def)) return user;
+        const ally = (context.getAllAllies?.() ?? []).find(member => member.id === targetId);
+        if (!ally || ally.isRemotePeer || ally.stats.hp <= 0) {
+            context.addMessage('dungeon.log.item.target-gone');
+            return null;
+        }
+        return ally;
+    }
+
+    /**
+     * Ammunition aims at the nearest foe ahead; other items follow facing.
+     * Piercing throws continue down the aimed line. Doc 06 §3.2.
+     */
+    async throwItem(
+        itemKey: string,
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+    ): Promise<boolean> {
+        if (!this.hasItem(itemKey, context)) return false;
+        const def = getItemDef(itemKey);
+        if (!def) return false;
+
+        // Embargo covers the throw as well (doc 30 §1.1): a throw is the
+        // other half of the bag menu's "use", and a Blast Seed hurled at a
+        // foe is exactly the item use the move exists to shut. Checked
+        // before the flight is even computed, so nothing is spent.
+        if (isEmbargoed(entity)) {
+            context.addMessage('dungeon.log.status.embargo.blocked', {
+                name: who(entity),
+                item: def.name,
+            });
+            return false;
+        }
+
+        // Confusion (EoS): the item may fly off in a random direction. The
+        // thrower turns to face it, so the flight, the sprite and the
+        // `direction` a co-op host is sent all agree.
+        const flail = context.confusedThrowDirection?.(entity);
+        if (flail) entity.direction = flail;
+
+        const itemName = def.name;
+        // Three ways to pierce, ORed: the ammunition's own shape, the Pierce
+        // Hurler IQ skill, and the Pierce Band in the thrower's hand (doc 06
+        // §2). The band is read live off `heldItem` — same idiom as the
+        // status-immunity hook — so giving it away mid-floor takes the
+        // pierce with it.
+        const pierce =
+            (def.throwable?.pierce ?? false) ||
+            iqPierceHurler(entity) ||
+            thrownPierceFromHeldItem(entity);
+        // Gap Prober IQ lets a thrown item fly over allies to reach a foe.
+        const gapProber = iqGapProber(entity);
+        const { path, targets, landing } = itemThrowPath(
+            def, entity.position, entity.direction, entity.id, context, pierce, gapProber,
+        );
+        const rest = targets.length === 0 && this.dungeonState
+            ? thrownItemRest(path, pos => {
+                const item = this.dungeonState!.getTileStateAt(pos.x, pos.y)?.hasItem;
+                return !!item && !item.pickedUp;
+            })
+            : undefined;
+        // A Reviver Seed thrown at the body (doc 10 §5, owner 2026-09-21 —
+        // "just throw the reviver seed at the corpse"). A downed teammate is
+        // NOT an entity on anybody's grid, so `targets` can never contain
+        // one: the flight has to be asked about the shared downed list
+        // separately, and the seed stops at the first body it reaches.
+        const body = this.downedTeammateOnPath(def, path, targets);
+        // A teammate CATCHES a throw that does nothing on hit (doc 06 §3.6,
+        // owner 2026-09-25): the first one it reaches takes it, and the
+        // flight ends there. Nothing earlier on a piercing line was touched
+        // by it either — that is what "does nothing on hit" means.
+        const catcher = !body && isCatchableThrow(def)
+            ? targets.find(t => t.isRemotePeer || t.isAlly || t.isPlayer)
+            : undefined;
+
+        // Host-combat floor (doc 55 ticket 8): a throw that reaches anything
+        // the floor host owns is the host's to resolve. A body, a catch and a
+        // miss stay here — they are about bags and teammates, which are ours.
+        const sendThrow = this.partyItemsEnabled?.() ? this.sendThrow : undefined;
+        if (sendThrow && !body && !catcher && targets.some(isHostResolvedTarget)) {
+            return this.throwViaHost(itemKey, def, entity, targets, context, sendThrow);
+        }
+
+        context.addMessage('dungeon.log.item.threw', {
+            name: who(entity),
+            item: itemName,
+        });
+        const from = { ...entity.position };
+        const to = body ? { x: body.x, y: body.y } : catcher ? { ...catcher.position } : rest ?? landing;
+        // Before our own flight starts, not after it: the drop it ends in is
+        // reported at the landing, and a teammate who heard of the item first
+        // saw it appear on the floor with no throw (playtest 2026-10-06).
+        this.announceThrow?.({
+            itemKey,
+            direction: entity.direction,
+            flight: { from, to: { ...to }, pierce, impactMs: Math.round(itemThrowFlightMs(from, to)) },
+            hitDelayMs: ITEM_THROW_LAUNCH_MS,
+        });
+        // Scene plays the arc/pierce tween along the flight path (doc 06 §3.6)
+        const animations: Promise<void>[] = [];
+        EventBus.emit(AppEvents.ITEM_THROWN, {
+            itemKey,
+            from,
+            to,
+            pierce,
+            animate: animation => { animations.push(animation); },
+        });
+        await Promise.all(animations);
+        if (body) {
+            // The seed breaks on the body rather than landing as loot: it is
+            // spent here and the SCENE turns it into the host-ordered revive
+            // (and refunds it if the host says they are already up).
+            this.store.removeFromInventory(itemKey);
+            context.addMessage('dungeon.log.party.peer-revive-sent', {
+                item: indefiniteItem(itemKey),
+                name: body.name,
+            });
+            EventBus.emit(AppEvents.PEER_REVIVE_REQUEST, {
+                peerId: body.peerId,
+                itemKey,
+                thrown: true,
+            });
+            return true;
+        }
+        if (targets.length === 0) {
+            // Nothing in the flight path: the item lands on the last open
+            // tile — for a straight throw that's the tile hugging the wall
+            // it smacked into (doc 06 §3.6), not thin air.
+            if (rest) {
+                this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
+                EventBus.emit(AppEvents.ITEM_DROPPED, { ...rest, itemKey });
+            }
+            context.addMessage(
+                rest
+                    ? logLine('dungeon.log.item.throw-landed', { item: itemName })
+                    : logLine('dungeon.log.item.throw-vanished'),
+            );
+            this.store.removeFromInventory(itemKey);
+            return true;
+        }
+
+        if (catcher) return this.catchThrow(itemKey, itemName, catcher, path, context);
+
+        for (const target of targets) {
+            // A remote teammate mirror is cosmetic — presence re-clamps it
+            // within a tick, so local effects are lies. Supportive throws
+            // instead ride an intent to the OWNER, who applies the real
+            // effect (doc 10 §2 owner authority). Thrown damage at peers
+            // stays out (friendly-fire policy undecided).
+            if (target.isRemotePeer) {
+                this.throwAtTeammate(def, itemKey, target, context);
+                continue;
+            }
+            // Orbs activate through Use, not Throw. A hit used to consume the
+            // orb with no outcome line because it has no throwable effect.
+            if (def.category === 'orb' && !def.throwable?.applyEffectOnHit) {
+                context.addMessage('story.dungeon.item.orb-thrown', {
+                    name: who(target),
+                });
+            }
+            if (def.throwable?.damage) {
+                await this.dealDamage(target, thrownItemDamage(def, entity), entity, context, itemName);
+            }
+            if (def.throwable?.applyEffectOnHit) {
+                await this.execute(def.effect, def, entity, target, context);
+                // Item-inflicted enemy statuses ride the same replication
+                // channel as move-inflicted ones (doc 10 §2.1) — otherwise
+                // a non-host's sleep seed slept the enemy locally only
+                if (
+                    def.effect.kind === 'apply-status' &&
+                    !target.isPlayer &&
+                    !target.isAlly
+                ) {
+                    context.reportEnemyItemEffect?.(target.id, [def.effect.status]);
+                }
+            }
+        }
+
+        this.store.removeFromInventory(itemKey);
+        return true;
+    }
+
+    /**
+     * A thrown item reached a remote teammate's mirror. Supportive throws
+     * ride an intent to the OWNER, who applies the real effect (doc 10 §2
+     * owner authority); anything else bounces off.
+     */
+    private throwAtTeammate(
+        def: ItemDef,
+        itemKey: string,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+    ): void {
+        if (def.throwable?.applyEffectOnHit && isSupportiveEffect(def.effect.kind)) {
+            EventBus.emit(AppEvents.PEER_ITEM_HIT, {
+                peerEntityId: target.id,
+                itemKey,
+            });
+            context.addMessage('dungeon.log.item.throw-hit', {
+                item: def.name,
+                name: who(target),
+            });
+        } else {
+            context.addMessage('dungeon.log.item.throw-bounced', {
+                item: def.name,
+                name: who(target),
+            });
+        }
+    }
+
+    /**
+     * The thrower's half of a host-resolved throw (doc 55 ticket 8). The item
+     * leaves the bag at decision time, as PP does for a strike; a teammate on
+     * the line is still reached from here. Then the throw goes to the floor
+     * host, and what it did to anything else — flight, numbers, statuses, a
+     * warp, the log — lands when its outcome does (`sendThrow`). Nothing is
+     * rolled here.
+     *
+     * A refusal hands the item back: the host says the throw never happened.
+     * A silence does not, because a late outcome still lands on every copy.
+     * (A host whose board had nothing on the line answers with where the item
+     * came to rest; the scene puts it down, `thrownItemRestingAt`.)
+     */
+    private async throwViaHost(
+        itemKey: string,
+        def: ItemDef,
+        entity: DungeonEntity,
+        targets: readonly DungeonEntity[],
+        context: TurnEngineContext,
+        send: NonNullable<ItemUseHandler['sendThrow']>,
+    ): Promise<boolean> {
+        this.store.removeFromInventory(itemKey);
+        for (const target of targets) {
+            if (target.isRemotePeer) this.throwAtTeammate(def, itemKey, target, context);
+        }
+        const ticket = send({ itemKey, thrower: entity, direction: entity.direction, hitDelayMs: ITEM_THROW_LAUNCH_MS });
+        const settled: HostThrowSettlement = ticket ? await ticket.settled : 'refused';
+        if (settled === 'refused') this.store.addToInventory(itemKey);
+        if (settled !== 'drawn') {
+            context.addMessage('dungeon.log.party.throw-lost', { name: who(entity), item: def.name });
+        }
+        return true;
+    }
+
+    /**
+     * FLOOR HOST: a thrown item, resolved from the thrower's body (doc 55
+     * ticket 8) — on a mirror its `CombatSheet` was folded onto, standing on
+     * its ordered tile and facing the way it threw. The flight is this
+     * board's: the same `itemThrowPath` the thrower's own screen walks, with
+     * the sheet's pierce and Gap Prober. Each body the host owns on it (an
+     * enemy, an escort) takes the hit for real: the item's damage (Power
+     * Pitcher read off the sheet) and its on-hit effect, through the same
+     * executors a local throw uses. A player-side body is skipped — its
+     * owner's, and the thrower already reached it.
+     *
+     * Synchronous on purpose: the caller holds the action's private RNG
+     * stream (`resolvePartyThrow`). Lines go to `context.addMessage` and
+     * nothing is defeated here — the fallen are returned, and the ordered
+     * `enemyDefeated` that follows does the rest on every screen. The item
+     * is never put down here: with nothing on the line, the flight ends on
+     * its resting tile and the thrower drops it.
+     */
+    resolveHostThrow(itemKey: string, thrower: DungeonEntity, context: TurnEngineContext): HostThrowResolution {
+        const from = { ...thrower.position };
+        const def = getItemDef(itemKey);
+        if (!def) return { flight: { from, to: from, pierce: false }, hits: [], defeats: [] };
+        const pierce =
+            (def.throwable?.pierce ?? false) || iqPierceHurler(thrower) || thrownPierceFromHeldItem(thrower);
+        const { path, targets, landing } = itemThrowPath(
+            def, from, thrower.direction, thrower.id, context, pierce, iqGapProber(thrower),
+        );
+        context.addMessage('dungeon.log.item.threw', { name: who(thrower), item: def.name });
+        const flightTo = (to: GridPosition): PeerItemFlight => ({
+            from, to: { ...to }, pierce, impactMs: Math.round(itemThrowFlightMs(from, to)),
+        });
+        if (targets.length === 0) {
+            const rest = this.dungeonState
+                ? thrownItemRest(path, pos => {
+                    const item = this.dungeonState!.getTileStateAt(pos.x, pos.y)?.hasItem;
+                    return !!item && !item.pickedUp;
+                })
+                : undefined;
+            context.addMessage(rest
+                ? logLine('dungeon.log.item.throw-landed', { item: def.name })
+                : logLine('dungeon.log.item.throw-vanished'));
+            return { flight: flightTo(rest ?? landing), hits: [], defeats: [] };
+        }
+        const hits: ReplicatedHit[] = [];
+        const defeats: string[] = [];
+        for (const target of targets.filter(isHostResolvedTarget)) {
+            const before = bodyState(target);
+            let damage = 0;
+            if (def.category === 'orb' && !def.throwable?.applyEffectOnHit) {
+                context.addMessage('story.dungeon.item.orb-thrown', { name: who(target) });
+            }
+            if (def.throwable?.damage) {
+                damage = thrownItemDamage(def, thrower);
+                this.woundWithItem(target, damage, thrower, context, def.name);
+            }
+            const fainted = before.hp > 0 && target.stats.hp <= 0;
+            if (fainted) {
+                target.stats.hp = 0;
+                context.addMessage('dungeon.log.combat.fainted', { name: who(target) });
+                if (!target.isAlly) defeats.push(target.id);
+            } else if (def.throwable?.applyEffectOnHit && def.effect.kind !== 'damage' && def.effect.kind !== 'teach-move') {
+                this.executeSync(def.effect, def, thrower, target, context);
+            }
+            hits.push(hitFrom(target, before, damage, fainted));
+        }
+        return { flight: flightTo(landing), hits, defeats };
+    }
+
+    /**
+     * A teammate caught the thrown item. Exactly ONE bag ends up with it.
+     *
+     * A local ally shares our bag, so a catch is the item staying where it
+     * was: nothing is spent, only the turn.
+     *
+     * A remote teammate's bag lives on THEIR client, so the item cannot be
+     * written into it from here. It leaves our bag and lands as a real floor
+     * item at their feet, addressed to them — the same `ITEM_DROPPED` a miss
+     * makes, with the catcher named. Their client picks it up through the
+     * ordinary pickup and claim (`TurnEngine.catchThrownItem`), which is
+     * what makes it transfer once: the host orders the drop exactly once and
+     * the tile is claimed exactly once, so no retry, echo or race can put it
+     * in two bags. If their bag is full, or they never get the event, it is
+     * still on the floor for anyone to pick up — never lost.
+     *
+     * Landing backtracks off a tile that already holds an item, exactly as a
+     * miss does, rather than overwriting what the teammate is standing on.
+     */
+    private catchThrow(
+        itemKey: string,
+        itemName: string,
+        catcher: DungeonEntity,
+        path: readonly GridPosition[],
+        context: TurnEngineContext,
+    ): boolean {
+        if (!catcher.isRemotePeer) {
+            context.addMessage('dungeon.log.item.throw-caught', {
+                name: who(catcher),
+                item: itemName,
+            });
+            return true;
+        }
+        const reach = path.findIndex(
+            p => p.x === catcher.position.x && p.y === catcher.position.y,
+        );
+        const flight = reach < 0 ? path : path.slice(0, reach + 1);
+        const rest = this.dungeonState
+            ? thrownItemRest(flight, pos => {
+                const item = this.dungeonState!.getTileStateAt(pos.x, pos.y)?.hasItem;
+                return !!item && !item.pickedUp;
+            })
+            : undefined;
+        this.store.removeFromInventory(itemKey);
+        if (!rest) {
+            context.addMessage('dungeon.log.item.throw-vanished');
+            return true;
+        }
+        this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
+        EventBus.emit(AppEvents.ITEM_DROPPED, {
+            ...rest,
+            itemKey,
+            catcherEntityId: catcher.id,
+        });
+        context.addMessage('dungeon.log.item.throw-passed', {
+            name: who(catcher),
+            item: itemName,
+        });
+        return true;
+    }
+
+    // ─── effect executors (doc 06 §4) ───
+
+    /**
+     * Use a reviving item on a DOWNED teammate, chosen in the bag (doc 10
+     * §5, owner 2026-09-21 — "use and choose a teammate"). No range gate:
+     * the picker is the aim.
+     *
+     * The seed is spent HERE — the bag is this handler's business — and the
+     * intent is the scene's, because only it can talk to the floor host and
+     * only it can put the seed back when the host refuses. `false` means
+     * nothing was spent: no such item, not a reviving one, or that teammate
+     * is not on the store's downed list (the bag menu only offers bodies that
+     * are, so this is the race-with-a-revive guard rather than the UI's).
+     *
+     * Deliberately NOT gated by Muzzled (doc 30 §1.1), on the same reading
+     * `throwItem` already takes: the seed goes in the TEAMMATE's mouth, and a
+     * muzzle on your own face has nothing to say about that. `useItem` is the
+     * path that means "eat this yourself", and that is where the gate lives.
+     *
+     * Embargo DOES gate it: that one is about the hand in the bag, not the
+     * mouth, and `user` is whose hand it is. Optional because the leader is
+     * the only one who can reach this path, and a caller that does not say
+     * so is simply not asking.
+     */
+    useReviveOnTeammate(
+        itemKey: string,
+        peerId: string,
+        context: TurnEngineContext,
+        user?: DungeonEntity,
+    ): boolean {
+        if (!this.hasItem(itemKey, context)) return false;
+        const def = getItemDef(itemKey);
+        if (!def || def.effect.kind !== 'revive') return false;
+        if (user && isEmbargoed(user)) {
+            context.addMessage('dungeon.log.status.embargo.blocked', {
+                name: who(user),
+                item: def.name,
+            });
+            return false;
+        }
+        const body = this.store.downedTeammates().find(p => p.peerId === peerId);
+        if (!body) return false;
+        this.store.removeFromInventory(itemKey);
+        context.addMessage('dungeon.log.party.peer-revive-sent', {
+            item: indefiniteItem(itemKey),
+            name: body.name,
+        });
+        EventBus.emit(AppEvents.PEER_REVIVE_REQUEST, { peerId, itemKey });
+        return true;
+    }
+
+    /**
+     * The first fallen teammate this throw reaches, if the item can revive
+     * one at all. Undefined for every other item and every throw that hits a
+     * standing body first — a live target is closer to the thrower than a
+     * body further down the same line, so the entity wins that tie.
+     */
+    private downedTeammateOnPath(
+        def: ItemDef,
+        path: readonly GridPosition[],
+        targets: readonly DungeonEntity[],
+    ): DownedTeammate | undefined {
+        if (def.effect.kind !== 'revive') return undefined;
+        const downed = this.store.downedTeammates();
+        if (downed.length === 0) return undefined;
+        // path[0] is the thrower's own tile — a seed dropped on your own feet
+        // revives nobody.
+        for (let step = 1; step < path.length; step++) {
+            const tile = path[step];
+            const hitsEntityHere = targets.some(
+                t => t.position.x === tile.x && t.position.y === tile.y,
+            );
+            if (hitsEntityHere) return undefined;
+            const body = downed.find(p => p.x === tile.x && p.y === tile.y);
+            if (body) return body;
+        }
+        return undefined;
+    }
+
+    /**
+     * Apply a teammate's thrown supportive item to OUR live player — the
+     * receiving end of the itemHitPeer intent. The thrower already paid
+     * the item; only the effect lands here.
+     *
+     * A REVIVE is deliberately not in `isSupportiveEffect`: a standing
+     * teammate cannot be revived, so a seed that hits one bounces (the line
+     * the thrower already gets), and the downed case never comes through here
+     * — it has no entity to hit and rides PEER_REVIVE_REQUEST instead.
+     */
+    async applyPeerThrownItem(
+        itemKey: string,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+    ): Promise<boolean> {
+        const def = getItemDef(itemKey);
+        // The SENDER's rule, re-asked on arrival: only an item that goes off
+        // on whoever it hits may be applied here. A stale or forged
+        // `itemHitPeer` naming an Apple must not make us eat it — a thrown
+        // Apple is caught into the bag instead (`isCatchableThrow`).
+        if (!def?.throwable?.applyEffectOnHit || !isSupportiveEffect(def.effect.kind)) {
+            return false;
+        }
+        return this.execute(def.effect, def, target, target, context);
+    }
+
+    private async execute(
+        effect: ItemEffect,
+        def: ItemDef,
+        user: DungeonEntity,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+        /** The move the player chose for a single-move PP item, if they did. */
+        chosenMove?: string,
+    ): Promise<boolean> {
+        const name = def.name;
+        if (effect.kind === 'damage') {
+            // Eaten/used blast items hit the tile in front of the user
+            const offset = DIRECTION_OFFSETS[user.direction];
+            const frontTarget =
+                target !== user
+                    ? target
+                    : offset
+                      ? context.getEntityAt({
+                            x: user.position.x + offset.x,
+                            y: user.position.y + offset.y,
+                        })
+                      : undefined;
+            if (!frontTarget || frontTarget.id === user.id) {
+                context.addMessage('dungeon.log.item.used-nothing', {
+                    name: who(user),
+                    item: name,
+                });
+                return true;
+            }
+            await this.dealDamage(frontTarget, effect.amount, user, context, name);
+            return true;
+        }
+        if (effect.kind === 'teach-move') return this.teachMove(effect.move, def, target, context);
+        return this.executeSync(effect, def, user, target, context, chosenMove);
+    }
+
+    /**
+     * Every effect that finishes without waiting on anything — all but a
+     * blast item's damage (the defeat pipeline) and a TM (the keep-4 prompt).
+     * Split out so the floor host can resolve a thrown item's effect inside
+     * the action's own RNG stream, which an `await` would leak out of
+     * (`resolveHostThrow`, doc 55 ticket 8).
+     */
+    private executeSync(
+        effect: Exclude<ItemEffect, { kind: 'damage' | 'teach-move' }>,
+        def: ItemDef,
+        user: DungeonEntity,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+        chosenMove?: string,
+    ): boolean {
+        const name = def.name;
+        switch (effect.kind) {
+            case 'heal-hp': {
+                // Wise Healer IQ skill boosts healing by 15%.
+                const amount = Math.round(effect.amount * iqHealMultiplier(target));
+                const healed = Math.min(amount, target.stats.maxHp - target.stats.hp);
+                target.stats.hp += healed;
+                context.addMessage('dungeon.log.item.heal-hp', {
+                    name: who(target),
+                    item: name,
+                    amount: healed,
+                });
+                return true;
+            }
+
+            case 'heal-belly': {
+                this.store.restoreBelly(effect.amount);
+                context.addMessage('dungeon.log.item.heal-belly', {
+                    name: who(target),
+                    item: name,
+                    amount: effect.amount,
+                });
+                // Survivalist IQ: 50% chance to shrug off Grimy Food's risk.
+                // The resist roll is drawn only when the risk would have fired
+                // AND the eater has the skill, so non-holders keep the stream.
+                if (effect.grimyRisk && chance(BALANCE.grimyStatusChance)) {
+                    if (!(iqSurvivalist(target) && chance(0.5))) {
+                        // Muzzled joins poison and sleep here (doc 30 §1.1,
+                        // G4d). It is the one G4d state EoS gives no producer
+                        // at all — no move, no trap, no item — and rotten
+                        // food is where it belongs: a mouthful so foul the
+                        // eater will not face another. `pick` draws exactly
+                        // one number, the same as the `chance(0.5)` it
+                        // replaces, so the seeded stream keeps its shape.
+                        const status = pick(GRIMY_STATUSES);
+                        this.statusEngine?.apply(target, status, (key, params) =>
+                            context.addMessage(key, params),
+                        );
+                    }
+                }
+                return true;
+            }
+
+            case 'restore-pp': {
+                if (!this.ppTracker) return false;
+                if (effect.amount === 'all') {
+                    this.ppTracker.restoreAllPP(target.id);
+                    context.addMessage('dungeon.log.item.pp-all', {
+                        name: who(target),
+                        item: name,
+                    });
+                    return true;
+                }
+                const slots = this.ppTracker.getMoveSlotsForEntity(target.id);
+                // A chosen move is honoured or REFUSED, never quietly swapped
+                // for the automatic pick — the same call `resolveUseTarget`
+                // makes about a party member who left between the pick and the
+                // turn: spending the Elixir on a move the player just chose
+                // not to is worse than not spending it at all. The item
+                // survives both refusals.
+                if (chosenMove !== undefined) {
+                    const picked = slots?.find(s => s.name === chosenMove);
+                    if (!picked) {
+                        context.addMessage('dungeon.log.item.pp-move-gone', {
+                            name: who(target),
+                            move: chosenMove,
+                        });
+                        return false;
+                    }
+                    if (picked.currentPp >= picked.maxPp) {
+                        context.addMessage('dungeon.log.item.pp-move-full', {
+                            move: chosenMove,
+                        });
+                        return false;
+                    }
+                }
+                const slot =
+                    chosenMove !== undefined
+                        ? slots?.find(s => s.name === chosenMove)
+                        : slots?.find(s => s.currentPp < s.maxPp);
+                if (!slot) {
+                    context.addMessage('dungeon.log.item.pp-full');
+                    return false;
+                }
+                this.ppTracker.restorePP(target.id, slot.name, effect.amount);
+                context.addMessage('dungeon.log.item.pp-one', {
+                    name: who(target),
+                    item: name,
+                    move: slot.name,
+                });
+                return true;
+            }
+
+            case 'cure-status': {
+                if (!this.statusEngine) return false;
+                const present = target.statuses ?? [];
+                const toCure =
+                    effect.statuses === 'all'
+                        ? present.map(s => s.type)
+                        : effect.statuses.filter(s => present.some(p => p.type === s));
+                if (toCure.length === 0) {
+                    context.addMessage('dungeon.log.item.ate-nothing', {
+                        name: who(target),
+                        item: name,
+                    });
+                    return true; // still consumed
+                }
+                for (const status of toCure) {
+                    this.statusEngine.cure(target, status, (key, params) =>
+                        context.addMessage(key, params),
+                    );
+                }
+                return true;
+            }
+
+            case 'apply-status': {
+                // A Stun Seed paralyses, and paralysis lands with the GBA
+                // bolt on it (doc 30 §3.3, A5) — the same beam the move half
+                // plays, because the status is what the bolt is about.
+                if (
+                    this.statusEngine?.apply(target, effect.status, (key, params) =>
+                        context.addMessage(key, params),
+                    )
+                ) {
+                    emitStatusBeam(statusBeamKey(effect.status), target.position);
+                }
+                return true;
+            }
+
+            case 'warp': {
+                // Enemy positions are host-authoritative: a puppet-side
+                // warp of an enemy would snap back on the next reconcile
+                // (a lying item) — honest no-op instead. Self/ally warps
+                // are owner-authoritative and sync via presence/moves.
+                const isEnemyTarget = !target.isPlayer && !target.isAlly;
+                if (isEnemyTarget && context.isMpPuppet?.()) {
+                    context.addMessage('story.dungeon.item.no-effect');
+                    return true;
+                }
+                const moved = context.warpEntity?.(target) ?? false;
+                context.addMessage(
+                    moved
+                        ? logLine('dungeon.log.item.warped', { name: who(target) })
+                        : logLine('story.dungeon.item.no-effect'),
+                );
+                return true;
+            }
+
+            case 'permanent-stat': {
+                if (effect.stat === 'maxHp') {
+                    target.stats.maxHp += effect.amount;
+                    target.stats.hp += effect.amount;
+                } else {
+                    target.stats[effect.stat] += effect.amount;
+                    // The damage calc rebuilds stats from species+level and
+                    // only sees flat bonuses through combatBonuses — without
+                    // this, a vitamin drunk MID-RUN had no combat effect
+                    // until the next dungeon entry rebuilt the entity.
+                    if (effect.stat !== 'speed') {
+                        addCombatBonus(target.stats, effect.stat, effect.amount);
+                    }
+                }
+                // Scene persists the boost to the eater's roster entry so it
+                // outlives the run (doc 06 §4) — enemies/wilds are ignored.
+                EventBus.emit(AppEvents.ITEM_STAT_BOOST, {
+                    entityId: target.id,
+                    stat: effect.stat,
+                    amount: effect.amount,
+                });
+                context.addMessage('dungeon.log.item.vitamin', {
+                    name: who(target),
+                    item: name,
+                });
+                return true;
+            }
+
+            case 'level-change': {
+                if (isLevelCapped(target.stats)) {
+                    // First-clear cap (doc 02 §3.1): the seed moves the REAL
+                    // level, which lives in the banked XP; the body keeps
+                    // fighting at the cap. A Doom Seed that brings the real
+                    // level down to the cap ends the cap — from there the
+                    // body IS its real level and levels like anyone else.
+                    const cap = target.stats.levelCap!;
+                    const real = Math.max(
+                        1,
+                        Math.min(MAX_LEVEL, bankedLevel(target.stats) + effect.delta),
+                    );
+                    target.stats.xp = xpForLevel(real);
+                    if (real <= cap) {
+                        target.stats.level = real;
+                        delete target.stats.levelCap;
+                    }
+                    context.addMessage(
+                        effect.delta > 0
+                            ? 'dungeon.log.item.level-up-banked'
+                            : 'dungeon.log.item.level-down-banked',
+                        { name: who(target), item: name, level: real },
+                    );
+                    return true;
+                }
+                if (effect.delta > 0) {
+                    const { result, summary } = applyLevelUpsWithSummary(
+                        target,
+                        target.stats.level + effect.delta,
+                    );
+                    target.stats.xp = xpForLevel(result.newLevel);
+                    context.addMessage('dungeon.log.item.level-up', {
+                        name: who(target),
+                        item: name,
+                        level: result.newLevel,
+                    });
+                    // The level-up panel, for our own team only: a Joy Seed
+                    // thrown at a foe, or fed to a teammate's body, is
+                    // nobody's celebration on this screen.
+                    if (summary && (target.isPlayer || target.isAlly) && !target.isRemotePeer) {
+                        EventBus.emit(AppEvents.LEVEL_UP, summary);
+                    }
+                } else {
+                    target.stats.level = Math.max(1, target.stats.level + effect.delta);
+                    target.stats.xp = xpForLevel(target.stats.level);
+                    context.addMessage('dungeon.log.item.level-down', {
+                        name: who(target),
+                        item: name,
+                        level: target.stats.level,
+                    });
+                }
+                return true;
+            }
+
+            case 'stat-stage': {
+                // Enemy stat stages are host-authoritative, exactly as enemy
+                // POSITIONS are (see 'warp' above): a puppet-side drop would
+                // be overwritten by the next reconcile while the host's AI
+                // kept hitting at full strength — a lying item. Refuse out
+                // loud instead; the seed is still spent, as PMD spends it.
+                const isEnemyTarget = !target.isPlayer && !target.isAlly;
+                if (isEnemyTarget && context.isMpPuppet?.()) {
+                    context.addMessage('story.dungeon.item.no-effect');
+                    return true;
+                }
+                context.addMessage(
+                    target === user
+                        ? logLine('dungeon.log.item.ate', {
+                              name: who(target),
+                              item: name,
+                          })
+                        : logLine('dungeon.log.item.hit', {
+                              name: who(target),
+                              item: name,
+                          }),
+                );
+                // The ONE stage writer: it clamps to 0–20, prints the
+                // rose/fell lines and pops the arrows, so an item and a move
+                // move a stage the same way and look the same doing it.
+                const messages: LogLine[] = [];
+                CombatResolver.applyStatStageDeltas(
+                    target,
+                    Object.fromEntries(effect.stats.map(stat => [stat, effect.delta])),
+                    messages,
+                );
+                for (const message of messages) context.addMessage(message);
+                return true;
+            }
+
+            case 'travel-speed': {
+                const raised = this.raiseTravelSpeed(target);
+                context.addMessage(
+                    raised
+                        ? 'story.dungeon.item.speed-boost'
+                        : 'story.dungeon.item.speed-already',
+                    { name: who(target), item: name },
+                );
+                // Consumed either way: a player who could poll "am I fast
+                // already?" for free would never have to remember.
+                return true;
+            }
+
+            case 'revive':
+                context.addMessage('dungeon.log.item.revive-passive', { item: name });
+                return false;
+
+            case 'escape':
+                context.addMessage('dungeon.log.item.escape', {
+                    name: who(user),
+                    item: name,
+                });
+                // Blue column on the way out (doc 30 §3.3) — the orb's own
+                // exit, told apart from the warp trap's purple and the
+                // staircase's white by colour alone.
+                emitColumn('escape-orb', { at: user.position });
+                this.store.setEndReason('escape');
+                return true;
+
+            case 'room-effect':
+                return this.executeRoomEffect(effect.effect, def, user, context);
+
+            case 'iq-gain':
+                // Gummis fill the belly AND raise IQ in-dungeon (doc 16) —
+                // the scene persists the type-derived gain to the eater's
+                // roster entry (team-menu Feed at base does the same math).
+                this.store.restoreBelly(20);
+                EventBus.emit(AppEvents.ITEM_IQ_GAIN, {
+                    entityId: target.id,
+                    itemKey: def.id,
+                });
+                context.addMessage('dungeon.log.item.gummi', {
+                    name: who(target),
+                    item: name,
+                });
+                return true;
+
+            case 'cleanse-sticky': {
+                // Cleanse Orb (doc 30 §1.4). Consumed even when nothing is
+                // stuck — the orb went off, and refunding it would let a
+                // player poll "am I sticky?" for free.
+                //
+                // It frees the TEAM as well as the bag: a Sticky Trap can
+                // glue a scarf to a Pokémon, and the orb is the only way off
+                // it, so an orb that cleaned only the bag would leave the
+                // trap's worse half with no counter at all.
+                const freed =
+                    this.store.cleanseStickyItems() + this.cleanseHeldItems(user, context);
+                context.addMessage(usedItem(user, name));
+                context.addMessage(
+                    freed === 0
+                        ? logLine('dungeon.log.item.cleanse-none')
+                        : logLine(
+                              freed === 1
+                                  ? 'dungeon.log.item.cleanse-one'
+                                  : 'dungeon.log.item.cleanse-many',
+                              { count: freed },
+                          ),
+                );
+                return true;
+            }
+
+            case 'held':
+                context.addMessage('dungeon.log.item.held-at-hub', { item: name });
+                return false;
+
+            // The Key, the boxes (doc 30 §1.3.3–§1.3.4) and the Link Box
+            // (owner, 2026-09-22) are spent somewhere other than the bag, so
+            // "use" here is the game saying WHERE — and returning false, so
+            // the item is not consumed and the turn is not spent. The Key is
+            // taken by the sealed staircase itself
+            // (`tile-interaction-handler`); a box is opened by Xatu at the
+            // hub; a Link Box is taken by the Link Moves page
+            // (`TurnEngine.toggleMoveLink`).
+            case 'sealed-key':
+                context.addMessage('dungeon.log.item.sealed-key', { item: name });
+                return false;
+
+            case 'deposit-box':
+                context.addMessage('dungeon.log.item.deposit-box', { item: name });
+                return false;
+
+            case 'link-box':
+                context.addMessage('dungeon.log.item.link-box', { item: name });
+                return false;
+
+            case 'none':
+            default:
+                context.addMessage('dungeon.log.item.unusable', { item: name });
+                return false;
+        }
+    }
+
+    /**
+     * Cleanse Orb, held half (doc 30 §1.4): unstick what the TEAM is
+     * wearing and report how many came loose.
+     *
+     * The whole party, not just the user, for the same reason the bag half
+     * cleans every slot: one orb, one clean sweep. Enemies are untouched —
+     * their held items never stick in the first place.
+     *
+     * Each freed holder raises `HELD_ITEM_STICKY` so the scene clears the
+     * flag on its roster entry too; without that the orb would work for the
+     * rest of the run and the stickiness would be back at the door.
+     */
+    private cleanseHeldItems(user: DungeonEntity, context: TurnEngineContext): number {
+        const team = [user, ...(context.getAllAllies?.() ?? [])];
+        const seen = new Set<string>();
+        let freed = 0;
+        for (const member of team) {
+            if (seen.has(member.id)) continue;
+            seen.add(member.id);
+            if (!member.heldItemSticky) continue;
+            member.heldItemSticky = false;
+            freed++;
+            EventBus.emit(AppEvents.HELD_ITEM_STICKY, { targetId: member.id, sticky: false });
+        }
+        return freed;
+    }
+
+    /**
+     * Raise one Pokémon to the item travel-speed level, animation included.
+     * Returns false when it was already there — both the All-Mach Orb and
+     * the Quick Seed go through here, so the two can never grant different
+     * speeds or skip each other's speed-up flash.
+     */
+    private raiseTravelSpeed(member: DungeonEntity): boolean {
+        // Timed, like every item speed-up in EoS: one counter for the climb.
+        if (!raiseTimedTravelSpeedTo(member.stats, BALANCE.itemTravelSpeedLevel)) return false;
+        void member.playSpeedUpAnim?.();
+        return true;
+    }
+
+    private executeRoomEffect(
+        effect: RoomEffect,
+        def: ItemDef,
+        user: DungeonEntity,
+        context: TurnEngineContext,
+    ): boolean {
+        const name = def.name;
+        context.addMessage(usedItem(user, name));
+
+        switch (effect) {
+            case 'reveal-map': {
+                const terrain = this.store.terrainData();
+                if (terrain) {
+                    const tiles: { x: number; y: number }[] = [];
+                    for (let x = 0; x < terrain.length; x++) {
+                        for (let y = 0; y < terrain[x].length; y++) {
+                            // WALLS INCLUDED. The minimap draws explored
+                            // WALLS and nothing else (it is a glass overlay),
+                            // so the old `!== 0` filter revealed the whole
+                            // floor onto a map that then drew none of it.
+                            tiles.push({ x, y });
+                        }
+                    }
+                    this.store.markExplored(tiles);
+                }
+                // …and on a darkness floor (doc 30 §1.3) the orb is a LAMP as
+                // well as a map: the field itself stays lit for the rest of
+                // the floor. Said separately, because "revealed" is about the
+                // minimap and this is about what you can see in front of you.
+                const lit = this.store.lightFloor?.() ?? false;
+                context.addMessage('dungeon.log.item.map-revealed');
+                if (lit) context.addMessage('dungeon.log.item.floor-lit');
+                return true;
+            }
+            case 'confuse-foes':
+            case 'hold-foes':
+            case 'sleep-foes': {
+                const status = ROOM_STATUS[effect];
+                let affected = false;
+                for (const enemy of this.getRoomEnemies(user, context)) {
+                    if (
+                        this.statusEngine?.apply(enemy, status, (key, params) =>
+                            context.addMessage(key, params),
+                        )
+                    ) {
+                        affected = true;
+                    }
+                    context.reportEnemyItemEffect?.(enemy.id, [status]);
+                }
+                // EoS orbs are spent on use (docs/faq/iq skill.txt, One-Room
+                // Orb). Keep that cost even when no target accepts the status.
+                if (!affected) context.addMessage('story.dungeon.item.orb-no-effect');
+                return true;
+            }
+            case 'warp-foes':
+                // Host-authoritative enemy positions (see 'warp' above)
+                if (context.isMpPuppet?.()) {
+                    context.addMessage('dungeon.log.item.orb-inert');
+                    return true;
+                }
+                for (const enemy of this.getRoomEnemies(user, context)) {
+                    context.warpEntity?.(enemy);
+                }
+                context.addMessage('dungeon.log.item.foes-scattered');
+                return true;
+            case 'team-speed': {
+                // "All"-Mach: the WHOLE team — user + allies (it only sped
+                // up the leader before; the partner never got the boost)
+                const team = [user, ...(context.getAllAllies?.() ?? [])];
+                for (const member of team) this.raiseTravelSpeed(member);
+                context.addMessage('dungeon.log.item.team-sped-up');
+                return true;
+            }
+            case 'team-invisible': {
+                // Invisify Orb (doc 30 §1.1, G4d). Built exactly like the
+                // All-Protect Orb below it and for the same two reasons: the
+                // state it grants is the same one nothing else has to know
+                // about, and the team is owner-authoritative, so this is
+                // honest on a puppet with no host round-trip.
+                const team = [user, ...(context.getAllAllies?.() ?? [])];
+                let affected = false;
+                for (const member of team) {
+                    if (
+                        this.statusEngine?.apply(member, 'invisible', (key, params) =>
+                            context.addMessage(key, params),
+                        )
+                    ) {
+                        affected = true;
+                    }
+                }
+                context.addMessage(
+                    affected
+                        ? 'story.dungeon.item.team-invisible'
+                        : 'story.dungeon.item.orb-no-effect',
+                );
+                return true;
+            }
+            case 'team-protect': {
+                // The team's own orb. `protect` is the same state the move
+                // grants and expires the same way, so nothing new has to
+                // know about it — and allies are owner-authoritative, so
+                // this is honest on a puppet too.
+                const team = [user, ...(context.getAllAllies?.() ?? [])];
+                let affected = false;
+                for (const member of team) {
+                    if (
+                        this.statusEngine?.apply(member, 'protect', (key, params) =>
+                            context.addMessage(key, params),
+                        )
+                    ) {
+                        affected = true;
+                    }
+                }
+                context.addMessage(
+                    affected
+                        ? 'story.dungeon.item.team-protect'
+                        : 'story.dungeon.item.orb-no-effect',
+                );
+                return true;
+            }
+        }
+    }
+
+    private getRoomEnemies(user: DungeonEntity, context: TurnEngineContext): DungeonEntity[] {
+        // Share move targeting's room boundaries and limited hallway reach.
+        // Filter the enemy list so effect/RNG order stays in engine order.
+        const tiles = RangeResolver.getTargetTiles(
+            user.position,
+            user.direction,
+            'room',
+            pos => context.isWalkable(pos),
+            false,
+            context.getRoomIndex ? pos => context.getRoomIndex!(pos) : undefined,
+        );
+        const room = new Set(tiles.map(pos => `${pos.x},${pos.y}`));
+        return (context.getAllEnemies?.() ?? []).filter(enemy =>
+            room.has(`${enemy.position.x},${enemy.position.y}`),
+        );
+    }
+
+    private async teachMove(
+        move: string,
+        def: ItemDef,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+    ): Promise<boolean> {
+        if (target.moves.includes(move)) {
+            context.addMessage('dungeon.log.item.already-knows', {
+                name: who(target),
+                move,
+            });
+            return false;
+        }
+        // The SAME predicate the bag's target picker greys a row with, so
+        // "can't learn it" in the menu and the refusal here are one answer.
+        const compatible = await canLearnMove(target.speciesName, move);
+        if (!compatible) {
+            context.addMessage('dungeon.log.item.cannot-learn', {
+                name: who(target),
+                move,
+            });
+            return false;
+        }
+        if (target.moves.length >= 4) {
+            // Keep-4 flow (doc 03 §5)
+            const forget = (await context.promptMoveReplace?.(target, move)) ?? null;
+            if (!forget || !target.moves.includes(forget)) {
+                context.addMessage('dungeon.log.move.kept', { name: who(target) });
+                return false; // TM not consumed
+            }
+            target.moves[target.moves.indexOf(forget)] = move;
+            this.ppTracker?.replaceMove(target.id, forget, move);
+            context.addMessage('dungeon.log.item.tm-replaced', {
+                name: who(target),
+                forgot: forget,
+                move,
+                item: def.name,
+            });
+            return true;
+        }
+        target.moves.push(move);
+        this.ppTracker?.addMove(target.id, move);
+        context.addMessage('dungeon.log.item.tm-learned', {
+            name: who(target),
+            move,
+            item: def.name,
+        });
+        return true;
+    }
+
+    // ─── helpers ───
+
+    /**
+     * A SPENDABLE pile of this item: sticky stacks are skipped, so holding
+     * one stuck Oran Berry and one loose one still lets you eat the loose
+     * one, and holding only the stuck one is refused by name rather than
+     * with the misleading "you don't have that item" (doc 30 §1.4).
+     */
+    private hasItem(itemKey: string, context: TurnEngineContext): boolean {
+        const inventory = this.store.inventory();
+        if (inventory.some(i => i.itemKey === itemKey && i.count > 0 && !i.sticky)) return true;
+        if (inventory.some(i => i.itemKey === itemKey && i.count > 0 && i.sticky)) {
+            const name = getItemDef(itemKey)?.name ?? itemKey;
+            context.addMessage('dungeon.log.item.stuck-in-bag', { item: name });
+            return false;
+        }
+        context.addMessage('dungeon.log.item.not-held');
+        return false;
+    }
+
+    /**
+     * The HP half of an item's damage, which the floor host shares
+     * (`resolveHostThrow`): the hit and its line, nothing drawn and nothing
+     * defeated. The hit may leave HP below zero, as `dealDamage` expects.
+     */
+    private woundWithItem(
+        target: DungeonEntity,
+        damage: number,
+        attacker: DungeonEntity,
+        context: TurnEngineContext,
+        itemName: string,
+    ): void {
+        context.recordFatalDamage?.(target, { source: attacker.speciesName, move: itemName, damage });
+        target.stats.hp -= damage;
+        context.addMessage('dungeon.log.combat.took-damage-plain', {
+            name: who(target),
+            damage,
+        });
+    }
+
+    private async dealDamage(
+        target: DungeonEntity,
+        damage: number,
+        attacker: DungeonEntity,
+        context: TurnEngineContext,
+        itemName: string,
+    ): Promise<void> {
+        this.woundWithItem(target, damage, attacker, context, itemName);
+        EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+            entityId: target.id,
+            damage,
+            remainingHp: Math.max(0, target.stats.hp),
+        });
+        if (target.stats.hp <= 0) {
+            target.stats.hp = 0;
+            context.addMessage('dungeon.log.combat.fainted', { name: who(target) });
+            EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+                entityId: target.id,
+                defeatedBy: attacker.id,
+            });
+            // Route through the full defeat pipeline so the kill awards XP,
+            // triggers recruitment/Aftermath, and — crucially — REMOVES the
+            // entity, which fires the boss annihilation-victory. Without this a
+            // thrown-item boss kill left a 0-HP boss on the board and hung the
+            // run (music never stopped, room never cleared).
+            await context.defeatEntity?.(target, attacker);
+        }
+    }
+}

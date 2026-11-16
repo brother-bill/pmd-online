@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { RestaurantSessionService } from '../../../core/services/restaurant/restaurant-session.service';
 import { PartySessionService } from './party-session.service';
 import { TableSessionService } from './table-session.service';

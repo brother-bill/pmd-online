@@ -43,7 +43,7 @@ import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas
 import { CELL_PX } from '../../lib/furniture-draw';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import { lightingPhaseAtTime } from '../../../../shared/lib/lighting/lighting-clock';
-import { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { qualityOfPreset, type GraphicsQuality } from '../../../../shared/lib/graphics/graphics-settings';
 import { previewModelRegistry, storedModelPreview } from '../../../../shared/lib/three/model-preview';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';

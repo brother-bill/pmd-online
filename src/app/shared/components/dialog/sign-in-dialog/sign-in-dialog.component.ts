@@ -16,8 +16,8 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
-import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/species-portrait';
+import { PortraitLoaderService } from '../../../../features/dungeon/lib/dungeon-player/portrait-loader.service';
+import { loadSpeciesPortraitUrl } from '../../../../features/dungeon/lib/dungeon-player/species-portrait';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**

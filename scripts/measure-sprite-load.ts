@@ -49,7 +49,7 @@ import {
     HUB_STATION_ANIMATIONS,
     animationsForMoves,
 } from '../src/app/shared/config/sprite-animation-sets.ts';
-import { DUNGEON_SPAWN_TABLES } from '../src/app/shared/config/dungeon-spawn-tables.generated.ts';
+import { DUNGEON_SPAWN_TABLES } from '../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { BALANCE } from '../src/app/shared/config/balance.config.ts';
 import { SQUARE_STATIONS } from '../src/app/features/town/scenes/hub-world/square-stations.ts';
 import { NORTH_STATIONS } from '../src/app/features/town/scenes/district/guild-grounds-stations.ts';

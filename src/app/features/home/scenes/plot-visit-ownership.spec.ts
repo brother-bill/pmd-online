@@ -8,7 +8,7 @@ import { PartySessionService } from '../../multiplayer/services/party-session.se
 import { getModelHome } from '../config/model-homes';
 import { terrainFor } from '../../../shared/config/terrain-registry';
 import { EXTERIOR_ID } from '../lib/placement';
-import { SceneLoadCancelled } from '../../../shared/lib/dungeon/scene-load-visit';
+import { SceneLoadCancelled } from '../../dungeon/lib/scene-load-visit';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
 /**

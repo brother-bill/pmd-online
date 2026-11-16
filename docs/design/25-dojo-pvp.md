@@ -227,7 +227,7 @@ other team stands in reflected. Randomness decides *what* the terrain is;
 symmetry decides that nobody drew the short straw.
 
 ```ts
-// shared/lib/dungeon/dojo/dojo-arena-builder.ts
+// features/dungeon/lib/dojo/dojo-arena-builder.ts
 export interface DojoArena {
   tiles: Tile[][];
   /** One spawn ring seed per team, on opposite edges. */
@@ -666,7 +666,7 @@ Arena geometry (`DOJO_ARENA_SIZES`, `DOJO_PILLARS_MAX`, `DOJO_POOLS_MAX`,
 `DOJO_TRAPS_MAX`, `DOJO_BUILD_ATTEMPTS`, `DOJO_TRAP_POOL`) and rulesets are
 
 > **As shipped (corrected 2026-09-21).** Only `DOJO_TRAP_POOL` kept its name.
-> The arena builder is `shared/lib/dungeon/dojo/dojo-arena-builder.ts` and it
+> The arena builder is `features/dungeon/lib/dojo/dojo-arena-builder.ts` and it
 > is **probabilistic per tile, not max-counts per size**: `dojoArenaSize()`
 > derives width/height from the head count (no `DOJO_ARENA_SIZES` table), and
 > the features roll off `BALANCE.dojoArenaPillarChance` (0.12),
@@ -818,7 +818,7 @@ thread; the dojo only inherits the belt.
 
 - [x] `DOJO_ID` + `startDojoBout` + `isDojo` on `DungeonRunService`; the eleven `isPit` sites in `dungeon.scene.ts` honor it; no XP/recruit/belly/bag/run-state writes in dojo mode (spec) — shipped (`dojo.config.ts:26`, `dungeon-run.service.ts:299,356`; `dojo-writes-nothing.spec.ts` pins no XP, no belly clock, no roster/bag/run-state writes, and audits the scene's write paths — persistLeader, quicksave, recruit, Rest — for an `isDojo` guard rather than counting `isPit` sites)
 - [x] `dojo.config.ts`: rulesets, bouts for belts 0–4, prizes; `balance.config.ts` keys from §5.4 — **shipped; `DOJO_KIT` and `dojoTicketsPerLoss` followed on 2026-09-28** (§2.3, §5.3), and with the arena as chances rather than tables (see §5.4's box)
-- [x] `buildDojoArena` with symmetry, pools, salted traps, spawn rings, reachability retries, goldens — shipped (`shared/lib/dungeon/dojo/dojo-arena-builder.ts`, `dojo-arena-builder.spec.ts`), though as per-tile chances rather than the `DOJO_*_MAX` tables §5.4 proposed
+- [x] `buildDojoArena` with symmetry, pools, salted traps, spawn rings, reachability retries, goldens — shipped (`features/dungeon/lib/dojo/dojo-arena-builder.ts`, `dojo-arena-builder.spec.ts`), though as per-tile chances rather than the `DOJO_*_MAX` tables §5.4 proposed
 - [x] Dojo dialog (Mazes / Spar / Belts & Prizes), `HUB_STATION_DIALOGS` entry, `dojo` station + forgotten-door prop — shipped (`dojo-dialog/`); **`DOJO_BGM` was not added**. _2026-09-28 (docs audit): `HUB_STATION_DIALOGS` is a private map in `core/services/test-api/test-api.service.ts:199` that only `__pmdTestApi.openHubStation` reads, so its `dojo` row is the e2e shortcut (as §6 says), not the player's way in. The production opener is `GuildGroundsScene.openDojoStation()` (`features/town/scenes/district/guild-grounds.scene.ts:644`), which opens `DojoDialogComponent` at `:665`._
 - [ ] `square.dojo` scene + visitor bout + notice + hint, i18n in en/es/ja, `validate-story-keys` green
 - [ ] `FloorSimState.teams`, `isAlly` derived from teams, arena-mode `engagedPeers`, `peerFainted`/`matchEnded`/`forfeit`, `vfx` on `peerAttackApplied`, speed-ordered same-round hits
@@ -837,11 +837,11 @@ thread; the dojo only inherits the belt.
 
 **touches:** `src/app/features/town/config/dojo.config.ts`,
 `src/app/shared/config/balance.config.ts`,
-`src/app/shared/lib/dungeon/dojo/**`,
-`src/app/core/services/dungeon-run/**`,
+`src/app/features/dungeon/lib/dojo/**`,
+`src/app/features/dungeon/services/**`,
 `src/app/features/town/ui/dialog/dojo-dialog/**`,
 `src/app/features/town/scenes/hub-world/**`,
-`src/app/core/scenes/dungeon/dungeon.scene.ts`,
+`src/app/features/dungeon/scenes/dungeon.scene.ts`,
 `apps/pmd-online/public/i18n/**`
 
 **Build.** §2 (mode + ladder + rewards), §3 (builder), §6's Mazes and
@@ -869,11 +869,11 @@ Spar tab on the party roster and say so in the PR.
 
 **touches:** `src/app/features/multiplayer/lib/**`,
 `src/app/features/multiplayer/services/**`,
-`src/app/shared/lib/dungeon/turn-system/remote-peer-entity.ts`,
-`src/app/shared/lib/dungeon/turn-system/turn-engine.ts`,
-`src/app/shared/components/overlays/dungeon-hud-overlay/party-sidebar.component.ts`,
+`src/app/features/dungeon/lib/turn-system/remote-peer-entity.ts`,
+`src/app/features/dungeon/lib/turn-system/turn-engine.ts`,
+`src/app/features/dungeon/ui/hud/party-sidebar.component.ts`,
 `src/app/features/town/ui/dialog/dojo-dialog/**`,
-`src/app/core/scenes/dungeon/dungeon.scene.ts`
+`src/app/features/dungeon/scenes/dungeon.scene.ts`
 
 **Build.** §4.3–4.6 (the lobby, `dojoStart`, teams, arena-mode engagement,
 `peerFainted`/`matchEnded`/`forfeit`, VFX parity, speed ordering, spectators,

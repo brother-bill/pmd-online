@@ -9,9 +9,9 @@ import { CRAFT_RECIPES, CRAFT_STATIONS, getCraftRecipe } from './craft-recipes.c
 import type { CraftRecipeDef } from './craft-recipes.config';
 import type { FurnitureCategory } from '../../home/config/furniture-registry';
 import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory, waresAccessories } from '../../../shared/config/accessories.config';
-import type { AccessoryDefinition } from '../../../shared/lib/dungeon/dungeon-player/accessory-pose';
-import { ACCESSORY_SLOTS } from '../../../shared/lib/dungeon/dungeon-player/accessory-pose';
-import { shuffleInPlace } from '../../../shared/lib/dungeon/rng';
+import type { AccessoryDefinition } from '../../dungeon/lib/dungeon-player/accessory-pose';
+import { ACCESSORY_SLOTS } from '../../dungeon/lib/dungeon-player/accessory-pose';
+import { shuffleInPlace } from '../../dungeon/lib/rng';
 
 /**
  * Kecleon shop economy (design doc 08 §3). Prices and shop weights for the

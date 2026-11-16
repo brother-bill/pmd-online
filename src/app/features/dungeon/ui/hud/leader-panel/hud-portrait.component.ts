@@ -1,0 +1,88 @@
+import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { PortraitLoaderService } from '../../../lib/dungeon-player/portrait-loader.service';
+import { loadSpeciesPortraitUrl } from '../../../lib/dungeon-player/species-portrait';
+
+/**
+ * A species' face for the dungeon HUD (doc 69 §3 [A] and [G]): the leader's
+ * ring and every team card. The `Normal` face through the shared loader,
+ * which caches and dedupes, so a card re-rendering every turn asks for
+ * nothing new. A "?" until (or unless) the face arrives.
+ *
+ * Always decoration: the name is printed beside it, so the host is
+ * `aria-hidden`. A downed teammate's face is greyscale, and the card says
+ * "Down" in words as well (WCAG 1.4.1).
+ *
+ * The host takes its size from the consumer (width and height on the host).
+ */
+@Component({
+    selector: 'app-dungeon-hud-portrait',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    host: { 'aria-hidden': 'true', '[class.down]': 'down()' },
+    template: `
+        @if (url(); as src) {
+        <img class="face" alt="" [src]="src" />
+        } @else {
+        <span class="placeholder">?</span>
+        }
+    `,
+    styles: [
+        `
+            :host {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                overflow: hidden;
+                box-sizing: border-box;
+                background: var(--dhud-track);
+                image-rendering: pixelated;
+            }
+
+            .face {
+                display: block;
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                image-rendering: pixelated;
+            }
+
+            .placeholder {
+                color: var(--dhud-text-dim);
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            :host(.down) .face {
+                filter: grayscale(1);
+                opacity: 0.75;
+            }
+        `,
+    ],
+})
+export class DungeonHudPortraitComponent {
+    private readonly portraits = inject(PortraitLoaderService);
+
+    readonly species = input.required<string>();
+    readonly shiny = input(false);
+    readonly down = input(false);
+
+    protected readonly url = signal<string | null>(null);
+
+    constructor() {
+        effect(onCleanup => {
+            const species = this.species();
+            const shiny = this.shiny();
+            let live = true;
+            onCleanup(() => (live = false));
+            this.url.set(null);
+            if (!species) return;
+            loadSpeciesPortraitUrl(this.portraits, species, { shiny })
+                .then(url => {
+                    if (live) this.url.set(url);
+                })
+                .catch(() => {
+                    /* the "?" stays: a portrait is best-effort */
+                });
+        });
+    }
+}

@@ -15,7 +15,7 @@ import {
     findQuickChatGroup,
     quickChatKey,
 } from '../config/quick-chat.config';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { rankForRp } from '../../dungeon/lib/progression';
 import { ChatLog } from '../lib/chat/chat-log';
 import type { ChatSenderInfo } from '../lib/chat/chat-log';
 import {

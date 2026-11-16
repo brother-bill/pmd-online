@@ -8,9 +8,9 @@ import { SyncService } from '../../../../../core/services/sync/sync.service';
 import {
     LUMINOUS_RIBBON_ID,
     evolutionOptionsFor,
-} from '../../../../../shared/lib/dungeon/progression';
-import type { EvolutionOption } from '../../../../../shared/lib/dungeon/progression';
-import { emitColumn } from '../../../../../shared/lib/dungeon/sheets/column-vfx';
+} from '../../../../dungeon/lib/progression';
+import type { EvolutionOption } from '../../../../dungeon/lib/progression';
+import { emitColumn } from '../../../../dungeon/lib/sheets/column-vfx';
 import { COLUMN_HOLD_MS } from '../../../../../shared/config/column-vfx.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 

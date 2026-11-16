@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data/pmd-generations';
-import { PMDAnimationDriver } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import type { PokemonSpriteManager } from '../../../../shared/lib/dungeon/dungeon-player/pokemon-sprite-manager';
+import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { PokemonSpriteManager } from '../../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
 import { SLEEP_POSE_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { addWorldText } from '../../../../shared/lib/canvas-text/canvas-text';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';

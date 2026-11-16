@@ -12,7 +12,7 @@ import { heroStarterTheme } from './home.service';
 import { drawableHouse, homeStructureFor } from '../../../shared/config/house-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
 import { houseSheetUsable } from '../lib/house-visual';
-import type { SheetEntry } from '../../../shared/lib/dungeon/sheets/sheet-manifest';
+import type { SheetEntry } from '../../dungeon/lib/sheets/sheet-manifest';
 
 function setup(held: string[], cleared: string[] = [], home: { tier?: number } = { tier: 0 }, storyFlags: Record<string, boolean> = {}, tutorialSettled = true) {
     const profile = {

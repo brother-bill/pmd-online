@@ -1,5 +1,5 @@
-import type { CutsceneDirector } from '../../../../shared/lib/dungeon/cutscene/cutscene-director';
-import type { StagePoint } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
+import type { StagePoint } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import type {
     StoryLine,
     StoryTextResult,

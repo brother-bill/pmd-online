@@ -68,7 +68,7 @@ import type { ShopKind, ShopStockEntry, WaresCategory } from '../../../config/sh
 import { isPlaceholderFurniture } from '../../../../home/config/furniture-registry';
 import { CraftingService } from '../../../services/crafting.service';
 import { isFurniturePlaced, ownedCopies } from '../../../../home/lib/transfer-recovery';
-import { rankForRp } from '../../../../../shared/lib/dungeon/progression';
+import { rankForRp } from '../../../../dungeon/lib/progression';
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
@@ -89,7 +89,7 @@ import {
     withSalesApplied,
 } from '../../../services/shop-sales';
 import { DailyCycleService } from '../../../services/daily-cycle.service';
-import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../../../shared/lib/dungeon/turn-system/iq-skills';
+import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../../dungeon/lib/turn-system/iq-skills';
 import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';

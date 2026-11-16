@@ -12,7 +12,7 @@ import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { EMPTY, Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PortraitLoaderService } from '../../../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
 import { driveInputDevice } from '../../../../../../testing/input-device-drive';
 import { StoryTextDialogComponent, type StoryLine, type StoryTextData } from './story-text-dialog.component';
 

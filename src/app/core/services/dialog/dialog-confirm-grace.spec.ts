@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConfirmDialogComponent } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { allyRevivePrompt } from '../../scenes/dungeon/ally-revive-prompt';
+import { allyRevivePrompt } from '../../../features/dungeon/scenes/ally-revive-prompt';
 import { DialogService } from './dialog.service';
 import { enInstant } from '../../../../testing/en-pack';
 

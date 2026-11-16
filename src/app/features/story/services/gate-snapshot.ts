@@ -11,7 +11,7 @@
 
 import type { GateSnapshot } from '../lib/progression/gate';
 import type { PmdProfile } from '../../../core/services/database/database.service';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { rankForRp } from '../../dungeon/lib/progression';
 
 /**
  * The story record stores beats and choices under a `spine.` storage prefix

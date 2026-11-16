@@ -62,7 +62,7 @@ import {
     type StoragePool,
     type StorageUsage,
 } from '../../../shared/lib/items/storage-pools';
-import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression';
+import { rankForRp, tiersCrossed } from '../../../features/dungeon/lib/progression';
 import { RANK_TIERS, type RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import {
@@ -78,9 +78,9 @@ import type { CampSlug } from '../../../features/home/config/camps.config';
 import {
     canTransitionMission,
     normaliseMissionDocs,
-} from '../../../shared/lib/missions/mission-status';
-import { expiredBoardJobs } from '../../../shared/lib/missions/board-claim-window';
-import { raidClaimFlag } from '../../../shared/config/raid-config';
+} from '../../../features/dungeon/lib/missions/mission-status';
+import { expiredBoardJobs } from '../../../features/dungeon/lib/missions/board-claim-window';
+import { raidClaimFlag } from '../../../features/dungeon/config/raid-config';
 import { RosterIdentityService } from './roster-identity.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 

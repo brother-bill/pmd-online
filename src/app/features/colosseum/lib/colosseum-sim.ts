@@ -1,23 +1,23 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { DIRECTION_OFFSETS } from '../../../shared/lib/dungeon/grid-util';
-import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { mixSeed, withGameplayRng } from '../../../shared/lib/dungeon/rng';
-import { CombatResolver, type CombatResult } from '../../../shared/lib/dungeon/turn-system/combat-resolver';
-import { rollConfusedDirection } from '../../../shared/lib/dungeon/turn-system/confusion-roll';
-import { EnemyAI } from '../../../shared/lib/dungeon/turn-system/enemy-ai';
-import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
-import { createEntityStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
-import type { LogLine, LogParams } from '../../../shared/lib/dungeon/turn-system/log-line';
+import { DIRECTION_OFFSETS } from '../../dungeon/lib/grid-util';
+import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { mixSeed, withGameplayRng } from '../../dungeon/lib/rng';
+import { CombatResolver, type CombatResult } from '../../dungeon/lib/turn-system/combat-resolver';
+import { rollConfusedDirection } from '../../dungeon/lib/turn-system/confusion-roll';
+import { EnemyAI } from '../../dungeon/lib/turn-system/enemy-ai';
+import { EntityGrid } from '../../dungeon/lib/turn-system/entity-grid';
+import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import type { LogLine, LogParams } from '../../dungeon/lib/turn-system/log-line';
 import type {
     DungeonEntity,
     EntityAction,
     GridPosition,
     StatusType,
     TurnEngineContext,
-} from '../../../shared/lib/dungeon/turn-system/entity-types';
+} from '../../dungeon/lib/turn-system/entity-types';
 import { getPMDMove } from '../../../shared/lib/pokemon-data';
-import { PPTracker } from '../../../shared/lib/dungeon/turn-system/pp-tracker';
+import { PPTracker } from '../../dungeon/lib/turn-system/pp-tracker';
 import {
     STATUS_META,
     StatusEngine,
@@ -26,7 +26,7 @@ import {
     tauntBlocksMove,
     terrifiedBlocksMove,
     tormentBlocksMove,
-} from '../../../shared/lib/dungeon/turn-system/status-engine';
+} from '../../dungeon/lib/turn-system/status-engine';
 import {
     COLOSSEUM_CONSUMABLES,
     aimFits,

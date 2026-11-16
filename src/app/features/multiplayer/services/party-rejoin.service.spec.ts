@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { PartyWhereabouts, RunStartPayload } from '../lib/protocol';
-import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { PartyRejoinService } from './party-rejoin.service';
 import { PartySessionService, RELAY_SOCKETS } from './party-session.service';
 import type { PresenceLocation } from './party-session.service';

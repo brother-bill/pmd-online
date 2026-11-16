@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { CutsceneStage } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { CutsceneStage } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import type {
     BuildingShadow, GroundPool, LightingProfile, LightingRegistration, LightingSprite, Point, WindowSeed,
 } from '../../../../shared/lib/lighting/lighting.types';

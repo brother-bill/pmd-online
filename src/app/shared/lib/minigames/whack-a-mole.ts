@@ -44,7 +44,7 @@
  *   and costs nothing either way — the daily is free.
  */
 import { DAILY_DIG, type DailyDigConfig, type DailyDigTier } from '../../../features/town/config/daily-dig.config';
-import { chance, randInt, withSeededRng } from '../dungeon/rng';
+import { chance, randInt, withSeededRng } from '../../../features/dungeon/lib/rng';
 
 /** What popped up. Dugtrio is the rarer, three-headed, higher-scoring one. */
 export type MoleKind = 'diglett' | 'dugtrio';

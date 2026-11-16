@@ -39,7 +39,7 @@ const RAIL = read('src/app/shared/components/cursor-list/pmd-cursor-rail.compone
 const CUE = read('src/app/shared/components/cursor-list/pmd-page-cue.component.ts');
 const LIB_GLYPH = read('../../libs/ngx-ui/src/lib/components/game/lib-game-glyph/lib-game-glyph.component.ts');
 const MENU = read(
-    'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-ground-menu.component.ts',
+    'src/app/features/dungeon/ui/hud/dungeon-ground-menu.component.ts',
 );
 const STYLES = read('src/styles.scss');
 
@@ -161,7 +161,7 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
     });
 
     it('is the ground menu’s stylesheet, so what is measured here is what ships', () => {
-        expect(MENU).toContain("styleUrls: ['../pmd-menu-panel.scss']");
+        expect(MENU).toContain("styleUrls: ['../../../../shared/components/overlays/pmd-menu-panel.scss']");
         // The bag's list sits in the panel's full inner width (no padding
         // of its own around the rail), which the rail sum below relies on.
         expect(MENU).not.toMatch(/app-pmd-cursor-rail\s*\{[^}]*padding/);

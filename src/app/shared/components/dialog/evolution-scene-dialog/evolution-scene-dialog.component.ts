@@ -17,13 +17,13 @@ import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sf
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../config/balance.config';
-import { loadSpriteStill, type SpriteStill } from '../../../lib/dungeon/dungeon-player/sprite-still';
-import type { SpriteVariant } from '../../../lib/dungeon/dungeon-player/sprite-variant';
+import { loadSpriteStill, type SpriteStill } from '../../../../features/dungeon/lib/dungeon-player/sprite-still';
+import type { SpriteVariant } from '../../../../features/dungeon/lib/dungeon-player/sprite-variant';
 import {
     evolutionPulseSwaps,
     evolutionTimeline,
     type EvolutionPhase,
-} from '../../../lib/dungeon/progression/evolution-timeline';
+} from '../../../../features/dungeon/lib/progression/evolution-timeline';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { provideInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
 

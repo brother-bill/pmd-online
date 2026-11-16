@@ -27,19 +27,19 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatKeyboardComponent } from './chat-keyboard.component';
-import { HudIconComponent } from '../../../../shared/components/overlays/dungeon-hud-overlay/hud-icon.component';
+import { HudIconComponent } from '../../../dungeon/ui/hud/hud-icon.component';
 import { HubMenuService } from '../../../town/services/hub-menu.service';
 import { ChatService } from '../../services/chat.service';
 import { PartySessionService } from '../../services/party-session.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
-import { DungeonTurnStore } from '../../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
+import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
 import { QUICK_CHAT_GROUPS, quickChatKey } from '../../config/quick-chat.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ChatTranscript, type TranscriptLine } from '../../lib/chat/chat-transcript';
-import { translateLine } from '../../../../shared/lib/dungeon/turn-system/log-line';
-import type { TurnMessage } from '../../../../shared/lib/dungeon/turn-system/entity-types';
+import { translateLine } from '../../../dungeon/lib/turn-system/log-line';
+import type { TurnMessage } from '../../../dungeon/lib/turn-system/entity-types';
 import { CHAT_SELF, worldCarriesChatKind } from '../../lib/chat/chat-protocol';
 import type { ChatEntry } from '../../lib/chat/chat-protocol';
 import { domOwnsKey } from '../../../../shared/lib/input/scope-phaser-keyboard';
@@ -542,7 +542,7 @@ const LOG_STICK_EPSILON_PX = 24;
         `
             @use 'sass:math';
             // The dungeon HUD's chrome: the panel family this log is drawn in.
-            @use '../../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-chrome' as chrome;
+            @use '../../../dungeon/ui/hud/dungeon-hud-chrome' as chrome;
 
             /*
              * ── How this widget is magnified ────────────────────────────

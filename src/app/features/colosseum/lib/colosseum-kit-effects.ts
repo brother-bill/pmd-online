@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { evolutionTargets } from '../../../shared/lib/dungeon/progression/evolution';
+import { evolutionTargets } from '../../dungeon/lib/progression/evolution';
 import { calcPMDTypeEffectiveness, getPMDMove, getPMDSpriteInfo, pmdGenerations } from '../../../shared/lib/pokemon-data';
 import type { TypeName } from '@pkmn/data';
 import { kitEffects } from './colosseum-kit';

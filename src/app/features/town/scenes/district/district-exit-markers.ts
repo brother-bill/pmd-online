@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { EXIT_MARKER_ART, EXIT_MARKER_TEXTURES } from '../../config/exit-marker-art.config';
 import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
-import { SceneLoadVisit } from '../../../../shared/lib/dungeon/scene-load-visit';
+import { SceneLoadVisit } from '../../../dungeon/lib/scene-load-visit';
 import type { LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
 import { registerDistrictArt } from './district-lighting';
 import type { ExitDirection, ExitSign } from './district-exit-signs';

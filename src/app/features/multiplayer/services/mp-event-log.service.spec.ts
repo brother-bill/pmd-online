@@ -7,7 +7,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { mplog, sid } from '../lib/mp-debug';
 import type { MpLogEntry } from '../lib/mp-event-log';
 import { WorldRoom } from '../lib/world-room';
-import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { FloorSyncService } from './floor-sync.service';
 import { MP_LOG_RELAY, MpEventLogService } from './mp-event-log.service';

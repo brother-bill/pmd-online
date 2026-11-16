@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { SceneLoadCancelled, SceneLoadVisit } from '../../../../shared/lib/dungeon/scene-load-visit';
+import { SceneLoadCancelled, SceneLoadVisit } from '../../../dungeon/lib/scene-load-visit';
 import { RustleTracker, ambientFrame, ambientRowDepth, cyclePalette, maskKeeps } from './ambient-anims';
 import type { AmbientAnimDef, RustleBody } from './ambient-anims';
 

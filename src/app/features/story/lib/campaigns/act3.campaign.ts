@@ -52,7 +52,7 @@
  * item 10): the three mochi-bound mini-bosses, Corsola, a Wingull twin and
  * Pachirisu (§8.1), and A3-5c, the star dreaming. Each is a beat whose home
  * is one floor of a run (`floorEncounter` below), staged by
- * `core/scenes/dungeon/floor-encounter.ts` from
+ * `features/dungeon/scenes/floor-encounter.ts` from
  * `story-floor-encounters.config.ts`. All trimmable, never required.
  *
  * The beat id `act3.the-road-north` is the inert anchor `regions.config.ts`

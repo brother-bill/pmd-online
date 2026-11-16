@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
 import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
 import { HUB_STATION_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { PokemonSpriteManager } from '../../../../shared/lib/dungeon/dungeon-player/pokemon-sprite-manager';
+import { PokemonSpriteManager } from '../../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
 import { DistrictScene } from './district.scene';
 import { DistrictLightingVisit } from './district-lighting';
 import type { DistrictStationDef } from './district-stations';

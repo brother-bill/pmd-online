@@ -1,4 +1,4 @@
-import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { PokemonLoaderService } from '../../../features/dungeon/lib/dungeon-player/pokemon-loader.service';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),

@@ -18,8 +18,8 @@ import { WikiCommentsService } from './wiki-comments.service';
 import type { WikiCommentRefusal } from './wiki-comments.service';
 import { PatchNotesService } from '../wiki-patch-notes/patch-notes.service';
 import { DEV_BUILD_VERSION } from '../../../core/services/build-version/build-version.service';
-import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../shared/lib/dungeon/dungeon-player/species-portrait';
+import { PortraitLoaderService } from '../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { loadSpeciesPortraitUrl } from '../../dungeon/lib/dungeon-player/species-portrait';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { WikiVoteComponent } from '../wiki-votes/wiki-vote.component';
 

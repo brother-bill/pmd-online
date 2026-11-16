@@ -4,7 +4,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { SaveSlotsSectionComponent } from './save-slots-section.component';
-import { UnstuckRowComponent } from '../../overlays/dungeon-hud-overlay/unstuck-row.component';
+import { UnstuckRowComponent } from '../../../../features/dungeon/ui/hud/unstuck-row.component';
 import { VideoSettingsSectionComponent } from './video-settings-section.component';
 import { AccountSettingsSectionComponent } from './account-settings-section.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';

@@ -18,7 +18,7 @@
  *   (`pingSpread`). Both are labelled as proxies wherever they are shown.
  */
 
-import type { EngineRoundDiagnostics } from '../../../shared/lib/dungeon/turn-system/turn-engine';
+import type { EngineRoundDiagnostics } from '../../dungeon/lib/turn-system/turn-engine';
 import type { MpLogEntry } from './mp-event-log';
 
 export type CandidateType = 'host' | 'srflx' | 'prflx' | 'relay';

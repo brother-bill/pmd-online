@@ -1,4 +1,4 @@
-import type { PMDAnimationDriver } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { PMDAnimationDriver } from '../../../../features/dungeon/lib/dungeon-player/pmd-animation-driver';
 import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { WardrobeOwnershipService } from '../../../services/wardrobe/wardrobe-ownership.service';
 import type { KitchenLayer } from '../kitchen-layers';

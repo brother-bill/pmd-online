@@ -10,7 +10,7 @@ import { partyTagMark } from '../config/party-tag.config';
 import { PMD_INFO } from '../../../shared/config/ui-colours.config';
 import { townGhostLabel, visibleTownPeers } from '../../town/scenes/district/town-peers';
 import { WorldRoom } from '../lib/world-room';
-import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { PartyRejoinService } from './party-rejoin.service';
 import { JOIN_ROOM, PartySessionService, WORLD_ROOM } from './party-session.service';

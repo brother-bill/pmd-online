@@ -1710,7 +1710,7 @@ describe('UI magnification — the formulas behind the retired browser probes', 
         // row of the party panel since the 2026-11-04 rework (its own
         // min-width before), so the width is the panel's phone width.
         const overlay = read(
-            'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component.ts',
+            'src/app/features/dungeon/ui/hud/dungeon-hud-overlay.component.ts',
         );
         const minWidth = /\$phone-side-width:\s*(\d+)px/.exec(overlay);
         expect(minWidth, '$phone-side-width').not.toBeNull();
@@ -1996,7 +1996,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
             'src/app/features/multiplayer/ui/chat/chat-widget.component.ts',
             'src/app/shared/components/overlays/touch-controls/touch-controls.component.ts',
             'src/app/features/multiplayer/ui/emote-wheel/emote-wheel.component.ts',
-            'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component.ts',
+            'src/app/features/dungeon/ui/hud/dungeon-move-wheel.component.ts',
             'src/app/shared/components/overlays/gift-prompt/gift-prompt.component.ts',
             'src/app/features/multiplayer/ui/party-rejoin/party-rejoin-banner.component.ts',
             'src/app/features/story/ui/story-dev/story-dev-banner.component.ts',

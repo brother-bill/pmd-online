@@ -33,7 +33,7 @@ combat starts on the same turn engine.
   add-waves. Defined per-entry via an optional `bossScript` field in the
   registry.
 - **Which scene plays** (owner brief 2026-10-13) is a keyed table,
-  `BOSS_ENCOUNTERS` in `shared/config/boss-encounters.config.ts`:
+  `BOSS_ENCOUNTERS` in `features/dungeon/config/boss-encounters.config.ts`:
   dungeon id → `{ first, revisit }`, each an encounter script (an `intro`
   and an `outro`, both functions of the cutscene context — stage, script,
   party). A bespoke scene is a row there; `dungeon.scene.ts` never names a
@@ -169,7 +169,7 @@ recruitChance = speciesBase                     // from BST band: ≤300 BST: 12
   feature (later).
 - **Evolution:** deferred design (hub facility, M4+); levels/stats must not
   assume it exists.
-- New module: `shared/lib/dungeon/progression/` — `xp-engine.ts`,
+- New module: `features/dungeon/lib/progression/` — `xp-engine.ts`,
   `level-up.ts`, `move-learn.ts`; pure functions, unit-tested (doc 11).
 
 ## Definition of done (M2/M3 parts)

@@ -15,7 +15,7 @@ Three quest surfaces, one shared runtime:
 2. **Story questlines** — hand-authored, per-dungeon arcs with unique rewards.
 3. **Player-rescue jobs** — rescue another player's collapsed team (the classic PMD rescue system, made real via the server).
 
-The PIGO port already understands missions: `shared/lib/dungeon-mystery/enums.ts`
+The PIGO port already understands missions: `features/dungeon/lib/dungeon-mystery/enums.ts`
 defines `MissionType` (rescue/escort/find-item/deliver/arrest-outlaw/challenge…)
 and `MissionDestinationInfo` feeds the generator (special floor handling,
 guaranteed spawns). This plan builds the gameplay layer on top of that
@@ -62,7 +62,7 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
 - **Offline/guest fallback:** client generates the identical board locally
   from the same seed function (shared pure code in
   **`libs/pmd-contracts/src/board-gen.ts`** — the superproject package, NOT
-  `shared/lib/missions/`, so both the client and api-time import the one
+  `features/dungeon/lib/missions/`, so both the client and api-time import the one
   copy) — server and client literally run the
   same function; the server call exists for completion validation + RP award
   integrity, not for the data.
@@ -71,7 +71,7 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
 - **Claim window** (api-time #549, 2026-11-10): the server accepts a
   completion only for today's game day board or yesterday's, and answers 400
   otherwise. The client holds the same window
-  (`shared/lib/missions/board-claim-window.ts`): an accepted or finished job
+  (`features/dungeon/lib/missions/board-claim-window.ts`): an accepted or finished job
   whose window closed comes off the list when the board opens (the player is
   told how many went), and a turn-in waits for the server's answer before
   paying. A 400 expires the job and pays nothing; a first completion shows the
@@ -141,7 +141,7 @@ different times) — exactly the split chosen in the persistence decision.
 
 ## §5 Runtime pieces to build
 
-- `shared/lib/missions/` — **shipped as one file, `run-missions.ts`**, not the
+- `features/dungeon/lib/missions/` — **shipped as one file, `run-missions.ts`**, not the
   three proposed here. The accept/track/complete machine and the per-type
   objective handlers are both in it (`board-rewards.spec.ts` and
   `run-missions.spec.ts` are the guards); the seeded daily generator went to

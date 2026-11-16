@@ -1,7 +1,7 @@
 import { cropOf } from '../../../shared/config/crops.config';
 import { WEEDS_FURNITURE_ID, flowerSpeciesOf } from '../../../shared/config/flower-genetics';
 import type { FurnitureDef } from '../config/furniture-registry';
-import { headingToQuarterTurn, quantizeHeading } from '../../../shared/lib/dungeon/heading';
+import { headingToQuarterTurn, quantizeHeading } from '../../dungeon/lib/heading';
 
 /**
  * How a stored placement's pose is read (doc 73 §3, §5 H1) — the one rule

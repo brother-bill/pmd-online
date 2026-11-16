@@ -10,8 +10,8 @@ import { tutorialCast, TUTORIAL_REWARD } from '../../story/config/tutorial.confi
 import { TUTORIAL_LINES } from '../../story/config/tutorial-lines';
 import { StoryScript } from '../../story/lib/story-script';
 import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import type { CutsceneStage, StageActor } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
+import type { CutsceneStage, StageActor } from '../../dungeon/lib/cutscene/cutscene-stage';
+import type { CutsceneDirector } from '../../dungeon/lib/cutscene/cutscene-director';
 
 const PLAYER = { x: 200, y: 100 };
 const PARTNER_MARK = { x: 200, y: 116 };

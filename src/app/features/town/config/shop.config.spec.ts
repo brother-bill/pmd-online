@@ -22,7 +22,7 @@ import { getEmoteDef } from '../../multiplayer/config/emote-registry';
 import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../dungeon/config/dungeon-registry';
 
 describe('dailyShopStock', () => {
     it('is deterministic for a given date (same rotation for everyone)', () => {

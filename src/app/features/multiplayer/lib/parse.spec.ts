@@ -28,8 +28,8 @@ import type { TableEvent, TableIntentEnvelope, TableSnapshot } from './seq-table
 import { initialTableState } from './seq-table';
 import { DOJO_DEFAULT_RULESET } from './dojo-ruleset';
 import { startSparringMatch } from './floor-state';
-import type { MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
-import { STATUS_META } from '../../../shared/lib/dungeon/turn-system/status-engine';
+import type { MoveVfxHit } from '../../dungeon/lib/turn-system/combat-vfx';
+import { STATUS_META } from '../../dungeon/lib/turn-system/status-engine';
 
 /**
  * F1 — the parse gate (doc 19 §1, MP-1).

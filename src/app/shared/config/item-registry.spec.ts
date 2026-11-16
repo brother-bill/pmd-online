@@ -11,7 +11,7 @@ import {
 import { BALANCE } from './balance.config';
 import { ITEM_CONFIGS } from '../types/dungeon-item-types';
 import { SHOP_PRICING, dailyShopStock } from '../../features/town/config/shop.config';
-import { dungeonShopStock } from './kecleon-shop.config';
+import { dungeonShopStock } from '../../features/dungeon/config/kecleon-shop.config';
 
 describe('item registry (doc 06)', () => {
     it('covers the launch families with ~50 items', () => {

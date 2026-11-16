@@ -4,8 +4,8 @@ import { fakeStoryDirector } from '../../../../../testing/fake-story-director';
 import { BeachIntroScene } from './beach-intro.scene';
 import { INTRO_BEAT } from './intro-owed';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { CutsceneStage } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import { CutsceneDirector } from '../../../../shared/lib/dungeon/cutscene/cutscene-director';
+import { CutsceneStage } from '../../../dungeon/lib/cutscene/cutscene-stage';
+import { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
 
 /**

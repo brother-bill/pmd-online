@@ -1,6 +1,6 @@
 import { HubWorldScene } from './hub-world.scene';
-import { rescueJobToMission } from '../../../../core/services/rescue/rescue.service';
-import type { RescueJob } from '../../../../core/services/rescue/rescue.service';
+import { rescueJobToMission } from '../../../dungeon/services/rescue.service';
+import type { RescueJob } from '../../../dungeon/services/rescue.service';
 
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),

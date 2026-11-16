@@ -1,0 +1,1652 @@
+import { movementCornersClear, movementWallBlocker } from './movement-corners';
+import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import { getPMDMove, calcPMDTypeEffectiveness, moveDamageRule, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import { BALANCE, isMoveBpAllowedForEnemy } from '../../../../shared/config/balance.config';
+import { chance, shuffleInPlace, weightedIndex } from '../rng';
+import { chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../grid-util';
+import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
+import type {
+    DungeonEntity,
+    EntityAction,
+    GridPosition,
+    StatusType,
+    TurnEngineContext,
+} from './entity-types';
+import { DungeonPathfinder } from './dungeon-pathfinder';
+import { RangeResolver } from './range-resolver';
+import {
+    iqEfficiencyExpert,
+    iqExpGoGetter,
+    iqWeakTypePicker,
+    iqErraticPlayer,
+    iqTrapAvoider,
+    iqLavaEvader,
+    iqHouseAvoider,
+    iqDedicatedTraveler,
+} from './iq-skills';
+import {
+    CURSE_MOVE,
+    DECOY_MOVE,
+    BEAT_UP_MOVE,
+    DEFENSIVE_STATUS_MOVES,
+    FLING_MOVE,
+    INGRAIN_MOVE,
+    MOVE_INFLICTED_STATUSES,
+    NAPPING_MOVE,
+    PERISH_SONG_MOVE,
+    UPROAR_MOVE,
+    WEATHER_SETTING_MOVES,
+} from './move-support';
+import {
+    hasAfflictingStatus,
+    hasStatus,
+    isInvisibleToEnemies,
+    mapDexStatus,
+} from './status-engine';
+import { isOppositeGender } from './gender';
+import { weatherSightRange } from './weather-rules';
+import { allyTacticRules, type AllyTacticRules } from './ally-tactics';
+
+/**
+ * PMD-faithful enemy AI.
+ *
+ * Behavior modeled after Pokemon Mystery Dungeon: Red/Blue Rescue Team:
+ * - Room/corridor awareness affects sight range and wander patterns
+ * - Enemies remember the player's last known position for up to 4 turns
+ * - Diagonal-first movement when pursuing a target
+ * - Corridor wandering follows the corridor instead of random movement
+ * - Action priority: ranged attack → melee attack → pursue → track memory → wander
+ */
+
+
+/** What the AI is looking at when it scores a status move. */
+interface StatusMoveSituation {
+    /** The foes being scored against. */
+    targets: DungeonEntity[];
+    /** Chebyshev distance to the nearest of them (Infinity if none). */
+    nearest: number;
+    /** The entity doing the scoring — the G4b rows are about it as much as them. */
+    user: DungeonEntity;
+    /** The board, for the rows that have to look at a tile (the decoy's). */
+    context?: TurnEngineContext;
+}
+
+function situationFor(
+    user: DungeonEntity,
+    targets: DungeonEntity[],
+    context?: TurnEngineContext,
+): StatusMoveSituation {
+    return {
+        user,
+        targets,
+        context,
+        nearest: targets.reduce(
+            (min, t) => Math.min(min, chebyshev(user.position, t.position)),
+            Infinity,
+        ),
+    };
+}
+
+/**
+ * The state a status move grants. `'decoy'` is the odd one out: Substitute
+ * stands a BODY up rather than putting anything in a `statuses` array, but it
+ * is the same kind of decision to the AI ("is spending this turn on setup
+ * worth it?"), so it gets a pseudo-state and a row in the table below rather
+ * than a branch of its own.
+ */
+type GrantedState = StatusType | 'decoy';
+
+/**
+ * What does casting this move actually put on the board? Defensive table
+ * first (the Protect family collapses five names onto one state), then the
+ * three moves the dex can't describe, then the dex's own volatile/status —
+ * which is how G4b (Leech Seed, Taunt, Encore, Attract) and G4c's Ingrain,
+ * Torment and Disable are known here without being named here.
+ */
+function grantedStateOf(moveName: string): GrantedState | null {
+    const defensive = DEFENSIVE_STATUS_MOVES[moveName];
+    if (defensive) return defensive;
+    if (moveName === DECOY_MOVE) return 'decoy';
+    if (moveName === CURSE_MOVE) return 'curse';
+    if (moveName === PERISH_SONG_MOVE) return 'perishSong';
+    const inflicted = MOVE_INFLICTED_STATUSES[moveName];
+    if (inflicted) return inflicted;
+    const dex = pmdGenerations.get(9).moves.get(moveName);
+    if (!dex) return null;
+    if (dex.volatileStatus) return mapDexStatus(String(dex.volatileStatus));
+    return dex.status ? mapDexStatus(dex.status) : null;
+}
+
+/**
+ * Situational weights for the states the engine models specifically (doc 30
+ * §1.1 — G4a's defensive half and G4b's utility half), as a share of the best
+ * damaging move's score: the same currency every other status move is scored
+ * in. A row that answers 0 is simply not a candidate this turn.
+ *
+ * This is the scoring table, not a special case. Everything a row needs is on
+ * the `situation`, so a new state is a new row and nothing else — and the
+ * afflictions that want no special reasoning (`undefined`) fall through to
+ * the generic "is the target already suffering something" heuristic.
+ */
+const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => number) | undefined> =
+    {
+        // ─── G4a: states the user puts on ITSELF ───
+        // A guard is a read on an incoming hit: worth a turn only with
+        // somebody actually next to you, near-worthless across the room.
+        protect: s =>
+            s.nearest <= 1 ? BALANCE.aiProtectScoreAdjacent : BALANCE.aiProtectScoreDistant,
+        // Screens are worth a turn only against a foe of the matching
+        // category — Reflect against a Machop, Light Screen against a Gastly.
+        reflect: s =>
+            hasMoveOfCategory(s.targets, 'Physical')
+                ? BALANCE.aiScreenScoreMatched
+                : BALANCE.aiScreenScoreUnmatched,
+        lightScreen: s =>
+            hasMoveOfCategory(s.targets, 'Special')
+                ? BALANCE.aiScreenScoreMatched
+                : BALANCE.aiScreenScoreUnmatched,
+        safeguard: () => BALANCE.aiDefensiveUtilityScore,
+        mist: () => BALANCE.aiDefensiveUtilityScore,
+        // The reactive states pay out only on hits of their own kind.
+        counter: s =>
+            hasMoveOfCategory(s.targets, 'Physical')
+                ? BALANCE.aiReactiveScoreMatched
+                : BALANCE.aiReactiveScoreUnmatched,
+        mirrorCoat: s =>
+            hasMoveOfCategory(s.targets, 'Special')
+                ? BALANCE.aiReactiveScoreMatched
+                : BALANCE.aiReactiveScoreUnmatched,
+        metalBurst: () => BALANCE.aiReactiveScoreMatched,
+        // A free body between you and the foe — worth most when the foe is
+        // already on top of you, still worth something while it closes.
+        decoy: s =>
+            s.nearest <= 1 ? BALANCE.aiDecoyScoreAdjacent : BALANCE.aiDecoyScoreDistant,
+
+        // ─── G4b: states laid on the FOE ───
+        // Each asks the same question: is there a target this actually costs
+        // something? Re-seeding the seeded, re-taunting the taunted, or
+        // charming somebody who can't be charmed are all wasted turns.
+        leechSeed: s => scoreIfAnyTargetLacks(s, 'leechSeed', BALANCE.aiLeechSeedScore),
+        curse: s =>
+            // Non-Ghost Curse is the self-cast stat trade, not a bleed — it
+            // is steady utility and costs no HP, so it scores like one.
+            !s.user.stats.types.includes('Ghost')
+                ? BALANCE.aiDefensiveUtilityScore
+                : scoreIfAnyTargetLacks(s, 'curse', BALANCE.aiCurseScore),
+        taunt: s =>
+            s.targets.some(t => !hasStatus(t, 'taunt') && carriesStatusMove(t))
+                ? BALANCE.aiTauntScoreMatched
+                : BALANCE.aiLockScoreUnmatched,
+        encore: s =>
+            s.targets.some(t => !hasStatus(t, 'encore') && !!t.stats.lastMoveUsed)
+                ? BALANCE.aiEncoreScoreMatched
+                : BALANCE.aiLockScoreUnmatched,
+        infatuation: s =>
+            s.targets.some(t => !hasStatus(t, 'infatuation') && isOppositeGender(s.user, t))
+                ? BALANCE.aiInfatuationScore
+                : BALANCE.aiLockScoreUnmatched,
+
+        // ─── G4c: the four the dex could already describe ───
+        // Ingrain roots the user, so it is the one state here whose cost
+        // falls on the caster: only worth a turn with nothing adjacent and
+        // HP to win back. Rooting yourself next to a Machop is a free hit
+        // for the Machop, every turn, and the AI must never choose it.
+        ingrain: s =>
+            s.nearest > 1 && s.user.stats.hp < s.user.stats.maxHp * BALANCE.aiIngrainHpFraction
+                ? BALANCE.aiIngrainScore
+                : 0,
+        // The song reaches the whole floor, so `targets` (what is in range
+        // right now) is the wrong question — the right one is whether
+        // anything it can see is not already counting down.
+        perishSong: s => scoreIfAnyTargetLacks(s, 'perishSong', BALANCE.aiPerishSongScore),
+        // Taunt and Encore's shape: a foe with nothing cast yet has no last
+        // move to take away, so there is nothing for either lock to shut.
+        torment: s =>
+            s.targets.some(t => !hasStatus(t, 'torment') && !!t.stats.lastMoveUsed)
+                ? BALANCE.aiTormentScoreMatched
+                : BALANCE.aiLockScoreUnmatched,
+        disable: s =>
+            s.targets.some(t => !hasStatus(t, 'disable') && !!t.stats.lastMoveUsed)
+                ? BALANCE.aiDisableScoreMatched
+                : BALANCE.aiLockScoreUnmatched,
+
+        // ─── G4d: the exotics a move can actually reach ───
+        // Rest is Ingrain's shape with the stakes raised: the user is asleep
+        // for it, not merely rooted, so it needs BOTH nothing adjacent and
+        // real HP to win back — at a lower fraction than Ingrain's, because
+        // the downside is worse. Napping in front of a Machop is a free kill
+        // and the AI must never choose it.
+        napping: s =>
+            s.nearest > 1 && s.user.stats.hp < s.user.stats.maxHp * BALANCE.aiNappingHpFraction
+                ? BALANCE.aiNappingScore
+                : 0,
+        // Sleep plus a bleed, so it outscores a plain sleep — and, like every
+        // other lock here, it is worth nothing against a floor already dreaming.
+        nightmare: s => scoreIfAnyTargetLacks(s, 'nightmare', BALANCE.aiNightmareScore),
+        // Foresight / Odor Sleuth do nothing at all to a non-Ghost, and
+        // `apply` refuses those outright — so the score has to ask the same
+        // question or the AI would spend turns being refused.
+        exposed: s =>
+            s.targets.some(t => !hasStatus(t, 'exposed') && t.stats.types.includes('Ghost'))
+                ? BALANCE.aiExposedScoreMatched
+                : BALANCE.aiLockScoreUnmatched,
+        // Magnet Rise is a self-cast type immunity: worth a turn only against
+        // something that actually carries Ground.
+        magnetRise: s =>
+            hasMoveOfType(s.targets, 'Ground')
+                ? BALANCE.aiMagnetRiseScoreMatched
+                : BALANCE.aiLockScoreUnmatched,
+
+        // The four G4d states no MOVE produces — a Blinker Seed, an Invisify
+        // Orb, Grimy Food, Run Away and Stench are their only sources, so
+        // there is no cast for a weight to apply to. `undefined` is the
+        // honest entry: if one ever gets a move, it gets a row here.
+        blinker: undefined,
+        terrified: undefined,
+        muzzled: undefined,
+        invisible: undefined,
+
+        // The last three (doc 30 §1.1). Smokescreen, Worry Seed and Embargo
+        // are plain afflictions aimed at a foe, and scored as the plain ones
+        // are — by the generic "is the target already suffering" read, the
+        // same heuristic Smokescreen's old stat drop was scored by. Uproar,
+        // the other Sleepless producer, is kept out of the AI's hands
+        // altogether (see `pickBestMove`), so this row never scores it.
+        whiffer: undefined,
+        sleepless: undefined,
+        embargo: undefined,
+
+        // The plain afflictions are scored by the generic heuristic, not here.
+        sleep: undefined,
+        poison: undefined,
+        badPoison: undefined,
+        burn: undefined,
+        paralysis: undefined,
+        freeze: undefined,
+        confusion: undefined,
+        yawn: undefined,
+        cringe: undefined,
+        recharging: undefined,
+        petrified: undefined,
+        immobilized: undefined,
+    };
+
+/**
+ * Self-cast setup moves that are NOT in `DEFENSIVE_STATUS_MOVES`: the decoy's
+ * body (no status at all) and Ingrain's roots. Kept beside that table rather
+ * than folded into it, because that one is the resolver's source of truth for
+ * "which guard does this move grant" and neither of these grants a guard.
+ */
+const SELF_SETUP_MOVES: Record<string, GrantedState> = {
+    [DECOY_MOVE]: 'decoy',
+    [INGRAIN_MOVE]: 'ingrain',
+    // Rest, for the same reason Ingrain is here: the resolver branches it by
+    // name (NAPPING_MOVE) rather than reading a state off its dex entry, so
+    // the setup picker cannot find it any other way. Magnet Rise needs no row
+    // — its dex volatile maps, so `grantedStateOf` already names it.
+    [NAPPING_MOVE]: 'napping',
+};
+
+/**
+ * The power a move counts as against the enemy BP cap. A one-hit KO's dex
+ * power is 0, which would put Guillotine in a DL-1 Krabby's hands; a knockout
+ * is above every finite cap instead, so wild Pokémon reach for one only where
+ * the cap is gone.
+ */
+function capPower(move: { id: string; basePower: number }): number {
+    return moveDamageRule(move.id) === 'ohko' ? Infinity : move.basePower || 0;
+}
+
+/** `score` when at least one target doesn't already have `state` up, else 0. */
+function scoreIfAnyTargetLacks(
+    situation: StatusMoveSituation,
+    state: StatusType,
+    score: number,
+): number {
+    return situation.targets.some(t => !hasStatus(t, state)) ? score : 0;
+}
+
+/** Does this entity carry anything a Taunt would actually shut? */
+function carriesStatusMove(entity: DungeonEntity): boolean {
+    return (
+        entity.moves?.some(name => {
+            try {
+                return getPMDMove(name).category === 'Status';
+            } catch {
+                return false;
+            }
+        }) ?? false
+    );
+}
+
+/** Does any of these entities carry a move of the given damage category? */
+function hasMoveOfCategory(entities: DungeonEntity[], category: 'Physical' | 'Special'): boolean {
+    return entities.some(e =>
+        e.moves?.some(name => {
+            try {
+                return getPMDMove(name).category === category;
+            } catch {
+                return false;
+            }
+        }),
+    );
+}
+
+/**
+ * Does any of these entities carry a move of the given TYPE, and one that
+ * could actually land it? Magnet Rise's question, and deliberately a
+ * different one from `hasMoveOfCategory`: a Status move of the right type
+ * (Sand Attack is Ground) is not something a levitation saves you from, so
+ * only the damaging ones count.
+ */
+function hasMoveOfType(entities: DungeonEntity[], type: string): boolean {
+    return entities.some(e =>
+        e.moves?.some(name => {
+            try {
+                const move = getPMDMove(name);
+                return move.type === type && move.category !== 'Status';
+            } catch {
+                return false;
+            }
+        }),
+    );
+}
+
+function directionFromOffset(dx: number, dy: number): Direction8 {
+    if (dy < 0) {
+        if (dx < 0) return 'up-left';
+        if (dx > 0) return 'up-right';
+        return 'up';
+    }
+    if (dy > 0) {
+        if (dx < 0) return 'down-left';
+        if (dx > 0) return 'down-right';
+        return 'down';
+    }
+    if (dx < 0) return 'left';
+    if (dx > 0) return 'right';
+    return 'down';
+}
+
+function getAdjacentPositions(pos: GridPosition): { pos: GridPosition; dir: Direction8 }[] {
+    const result: { pos: GridPosition; dir: Direction8 }[] = [];
+    for (const [dir, offset] of Object.entries(DIRECTION_OFFSETS)) {
+        result.push({
+            pos: { x: pos.x + offset.x, y: pos.y + offset.y },
+            dir: dir as Direction8,
+        });
+    }
+    return result;
+}
+
+export class EnemyAI {
+    /**
+     * Main decision entry point. Called once per enemy OR ally per turn —
+     * targeting is side-relative (doc 03 §3: recruited allies reuse this AI
+     * retargeted at hostile entities).
+     *
+     * Priority order (matching PMD):
+     * 1. If a hostile is visible → try ranged attack → put a defensive state
+     *    up while the gap closes → try melee → pursue
+     * 2. If a hostile was recently seen (memory) → move toward last position
+     * 3. Allies: follow the leader; enemies: wander (corridor-aware)
+     *
+     * An ALLY's standing order (doc 30 §1.5) overlays gates on that ladder —
+     * whether it may engage at all, chase, flee, hold its tile or regroup —
+     * without changing a rung of it. Enemies carry no orders, so for them
+     * every gate below reads exactly as it did before tactics existed.
+     */
+    /**
+     * Could this AI ever spend a turn on `moveName`? False for a self-cast
+     * status move outside the setup tables (Double Team, Swords Dance,
+     * Recover: neither the setup picker nor the move picker models them),
+     * for the moves the picker declines by name, and for an unknown move.
+     * Static: it reads the tables, not a board. The Colosseum's moveset
+     * builder skips what this refuses (doc 64 §2.3).
+     */
+    static mayChoose(moveName: string): boolean {
+        let move;
+        try {
+            move = getPMDMove(moveName);
+        } catch {
+            return false;
+        }
+        if (move.category !== 'Status') return true;
+        if (moveName === BEAT_UP_MOVE || moveName === FLING_MOVE || moveName === UPROAR_MOVE) return false;
+        if (SELF_SETUP_MOVES[moveName] || DEFENSIVE_STATUS_MOVES[moveName] || moveName === CURSE_MOVE) return true;
+        return move.range !== 'self';
+    }
+
+    static decide(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        movementOnly = false,
+    ): EntityAction {
+        // Per-entity terrain rules (water/lava/ghost-walls) when available —
+        // a Magikarp paths through pools, a Geodude paths around them.
+        const isWalkable = (pos: GridPosition) =>
+            context.isWalkableFor?.(entity, pos) ?? context.isWalkable(pos);
+        // Movement-only overlay: the Trap Avoider / Lava Evader IQ skills steer
+        // an ally's PATHING around hazards without blinding its sight/room
+        // checks (those keep the plain isWalkable, so it still sees past a trap).
+        const avoid = this.buildHazardAvoider(entity, context);
+        const moveWalkable = avoid
+            ? (pos: GridPosition) => isWalkable(pos) && !avoid(pos)
+            : isWalkable;
+        const inRoom = this.isInRoom(entity.position, isWalkable);
+        // Fog halves what the MOBS can see (doc 17) — an ally keeps its full
+        // range, so a foggy floor is one the player can sneak through rather
+        // than one where their own party goes blind too.
+        // The Colosseum's pit is one open room and both sides see all of it
+        // (doc 64 §3.2), so nobody wanders while a foe stands in plain view.
+        const sightRange = context.neutralSides
+            ? BALANCE.colosseum.sight
+            : weatherSightRange(
+                  inRoom ? BALANCE.roomSight : BALANCE.corridorSight,
+                  context.getWeather?.(),
+                  isEnemy(entity),
+              );
+
+        // Standing orders (doc 30 §1.5). Enemies carry none, so `orders` is
+        // null for them and every gate below reads exactly as it did before
+        // tactics existed — this is an overlay on the table, not a fork.
+        // Colosseum fighters carry no orders and follow no leader on EITHER
+        // side, or the side built as allies would fight to a different ladder.
+        const orders: AllyTacticRules | null =
+            entity.isAlly && !context.neutralSides
+                ? allyTacticRules(context.getAllyTactic?.(entity.id))
+                : null;
+        const leader =
+            entity.isAlly && !context.neutralSides ? context.getEntitiesById?.('player') : undefined;
+
+        // "Group safety": rejoining the leader outranks everything, foes
+        // included — decided before we even look for a target.
+        if (
+            orders?.regroup &&
+            orders.roam &&
+            leader &&
+            !this.isEffectivelyAdjacent(entity.position, leader.position, movementWallBlocker(entity, context))
+        ) {
+            return this.pursueTarget(entity, leader.position, context, moveWalkable);
+        }
+
+        // Try to detect the nearest hostile target
+        const player = this.findTarget(entity, context, isWalkable, sightRange);
+
+        // Terrified (doc 30 §1.1, G4d): it cannot attack, so it does not try.
+        //
+        // The refusals are already in place without this — `canEntityUseMove`
+        // shuts every damaging move and the resolver shuts the swing — but a
+        // Pokémon that picks an attack it cannot make spends the turn printing
+        // "too terrified to attack!" and nothing else, once per turn for the
+        // whole duration. Reusing Wary Fighter's retreat step turns that into
+        // the behaviour the state is named for: it backs away from what
+        // frightened it. Cornered (no retreat step) it falls through and takes
+        // its turn normally, which is the same concession `orders.flee` makes.
+        if (player && !movementOnly && hasStatus(entity, 'terrified')) {
+            const away = this.retreatStep(entity, player.position, context, moveWalkable);
+            if (away) {
+                this.updateMemory(entity, player.position, true);
+                return away;
+            }
+        }
+
+        // Wary Fighter IQ: a fresh miss makes the holder back off a square this
+        // turn (once) instead of pressing the attack. Flag is set in combat.
+        if (entity.stats.waryRetreat) {
+            entity.stats.waryRetreat = false;
+            if (player && !movementOnly && orders?.roam !== false) {
+                const away = this.retreatStep(entity, player.position, context, moveWalkable);
+                if (away) return away;
+            }
+        }
+
+        // "Avoid trouble": the foe is seen and deliberately ignored. Memory
+        // still updates (the ally knows it is there) — it simply never buys
+        // a turn with it.
+        if (player && orders && !orders.engage) {
+            this.updateMemory(entity, player.position, true);
+            return this.holdStation(entity, context, moveWalkable, orders, leader);
+        }
+
+        if (player) {
+            // Update memory — we can see the player right now
+            this.updateMemory(entity, player.position, true);
+
+            const dist = chebyshev(entity.position, player.position);
+
+            // "Get away from here": break off from every visible foe — but a
+            // CORNERED ally (no retreat step available) falls through and
+            // fights normally.
+            if (orders?.flee && orders.roam && !movementOnly) {
+                const away = this.retreatStep(entity, player.position, context, moveWalkable);
+                if (away) return away;
+            }
+
+            if (!movementOnly) {
+                // "Avoid the front": fire from where it stands, and refuse to
+                // share a tile edge with anything. Tried BEFORE the ranged
+                // attack so backing off wins over a point-blank shot.
+                if (orders?.keepBack && dist <= 1 && orders.roam) {
+                    const away = this.retreatStep(entity, player.position, context, moveWalkable);
+                    if (away) return away;
+                }
+
+                // Dedicated Traveler [Ally] closes the gap rather than sniping —
+                // it "moves before attacking" when not already adjacent. Orders
+                // that forbid closing the gap outrank the IQ skill.
+                if (
+                    entity.isAlly &&
+                    dist > 1 &&
+                    iqDedicatedTraveler(entity) &&
+                    orders?.pursue !== false
+                ) {
+                    return this.pursueTarget(entity, player.position, context, moveWalkable);
+                }
+                // 1. Try ranged attack
+                const rangedAttack = this.tryRangedAttack(entity, player, context);
+                if (rangedAttack) {
+                    // Boss variety (doc 03 §1): a legendary that can snipe from
+                    // here but ALSO carries moves it can't use yet (melee /
+                    // shorter range) sometimes closes the gap instead of
+                    // spamming the same long-range attack. When every move
+                    // already reaches, there's nothing to gain — it just fires.
+                    if (
+                        entity.isBoss &&
+                        dist > 1 &&
+                        this.hasUnreachableMove(entity, player, context) &&
+                        chance(BALANCE.bossApproachChance)
+                    ) {
+                        return this.pursueTarget(entity, player.position, context, moveWalkable);
+                    }
+                    return rangedAttack;
+                }
+
+                // 2. A foe is visible but nothing reaches it yet — this is
+                // the turn PMD spends putting a screen (or a decoy) up.
+                //
+                // Not when a LEASHED order has already declined this foe
+                // (doc 30 §1.5): that ally is walking back to the leader, and
+                // buying a turn of Reflect against something it has decided
+                // not to fight is the drift the leash exists to stop. An ally
+                // that declined because it holds its ground instead ("Wait
+                // there", "Group safety") is a different answer — it IS going
+                // to fight whatever arrives, so it buffs like anyone else.
+                if (dist > 1 && !this.chaseDeclinedByLeash(player.position, orders, leader)) {
+                    const guard = this.trySetupState(entity, [player], context);
+                    if (guard) return guard;
+                }
+
+                // 3. Try melee attack (adjacent)
+                if (dist === 1) {
+                    const dx = player.position.x - entity.position.x;
+                    const dy = player.position.y - entity.position.y;
+                    const bestMove = this.pickBestMove(
+                        entity,
+                        [player],
+                        context,
+                        directionFromOffset(dx, dy),
+                    );
+
+                    // PMD corner-cutting rule: diagonal melee attacks can't hit through wall corners
+                    if (dx !== 0 && dy !== 0) {
+                        let moveCutsCorners = false;
+                        try {
+                            moveCutsCorners = getPMDMove(bestMove).cutsCorners;
+                        } catch {
+                            /* default false */
+                        }
+
+                        if (!moveCutsCorners) {
+                            const c1 = { x: entity.position.x + dx, y: entity.position.y };
+                            const c2 = { x: entity.position.x, y: entity.position.y + dy };
+                            if (!isWalkable(c1) || !isWalkable(c2)) {
+                                // Can't melee through corner — pursue instead
+                                // (orders that forbid closing the gap hold it
+                                // in place rather than walking it round).
+                                if (orders && !orders.pursue) {
+                                    return this.holdStation(
+                                        entity,
+                                        context,
+                                        moveWalkable,
+                                        orders,
+                                        leader,
+                                    );
+                                }
+                                return this.pursueTarget(
+                                    entity,
+                                    player.position,
+                                    context,
+                                    isWalkable,
+                                );
+                            }
+                        }
+                    }
+
+                    return {
+                        type: 'attack',
+                        direction: directionFromOffset(dx, dy),
+                        moveName: bestMove,
+                    };
+                }
+            }
+
+            // 4. Pursue — move toward player with diagonal preference.
+            // Orders decide whether the gap may be closed at all, and how far
+            // from the leader the chase is allowed to wander.
+            if (orders && !this.mayChase(player.position, orders, leader)) {
+                return this.holdStation(
+                    entity,
+                    context,
+                    moveWalkable,
+                    orders,
+                    leader,
+                );
+            }
+            return this.pursueTarget(entity, player.position, context, moveWalkable);
+        }
+
+        // Player not visible — check memory
+        this.updateMemory(entity, undefined, false);
+        const mem = this.getMemoryTarget(entity);
+
+        if (mem && (!orders || this.mayChase(mem, orders, leader))) {
+            // Move toward last known position
+            const atTarget = entity.position.x === mem.x && entity.position.y === mem.y;
+            if (atTarget) {
+                // Reached last known position but player not here — clear memory
+                this.clearMemory(entity);
+            } else {
+                return this.pursueTarget(entity, mem, context, moveWalkable);
+            }
+        }
+
+        // Allies with nothing to fight stay with the leader (PMD follow)
+        if (entity.isAlly) {
+            return this.holdStation(
+                entity,
+                context,
+                moveWalkable,
+                orders ?? allyTacticRules(undefined),
+                leader,
+            );
+        }
+
+        // No target — wander (corridor-aware)
+        return this.wander(entity, context, moveWalkable);
+    }
+
+    /**
+     * Did the LEASH (and only the leash) turn this chase down?
+     *
+     * The one place the leash arithmetic lives, and the thing that tells the
+     * two "no" answers apart. An ally that would have chased but is held near
+     * the leader has written this foe off and is heading back; one whose
+     * order forbids chasing at all is standing its ground and will fight
+     * whatever arrives. Only the first skips the setup-state turn.
+     *
+     * Measured from the TARGET, not from the next step: a chase that ends
+     * outside the leash is refused up front rather than one tile at a time,
+     * which is what stops the ally oscillating at the boundary. Leaderless
+     * (an escort, or a leader the context can't resolve) means no leash to
+     * measure. Enemies pass `orders: null` and always answer false.
+     */
+    private static chaseDeclinedByLeash(
+        target: GridPosition,
+        orders: AllyTacticRules | null,
+        leader: DungeonEntity | undefined,
+    ): boolean {
+        if (!orders || !orders.roam || !orders.pursue || !orders.leash || !leader) return false;
+        return chebyshev(target, leader.position) > BALANCE.allyLeashRange;
+    }
+
+    /**
+     * May this ally spend the turn closing on `target`?
+     *
+     * Two gates, in the order the orders table declares them: `pursue` is the
+     * outright ban ("Avoid the front", "Wait there", "Group safety" — those
+     * fight what comes to them), and the leash bounds a permitted chase near
+     * the leader so "Let's go together" stays *together* instead of drifting
+     * off down a corridor after a Zubat.
+     */
+    private static mayChase(
+        target: GridPosition,
+        orders: AllyTacticRules,
+        leader: DungeonEntity | undefined,
+    ): boolean {
+        if (!orders.roam || !orders.pursue) return false;
+        return !this.chaseDeclinedByLeash(target, orders, leader);
+    }
+
+    /**
+     * What an ally does with a turn it refuses to spend fighting: close on
+     * the leader if it has drifted, otherwise stand. "Wait there" does not
+     * even do that — it holds the tile it was left on, which is the whole
+     * point of the order.
+     */
+    private static holdStation(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        moveWalkable: (pos: GridPosition) => boolean,
+        orders: AllyTacticRules,
+        leader: DungeonEntity | undefined,
+    ): EntityAction {
+        if (!orders.roam) return { type: 'wait' };
+        if (
+            leader &&
+            !this.isEffectivelyAdjacent(entity.position, leader.position, movementWallBlocker(entity, context))
+        ) {
+            return this.pursueTarget(entity, leader.position, context, moveWalkable);
+        }
+        return { type: 'wait' };
+    }
+
+    /**
+     * Adjacency that respects the corner-cutting rule: a diagonal neighbor
+     * only counts when the step between the tiles is actually traversable
+     * (neither shared cardinal is a blocking wall). Without this, a follower
+     * that ends up diagonally across a corridor corner "waits" while visually a full
+     * tile behind, leaving a gap until the leader moves again.
+     */
+    private static isEffectivelyAdjacent(
+        a: GridPosition,
+        b: GridPosition,
+        blocksWall: (pos: GridPosition) => boolean,
+    ): boolean {
+        if (chebyshev(a, b) > 1) return false;
+        if (a.x === b.x || a.y === b.y) return true;
+        return movementCornersClear(a, b, blocksWall);
+    }
+
+    // ─── Room/Corridor Detection ───
+
+    /**
+     * Determine if a position is in a "room" by counting adjacent walkable tiles.
+     * Rooms have open space (4+ walkable neighbors), corridors have 2-3.
+     */
+    private static isInRoom(pos: GridPosition, isWalkable: (p: GridPosition) => boolean): boolean {
+        let count = 0;
+        for (const dir of PMD_DIRECTIONS) {
+            const offset = DIRECTION_OFFSETS[dir];
+            if (isWalkable({ x: pos.x + offset.x, y: pos.y + offset.y })) {
+                count++;
+            }
+        }
+        return count >= BALANCE.roomNeighborThreshold;
+    }
+
+    // ─── Target Memory ───
+
+    private static updateMemory(
+        entity: DungeonEntity,
+        playerPos: GridPosition | undefined,
+        canSee: boolean,
+    ): void {
+        const e = entity as any;
+        if (canSee && playerPos) {
+            e.lastKnownPlayerPos = { ...playerPos };
+            e.turnsSinceLastSeen = 0;
+        } else {
+            e.turnsSinceLastSeen = (e.turnsSinceLastSeen ?? 0) + 1;
+            if (e.turnsSinceLastSeen > BALANCE.aiMemoryTurns) {
+                e.lastKnownPlayerPos = undefined;
+            }
+        }
+    }
+
+    private static getMemoryTarget(entity: DungeonEntity): GridPosition | undefined {
+        return (entity as any).lastKnownPlayerPos;
+    }
+
+    private static clearMemory(entity: DungeonEntity): void {
+        (entity as any).lastKnownPlayerPos = undefined;
+        (entity as any).turnsSinceLastSeen = BALANCE.aiMemoryTurns + 1;
+    }
+
+    /**
+     * Build a hazard-avoidance predicate for the ally-pathing IQ skills, or null
+     * when the entity has none (enemies always → null, so their pathing and the
+     * combat goldens are untouched). Returns true for tiles the ally should route
+     * around. Only overlays MOVEMENT — sight/room checks keep the plain walkable
+     * so the ally still perceives the floor past a hazard.
+     */
+    private static buildHazardAvoider(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+    ): ((pos: GridPosition) => boolean) | null {
+        const avoidTraps = iqTrapAvoider(entity) && !!context.hasTrapAt;
+        const avoidLava = iqLavaEvader(entity) && !!context.isLavaAt;
+        const avoidHouse = iqHouseAvoider(entity) && !!context.isArmedMonsterHouseAt;
+        if (!avoidTraps && !avoidLava && !avoidHouse) return null;
+        return (pos: GridPosition) =>
+            (avoidTraps && context.hasTrapAt!(pos)) ||
+            (avoidLava && context.isLavaAt!(pos)) ||
+            (avoidHouse && context.isArmedMonsterHouseAt!(pos));
+    }
+
+    // ─── Detection ───
+
+    /**
+     * Find this turn's hostile target. There is no sticky aggro or damage/
+     * threat table: every decision recomputes from the live board. A decoy
+     * overrides real bodies; ally IQ may instead prefer low HP or high level;
+     * otherwise the nearest visible, living hostile wins by Chebyshev distance.
+     * Equal distances keep the first x-then-y scan result, making the choice
+     * deterministic without consuming RNG.
+     *
+     * Multiplayer does not fork this policy: the floor host runs it against
+     * its local player plus owner-fed peer mirrors. Downed, disconnected and
+     * stairs-waiting peers have no mirror, so they cannot remain selected.
+     * Taunt only restricts status moves and is deliberately not provocation.
+     * A visible target with no route may still be attacked at range; pursuit
+     * waits if no step exists rather than silently switching targets.
+     */
+    private static findTarget(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+        sightRange: number,
+    ): DungeonEntity | undefined {
+        // Ally-AI IQ target priority: Efficiency Expert picks the lowest-HP foe,
+        // Exp. Go-Getter the highest-level (most EXP) foe; otherwise nearest.
+        // Enemies carry no IQ, so both are false and the fast nearest-path runs.
+        const preferLowHp = iqEfficiencyExpert(entity);
+        const preferHighExp = iqExpGoGetter(entity);
+        const priority = preferLowHp || preferHighExp;
+
+        let best: DungeonEntity | undefined;
+        let bestDist = Infinity;
+        let bestScore = -Infinity;
+        /**
+         * Decoy aggro override (doc 30 §1.1, G4b): a bait body outranks
+         * every real target in sight, which is the entire point of putting
+         * one up. It wins over the nearest-target prune AND over the
+         * Efficiency Expert / Exp. Go-Getter IQ priorities — a decoy is not
+         * "a slightly better target", it is the one you go for.
+         */
+        let decoy: DungeonEntity | undefined;
+        let decoyDist = Infinity;
+        /**
+         * Ties among equally near targets. A dungeon keeps the first the
+         * scan meets, which is the WESTMOST: harmless there, but in the
+         * Colosseum two mirrored armies are not mirrored by it (the east
+         * side's ties fall one way and the west side's the other), and Blue
+         * won 101 of 150 identical 30v30 mirrors from the east gate. Under
+         * `neutralSides` a tie goes to the straighter line (smaller squared
+         * distance), then to the target ahead of the fighter's facing, then
+         * to the smaller vertical offset: all three read the same from
+         * either gate. A remaining tie keeps the scan's first.
+         */
+        const symmetricTies = context.neutralSides === true && !priority;
+        const facingX = DIRECTION_OFFSETS[entity.direction]?.x ?? 0;
+        let bestDx = 0;
+        let bestDy = 0;
+        const beatsBestTie = (dx: number, dy: number): boolean => {
+            const sq = dx * dx + dy * dy;
+            const bestSq = bestDx * bestDx + bestDy * bestDy;
+            if (sq !== bestSq) return sq < bestSq;
+            const ahead = Math.sign(dx) === facingX ? 1 : 0;
+            const bestAhead = Math.sign(bestDx) === facingX ? 1 : 0;
+            if (ahead !== bestAhead) return ahead > bestAhead;
+            return Math.abs(dy) < Math.abs(bestDy);
+        };
+        const consider = (dx: number, dy: number): void => {
+            const dist = Math.max(Math.abs(dx), Math.abs(dy));
+            if (dist > sightRange) return;
+            // The prune can't skip a tile that might hold a decoy, so it
+            // only applies once one has been found (or never will be).
+            if (!priority && dist >= bestDist && dist >= decoyDist && !(symmetricTies && dist === bestDist)) return;
+            const pos = { x: entity.position.x + dx, y: entity.position.y + dy };
+            const target = context.getEntityAt(pos);
+            if (
+                !target ||
+                target.stats.hp <= 0 ||
+                !areHostile(entity, target) ||
+                // A target phased INTO a wall is unattackable (EoS:
+                // nothing hits into walls). Reject it here, rather than
+                // after selection, so another valid body can be chosen.
+                !context.isWalkable(target.position) ||
+                // Invisible (doc 30 §1.1, G4d): the search walks past it.
+                // Here and nowhere else — a move that already covers the
+                // tile it is standing on still hits it, because being
+                // unseen is not being untouchable, and an invisible
+                // Pokémon standing in a Surf is standing in a Surf.
+                isInvisibleToEnemies(target) ||
+                !DungeonPathfinder.hasLineOfSight(entity.position, target.position, isWalkable)
+            ) {
+                return;
+            }
+            if (target.isDecoy) {
+                if (dist < decoyDist) {
+                    decoy = target;
+                    decoyDist = dist;
+                }
+                return;
+            }
+            if (priority) {
+                // Lower HP / higher level scores higher; ties break on nearer.
+                const score = preferLowHp ? -target.stats.hp : target.stats.level;
+                if (score > bestScore || (score === bestScore && dist < bestDist)) {
+                    best = target;
+                    bestScore = score;
+                    bestDist = dist;
+                }
+            } else if (dist < bestDist || (symmetricTies && dist === bestDist && beatsBestTie(dx, dy))) {
+                best = target;
+                bestDist = dist;
+                bestDx = dx;
+                bestDy = dy;
+            }
+        };
+        // A dungeon scans the square around the entity. The Colosseum pit
+        // sees the whole arena (sight 40), where that square is 6,561
+        // lookups per fighter per decision, so with `neutralSides` the
+        // candidates are the living bodies themselves, visited in the SAME
+        // (dx, dy) order the scan would meet them: the pick, ties included,
+        // is identical.
+        const roster = context.neutralSides ? context.getAllCombatants?.() : undefined;
+        if (roster) {
+            const offsets = roster
+                .map(body => ({ dx: body.position.x - entity.position.x, dy: body.position.y - entity.position.y }))
+                .sort((a, b) => a.dx - b.dx || a.dy - b.dy);
+            for (const { dx, dy } of offsets) consider(dx, dy);
+        } else {
+            for (let dx = -sightRange; dx <= sightRange; dx++) {
+                for (let dy = -sightRange; dy <= sightRange; dy++) consider(dx, dy);
+            }
+        }
+        return decoy ?? best;
+    }
+
+    // ─── Attacking ───
+
+    /**
+     * Try to use a ranged move that can hit the player from current position.
+     */
+    /**
+     * Would this move, fired in `faceDir`, catch anyone on the user's OWN
+     * side, or a neutral shopkeeper? `target: 'all'` damaging moves — Surf, Muddy Water,
+     * Boomburst, Explosion and friends hit every non-user in range, which is
+     * canon (doc 07 §3.5) and exactly how a partner used to delete its own
+     * leader. Enemy-target moves can also hit a calm keeper, including
+     * status moves: those are refused too. Ally support remains available.
+     *
+     * Restores the entity's facing before returning — the caller is only
+     * probing, it hasn't committed to the attack yet.
+     */
+    private static wouldHitOwnSide(
+        entity: DungeonEntity,
+        moveName: string,
+        faceDir: Direction8,
+        context: TurnEngineContext,
+    ): boolean {
+        let move;
+        try {
+            move = getPMDMove(moveName);
+        } catch {
+            return false;
+        }
+        // Even enemy-only area moves (Discharge) and targeted status moves
+        // must not provoke a calm keeper as collateral while fighting a foe.
+        if (move.target !== 'all' && move.target !== 'enemy') return false;
+
+        // The Colosseum weighs it instead (BALANCE.colosseum, doc 64 §3.2).
+        if (context.neutralSides && move.target === 'all') {
+            if (move.category === 'Status') return false;
+            const { foes, allies } = this.areaValue(entity, moveName, faceDir, context);
+            return allies > 0 && foes - BALANCE.colosseum.aiFriendlyFireWeight * allies < BALANCE.colosseum.aiAreaMinNet;
+        }
+
+        const entityIsHostile = isEnemy(entity);
+        const origDir = entity.direction;
+        entity.direction = faceDir;
+        const hitsOwnSide = RangeResolver.findTargetsInRange(entity, moveName, context).some(
+            t => t.stats.hp > 0 && (
+                isNeutralToAi(t) ||
+                (move.target === 'all' && move.category !== 'Status' &&
+                    isEnemy(t) === entityIsHostile)
+            ),
+        );
+        entity.direction = origDir;
+        return hitsOwnSide;
+    }
+
+    /**
+     * What a move fired in `faceDir` is worth to its user's side, in bodies
+     * (`neutralSides` only): every living body it would catch, counted by
+     * the move's type effectiveness on it (0 when immune), split into the
+     * other side's (`foes`) and the user's own (`allies`). A single-target
+     * move is worth at most one foe; Magnitude across a packed pit is worth
+     * every foe it shakes less what it does to its own side.
+     */
+    private static areaValue(
+        entity: DungeonEntity,
+        moveName: string,
+        faceDir: Direction8,
+        context: TurnEngineContext,
+    ): { foes: number; allies: number } {
+        let move;
+        try {
+            move = getPMDMove(moveName);
+        } catch {
+            return { foes: 0, allies: 0 };
+        }
+        const gen = pmdGenerations.get(9);
+        const origDir = entity.direction;
+        entity.direction = faceDir;
+        const caught = RangeResolver.findTargetsInRange(entity, moveName, context);
+        entity.direction = origDir;
+        let foes = 0;
+        let allies = 0;
+        for (const t of caught) {
+            if (t.stats.hp <= 0 || t.id === entity.id) continue;
+            const eff = t.stats.types.length > 0 ? calcPMDTypeEffectiveness(move.type, t.stats.types, gen) : 1;
+            if (areHostile(entity, t)) foes += eff;
+            else allies += eff;
+        }
+        return { foes, allies };
+    }
+
+    /**
+     * Spend the turn on SETUP — one of the G4a defensive states, or G4b's
+     * decoy — or don't.
+     *
+     * This is the one place Protect's "near-worthless across the room" weight
+     * is actually consulted — the melee picker only ever scores it with
+     * somebody already adjacent — so the table's two branches are both live.
+     * The share a row returns IS the odds of spending the turn: a screen is
+     * worth ~0.6 of a full attacking turn against the matching category, a
+     * distant Protect is worth ~0.05 of one, and 0 never rolls at all.
+     *
+     * Gated on "carries one of these and doesn't already have it up", so an
+     * enemy without them draws NO RNG here and every existing replay — the
+     * combat golden included — steps through the identical stream.
+     */
+    private static trySetupState(
+        entity: DungeonEntity,
+        targets: DungeonEntity[],
+        context: TurnEngineContext,
+    ): EntityAction | null {
+        const situation = situationFor(entity, targets, context);
+        for (const moveName of entity.moves) {
+            // Only the SELF-cast setup family belongs here: the foe-facing
+            // G4b/G4c states (Leech Seed, Taunt, Torment…) need a target in
+            // range and are picked by pickBestMove, which knows where the
+            // foe is standing. Ingrain is in because it is the same DECISION
+            // — spend the turn on yourself — and because its whole weighting
+            // is about the distance to the nearest foe, which this branch is
+            // the only one that consults.
+            const state = SELF_SETUP_MOVES[moveName] ?? DEFENSIVE_STATUS_MOVES[moveName] ?? null;
+            if (!state || this.setupAlreadyUp(entity, state, context)) continue;
+            if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
+            const share = STATUS_MOVE_SCORING[state]?.(situation) ?? 0;
+            if (share > 0 && chance(share)) {
+                return { type: 'attack', direction: entity.direction, moveName };
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Is this setup already standing? For a status it is the `statuses`
+     * array; for the decoy it is a body of the user's own side on one of the
+     * 8 neighbouring tiles. One decoy at a time — a Pokémon that could ring
+     * itself in bait would never be reachable.
+     */
+    private static setupAlreadyUp(
+        entity: DungeonEntity,
+        state: GrantedState,
+        context: TurnEngineContext,
+    ): boolean {
+        if (state !== 'decoy') return hasStatus(entity, state);
+        const entityIsTeam = entity.isPlayer || entity.isAlly;
+        return getAdjacentPositions(entity.position).some(({ pos }) => {
+            const occupant = context.getEntityAt(pos);
+            return (
+                !!occupant?.isDecoy && (occupant.isPlayer || occupant.isAlly) === entityIsTeam
+            );
+        });
+    }
+
+    private static tryRangedAttack(
+        entity: DungeonEntity,
+        player: DungeonEntity,
+        context: TurnEngineContext,
+    ): EntityAction | null {
+        if (isAdjacent(entity.position, player.position)) return null;
+
+        const dx = player.position.x - entity.position.x;
+        const dy = player.position.y - entity.position.y;
+        const faceDir = directionFromOffset(dx, dy);
+        const reaching: { name: string; score: number }[] = [];
+
+        for (const moveName of entity.moves) {
+            if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
+
+            let move;
+            try {
+                move = getPMDMove(moveName);
+            } catch {
+                continue;
+            }
+
+            if (move.range === 'front-1' || move.range === 'self') continue;
+            if (move.category === 'Status') continue;
+            // BP cap by dungeon level (balance.config.ts): capped-out moves are
+            // treated as unknown so early dungeons feel like early dungeons.
+            // Player-side allies are exempt — the cap tunes enemies only.
+            if (
+                !entity.isAlly &&
+                !isMoveBpAllowedForEnemy(
+                    capPower(move),
+                    context.getDungeonLevel?.() ?? 1,
+                    entity.isBoss,
+                )
+            ) {
+                continue;
+            }
+
+            // No friendly fire from the AI: a room-wide move that would also
+            // wash over its own side is simply not an option this turn.
+            if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
+
+            const origDir = entity.direction;
+            entity.direction = faceDir;
+            const targets = RangeResolver.findTargetsInRange(entity, moveName, context);
+            entity.direction = origDir;
+
+            if (targets.some(t => t.id === player.id)) {
+                if (!context.neutralSides) {
+                    return {
+                        type: 'attack',
+                        direction: faceDir,
+                        moveName,
+                    };
+                }
+                reaching.push({ name: moveName, score: this.pitMoveScore(entity, moveName, player, faceDir, context) });
+            }
+        }
+
+        // The pit picks among every move that reaches, the way the melee
+        // picker does (score-weighted), so an area move that would catch a
+        // crowd is not shadowed by whichever single-target move is listed
+        // first.
+        if (reaching.length === 0) return null;
+        const pick = reaching[weightedIndex(reaching.map(r => r.score))]!;
+        return { type: 'attack', direction: faceDir, moveName: pick.name };
+    }
+
+    /**
+     * A damaging move's weight in the pit: base power × type effectiveness
+     * on the target (the melee picker's ×1.5 / ×0.5), times what it is
+     * worth in bodies when it catches more than one (`areaValue`).
+     */
+    private static pitMoveScore(
+        entity: DungeonEntity,
+        moveName: string,
+        target: DungeonEntity,
+        faceDir: Direction8,
+        context: TurnEngineContext,
+    ): number {
+        let move;
+        try {
+            move = getPMDMove(moveName);
+        } catch {
+            return 0;
+        }
+        let score = move.basePower || 40;
+        if (target.stats.types.length > 0) {
+            const eff = calcPMDTypeEffectiveness(move.type, target.stats.types, pmdGenerations.get(9));
+            if (eff > 1) score *= 1.5;
+            else if (eff < 1 && eff > 0) score *= 0.5;
+        }
+        return score * this.areaMultiplier(entity, moveName, faceDir, context);
+    }
+
+    /** `areaValue`'s net worth in bodies, never below one (`neutralSides`). */
+    private static areaMultiplier(
+        entity: DungeonEntity,
+        moveName: string,
+        faceDir: Direction8,
+        context: TurnEngineContext,
+    ): number {
+        const { foes, allies } = this.areaValue(entity, moveName, faceDir, context);
+        return Math.max(1, foes - BALANCE.colosseum.aiFriendlyFireWeight * allies);
+    }
+
+    /**
+     * Does the entity carry a usable damaging move that CANNOT hit the
+     * player from its current tile (would need it to close the gap)? Drives
+     * the boss approach-vs-snipe choice: true → "not all my moves reach, so
+     * approaching could bring another one online." A move counts only if
+     * it's off cooldown/PP and within the enemy BP cap — the same filters
+     * the attack paths use, so a capped-out nuke doesn't fake a reason to
+     * approach.
+     */
+    private static hasUnreachableMove(
+        entity: DungeonEntity,
+        player: DungeonEntity,
+        context: TurnEngineContext,
+    ): boolean {
+        const dx = player.position.x - entity.position.x;
+        const dy = player.position.y - entity.position.y;
+        const faceDir = directionFromOffset(dx, dy);
+        const dungeonLevel = context.getDungeonLevel?.() ?? 1;
+
+        for (const moveName of entity.moves) {
+            if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
+            let move;
+            try {
+                move = getPMDMove(moveName);
+            } catch {
+                continue;
+            }
+            if (move.category === 'Status' || move.range === 'self') continue;
+            if (
+                !entity.isAlly &&
+                !isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss)
+            ) {
+                continue;
+            }
+
+            const origDir = entity.direction;
+            entity.direction = faceDir;
+            const hits = RangeResolver.findTargetsInRange(entity, moveName, context).some(
+                t => t.id === player.id,
+            );
+            entity.direction = origDir;
+            if (!hits) return true; // a real move that closing the gap would unlock
+        }
+        return false;
+    }
+
+    /**
+     * Score moves and pick one against targets. Damaging moves score by base
+     * power × type effectiveness; status moves score 0.5 × the best damaging
+     * score when the target carries no status yet (doc 07 §3 launch
+     * heuristic). Selection is score-weighted random, PMD-style, so status
+     * moves actually get used instead of losing every argmax.
+     */
+    private static pickBestMove(
+        entity: DungeonEntity,
+        targets: DungeonEntity[],
+        context?: TurnEngineContext,
+        /** Direction the attack would be thrown in — enables the
+         *  friendly-fire filter (needs a facing to resolve target tiles). */
+        faceDir?: Direction8,
+    ): string {
+        if (!entity.moves || entity.moves.length === 0) return 'Tackle';
+
+        const gen = pmdGenerations.get(9);
+        const dungeonLevel = context?.getDungeonLevel?.() ?? 1;
+        const candidates: { name: string; score: number }[] = [];
+        const statusMoves: string[] = [];
+
+        for (const moveName of entity.moves) {
+            if (context?.canEntityUseMove?.(entity.id, moveName) === false) continue;
+
+            let move;
+            try {
+                move = getPMDMove(moveName);
+            } catch {
+                continue;
+            }
+
+            if (faceDir && context && this.wouldHitOwnSide(entity, moveName, faceDir, context)) {
+                continue;
+            }
+            // Counter / Mirror Coat / Metal Burst keep a damaging category
+            // (it is the category they answer), but casting one deals
+            // nothing: they are scored as the self-cast states they are.
+            const reactiveState = move.category !== 'Status' ? DEFENSIVE_STATUS_MOVES[moveName] : undefined;
+            if (reactiveState) {
+                if (!context || !this.setupAlreadyUp(entity, reactiveState, context)) {
+                    statusMoves.push(moveName);
+                }
+                continue;
+            }
+            if (move.category === 'Status') {
+                // Beat Up and Fling move bodies around the floor, which no
+                // scorer here models; declined, like Uproar below.
+                if (moveName === BEAT_UP_MOVE || moveName === FLING_MOVE) continue;
+                // Uproar lays Sleepless on the CASTER'S team (doc 30 §1.1), and
+                // the scorer below only ever looks at foes — it would read a
+                // room of unafflicted foes as a reason to keep its own team
+                // awake. With no model for "a teammate is asleep", declined.
+                if (moveName === UPROAR_MOVE) continue;
+                // A weather-setter is wasted while its weather is already up
+                const setsWeather = WEATHER_SETTING_MOVES[moveName];
+                if (setsWeather && context?.getWeather?.() === setsWeather) continue;
+                // A self-cast setup already standing is never worth
+                // recasting — StatusEngine.apply would just refuse the
+                // duplicate, and a second decoy is refused outright.
+                const selfState =
+                    DEFENSIVE_STATUS_MOVES[moveName] ?? (moveName === DECOY_MOVE ? 'decoy' : null);
+                if (selfState && context && this.setupAlreadyUp(entity, selfState, context)) {
+                    continue;
+                }
+                // Self-range status moves used to be dropped here, which is
+                // what kept Protect and the screens out of the AI's hands
+                // even once they worked: they are cast ON the user, so 'self'
+                // is exactly the range they have. The escape hatch is the
+                // explicit list — a blanket "let self-range through" would
+                // hand the AI Rest, whose dex data reads as "sleep yourself".
+                if (move.range !== 'self' || selfState || moveName === CURSE_MOVE) {
+                    statusMoves.push(moveName);
+                }
+                continue;
+            }
+            if (
+                !entity.isAlly &&
+                !isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss)
+            ) {
+                continue;
+            }
+            let score = move.basePower || 40;
+
+            // Weak-Type Picker leans much harder on type advantage; Erratic
+            // Player sharpens the underlying match-up. Both are IQ-gated, so a
+            // no-IQ enemy uses the baseline ×1.5 / ×0.5 weighting.
+            const weakTypePicker = iqWeakTypePicker(entity);
+            const seMult = weakTypePicker ? 2.5 : 1.5;
+            const nveMult = weakTypePicker ? 0.25 : 0.5;
+            const erratic = iqErraticPlayer(entity);
+            for (const target of targets) {
+                if (target.stats.types.length > 0) {
+                    const effectiveness = calcPMDTypeEffectiveness(
+                        move.type,
+                        target.stats.types,
+                        gen,
+                        erratic,
+                    );
+                    if (effectiveness > 1) {
+                        score *= seMult;
+                    } else if (effectiveness < 1 && effectiveness > 0) {
+                        score *= nveMult;
+                    }
+                }
+            }
+
+            // The pit counts what an area move catches (`areaValue`).
+            if (context?.neutralSides && faceDir) score *= this.areaMultiplier(entity, moveName, faceDir, context);
+
+            candidates.push({ name: moveName, score });
+        }
+
+        const bestDamageScore = candidates.reduce((max, c) => Math.max(max, c.score), 0);
+
+        // Status moves are scored as a share of the best damaging move.
+        // A move the engine models specifically reads its own situation
+        // through STATUS_MOVE_SCORING; everything else falls back to the
+        // launch heuristic, which is only worth using on a target that isn't
+        // already suffering something (`hasAfflictingStatus`, not
+        // `statuses.length` — a foe behind a Reflect is still a fair target
+        // for a Thunder Wave).
+        if (bestDamageScore > 0 && statusMoves.length > 0) {
+            const situation = situationFor(entity, targets, context);
+            const anyTargetUnafflicted = targets.some(t => !hasAfflictingStatus(t));
+            for (const name of statusMoves) {
+                const state = grantedStateOf(name);
+                const scorer = state ? STATUS_MOVE_SCORING[state] : undefined;
+                const share = scorer
+                    ? scorer(situation)
+                    : anyTargetUnafflicted
+                      ? BALANCE.aiStatusMoveScore
+                      : 0;
+                if (share > 0) candidates.push({ name, score: bestDamageScore * share });
+            }
+        }
+
+        // Fall back to the basic attack when every known move is capped out
+        if (candidates.length === 0) return 'Tackle';
+
+        // Score-weighted random pick
+        return candidates[weightedIndex(candidates.map(c => c.score))].name;
+    }
+
+    // ─── Movement ───
+
+    /**
+     * Move toward a target using A* pathfinding.
+     * PMD preference: diagonal movement before orthogonal when pursuing.
+     */
+    /**
+     * Step one square directly away from `threat` (Wary Fighter). Tries the
+     * straight-back tile first, then its two diagonal neighbours; returns null
+     * (→ caller falls through to normal behaviour) if the holder is cornered.
+     */
+    private static retreatStep(
+        entity: DungeonEntity,
+        threat: GridPosition,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction | null {
+        const bx = Math.sign(entity.position.x - threat.x);
+        const by = Math.sign(entity.position.y - threat.y);
+        if (bx === 0 && by === 0) return null;
+        const candidates: GridPosition[] = [
+            { x: entity.position.x + bx, y: entity.position.y + by },
+            { x: entity.position.x + bx, y: entity.position.y },
+            { x: entity.position.x, y: entity.position.y + by },
+        ];
+        for (const pos of candidates) {
+            if (
+                (pos.x !== entity.position.x || pos.y !== entity.position.y) &&
+                isWalkable(pos) &&
+                movementCornersClear(entity.position, pos, movementWallBlocker(entity, context)) &&
+                context.canMoveTo(entity, pos)
+            ) {
+                return {
+                    type: 'move',
+                    direction: directionFromOffset(pos.x - entity.position.x, pos.y - entity.position.y),
+                    targetPosition: pos,
+                };
+            }
+        }
+        return null;
+    }
+
+    private static pursueTarget(
+        entity: DungeonEntity,
+        target: GridPosition,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction {
+        // First try direct diagonal-first approach (PMD preference)
+        const directStep = this.diagonalFirstStep(entity, target, context, isWalkable);
+        if (directStep) {
+            const dx = directStep.x - entity.position.x;
+            const dy = directStep.y - entity.position.y;
+            return {
+                type: 'move',
+                direction: directionFromOffset(dx, dy),
+                targetPosition: directStep,
+            };
+        }
+
+        // Fall back to A* pathfinding
+        const pathWalkable = (pos: GridPosition) => {
+            if (!isWalkable(pos)) return false;
+            const occupant = context.getEntityAt(pos);
+            if (occupant && occupant.id !== entity.id) {
+                if (pos.x === target.x && pos.y === target.y) return true;
+                // An ally walks through the calm shopkeeper by trading places
+                return swapsPastShopkeeper(entity, occupant);
+            }
+            return true;
+        };
+
+        const nextStep = DungeonPathfinder.getNextStep(
+            entity.position,
+            target,
+            pathWalkable,
+            movementWallBlocker(entity, context),
+        );
+        // In the Colosseum the only obstacles are bodies, and A*'s way round
+        // a wall of them can lead AWAY from the foe: from the stands that
+        // reads as running off (owner, 2026-10-26). A step that keeps the
+        // distance is a reposition and stays; one that opens it waits for
+        // the crowd to move instead, as a PMD mob does in a jammed corridor.
+        if (
+            nextStep &&
+            context.neutralSides &&
+            chebyshev(nextStep, target) > chebyshev(entity.position, target)
+        ) {
+            return { type: 'wait' };
+        }
+        if (nextStep && context.canMoveTo(entity, nextStep)) {
+            const dx = nextStep.x - entity.position.x;
+            const dy = nextStep.y - entity.position.y;
+            return {
+                type: 'move',
+                direction: directionFromOffset(dx, dy),
+                targetPosition: nextStep,
+            };
+        }
+
+        // Can see target but can't move toward it — wait (PMD behavior)
+        return { type: 'wait' };
+    }
+
+    /**
+     * PMD diagonal-first step: try diagonal toward target first, then cardinal.
+     * Only returns a step if it moves closer to the target.
+     */
+    private static diagonalFirstStep(
+        entity: DungeonEntity,
+        target: GridPosition,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): GridPosition | null {
+        const from = entity.position;
+        const dx = Math.sign(target.x - from.x);
+        const dy = Math.sign(target.y - from.y);
+
+        // Build preference list: diagonal first, then the two cardinals
+        const candidates: GridPosition[] = [];
+
+        // Diagonal step (if both dx and dy are non-zero)
+        if (dx !== 0 && dy !== 0) {
+            const diag = { x: from.x + dx, y: from.y + dy };
+            const c1 = { x: from.x + dx, y: from.y };
+            const c2 = { x: from.x, y: from.y + dy };
+            candidates.push(diag);
+            // Then try the two cardinals
+            candidates.push(c1, c2);
+        } else if (dx !== 0) {
+            candidates.push({ x: from.x + dx, y: from.y });
+            // Also try diagonals that move in the right x direction
+            candidates.push({ x: from.x + dx, y: from.y - 1 }, { x: from.x + dx, y: from.y + 1 });
+        } else if (dy !== 0) {
+            candidates.push({ x: from.x, y: from.y + dy });
+            candidates.push({ x: from.x - 1, y: from.y + dy }, { x: from.x + 1, y: from.y + dy });
+        }
+
+        const currentDist = chebyshev(from, target);
+
+        for (const pos of candidates) {
+            // The real entity, not a probe stub: canMoveTo reads stats for
+            // terrain rules (a stats-less stub crashed the whole turn loop).
+            // isWalkable adds the caller's movement overlay (IQ hazard-avoidance)
+            // — a no-op for normal pathing since canMoveTo already implies it.
+            if (!movementCornersClear(from, pos, movementWallBlocker(entity, context))) continue;
+            if (!context.canMoveTo(entity, pos) || !isWalkable(pos)) continue;
+            // Only accept if it moves closer
+            if (chebyshev(pos, target) < currentDist) {
+                return pos;
+            }
+        }
+
+        return null;
+    }
+
+    // ─── Wandering ───
+
+    /**
+     * PMD-faithful wandering:
+     * - In rooms: pick a random walkable exit direction
+     * - In corridors: follow the corridor (continue current direction, or pick
+     *   the non-backtrack walkable direction)
+     */
+    private static wander(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction {
+        const inRoom = this.isInRoom(entity.position, isWalkable);
+
+        if (!inRoom) {
+            // Corridor wandering: prefer continuing current direction
+            return this.corridorWander(entity, context);
+        }
+
+        // Room wandering: pick a random walkable adjacent tile
+        return this.randomWander(entity, context);
+    }
+
+    /**
+     * Corridor wander: try to follow the corridor by continuing in the
+     * current facing direction. If blocked, try other non-backtrack directions.
+     */
+    private static corridorWander(entity: DungeonEntity, context: TurnEngineContext): EntityAction {
+        const currentOffset = DIRECTION_OFFSETS[entity.direction];
+        const backDir = directionFromOffset(-currentOffset.x, -currentOffset.y);
+
+        // Try current direction first
+        const forwardPos = {
+            x: entity.position.x + currentOffset.x,
+            y: entity.position.y + currentOffset.y,
+        };
+        if (context.canMoveTo(entity, forwardPos)) {
+            return {
+                type: 'move',
+                direction: entity.direction,
+                targetPosition: forwardPos,
+            };
+        }
+
+        // Try other directions (excluding backtrack), preferring cardinal
+        const candidates = getAdjacentPositions(entity.position).filter(
+            a => a.dir !== backDir && a.dir !== entity.direction,
+        );
+
+        // Shuffle for variety
+        shuffleInPlace(candidates);
+
+        for (const { pos, dir } of candidates) {
+            if (context.canMoveTo(entity, pos)) {
+                return { type: 'move', direction: dir, targetPosition: pos };
+            }
+        }
+
+        // Dead end — backtrack
+        const backPos = {
+            x: entity.position.x - currentOffset.x,
+            y: entity.position.y - currentOffset.y,
+        };
+        if (context.canMoveTo(entity, backPos)) {
+            return { type: 'move', direction: backDir, targetPosition: backPos };
+        }
+
+        return { type: 'wait' };
+    }
+
+    /**
+     * Room wander: pick a random walkable adjacent tile.
+     */
+    private static randomWander(entity: DungeonEntity, context: TurnEngineContext): EntityAction {
+        const adjacent = getAdjacentPositions(entity.position);
+        shuffleInPlace(adjacent);
+
+        for (const { pos, dir } of adjacent) {
+            if (context.canMoveTo(entity, pos)) {
+                return { type: 'move', direction: dir, targetPosition: pos };
+            }
+        }
+
+        return { type: 'wait' };
+    }
+
+    // ─── Helpers ───
+
+}

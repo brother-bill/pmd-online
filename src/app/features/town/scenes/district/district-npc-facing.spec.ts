@@ -5,7 +5,7 @@ import SOUTH_OBSTACLES from '../../../../../testing/fixtures/south-obstacles.jso
 import { reachGrid } from '../../../../../testing/station-reach';
 import { walkerBodyBox } from '../../../../shared/class/walker-body';
 import type { ObstacleFixture } from '../../../../../testing/station-reach';
-import { deltaToDir, dirToDelta } from '../../../../shared/lib/dungeon/grid-util';
+import { deltaToDir, dirToDelta } from '../../../dungeon/lib/grid-util';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import { readDistrictMap } from './district-map';
 import type { DistrictObject, TiledMapJson } from './district-map';

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { EFFECT_DEPTH_OVER, EFFECT_DEPTH_UNDER } from '../../../shared/lib/dungeon/particle/particle-loader.service';
+import { EFFECT_DEPTH_OVER, EFFECT_DEPTH_UNDER } from '../../dungeon/lib/particle/particle-loader.service';
 import { FIGHTER_DEPTH } from '../scenes/colosseum-presenter';
 import { BANDS, FIGHTER_NAME_PREFIX, TEXTURE_KEYS, ownerOf, readMirror, type MirrorObject } from './colosseum-3d-mirror';
 

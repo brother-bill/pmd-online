@@ -2,7 +2,7 @@ import { parseAmbientAnim } from '../../lib/ambient/ambient-anims';
 import type { AmbientAnimDef } from '../../lib/ambient/ambient-anims';
 import type { LampLightDef } from '../../../../shared/lib/lighting/lamp-lights';
 import { isRecord } from '../../../../shared/lib/util/is-record';
-import type { Direction8 } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import type { MapPoint, MapRect } from '../district/district-map';
 import type { SquareStationKey } from './square-stations';
 

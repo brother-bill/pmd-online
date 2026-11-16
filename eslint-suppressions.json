@@ -29,47 +29,47 @@
       "count": 1
     }
   },
-  "src/app/core/scenes/dungeon/articuno-encounter.ts": {
+  "src/app/features/dungeon/scenes/articuno-encounter.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     }
   },
-  "src/app/core/scenes/dungeon/boss-cutscene.ts": {
+  "src/app/features/dungeon/scenes/boss-cutscene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 4
     }
   },
-  "src/app/core/scenes/dungeon/boss-floor.ts": {
+  "src/app/features/dungeon/scenes/boss-floor.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     }
   },
-  "src/app/core/scenes/dungeon/dungeon.scene.ts": {
+  "src/app/features/dungeon/scenes/dungeon.scene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 7
     }
   },
-  "src/app/core/scenes/dungeon/keeper-scene.ts": {
+  "src/app/features/dungeon/scenes/keeper-scene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 5
     }
   },
-  "src/app/core/scenes/dungeon/lugia-cutscene.ts": {
+  "src/app/features/dungeon/scenes/lugia-cutscene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 3
     }
   },
-  "src/app/core/scenes/dungeon/mew-encounter.ts": {
+  "src/app/features/dungeon/scenes/mew-encounter.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 2
     }
   },
-  "src/app/core/scenes/dungeon/mewtwo-cutscene.ts": {
+  "src/app/features/dungeon/scenes/mewtwo-cutscene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 3
     }
   },
-  "src/app/core/scenes/dungeon/moltres-encounter.ts": {
+  "src/app/features/dungeon/scenes/moltres-encounter.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 3
     }
@@ -94,7 +94,7 @@
       "count": 1
     }
   },
-  "src/app/core/services/dungeon-run/dungeon-run.service.spec.ts": {
+  "src/app/features/dungeon/services/dungeon-run.service.spec.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     }

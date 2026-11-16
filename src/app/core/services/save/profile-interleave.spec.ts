@@ -3,7 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from './save.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
-import { tiersCrossed } from '../../../shared/lib/dungeon/progression';
+import { tiersCrossed } from '../../../features/dungeon/lib/progression';
 import { DatabaseService } from '../database/database.service';
 import { StoryStateService } from '../../../features/story/services/story-state.service';
 import { FakeCollection } from '../database/database.testing';

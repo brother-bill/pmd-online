@@ -5,7 +5,7 @@ import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { createRosterStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
+import { createRosterStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import { buildPartyStatusRows } from '../lib/party-status';
 
 type Handler = (payload: unknown, context: { peerId: string }) => void;

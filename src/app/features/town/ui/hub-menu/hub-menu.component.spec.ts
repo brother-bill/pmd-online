@@ -18,7 +18,7 @@ import { pullPageTrigger } from '../../../../../testing/fake-gamepad';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { Scenes } from '../../../../shared/enums/scenes';
-import { LastRunLogDialogComponent } from '../../../../shared/components/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
+import { LastRunLogDialogComponent } from '../../../dungeon/ui/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
 import { AudioSettingsDialogComponent } from '../../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { TeamLogDialogComponent } from '../../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { StatusPanelDialogComponent } from '../../../../shared/components/dialog/status-panel-dialog/status-panel-dialog.component';

@@ -8,7 +8,7 @@ import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sf
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../config/balance.config';
-import { fakeSpriteResponse } from '../../../lib/dungeon/dungeon-player/sprite-still.testing';
+import { fakeSpriteResponse } from '../../../../features/dungeon/lib/dungeon-player/sprite-still.testing';
 import {
     EVOLUTION_SCENE_SOUNDS,
     EvolutionSceneDialogComponent,

@@ -10,8 +10,8 @@ import { FormsModule } from '@angular/forms';
 import { AssetService } from '../../../../core/services/asset.service';
 import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
 import { ITEM_REGISTRY, describeItem } from '../../../config/item-registry';
-import { STATUS_META } from '../../../lib/dungeon/turn-system/status-engine';
-import type { StatusType } from '../../../lib/dungeon/turn-system/entity-types';
+import { STATUS_META } from '../../../../features/dungeon/lib/turn-system/status-engine';
+import type { StatusType } from '../../../../features/dungeon/lib/turn-system/entity-types';
 import { OBJECT_CONFIGS } from '../../../types/dungeon-object-types';
 import {
     BOSS_BATTLE_BGM,

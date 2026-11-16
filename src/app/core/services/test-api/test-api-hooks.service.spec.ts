@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, type Mocked } from 'vitest';
 import { TestApiHooks, type TestApiHookSink } from './test-api-hooks.service';
-import type { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
+import type { TurnEngine } from '../../../features/dungeon/lib/turn-system/turn-engine';
 
 /**
  * `TestApiHooks` is what the dungeon scene reports to while the test API

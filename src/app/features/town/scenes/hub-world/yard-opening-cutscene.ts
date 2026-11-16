@@ -1,10 +1,10 @@
-import type { CutsceneDirector } from '../../../../shared/lib/dungeon/cutscene/cutscene-director';
+import type { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
 import type {
     CutsceneAnimationDecl,
     CutsceneStage,
     StagePoint,
-} from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import type { Direction8 } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+} from '../../../dungeon/lib/cutscene/cutscene-stage';
+import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import type {
     StoryLine,

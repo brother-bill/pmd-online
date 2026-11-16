@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { PartySessionService } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
-import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
+import { buildBossArena } from '../../dungeon/lib/boss/boss-arena-builder';
 import { parseSharedCutsceneState } from '../lib/cutscene-barrier';
 import { seatRangeForMode } from '../lib/dojo-ruleset';
 import {

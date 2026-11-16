@@ -1,0 +1,160 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
+import { keeperCastOf, warmPortraitsBounded } from './cutscene-assets';
+import { DungeonScene } from './dungeon.scene';
+import type { BossFloor } from './boss-floor';
+import type { BossEncounterContext } from './boss-cutscene';
+import { KeeperStage, type KeeperSceneSpec } from './keeper-scene';
+
+/**
+ * A boss cutscene's downloads (owner playtest 2026-11-04: the party stood
+ * frozen ~15 s before a Keeper's intro on a slow link). The portrait wait
+ * is bounded and no longer rides the scene's Phaser loader, the cast loads
+ * side by side and starts while the floor stages, and a long wait shows
+ * "Loading scene…".
+ */
+
+const never = <T>() => new Promise<T>(() => undefined);
+
+describe('warmPortraitsBounded', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('plays on at the bound with whatever arrived, and leaves the warm running', async () => {
+        const preloadPortraitsFor = vi.fn(() => never<void>());
+        let outcome: string | undefined;
+        void warmPortraitsBounded({ preloadPortraitsFor }, [25, 487, 25]).then(value => { outcome = value; });
+        await vi.advanceTimersByTimeAsync(BALANCE.cutsceneAssets.portraitWaitMs - 1);
+        expect(outcome).toBeUndefined();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(outcome).toBe('timeout');
+        // Each speaker once.
+        expect(preloadPortraitsFor).toHaveBeenCalledWith([25, 487]);
+    });
+
+    it('resolves as soon as the portraits are in, and never throws', async () => {
+        await expect(warmPortraitsBounded({ preloadPortraitsFor: () => Promise.resolve() }, [1])).resolves.toBe('ready');
+        await expect(warmPortraitsBounded({ preloadPortraitsFor: () => Promise.reject(new Error('cdn')) }, [1])).resolves.toBe('ready');
+    });
+});
+
+describe('keeperCastOf', () => {
+    it("names a story Keeper's cast by species and dex number", () => {
+        const cast = keeperCastOf('mt-faraway');
+        expect(cast.species).toContain('Raikou');
+        expect(cast.dexNos).toContain(243);
+    });
+
+    it('is empty for a guardian with no story scene', () => {
+        expect(keeperCastOf('no-such-dungeon')).toEqual({ species: [], dexNos: [] });
+    });
+});
+
+describe('KeeperStage.stagePresent', () => {
+    it('spawns every present cast member side by side, not one after another', async () => {
+        const finish: (() => void)[] = [];
+        const spawn = vi.fn((_species: string) => new Promise<null>(resolve => finish.push(() => resolve(null))));
+        const ctx = { bossTile: { x: 5, y: 5 }, spawn, isActive: () => true } as unknown as BossEncounterContext;
+        const spec = {
+            mood: 'calm', intro: [], challenge: [], outro: [],
+            cast: [
+                { id: 'a', species: 'Zangoose', dexNo: 335, offset: { x: -2, y: 0 }, present: true },
+                { id: 'b', species: 'Seviper', dexNo: 336, offset: { x: 2, y: 0 }, present: true },
+                { id: 'c', species: 'Raikou', dexNo: 243, offset: { x: 0, y: 1 } },
+            ],
+        } as unknown as KeeperSceneSpec;
+        let staged = false;
+        const pending = new KeeperStage(ctx, spec).stagePresent().then(() => { staged = true; });
+        await Promise.resolve();
+        // Both loads are in flight before either has finished.
+        expect(spawn.mock.calls.map(([species]) => species)).toEqual(['Zangoose', 'Seviper']);
+        finish[0]();
+        await Promise.resolve();
+        expect(staged).toBe(false);
+        finish[1]();
+        await pending;
+        expect(staged).toBe(true);
+    });
+});
+
+/** The scene's own entry points over a stand-in (`boss-spawn-lifecycle.spec.ts`'s pattern). */
+function sceneHarness(fields: Record<string, unknown>) {
+    return Object.assign(Object.create(DungeonScene.prototype) as object, {
+        scene: { isActive: () => true },
+        logger: { debug: vi.fn(), warn: vi.fn() },
+        ...fields,
+    }) as Record<string, unknown>;
+}
+
+describe("DungeonScene's cutscene portrait wait", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('never touches the Phaser loader, shows the cue past its threshold and gives up at the bound', async () => {
+        const cue = new CutsceneLoadingCueService();
+        const preloadPortraitsFor = vi.fn(() => never<void>());
+        const load = { image: vi.fn(), once: vi.fn(), start: vi.fn() };
+        const scene = sceneHarness({ portraitLoader: { preloadPortraitsFor }, cutsceneCue: cue, load });
+        let done = false;
+        void (scene['preloadCutscenePortraits'] as (dexNos: number[]) => Promise<void>)
+            .call(scene, [1, 487, 25]).then(() => { done = true; });
+
+        await vi.advanceTimersByTimeAsync(BALANCE.cutsceneAssets.cueAfterMs - 1);
+        expect(cue.visible()).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(cue.visible()).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(BALANCE.cutsceneAssets.portraitWaitMs - BALANCE.cutsceneAssets.cueAfterMs);
+        expect(done).toBe(true);
+        expect(cue.visible()).toBe(false);
+        expect(preloadPortraitsFor).toHaveBeenCalledWith([1, 487, 25]);
+        expect(load.image).not.toHaveBeenCalled();
+        expect(load.start).not.toHaveBeenCalled();
+    });
+});
+
+describe('BossFloor.prewarmBossIntro', () => {
+    it("starts the guardian's and its cast's sprites at once, then every speaker's portraits", async () => {
+        const prewarmCutscene = vi.fn();
+        let script!: (value: object) => void;
+        const scene = sceneHarness({
+            run: { dungeon: () => ({ id: 'mt-faraway', boss: { species: 'Ho-Oh', dexNo: 250 } }) },
+            leaderEntry: { dexNo: 25 },
+            currentPokemonId: '0025',
+            prewarmCutscene,
+            buildDungeonStoryScript: () => new Promise(resolve => { script = resolve; }),
+        });
+        (scene as unknown as { bossFloor: BossFloor }).bossFloor.prewarmBossIntro();
+
+        expect(prewarmCutscene).toHaveBeenCalledTimes(1);
+        const sprites = prewarmCutscene.mock.calls[0][0] as { species: string[] };
+        expect(sprites.species[0]).toBe('Ho-Oh');
+        expect(sprites.species).toContain('Raikou');
+
+        script({ cast: { partner: { dexNo: 7 } } });
+        await vi.waitFor(() => expect(prewarmCutscene).toHaveBeenCalledTimes(2));
+        const portraits = prewarmCutscene.mock.calls[1][0] as { dexNos: number[] };
+        expect(portraits.dexNos).toEqual(expect.arrayContaining([25, 250, 7, 243]));
+    });
+});
+
+describe("BossFloor's cast spawns and the cue", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('shows the cue for a slow spawn only as long as a scene waits on it', async () => {
+        const cue = new CutsceneLoadingCueService();
+        const scene = sceneHarness({ cutsceneCue: cue });
+        const floor = (scene as unknown as { bossFloor: BossFloor }).bossFloor as unknown as {
+            trackAssets<T>(work: Promise<T>): Promise<T>;
+        };
+        const spawn = never<null>();
+        expect(floor.trackAssets(spawn)).toBe(spawn);
+        await vi.advanceTimersByTimeAsync(BALANCE.cutsceneAssets.cueAfterMs);
+        expect(cue.visible()).toBe(true);
+        // The scene's own wait gives up at the beat deadline; so does the cue.
+        await vi.advanceTimersByTimeAsync(BALANCE.cutsceneBeatDeadlineMs - BALANCE.cutsceneAssets.cueAfterMs);
+        expect(cue.visible()).toBe(false);
+    });
+});

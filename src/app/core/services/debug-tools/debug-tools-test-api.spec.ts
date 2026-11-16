@@ -4,8 +4,8 @@ import { InjectionToken, computed, signal } from '@angular/core';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { TestApiHooks } from '../test-api/test-api-hooks.service';
-import { spriteLoadMeter } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
-import type { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
+import { spriteLoadMeter } from '../../../features/dungeon/lib/dungeon-player/sprite-load-meter';
+import type { TurnEngine } from '../../../features/dungeon/lib/turn-system/turn-engine';
 import {
     ADMIN_ACCESS_PERMISSION,
     DEBUG_TOOLS_DEV_BUILD,

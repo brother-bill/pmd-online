@@ -3,7 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MODEL_HOMES } from '../config/model-homes';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { rankForRp } from '../../dungeon/lib/progression';
 import {
     boundHomeSnapshot,
     normalizeVisibility,

@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SQUARE from '../../../../../../public/maps/square.json';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { CutsceneStage } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { CutsceneStage } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';
 import { LightingSpriteFixture, canvasFixture, sceneFixture, textureFixture } from '../../../../shared/lib/lighting/lighting-test-fixtures';
 import { lightingCache } from '../../../../shared/lib/lighting/lighting-textures';

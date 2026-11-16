@@ -661,7 +661,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `enterZone` is dev-only. Whatever first lets a player walk into a zone calls
   `canVisit`; do not write a second zone gate, and do not delete this one as
   dead code.
-- Grid math: `shared/lib/dungeon/grid-util.ts` (direction tables,
+- Grid math: `features/dungeon/lib/grid-util.ts` (direction tables,
   chebyshev/manhattan, deltaToDir). The pathfinder heuristic is octile —
   not chebyshev — leave it.
 - Phaser is a module, never a global: `import Phaser from 'phaser'` for any
@@ -672,7 +672,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `vi.stubGlobal('Phaser', …)` — a spec's Phaser comes from
   `phaserModuleMock()`, so add what a subject reads THERE.
 - RNG: `chance()/randInt()/pick()/weightedIndex()` in
-  `shared/lib/dungeon/rng.ts`; each consumes exactly one seeded draw
+  `features/dungeon/lib/rng.ts`; each consumes exactly one seeded draw
   (determinism). A seed hash or a fresh stream is `hashString`/`mulberry32`
   from `@singularity/pmd-contracts`, and a (seed, n) sub-seed — a floor, a
   round — is `rng.ts`'s `mixSeed` — never a new private copy. The copies
@@ -858,7 +858,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   never the dispatch, is deliberate: swallowing the event desynchronizes
   `Key.isDown` when a keyup lands after focus moved.
 - Portraits: `loadSpeciesPortraitUrl` / `loadSpeciesArt`
-  (`shared/lib/dungeon/dungeon-player/species-portrait.ts`) for any static
+  (`features/dungeon/lib/dungeon-player/species-portrait.ts`) for any static
   species face. They resolve by DEX NUMBER and forme
   (`portraitVariantsFor`, the generated `PORTRAIT_FORMS`), never through
   `getPMDSpriteInfo(...).spriteId`: that is '0000' for the 45 sprite-less
@@ -887,7 +887,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   never to the process: the same keys name different registries in a second
   game or another spec's fake scene, and a process-wide count let a foreign
   live manager veto eviction here and pin the atlas forever.
-  A sprite's COAT (shiny, mega) is `shared/lib/dungeon/dungeon-player/
+  A sprite's COAT (shiny, mega) is `features/dungeon/lib/dungeon-player/
   sprite-variant.ts`: `spriteVariantFor(entry, rule)` for anything the
   player owns, `peerSpriteVariant(peer, 'dungeon' | 'town')` for a peer,
   spread into `loadPokemon`'s opts (or `HubWorldPlayer`'s / a cutscene

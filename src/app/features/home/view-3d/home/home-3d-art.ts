@@ -1,6 +1,6 @@
 import { turnaroundFrame } from '../../lib/furniture-3d-kind';
 import { CELL_PX, WALL_FACE_PX } from '../../lib/furniture-draw';
-import type { SheetEntry } from '../../../../shared/lib/dungeon/sheets/sheet-manifest';
+import type { SheetEntry } from '../../../dungeon/lib/sheets/sheet-manifest';
 import { atlasSwatch, isSheetSwatch, type SwatchRef, type SwatchSection } from '../../../../shared/config/swatch-registry';
 import { houseDoorRow, type ResolvedHouseVisual } from '../../lib/house-visual';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';

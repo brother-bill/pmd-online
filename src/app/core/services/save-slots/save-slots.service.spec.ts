@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { DatabaseService } from '../database/database.service';
-import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../../features/dungeon/services/dungeon-run.service';
 import { StoryDevStateService } from '../../../features/story/services/story-dev-state.service';
 import { StoryStateService } from '../../../features/story/services/story-state.service';
 import { SyncService } from '../sync/sync.service';

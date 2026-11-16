@@ -2,7 +2,7 @@ import { DOCUMENT, DestroyRef, Injectable, computed, effect, inject, signal } fr
 import { BALANCE } from '../../../shared/config/balance.config';
 import { mplog, sid } from '../lib/mp-debug';
 import type { PartyWhereabouts, RunStartPayload } from '../lib/protocol';
-import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { MpEventLogService } from './mp-event-log.service';
 import { PartySessionService, RELAY_SOCKETS } from './party-session.service';
 import { RELAY_RECONNECT } from './relay-reconnect';

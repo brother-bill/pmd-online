@@ -1,7 +1,7 @@
 import { enableProdMode, isDevMode } from '@angular/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../../environments/environment';
-import type { BossArenaBackdropObservation } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
+import type { BossArenaBackdropObservation } from '../../../features/dungeon/lib/boss/boss-arena-backdrop';
 import { TestApiService } from './test-api.service';
 
 interface Api { bossArenaAmbience(): BossArenaBackdropObservation | null }

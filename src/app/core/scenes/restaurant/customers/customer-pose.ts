@@ -1,6 +1,6 @@
-import { stageDirection } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import type { StageActor } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import type { Direction8 } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { stageDirection } from '../../../../features/dungeon/lib/cutscene/cutscene-stage';
+import type { StageActor } from '../../../../features/dungeon/lib/cutscene/cutscene-stage';
+import type { Direction8 } from '../../../../features/dungeon/lib/dungeon-player/pmd-animation-driver';
 import { cellCentre } from '../restaurant-map';
 
 /**

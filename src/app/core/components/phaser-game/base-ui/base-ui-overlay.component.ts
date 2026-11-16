@@ -8,7 +8,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { CommonModule } from '@angular/common';
 import { MainMenuOverlayComponent } from '../../../../shared/components/overlays/main-menu-overlay/main-menu-overlay.component';
 import { PersonalityQuizOverlayComponent } from '../../../../features/story/ui/personality-quiz-overlay/personality-quiz-overlay.component';
-import { DungeonHudOverlayComponent } from '../../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component';
+import { DungeonHudOverlayComponent } from '../../../../features/dungeon/ui/hud/dungeon-hud-overlay.component';
 import { HubMenuComponent } from '../../../../features/town/ui/hub-menu/hub-menu.component';
 import { RhythmOverlayComponent } from '../../../../features/rhythm/ui/rhythm-overlay.component';
 import { RestaurantHudComponent } from '../../../../shared/components/overlays/restaurant/hud/restaurant-hud.component';

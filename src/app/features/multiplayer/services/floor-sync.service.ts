@@ -1,4 +1,4 @@
-import type { ItemResolution } from '../../../shared/lib/dungeon/turn-system/item-use-handler';
+import type { ItemResolution } from '../../dungeon/lib/turn-system/item-use-handler';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { Signal } from '@angular/core';
 import { PartySessionService } from './party-session.service';
@@ -85,7 +85,7 @@ import {
 } from '../lib/protocol';
 import { mplog, sid } from '../lib/mp-debug';
 import type { FloorRoundDiagnostics } from '../lib/connection-diagnostics';
-import type { EngineRoundDiagnostics } from '../../../shared/lib/dungeon/turn-system/turn-engine';
+import type { EngineRoundDiagnostics } from '../../dungeon/lib/turn-system/turn-engine';
 import type { Outbox } from '../lib/intent-outbox';
 import {
     allocate,

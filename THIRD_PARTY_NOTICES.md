@@ -21,7 +21,7 @@ entry says so.
 
 | Work | Author | License | Where it is | Source |
 |---|---|---|---|---|
-| dungeon-mystery, the Explorers of Sky floor generator (modified) | EpicYoshiMaster | GPL-3.0 | `src/app/shared/lib/dungeon-mystery/` | https://github.com/EpicYoshiMaster/dungeon-mystery ([license](https://github.com/EpicYoshiMaster/dungeon-mystery/blob/main/LICENSE)) |
+| dungeon-mystery, the Explorers of Sky floor generator (modified) | EpicYoshiMaster | GPL-3.0 | `src/app/features/dungeon/lib/dungeon-mystery/` | https://github.com/EpicYoshiMaster/dungeon-mystery ([license](https://github.com/EpicYoshiMaster/dungeon-mystery/blob/main/LICENSE)) |
 
 dungeon-mystery credits these sources of its own, and they are acknowledged
 here too. None of their code is copied into this repository directly:

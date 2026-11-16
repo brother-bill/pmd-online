@@ -15,7 +15,7 @@ import type {
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
 import { LoggerService } from '../logger/logger.service';
-import { getDungeonById, parkedFloorFor } from '../../../shared/config/dungeon-registry';
+import { getDungeonById, parkedFloorFor } from '../../../features/dungeon/config/dungeon-registry';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import {
     openLockName,

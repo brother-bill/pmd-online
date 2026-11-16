@@ -2,7 +2,7 @@ import { Injectable, computed, signal } from '@angular/core';
 import type { ColosseumSide, ConsumableId } from '../lib/colosseum-types';
 import type { ArmyRecruitChoice, ArmySettled } from '../lib/colosseum-army-receipt';
 import type { HopReach } from '../lib/colosseum-hop-in';
-import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import type { ColosseumLogLine } from '../ui/colosseum-log.model';
 import type { StrengthSample } from '../ui/colosseum-hud.model';
 

@@ -27,7 +27,7 @@
  */
 
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { ThemeTag } from '../../../shared/config/dungeon-registry';
+import type { ThemeTag } from '../../dungeon/config/dungeon-registry';
 
 /** A crafting station (doc 53 §4.2). The Crafting Table is `table`. */
 export type CraftStationId = 'table' | 'anvil' | 'sewing' | 'loom' | 'spinning' | 'potter';

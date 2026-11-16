@@ -45,7 +45,7 @@
  */
 
 import type { Gate } from '../../story/lib/progression/gate';
-import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../dungeon/config/dungeon-registry';
 
 /**
  * The open gate: an `all` over nothing is vacuously true, so this needs no

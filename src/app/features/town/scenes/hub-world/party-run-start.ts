@@ -1,11 +1,11 @@
 import type { Mission } from '@singularity/pmd-contracts';
-import type { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
+import type { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import type { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
 import type { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import {
     buildDungeonMissionPlan,
     conflictingStoryMissions,
-} from '../../../../shared/lib/missions/run-missions';
+} from '../../../dungeon/lib/missions/run-missions';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import type { StoryDirectorService } from '../../../story/services/story-director.service';
 

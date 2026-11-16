@@ -12,7 +12,7 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { PartySessionService } from '../../../../features/multiplayer/services/party-session.service';
-import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../features/dungeon/lib/dungeon-player/portrait-loader.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { applyRosterQuery } from '../../../lib/roster/roster-query';
 import { TeamManagementDialogComponent } from './team-management-dialog.component';
@@ -25,7 +25,7 @@ import { enText } from '../../../../../testing/en-pack';
  * refusal is a NAMED i18n string rather than a dead control — "why can't I
  * take this?" has to be answerable from the screen, and the answer has to
  * translate. The dungeon-side refusals are fenced in
- * `shared/lib/dungeon/turn-system/sticky-held-items.spec.ts`.
+ * `features/dungeon/lib/turn-system/sticky-held-items.spec.ts`.
  *
  * The row's five buttons became ONE row button opening an anchored menu on
  * 2026-09-21 (#203, doc 29 §7b), so the refusal moved into that menu's own

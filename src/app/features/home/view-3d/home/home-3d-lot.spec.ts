@@ -20,7 +20,7 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
 import { FRIEND_PLOT_LOT, PLOT_SIGN_ART, friendLotRoom, showHouseFor } from '../../config/friend-plots';
 import { getFurnitureDef } from '../../config/furniture-registry';
 import { HOME_3D } from '../../config/home-3d.config';
-import { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { CELL_PX } from '../../lib/furniture-draw';
 import { yardDoorCell, type RoomLayout } from '../../lib/placement';
 import { ThreeQualitySettingService } from '../../../../shared/lib/three/three-quality.service';

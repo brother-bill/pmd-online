@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { TurnMessage } from '../../../../shared/lib/dungeon/turn-system/entity-types';
+import type { TurnMessage } from '../../../dungeon/lib/turn-system/entity-types';
 import type { ChatEntry } from './chat-protocol';
 
 export type TranscriptLine = { id: number } & (

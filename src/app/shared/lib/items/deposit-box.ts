@@ -10,7 +10,7 @@
 import { ITEM_REGISTRY, VAULT_KEY_ITEM_IDS } from '../../config/item-registry';
 import { DEPOSIT_BOXES, depositBox } from '../../../features/town/config/deposit-box.config';
 import type { DepositBoxTier } from '../../../features/town/config/deposit-box.config';
-import { hash32 } from '../dungeon/rng';
+import { hash32 } from '../../../features/dungeon/lib/rng';
 
 /**
  * What a tier can hold, sorted so the draw is an index into one agreed

@@ -1,7 +1,7 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { createEntityStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
-import type { DungeonEntity } from '../../../shared/lib/dungeon/turn-system/entity-types';
+import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import type { DungeonEntity } from '../../dungeon/lib/turn-system/entity-types';
 import { getPMDMove } from '../../../shared/lib/pokemon-data';
 import { pitMoveUsable } from './colosseum-generator';
 import {

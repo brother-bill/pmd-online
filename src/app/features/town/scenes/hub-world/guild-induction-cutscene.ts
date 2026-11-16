@@ -1,16 +1,16 @@
 import type Phaser from 'phaser';
-import type { CutsceneDirector } from '../../../../shared/lib/dungeon/cutscene/cutscene-director';
+import type { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
 import type {
     CutsceneAnimationDecl,
     CutsceneStage,
-} from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
+} from '../../../dungeon/lib/cutscene/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import type {
     StoryLine,
     StoryTextResult,
 } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
-import { spriteVariantFor } from '../../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import { spriteVariantFor } from '../../../dungeon/lib/dungeon-player/sprite-variant';
 import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
 

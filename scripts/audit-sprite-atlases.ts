@@ -34,7 +34,7 @@ import {
     type AtlasGridSpec,
     type AtlasSize,
     type SpriteAtlasJson,
-} from '../src/app/shared/lib/dungeon/dungeon-player/atlas-geometry.ts';
+} from '../src/app/features/dungeon/lib/dungeon-player/atlas-geometry.ts';
 
 const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
 const MAX_SPRITE_ID = 1025;
@@ -286,7 +286,7 @@ if (flag('--json')) {
             ` ${checkImages ? 'PNG headers read' : 'PNG headers NOT read (--no-images)'}.`,
         `${findings.length} atlases break the manifest's grid; ${unreachable.length} atlas JSONs were not on the CDN.`,
         '',
-        'Rule: `atlasGeometryFaults` (`src/app/shared/lib/dungeon/dungeon-player/atlas-geometry.ts`).',
+        'Rule: `atlasGeometryFaults` (`src/app/features/dungeon/lib/dungeon-player/atlas-geometry.ts`).',
         'Every row is an ASSET fix, to re-publish on the CDN; the game cuts frames where the JSON says and does not work around it.',
         '',
     ];

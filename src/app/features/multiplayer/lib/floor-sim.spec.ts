@@ -43,9 +43,9 @@ import { fitStrikeOutcome, parseFloorEvent, parseFloorSnapshot } from './parse';
 import { DOJO_DEFAULT_RULESET, normalizeRuleset } from './dojo-ruleset';
 import type { DojoRuleset } from './dojo-ruleset';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { KECLEON_SHOPKEEPER_ID } from '../../../shared/config/kecleon-shop.config';
-import { resolvePartyStrike } from '../../../shared/lib/dungeon/turn-system/party-strike-resolver';
-import { hitLogGroups } from '../../../shared/lib/dungeon/turn-system/replicated-hits';
+import { KECLEON_SHOPKEEPER_ID } from '../../dungeon/config/kecleon-shop.config';
+import { resolvePartyStrike } from '../../dungeon/lib/turn-system/party-strike-resolver';
+import { hitLogGroups } from '../../dungeon/lib/turn-system/replicated-hits';
 import { FLOOR_SEED, SHEET, makeEnemy, partyStrikeWorld } from '../../../../testing/party-strike.harness';
 
 const HOST = 'aaa-host';

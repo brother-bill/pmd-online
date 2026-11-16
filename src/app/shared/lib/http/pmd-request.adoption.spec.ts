@@ -23,7 +23,7 @@ const DIRECT_CALLERS: Readonly<Record<string, number>> = {
     'features/multiplayer/services/population.service.ts': 1,
     'features/multiplayer/services/presence-heartbeat.service.ts': 1,
     'core/services/registry/registry.service.ts': 2,
-    'core/services/rescue/rescue-thanks.service.ts': 1,
+    'features/dungeon/services/rescue-thanks.service.ts': 1,
     'core/services/sync/sync.service.ts': 3,
     'core/services/unlock-ledger/unlock-ledger.service.ts': 1,
     'features/wiki/wiki-comments/wiki-comments.service.ts': 2,

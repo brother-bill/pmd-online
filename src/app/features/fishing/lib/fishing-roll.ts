@@ -18,7 +18,7 @@ import {
     type FishTier,
     tierWeightFor,
 } from '../config/fishing.config';
-import { chance, gameplayRng, randInt, weightedIndex } from '../../../shared/lib/dungeon/rng';
+import { chance, gameplayRng, randInt, weightedIndex } from '../../dungeon/lib/rng';
 
 export interface CatchRollContext {
     rod: FishingRodId;

@@ -16,7 +16,7 @@
 import type { Gate, GateSnapshot } from '../lib/progression/gate';
 import { emptyGateSnapshot, evaluateGate } from '../lib/progression/gate';
 import type { StoryCampaign } from '../lib/campaign';
-import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../dungeon/config/dungeon-registry';
 import { STORY_QUESTS } from '../config/story-quests';
 import { REGIONS, THREADS, allPlacements } from '../../town/config/regions.config';
 import { ZONE_ACCESS } from '../../town/config/zone-access.config';
@@ -26,7 +26,7 @@ import { RPS_OPPONENTS } from '../../town/config/rps-opponents';
 import { YARD_PERSONAS } from '../../town/config/yard-personas';
 import { DOJO_BOUTS } from '../../town/config/dojo.config';
 import { YARD_GAMES } from '../../../shared/lib/minigames/yard-games';
-import { PIT_NAME } from '../../../shared/config/pit-config';
+import { PIT_NAME } from '../../dungeon/config/pit-config';
 import { MAP_PREVIEW_ENTRIES, MAP_PREVIEW_GROUPS, MAP_PREVIEW_GROUP_LABELS } from '../../../shared/config/map-preview-registry';
 import type { MapPreviewSceneKey } from '../../../shared/config/map-preview-registry';
 import { Scenes } from '../../../shared/enums/scenes';

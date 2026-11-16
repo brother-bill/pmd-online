@@ -7,7 +7,7 @@ import type {
     GenerationConstants,
     GenerationStepLevel,
     GenerationType,
-} from '../lib/dungeon-mystery';
+} from '../../features/dungeon/lib/dungeon-mystery';
 
 export interface DungeonGenerationConfig {
     /** Deterministic floor seed (doc 10): same seed → identical layout. */

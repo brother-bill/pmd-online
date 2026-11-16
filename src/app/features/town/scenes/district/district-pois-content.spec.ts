@@ -11,7 +11,7 @@ import { mapReach } from '../../../../../testing/station-reach';
 import type { ObstacleFixture, PromptTarget } from '../../../../../testing/station-reach';
 import { poiPlacementProblems } from '../../../../../testing/poi-placement';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { chebyshev } from '../../../../shared/lib/dungeon/grid-util';
+import { chebyshev } from '../../../dungeon/lib/grid-util';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import { townsfolkFor } from '../../config/townsfolk.config';
 import type { TownsfolkMap } from '../../config/townsfolk.config';

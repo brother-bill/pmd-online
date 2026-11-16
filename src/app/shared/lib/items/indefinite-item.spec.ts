@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ITEM_REGISTRY } from '../../config/item-registry';
-import { TrapType } from '../../config/trap-table';
+import { TrapType } from '../../../features/dungeon/config/trap-table';
 import { logText } from '../../../../testing/log-text';
 import { EN_PACK } from '../../../../testing/en-pack';
 import { derivedArticle, indefinite, indefiniteItem, indefiniteTrap } from './indefinite-item';

@@ -1,5 +1,5 @@
 import { SquareGuildLight } from './square-lighting';
-import type { CutsceneAnimationDecl } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { CutsceneAnimationDecl } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import Phaser from 'phaser';
 import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
 import { inject, isDevMode } from '@angular/core';
@@ -37,7 +37,7 @@ import type { SquareTownsfolk, TownsfolkLineSet, TownsfolkLook } from './square-
 import type { RoadSignpost, SquareRoad, SquareStationKey } from './square-stations';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { AppEvents } from '../../../../shared/events';
-import { DungeonScene } from '../../../../core/scenes/dungeon/dungeon.scene';
+import { DungeonScene } from '../../../dungeon/scenes/dungeon.scene';
 import { PlotScene } from '../../../home/scenes/plot.scene';
 import { GuildGroundsScene } from '../district/guild-grounds.scene';
 import { LandingScene } from '../district/landing.scene';
@@ -56,17 +56,17 @@ import type { ConfirmData } from '../../../../shared/components/dialog/confirm-d
 import { TeamLogDialogComponent } from '../../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { openTeamNameDialog } from '../../../../shared/components/dialog/team-name-dialog/team-name-dialog.component';
 import { TeamManagementDialogComponent } from '../../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
-import { ExpeditionBoardDialogComponent } from '../../../../shared/components/dialog/expedition-board-dialog/expedition-board-dialog.component';
+import { ExpeditionBoardDialogComponent } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import type {
     ExpeditionBoardData,
     ExpeditionBoardResult,
     ExpeditionRow,
-} from '../../../../shared/components/dialog/expedition-board-dialog/expedition-board-dialog.component';
-import { getDungeonById } from '../../../../shared/config/dungeon-registry';
-import { PIT_ID, PIT_NAME } from '../../../../shared/config/pit-config';
+} from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
+import { getDungeonById } from '../../../dungeon/config/dungeon-registry';
+import { PIT_ID, PIT_NAME } from '../../../dungeon/config/pit-config';
 import { isRegionVisit } from '../../services/world-map.service';
 import { regionSceneLoader } from '../region/region-scene-loaders';
-import { RAID_ID } from '../../../../shared/config/raid-config';
+import { RAID_ID } from '../../../dungeon/config/raid-config';
 import { getStoryQuest } from '../../../story/config/story-quests';
 import {
     REGISTERED_LABEL_KEY,
@@ -136,11 +136,11 @@ import {
     type ChimeVerdict,
     type ThirdVow,
 } from './act4-square-cutscenes';
-import { THIRD_VOW_CHOICE_ID, THIRD_VOW_OPTIONS } from '../../../../core/scenes/dungeon/keeper-scenes.act4';
+import { THIRD_VOW_CHOICE_ID, THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
 import { BLANK_LANTERN_CHOICE } from '../district/act2-festival-cutscene';
 import { NIB_NICKNAMES, NIB_NICKNAME_CHOICE_ID } from '../../../story/lib/nib-name';
-import { CHIME_VERDICT_CHOICE_ID, CHIME_VERDICT_OPTIONS, NORTH_DRAGON_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from '../../../../core/scenes/dungeon/keeper-scenes.act3';
+import { CHIME_VERDICT_CHOICE_ID, CHIME_VERDICT_OPTIONS, NORTH_DRAGON_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { storyCampaign } from '../../../story/lib/campaign-registry';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../../story/config/story-runs.config';
 import {
@@ -172,24 +172,24 @@ import {
     partyPostKeeper,
     type PartyPostKeeper,
 } from '../../../story/lib/party-post-keeper';
-import { RASCAL_REPORT_CHOICE_ID } from '../../../../core/scenes/dungeon/keeper-scenes.act2';
+import { RASCAL_REPORT_CHOICE_ID } from '../../../dungeon/scenes/keeper-scenes.act2';
 import {
     HUB_PLAYER_ANIMATIONS,
     HUB_STATION_ANIMATIONS,
     animationsForMoves,
 } from '../../../../shared/config/sprite-animation-sets';
-import { PMDAnimationDriver } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { queueSpriteResource } from '../../../../shared/lib/dungeon/dungeon-player/sprite-request-policy';
-import type { Direction8 } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { queueSpriteResource } from '../../../dungeon/lib/dungeon-player/sprite-request-policy';
+import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import {
     peerSpriteIdentity,
     peerSpriteVariant,
-} from '../../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+} from '../../../dungeon/lib/dungeon-player/sprite-variant';
 import { getPMDSpriteInfo, getPMDMove } from '../../../../shared/lib/pokemon-data';
-import { ParticleLoaderService } from '../../../../shared/lib/dungeon/particle/particle-loader.service';
-import { playParticleEvent } from '../../../../shared/lib/dungeon/particle/play-particle-event';
-import { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/sheet-loader.service';
-import { emitColumn, fadeSpriteForColumn } from '../../../../shared/lib/dungeon/sheets/column-vfx';
+import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
+import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
+import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
+import { emitColumn, fadeSpriteForColumn } from '../../../dungeon/lib/sheets/column-vfx';
 import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
 import { HubGalleryStage } from './hub-gallery-stage';
 import { playHubGhostMove, updateHubGhostAnimation } from './hub-ghost-animation';
@@ -197,7 +197,7 @@ import {
     animatedPropHandle,
     ensureAnimatedProp,
     playAnimatedProp,
-} from '../../../../shared/lib/dungeon/sheets/animated-prop';
+} from '../../../dungeon/lib/sheets/animated-prop';
 import { ambientPropDepth } from './hub-ambient-props';
 import { SquarePaintingService } from '../../services/square-painting.service';
 import { SQUARE_V4_CACHE_KEY, v4TiledMap } from './square-v4-layout';
@@ -208,7 +208,7 @@ import { interactableKey } from '../district/district-interactables';
 import type { SquareV5NightReport } from './square-v5-night';
 import { PlantSwayLayer } from '../../lib/ambient/plant-sway-layer';
 import type { PlantSwayReport, SheetSource } from '../../lib/ambient/plant-sway-layer';
-import { SceneLoadCancelled, SceneLoadVisit } from '../../../../shared/lib/dungeon/scene-load-visit';
+import { SceneLoadCancelled, SceneLoadVisit } from '../../../dungeon/lib/scene-load-visit';
 import type { Rgb } from '../../../../shared/lib/lighting/light-map';
 import { SQUARE_SLEEPER_KEY, SquareSleeper } from './square-sleeper';
 import {
@@ -255,8 +255,8 @@ import { campNameKey, campPrice } from '../../../home/config/camps.config';
 import { habitatOf } from '../../../home/lib/camps/camp-housing';
 import { WorldMapArtService } from '../../services/world-map-art.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
-import { CutsceneDirector } from '../../../../shared/lib/dungeon/cutscene/cutscene-director';
-import type { StagePoint } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
+import type { StagePoint } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import {
     playTeamAlakazamIntro,
     teamAlakazamAnimations,
@@ -288,15 +288,15 @@ import { getTownFeature } from '../../config/town-features';
 import type { TownFeatureId } from '../../config/town-features';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
-import type { DungeonDef } from '../../../../shared/config/dungeon-registry';
+import type { DungeonDef } from '../../../dungeon/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import type { PmdRosterEntry, PmdRunState } from '../../../../core/services/database/database.service';
-import type { RescueJob } from '../../../../core/services/rescue/rescue.service';
-import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../../../core/services/rescue/rescue.service';
+import type { RescueJob } from '../../../dungeon/services/rescue.service';
+import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../../dungeon/services/rescue.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
-import { RescueCodeService } from '../../../../core/services/rescue/rescue-code.service';
-import { RescueThanksService } from '../../../../core/services/rescue/rescue-thanks.service';
+import { RescueCodeService } from '../../../dungeon/services/rescue-code.service';
+import { RescueThanksService } from '../../../dungeon/services/rescue-thanks.service';
 import { GiftService } from '../../../../core/services/grant/gift.service';
 import {
     openGiftsDialog,

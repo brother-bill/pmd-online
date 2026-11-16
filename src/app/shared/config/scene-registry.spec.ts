@@ -132,7 +132,7 @@ describe('scene registry — ENTER ownership is declared once', () => {
         // The same stray binding, looked for where a player can also talk
         // from: the floor, and every outdoor map (the square included, as a
         // district since doc 32 §6 H4).
-        for (const dir of ['core/scenes/dungeon', 'features/town/scenes/district', 'features/town/scenes/hub-world']) {
+        for (const dir of ['features/dungeon/scenes', 'features/town/scenes/district', 'features/town/scenes/hub-world']) {
             const bound = sourceFiles(dir).filter(file =>
                 ENTER_BINDING.test(readFileSync(join(appRoot, 'src/app', file), 'utf8')),
             );
@@ -216,7 +216,7 @@ describe('scene registry — where Escape opens the Tab menu', () => {
     const ESC_BINDINGS: readonly { file: string; scene: Scenes }[] = [
         { file: 'features/rhythm/scenes/club.scene.ts', scene: Scenes.Club },
         { file: 'core/scenes/restaurant/restaurant.scene.ts', scene: Scenes.Restaurant },
-        { file: 'core/scenes/dungeon/dungeon.scene.ts', scene: Scenes.Dungeon },
+        { file: 'features/dungeon/scenes/dungeon.scene.ts', scene: Scenes.Dungeon },
         { file: 'features/colosseum/scenes/colosseum.scene.ts', scene: Scenes.Colosseum },
     ];
 

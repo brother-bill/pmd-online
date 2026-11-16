@@ -2,7 +2,7 @@ import { BALANCE } from '../../config/balance.config';
 import { getDish } from '../../config/recipes.config';
 import type { DayDef, DayModifier, DayModifierKind } from '../../config/restaurant/days.config';
 import { hashSerializable } from '../minigames/minigame-def';
-import { chance, randInt } from '../dungeon/rng';
+import { chance, randInt } from '../../../features/dungeon/lib/rng';
 import type { KitchenLayout } from './kitchen-layout';
 import type { KitchenGrid } from './kitchen-grid';
 import { compileKitchenGrid, isChefFloor, menuIngredients } from './kitchen-grid';

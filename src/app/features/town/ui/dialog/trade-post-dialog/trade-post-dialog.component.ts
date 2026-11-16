@@ -28,7 +28,7 @@ import type {
 } from '@singularity/pmd-contracts';
 import { MARKET } from '../../../../../shared/config/balance.config';
 import { getItemDef, ITEM_REGISTRY } from '../../../../../shared/config/item-registry';
-import { rankForRp } from '../../../../../shared/lib/dungeon/progression';
+import { rankForRp } from '../../../../dungeon/lib/progression';
 import { MarketService, refusalLine } from '../../../services/market.service';
 import type {
     MarketKind,

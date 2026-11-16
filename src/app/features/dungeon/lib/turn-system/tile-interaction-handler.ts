@@ -1,0 +1,579 @@
+import { EventBus, AppEvents } from '../../../../shared/events';
+import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
+import { POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../../shared/config/item-registry';
+import type { DungeonStateManager, TileState } from '../dungeon-state';
+import { commitShopTheft } from '../kecleon-shop';
+import { emitColumn } from '../sheets/column-vfx';
+import { chance } from '../rng';
+import type { DungeonTurnStore } from './dungeon-turn.store';
+import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
+import { iqTrapSeer, iqTrapBuster, iqTrapAvoider, TRAP_BUSTER_CHANCE } from './iq-skills';
+import { isAirborne } from './terrain-traversal';
+import { TrapType, trapDef, trapDisplayName } from '../../config/trap-table';
+import { indefiniteItem, indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';
+import { who } from './log-ref';
+
+// The enum moved to the trap table (doc 30 §1.2) — it is the table's key, and
+// the table is the one place a trap is declared. Re-exported here because
+// "TrapType from the tile handler" is how the turn system already imports it.
+export { TrapType };
+
+export interface TileInteractionResult {
+    type:
+        | 'stairs'
+        | 'hidden-stairs'
+        /** A sealed staircase the party has a Key for (doc 30 §1.3.3). */
+        | 'sealed-stairs'
+        /**
+         * The floor's exit, with a mission objective on this floor still
+         * unfinished: the engine asks before `leaveByStairs` (owner
+         * 2026-10-05).
+         */
+        | 'mission-stairs'
+        /** The leader stepped up to a Secret Bazaar counter (doc 30 §1.3.2). */
+        | 'bazaar-stall'
+        | 'item'
+        | 'trap'
+        | 'full-bag'
+        | 'shop-checkout'
+        | 'none';
+    haltTurnLoop?: boolean;
+    trapType?: string;
+    itemKey?: string;
+    /** How many the tile held — the full-bag swap must trade for the PILE. */
+    itemCount?: number;
+    /** Find-item objective attached to the picked floor instance. */
+    missionId?: string;
+    /** Which counter (`BazaarServiceKind`), on a `bazaar-stall` result. */
+    stallKind?: string;
+    /** Where the thing that produced this result is. */
+    at?: GridPosition;
+    /**
+     * A deliver client the leader just stepped up to while carrying what
+     * they want. Rides ALONGSIDE whatever the tile itself produced (a
+     * pickup, a trap) — reaching a client is adjacency, not a tile — and
+     * the engine asks "Give it?" through `resolveDelivery`.
+     */
+    delivery?: DeliveryOffer;
+}
+
+/** "Give <item> to <client>?" — the question a deliver client poses. */
+export interface DeliveryOffer {
+    missionId: string;
+    /** Client species, as the log and the prompt name them. */
+    species: string;
+    /** Item key the client wants. */
+    itemKey: string;
+    /** The client's tile. */
+    at: GridPosition;
+}
+
+/**
+ * Checks what's on a tile when an entity steps on it.
+ * Priority: stairs → item → trap. Pure logic, no Phaser.
+ */
+export class TileInteractionHandler {
+    constructor(
+        private readonly dungeonState: DungeonStateManager,
+        private readonly store: DungeonTurnStore,
+    ) {}
+
+    /**
+     * Take the floor's exit: settle the shop, say so, play the departure
+     * column and advance. The one way off a floor by its own staircase —
+     * the plain step and the "leave anyway" answer both come through here.
+     */
+    leaveByStairs(pos: GridPosition, context: TurnEngineContext): void {
+        // Down the stairs with unpaid goods IS the theft (no sheet — the
+        // shop is behind you). Committed BEFORE the floor advances, so
+        // the ledger is settled while the floor it belongs to still exists.
+        commitShopTheft(this.store, (key, params) => context.addMessage(key, params));
+        const floor = this.store.floorNumber() + 1;
+        context.addMessage('dungeon.log.tile.stairs-found');
+        // The departure column (doc 30 §3.3) goes out BEFORE the advance:
+        // the floor the party is leaving is the one it has to play on,
+        // and FLOOR_ADVANCED tears that floor down.
+        emitColumn('stairs-departure', { at: pos });
+        EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor });
+    }
+
+    checkTile(
+        entity: DungeonEntity,
+        pos: GridPosition,
+        context: TurnEngineContext,
+    ): TileInteractionResult {
+        // A remote teammate's mirror is a grid marker: its owner's client
+        // runs its steps, and running them here too would trip the same trap
+        // twice (doc 10 §2).
+        // (`stats?` — AI probe stubs and spec harnesses hand in stat-less
+        // entities, the same tolerance traversalOf keeps.)
+        if (entity.isRemotePeer || (entity.stats?.hp ?? 1) <= 0) return { type: 'none' };
+
+        // Stairs, pickups and mission clients are the LEADER's business;
+        // traps are everyone's (doc 30 §1.2 — enemies trip them too, which
+        // this handler used to make impossible by returning here).
+        if (!entity.isPlayer) {
+            return this.checkTrapTile(entity, pos, context);
+        }
+
+        // Monster House ambush (doc 02): entering the marked room springs
+        // it once. Independent of the tile result below — house rooms also
+        // hold items/stairs. The scene listens and (host/solo) pours the
+        // wave in; in MP puppets get the spawns via enemyReinforced events.
+        if (
+            this.dungeonState.monsterHouseArmed() &&
+            this.dungeonState.isMonsterHouseAt(pos.x, pos.y)
+        ) {
+            this.dungeonState.springMonsterHouse();
+            context.addMessage('dungeon.log.tile.monster-house');
+            EventBus.emit(AppEvents.MONSTER_HOUSE_TRIGGERED, { x: pos.x, y: pos.y });
+        }
+
+        // Mission clients trigger from ADJACENCY (their own tile is solid),
+        // so this runs even when the player's tile carries no state at all
+        const delivery = this.checkAdjacentMissionClients(pos, context);
+        const result = this.checkLeaderTile(entity, pos, context);
+        return delivery ? { ...result, delivery } : result;
+    }
+
+    /** The leader's own tile: bazaar counter, shop exit, stairs, item, trap. */
+    private checkLeaderTile(
+        entity: DungeonEntity,
+        pos: GridPosition,
+        context: TurnEngineContext,
+    ): TileInteractionResult {
+        // A Secret Bazaar counter, same way and for the same reason (doc 30
+        // §1.3.2). Before the tile's own contents: a keeper who hails you is
+        // the loudest thing in the room, and the bazaar's own floor items
+        // are two tiles on the far side of the aisle from the stall row.
+        const stall = this.nextBazaarStall(pos);
+        if (stall) {
+            return { type: 'bazaar-stall', stallKind: stall.kind, at: stall.at };
+        }
+
+        // Kecleon's counter (doc 30 §1.3): stepping OFF the carpet with wares
+        // you haven't paid for is what opens the pay-up sheet. Checked before
+        // the tile's own contents — and before the carpet's own tiles below —
+        // because it is the SHOPKEEPER stopping you, not the tile.
+        //
+        // (`?.` on the store's own methods, like the `stats?` tolerance
+        // above: spec harnesses hand this handler partial store stubs, and a
+        // shop-less floor must not be the thing that makes them throw.)
+        const onCarpet = this.dungeonState.isShopTileAt(pos.x, pos.y);
+        this.store.setOnShopCarpet?.(onCarpet);
+        const unpaid = this.store.unpaidItems?.() ?? [];
+        if (!onCarpet && unpaid.length > 0 && !this.store.shopHostile?.()) {
+            return { type: 'shop-checkout' };
+        }
+
+        const tileState = this.dungeonState.getTileStateAt(pos.x, pos.y);
+        if (!tileState) return { type: 'none' };
+
+        // Priority 1: Stairs
+        if (tileState.hasStairs) {
+            // The hidden staircase (doc 30 §1.3) is an OFFER, not an exit:
+            // the engine prompts and only leaves if the player says yes, so
+            // this must not halt the loop or emit FLOOR_ADVANCED itself.
+            // Stepping on it also always reveals it — declining leaves a
+            // visible staircase you can come back to.
+            //
+            // Deliberately BEFORE the theft commit: a staircase you refuse
+            // is not a floor you left, and charging a player for walking
+            // over one and saying no would be a shakedown. The engine
+            // commits the theft on ACCEPT instead (offerHiddenStairs).
+            if (tileState.hasStairs.hidden) {
+                this.dungeonState.revealHiddenStairs(pos.x, pos.y);
+                return { type: 'hidden-stairs' };
+            }
+            // A SEALED staircase (doc 30 §1.3.3) is an offer too, and the
+            // same "declining costs nothing" rule holds — so no theft commit
+            // here either, and no FLOOR_ADVANCED. Without a Key it is not
+            // even an offer: the log says what would open it and the step is
+            // spent, exactly as walking onto a locked door is.
+            if (tileState.hasStairs.sealed) {
+                // `?.` on the store's own method, like the shop ledger reads
+                // above: spec harnesses hand this handler partial stubs.
+                if ((this.store.looseCount?.(SEALED_KEY_ITEM_ID) ?? 0) <= 0) {
+                    context.addMessage('dungeon.log.tile.stairs-sealed');
+                    return { type: 'none' };
+                }
+                return { type: 'sealed-stairs', at: { x: pos.x, y: pos.y } };
+            }
+            // A job on this floor still open (a client waiting, an outlaw
+            // loose, a quest item on the ground) turns the exit into a
+            // question, asked by the engine — and, like the two staircases
+            // above, BEFORE the theft commit: a floor you decided not to
+            // leave is not one you walked out of with the goods.
+            if (context.floorMissionPending?.()) {
+                return { type: 'mission-stairs', at: { x: pos.x, y: pos.y } };
+            }
+            this.leaveByStairs(pos, context);
+            return { type: 'stairs', haltTurnLoop: true };
+        }
+
+        // Priority 2: Item pickup
+        if (tileState.hasItem && !tileState.hasItem.pickedUp) {
+            const itemKey = tileState.hasItem.itemKey;
+            const count = tileState.hasItem.count ?? 1;
+            const missionId = tileState.hasItem.missionId;
+            // A ware on the carpet is held for purchase, not owned. Once the
+            // brothers are hostile the shelf is just floor loot — there is
+            // nobody left behind the counter to charge you.
+            if (tileState.hasItem.shopPrice !== undefined && !this.store.shopHostile?.()) {
+                return this.holdShopItem(pos, itemKey, count, tileState.hasItem.shopPrice, context);
+            }
+            // Poké piles bypass the bag entirely: the whole pile lands in
+            // run-locked money (banked on a successful exit, doc 03)
+            if (itemKey === POKE_MONEY_ITEM_ID) {
+                this.dungeonState.pickUpItem(pos.x, pos.y);
+                this.store.earnRunMoney(count);
+                context.addMessage('dungeon.log.tile.poke-picked-up', { amount: count });
+                EventBus.emit(AppEvents.ITEM_PICKED_UP, {
+                    x: pos.x, y: pos.y, itemKey, count, missionId,
+                });
+                return { type: 'item', itemKey };
+            }
+            if (!this.store.addToInventory(itemKey, count)) {
+                // Full bag → swap/leave prompt handled by the turn engine (doc 06 §3.1)
+                return { type: 'full-bag', itemKey, itemCount: count, missionId };
+            }
+            this.dungeonState.pickUpItem(pos.x, pos.y);
+            context.addMessage('dungeon.log.tile.item-picked-up', { item: indefiniteItem(itemKey) });
+            EventBus.emit(AppEvents.ITEM_PICKED_UP, {
+                x: pos.x, y: pos.y, itemKey, count, missionId,
+            });
+            return { type: 'item', itemKey };
+        }
+
+
+        // Priority 3: Trap
+        return this.checkTrapTile(entity, pos, context);
+    }
+
+    /**
+     * Pick a ware up off Kecleon's carpet (doc 30 §1.3). It enters the bag —
+     * that is how you carry it to the counter — and the unpaid ledger, which
+     * is what makes it still his.
+     *
+     * No full-bag SWAP here, unlike floor loot: trading one of your stacks
+     * onto a shop tile would either gift Kecleon an item or mint one out of
+     * his shelf, depending on which way the price went. A full bag simply
+     * cannot pick the ware up.
+     */
+    private holdShopItem(
+        pos: GridPosition,
+        itemKey: string,
+        count: number,
+        price: number,
+        context: TurnEngineContext,
+    ): TileInteractionResult {
+        const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+        if (!this.store.addToInventory(itemKey, count)) {
+            context.addMessage('dungeon.log.shop.bag-full');
+            return { type: 'none' };
+        }
+        this.dungeonState.pickUpItem(pos.x, pos.y);
+        this.store.holdForPurchase({ itemKey, count, price, from: { x: pos.x, y: pos.y } });
+        context.addMessage('dungeon.log.shop.held-for-purchase', { item: itemName, amount: price });
+        // Same claim path as floor loot (doc 10 §2): first pickup wins, and a
+        // rejected claim rolls the hold back with the item (scene handler).
+        EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
+        return { type: 'item', itemKey };
+    }
+
+    /**
+     * What the tile under `entity` does to it. Runs for EVERY entity that
+     * finishes a step (doc 30 §1.2), with the EoS exceptions:
+     *
+     *  - a tile (Wonder Tile) is permanent scenery: always visible, never
+     *    consumed, and it fires for whoever stands on it, every time;
+     *  - anything airborne floats over ground traps (and notices them);
+     *  - Trap Seer and Trap Avoider reveal instead of trigger;
+     *  - Trap Buster gets its roll to smash the trap before it fires — and
+     *    smashing is the ONLY thing that takes a trap off the floor.
+     *
+     * Springing a trap does not use it up: a revealed trap is one you can
+     * see and walk around, not one that has stopped working (2026-09-22).
+     *
+     * Every roll here comes from the seeded gameplay stream, so an enemy
+     * tripping a trap replays identically on every peer (doc 10 §2).
+     */
+    private checkTrapTile(
+        entity: DungeonEntity,
+        pos: GridPosition,
+        context: TurnEngineContext,
+    ): TileInteractionResult {
+        const trap = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
+        if (!trap) return { type: 'none' };
+        const def = trapDef(trap.trapType);
+
+        if (def?.kind === 'tile') {
+            // No TRAP_TRIGGERED: the sprite was drawn when the floor was
+            // built, and a second create would orphan the first.
+            return { type: 'trap', trapType: trap.trapType };
+        }
+
+        // Already seen — but NOT already spent. A trap stays armed until
+        // something disarms it: stepping back onto one springs it again, for
+        // the leader and for everything else on the floor (owner report
+        // 2026-09-22 — "the effect should re-apply every time an entity steps
+        // on a trap"). Until then a `revealed` trap returned `none` here, so
+        // the first spring was the only one: the Slow Trap you had just set
+        // off was safe to stand on, and an ally walking the party's own path
+        // over it was never touched by anything the leader had already
+        // sprung. What a revealed trap buys you is the CHOICE to walk around
+        // it, which is what Trap Seer is for.
+        //
+        // `known` is only about what is worth SAYING: the reveal lines below
+        // are news the first time and log spam every time after.
+        const known = trap.revealed;
+
+        if (def?.ground && isAirborne(entity.stats?.types, [entity.stats?.ability])) {
+            if (!known) {
+                this.revealUntriggered(pos);
+                context.addMessage('dungeon.log.trap.floated-over', {
+                    name: who(entity),
+                    trap: indefiniteTrap(trap.trapType),
+                });
+            }
+            return { type: 'none' };
+        }
+
+        // Trap Seer / Trap Avoider IQ: sense the trap and step over it —
+        // reveal it (so it stays visible) without setting it off.
+        if (iqTrapSeer(entity) || iqTrapAvoider(entity)) {
+            if (!known) {
+                this.revealUntriggered(pos);
+                context.addMessage('dungeon.log.trap.sensed', { name: who(entity) });
+            }
+            return { type: 'none' };
+        }
+
+        const trapType = this.dungeonState.revealTrap(pos.x, pos.y);
+        if (!trapType) return { type: 'none' };
+
+        // Trap Buster IQ: a chance to smash the trap before it fires. The
+        // roll is gated behind the skill so non-holders draw no RNG.
+        //
+        // Smashing it takes the tile's trap away for real (2026-09-22). It
+        // used to leave it lying there and lean on `revealed` to keep it
+        // inert, which stopped being true the moment a seen trap could fire
+        // again — "Lucario smashed the Slow Trap!" and then the Slow Trap
+        // slowing the next thing that walked over it.
+        if (iqTrapBuster(entity) && chance(TRAP_BUSTER_CHANCE)) {
+            this.dungeonState.clearTrap(pos.x, pos.y);
+            context.addMessage('dungeon.log.trap.smashed', {
+                name: who(entity),
+                trap: trapDisplayName(trapType),
+            });
+            EventBus.emit(AppEvents.TRAP_DESTROYED, { x: pos.x, y: pos.y, trapType });
+            return { type: 'none' };
+        }
+        context.addMessage('dungeon.log.trap.sprung', { trap: indefiniteTrap(trapType) });
+        EventBus.emit(AppEvents.TRAP_TRIGGERED, { x: pos.x, y: pos.y, trapType });
+        return { type: 'trap', trapType };
+    }
+
+    /**
+     * Reveal a trap nobody set off (Trap Seer, Trap Avoider, a floater) and
+     * ask the scene to DRAW it. Until 2026-09-14 the reveal was state-only:
+     * the tile was remembered as seen and stayed invisible and inert, which
+     * made the skill read as "nothing happened" (doc 30 §1.2).
+     */
+    private revealUntriggered(pos: GridPosition): void {
+        const trapType = this.dungeonState.revealTrap(pos.x, pos.y);
+        if (!trapType) return;
+        EventBus.emit(AppEvents.TRAP_REVEALED, { x: pos.x, y: pos.y, trapType });
+    }
+
+    /** Bazaar counters already opened on THIS approach (doc 30 §1.3.2). */
+    private readonly greetedStalls = new Set<string>();
+
+    /**
+     * The Secret Bazaar counter the leader has just stepped up to, if any —
+     * and only on the step that BRINGS them there.
+     *
+     * Edge-triggered through `greetedStalls` for the reason
+     * `checkAdjacentMissionClients` is: the engine runs this after every
+     * step, and a keeper who re-opened their sheet each time you shuffled
+     * beside them would be unusable. Walking out of range re-arms them, so
+     * a second visit to the same counter is a second walk up to it.
+     *
+     * Chebyshev 1, and the keeper row is TWO tiles off the aisle
+     * (`secret-bazaar-builder.ts`), so crossing the hall opens nothing.
+     */
+    private nextBazaarStall(pos: GridPosition): { kind: string; at: GridPosition } | null {
+        let found: { kind: string; at: GridPosition } | null = null;
+        const adjacentNow = new Set<string>();
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                if (dx === 0 && dy === 0) continue;
+                const cx = pos.x + dx;
+                const cy = pos.y + dy;
+                const stall = this.dungeonState.getTileStateAt(cx, cy)?.hasBazaarStall;
+                if (!stall) continue;
+                adjacentNow.add(stall.kind);
+                // First in scan order wins when two counters are in reach —
+                // a deterministic choice, and the row is spaced so it is rare.
+                if (!found && !this.greetedStalls.has(stall.kind)) {
+                    found = { kind: stall.kind, at: { x: cx, y: cy } };
+                }
+            }
+        }
+        for (const kind of this.greetedStalls) {
+            if (!adjacentNow.has(kind)) this.greetedStalls.delete(kind);
+        }
+        if (found) this.greetedStalls.add(found.kind);
+        return found;
+    }
+
+    /**
+     * Deliver clients already spoken to on THIS approach, and what was said:
+     * `asked` (you had nothing to give) or `offered` (the Give prompt went up
+     * and you said no). Walking out of range forgets them.
+     */
+    private readonly promptedClients = new Map<string, 'asked' | 'offered'>();
+
+    /**
+     * Mission clients (doc 05, reworked 2026-07-15): the client's tile is
+     * solid, so reaching any of the 8 surrounding tiles counts as reaching
+     * THEM. Rescues thank you and warp away.
+     *
+     * Deliver clients never take anything on their own. With the item loose
+     * in the run bag they return a {@link DeliveryOffer} and the engine asks
+     * "Give it?" (`resolveDelivery` spends it on a yes); without it they say
+     * why not, once per approach (edge-triggered via promptedClients, so
+     * idling beside them doesn't spam the log). An `asked` client still
+     * offers the moment you step beside them again holding the item; an
+     * `offered` one you turned down waits until you walk off and come back.
+     */
+    private checkAdjacentMissionClients(
+        pos: GridPosition,
+        context: TurnEngineContext,
+    ): DeliveryOffer | undefined {
+        let offer: DeliveryOffer | undefined;
+        const adjacentNow = new Set<string>();
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                if (dx === 0 && dy === 0) continue;
+                const cx = pos.x + dx;
+                const cy = pos.y + dy;
+                const client = this.dungeonState.getTileStateAt(cx, cy)?.hasMissionClient;
+                if (!client) continue;
+                adjacentNow.add(client.missionId);
+
+                if (client.kind === 'rescue') {
+                    context.addMessage('dungeon.log.mission.rescue-thanks', {
+                        name: client.species,
+                    });
+                    context.addMessage('dungeon.log.mission.rescue-away', {
+                        name: client.species,
+                    });
+                    this.dungeonState.clearMissionClient(cx, cy);
+                    EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
+                        missionId: client.missionId,
+                        kind: 'rescue',
+                        satisfied: true,
+                    });
+                    continue;
+                }
+
+                const wanted = client.wants ?? '';
+                const said = this.promptedClients.get(client.missionId);
+                if (said === 'offered') continue;
+                // One offer per step: two clients in reach take turns, the
+                // second on your next step beside them.
+                if (!offer && this.looseInBag(wanted) > 0) {
+                    this.promptedClients.set(client.missionId, 'offered');
+                    offer = {
+                        missionId: client.missionId,
+                        species: client.species,
+                        itemKey: wanted,
+                        at: { x: cx, y: cy },
+                    };
+                    continue;
+                }
+                if (said === 'asked') continue;
+                this.promptedClients.set(client.missionId, 'asked');
+                this.askForDelivery(client, context);
+                EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
+                    missionId: client.missionId,
+                    kind: 'deliver',
+                    satisfied: false,
+                });
+            }
+        }
+        // Walking away re-arms the ask-again prompt for the next approach
+        for (const id of [...this.promptedClients.keys()]) {
+            if (!adjacentNow.has(id)) this.promptedClients.delete(id);
+        }
+        return offer;
+    }
+
+    /**
+     * The player's answer to a {@link DeliveryOffer}. A yes spends exactly
+     * ONE of the item and completes the objective (`MISSION_CLIENT_REACHED`,
+     * which the scene turns into the save write); a no costs nothing and the
+     * client waits. Returns whether the delivery happened.
+     *
+     * Re-checked here, not trusted from the step: a Sticky trap or a
+     * full-bag swap can take the last loose copy between the step and the
+     * answer, and a client handed nothing must not count as handed it.
+     */
+    resolveDelivery(offer: DeliveryOffer, give: boolean, context: TurnEngineContext): boolean {
+        const client = this.dungeonState.getTileStateAt(offer.at.x, offer.at.y)?.hasMissionClient;
+        if (!client || client.missionId !== offer.missionId) return false;
+        if (!give) {
+            context.addMessage('dungeon.log.mission.deliver-declined', { name: client.species });
+            return false;
+        }
+        if (this.store.removeFromInventory(offer.itemKey, 1) < 1) {
+            this.promptedClients.set(client.missionId, 'asked');
+            this.askForDelivery(client, context);
+            return false;
+        }
+        context.addMessage('dungeon.log.mission.deliver-given', {
+            name: client.species,
+            item: itemDisplayName(offer.itemKey),
+        });
+        context.addMessage('dungeon.log.mission.deliver-thanks', { name: client.species });
+        this.dungeonState.clearMissionClient(offer.at.x, offer.at.y);
+        EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
+            missionId: client.missionId,
+            kind: 'deliver',
+            satisfied: true,
+        });
+        return true;
+    }
+
+    /**
+     * "Do you have my X?" — and, when the answer is "yes, but not on me",
+     * where it is: stuck to the bag (a Sticky trap; only a Cleanse Orb frees
+     * it) or back in Kangaskhan storage (withdraw it before the next run).
+     */
+    private askForDelivery(
+        client: NonNullable<TileState['hasMissionClient']>,
+        context: TurnEngineContext,
+    ): void {
+        const wanted = client.wants ?? '';
+        const params = { name: client.species, item: itemDisplayName(wanted) };
+        const stuck = this.store
+            .inventory()
+            .some(i => i.itemKey === wanted && i.sticky && i.count > 0);
+        if (stuck) context.addMessage('dungeon.log.mission.deliver-ask-stuck', params);
+        else if (client.stored) context.addMessage('dungeon.log.mission.deliver-ask-stored', params);
+        else context.addMessage('dungeon.log.mission.deliver-ask', params);
+    }
+
+    /** Copies of an item the leader can actually hand over (sticky piles can't be given). */
+    private looseInBag(itemKey: string): number {
+        return this.store
+            .inventory()
+            .reduce((n, i) => (i.itemKey === itemKey && !i.sticky ? n + i.count : n), 0);
+    }
+}
+
+/** An item's registry name — a log PARAM, never the raw key (doc 30 §1.7). */
+function itemDisplayName(itemKey: string): string {
+    return ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+}

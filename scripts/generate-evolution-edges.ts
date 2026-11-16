@@ -22,7 +22,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pmdGenerations } from '../src/app/shared/lib/pokemon-data/pmd-generations.ts';
-import { evolutionTargets } from '../src/app/shared/lib/dungeon/progression/evolution.ts';
+import { evolutionTargets } from '../src/app/features/dungeon/lib/progression/evolution.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TARGET = join(__dirname, '../../../libs/pmd-contracts/src/evolution-edges.generated.ts');
@@ -66,7 +66,7 @@ const body = [...edges.entries()]
 const content = `// GENERATED FILE — DO NOT EDIT BY HAND.
 //
 // Source: apps/pmd-online \`evolutionTargets\`
-// (shared/lib/dungeon/progression/evolution.ts), the edges the Luminous Spring
+// (features/dungeon/lib/progression/evolution.ts), the edges the Luminous Spring
 // walks. Regenerate with \`pnpm run generate:evolution-edges\` in apps/pmd-online;
 // \`evolution.spec.ts\` there fails when this table and the Spring disagree.
 //

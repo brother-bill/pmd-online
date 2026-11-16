@@ -4,15 +4,15 @@ vi.mock('phaser', async () =>
 
 import type { MockInstance } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
-import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
-import { PlayerEntityAdapter } from '../../../shared/lib/dungeon/turn-system/player-entity-adapter';
-import type { EntityAction, EntityStatus } from '../../../shared/lib/dungeon/turn-system/entity-types';
-import type { LogLine } from '../../../shared/lib/dungeon/turn-system/log-line';
-import { DungeonActionService } from '../../../core/services/dungeon-action/dungeon-action.service';
+import { TurnEngine } from '../../dungeon/lib/turn-system/turn-engine';
+import { EntityGrid } from '../../dungeon/lib/turn-system/entity-grid';
+import { PlayerEntityAdapter } from '../../dungeon/lib/turn-system/player-entity-adapter';
+import type { EntityAction, EntityStatus } from '../../dungeon/lib/turn-system/entity-types';
+import type { LogLine } from '../../dungeon/lib/turn-system/log-line';
+import { DungeonActionService } from '../../dungeon/services/dungeon-action.service';
 import type { FloorSyncService } from './floor-sync.service';
 import { FakeNet, type LinkedSession, dungeonPresence } from '../../../../testing/floor-sync-net.harness';
-import { runUnstuck, type UnstuckReport } from '../../../shared/lib/dungeon/turn-system/unstuck';
+import { runUnstuck, type UnstuckReport } from '../../dungeon/lib/turn-system/unstuck';
 
 /**
  * The buffered action in co-op (owner, 2026-10-06, after ticket #1568).

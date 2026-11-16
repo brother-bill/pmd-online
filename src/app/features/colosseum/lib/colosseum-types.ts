@@ -1,5 +1,5 @@
-import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import type { GridPosition, StatusType } from '../../../shared/lib/dungeon/turn-system/entity-types';
+import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { GridPosition, StatusType } from '../../dungeon/lib/turn-system/entity-types';
 
 /**
  * The Colosseum's data shapes (doc 64). Pure data: a matchup and a kit are

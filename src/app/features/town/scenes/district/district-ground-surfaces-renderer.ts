@@ -1,4 +1,4 @@
-import { SceneLoadVisit } from '../../../../shared/lib/dungeon/scene-load-visit';
+import { SceneLoadVisit } from '../../../dungeon/lib/scene-load-visit';
 import type Phaser from 'phaser';
 import type { MapRect } from './district-map';
 import type { GroundSurface } from './district-ground-surfaces';

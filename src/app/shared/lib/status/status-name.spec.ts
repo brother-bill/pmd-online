@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { StatusType } from '../dungeon/turn-system/entity-types';
-import { STATUS_META } from '../dungeon/turn-system/status-engine';
+import type { StatusType } from '../../../features/dungeon/lib/turn-system/entity-types';
+import { STATUS_META } from '../../../features/dungeon/lib/turn-system/status-engine';
 import { STATUS_NAME_TYPES, statusName, statusNameKey } from './status-name';
 
 /**

@@ -1,7 +1,7 @@
-import type { CutsceneStage, CutsceneAnimationDecl, StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
+import type { CutsceneStage, CutsceneAnimationDecl, StagePoint } from '../../dungeon/lib/cutscene/cutscene-stage';
+import type { CutsceneDirector } from '../../dungeon/lib/cutscene/cutscene-director';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
-import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import { spriteVariantFor } from '../../dungeon/lib/dungeon-player/sprite-variant';
 import type { StoryLine, StoryTextResult } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from './story-script';
 import { bounded } from '../../../core/scenes/base/camera-fade';

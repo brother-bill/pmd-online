@@ -56,7 +56,7 @@ _Status column updated 2026-07-12 (Sprint A implementation pass)._
 
 The six boss-floor scenes below (A1-2, A1-6a, A1-7, A1-7b, A1-9, A1-10) are rows of the
 boss-encounter table, `BOSS_ENCOUNTERS` in
-`shared/config/boss-encounters.config.ts` (doc 03 §1): each dungeon
+`features/dungeon/config/boss-encounters.config.ts` (doc 03 §1): each dungeon
 has a `first` and a `revisit` scene. Every guardian's revisit is the shared
 template; Bidoof's first IS the template (owner, 2026-10-13); every Act 1
 guardian without a scene of its own yet is listed with the template as its

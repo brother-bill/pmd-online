@@ -1,4 +1,4 @@
-import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-registry';
+import type { DungeonDef, SpawnEntry } from '../../dungeon/config/dungeon-registry';
 
 /**
  * Story runs (doc 68 §1.2, §3.2 item 5b): short authored dungeons that

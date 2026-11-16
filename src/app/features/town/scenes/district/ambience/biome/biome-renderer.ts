@@ -1,8 +1,8 @@
 import type Phaser from 'phaser';
 import { PMD_INFO } from '../../../../../../shared/config/ui-colours.config';
 import { BALANCE } from '../../../../../../shared/config/balance.config';
-import type { SheetLoaderService } from '../../../../../../shared/lib/dungeon/sheets/sheet-loader.service';
-import { sheetTextureKey } from '../../../../../../shared/lib/dungeon/sheets/sheet-manifest';
+import type { SheetLoaderService } from '../../../../../dungeon/lib/sheets/sheet-loader.service';
+import { sheetTextureKey } from '../../../../../dungeon/lib/sheets/sheet-manifest';
 import type { ZoneRegistryEntry } from '../../../../lib/zones/zone-contract';
 import type { ZoneAmbienceDependencies, ZoneAmbienceDiagnostics, ZoneAmbienceRenderer, ZoneAmbienceSpec } from '../../../../lib/zones/zone-ambience-contract';
 import { parseZoneAmbienceSpec } from '../../../../lib/zones/zone-ambience-contract';

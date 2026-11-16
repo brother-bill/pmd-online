@@ -30,7 +30,7 @@ import type { SwatchDef, SwatchRef } from '../../../shared/config/swatch-registr
 import { isFlowerRow } from '../../../shared/config/flower-genetics';
 import { initialFlowerState, sanitizeFlowerState } from '../lib/garden';
 import { headingPose, isGardenPiece, placementCoord, quantizeTile } from '../lib/placement-pose';
-import { headingToQuarterTurn, normalizeHeading } from '../../../shared/lib/dungeon/heading';
+import { headingToQuarterTurn, normalizeHeading } from '../../dungeon/lib/heading';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { FlowerState } from '../lib/garden';
 import { furnitureSetsIn } from '../lib/furniture-sets';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LOG_TONE_GLYPHS, dungeonLogView } from './dungeon-log-view';
-import { entityRef, logLine } from '../../../../shared/lib/dungeon/turn-system/log-line';
+import { entityRef, logLine } from '../../../dungeon/lib/turn-system/log-line';
 import { logText } from '../../../../../testing/log-text';
 
 /** One log row as the chat widget draws it (doc 69 §5.2, ticket H8). */

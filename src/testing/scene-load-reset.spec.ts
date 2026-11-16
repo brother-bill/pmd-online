@@ -8,7 +8,7 @@ import { InjectableService } from '../app/core/services/injectable/injectable.se
 import { LoggerService } from '../app/core/services/logger/logger.service';
 import { CrashReportService } from '../app/core/services/crash-report/crash-report.service';
 import { AssetService } from '../app/core/services/asset.service';
-import { DungeonLoaderService } from '../app/shared/lib/dungeon/dungeon-renderer/dungeon-loader.service';
+import { DungeonLoaderService } from '../app/features/dungeon/lib/dungeon-renderer/dungeon-loader.service';
 import { fakePhaserScene, makeSpriteManifest } from './phaser-scene.fake';
 
 /** Real BaseScene readiness and shared loader, with a controlled missing COMPLETE. */

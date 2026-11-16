@@ -52,13 +52,13 @@ const FRAME_SOURCE = readFileSync(
  * closable dialog titles itself in the header.
  */
 const NO_X_FRAMES: Record<string, { component: string; openedIn: string }> = {
-    'src/app/shared/components/dialog/dungeon-defeat-dialog/dungeon-defeat-dialog.component.ts': {
+    'src/app/features/dungeon/ui/dialog/dungeon-defeat-dialog/dungeon-defeat-dialog.component.ts': {
         component: 'DungeonDefeatDialogComponent',
-        openedIn: 'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-result-overlay.component.ts',
+        openedIn: 'src/app/features/dungeon/ui/hud/dungeon-result-overlay.component.ts',
     },
     'src/app/features/multiplayer/ui/dialog/spar-result-dialog/spar-result-dialog.component.ts': {
         component: 'SparResultDialogComponent',
-        openedIn: 'src/app/core/scenes/dungeon/dungeon.scene.ts',
+        openedIn: 'src/app/features/dungeon/scenes/dungeon.scene.ts',
     },
     'src/app/shared/components/dialog/save-database-failure-dialog/save-database-failure-dialog.component.ts': {
         component: 'SaveDatabaseFailureDialogComponent',

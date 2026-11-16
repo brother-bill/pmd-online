@@ -9,10 +9,10 @@ import type {
 } from '../app/features/multiplayer/lib/protocol';
 import { FloorSyncService } from '../app/features/multiplayer/services/floor-sync.service';
 import { PartySessionService } from '../app/features/multiplayer/services/party-session.service';
-import { TurnEngine } from '../app/shared/lib/dungeon/turn-system/turn-engine';
-import { EntityGrid } from '../app/shared/lib/dungeon/turn-system/entity-grid';
-import { createEntityStats } from '../app/shared/lib/dungeon/turn-system/entity-stats-factory';
-import type { EntityAction } from '../app/shared/lib/dungeon/turn-system/entity-types';
+import { TurnEngine } from '../app/features/dungeon/lib/turn-system/turn-engine';
+import { EntityGrid } from '../app/features/dungeon/lib/turn-system/entity-grid';
+import { createEntityStats } from '../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import type { EntityAction } from '../app/features/dungeon/lib/turn-system/entity-types';
 
 /**
  * FloorSync's fake wire, shared by the specs that drive one client against a

@@ -1,6 +1,6 @@
 import Phaser, { Scene } from 'phaser';
 import { Subject } from 'rxjs';
-import { SceneLoadCancelled, SceneLoadVisit } from '../../../shared/lib/dungeon/scene-load-visit';
+import { SceneLoadCancelled, SceneLoadVisit } from '../../../features/dungeon/lib/scene-load-visit';
 import { inject, isDevMode } from '@angular/core';
 import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
@@ -19,7 +19,7 @@ import type { EventMap } from '../../../shared/events';
 import {
     formatSpriteLoadReport,
     spriteLoadMeter,
-} from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
+} from '../../../features/dungeon/lib/dungeon-player/sprite-load-meter';
 
 /** The scene's per-frame events: Phaser's `Scenes.Events.PRE_UPDATE`, `UPDATE`, `POST_UPDATE`. */
 export type SceneFrameEvent = 'preupdate' | 'update' | 'postupdate';

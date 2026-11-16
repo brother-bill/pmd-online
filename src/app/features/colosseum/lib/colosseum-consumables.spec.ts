@@ -2,8 +2,8 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ITEM_REGISTRY, getItemDef } from '../../../shared/config/item-registry';
 import { TYPE_PARTICLE_FALLBACK } from '../../../shared/config/type-particle-fallback';
-import { gameplayRng, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
-import { hasStatus } from '../../../shared/lib/dungeon/turn-system/status-engine';
+import { gameplayRng, resetGameplayRng, seedGameplayRng } from '../../dungeon/lib/rng';
+import { hasStatus } from '../../dungeon/lib/turn-system/status-engine';
 import {
     COLOSSEUM_CONSUMABLES,
     CONSUMABLE_IDS,

@@ -1,8 +1,8 @@
 import { afterAll, afterEach, beforeEach, vi } from 'vitest';
 import { settleTestApiChunkLoads } from '../app/core/services/debug-tools/test-api-chunk-loads';
 import { EventBus } from '../app/shared/events/event-bus';
-import { resetGameplayRng } from '../app/shared/lib/dungeon/rng';
-import { spriteLoadMeter } from '../app/shared/lib/dungeon/dungeon-player/sprite-load-meter';
+import { resetGameplayRng } from '../app/features/dungeon/lib/rng';
+import { spriteLoadMeter } from '../app/features/dungeon/lib/dungeon-player/sprite-load-meter';
 import { setVirtualPadEnabled } from '../app/shared/lib/input/virtual-pad';
 import { setReducedMotionOverride } from '../app/shared/lib/motion/reduced-motion';
 import { resetGateWarnings } from '../app/features/story/lib/progression/gate';

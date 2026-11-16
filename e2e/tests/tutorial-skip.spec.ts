@@ -5,7 +5,7 @@ import {
 } from '../helpers/tutorial-story';
 import { waitForPlayerControl } from '../helpers/walk';
 import { collapseStacks } from '../../src/app/shared/lib/items/item-stacking';
-import { bankedLevel } from '../../src/app/shared/lib/dungeon/progression/first-clear-cap';
+import { bankedLevel } from '../../src/app/features/dungeon/lib/progression/first-clear-cap';
 import { TUTORIAL_REWARD } from '../../src/app/features/story/config/tutorial.config';
 
 test.describe.configure({ mode: 'serial' });

@@ -10,7 +10,7 @@ import type { StoryDevPanelData, StoryDevTab } from '../../../services/open-stor
 import type { OverviewAction, OverviewRow, OverviewSection } from '../../../services/game-overview';
 import { MapBrowserDialogComponent } from '../../../../../shared/components/dialog/map-browser-dialog/map-browser-dialog.component';
 import { STORY_QUESTS } from '../../../config/story-quests';
-import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../../dungeon/config/dungeon-registry';
 import { storyCampaigns } from '../../../lib/campaign-registry';
 import { coverageExport, coverageMarkdown } from '../../../lib/story-dev/story-dev-catalog';
 import type { CoverageItem, DialogEntry, StoryPointRow } from '../../../lib/story-dev/story-dev-catalog';

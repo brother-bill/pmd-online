@@ -3,18 +3,18 @@ import type { LightingRegistration } from '../../../../shared/lib/lighting/light
 import type Phaser from 'phaser';
 import type { DistrictObject, MapPoint } from './district-map';
 import { DISTRICT_DEPTHS, districtPropDepth, sortMonByFeet } from './district-plumbing';
-import type { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import type { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import {
     animatedPropHandle,
     ensureAnimatedProp,
     playAnimatedProp,
     stillFrameName,
-} from '../../../../shared/lib/dungeon/sheets/animated-prop';
+} from '../../../dungeon/lib/sheets/animated-prop';
 import { animatedObject } from '../../../../shared/config/animated-objects.config';
-import { PMDAnimationDriver } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import type { Direction8 } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import type { PokemonLoaderService } from '../../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
-import { chebyshev } from '../../../../shared/lib/dungeon/grid-util';
+import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
+import { chebyshev } from '../../../dungeon/lib/grid-util';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HUB_STATION_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';

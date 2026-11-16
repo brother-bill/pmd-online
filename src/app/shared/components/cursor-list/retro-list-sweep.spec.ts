@@ -65,13 +65,13 @@ const SURFACES: readonly Surface[] = [
     // external-page mode, paged by its store.
     // The gate: the prototype (`dungeon-select-dialog`, §6) was retired with
     // the world map's own list (doc 69, 2026-11-03); Set Out Exploring is it.
-    { name: 'set-out-dialog', file: `${DIALOGS}/set-out-dialog/set-out-dialog.component.ts`, windows: true },
+    { name: 'set-out-dialog', file: 'src/app/features/dungeon/ui/dialog/set-out-dialog/set-out-dialog.component.ts', windows: true },
     { name: 'team-management-dialog', file: `${DIALOGS}/team-management-dialog/team-management-dialog.component.ts`, windows: true },
     // The sweep (§7b), in the order it was committed.
     { name: 'storage-dialog', file: 'src/app/features/town/ui/dialog/storage-dialog/storage-dialog.component.ts', windows: true },
     { name: 'kecleon-shop-dialog', file: 'src/app/features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component.ts', windows: true },
     { name: 'bulletin-board-dialog', file: 'src/app/features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component.ts', windows: true },
-    { name: 'rescue-reward-dialog', file: `${DIALOGS}/rescue-reward-dialog/rescue-reward-dialog.component.ts`, windows: true },
+    { name: 'rescue-reward-dialog', file: 'src/app/features/dungeon/ui/dialog/rescue-reward-dialog/rescue-reward-dialog.component.ts', windows: true },
     { name: 'dojo-dialog', file: 'src/app/features/town/ui/dialog/dojo-dialog/dojo-dialog.component.ts', windows: true },
     { name: 'home-visit-dialog', file: 'src/app/features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component.ts', windows: true },
     { name: 'home-residents-dialog', file: 'src/app/features/home/ui/dialog/home-residents-dialog/home-residents-dialog.component.ts', windows: true },

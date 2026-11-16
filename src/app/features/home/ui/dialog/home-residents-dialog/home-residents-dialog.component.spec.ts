@@ -4,7 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HomeResidentsDialogComponent } from './home-residents-dialog.component';
 import { HomeResidentsService } from '../../../services/home-residents.service';
-import { PortraitLoaderService } from '../../../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 
 const entry = (id: string, species: string): PmdRosterEntry =>

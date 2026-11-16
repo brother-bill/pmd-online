@@ -11,37 +11,37 @@ import { Dialog } from '@angular/cdk/dialog';
 import { environment } from '../../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
-import type { BossEncounterState } from '../../scenes/dungeon/boss-cutscene';
+import type { BossEncounterState } from '../../../features/dungeon/scenes/boss-cutscene';
 import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
 import { StadiumSpriteDiagnostics, evictStadiumTestSprites, stadiumSpeciesLoads } from './stadium-sprite-diagnostics';
 import { liveZoneWaterTextures, observeZoneWater } from './zone-water-observation';
-import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { PokemonLoaderService } from '../../../features/dungeon/lib/dungeon-player/pokemon-loader.service';
 import type { ResetLifecycleOwner } from './reset-lifecycle-diagnostics';
 import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
-import type { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
+import type { BeamRenderer } from '../../../features/dungeon/lib/sheets/beam-renderer.service';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission, PmdSaveBlob } from '@singularity/pmd-contracts';
 // Import the store file directly — the turn-system barrel pulls Phaser in,
 // which breaks jsdom unit suites that (transitively) import AppComponent.
-import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
-import type { WeatherType } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
-import type { EntityAction, StatusType, TurnMessage } from '../../../shared/lib/dungeon/turn-system/entity-types';
-import { translateLine } from '../../../shared/lib/dungeon/turn-system/log-line';
+import { DungeonTurnStore } from '../../../features/dungeon/lib/turn-system/dungeon-turn.store';
+import type { WeatherType } from '../../../features/dungeon/lib/turn-system/dungeon-turn.store';
+import type { EntityAction, StatusType, TurnMessage } from '../../../features/dungeon/lib/turn-system/entity-types';
+import { translateLine } from '../../../features/dungeon/lib/turn-system/log-line';
 import type { EventBus as EventBusType } from '../../../shared/events/event-bus';
 import type { AppEvents as AppEventsType } from '../../../shared/events/event-types';
 // Same rule as the store above: reach into the FILES, not the turn-system
 // barrel (which pulls Phaser in and breaks the jsdom unit suites).
-import { isAllyTactic } from '../../../shared/lib/dungeon/turn-system/ally-tactics';
-import { leaderSwitchRefusal } from '../../../shared/lib/dungeon/turn-system/leader-switch';
-import type { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
+import { isAllyTactic } from '../../../features/dungeon/lib/turn-system/ally-tactics';
+import { leaderSwitchRefusal } from '../../../features/dungeon/lib/turn-system/leader-switch';
+import type { TurnEngine } from '../../../features/dungeon/lib/turn-system/turn-engine';
 import { SaveService } from '../save/save.service';
 import { ItemGrantService } from '../grant/item-grant.service';
 import { ProgressService } from '../progress/progress.service';
 import { ProgressionService } from '../../../features/story/services/progression.service';
 import { StoryStateService } from '../../../features/story/services/story-state.service';
-import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
-import { getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
-import type { DarknessLevel } from '../../../shared/config/dungeon-registry';
+import { DungeonRunService } from '../../../features/dungeon/services/dungeon-run.service';
+import { getDungeonById, getDungeonByIndex } from '../../../features/dungeon/config/dungeon-registry';
+import type { DarknessLevel } from '../../../features/dungeon/config/dungeon-registry';
 import { sceneHasHubMenu } from '../../../shared/config/scene-registry';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import { DatabaseService } from '../database/database.service';
@@ -52,11 +52,11 @@ import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { UiSettingsService } from '../ui-settings/ui-settings.service';
 import { districtTextureLedger, textureBudgetReport } from '../../../features/town/scenes/district/district-texture-budget';
 import { frontDoorResidentBytes } from '../../boot/front-door-textures';
-import { spriteLoadMeter } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
+import { spriteLoadMeter } from '../../../features/dungeon/lib/dungeon-player/sprite-load-meter';
 import { ACCESSORIES } from '../../../shared/config/accessories.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { AppearanceService } from '../appearance/appearance.service';
-import type { IDungeonAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { IDungeonAnimationDriver } from '../../../features/dungeon/lib/dungeon-player/pmd-animation-driver';
 import { SceneService } from '../scene/scene.service';
 import { Scenes } from '../../../shared/enums/scenes';
 import { DialogService } from '../dialog/dialog.service';
@@ -105,7 +105,7 @@ import type { RhythmLane } from '../../../features/rhythm/config/rhythm.config';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { CasinoDialogComponent } from '../../../features/town/ui/dialog/casino-dialog/casino-dialog.component';
 import { FloorSyncService } from '../../../features/multiplayer/services/floor-sync.service';
-import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
+import { DungeonActionService } from '../../../features/dungeon/services/dungeon-action.service';
 import { ChatService } from '../../../features/multiplayer/services/chat.service';
 import { PartySessionService, type TestIceServers } from '../../../features/multiplayer/services/party-session.service';
 import { MpEventLogService } from '../../../features/multiplayer/services/mp-event-log.service';
@@ -121,11 +121,11 @@ import { RegistryService } from '../registry/registry.service';
 import { SavePushedEvents } from '../sync/save-pushed';
 import { SyncService } from '../sync/sync.service';
 import { DojoSessionService } from '../../../features/multiplayer/services/dojo-session.service';
-import type { RemotePeerEntity } from '../../../shared/lib/dungeon/turn-system/remote-peer-entity';
+import type { RemotePeerEntity } from '../../../features/dungeon/lib/turn-system/remote-peer-entity';
 import { TradeLedgerService } from '../../../features/multiplayer/services/trade-ledger.service';
 import { TradePromptService } from '../../../features/multiplayer/services/trade-prompt.service';
 import { TradeSessionService } from '../../../features/multiplayer/services/trade-session.service';
-import { RescueThanksService } from '../rescue/rescue-thanks.service';
+import { RescueThanksService } from '../../../features/dungeon/services/rescue-thanks.service';
 import type { TradeMessageKind, TradeRow } from '../../../features/multiplayer/lib/trade-protocol';
 import { partyTagMark } from '../../../features/multiplayer/config/party-tag.config';
 import { EmoteService } from '../../../features/multiplayer/services/emote.service';
@@ -2007,7 +2007,7 @@ export class TestApiService implements TestApiHookSink {
                 const scene = this.scenes.getCurrentScene();
                 if (!scene) return false;
                 this.run.startTutorialRun(seed);
-                const { DungeonScene } = await import('../../scenes/dungeon/dungeon.scene');
+                const { DungeonScene } = await import('../../../features/dungeon/scenes/dungeon.scene');
                 await (scene as BaseScene).transitionTo(Scenes.Dungeon, DungeonScene);
                 return true;
             },
@@ -3468,7 +3468,7 @@ export class TestApiService implements TestApiHookSink {
              */
             titleNumbers: async () => {
                 const wiki = await import('../../../features/wiki/wiki.content');
-                const { DUNGEON_REGISTRY } = await import('../../../shared/config/dungeon-registry');
+                const { DUNGEON_REGISTRY } = await import('../../../features/dungeon/config/dungeon-registry');
                 const { allPokemonList } = await import('../../../shared/config/pokemon.config');
                 const { REGIONS } = await import('../../../features/town/config/regions.config');
                 return {

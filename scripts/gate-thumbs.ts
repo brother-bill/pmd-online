@@ -4,7 +4,7 @@
  * `feature/gate/thumb/<tileset>.png` for the operator to upload. Nothing is
  * uploaded from here.
  *
- * The cut is `composeGateThumb` (`src/app/shared/lib/gate/gate-thumb.ts`),
+ * The cut is `composeGateThumb` (`src/app/features/dungeon/lib/gate/gate-thumb.ts`),
  * which the unit spec checks; this file is only the I/O around it.
  *
  * Run:
@@ -23,7 +23,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
-import { DUNGEON_REGISTRY } from '../src/app/shared/config/dungeon-registry.ts';
+import { DUNGEON_REGISTRY } from '../src/app/features/dungeon/config/dungeon-registry.ts';
 import {
     composeGateThumb,
     gateThumbPath,
@@ -31,7 +31,7 @@ import {
     type ThumbAtlasFrames,
     type ThumbFrame,
     type ThumbImage,
-} from '../src/app/shared/lib/gate/gate-thumb.ts';
+} from '../src/app/features/dungeon/lib/gate/gate-thumb.ts';
 import { decodePng } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
 
 const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');

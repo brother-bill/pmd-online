@@ -2,8 +2,8 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PortraitLoaderService } from '../../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import type { PortraitManifest } from '../../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import type { PortraitManifest } from '../../../dungeon/lib/dungeon-player/portrait-loader.service';
 import { MovePreviewComponent } from '../../../../shared/components/move-details/move-preview.component';
 import { ColosseumArmyPickerComponent } from './colosseum-army-picker.component';
 import {

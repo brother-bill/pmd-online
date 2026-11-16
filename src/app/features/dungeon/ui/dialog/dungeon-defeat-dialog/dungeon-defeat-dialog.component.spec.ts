@@ -1,0 +1,142 @@
+import { ApplicationRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { EMPTY } from 'rxjs';
+import { TranslateService } from '@ngx-translate/core';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { DungeonTurnStore } from '../../../lib/turn-system/dungeon-turn.store';
+import { DungeonResultOverlayComponent } from '../../hud/dungeon-result-overlay.component';
+import { EventBus, AppEvents } from '../../../../../shared/events';
+import { enNode } from '../../../../../../testing/en-pack';
+
+vi.mock('phaser', async () =>
+    (await import('../../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+const translations = {
+    instant(key: string, params?: Record<string, unknown>) {
+        const value = enNode(key);
+        // ngx-translate hands back the key it could not resolve; the log
+        // relies on that (doc 30 §1.7), so the fake has to do it too.
+        if (typeof value !== 'string') return key;
+        return value.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params?.[name] ?? ''));
+    },
+};
+
+describe('defeat dialog', () => {
+    let dialogs: DialogService;
+    let restoreVisibility: () => void;
+    const tick = () => TestBed.inject(ApplicationRef).tick();
+    const pane = () => document.querySelector<HTMLElement>('cdk-dialog-container')!;
+    const named = (name: string) => [...pane().querySelectorAll<HTMLButtonElement>('button')]
+        .find(button => button.textContent?.trim() === name)!;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({ providers: [
+            { provide: TranslationService, useValue: translations },
+            // The log reader follows language switches; this page has none.
+            { provide: TranslateService, useValue: { onLangChange: EMPTY } },
+        ] });
+        dialogs = TestBed.inject(DialogService);
+        const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent');
+        Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+            configurable: true, get(this: HTMLElement) { return this.parentElement; },
+        });
+        restoreVisibility = () => {
+            if (descriptor) Object.defineProperty(HTMLElement.prototype, 'offsetParent', descriptor);
+        };
+    });
+
+    afterEach(() => {
+        dialogs.closeAll();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        restoreVisibility();
+    });
+
+    function open() {
+        const store = TestBed.inject(DungeonTurnStore);
+        store.startDungeon();
+        for (let i = 1; i <= 12; i++) { store.advanceTurn(); store.addMessage(`Event ${i}`); }
+        store.setEndReason('defeat', { source: 'Kecleon', move: 'Sucker Punch', damage: 84, hpBefore: 12, maxHp: 40, statuses: ['Paralysis'] });
+        store.endDungeon();
+        const fixture = TestBed.createComponent(DungeonResultOverlayComponent);
+        fixture.detectChanges();
+        tick();
+        return fixture;
+    }
+
+    function pad(button: number) {
+        const gamepad = TestBed.inject(LibGamepadService);
+        gamepad.setVirtualButton(button, true);
+        gamepad.setVirtualButton(button, false);
+        tick();
+    }
+
+    it('names and describes the modal with the cause, damage and pre-hit state', () => {
+        open();
+        expect(pane().getAttribute('role')).toBe('dialog');
+        expect(pane().getAttribute('aria-labelledby')).toBe('defeat-title');
+        expect(pane().getAttribute('aria-describedby')).toBe('defeat-status');
+        expect(pane().querySelector('h2')?.textContent).toContain('Kecleon (Sucker Punch, 84 damage)');
+        expect(pane().querySelector('#defeat-status')?.textContent).toContain('12/40');
+        expect(pane().querySelector('#defeat-status')?.textContent).toContain('Paralysis');
+        expect(named('Recent turns').getAttribute('aria-expanded')).toBe('false');
+        expect(pane().querySelectorAll('li')).toHaveLength(0);
+    });
+
+    it('opens with the keyboard and pages with the shared gamepad controls', () => {
+        open();
+        const trigger = named('Recent turns');
+        trigger.focus();
+        trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        trigger.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
+        tick();
+        expect(trigger.getAttribute('aria-expanded')).toBe('true');
+        expect(pane().querySelector('ol')?.textContent).toContain('Event 12');
+        pad(LibGamepadButton.DPAD_DOWN);
+        expect(document.activeElement).toBe(named('Older'));
+        pad(LibGamepadButton.A);
+        expect(pane().querySelector('ol')?.textContent).toContain('Event 6');
+        expect(pane().querySelector('ol')?.textContent).not.toContain('Event 12');
+        pad(LibGamepadButton.DPAD_RIGHT);
+        expect(document.activeElement).toBe(named('Newer'));
+        pad(LibGamepadButton.A);
+        expect(pane().querySelector('ol')?.textContent).toContain('Event 12');
+    });
+
+    it('a wind eject puts up this same modal — a defeat with no blow to name', () => {
+        // The floor turn limit ends the run as `setEndReason('defeat')` with no
+        // fatal hit (doc 30 §1.3 — no second ending). Was the last step of
+        // `e2e/tests/floor-turn-limit.spec.ts`; the engine half is
+        // `floor-turn-limit.spec.ts`.
+        const store = TestBed.inject(DungeonTurnStore);
+        store.startDungeon();
+        store.addMessage('story.dungeon.wind.blew-out');
+        store.setEndReason('defeat');
+        store.endDungeon();
+        const fixture = TestBed.createComponent(DungeonResultOverlayComponent);
+        fixture.detectChanges();
+        tick();
+
+        expect(pane().getAttribute('role')).toBe('dialog');
+        expect(pane().querySelector('h2')?.textContent?.trim()).toBe('You were defeated…');
+    });
+
+    it('returns only on an explicit Return and closes silently on a revive', () => {
+        const returned = vi.fn();
+        EventBus.on(AppEvents.RETURN_TO_HUB, returned);
+        try {
+            const fixture = open();
+            fixture.destroy();
+            tick();
+            expect(returned).not.toHaveBeenCalled();
+            open();
+            named('Return').focus();
+            pad(LibGamepadButton.A);
+            expect(returned).toHaveBeenCalledTimes(1);
+        } finally {
+            EventBus.off(AppEvents.RETURN_TO_HUB, returned);
+        }
+    });
+});

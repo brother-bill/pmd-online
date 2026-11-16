@@ -1,4 +1,4 @@
-import { gameplayRng, randInt, withSeededRng } from '../dungeon/rng';
+import { gameplayRng, randInt, withSeededRng } from '../../../features/dungeon/lib/rng';
 import { kitchenRng } from './kitchen-rng';
 
 /**

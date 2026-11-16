@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import OBJECTS_MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
-import type { BeamEntry, BeamLayer } from '../dungeon/sheets/sheet-manifest';
+import type { BeamEntry, BeamLayer } from '../../../features/dungeon/lib/sheets/sheet-manifest';
 import {
     GALLERY_KINDS,
     GALLERY_SHEET_CATEGORY,

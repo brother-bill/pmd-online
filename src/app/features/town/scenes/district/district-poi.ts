@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
-import type { Direction8 } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import type { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { TALK_TO_KEY, interactableKey } from './district-interactables';
 import type {
     DistrictInteractable,

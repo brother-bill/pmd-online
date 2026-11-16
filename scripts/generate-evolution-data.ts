@@ -1,5 +1,5 @@
 /**
- * Generates src/app/shared/lib/dungeon/progression/pmd-evolution.generated.ts
+ * Generates src/app/features/dungeon/lib/progression/pmd-evolution.generated.ts
  * from docs/faq/evolution.txt (Explorers of Sky).
  *
  * ONE unified, BRANCHING table: preSpeciesId → EvoReq[] (a mon can evolve into

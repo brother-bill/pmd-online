@@ -1,6 +1,6 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { EntityAction } from '../../../shared/lib/dungeon/turn-system/entity-types';
-import { DIR_ORDER } from '../../../shared/lib/dungeon/grid-util';
+import type { EntityAction } from '../../dungeon/lib/turn-system/entity-types';
+import { DIR_ORDER } from '../../dungeon/lib/grid-util';
 import {
     boutHopOffer,
     hopAimHits,

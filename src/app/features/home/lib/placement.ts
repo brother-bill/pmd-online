@@ -3,7 +3,7 @@ import { clampHomeTier } from '../config/home.config';
 import { getFurnitureDef, rotatedFootprint } from '../config/furniture-registry';
 import type { FurnitureDef, FurnitureLayer } from '../config/furniture-registry';
 import type { SwatchRef } from '../../../shared/config/swatch-registry';
-import { headingToQuarterTurn, normalizeHeading } from '../../../shared/lib/dungeon/heading';
+import { headingToQuarterTurn, normalizeHeading } from '../../dungeon/lib/heading';
 import { furniture3dKind } from './furniture-3d-kind';
 
 /**

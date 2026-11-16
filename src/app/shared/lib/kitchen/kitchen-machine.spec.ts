@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { BALANCE } from '../../config/balance.config';
-import { gameplayRng, seedGameplayRng, withSeededRng } from '../dungeon/rng';
+import { gameplayRng, seedGameplayRng, withSeededRng } from '../../../features/dungeon/lib/rng';
 import { KitchenBot } from './kitchen-bot';
 import type { KitchenItem, KitchenSetup, KitchenState } from './kitchen-machine';
 import {

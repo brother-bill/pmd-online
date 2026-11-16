@@ -33,8 +33,8 @@ import type {
     KeeperCondition,
     KeeperLine,
     KeeperSceneSpec,
-} from '../../../../core/scenes/dungeon/keeper-scene';
-import { isKeeperDirection, isKeeperVariant, KEEPER_PROMPT_OPTION, keeperCastMember } from '../../../../core/scenes/dungeon/keeper-scene';
+} from '../../../dungeon/scenes/keeper-scene';
+import { isKeeperDirection, isKeeperVariant, KEEPER_PROMPT_OPTION, keeperCastMember } from '../../../dungeon/scenes/keeper-scene';
 import {
     ACT1_KEEPER_SCENES,
     ENTEI_FIRST,
@@ -42,8 +42,8 @@ import {
     RAIKOU_FIRST,
     SUICUNE_FIRST,
     ZAPDOS_FIRST,
-} from '../../../../core/scenes/dungeon/keeper-scenes.act1';
-import { MEW_QUESTIONS, mewQuestionKey } from '../../../../core/scenes/dungeon/mew-encounter';
+} from '../../../dungeon/scenes/keeper-scenes.act1';
+import { MEW_QUESTIONS, mewQuestionKey } from '../../../dungeon/scenes/mew-encounter';
 import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../config/tutorial-lines';
 import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../config/tutorial.config';
 import { STORY_QUESTS } from '../../config/story-quests';
@@ -77,8 +77,8 @@ import {
     UXIE_FIRST,
     UXIE_REVISIT,
     ACT2_KEEPER_SCENES,
-} from '../../../../core/scenes/dungeon/keeper-scenes.act2';
-import { CHIME_GUEST, CHIME_SKY_TOWER_GUEST, JIRACHI_GUEST, type StoryGuestDef } from '../../../../core/scenes/dungeon/story-guests';
+} from '../../../dungeon/scenes/keeper-scenes.act2';
+import { CHIME_GUEST, CHIME_SKY_TOWER_GUEST, JIRACHI_GUEST, type StoryGuestDef } from '../../../dungeon/scenes/story-guests';
 import { ACT2_SHORE_CAST, ACT2_SHORE_LINES } from '../../../town/scenes/hub-world/act2-shore-cutscenes';
 import { ACT2_WELL_LINES, WELL_REPLY_CHOICE } from '../../../town/scenes/hub-world/act2-well-cutscene';
 import { ACT2_FESTIVAL_CAST, ACT2_FESTIVAL_LINES, BLANK_LANTERN_CHOICE } from '../../../town/scenes/district/act2-festival-cutscene';
@@ -118,7 +118,7 @@ import {
     ZEKROM_FIRST,
     ZEKROM_REVISIT,
     ACT3_KEEPER_SCENES,
-} from '../../../../core/scenes/dungeon/keeper-scenes.act3';
+} from '../../../dungeon/scenes/keeper-scenes.act3';
 import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../../town/scenes/hub-world/act3-north-cutscenes';
 import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE } from '../../../town/scenes/hub-world/act4-square-cutscenes';
 import { ACT4_FESTIVAL_CAST, ACT4_FESTIVAL_LINES } from '../../../town/scenes/district/act4-festival-cutscene';
@@ -142,7 +142,7 @@ import {
     DARKRAI_MOUTH,
     CHIME_LOST_AND_FOUND,
     ACT4_KEEPER_SCENES,
-} from '../../../../core/scenes/dungeon/keeper-scenes.act4';
+} from '../../../dungeon/scenes/keeper-scenes.act4';
 import {
     ACT3_SQUARE_CAST,
     ACT3_SQUARE_LINES,

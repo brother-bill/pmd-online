@@ -5,7 +5,7 @@ vi.mock('phaser', async () => (await import('./phaser.mock')).phaserModuleMock()
 import { BaseScene } from '../app/core/scenes/base/base.scene';
 import { DistrictScene } from '../app/features/town/scenes/district/district.scene';
 import { Scenes } from '../app/shared/enums/scenes';
-import { SceneLoadCancelled } from '../app/shared/lib/dungeon/scene-load-visit';
+import { SceneLoadCancelled } from '../app/features/dungeon/lib/scene-load-visit';
 import { SOUTH_DESCRIPTOR } from '../app/features/town/scenes/district/landing-stations';
 import { InteractableRegistry } from '../app/features/town/scenes/district/district-interactables';
 

@@ -309,7 +309,7 @@ The function rules:
 
 **Why `hashString(dungeon id + run seed)`, never `gameplayRng`.**
 
-- `gameplayRng` (`shared/lib/dungeon/rng.ts:13-18`) is the stream that "a
+- `gameplayRng` (`features/dungeon/lib/rng.ts:13-18`) is the stream that "a
   floor seed reproduces the entire simulation" from (`rng.ts:6-10`). It is
   re-seeded per floor (`dungeon.scene.ts:5192-5194`). The combat golden
   pins it (`combat-replay.golden.spec.ts:59`, `:117-118`), and so does the
@@ -1037,7 +1037,7 @@ built from `TRADE_RULES`. It skips ineligible rows and
 band, because "their ORDER is part of the determinism contract between this
 client and api-time" (`:101-102`). The daily-board golden
 (`src/testing/goldens/daily-board.golden.json`, compared in
-`shared/lib/missions/pmd-contracts.spec.ts:15-43`) pins a real day's rewards.
+`features/dungeon/lib/missions/pmd-contracts.spec.ts:15-43`) pins a real day's rewards.
 
 Two things keep the pools byte-identical:
 

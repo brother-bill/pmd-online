@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { CARDINAL_FIRST_OFFSETS } from '../../../shared/lib/dungeon/grid-util';
+import { CARDINAL_FIRST_OFFSETS } from '../../dungeon/lib/grid-util';
 import type { GridPos } from './protocol';
 
 /**

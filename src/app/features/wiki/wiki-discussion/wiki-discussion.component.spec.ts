@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WikiDiscussionComponent } from './wiki-discussion.component';
 import { WikiCommentsService } from '../wiki-comments/wiki-comments.service';
-import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../dungeon/lib/dungeon-player/portrait-loader.service';
 import { enText } from '../../../../testing/en-pack';
 import { settle } from '../../../../testing/fakes/settle';
 import { enTranslation } from '../../../../testing/fakes/translation';

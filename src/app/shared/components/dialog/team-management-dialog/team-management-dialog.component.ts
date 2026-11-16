@@ -40,14 +40,14 @@ import { PmdRowMenuComponent } from '../../menu/pmd-row-menu/pmd-row-menu.compon
 import type { PmdRowMenuItem } from '../../menu/pmd-row-menu/pmd-row-menu.component';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import type { PendingPrize } from '../../../lib/registry/registry-types';
-import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../features/dungeon/lib/dungeon-player/portrait-loader.service';
 import { SpeciesArtCache } from '../../species-art-note/species-art-cache';
 import { arrivedAsLine } from '../../species-art-note/arrived-as-line';
 import { SpeciesArtNoteComponent } from '../../species-art-note/species-art-note.component';
-import { rankProgress, xpForLevel } from '../../../lib/dungeon/progression';
+import { rankProgress, xpForLevel } from '../../../../features/dungeon/lib/progression';
 import { rankBadgeView } from '../../../config/rank.config';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
-import type { RankProgress } from '../../../lib/dungeon/progression';
+import type { RankProgress } from '../../../../features/dungeon/lib/progression';
 import { getItemDef, describeItem } from '../../../config/item-registry';
 import { BALANCE } from '../../../config/balance.config';
 import { MAX_LEVEL } from '../../../types/pokemon';
@@ -63,7 +63,7 @@ import {
 import type { RosterSort } from '../../../lib/roster/roster-query';
 import { filterableTypes } from '../../../lib/roster/species-filter';
 // Direct file import: the turn-system barrel pulls Phaser into jsdom suites
-import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats-factory';
+import { createEntityStats } from '../../../../features/dungeon/lib/turn-system/entity-stats-factory';
 import {
     getPMDSpecies,
     getPMDMove,

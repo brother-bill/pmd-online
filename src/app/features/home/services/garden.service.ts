@@ -26,7 +26,7 @@ import {
 import type { GardenEvent, PmdGardenRecord } from '../lib/garden';
 import type { RoomLayout } from '../lib/placement';
 import { resetGardenRoom } from '../lib/garden-debug';
-import { freshSeed } from '../../../shared/lib/dungeon/rng';
+import { freshSeed } from '../../dungeon/lib/rng';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**

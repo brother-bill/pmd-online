@@ -10,7 +10,7 @@
  * plus a full-coverage pass: every eligible species appears somewhere.
  *
  * Output is committed as generated data (hand-tuning allowed):
- *   src/app/shared/config/dungeon-spawn-tables.generated.ts
+ *   src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts
  *
  * Run: node --experimental-strip-types scripts/generate-spawn-tables.ts
  */
@@ -25,7 +25,7 @@ import {
     type DungeonDef,
     type SpawnEntry,
     type ThemeTag,
-} from '../src/app/shared/config/dungeon-registry.ts';
+} from '../src/app/features/dungeon/config/dungeon-registry.ts';
 import { hasSprite } from '../src/app/shared/config/sprite-coverage.ts';
 import { readFaqSource } from './faq-source.ts';
 
@@ -301,7 +301,7 @@ import type { SpawnEntry } from './dungeon-registry';
 
 export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = `;
 
-const outPath = join(scriptDir, '../src/app/shared/config/dungeon-spawn-tables.generated.ts');
+const outPath = join(scriptDir, '../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts');
 writeFileSync(outPath, header + JSON.stringify(tables, null, 4) + ';\n');
 
 console.log(`Species considered: ${speciesTable.length}`);

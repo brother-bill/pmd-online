@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
 import { getItemDef } from '../../config/item-registry';
-import { STATUS_META } from '../dungeon/turn-system/status-engine';
-import type { EntityStatus, StatusType } from '../dungeon/turn-system/entity-types';
+import { STATUS_META } from '../../../features/dungeon/lib/turn-system/status-engine';
+import type { EntityStatus, StatusType } from '../../../features/dungeon/lib/turn-system/entity-types';
 import { DEFAULT_PMD_STAT_STAGES, stageToMultiplier } from '../pokemon-data';
 import {
     BASE_STATS,

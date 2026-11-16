@@ -6,7 +6,7 @@ import type { PatchNote, WikiComment, WikiCommentPage } from '@singularity/pmd-c
 import { WikiCommentsComponent } from './wiki-comments.component';
 import { WikiCommentsService } from './wiki-comments.service';
 import type { WikiCommentWrite } from './wiki-comments.service';
-import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../dungeon/lib/dungeon-player/portrait-loader.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { PatchNotesService } from '../wiki-patch-notes/patch-notes.service';
 import { WikiVotesService } from '../wiki-votes/wiki-votes.service';

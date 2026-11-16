@@ -5,7 +5,7 @@ import { DatabaseService, type PmdPendingGrant, type PmdTrade } from '../../../c
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { fakeDatabaseService } from '../../../core/services/database/database.testing';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { rankForRp } from '../../dungeon/lib/progression';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { PartnerLedgerDraft, RequesterLedgerDraft, TradeRow } from '../lib/trade-protocol';
 import { TradeLedgerService } from './trade-ledger.service';

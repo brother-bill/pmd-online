@@ -51,7 +51,7 @@ export const pmdProfileSchema = {
          * good once complete. On the profile for `deedPurchase`'s reason: a
          * Poké gift's debit or credit and the journal step that records it
          * have to be ONE document write. Free-form here and validated by the
-         * contracts schema on every read (`shared/lib/rescue-thanks/rescue-thanks-journal.ts`),
+         * contracts schema on every read (`features/dungeon/lib/rescue-thanks/rescue-thanks-journal.ts`),
          * which is also the shape the cloud save carries.
          */
         rescueThanksJournal: {

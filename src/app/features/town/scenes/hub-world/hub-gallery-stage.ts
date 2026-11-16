@@ -1,17 +1,17 @@
 import Phaser from 'phaser';
 import { EventBus } from '../../../../shared/events';
 import { AppEvents } from '../../../../shared/events';
-import { DungeonConfig, tileToWorld, worldToTile } from '../../../../shared/config/dungeon.config';
+import { DungeonConfig, tileToWorld, worldToTile } from '../../../dungeon/config/dungeon.config';
 import { HUB_STATION_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { PMDAnimationDriver } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import type { PokemonLoaderService } from '../../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
-import { EFFECT_DEPTH_OVER } from '../../../../shared/lib/dungeon/particle/particle-loader.service';
-import type { ParticleLoaderService } from '../../../../shared/lib/dungeon/particle/particle-loader.service';
-import type { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
+import { EFFECT_DEPTH_OVER } from '../../../dungeon/lib/particle/particle-loader.service';
+import type { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
+import type { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { GALLERY_SHEET_CATEGORY } from '../../../../shared/lib/gallery/asset-gallery';
 import type { GalleryPlayRequest, GalleryStage } from '../../../../core/services/gallery/asset-gallery.service';
 import type { AssetService } from '../../../../core/services/asset.service';
-import type { GridPosition } from '../../../../shared/lib/dungeon/turn-system/entity-types';
+import type { GridPosition } from '../../../dungeon/lib/turn-system/entity-types';
 
 /**
  * The square's asset-gallery preview stage (design doc 30 §4, ticket A4).

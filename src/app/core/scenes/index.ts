@@ -1,6 +1,6 @@
 export * from './base/base.scene';
 export * from './boot/boot.scene';
-export * from './dungeon/dungeon.scene';
+export * from '../../features/dungeon/scenes/dungeon.scene';
 export * from '../../features/town/scenes/hub-world/hub-world.scene';
 export * from '../../features/story/scenes/intro/intro.scene';
 export * from './title/title.scene';

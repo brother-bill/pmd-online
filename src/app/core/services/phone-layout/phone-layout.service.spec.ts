@@ -3,8 +3,8 @@ import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FakeMediaMatcher } from '../../../../testing/fake-media-matcher';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../shared/config/ui-scale.config';
-import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system';
-import { DungeonHudOverlayComponent } from '../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component';
+import { DungeonTurnStore } from '../../../features/dungeon/lib/turn-system';
+import { DungeonHudOverlayComponent } from '../../../features/dungeon/ui/hud/dungeon-hud-overlay.component';
 import { PhoneLayoutService } from './phone-layout.service';
 import { TranslationService } from '@singularity/ngx-utils';
 

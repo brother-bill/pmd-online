@@ -13,14 +13,14 @@ import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import { Scenes } from '../../../shared/enums/scenes';
 import { CLUB_WALK } from '../config/rhythm.config';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
-import { accessoryDepth } from '../../../shared/lib/dungeon/dungeon-player/pokemon-accessory-rig';
+import { accessoryDepth } from '../../dungeon/lib/dungeon-player/pokemon-accessory-rig';
 import { sortClubActor, wardrobePresence } from './club-stage';
 import { PeerGhostLayer } from '../../town/scenes/district/peer-ghosts';
 import { SHADOW_DEPTH_GAP } from '../../town/scenes/district/district-plumbing';
 import type { GhostSprite, PeerGhostOptions } from '../../town/scenes/district/peer-ghosts';
 import type { GhostLabelView } from '../../town/scenes/district/town-peers';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
-import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import type { PokemonLoaderService } from '../../dungeon/lib/dungeon-player/pokemon-loader.service';
 
 /**
  * The Stadium's multiplayer (doc 26 §10.6) — owner 2026-09-21: "when in the

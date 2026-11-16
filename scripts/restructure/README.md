@@ -62,6 +62,10 @@ count does not change either. Two rules follow:
   (`join(import.meta.dirname, '../../..')`) now points somewhere else, and a
   sweep from there reads a smaller tree without failing. Search the moved
   files for `import.meta.dirname` and patch the depth.
+- Two slices that touch the same line share one `patches.json` entry: edit
+  the earlier entry's `replace` to the final text. A second entry that
+  patches the first one's output leaves the first with neither its `find`
+  nor its `replace` in the file, and the run stops.
 - Before a slice merges, compare the unit suite's test total with the
   total before the move. A lower total is an audit that lost a file; fix
   the sweep, never the count.
@@ -82,5 +86,5 @@ typecheck, the full unit suite) and mergeable on its own.
 | 7 | town and economy | moved |
 | 8 | story, tutorial and intro | moved |
 | 9 | multiplayer and party | moved |
-| 10 | dungeon | |
+| 10 | dungeon | moved |
 | 11 | platform layer and the import-direction lint rule | |

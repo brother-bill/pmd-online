@@ -1,7 +1,7 @@
 import { ACT3_CAMPAIGN, ACT3_GATE, ACT3_M6_OPENS, ACT3_MOVEMENTS, ACT3_REQUIRED_CLEARS, LONG_WALK_CLOCK } from './act3.campaign';
 import { ACT3_EPILOGUE_CAMPAIGN } from './act3-epilogue.campaign';
 import { BUILT_IN_STORY_CAMPAIGNS } from './index';
-import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../dungeon/config/dungeon-registry';
 import { STORY_RUNS } from '../../config/story-runs.config';
 import { evaluateGate, emptyGateSnapshot } from '../progression/gate';
 import {

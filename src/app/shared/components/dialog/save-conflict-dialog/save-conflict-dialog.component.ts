@@ -4,7 +4,7 @@ import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import type { SaveConflict } from '../../../../core/services/sync/sync.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { rankForRp } from '../../../lib/dungeon/progression/rank-engine';
+import { rankForRp } from '../../../../features/dungeon/lib/progression/rank-engine';
 
 /** Which of the two saves the player chose to carry on with. */
 export type SaveConflictChoice = 'server' | 'local';

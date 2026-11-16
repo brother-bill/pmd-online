@@ -5,7 +5,7 @@ import { STORY_BACKDROPS, STORY_PROPS, backdropTextureKey, loadStoryBackdrop, ty
 /** Every scene file that stages a story beat: the square's, the districts', the Keepers'. */
 const SCENES = join(import.meta.dirname, '..');
 const TOWN_SCENES = '../../features/town/scenes';
-const sceneSources = [`${TOWN_SCENES}/hub-world`, `${TOWN_SCENES}/district`, 'dungeon'].flatMap(dir =>
+const sceneSources = [`${TOWN_SCENES}/hub-world`, `${TOWN_SCENES}/district`, '../../features/dungeon/scenes'].flatMap(dir =>
     readdirSync(join(SCENES, dir))
         .filter(file => file.endsWith('.ts') && !file.endsWith('.spec.ts') && /cutscene|keeper-scene|epilogue/.test(file))
         .map(file => ({ file: `${basename(dir)}/${file}`, text: readFileSync(join(SCENES, dir, file), 'utf8') })),

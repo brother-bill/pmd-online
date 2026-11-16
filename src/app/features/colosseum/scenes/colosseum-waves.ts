@@ -1,4 +1,4 @@
-import { aoeHitStaggerMs } from '../../../shared/lib/dungeon/turn-system/attack-timeline';
+import { aoeHitStaggerMs } from '../../dungeon/lib/turn-system/attack-timeline';
 import type { ShownEvent as ColosseumEvent, ShownHit } from '../services/colosseum-shown';
 
 /**

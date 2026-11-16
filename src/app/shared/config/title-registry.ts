@@ -230,7 +230,7 @@ export function menuBackgroundPath(pick: number): string {
 /**
  * Pick one of the paintings. `random` is injectable so a spec can pin it;
  * this is deliberately `Math.random` and not the seeded gameplay stream in
- * `shared/lib/dungeon/rng.ts` — a draw taken here would shift every
+ * `features/dungeon/lib/rng.ts` — a draw taken here would shift every
  * subsequent dungeon draw and break multiplayer determinism.
  */
 export function pickMenuBackground(random: () => number = Math.random): string {

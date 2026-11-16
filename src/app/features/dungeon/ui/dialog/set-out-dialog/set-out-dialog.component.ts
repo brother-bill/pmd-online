@@ -1,0 +1,1917 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    ElementRef,
+    Injector,
+    afterNextRender,
+    computed,
+    inject,
+    signal,
+    viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DialogRef } from '@angular/cdk/dialog';
+import { hasModifierKey } from '@angular/cdk/keycodes';
+import { LibGameButtonDirective, LibGameScrollStripComponent, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { generateDailyBoard, type Mission } from '@singularity/pmd-contracts';
+import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
+import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
+import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
+import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
+import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
+import { GateMapComponent } from '../../../../town/ui/world-map/gate-map.component';
+import { storyLayer, type StoryLayerView } from '../../../../town/ui/world-map/story-layer';
+import type { DungeonDef } from '../../../config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
+import { BOARD } from '../../../../../shared/config/balance.config';
+import { PIT_ID } from '../../../config/pit-config';
+import { RAID_ID } from '../../../config/raid-config';
+import { REGIONS, dungeonIdsInRegion, getRegion, placementFor } from '../../../../town/config/regions.config';
+import { WORLD_MAP_PIT_NODE, WORLD_MAP_RAID_NODE } from '../../../../town/config/world-map.config';
+import { activeGateEvents, type ActiveGateEvent } from '../../../config/gate-events';
+import {
+    CAMPAIGN_ROUTE,
+    currentRouteAct,
+    routeActStates,
+    routeBeats,
+    type RouteActState,
+} from '../../../../story/lib/campaigns/campaign-route';
+import { JIRACHI_WEEK_LENGTH, jirachiDayBeat } from '../../../../story/lib/jirachi-week';
+import { availableStoryQuests, tutorialSettled, type StoryQuestDef } from '../../../../story/config/story-quests';
+import { rankForRp } from '../../../lib/progression';
+import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
+import { playableStoryCampaigns } from '../../../../story/lib/campaign-registry';
+import { ProgressService } from '../../../../../core/services/progress/progress.service';
+import { ProgressionService } from '../../../../story/services/progression.service';
+import { StoryQuestService } from '../../../../story/services/story-quest.service';
+import { StoryDirectorService } from '../../../../story/services/story-director.service';
+import { StoryStateService } from '../../../../story/services/story-state.service';
+import { SaveService } from '../../../../../core/services/save/save.service';
+import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { RaidScheduleService } from '../../../services/raid-schedule.service';
+import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
+import { PartyInviteService } from '../../../../multiplayer/services/party-invite.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { isUnderLevel, teamTopLevel } from '../dungeon-select-dialog/dungeon-entry-info';
+import {
+    SPECIALS_OPEN_AFTER,
+    levelRangeLabel,
+    regionRow,
+    type DungeonRow,
+    type GateRow,
+    type GateRowContext,
+} from '../dungeon-select-dialog/gate-rows';
+import { STORY_DESCENTS, storyDescentFor } from '../../../../story/config/story-descents.config';
+import { revealedStoryDepth } from '../../../lib/floor-reveal';
+import { entryInfo, gateEntrants, type EntryInfo, type EntryTarget, type GateInfoContext } from '../dungeon-select-dialog/gate-info';
+import { openWorldRoster } from '../../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
+import {
+    FILTERED_GATE_TABS,
+    defaultGateTab,
+    eventChips,
+    gateEmptyText,
+    gateTabName,
+    gateTabs,
+    type EventFilter,
+    type GateTab,
+} from './gate-tabs';
+import { SetOutDetailComponent } from './detail/set-out-detail.component';
+import { dungeonBeatHomes, gateDetail, type GateDetail } from './detail/gate-detail';
+import { actDetail, visitDetail } from './detail/route-detail';
+import { gateWildlife, type GateWildlife } from './detail/wildlife';
+import {
+    placeRequests,
+    regionRequestCounts,
+    requestCounts,
+    type PlaceMissionDoc,
+    type PlaceRequestCounts,
+    type PlaceRequest,
+} from './detail/place-requests';
+import {
+    actLabel,
+    eventItems,
+    eventKindsPresent,
+    freeItems,
+    regionItems,
+    regionsHaveMaps,
+    storyItems,
+    storyWaiting,
+    type SetOutItem,
+    type SetOutListContext,
+    type SetOutRow,
+} from './set-out-rows';
+import { GateThumbComponent } from './gate-thumb.component';
+import { readGateNoticesOnly, writeGateNoticesOnly } from './gate-prefs';
+import { SetOutFooterComponent } from './footer/set-out-footer.component';
+import { settingOutMembers, type SettingOutMember } from './footer/setting-out';
+
+/** Visit [region] (doc 68 §5, doc 69 R2): walk to the region's own map. */
+export interface SetOutVisit {
+    readonly kind: 'visit';
+    readonly regionId: string;
+    readonly sceneKey: string;
+}
+
+/** What the gate closes with: a place (or the Pit/Raid sentinel), a visit, or nothing. */
+export type SetOutResult = DungeonDef | SetOutVisit;
+
+/** The pane's layout, from its own width in zoomed px (doc 69 §7 "Gate breakpoints"). */
+export type SetOutLayout = 'wide' | 'narrow';
+
+/** List or Map: the two views of the one gate (doc 69 §9, decided 2026-11-03). */
+export type SetOutView = 'list' | 'map';
+
+/**
+ * The breakpoint, in the pane's own CSS px (zoomed: a 1080p screen gives
+ * the pane about 614 of them, a 1440p one about 710). ≥ 560 is the rail on
+ * the left with the list and the detail beside it, which the owner's 1440p
+ * monitor must get (playtest 2026-11-03); below it, a phone: the rail as a
+ * strip over the list, and the detail as its own page.
+ */
+export function setOutLayoutFor(width: number): SetOutLayout {
+    return width >= 560 ? 'wide' : 'narrow';
+}
+
+/**
+ * A short pane, in its own CSS px: a 1080p screen gives the gate about 330
+ * of them and a phone held sideways under 300, the owner's 1440p about 380.
+ * Short, the footer folds to one line so the list keeps its rows (owner:
+ * "several places" at 1080p, not four).
+ */
+export function setOutShortFor(height: number): boolean {
+    return height < 350;
+}
+
+/** The pad button that is Play Together (doc 69 §6.2 "Gate"). */
+const PAD_PLAY_TOGETHER = 'pmdSetOutPlayTogether';
+/** The pad button that is Visit for the selected region (doc 69 §6.2 "Gate"). */
+const PAD_VISIT = 'pmdSetOutVisit';
+
+/**
+ * Set Out Exploring: the Dungeon Gate (doc 69 §4), and since the owner's
+ * playtest of 2026-11-03 the ONE surface for choosing where to go: the
+ * world map is its Map view, not a second destination.
+ *
+ * ```
+ * [K] header: signpost, title, List | Map, [M] requests taken/8, the frame's X
+ * [N] rail (tabs) │ [O] list, or the map │ [P] detail (one scroller)
+ * [Q] footer: setting out, Invite, Play Together, Back, Enter
+ * ```
+ *
+ * The rows are `gate-rows.ts`'s and the info behind the detail is
+ * `gate-info.ts`'s, shared with the old gate. Launching is the old door's:
+ * the dialog closes with a `DungeonDef` (or the Pit/Raid sentinel).
+ *
+ * ## Selecting, choosing, entering
+ *
+ * Moving the list's cursor (or the map's) SELECTS: the detail follows it,
+ * and Enter enters the selected place. Activating a row (A, Enter, a
+ * click) CHOOSES it: the row is marked, Back appears, and B/Escape step
+ * back to it instead of closing; activating the chosen row again enters. Neither moves focus (owner 2026-11-03:
+ * "Moving focus … to the Enter button is not good accessibility"): Enter is
+ * reached by Tab or the pad's walk like any control. The only focus moves
+ * left are the ones where the focused element disappears (a phone's detail
+ * page, a map node scoping the list). Under the recommended level, Enter
+ * asks first, in a confirm whose focus opens on its safe answer.
+ *
+ * ## Keyboard, pad, touch (doc 69 §6.2)
+ *
+ * Rail: Up/Down along it, Right on to the list. List: Up/Down, Home/End,
+ * the triggers page it, Left back to the rail. LB/RB (Q/E) cycle the rail
+ * from anywhere. X on a pad is Play Together. Every control is a
+ * `libGameBtn` or a cursor row, so a finger reaches all of it.
+ */
+@Component({
+    selector: 'app-set-out-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        LibGameButtonDirective,
+        LibGameScrollStripComponent,
+        PmdDialogFrameComponent,
+        PmdTabStripComponent,
+        PmdCursorListDirective,
+        PmdCursorRowDirective,
+        PmdCursorRailComponent,
+        PmdScrollShellComponent,
+        PmdDialogScrollDirective,
+        AutoScrollOverflowDirective,
+        SetOutDetailComponent,
+        SetOutFooterComponent,
+        GateThumbComponent,
+        GateMapComponent,
+    ],
+    host: {
+        '[attr.data-layout]': 'layout()',
+        '[attr.data-view]': 'view()',
+        '[attr.data-short]': 'short() ? "" : null',
+    },
+    template: `
+        <app-pmd-dialog-frame [label]="t('set_out.dialog_label')" [closable]="!armed()" scroll="none" size="full">
+            <div class="gate-head" pmdDialogHeader>
+                <!-- One line that scrolls, with paging arrows, when it outgrows
+                     the pane (a phone), so the title is never cut to an ellipsis. -->
+                <lib-game-scroll-strip class="gate-head-strip" [prevLabel]="t('scroll_strip.back')" [nextLabel]="t('scroll_strip.on')">
+                    <!-- The emblem: a pixel signpost (owner: the compass "isn't
+                         even drawn right"). Decorative; the title names it. -->
+                    <svg class="emblem" viewBox="0 0 16 16" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
+                        <rect x="6" y="6" width="4" height="10" fill="#3a230e" />
+                        <rect x="7" y="6" width="2" height="9" fill="#a0662c" />
+                        <rect x="1" y="1" width="11" height="6" fill="#3a230e" />
+                        <rect x="12" y="2" width="1" height="4" fill="#3a230e" />
+                        <rect x="13" y="3" width="1" height="2" fill="#3a230e" />
+                        <rect x="2" y="2" width="9" height="4" fill="#f2c14e" />
+                        <rect x="11" y="3" width="2" height="2" fill="#f2c14e" />
+                        <rect x="3" y="3" width="5" height="1" fill="#b07d1f" />
+                        <rect x="4" y="7" width="11" height="6" fill="#3a230e" />
+                        <rect x="3" y="8" width="1" height="4" fill="#3a230e" />
+                        <rect x="2" y="9" width="1" height="2" fill="#3a230e" />
+                        <rect x="5" y="8" width="9" height="4" fill="#f2c14e" />
+                        <rect x="3" y="9" width="2" height="2" fill="#f2c14e" />
+                        <rect x="7" y="9" width="5" height="1" fill="#b07d1f" />
+                    </svg>
+                    <h2 class="title lib-game-scroll-strip__grow">{{ t('set_out.title') }}</h2>
+                    <!-- List | Map: two pressed-state buttons, one group. A press
+                         keeps focus where it is (it never moves on a view change). -->
+                    <div class="views" role="group" [attr.aria-label]="t('set_out.view.label')">
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="view-btn"
+                            data-set-out-view="list"
+                            [attr.aria-pressed]="view() === 'list'"
+                            (click)="setView('list')">
+                            <span class="view-glyph" aria-hidden="true">☰</span>{{ t('set_out.view.list') }}
+                        </button>
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="view-btn"
+                            data-set-out-view="map"
+                            [attr.aria-pressed]="view() === 'map'"
+                            (click)="setView('map')">
+                            <span class="view-glyph" aria-hidden="true">◈</span>{{ t('set_out.view.map') }}
+                        </button>
+                    </div>
+                    <p class="requests" [attr.aria-label]="requestsAria()">
+                        <span class="requests-glyph" aria-hidden="true">▤</span>
+                        <span class="requests-text" aria-hidden="true">{{
+                            t('set_out.requests_short', { taken: requestsTaken(), max: requestsMax })
+                        }}</span>
+                    </p>
+                </lib-game-scroll-strip>
+            </div>
+
+            <div class="gate" [attr.data-page]="page()">
+                <app-pmd-tab-strip
+                    #strip="pmdTabStrip"
+                    class="rail"
+                    [tabs]="tabs()"
+                    [selected]="tab()"
+                    [orientation]="layout() === 'wide' ? 'vertical' : 'horizontal'"
+                    [ariaLabel]="t('set_out.rail_label')"
+                    (selectedChange)="selectTab($event)" />
+
+                <div
+                    class="places"
+                    role="tabpanel"
+                    [id]="strip.panelId(tab())"
+                    [attr.aria-labelledby]="strip.tabId(tab())">
+                    @if (view() === 'map') {
+                    <app-gate-map
+                        class="map"
+                        [story]="storyView()"
+                        [cursor]="mapCursor()"
+                        [scope]="scopeRegion()"
+                        [specials]="specialsOpen()"
+                        [raidName]="raidName()"
+                        [requests]="mapRequests()"
+                        (cursorChange)="mapCursor.set($event)"
+                        (choose)="chooseNode($event)" />
+                    } @else {
+                    @if (chips().length > 0) {
+                    <!-- One compact row of filters over the list: the scope the
+                         map set, "Has requests" (Story, Free Exploration), or
+                         the Events tab's type chips. -->
+                    <div class="chips-row" role="group" [attr.aria-label]="t('set_out.filter.label')">
+                        @for (chip of chips(); track chip.key) {
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="filter-chip"
+                            [attr.data-set-out-chip]="chip.key"
+                            [attr.aria-pressed]="chip.pressed"
+                            [attr.aria-label]="chip.aria ?? null"
+                            (click)="pressChip(chip.key)">
+                            @if (chip.check) {
+                            <span class="chip-box" aria-hidden="true">{{ chip.pressed ? '✓' : '' }}</span>
+                            }{{ chip.label }}
+                            @if (chip.key === 'scope') {
+                            <span class="chip-x" aria-hidden="true">✕</span>
+                            }
+                        </button>
+                        }
+                    </div>
+                    }
+                    @for (key of [listKey()]; track key) {
+                    @if (items().length > 0) {
+                    <ul
+                        class="place-list"
+                        [appPmdCursorList]="items()"
+                        pageSize="auto"
+                        #list="appPmdCursorList"
+                        [ariaLabel]="listLabel()">
+                        @for (slot of list.window(); track slot.item.id) { @let item = slot.item; @let row = item.row;
+                        <li [appPmdCursorRow]="slot">
+                            @if (isGroup(row)) {
+                            <!-- A group header (a region, a route, an act): a
+                                 fold, styled as a label, not as a place. -->
+                            <button
+                                type="button"
+                                libGameBtn
+                                variant="ghost"
+                                class="group"
+                                [attr.data-kind]="row.kind"
+                                [attr.data-depth]="item.depth"
+                                [class.locked]="isLocked(row)"
+                                [attr.aria-expanded]="isFold(row) ? expandedOf(row) : null"
+                                [attr.aria-current]="slot.active ? 'true' : null"
+                                [attr.tabindex]="slot.active ? 0 : -1"
+                                (focus)="list.pointTo(slot.index)"
+                                (click)="choose(item, slot.index)">
+                                <span class="fold" aria-hidden="true">{{ foldGlyph(row) }}</span>
+                                <span class="group-name">{{ groupLabel(row) }}</span>
+                                <span class="group-meta">{{ groupMeta(row) }}</span>
+                            </button>
+                            } @else {
+                            <button
+                                type="button"
+                                libGameBtn
+                                variant="secondary"
+                                class="place"
+                                [attr.data-kind]="row.kind"
+                                [attr.data-depth]="item.depth"
+                                [attr.data-kicker]="item.kicker?.key ?? null"
+                                [class.locked]="isLocked(row)"
+                                [class.chosen]="armed() === item.id"
+                                [attr.aria-disabled]="row.kind === 'dungeon' && !row.unlocked ? 'true' : null"
+                                [attr.aria-current]="slot.active ? 'true' : null"
+                                [attr.tabindex]="slot.active ? 0 : -1"
+                                (focus)="list.pointTo(slot.index)"
+                                (click)="choose(item, slot.index)">
+                                <app-gate-thumb
+                                    [tileset]="row.kind === 'dungeon' ? row.def.tileset : null"
+                                    [bossSpecies]="row.kind === 'dungeon' ? row.def.boss.species : null"
+                                    [cleared]="row.kind === 'dungeon' && row.cleared"
+                                    [unlocked]="!isLocked(row)"
+                                    [regionId]="regionOf(row)"
+                                    [glyph]="glyphFor(row)" />
+                                <span class="place-text">
+                                    @if (row.kind === 'dungeon') {
+                                    <span class="name">{{ row.unlocked ? row.def.displayName : '???' }}</span>
+                                    <span class="line">{{ dungeonLine(item) }}</span>
+                                    } @else {
+                                    <span class="name">{{ row.label }}</span>
+                                    <span class="line">{{ specialLine(item) }}</span>
+                                    }
+                                </span>
+                                <!-- Badges: a glyph each, its word for a screen
+                                     reader; the shape differs, so colour is
+                                     never the only cue (1.4.1). -->
+                                @if (row.kind === 'dungeon' && row.unlocked) {
+                                <span class="badges">
+                                    @if (item.beacon) {
+                                    <span class="badge beacon"><span aria-hidden="true">✦</span><span class="sr-only">{{ t('set_out.row.beacon') }}</span></span>
+                                    }
+                                    @if (item.story > 0) {
+                                    <span class="badge story"><span aria-hidden="true">!{{ item.story }}</span><span class="sr-only">{{ t('set_out.row.story', { count: item.story }) }}</span></span>
+                                    }
+                                    @if (item.board > 0) {
+                                    <span class="badge board"><span aria-hidden="true">▤{{ item.board }}</span><span class="sr-only">{{ t('set_out.row.board', { count: item.board }) }}</span></span>
+                                    }
+                                    @if (row.missionCount > 0) {
+                                    <span class="badge taken"><span aria-hidden="true">✓{{ row.missionCount }}</span><span class="sr-only">{{ t('set_out.row.taken', { count: row.missionCount }) }}</span></span>
+                                    }
+                                    @if (row.cleared) {
+                                    <span class="badge cleared"><span aria-hidden="true">★</span><span class="sr-only">{{ t('set_out.row.cleared') }}</span></span>
+                                    }
+                                </span>
+                                }
+                            </button>
+                            }
+                        </li>
+                        }
+                    </ul>
+                    <app-pmd-cursor-rail [list]="list" />
+                    } @else {
+                    <p class="empty" role="status">{{ emptyText() }}</p>
+                    }
+                    }
+                    }
+                </div>
+
+                <app-pmd-scroll-shell class="detail-shell" thin>
+                    <!-- Named by reference, not aria-label: appPmdDialogScroll
+                         owns this host's role and aria-label (a region only
+                         while it overflows) and reads its name from here. -->
+                    <div
+                        #detailScroller
+                        class="detail"
+                        aria-labelledby="set-out-detail-label"
+                        appAutoScrollOverflow
+                        autoScrollAxis="y"
+                        appPmdDialogScroll
+                        (scroll)="measureDetail()">
+                        <span id="set-out-detail-label" class="sr-only">{{ t('set_out.detail.label') }}</span>
+                        <app-set-out-detail
+                            [detail]="detail()"
+                            [wildlife]="wildlife()"
+                            [requests]="requests()"
+                            [requestsShown]="requestsShown()"
+                            [visitPadHint]="visitPadHint()"
+                            [emptyText]="detailEmptyText()"
+                            [accepting]="acceptingStoryQuests()"
+                            [storyNotice]="storyNotice()"
+                            (takeStoryQuests)="acceptStoryQuests()"
+                            (openRequest)="openRequest($event)"
+                            (visitRegion)="visit($event)"
+                            (browseRegion)="browseRegion($event)" />
+                    </div>
+                    <!-- "There is more below": the owner could not tell the
+                         detail scrolls. A fade and a word, decorative (the
+                         region is announced as scrollable by its directive). -->
+                    @if (detailMore()) {
+                    <span class="more" aria-hidden="true">{{ t('set_out.detail.more') }} ▾</span>
+                    }
+                </app-pmd-scroll-shell>
+            </div>
+
+            <app-set-out-footer
+                pmdDialogFooter
+                [members]="members()"
+                [bagSummary]="bagSummary()"
+                [ruleLine]="ruleLine()"
+                [warning]="underLevelLabel()"
+                [armed]="!!armed()"
+                [enterLabel]="enterLabel()"
+                [showInvite]="session.inWorld()"
+                [padHint]="playTogetherPadHint()"
+                [compact]="short()"
+                (enter)="enter()"
+                (back)="back()"
+                (playTogether)="openPlayTogether()"
+                (invite)="openInvite()" />
+        </app-pmd-dialog-frame>
+    `,
+    styles: [
+        `
+            :host {
+                display: block;
+                /* The pane is zoomed (--ui-dialog-zoom, about 3 at 1080p and
+                   3.5 at 1440p), so every px here is about three real ones:
+                   text sizes as authored, spacing kept tight (owner: "the
+                   text size is fine, it's the padding/spacing"). */
+                --gate-gap: var(--ui-space-3);
+            }
+
+            /* Clear of the frame's X, which sits over the header's end. */
+            .gate-head {
+                display: flex;
+                min-width: 0;
+                margin: 0 calc(var(--pmd-frame-close-size, 28px) + var(--ui-space-2)) var(--ui-space-2) 0;
+            }
+
+            .gate-head-strip {
+                flex: 1 1 auto;
+                --lib-game-scroll-strip-gap: var(--ui-space-4);
+                --lib-game-scroll-strip-padding: var(--ui-space-1, 2px);
+            }
+
+            /* The signpost, square on a 16-unit grid, drawn at a whole
+               multiple of it so its pixels stay pixels. */
+            .emblem {
+                flex: none;
+                width: var(--ui-icon-lg);
+                height: var(--ui-icon-lg);
+                display: block;
+            }
+
+            .title {
+                margin: 0;
+                font-size: calc(18px * var(--ui-font-scale, 1));
+                color: var(--pmd-gold-bright);
+                white-space: nowrap;
+            }
+
+            .views {
+                display: flex;
+            }
+
+            .view-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: var(--ui-space-2);
+                min-height: max(var(--ui-target-min), calc(24px * var(--ui-chrome, 1)));
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-4);
+                font-size: 12px;
+                line-height: 1.2;
+            }
+
+            .view-btn:first-child {
+                border-top-right-radius: 0;
+                border-bottom-right-radius: 0;
+            }
+
+            .view-btn:last-child {
+                border-top-left-radius: 0;
+                border-bottom-left-radius: 0;
+                margin-left: -1px;
+            }
+
+            .view-glyph {
+                line-height: 1;
+            }
+
+            .requests {
+                display: flex;
+                align-items: center;
+                gap: var(--ui-space-2);
+                margin: 0;
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-3);
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                border-radius: var(--ui-radius-sm);
+                font-size: 12px;
+                line-height: 1.2;
+            }
+
+            /* The columns. Grid areas, so each layout moves the same pieces. */
+            .gate {
+                flex: 1 1 auto;
+                min-height: 0;
+                height: 100%;
+                display: grid;
+                grid-template-columns: minmax(96px, 116px) minmax(0, 1fr) minmax(0, 1.05fr);
+                grid-template-rows: minmax(0, 1fr);
+                grid-template-areas: 'rail places detail';
+                gap: var(--gate-gap);
+            }
+
+            :host([data-view='map']) .gate {
+                grid-template-columns: minmax(96px, 116px) minmax(0, 1.6fr) minmax(0, 1fr);
+            }
+
+            .rail {
+                grid-area: rail;
+                min-height: 0;
+                --pmd-tab-font-size: 12px;
+                --pmd-tab-min-height: max(var(--ui-target-min), calc(30px * var(--ui-chrome, 1)));
+            }
+
+            .places {
+                grid-area: places;
+                display: flex;
+                flex-direction: column;
+                gap: var(--ui-space-2);
+                min-height: 0;
+                min-width: 0;
+            }
+
+            .map {
+                flex: 1 1 auto;
+                min-height: 0;
+            }
+
+            .chips-row {
+                display: flex;
+                flex-wrap: wrap;
+                gap: var(--ui-space-2);
+            }
+
+            .filter-chip {
+                display: inline-flex;
+                align-items: center;
+                gap: var(--ui-space-2);
+                min-height: max(var(--ui-target-min), calc(24px * var(--ui-chrome, 1)));
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-4);
+                border-radius: 999px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
+                line-height: 1.2;
+            }
+
+
+            /* The box is drawn, so the toggle reads as one with or without
+               colour; the tick is its pressed state. */
+            .chip-box {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 10px;
+                height: 10px;
+                border: 1px solid currentColor;
+                border-radius: calc(2px * var(--ui-chrome, 1));
+                font-size: max(var(--ui-text-floor, 0px), 9px);
+                line-height: 1;
+            }
+
+            .chip-x {
+                font-size: max(var(--ui-text-floor, 0px), 9px);
+                line-height: 1;
+            }
+
+            .detail-shell {
+                grid-area: detail;
+                position: relative;
+                min-height: 0;
+                min-width: 0;
+            }
+
+            .detail {
+                height: 100%;
+                min-height: 0;
+                padding-right: var(--ui-space-1);
+            }
+
+            .more {
+                position: absolute;
+                left: 0;
+                right: var(--ui-space-5);
+                bottom: 0;
+                padding: calc(14px * var(--ui-chrome, 1)) 0 var(--ui-space-1);
+                background: linear-gradient(rgba(14, 21, 44, 0), rgba(14, 21, 44, 0.95) 60%);
+                color: var(--pmd-gold-bright);
+                font-size: max(var(--ui-text-floor, 0px), 10px);
+                line-height: 1.2;
+                text-align: center;
+                pointer-events: none;
+            }
+
+            /* A phone: the rail as a strip over the list; choosing a place
+               pushes the detail as its own page (Back in the footer). */
+            :host([data-layout='narrow']) .gate,
+            :host([data-layout='narrow'][data-view='map']) .gate {
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: auto minmax(0, 1fr);
+                grid-template-areas:
+                    'rail'
+                    'places';
+            }
+
+            :host([data-layout='narrow']) .gate[data-page='detail'] {
+                grid-template-areas:
+                    'rail'
+                    'detail';
+            }
+
+            :host([data-layout='narrow']) .gate[data-page='list'] .detail-shell,
+            :host([data-layout='narrow']) .gate[data-page='detail'] .places {
+                display: none;
+            }
+
+            :host([data-short]) .emblem {
+                width: var(--ui-icon-md);
+                height: var(--ui-icon-md);
+            }
+
+            :host([data-short]) .gate-head {
+                margin-bottom: var(--ui-space-1);
+            }
+
+            :host([data-short]) .title {
+                font-size: calc(15px * var(--ui-font-scale, 1));
+            }
+
+            :host([data-layout='narrow']) .title {
+                font-size: calc(15px * var(--ui-font-scale, 1));
+            }
+
+            .place-list {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            /* Rows are pixel-uniform (the cursor list measures one stride for
+               all of them): one fixed height for places and group headers,
+               with the 5px the inset focus ring needs on every side (the
+               ring clearance, dialog-focus-indicator.spec.ts). The nesting
+               indent is a margin, so the padding stays a plain floor. */
+            .place,
+            .group {
+                width: calc(100% - var(--row-indent));
+                margin-left: var(--row-indent);
+                height: 36px;
+                box-sizing: border-box;
+                display: flex;
+                align-items: center;
+                gap: var(--ui-space-3);
+                margin-bottom: var(--ui-space-1);
+                color: inherit;
+                font: inherit;
+                text-align: left;
+                cursor: pointer;
+                --row-indent: 0px;
+            }
+
+            [data-depth='1'] {
+                --row-indent: var(--ui-space-5);
+            }
+
+            [data-depth='2'] {
+                --row-indent: calc(24px * var(--ui-chrome, 1));
+            }
+
+            .place {
+                position: relative;
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-3) calc(5px * var(--ui-chrome, 1)) calc(5px * var(--ui-chrome, 1));
+                background: rgba(255, 255, 255, 0.06);
+                border: 1px solid rgba(255, 255, 255, 0.22);
+                border-radius: calc(3px * var(--ui-chrome, 1));
+                --gate-thumb-w: var(--ui-icon-lg);
+                --gate-thumb-h: var(--ui-icon-md);
+                --gate-thumb-icon-scale: 0.7;
+                --gate-thumb-glyph: 11px;
+            }
+
+            /* The nesting, drawn: a guide line down the indent of every
+               place under a group, so a region visibly holds its places. */
+            .place[data-depth='1']::before,
+            .place[data-depth='2']::before {
+                content: '';
+                position: absolute;
+                top: calc(-3px * var(--ui-chrome, 1));
+                bottom: calc(-3px * var(--ui-chrome, 1));
+                left: calc(-1 * var(--ui-space-4));
+                border-left: 2px solid rgba(255, 213, 79, 0.45);
+            }
+
+            .place.chosen {
+                border-color: var(--pmd-gold-bright);
+                box-shadow: inset 3px 0 0 var(--pmd-gold-bright);
+            }
+
+            .place[data-kind='pit'],
+            .place[data-kind='raid'] {
+                background: rgba(186, 104, 200, 0.14);
+            }
+
+            .place[data-kind='visit'] {
+                background: rgba(128, 216, 255, 0.08);
+            }
+
+            .place.locked {
+                opacity: 0.8;
+            }
+
+            .group {
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-3) calc(5px * var(--ui-chrome, 1)) calc(5px * var(--ui-chrome, 1));
+                background: transparent;
+                border: 0;
+                border-bottom: 1px solid rgba(255, 213, 79, 0.35);
+                border-radius: 0;
+            }
+
+            .fold {
+                flex: none;
+                width: 10px;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
+                line-height: 1;
+                color: var(--pmd-gold-bright);
+            }
+
+            .group-name {
+                flex: 1 1 auto;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
+                line-height: 1.2;
+                letter-spacing: 0.05em;
+                text-transform: uppercase;
+                color: var(--pmd-gold-bright);
+            }
+
+            .group.locked .group-name {
+                color: #e0d6b8;
+            }
+
+            .group-meta {
+                flex: none;
+                max-width: 45%;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
+                line-height: 1.2;
+                color: var(--pmd-info);
+            }
+
+            .place-text {
+                flex: 1 1 auto;
+                min-width: 0;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .name,
+            .line {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .name {
+                font-size: 12px;
+                font-weight: bold;
+                line-height: 1.05;
+            }
+
+            .line {
+                font-size: max(var(--ui-text-floor, 0px), 10px);
+                line-height: 1.05;
+                color: var(--pmd-info);
+            }
+
+            .badges {
+                flex: none;
+                display: flex;
+                gap: calc(3px * var(--ui-chrome, 1));
+            }
+
+            .badge {
+                font-size: max(var(--ui-text-floor, 0px), 10px);
+                line-height: 1.2;
+                white-space: nowrap;
+            }
+
+            /* A story quest is gold like the story beacon; its "!" is the shape that tells them apart. */
+            .badge.cleared,
+            .badge.beacon,
+            .badge.story {
+                color: var(--pmd-gold-bright);
+            }
+
+            .badge.taken {
+                color: var(--pmd-ok);
+            }
+
+            .badge.board {
+                color: var(--pmd-info);
+            }
+
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip: rect(0 0 0 0);
+                white-space: nowrap;
+            }
+
+            .empty {
+                margin: var(--ui-space-3) 0;
+                font-size: 12px;
+                line-height: 1.3;
+                color: var(--pmd-info);
+            }
+        `,
+    ],
+})
+export class SetOutDialogComponent {
+    private readonly dialogRef = inject<DialogRef<SetOutResult | undefined>>(DialogRef);
+    private readonly progress = inject(ProgressService);
+    private readonly progression = inject(ProgressionService);
+    private readonly storyQuestService = inject(StoryQuestService);
+    private readonly story = inject(StoryStateService);
+    private readonly director = inject(StoryDirectorService);
+    private readonly save = inject(SaveService);
+    private readonly raidSchedule = inject(RaidScheduleService);
+    protected readonly session = inject(PartySessionService);
+    private readonly invites = inject(PartyInviteService);
+    private readonly trans = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
+    private readonly inputDevice = inject(InputDeviceService);
+    private readonly crashReports = inject(CrashReportService);
+    private readonly serverClock = inject(ServerClock);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly injector = inject(Injector);
+
+    protected readonly requestsMax = BOARD.maxAcceptedMissions;
+
+    protected readonly layout = signal<SetOutLayout>('wide');
+    protected readonly view = signal<SetOutView>('list');
+    /** A short pane (a phone held sideways): the chrome gives the list its room. */
+    protected readonly short = signal(false);
+
+    /** The tab the player picked, or null to follow `defaultGateTab`. */
+    private readonly tabPick = signal<GateTab | null>(null);
+    /** The Events tab's type chip. */
+    protected readonly eventFilter = signal<EventFilter>('all');
+    /** The region the map scoped Free Exploration to, or null for every region. */
+    protected readonly scopeRegion = signal<string | null>(null);
+    /** The node under the map's cursor (selection in the Map view). */
+    protected readonly mapCursor = signal<string | null>(null);
+
+    /** dungeonId → accepted-mission count. */
+    private readonly missionCounts = signal<Record<string, number>>({});
+    /** The save's mission docs (G4: requests for a place, the board's "taken"). */
+    private readonly missionDocs = signal<readonly PlaceMissionDoc[]>([]);
+    /** Today's board, seeded on the server game day (the board's own offline fallback). */
+    private readonly board = computed<readonly Mission[]>(() => generateDailyBoard(this.serverClock.gameDay()));
+    /** The "Has requests" filter, remembered on this device. */
+    protected readonly noticesOnly = signal(readGateNoticesOnly());
+    /** Which route beats this save has played (act states, G5). */
+    private readonly playedBeats = signal<ReadonlySet<string>>(new Set());
+    /** The last Jirachi day played, 0 before day 1 (the Events countdown, G6). */
+    private readonly jirachiDay = signal(0);
+    private readonly expandedOverride = signal<Readonly<Record<string, boolean>>>({});
+    protected readonly party = signal<PmdRosterEntry[]>([]);
+    private readonly raidClaimed = signal(false);
+    private readonly storyQuests = signal<StoryQuestDef[]>([]);
+    /** Dungeons holding a campaign beat not yet played (the Story flag and beacons). */
+    private readonly storyDungeons = signal<ReadonlySet<string>>(new Set());
+    /** Dungeon id → the story descent's floors, while one applies (doc 69 D16). */
+    private readonly storyDescents = signal<ReadonlyMap<string, number>>(new Map());
+    protected readonly bagSummary = signal('');
+    protected readonly acceptingStoryQuests = signal(false);
+    protected readonly storyNotice = signal('');
+    /** The detail overflows below what is shown (the "More below" cue). */
+    protected readonly detailMore = signal(false);
+
+    /** The row the player CHOSE (activated), or null while only browsing. */
+    protected readonly armed = signal<string | null>(null);
+    private releaseClaim: (() => void) | null = null;
+
+    private readonly list = viewChild(PmdCursorListDirective);
+    private readonly detailPane = viewChild(SetOutDetailComponent);
+    private readonly detailScroller = viewChild<ElementRef<HTMLElement>>('detailScroller');
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        return String(this.trans.instant(key, params));
+    }
+
+    private readonly translate = (key: string, params?: Record<string, string | number>): string =>
+        this.t(key, params);
+
+    // ─── rows (gate-rows.ts) ───
+
+    private readonly rowContext = computed<GateRowContext>(() => {
+        const counts = this.missionCounts();
+        const overrides = this.expandedOverride();
+        return {
+            t: this.translate,
+            isUnlocked: id => this.progress.isUnlocked(id),
+            isCleared: id => this.progress.isCleared(id),
+            isRegionArrived: id => this.progress.isRegionArrived(id),
+            whyDungeonLocked: id => this.progression.whyDungeonLocked(id),
+            whyRegionLocked: id => this.progression.whyRegionLocked(id),
+            whyThreadLocked: id => this.progression.whyThreadLocked(id),
+            missionCount: id => counts[id] ?? 0,
+            isExpanded: (groupId, open) => overrides[groupId] ?? open,
+        };
+    });
+
+    protected readonly specialsOpen = computed(() => this.progress.isCleared(SPECIALS_OPEN_AFTER));
+
+    private readonly raidWeek = computed(() => this.raidSchedule.current() ?? this.raidSchedule.localWeek());
+    protected readonly raidName = computed(() => `${this.raidWeek().raid.boss} Raid`);
+
+    private readonly actStates = computed<ReadonlyMap<number, RouteActState>>(() => {
+        const played = this.playedBeats();
+        return routeActStates(CAMPAIGN_ROUTE, beat => played.has(beat));
+    });
+
+    private readonly events = computed<ActiveGateEvent[]>(() =>
+        activeGateEvents({
+            gameDay: this.serverClock.gameDay(),
+            jirachiDay: this.jirachiDay(),
+            jirachiWeekLength: JIRACHI_WEEK_LENGTH,
+        }),
+    );
+
+    private readonly counts = computed(() => requestCounts(this.board(), this.missionDocs(), this.storyQuests()));
+
+    /** Region node → its open places' requests: the map's pins (story and board apart). */
+    protected readonly mapRequests = computed<ReadonlyMap<string, PlaceRequestCounts>>(() => {
+        const counts = this.counts();
+        const out = new Map<string, PlaceRequestCounts>();
+        for (const region of REGIONS) {
+            const sum = regionRequestCounts(counts, dungeonIdsInRegion(region.id), id => this.progress.isUnlocked(id));
+            if (sum) out.set(region.id, sum);
+        }
+        return out;
+    });
+
+    private readonly listContext = computed<SetOutListContext>(() => ({
+        t: this.translate,
+        rows: this.rowContext(),
+        route: CAMPAIGN_ROUTE,
+        actStates: this.actStates(),
+        storyDungeons: this.storyDungeons(),
+        requestCounts: this.counts(),
+        noticesOnly: this.noticesOnly(),
+        events: this.events(),
+        specials: {
+            pit: this.specialsOpen(),
+            raid: this.specialsOpen() ? { name: this.raidName(), claimed: this.raidClaimed() } : null,
+        },
+        scopeRegion: this.scopeRegion(),
+        eventFilter: this.eventFilter(),
+    }));
+
+    private readonly eventCount = computed(() => eventItems({ ...this.listContext(), eventFilter: 'all' }).length);
+
+    protected readonly tabs = computed(() => {
+        const current = currentRouteAct(CAMPAIGN_ROUTE, this.actStates());
+        return gateTabs(this.translate, {
+            currentAct: current ? actLabel(this.translate, current) : null,
+            events: this.eventCount(),
+            regionsToVisit: REGIONS.filter(region => region.mapSceneKey && this.progress.isRegionArrived(region.id)).length,
+            regionsTab: regionsHaveMaps(),
+        });
+    });
+
+    /** Story when a scene waits in an open place, else Free Exploration. */
+    private readonly defaultTab = computed(() =>
+        defaultGateTab(
+            storyWaiting({
+                route: CAMPAIGN_ROUTE,
+                actStates: this.actStates(),
+                storyDungeons: this.storyDungeons(),
+                rows: this.rowContext(),
+            }),
+        ),
+    );
+
+    /** The open tab: the player's pick while that tab exists, else the default. */
+    protected readonly tab = computed<GateTab>(() => {
+        const pick = this.tabPick();
+        const shown = this.tabs().map(tab => tab.key);
+        return pick && shown.includes(pick) ? pick : this.defaultTab();
+    });
+
+    /** Does the filter apply to the open tab (Story and Free Exploration)? */
+    protected readonly filterApplies = computed(() => FILTERED_GATE_TABS.has(this.tab()));
+
+    /** The list for the open tab (doc 69 §4 [N]). */
+    protected readonly items = computed<SetOutItem[]>(() => {
+        const ctx = this.listContext();
+        switch (this.tab()) {
+            case 'story':
+                return storyItems(ctx);
+            case 'free':
+                return freeItems(ctx);
+            case 'events':
+                return eventItems(ctx);
+            case 'regions':
+                return regionItems(ctx);
+        }
+    });
+
+    /** Rebuild the list (and reset its cursor) when what it lists changes in kind. */
+    protected readonly listKey = computed(
+        () => `${this.tab()}|${this.scopeRegion() ?? ''}|${this.eventFilter()}|${this.noticesOnly()}`,
+    );
+
+    /** The chips over the list: the map's scope, then the tab's own filter. */
+    protected readonly chips = computed(() => {
+        const out: { key: string; label: string; pressed: boolean; check?: boolean; aria?: string }[] = [];
+        const scope = this.scopeRegion();
+        const region = scope ? getRegion(scope) : undefined;
+        if (region && this.tab() === 'free') {
+            const name = this.t(`${region.keyBase}.name`);
+            out.push({ key: 'scope', label: name, pressed: true, aria: this.t('set_out.scope.clear_aria', { region: name }) });
+        }
+        if (this.filterApplies()) {
+            out.push({ key: 'requests', label: this.t('set_out.filter.notices'), pressed: this.noticesOnly(), check: true });
+        }
+        if (this.tab() === 'events') {
+            for (const chip of eventChips(this.translate, eventKindsPresent(this.listContext()))) {
+                out.push({ key: `event:${chip.key}`, label: chip.label, pressed: this.eventFilter() === chip.key });
+            }
+        }
+        return out;
+    });
+
+    protected readonly listLabel = computed(() =>
+        this.t('set_out.list_label', { tab: gateTabName(this.translate, this.tab()), total: this.items().length }),
+    );
+
+    protected readonly emptyText = computed(() =>
+        gateEmptyText(this.translate, this.tab(), this.filterApplies() && this.noticesOnly()),
+    );
+
+    /** The detail pane's sentence with nothing selected: the tab's own empty state. */
+    protected readonly detailEmptyText = computed(() =>
+        this.items().length === 0 ? this.emptyText() : this.t('set_out.detail.pick'),
+    );
+
+    // ─── the story layer, fed from what the gate already read ───
+
+    protected readonly storyView = computed<StoryLayerView | null>(() =>
+        storyLayer({
+            t: this.translate,
+            route: CAMPAIGN_ROUTE,
+            states: this.actStates(),
+            isCleared: id => this.progress.isCleared(id),
+            storyDungeons: this.storyDungeons(),
+            peers: this.session.isActive() ? this.session.peers() : [],
+        }),
+    );
+
+    // ─── row presentation ───
+
+    protected isGroup(row: SetOutRow): boolean {
+        return row.kind === 'region' || row.kind === 'route' || row.kind === 'act';
+    }
+
+    protected foldGlyph(row: SetOutRow): string {
+        if (this.isLocked(row)) return '🔒';
+        return this.expandedOf(row) ? '▾' : '▸';
+    }
+
+    protected groupLabel(row: SetOutRow): string {
+        return 'label' in row ? row.label : '';
+    }
+
+    /** A header's right-hand line: "2 of 5 open", the tier, or why it is shut. */
+    protected groupMeta(row: SetOutRow): string {
+        switch (row.kind) {
+            case 'region':
+                return row.open ? row.blurb : row.level;
+            case 'route':
+                return row.level;
+            case 'act':
+                return `${row.band} · ${row.met}/${row.needed}`;
+            default:
+                return '';
+        }
+    }
+
+    protected levelRange(min: number, max: number, boss: number): string {
+        return levelRangeLabel(this.translate, min, max, boss);
+    }
+
+    protected glyphFor(row: SetOutRow): string {
+        switch (row.kind) {
+            case 'dungeon':
+                return row.unlocked ? String(row.def.index) : '🔒';
+            case 'visit':
+                return row.open ? '◈' : '🔒';
+            case 'act':
+                return '';
+            default:
+                return row.glyph;
+        }
+    }
+
+    /** The region whose icon stands in a row's thumbnail slot (doc 69 §8.2). */
+    protected regionOf(row: SetOutRow): string | null {
+        switch (row.kind) {
+            case 'dungeon':
+                return placementFor(row.def.id)?.regionId ?? null;
+            case 'region':
+                return row.groupId;
+            case 'act':
+            case 'visit':
+                return row.regionId;
+            case 'pit':
+                return 'pit';
+            case 'raid':
+                return 'raid';
+            default:
+                return null;
+        }
+    }
+
+    protected isLocked(row: SetOutRow): boolean {
+        if (row.kind === 'dungeon') return !row.unlocked;
+        if (row.kind === 'act') return row.state === 'locked' || row.state === 'soon';
+        if (row.kind === 'visit') return !row.open;
+        if (row.kind === 'region' || row.kind === 'route') return !row.open;
+        return false;
+    }
+
+    /** Rows that fold a group: a region, a route, an open act. */
+    protected isFold(row: SetOutRow): boolean {
+        return row.kind === 'region' || row.kind === 'route' || (row.kind === 'act' && !this.isLocked(row));
+    }
+
+    protected expandedOf(row: SetOutRow): boolean {
+        return 'expanded' in row ? row.expanded : false;
+    }
+
+    /**
+     * A place's second line: an event's day count, "Required" or "Side trip"
+     * on the Story tab (its act's need, never a quest's), the level range.
+     */
+    protected dungeonLine(item: SetOutItem): string {
+        const row = item.row;
+        if (row.kind !== 'dungeon') return '';
+        if (!row.unlocked) return this.t('set_out.row.locked') + ': ' + row.lockLabel;
+        const range = this.levelRange(row.levelMin, row.levelMax, row.bossLv);
+        if (item.note) return item.note;
+        if (item.required === null) return range;
+        const word = this.t(item.required ? 'set_out.row.required' : 'set_out.row.optional');
+        const story = this.storyFloorsLine(row);
+        return story ? `${word} · ${story} · ${range}` : `${word} · ${range}`;
+    }
+
+    /** The Story row's "Story: N of M floors" while a descent applies (doc 69 D16); M waits for the first clear. */
+    private storyFloorsLine(row: DungeonRow): string | null {
+        const story = this.storyDescents().get(row.def.id);
+        if (story === undefined) return null;
+        const depth = revealedStoryDepth(story, row.def.floors + 1, row.cleared);
+        return depth.total === null
+            ? this.t('set_out.row.story_floors_hidden', { story: depth.story })
+            : this.t('set_out.row.story_floors', { story: depth.story, total: depth.total });
+    }
+
+    /** A special row's line: its type word, then its blurb (once, when the blurb opens with it). */
+    protected specialLine(item: SetOutItem): string {
+        const row = item.row;
+        const blurb = 'blurb' in row ? row.blurb : '';
+        const word = item.kicker?.text;
+        return word && !blurb.startsWith(word) ? `${word} · ${blurb}` : blurb;
+    }
+
+    // ─── selection ───
+
+    /** The map's node, as the list item it stands for (a region header, the Pit, the Raid). */
+    private readonly mapItem = computed<SetOutItem | null>(() => {
+        const id = this.mapCursor() ?? this.currentRegionId();
+        if (!id) return null;
+        if (id === WORLD_MAP_PIT_NODE || id === WORLD_MAP_RAID_NODE) {
+            const want = id === WORLD_MAP_PIT_NODE ? PIT_ID : RAID_ID;
+            return eventItems({ ...this.listContext(), eventFilter: 'all' }).find(item => item.row.id === want) ?? null;
+        }
+        const region = getRegion(id);
+        if (!region) return null;
+        const row = regionRow(this.rowContext(), region, this.progress.isRegionArrived(id), false);
+        return { id: row.id, row, kicker: null, required: null, act: null, beacon: false, story: 0, board: 0, note: null, depth: 0, eventKind: null };
+    });
+
+    private readonly currentRegionId = computed(() => {
+        let current: string | null = null;
+        for (const region of REGIONS) if (this.progress.isRegionArrived(region.id)) current = region.id;
+        return current;
+    });
+
+    /** The SELECTED item: the list's cursor, or the map's (selection, not activation). */
+    protected readonly selectedItem = computed<SetOutItem | null>(() => {
+        if (this.view() === 'map') return this.mapItem();
+        const items = this.items();
+        const cursor = this.list()?.cursor() ?? 0;
+        return items[cursor] ?? null;
+    });
+
+    /** The selected row, when it is one of the old gate's kinds (what `gate-info` reads). */
+    protected readonly selected = computed<GateRow | null>(() => {
+        const row = this.selectedItem()?.row;
+        return row && row.kind !== 'act' && row.kind !== 'visit' ? row : null;
+    });
+
+    // ─── the detail (gate-info.ts + gate-detail.ts) ───
+
+    protected readonly onlineParty = computed(() => this.session.isActive() && this.session.peers().length > 0);
+
+    private readonly onlineEntrants = computed(() =>
+        gateEntrants(this.translate, this.party(), this.session.peers()),
+    );
+
+    private readonly infoContext = computed<GateInfoContext>(() => ({
+        t: this.translate,
+        onlineParty: this.onlineParty(),
+        party: this.party(),
+        onlineEntrants: this.onlineEntrants(),
+        raidClaimed: this.raidClaimed(),
+        raidBoss: this.raidWeek().raid.boss,
+        raidName: this.raidName(),
+        storyQuestsFor: id => this.storyQuests().filter(quest => quest.mission.dungeonId === id),
+        storyDescentFloors: id => this.storyDescents().get(id) ?? null,
+    }));
+
+    private readonly target = computed<EntryTarget | null>(() => {
+        const row = this.selected();
+        if (!row) return null;
+        if (row.kind === 'pit' || row.kind === 'raid') return { kind: row.kind };
+        if (row.kind === 'dungeon' && row.unlocked) return { kind: 'dungeon', row };
+        return null;
+    });
+
+    protected readonly info = computed<EntryInfo | null>(() => {
+        const target = this.target();
+        return target ? entryInfo(this.infoContext(), target) : null;
+    });
+
+    protected readonly detail = computed<GateDetail | null>(() => {
+        const item = this.selectedItem();
+        if (!item) return null;
+        const row = item.row;
+        if (row.kind === 'act') {
+            const act = CAMPAIGN_ROUTE.find(entry => entry.act === row.act);
+            return act ? actDetail(this.translate, row, act) : null;
+        }
+        if (row.kind === 'visit') return visitDetail(this.translate, row);
+        const detail = gateDetail({
+            t: this.translate,
+            row,
+            info: this.info(),
+            storyHere: row.kind === 'dungeon' && this.storyDungeons().has(row.def.id),
+            sideTripOfAct: item.required === false ? item.act : null,
+            raidClaimed: this.raidClaimed(),
+        });
+        // An event's own word goes first on the banner too.
+        const kicker = item.kicker;
+        if (!kicker || detail.kind === 'locked' || detail.kickers.some(k => k.key === kicker.key)) return detail;
+        return { ...detail, kickers: [{ key: kicker.key, text: kicker.text }, ...detail.kickers] };
+    });
+
+    /** Local wildlife for the selected place (G3), or null. */
+    protected readonly wildlife = computed<GateWildlife | null>(() => {
+        const row = this.selected();
+        if (!row) return null;
+        if (row.kind === 'pit') return gateWildlife(this.translate, { kind: 'pit' });
+        if (row.kind === 'raid') {
+            const source = this.raidWeek().raid.sourceDungeonId;
+            return gateWildlife(this.translate, {
+                kind: 'raid',
+                sourceDungeonId: source,
+                cleared: this.progress.isCleared(source),
+            });
+        }
+        if (row.kind === 'dungeon' && row.unlocked) {
+            return gateWildlife(this.translate, { kind: 'dungeon', dungeonId: row.def.id, cleared: row.cleared });
+        }
+        return null;
+    });
+
+    /** Requests for the selected place (G4): only an open dungeon has them. */
+    protected readonly requestsShown = computed(() => {
+        const row = this.selected();
+        return row?.kind === 'dungeon' && row.unlocked;
+    });
+
+    protected readonly requests = computed<PlaceRequest[]>(() => {
+        const row = this.selected();
+        if (row?.kind !== 'dungeon' || !row.unlocked) return [];
+        return placeRequests(this.translate, row.def.id, this.board(), this.missionDocs());
+    });
+
+    /** The selected region's map, when Visit is possible (pad Y). */
+    private readonly visitTarget = computed(() => {
+        const row = this.selectedItem()?.row;
+        return row?.kind === 'visit' && row.mapSceneKey ? { regionId: row.regionId, sceneKey: row.mapSceneKey } : null;
+    });
+
+    protected readonly visitPadHint = computed(() =>
+        this.inputDevice.choose('', ` ${this.t('set_out.footer.pad_hint', { button: 'Y' })}`),
+    );
+
+    // ─── header [M] ───
+
+    protected readonly requestsTaken = computed(() =>
+        Object.values(this.missionCounts()).reduce((sum, n) => sum + n, 0),
+    );
+
+    protected readonly requestsAria = computed(() =>
+        this.t('set_out.requests_aria', { taken: this.requestsTaken(), max: this.requestsMax }),
+    );
+
+    // ─── footer [Q] ───
+
+    protected readonly members = computed<SettingOutMember[]>(() =>
+        settingOutMembers({
+            t: this.translate,
+            party: this.party(),
+            online: this.onlineParty(),
+            peers: this.session.peers(),
+            invites: this.invites.outcomes(),
+            roster: this.session.worldRoster(),
+            levelCap: this.info()?.levelCap ?? null,
+        }),
+    );
+
+    /** The first rule of the chosen place, or the online cap note. */
+    protected readonly ruleLine = computed(() => {
+        const info = this.info();
+        return info?.partyCapNote ?? info?.rules[0] ?? '';
+    });
+
+    private readonly teamTop = computed(() =>
+        teamTopLevel(
+            this.onlineParty()
+                ? this.onlineEntrants().map(entrant => entrant.level)
+                : this.party().map(member => member.level),
+        ),
+    );
+
+    protected readonly underLevel = computed(() => {
+        const info = this.info();
+        return !!info && isUnderLevel(this.teamTop(), info.recommended);
+    });
+
+    protected readonly underLevelLabel = computed(() => {
+        const info = this.info();
+        if (!info || info.recommended === null || !this.underLevel()) return '';
+        return this.t(
+            info.kind === 'raid' ? 'dungeon_select.info.under_level_raid' : 'dungeon_select.info.under_level',
+            { team: this.teamTop() ?? 0, recommended: info.recommended },
+        );
+    });
+
+    /** The selected place's name while it can be entered, else ''. */
+    protected readonly enterLabel = computed(() => this.info()?.title ?? '');
+
+    protected readonly playTogetherPadHint = computed(() =>
+        this.inputDevice.choose('', this.t('set_out.footer.pad_hint', { button: 'X' })),
+    );
+
+    /** Narrow layout only: which page is up. */
+    protected readonly page = computed<'list' | 'detail'>(() =>
+        this.layout() === 'narrow' && this.armed() ? 'detail' : 'list',
+    );
+
+    constructor() {
+        void this.refreshRequests();
+        void this.loadRaidClaim();
+        void this.progression.refresh();
+        void this.loadStoryDungeons();
+        void this.loadStoryDescents();
+        void this.loadRouteBeats();
+        void this.loadBagSummary();
+        void this.save.getParty().then(party => this.party.set(party));
+
+        // Escape and a backdrop tap step back to the list while a place is
+        // chosen; `disableClose` stops the CDK closing the gate on them first.
+        this.dialogRef.keydownEvents.pipe(takeUntilDestroyed()).subscribe(event => {
+            if (event.key !== 'Escape' || !this.armed() || hasModifierKey(event)) return;
+            event.preventDefault();
+            this.back();
+        });
+        this.dialogRef.backdropClick.pipe(takeUntilDestroyed()).subscribe(() => {
+            if (this.armed()) this.back();
+        });
+
+        this.bindPlayTogetherPad();
+        this.bindVisitPad();
+        this.observeSizes();
+        inject(DestroyRef).onDestroy(() => this.releaseInput());
+    }
+
+    // ─── commands ───
+
+    protected selectTab(tab: GateTab): void {
+        if (this.armed()) this.disarm(false);
+        this.tabPick.set(tab);
+        this.view.set('list');
+    }
+
+    /** List or Map. Focus stays on the toggle that was pressed. */
+    protected setView(view: SetOutView): void {
+        if (this.view() === view) return;
+        if (this.armed()) this.disarm(false);
+        this.view.set(view);
+    }
+
+    /** A chip over the list: clear the map's scope, flip "Has requests", or pick an event type. */
+    protected pressChip(key: string): void {
+        if (this.armed()) this.disarm(false);
+        if (key === 'scope') {
+            this.scopeRegion.set(null);
+        } else if (key === 'requests') {
+            const next = !this.noticesOnly();
+            this.noticesOnly.set(next);
+            writeGateNoticesOnly(next);
+        } else if (key.startsWith('event:')) {
+            this.eventFilter.set(key.slice('event:'.length) as EventFilter);
+        }
+        this.keepFocusOnChip(key);
+    }
+
+    /**
+     * One activation path for every row: a group folds; a region to visit
+     * hands focus to its actions; a place is chosen. The row's own index,
+     * not the list's cursor: a tap does not focus a button on every browser
+     * (Safari), so the cursor can be elsewhere.
+     */
+    protected choose(item: SetOutItem, index: number): void {
+        const row = item.row;
+        this.list()?.pointTo(index);
+        if (row.kind === 'region' || row.kind === 'route') {
+            if (this.scopeRegion() && row.kind === 'region') return;
+            this.expandedOverride.update(state => ({ ...state, [row.groupId]: !row.expanded }));
+            return;
+        }
+        if (row.kind === 'act') {
+            if (!this.isLocked(row)) this.expandedOverride.update(state => ({ ...state, [row.id]: !row.expanded }));
+            return;
+        }
+        if (row.kind === 'visit') {
+            if (row.open) {
+                afterNextRender({ write: () => this.detailPane()?.focusAction() }, { injector: this.injector });
+            }
+            return;
+        }
+        if (row.kind === 'dungeon' && !row.unlocked) return;
+        // A second press on the chosen row enters: the pad's and the
+        // keyboard's two presses, with focus never leaving the row.
+        // (`guardConfirm` keeps the press that chose from also entering.)
+        if (this.armed() === item.id) {
+            void this.enter();
+            return;
+        }
+        this.arm(item.id);
+    }
+
+    /**
+     * A map node activated: a region scopes Free Exploration to it (in the
+     * List view, its first place under the cursor); the Pit and the Raid
+     * open their own rows on Events. The node that had focus is gone with
+     * the map, so focus goes to the row the press asked for.
+     */
+    protected chooseNode(nodeId: string): void {
+        if (this.armed()) this.disarm(false);
+        let want: string;
+        if (nodeId === WORLD_MAP_PIT_NODE || nodeId === WORLD_MAP_RAID_NODE) {
+            this.tabPick.set('events');
+            this.eventFilter.set('all');
+            want = nodeId === WORLD_MAP_PIT_NODE ? PIT_ID : RAID_ID;
+        } else {
+            this.tabPick.set('free');
+            this.scopeRegion.set(nodeId);
+            this.noticesOnly.set(false);
+            want = '';
+        }
+        this.view.set('list');
+        afterNextRender(
+            {
+                write: () => {
+                    const items = this.items();
+                    const index = want
+                        ? items.findIndex(item => item.row.id === want)
+                        : Math.max(0, items.findIndex(item => item.row.kind === 'dungeon' && item.row.unlocked));
+                    const list = this.list();
+                    if (!list) return;
+                    list.moveTo(Math.max(0, index));
+                    list.focusCursor();
+                },
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /**
+     * Step one of two: the place is chosen; nothing is entered yet, and
+     * focus stays where it is (owner 2026-11-03). On a phone the list gives
+     * way to the detail page, so focus follows to its heading there.
+     */
+    private arm(id: string): void {
+        this.armed.set(id);
+        this.storyNotice.set('');
+        this.dialogRef.disableClose = true;
+        this.releaseInput();
+        this.releaseClaim = this.dialogs.claimInput({
+            element: this.host.nativeElement,
+            cancel: () => this.back(),
+            guardConfirm: true,
+        });
+        if (this.layout() !== 'narrow') return;
+        afterNextRender(
+            {
+                write: () => {
+                    if (this.armed() === id) this.detailPane()?.focusHeading();
+                },
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /** Back, B, Escape: un-choose. */
+    protected back(): void {
+        if (this.armed()) this.disarm(this.layout() === 'narrow');
+    }
+
+    private disarm(refocus: boolean): void {
+        this.releaseInput();
+        this.armed.set(null);
+        this.dialogRef.disableClose = false;
+        if (!refocus) return;
+        afterNextRender({ write: () => this.list()?.focusCursor() }, { injector: this.injector });
+    }
+
+    /**
+     * Enter the selected place. Under the recommended level it asks first;
+     * the confirm's focus opens on its safe answer (the old pane's
+     * focus-on-Back rule, kept inside the question it guards).
+     */
+    protected async enter(): Promise<void> {
+        const info = this.info();
+        if (!info) return;
+        if (this.underLevel()) {
+            const go = await this.dialogs.confirm({
+                title: this.t('set_out.under_level.title', { place: info.title }),
+                body: this.underLevelLabel(),
+                confirmLabel: this.t('set_out.under_level.go'),
+                cancelLabel: this.t('set_out.under_level.back'),
+                defaultTo: 'cancel',
+            });
+            if (!go || this.info()?.result !== info.result) return;
+        }
+        this.dialogRef.close(info.result);
+    }
+
+    /** Visit [region] (R2): only a region that has a map and is open gets here. */
+    protected visit(regionId: string): void {
+        const region = getRegion(regionId);
+        if (!region?.mapSceneKey || !this.progress.isRegionArrived(regionId)) return;
+        this.dialogRef.close({ kind: 'visit', regionId, sceneKey: region.mapSceneKey });
+    }
+
+    /** Enter a dungeon (R2): the region's places, in Free Exploration, scoped to it. */
+    protected browseRegion(regionId: string): void {
+        this.chooseNode(regionId);
+    }
+
+    /**
+     * A request row (G4): the board, open on the tab that holds it, with its
+     * cursor on that posting. Whatever the player does there (take, abandon,
+     * claim), the gate re-reads the save when it closes, so its requests and
+     * its story quests are never left stale (the owner's playtest bug:
+     * abandoning there left the quest un-retakeable here until a reopen).
+     */
+    protected openRequest(request: PlaceRequest): void {
+        const missionId = request.id.slice(request.id.indexOf(':') + 1);
+        import('../../../../town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component')
+            .then(m => {
+                const ref = this.dialogs.open(m.BulletinBoardDialogComponent, {
+                    data: { tab: request.boardTab, missionId },
+                });
+                ref.closed.subscribe(() => void this.refreshRequests());
+            })
+            .catch(this.crashReports.reportRejection('SetOutDialog.openRequest'));
+    }
+
+    /** Play Together: the party dialog, Chimecho's own (doc 69 §13 Q3). */
+    protected openPlayTogether(): void {
+        import('../../../../multiplayer/ui/dialog/party-dialog/party-dialog.component')
+            .then(m => this.dialogs.open(m.PartyDialogComponent))
+            .catch(this.crashReports.reportRejection('SetOutDialog.openPlayTogether'));
+    }
+
+    /** Invite: the world roster, filtered to the players an invite can reach. */
+    protected openInvite(): void {
+        openWorldRoster(this.dialogs, { invitableOnly: true });
+    }
+
+    /** Take every currently available story quest for the chosen place. */
+    protected async acceptStoryQuests(): Promise<void> {
+        if (this.acceptingStoryQuests()) return;
+        const quests = this.info()?.storyQuests ?? [];
+        if (quests.length === 0) return;
+        this.acceptingStoryQuests.set(true);
+        try {
+            for (const quest of quests) {
+                const result = await this.storyQuestService.accept(quest);
+                this.storyNotice.set(this.storyQuestService.notice(result, quest.title));
+                if (result === 'expedition' || result === 'full') break;
+            }
+            await this.refreshRequests();
+        } finally {
+            this.acceptingStoryQuests.set(false);
+        }
+    }
+
+    /** The detail's "More below" cue: shown while content waits under the fold. */
+    protected measureDetail(): void {
+        const element = this.detailScroller()?.nativeElement;
+        if (!element) return;
+        const more = element.scrollHeight - element.clientHeight - element.scrollTop > 4;
+        if (more !== this.detailMore()) this.detailMore.set(more);
+    }
+
+    // ─── internals ───
+
+    /** Everything a board change can move: the mission docs, the counts, the story quests. */
+    private async refreshRequests(): Promise<void> {
+        await Promise.all([this.loadMissionCounts(), this.loadStoryQuests()]);
+    }
+
+    private releaseInput(): void {
+        this.releaseClaim?.();
+        this.releaseClaim = null;
+    }
+
+    /** A chip's press can rebuild the row it sits in; put focus back on the same chip. */
+    private keepFocusOnChip(key: string): void {
+        afterNextRender(
+            {
+                write: () => {
+                    const chip = this.host.nativeElement.querySelector<HTMLElement>(`[data-set-out-chip="${key}"]`);
+                    const active = this.host.nativeElement.ownerDocument.activeElement;
+                    if (chip && active !== chip && !this.host.nativeElement.contains(active)) chip.focus();
+                    else if (!chip) this.list()?.focusCursor();
+                },
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /** X on a pad is Play Together, while this gate is what the pad drives. */
+    private bindPlayTogetherPad(): void {
+        const pad = inject(LibGamepadService);
+        pad.registerAction(PAD_PLAY_TOGETHER, { gamepad: { buttons: [LibGamepadButton.X] } });
+        const subscription = pad.buttonEvents().subscribe(event => {
+            if (event.type !== 'down' || event.action !== PAD_PLAY_TOGETHER) return;
+            if (!this.dialogs.drivesInput(this.host.nativeElement)) return;
+            this.openPlayTogether();
+        });
+        inject(DestroyRef).onDestroy(() => {
+            subscription.unsubscribe();
+            pad.unregisterAction(PAD_PLAY_TOGETHER);
+        });
+    }
+
+    /** Y on a pad is Visit for the selected region, while this gate is what the pad drives. */
+    private bindVisitPad(): void {
+        const pad = inject(LibGamepadService);
+        pad.registerAction(PAD_VISIT, { gamepad: { buttons: [LibGamepadButton.Y] } });
+        const subscription = pad.buttonEvents().subscribe(event => {
+            if (event.type !== 'down' || event.action !== PAD_VISIT) return;
+            const target = this.visitTarget();
+            if (!target || !this.dialogs.drivesInput(this.host.nativeElement)) return;
+            this.visit(target.regionId);
+        });
+        inject(DestroyRef).onDestroy(() => {
+            subscription.unsubscribe();
+            pad.unregisterAction(PAD_VISIT);
+        });
+    }
+
+    /**
+     * The breakpoint reads the pane's own width, in its zoomed px (doc 69
+     * §7); the detail's "More below" cue reads the scroller and its content.
+     * ResizeObserver callbacks, never a render hook: a signal written from a
+     * render hook that the render itself depends on is a change-detection
+     * loop waiting to happen.
+     */
+    private observeSizes(): void {
+        const view = this.host.nativeElement.ownerDocument.defaultView;
+        const Observer = view?.ResizeObserver;
+        if (!Observer) return;
+        const frameObserver = new Observer(() => {
+            const frame = this.host.nativeElement.querySelector<HTMLElement>('app-pmd-dialog-frame');
+            const width = frame?.clientWidth ?? 0;
+            if (width > 0) {
+                const next = setOutLayoutFor(width);
+                if (next !== this.layout()) this.layout.set(next);
+            }
+            const height = frame?.clientHeight ?? 0;
+            if (height > 0) {
+                const short = setOutShortFor(height);
+                if (short !== this.short()) this.short.set(short);
+            }
+        });
+        const detailObserver = new Observer(() => this.measureDetail());
+        afterNextRender(
+            {
+                write: () => {
+                    const frame = this.host.nativeElement.querySelector('app-pmd-dialog-frame');
+                    if (frame) frameObserver.observe(frame);
+                    const scroller = this.detailScroller()?.nativeElement;
+                    if (scroller) {
+                        detailObserver.observe(scroller);
+                        const content = scroller.querySelector('app-set-out-detail');
+                        if (content) detailObserver.observe(content);
+                    }
+                },
+            },
+            { injector: this.injector },
+        );
+        inject(DestroyRef).onDestroy(() => {
+            frameObserver.disconnect();
+            detailObserver.disconnect();
+        });
+    }
+
+    private async loadMissionCounts(): Promise<void> {
+        const docs = await this.save.getMissions();
+        this.missionDocs.set(docs.map(doc => ({ id: doc.id, status: doc.status, missionJson: doc.missionJson })));
+        const counts: Record<string, number> = {};
+        for (const doc of docs) {
+            if (doc.status !== 'accepted') continue;
+            const mission = doc.missionJson as unknown as Mission;
+            counts[mission.dungeonId] = (counts[mission.dungeonId] ?? 0) + 1;
+        }
+        this.missionCounts.set(counts);
+    }
+
+    private async loadRaidClaim(): Promise<void> {
+        try {
+            const week = await this.raidSchedule.resolve();
+            this.raidClaimed.set(await this.save.hasClaimedRaid(week.weekKey));
+        } catch {
+            /* the row still shows; it just cannot say "claimed" */
+        }
+    }
+
+    private async loadBagSummary(): Promise<void> {
+        try {
+            const [bag, cap] = await Promise.all([this.save.getBag(), this.save.getBagCap()]);
+            const items = bag.reduce((sum, e) => sum + e.qty, 0);
+            this.bagSummary.set(this.t('dungeon_select.info.bag_summary', { used: rowSlotsUsed(bag), cap, items }));
+        } catch {
+            /* the footer just leaves the bag line out */
+        }
+    }
+
+    /** The old gate's story-quest read, unchanged. */
+    private async loadStoryQuests(): Promise<void> {
+        try {
+            const [missions, profile] = await Promise.all([this.save.getMissions(), this.save.getProfile()]);
+            const unlockState = await this.progression.refresh();
+            const unlockedIds = unlockState
+                ? [...unlockState.dungeons]
+                : DUNGEON_REGISTRY.filter(dungeon => this.progress.isUnlocked(dungeon.id)).map(dungeon => dungeon.id);
+            const clearedIds = DUNGEON_REGISTRY.filter(dungeon => this.progress.isCleared(dungeon.id)).map(
+                dungeon => dungeon.id,
+            );
+            const storyIds = (status: (id: string) => boolean) =>
+                missions
+                    .filter(mission => mission.id.startsWith('story-') && status(mission.status))
+                    .map(mission => mission.id.replace(/^story-/, ''));
+            this.storyQuests.set(
+                availableStoryQuests({
+                    tutorialSettled: tutorialSettled(profile.story),
+                    unlockedIds,
+                    clearedIds,
+                    rankTier: rankForRp(profile.rankPoints).tier,
+                    storyFlags: profile.storyFlags,
+                    claimedQuestIds: storyIds(status => status === 'claimed'),
+                    acceptedQuestIds: storyIds(status => status !== 'claimed'),
+                }),
+            );
+        } catch {
+            // The pane stays usable without a profile; quests appear on the next refresh.
+        }
+    }
+
+    /** The beats the route's act states read, and the Jirachi day (G5, G6). */
+    private async loadRouteBeats(): Promise<void> {
+        try {
+            const ids = [...routeBeats(), ...Array.from({ length: JIRACHI_WEEK_LENGTH }, (_, i) => jirachiDayBeat(i + 1))];
+            const played = await Promise.all(ids.map(id => this.story.hasBeat(id)));
+            const set = new Set(ids.filter((_, i) => played[i]));
+            this.playedBeats.set(set);
+            let day = 0;
+            while (day < JIRACHI_WEEK_LENGTH && set.has(jirachiDayBeat(day + 1))) day++;
+            this.jirachiDay.set(day);
+        } catch {
+            // No act states: every act reads as locked but the first, which is safe.
+        }
+    }
+
+    /**
+     * Which Act 4 dungeons would run as a story descent right now (doc 69
+     * D16): the director's due boss beat there, through the same
+     * `storyDescentFor` the run applies, so the gate and the run agree.
+     */
+    private async loadStoryDescents(): Promise<void> {
+        try {
+            const out = new Map<string, number>();
+            for (const def of STORY_DESCENTS) {
+                const descent = storyDescentFor(def.dungeonId, await this.director.bossBeatAt(def.dungeonId));
+                if (descent) out.set(descent.dungeonId, descent.floors);
+            }
+            this.storyDescents.set(out);
+        } catch {
+            // Without it the tiles say the full depth, as before.
+        }
+    }
+
+    /** Which dungeons still hold an unplayed campaign beat (doc 69 §4 [P] 4). */
+    private async loadStoryDungeons(): Promise<void> {
+        try {
+            const homes = dungeonBeatHomes(playableStoryCampaigns({ preview: false }));
+            const pending = new Set<string>();
+            for (const [dungeonId, beats] of homes) {
+                const played = await Promise.all(beats.map(beat => this.story.hasBeat(beat)));
+                if (played.some(done => !done)) pending.add(dungeonId);
+            }
+            this.storyDungeons.set(pending);
+        } catch {
+            // No story flag is better than a wrong one.
+        }
+    }
+}
