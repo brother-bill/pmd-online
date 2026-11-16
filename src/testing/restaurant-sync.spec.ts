@@ -54,10 +54,14 @@ function setup(serviceSeconds: number, seed = 45_0923): KitchenSetup {
     };
 }
 
-function replay(start: KitchenSetup, frames: readonly CkFramePayload[]): number {
+function replayState(start: KitchenSetup, frames: readonly CkFramePayload[]) {
     let s = initKitchen(start);
     for (const frame of frames) s = stepKitchen(s, frame.in);
-    return kitchenHash(s);
+    return s;
+}
+
+function replay(start: KitchenSetup, frames: readonly CkFramePayload[]): number {
+    return kitchenHash(replayState(start, frames));
 }
 
 // Polled every rig step, so it reads `current()` and `pending` — not
@@ -660,6 +664,58 @@ describe("restaurant sync — the Zosma café's guests (doc 75 §3.5)", () => {
         expect(replay(start, frames)).toBe(a);
         for (const id of ids) expect(rig.session(id).stats().desyncs).toBe(0);
     }, 60_000);
+});
+
+describe('restaurant sync — Dev tools → Café (#4264 item 13)', () => {
+    it("a host's devSpawn lands identically on every client, and its devClose ends the service on every client on one tick", () => {
+        const room = new FakeKitchenRoom({ seed: 11, drop: { ckIntent: 0.2, ckFrame: 0.1 } });
+        const rig = new SyncRig(room);
+        const start = setup(120);
+        const tallies: RandomChefTally[] = CHEFS.map(() => ({ ia: 0 }));
+        CHEFS.forEach((chef, c) => rig.add(chef.peer, { setup: start, hostId: 'aaa' }, randomChef(1100 + c, tallies[c])));
+        const ids = CHEFS.map(chef => chef.peer);
+        const [host, guest] = [rig.session('aaa'), rig.session('bbb')];
+
+        expect(rig.runUntil(() => host.current()?.phase === 'service', 30_000)).toBe(true);
+        // Only the host frames: a guest's Dev tools have nothing to send it through.
+        expect(guest.host({ kind: 'devSpawn', order: ['apple_slices'] })).toBe(false);
+        expect(host.host({ kind: 'devSpawn', order: ['oran_stew', ''] })).toBe(true);
+        const frames = room.framesBy.get('aaa')!;
+        const carried = () => frames.find(frame => frame.in.some(i => isHostInput(i) && i.h.kind === 'devSpawn'));
+        expect(rig.runUntil(() => carried() !== undefined && ids.every(id => rig.session(id).stats().frameSeq >= carried()!.s), 10_000)).toBe(true);
+        const spawnedAt = carried()!;
+        // The spawned group, read off the replay: new on that frame's tick, the pair ordering oran_stew.
+        const before = replayState(start, frames.filter(f => f.s < spawnedAt.s)).nextId;
+        const fresh = replayState(start, frames.filter(f => f.s <= spawnedAt.s)).customers.filter(
+            g => g.id >= before && g.members.length === 2 && g.members[0].dish === 'oran_stew',
+        );
+        expect(fresh).toHaveLength(1);
+        const id = fresh[0].id;
+        const spawned = (sessionId: string) => rig.session(sessionId).current()!.customers.find(g => g.id === id);
+        for (const sessionId of ids) {
+            expect(spawned(sessionId)!.members.map(m => m.dish)[0]).toBe('oran_stew');
+            expect(spawned(sessionId)!.members).toHaveLength(2);
+        }
+
+        expect(host.host({ kind: 'devClose' })).toBe(true);
+        // A one-day service frames nothing once it has closed, so presses in
+        // flight at the close are never acked: phase alone is the wait.
+        expect(rig.runUntil(() => ids.every(sessionId => rig.session(sessionId).current()?.phase === 'ended'), 10_000)).toBe(true);
+        const closedAt = frames.find(frame => frame.in.some(i => isHostInput(i) && i.h.kind === 'devClose'))!;
+        const [a, b, c] = hashes(rig, ids);
+        expect(b).toBe(a);
+        expect(c).toBe(a);
+        expect(replay(start, frames)).toBe(a);
+        for (const sessionId of ids) {
+            const state = rig.session(sessionId).current()!;
+            expect(state.tick).toBe(closedAt.t);
+            expect(state.tick).toBeLessThan(state.clock.end);
+            expect(rig.session(sessionId).stats().desyncs).toBe(0);
+        }
+        // Same group, same members, on every client.
+        const members = ids.map(sessionId => JSON.stringify(spawned(sessionId)?.members.map(m => [m.species, m.dish])));
+        expect(new Set(members).size).toBe(1);
+    });
 });
 
 describe('nextRoster — who sits when the doors open (§3.6, §13.3)', () => {

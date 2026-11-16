@@ -108,6 +108,19 @@ export const SUPERSEDED_INTENT_KINDS: readonly KitchenIntent['kind'][] = ['mv', 
  *   visitor's leader species `sp` for the view.
  * - `guestGone`: the relay no longer lists order `o` (the visitor cancelled
  *   or left): a guest not yet fed walks out, counted as nobody's loss.
+ *
+ * Dev tools → Spinda's Café (#4264 item 13): the host's scene sends these
+ * only while Dev tools are open to it (`canUseDevTools`), and they ride the
+ * frames like every other host input, so a party's clients all apply them on
+ * the same tick. A service that never sees one hashes exactly as before.
+ *
+ * - `devSpawn`: a group of one or two walks in now, through the door like a
+ *   scheduled one. `order` holds one dish per member, `''` for the kitchen's
+ *   own pick from today's cook menu. Refused (a no-op) outside the service,
+ *   at a full door, or for a dish today's recipes cannot cook
+ *   (`devSpawnBlocked`).
+ * - `devClose`: the service closes on this tick (`closeService`), as if the
+ *   room had emptied — a run's day is settled and its results shown.
  */
 export type KitchenHostInput =
     | { kind: 'park'; c: number }
@@ -125,7 +138,9 @@ export type KitchenHostInput =
     | { kind: 'retire' }
     | { kind: 'paused'; on: 0 | 1 }
     | { kind: 'guest'; o: string; dish: string; sp: string }
-    | { kind: 'guestGone'; o: string };
+    | { kind: 'guestGone'; o: string }
+    | { kind: 'devSpawn'; order: string[] }
+    | { kind: 'devClose' };
 
 /**
  * One entry of a frame, applied in order.

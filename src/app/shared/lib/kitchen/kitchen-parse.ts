@@ -110,6 +110,8 @@ const RUN_ID = /^ck[0-9a-z]{1,8}$/;
 const GUEST_ORDER_ID = /^[A-Za-z0-9_-]{1,16}$/;
 /** Guests one service remembers (doc 75 §3.5): far past a four-minute service's door. */
 const MAX_GUESTS = BALANCE.restaurant.guestsMax;
+/** A dev-spawned group (#4264 item 13): one or two, as every customer group is. */
+const DEV_SPAWN_MAX = 2;
 /** A run's id (§16.6) — distinct from the per-service `ck` id. */
 const RESTAURANT_RUN_ID = /^rn[0-9a-z]{1,8}$/;
 const MAX_UNLOCKED_DISHES = 32;
@@ -305,6 +307,14 @@ function parseHostInput(raw: unknown): KitchenHostInput | null {
             const o = guestOrderId(raw['o']);
             return o === null ? null : { kind, o };
         }
+        // ── Dev tools → Café (#4264 item 13) ──
+        case 'devSpawn': {
+            // One or two members, each a known dish or '' for the kitchen's pick.
+            const order = list(raw['order'], DEV_SPAWN_MAX, entry => (entry === '' ? '' : dishId(entry)));
+            return order === null || order.length < 1 ? null : { kind, order };
+        }
+        case 'devClose':
+            return { kind };
         default:
             return null;
     }

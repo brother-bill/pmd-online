@@ -62,12 +62,16 @@ import {
 } from '../../../../core/services/debug-tools/dungeon-dev-actions';
 import {
     CAFE_DEV_DAYS,
+    CAFE_DEV_GROUP_MAX,
     type CafeDevAction,
     type CafeDevRefusal,
     isCafeScene,
     runCafeDevAction,
 } from '../../../../core/services/debug-tools/cafe-dev-actions';
 import { RestaurantRecordsService } from '../../../../core/services/restaurant/restaurant-records.service';
+import { RestaurantSessionService } from '../../../../core/services/restaurant/restaurant-session.service';
+import { cookMenu } from '../../../lib/kitchen/kitchen-machine';
+import { getDish } from '../../../config/recipes.config';
 import { CAFE_COSMETIC_SLOTS, type CafeCosmeticSlot } from '../../../config/restaurant-quests.config';
 import { cafeCosmeticsFor, cafeStyle, getCafeCosmetic } from '../../../lib/economy/restaurant-rewards';
 import { cafeLevel, unlockedDishes } from '../../../lib/economy/restaurant-records';
@@ -157,6 +161,10 @@ const CAFE_REFUSAL_KEYS: Readonly<Record<CafeDevRefusal, string>> = {
     'unknown-cosmetic': 'devTools.cafe.refusal.unknown-cosmetic',
     'not-owned': 'devTools.cafe.refusal.not-owned',
     failed: 'devTools.cafe.refusal.failed',
+    'no-service': 'devTools.cafe.refusal.no-service',
+    'not-host': 'devTools.cafe.refusal.not-host',
+    'door-full': 'devTools.cafe.refusal.door-full',
+    'bad-dish': 'devTools.cafe.refusal.bad-dish',
 };
 
 /** The café's cosmetic slots as the Café section lists them: the slot's name, then each cosmetic's. */
@@ -404,6 +412,60 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                             {{ t('devTools.cafe.startRun', { day: cafeDay() }) }}
                         </button>
                         <p class="hint" id="dev-cafe-run-hint">{{ t('devTools.cafe.startRunHint', { day: cafeDay() }) }}</p>
+                        <h4 class="debug-subsection">{{ t('devTools.cafe.serviceHeading') }}</h4>
+                        <p class="hint" id="dev-cafe-service-hint">{{ t('devTools.cafe.serviceHint') }}</p>
+                        <div class="cafe-slot" role="group" aria-labelledby="dev-cafe-size-label">
+                            <span class="cafe-slot-label" id="dev-cafe-size-label">{{ t('devTools.cafe.groupSize') }}</span>
+                            @for (row of cafeGroupSizes; track row.size) {
+                                <button
+                                    type="button"
+                                    libGameBtn variant="secondary"
+                                    [attr.data-testid]="'dev-cafe-size-' + row.size"
+                                    [attr.aria-pressed]="cafeGroupSize() === row.size"
+                                    (click)="cafeGroupSize.set(row.size)">
+                                    {{ t(row.labelKey) }}
+                                </button>
+                            }
+                        </div>
+                        @for (seat of cafeSeats(); track seat) {
+                            <div class="cafe-slot" role="group" [attr.aria-labelledby]="'dev-cafe-dish-' + seat">
+                                <span class="cafe-slot-label" [id]="'dev-cafe-dish-' + seat">{{ t('devTools.cafe.pickDish', { n: seat + 1 }) }}</span>
+                                <button
+                                    type="button"
+                                    libGameBtn variant="secondary"
+                                    [attr.data-testid]="'dev-cafe-dish-' + seat + '-any'"
+                                    [attr.aria-pressed]="cafeOrder()[seat] === ''"
+                                    (click)="pickCafeDish(seat, '')">
+                                    {{ t('devTools.cafe.anyDish') }}
+                                </button>
+                                @for (dish of cafeDishes(); track dish.id) {
+                                    <button
+                                        type="button"
+                                        libGameBtn variant="secondary"
+                                        [attr.data-testid]="'dev-cafe-dish-' + seat + '-' + dish.id"
+                                        [attr.aria-pressed]="cafeOrder()[seat] === dish.id"
+                                        (click)="pickCafeDish(seat, dish.id)">
+                                        {{ t(dish.nameKey) }}
+                                    </button>
+                                }
+                            </div>
+                        }
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary"
+                            data-testid="dev-cafe-spawn"
+                            aria-describedby="dev-cafe-service-hint"
+                            (click)="spawnCafeGroup()">
+                            {{ t('devTools.cafe.spawn') }}
+                        </button>
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary"
+                            data-testid="dev-cafe-close"
+                            aria-describedby="dev-cafe-service-hint"
+                            (click)="cafe({ kind: 'close' })">
+                            {{ t('devTools.cafe.close') }}
+                        </button>
                         <h4 class="debug-subsection">{{ t('devTools.cafe.wear') }}</h4>
                         <p class="hint" id="dev-cafe-wear-hint">{{ t('devTools.cafe.wearHint') }}</p>
                         @for (row of cafeSlots; track row.slot) {
@@ -720,6 +782,7 @@ export class DebugMenuComponent {
     private readonly garden = inject(GardenService);
     private readonly scenes = inject(SceneService);
     private readonly cafeRecords = inject(RestaurantRecordsService);
+    private readonly kitchenSession = inject(RestaurantSessionService);
     protected readonly tools = inject(DebugToolsService);
     private readonly dialogs = inject(DialogService);
     private readonly translations = inject(TranslationService);
@@ -740,6 +803,20 @@ export class DebugMenuComponent {
     /** The day *Start a run* starts on. */
     protected readonly cafeDay = signal(1);
     protected readonly cafeSlots = CAFE_SLOT_ROWS;
+    /** Spawn group's sizes: a customer group is one or two. */
+    protected readonly cafeGroupSizes = [
+        { size: 1, labelKey: 'devTools.cafe.groupOne' },
+        { size: CAFE_DEV_GROUP_MAX, labelKey: 'devTools.cafe.groupTwo' },
+    ] as const;
+    protected readonly cafeGroupSize = signal<number>(1);
+    /** Each seat's picked dish, `''` for the kitchen's own pick. */
+    protected readonly cafeOrder = signal<readonly string[]>(Array.from({ length: CAFE_DEV_GROUP_MAX }, () => ''));
+    protected readonly cafeSeats = computed(() => Array.from({ length: this.cafeGroupSize() }, (_, i) => i));
+    /** Today's cook menu in the running service (none outside one): what a dev group may order. */
+    protected readonly cafeDishes = computed(() => {
+        const state = this.kitchenSession.state();
+        return (state ? cookMenu(state) : []).map(id => ({ id, nameKey: getDish(id)?.nameKey ?? id }));
+    });
     /** The cosmetic worn in each slot, defaults included: the pressed button. */
     protected readonly cafeWorn = computed(() => {
         const style = cafeStyle(this.cafeRecords.record());
@@ -968,13 +1045,30 @@ export class DebugMenuComponent {
         }
     }
 
+    protected pickCafeDish(seat: number, dish: string): void {
+        this.cafeOrder.update(order => order.map((was, i) => (i === seat ? dish : was)));
+    }
+
+    /**
+     * Café → *Spawn group*: the picked size, each seat's dish (one the cook
+     * menu no longer lists, after a new day, goes back to the kitchen's pick).
+     */
+    protected spawnCafeGroup(): Promise<void> {
+        const menu = new Set(this.cafeDishes().map(dish => dish.id));
+        const order = this.cafeOrder()
+            .slice(0, this.cafeGroupSize())
+            .map(dish => (menu.has(dish) ? dish : ''));
+        return this.cafe({ kind: 'spawn', order });
+    }
+
     protected startCafeRun(): Promise<void> {
         return this.cafe({ kind: 'startRun', day: this.cafeDay() });
     }
 
     /**
      * A café button on the live scene (`cafe-dev-actions.ts`). A started run
-     * closes the hub, so its planning panel has the pad.
+     * closes the hub, so its planning panel has the pad, and so does an ended
+     * service, for its results.
      */
     protected async cafe(action: CafeDevAction): Promise<void> {
         this.wipeArmed.set(false);
@@ -988,6 +1082,16 @@ export class DebugMenuComponent {
         }
         if (action.kind === 'startRun') {
             this.status.set(`✔ ${this.t('devTools.cafe.started', { day: action.day })}`);
+            this.close();
+            return;
+        }
+        if (action.kind === 'spawn') {
+            this.status.set(`✔ ${this.t('devTools.cafe.spawned', { count: action.order.length })}`);
+            return;
+        }
+        if (action.kind === 'close') {
+            // The day's results come up: the hub gives them the pad.
+            this.status.set(`✔ ${this.t('devTools.cafe.closed')}`);
             this.close();
             return;
         }

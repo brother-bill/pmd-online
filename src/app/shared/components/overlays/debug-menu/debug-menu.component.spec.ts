@@ -24,6 +24,9 @@ import { TownLightingService } from '../../../../core/services/town-lighting/tow
 import { SaveSlotsService } from '../../../../core/services/save-slots/save-slots.service';
 import { RestaurantRecordsService } from '../../../../core/services/restaurant/restaurant-records.service';
 import type { CafeDevAction, CafeDevRefusal } from '../../../../core/services/debug-tools/cafe-dev-actions';
+import { RestaurantSessionService } from '../../../../core/services/restaurant/restaurant-session.service';
+import type { KitchenSetup, KitchenState } from '../../../lib/kitchen/kitchen-machine';
+import { initKitchen } from '../../../lib/kitchen/kitchen-machine';
 import { emptyRestaurantRecord, unlockEverything } from '../../../lib/economy/restaurant-records';
 
 vi.mock('phaser', async () =>
@@ -100,6 +103,7 @@ async function openMenu(gateOpen = true, scene: unknown = undefined) {
     const tools = fakeTools(gateOpen);
     const cafeRecords = fakeCafeRecords();
     const current = signal<unknown>(scene);
+    const kitchenState = signal<KitchenState | null>(null);
     TestBed.configureTestingModule({
         imports: [DebugMenuComponent],
         providers: [
@@ -109,6 +113,7 @@ async function openMenu(gateOpen = true, scene: unknown = undefined) {
             { provide: DebugToolsService, useValue: tools },
             { provide: SceneService, useValue: { currentScene: current, getCurrentScene: () => current() } },
             { provide: RestaurantRecordsService, useValue: cafeRecords },
+            { provide: RestaurantSessionService, useValue: { state: kitchenState } },
             { provide: TownLightingService, useValue: { pinnedHour: signal(undefined), setDevHour: vi.fn() } },
             { provide: SaveSlotsService, useValue: { pointer: signal({ devUnlocked: false }) } },
             // Every label is a key: the echo makes them readable here.
@@ -133,7 +138,7 @@ async function openMenu(gateOpen = true, scene: unknown = undefined) {
     const button = (key: string) => buttons().find(b => b.textContent?.trim() === key);
     const zoneButton = () => button('devTools.maps.zoneBrowser');
     const headings = () => [...el.querySelectorAll('.debug-section')].map(h => h.textContent?.trim());
-    return { fixture, el, buttons, button, zoneButton, galleryOpen, tools, f3, current, cafeRecords, headings };
+    return { fixture, el, buttons, button, zoneButton, galleryOpen, tools, f3, current, cafeRecords, kitchenState, headings };
 }
 
 describe('the Dev tools hub: who gets it', () => {
@@ -364,5 +369,78 @@ describe('the Dev tools hub: the Café section (#4264 item 13)', () => {
         await settle(fixture);
         expect(scene.cafeDevAction).toHaveBeenCalledWith({ kind: 'wear', id: 'cloth_check' });
         expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.cafe.worn');
+    });
+
+    /** A running one-day service on the Diner: what the session's `state()` holds. */
+    const SERVICE: KitchenSetup = {
+        seed: 4264,
+        blueprintId: 'diner',
+        menu: ['apple_slices', 'oran_stew', 'sitrus_sizzle'],
+        chefs: [{ peer: 'me', species: 'Pikachu' }],
+        countdownSeconds: 0,
+    };
+
+    it("Spawn group sends the picked size and each seat's dish from today's cook menu, and keeps the hub up", async () => {
+        const scene = fakeCafeScene();
+        const { fixture, el, kitchenState } = await openMenu(true, scene);
+        // No service: only the kitchen's own pick is on offer.
+        expect(testId(el, 'dev-cafe-dish-0-any')!.getAttribute('aria-pressed')).toBe('true');
+        expect(testId(el, 'dev-cafe-dish-0-oran_stew')).toBeNull();
+        kitchenState.set(initKitchen(SERVICE));
+        fixture.detectChanges();
+        for (const id of SERVICE.menu) expect(testId(el, `dev-cafe-dish-0-${id}`), id).not.toBeNull();
+        expect(testId(el, 'dev-cafe-dish-1-any')).toBeNull();
+
+        testId(el, 'dev-cafe-size-2')!.click();
+        fixture.detectChanges();
+        expect(testId(el, 'dev-cafe-size-2')!.getAttribute('aria-pressed')).toBe('true');
+        testId(el, 'dev-cafe-dish-0-oran_stew')!.click();
+        fixture.detectChanges();
+        expect(testId(el, 'dev-cafe-dish-0-oran_stew')!.getAttribute('aria-pressed')).toBe('true');
+        expect(testId(el, 'dev-cafe-dish-1-any')!.getAttribute('aria-pressed')).toBe('true');
+
+        testId(el, 'dev-cafe-spawn')!.click();
+        await settle(fixture);
+        expect(scene.cafeDevAction).toHaveBeenCalledWith({ kind: 'spawn', order: ['oran_stew', ''] });
+        expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.cafe.spawned');
+        expect(el.querySelector('.debug-panel')).not.toBeNull();
+
+        // Back to one: only the first seat's pick goes.
+        testId(el, 'dev-cafe-size-1')!.click();
+        fixture.detectChanges();
+        testId(el, 'dev-cafe-spawn')!.click();
+        await settle(fixture);
+        expect(scene.cafeDevAction).toHaveBeenLastCalledWith({ kind: 'spawn', order: ['oran_stew'] });
+    });
+
+    it("a dish today's menu no longer lists goes as the kitchen's pick", async () => {
+        const scene = fakeCafeScene();
+        const { fixture, el, kitchenState } = await openMenu(true, scene);
+        kitchenState.set(initKitchen(SERVICE));
+        fixture.detectChanges();
+        testId(el, 'dev-cafe-dish-0-sitrus_sizzle')!.click();
+        kitchenState.set(initKitchen({ ...SERVICE, menu: ['apple_slices'] }));
+        fixture.detectChanges();
+        testId(el, 'dev-cafe-spawn')!.click();
+        await settle(fixture);
+        expect(scene.cafeDevAction).toHaveBeenCalledWith({ kind: 'spawn', order: [''] });
+    });
+
+    it('End service closes the service through the scene and steps aside for the results', async () => {
+        const scene = fakeCafeScene();
+        const { fixture, el } = await openMenu(true, scene);
+        testId(el, 'dev-cafe-close')!.click();
+        await settle(fixture);
+        expect(scene.cafeDevAction).toHaveBeenCalledWith({ kind: 'close' });
+        expect(el.querySelector('.debug-panel')).toBeNull();
+    });
+
+    it("a party cook's End service is refused, says why, and leaves the hub up", async () => {
+        const scene = fakeCafeScene('not-host');
+        const { fixture, el } = await openMenu(true, scene);
+        testId(el, 'dev-cafe-close')!.click();
+        await settle(fixture);
+        expect(el.querySelector('.debug-panel')).not.toBeNull();
+        expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.cafe.refusal.not-host');
     });
 });
