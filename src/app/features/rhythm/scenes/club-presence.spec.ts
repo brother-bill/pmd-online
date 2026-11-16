@@ -19,7 +19,7 @@ import { PeerGhostLayer } from '../../town/scenes/district/peer-ghosts';
 import { SHADOW_DEPTH_GAP } from '../../town/scenes/district/district-plumbing';
 import type { GhostSprite, PeerGhostOptions } from '../../town/scenes/district/peer-ghosts';
 import type { GhostLabelView } from '../../town/scenes/district/town-peers';
-import type { PeerPresence } from '../../../core/services/party/party-session.service';
+import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 
 /**

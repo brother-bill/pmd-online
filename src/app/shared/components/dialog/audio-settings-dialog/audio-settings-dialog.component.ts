@@ -11,7 +11,7 @@ import { AudioSettingsService } from '../../../../core/services/audio-settings/a
 import { RhythmCalibrationService } from '../../../../features/rhythm/services/rhythm-calibration.service';
 import { BALANCE } from '../../../config/balance.config';
 import { UiSettingsService, type ReadLogAloud } from '../../../../core/services/ui-settings/ui-settings.service';
-import { ChatService } from '../../../../core/services/chat/chat.service';
+import { ChatService } from '../../../../features/multiplayer/services/chat.service';
 import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
 import type { AuthProviderName } from '@singularity/contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';

@@ -6,7 +6,7 @@ import { moltresEncounter, MOLTRES_QUARREL_CHOICE_ID, MOLTRES_SIDES } from './mo
 import type { MoltresSide } from './moltres-encounter';
 import { StoryScript } from '../../../features/story/lib/story-script';
 import type { StoryLine } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { buildVoteResult } from '../../../shared/lib/multiplayer/party-vote';
+import { buildVoteResult } from '../../../features/multiplayer/lib/party-vote';
 import { bossEncounterScript, GUARDIAN_TEMPLATE_SHORT } from '../../../shared/config/boss-encounters.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';

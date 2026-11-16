@@ -2,7 +2,7 @@ import { Injector } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
 import { getModelHome } from '../config/model-homes';
 import type { HomeSnapshot } from '../lib/home-snapshot';
-import { PartySessionService } from '../../../core/services/party/party-session.service';
+import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { HomeService } from './home.service';
 import { HomeVisitStore } from './home-visit.store';
 

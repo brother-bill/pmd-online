@@ -29,7 +29,7 @@ import {
     makeEnemy,
     partyStrikeWorld,
 } from '../../../../../testing/party-strike.harness';
-import type { CombatSheet } from '../../multiplayer/protocol';
+import type { CombatSheet } from '../../../../features/multiplayer/lib/protocol';
 import { entityRef } from './log-line';
 import { printedParam } from '../../../../../testing/log-text';
 

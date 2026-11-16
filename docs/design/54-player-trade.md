@@ -196,7 +196,7 @@ The counterparty itself is untrusted anyway (§5).
 
 One party action, `trade`. Every payload is `{ k: <kind>, id: <tradeId>, … }`
 and goes through `parseTradeMessage` in `parse.ts`. The types live in
-`shared/lib/multiplayer/trade-protocol.ts`, as rhythm's do
+`features/multiplayer/lib/trade-protocol.ts`, as rhythm's do
 (`rhythm-protocol.ts` + `parseRhythmMessage`). `protocol.ts` is not touched.
 
 | `k` | From → to | Payload | Meaning |
@@ -560,7 +560,7 @@ the tickets after it:
   `maxPending` (`mayOpenTrade`), routing `peer`/`sender`/`party`, and
   `orphanGiveReply` for an id with no machine and no row.
 
-**TR-2 landed 2026-10-05** (`core/services/trade/trade-ledger.service.ts`).
+**TR-2 landed 2026-10-05** (`features/multiplayer/services/trade-ledger.service.ts`).
 What it decided, for TR-4 and TR-5:
 
 - **One more row fact, `outTaken`.** It is written once every removal has
@@ -609,8 +609,8 @@ What it decided, for TR-4 and TR-5:
   the partner's `done` only for the requester, because the partner already
   heard "Trade complete" at `committed`. `readyDeadline` is not shown yet.
 
-**TR-4 landed 2026-10-05** (`core/services/trade/trade-session.service.ts`,
-`core/services/party/activity-busy.ts`). What it decided, for TR-5 and TR-6:
+**TR-4 landed 2026-10-05** (`features/multiplayer/services/trade-session.service.ts`,
+`features/multiplayer/services/activity-busy.ts`). What it decided, for TR-5 and TR-6:
 
 - **`start()` is the boot call, and TR-5 makes it.** It runs the ledger's
   `recover()` and rebuilds a machine per row; until it resolves, every
@@ -648,7 +648,7 @@ What it decided, for TR-4 and TR-5:
 - **The invite does not count cutscenes yet** (§11.5 stays a follow-up):
   `injectActivityBusy()` takes `{ cutscene: true }` for the trade only.
 
-**TR-5 landed 2026-10-05** (`core/services/trade/trade-prompt.service.ts`,
+**TR-5 landed 2026-10-05** (`features/multiplayer/services/trade-prompt.service.ts`,
 `trade-request-dialog/**`, the Play Together rows). What it decided, for
 TR-6:
 
@@ -714,10 +714,10 @@ session.
 
 | # | Ticket | Touches | Depends on |
 |---|---|---|---|
-| TR-1 | Trade core (pure): wire protocol, `parseTradeMessage`, tradeable rule, `BALANCE.trade`, the trade machine + conservation property test, the ledger row types | `shared/lib/multiplayer/trade-protocol.ts` (new), `parse.ts`, `parse-trade.spec.ts` (new), `protocol-surface.spec.ts`, `shared/lib/items/item-trade.ts` (+spec, new), `shared/lib/trade/**` (new), `balance.config.ts` | — |
-| TR-2 | `pmdTrades` collection + `TradeLedgerService` (escrow, commit, settle, refund, reclaim, boot roll-forward) | `database.schema.ts`, `database.service.ts`, save-schema fixture, `core/services/trade/trade-ledger.service*.ts` (new) | TR-1 |
-| TR-3 | Trade dialog, presentational, driven by TR-1's view model + `story.trade.*` | `shared/components/dialog/trade-dialog/**` (new), `public/i18n/*.json` | TR-1 |
-| TR-4 | `trade` party channel + `TradeSessionService` + the shared busy test + event-log entries | `party-session.service.ts`, `party-invite.service.ts`, `core/services/party/activity-busy*.ts` (new), `core/services/trade/trade-session.service*.ts` (new), `mp-event-log*` | TR-2 |
+| TR-1 | Trade core (pure): wire protocol, `parseTradeMessage`, tradeable rule, `BALANCE.trade`, the trade machine + conservation property test, the ledger row types | `features/multiplayer/lib/trade-protocol.ts` (new), `parse.ts`, `parse-trade.spec.ts` (new), `protocol-surface.spec.ts`, `shared/lib/items/item-trade.ts` (+spec, new), `features/multiplayer/lib/trade/**` (new), `balance.config.ts` | — |
+| TR-2 | `pmdTrades` collection + `TradeLedgerService` (escrow, commit, settle, refund, reclaim, boot roll-forward) | `database.schema.ts`, `database.service.ts`, save-schema fixture, `features/multiplayer/services/trade-ledger.service*.ts` (new) | TR-1 |
+| TR-3 | Trade dialog, presentational, driven by TR-1's view model + `story.trade.*` | `features/multiplayer/ui/dialog/trade-dialog/**` (new), `public/i18n/*.json` | TR-1 |
+| TR-4 | `trade` party channel + `TradeSessionService` + the shared busy test + event-log entries | `party-session.service.ts`, `party-invite.service.ts`, `features/multiplayer/services/activity-busy*.ts` (new), `features/multiplayer/services/trade-session.service*.ts` (new), `mp-event-log*` | TR-2 |
 | TR-5 | Wire it up: the Trade button, the request prompt, the unfinished-trades line, dialog ↔ session | `party-dialog/**`, `trade-request-dialog/**` (new), `trade-dialog/**`, `phaser-game.component.ts`, `public/i18n/*.json` | TR-4 (and TR-3, see below) |
 | TR-6 | `--trade` two-client probe + `__pmdTestApi` trade hooks | `scripts/mp-two-clients.mjs`, `test-api.service.ts` | TR-5 |
 

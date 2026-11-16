@@ -963,7 +963,7 @@ describe('wild recruit — party runs, per account under the shared seed (doc 28
     it('the party wire carries no authorization: no payload names a run, a slot or an acquisition key', () => {
         // Specs execute in Node from the app root (`coop-allies-wiring.spec.ts`).
         const root = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
-        const multiplayer = join(root, 'src/app/shared/lib/multiplayer');
+        const multiplayer = join(root, 'src/app/features/multiplayer/lib');
         for (const file of ['protocol.ts', 'parse.ts']) {
             const source = readFileSync(join(multiplayer, file), 'utf8');
             expect(source).not.toMatch(/runKey|slotKey|acquisitionKey|redeemBy|Idempotency/);

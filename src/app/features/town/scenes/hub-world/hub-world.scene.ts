@@ -42,13 +42,13 @@ import { PlotScene } from '../../../home/scenes/plot.scene';
 import { GuildGroundsScene } from '../district/guild-grounds.scene';
 import { LandingScene } from '../district/landing.scene';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
-import { PartyRejoinService } from '../../../../core/services/party/party-rejoin.service';
-import type { PeerPresence } from '../../../../core/services/party/party-session.service';
+import { PartyRejoinService } from '../../../multiplayer/services/party-rejoin.service';
+import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { KecleonShopDialogComponent } from '../../ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { StorageDialogComponent } from '../../ui/dialog/storage-dialog/storage-dialog.component';
 import { BulletinBoardDialogComponent } from '../../ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
-import { PartyDialogComponent } from '../../../../shared/components/dialog/party-dialog/party-dialog.component';
+import { PartyDialogComponent } from '../../../multiplayer/ui/dialog/party-dialog/party-dialog.component';
 import { PersianBankDialogComponent } from '../../ui/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { AppraisalDialogComponent } from '../../ui/dialog/appraisal-dialog/appraisal-dialog.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
@@ -77,7 +77,7 @@ import { resumeFrozenRaid } from './frozen-raid';
 import { classifyRejoinFollow } from './rejoin-follow';
 import { startPartyRun, type PartyRunResume } from './party-run-start';
 import { parkedDescentBeat } from './parked-descent';
-import { MissionPlanAnswerService } from '../../../../core/services/party/mission-plan-answer';
+import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
 import { HUB_BGM, STORY_BGM } from '../../../../shared/config/music-registry';
 import {
     ACT2_SQUARE_CAST,
@@ -247,8 +247,8 @@ import {
     readableGrowth,
     stackedLineYs,
 } from '../../../../shared/lib/canvas-text/screen-text-size';
-import type { SceneChatBody } from '../../../../shared/lib/chat/scene-chat-layer';
-import { ChatService } from '../../../../core/services/chat/chat.service';
+import type { SceneChatBody } from '../../../multiplayer/lib/chat/scene-chat-layer';
+import { ChatService } from '../../../multiplayer/services/chat.service';
 import { TeamNameService } from '../../../../core/services/team/team-name.service';
 import { CampsService } from '../../../home/services/camps.service';
 import { campNameKey, campPrice } from '../../../home/config/camps.config';
@@ -309,8 +309,8 @@ import { TownRecordsService } from '../../services/town-records.service';
 import { DailyCycleService } from '../../services/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../config/daily-visitor';
 import type { Mission } from '@singularity/pmd-contracts';
-import { peerFacing, townPose } from '../../../../shared/lib/multiplayer/presence-pose';
-import type { RunStartPayload } from '../../../../shared/lib/multiplayer/protocol';
+import { peerFacing, townPose } from '../../../multiplayer/lib/presence-pose';
+import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { followRunIn } from '../district/town-run-follow';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { GateStepInLatch, gateStepInZone } from './gate-step-in';

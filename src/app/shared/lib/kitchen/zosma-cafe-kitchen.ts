@@ -1,6 +1,6 @@
 import { CAFE_ORDER_STATES, type CafeOrderState } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
-import { electHost } from '../multiplayer/host-election';
+import { electHost } from '../../../features/multiplayer/lib/host-election';
 import type { GuestStage, KitchenState } from './kitchen-machine';
 import { cookMenu } from './kitchen-machine';
 import type { KitchenHostInput } from './kitchen-protocol';

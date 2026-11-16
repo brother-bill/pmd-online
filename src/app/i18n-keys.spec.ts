@@ -20,7 +20,7 @@ import { COACH_STEPS } from './core/scenes/restaurant/tutorial/tutorial-coach';
 import type { RosterOrigin } from './core/services/database/database.service';
 import type { LastRunOutcome } from './core/services/dungeon-run/dungeon-run.service';
 import type { ExitDirection } from './features/town/scenes/district/district-exit-signs';
-import type { FriendsOutcomeCode } from './core/services/friends/friends.service';
+import type { FriendsOutcomeCode } from './features/multiplayer/services/friends.service';
 import type { FriendPlotsOutcomeCode } from './features/home/services/friend-plots.service';
 import type { DeedRefusal } from './features/home/services/home-deeds.service';
 import {
@@ -28,7 +28,7 @@ import {
     RESIDENT_MOODS,
     type ResidentRefusal,
 } from './features/home/services/home-residents.service';
-import type { SparBlockReason } from './core/services/party/dojo-session.service';
+import type { SparBlockReason } from './features/multiplayer/services/dojo-session.service';
 import type { HudStage } from './shared/components/overlays/restaurant/hud/restaurant-hud.model';
 import { BOARD_NOTICES } from './features/town/config/board-notices';
 import { CAMP_CHATTER_LINES, CAMP_TALK_LINES } from './features/home/config/camps.config';
@@ -46,12 +46,12 @@ import type { ArmyEndReason, BoutOutcome } from './features/colosseum/lib/coloss
 import type { ColosseumSide, KitRarity } from './features/colosseum/lib/colosseum-types';
 import { KIT_EVENT_EFFECTS, KIT_TEMPLATES, KIT_TYPE_ITEMS } from './features/colosseum/lib/colosseum-kit';
 import { CONSUMABLE_IDS } from './features/colosseum/lib/colosseum-consumables';
-import { EMOTE_REGISTRY, type EmoteKind } from './shared/config/emote-registry';
+import { EMOTE_REGISTRY, type EmoteKind } from './features/multiplayer/config/emote-registry';
 import { FLOWER_COLOURS, FLOWER_SPECIES } from './shared/config/flower-genetics';
 import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './features/home/config/furniture-registry';
 import { HOME_TIERS } from './features/home/config/home.config';
 import { HUB_CAST, HUB_CHATTER, chatterLineKeys } from './features/town/config/hub-chatter';
-import { QUICK_CHAT_GROUPS } from './shared/config/quick-chat.config';
+import { QUICK_CHAT_GROUPS } from './features/multiplayer/config/quick-chat.config';
 import { DAY_MODIFIER_KINDS, DAYS } from './shared/config/restaurant/days.config';
 import { DONENESS_STAGE_WORDS } from './shared/config/restaurant/doneness-look';
 import {
@@ -79,7 +79,7 @@ import { EXTERIOR_ID, type PlacementReason } from './features/home/lib/placement
 import type { StationKind } from './shared/lib/kitchen/kitchen-grid';
 import { UPGRADE_IDS } from './shared/lib/kitchen/kitchen-run';
 import type { RhythmJudgement } from './features/rhythm/lib/rhythm-scoring';
-import type { DojoHazards, DojoItems, DojoMode } from './shared/lib/multiplayer/dojo-ruleset';
+import type { DojoHazards, DojoItems, DojoMode } from './features/multiplayer/lib/dojo-ruleset';
 import { ROSTER_SORTS } from './shared/lib/roster/roster-query';
 import type { LoadingStatus } from './core/services/scene/scene-loading.service';
 import type { StatusWeather } from './shared/lib/status/describe-status';

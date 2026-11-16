@@ -456,7 +456,7 @@ broken, with a message about story progress in the middle of a co-op run.
 
 **The log (ticket 8).**
 
-- A pure bounded ring buffer (`shared/lib/multiplayer/mp-event-log.ts`) owned
+- A pure bounded ring buffer (`features/multiplayer/lib/mp-event-log.ts`) owned
   by a root `MpEventLogService`, with a capacity of `BALANCE.mpEventLogCap`
   (512).
 - Entries: `{ t (ms since the session began), room: 'party' | 'world', dir:
@@ -642,7 +642,7 @@ never sees the log, and nothing in this plan changes the wire or
 | Name | Owner ticket | Read by |
 |---|---|---|
 | `FloorSyncService.hostId` (a `Signal<string \| null>`) | 3 | 8, 9 |
-| `MpEventLogService` (`core/services/party/mp-event-log.service.ts`): `entries()`, `snapshot()` → `MpLogEntry[]`, `summary()` | 8 | 10 |
+| `MpEventLogService` (`features/multiplayer/services/mp-event-log.service.ts`): `entries()`, `snapshot()` → `MpLogEntry[]`, `summary()` | 8 | 10 |
 | `BALANCE.mpEventLogCap` (512), `BALANCE.partyPingPoorMs` (300) | 8 (adds both, so 9 needs no `balance.config.ts` edit) | 8, 9 |
 | `EnemyLiveState.species / level / shiny` | 5 | 5 |
 | `DungeonRunService.partyRun()` (latched at run start) | 2 | 2, 4 |

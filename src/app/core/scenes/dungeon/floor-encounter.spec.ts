@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import '../../../features/story/lib/campaigns';
 import { floorEncounterEnemyId } from '../../../features/story/config/story-floor-encounters.config';
 import type { FloorEncounterDef } from '../../../features/story/config/story-floor-encounters.config';
-import { parseRunStart } from '../../../shared/lib/multiplayer/parse';
+import { parseRunStart } from '../../../features/multiplayer/lib/parse';
 import type { GridPosition } from '../../../shared/lib/dungeon/turn-system';
 import { floorEncounterBeat } from '../../../features/story/lib/party-story';
 import type { PartyStoryWord } from '../../../features/story/lib/party-story';

@@ -1,7 +1,7 @@
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input } from '@angular/core';
 import { BALANCE } from '../../shared/config/balance.config';
-import { DANGER_RANGE_TILES } from '../../shared/lib/multiplayer/floor-state';
+import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SECTIONS } from './wiki.content';
 import { WikiDiscussionComponent } from './wiki-discussion/wiki-discussion.component';

@@ -1,5 +1,5 @@
 import { IQ_SKILLS } from '../../pokemon-data';
-import type { CombatSheet } from '../../multiplayer/protocol';
+import type { CombatSheet } from '../../../../features/multiplayer/lib/protocol';
 import type { DungeonEntity } from './entity-types';
 import { active } from './iq-skills';
 import { BIDE_MOVE } from './move-support';

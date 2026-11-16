@@ -1,5 +1,5 @@
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
-import type { PartyInviteOutcome } from '../../../../../core/services/party/party-invite.service';
+import type { PartyInviteOutcome } from '../../../../../features/multiplayer/services/party-invite.service';
 import type { PresenceLocation } from '../../../../config/scene-registry';
 import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
 

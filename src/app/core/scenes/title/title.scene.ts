@@ -33,9 +33,9 @@ import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamep
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { fadeCameraOut } from '../base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../base/camera-fade-events';
-import { PopulationService } from '../../services/presence/population.service';
-import { populationLine } from '../../../shared/lib/presence/population';
-import type { Population } from '../../../shared/lib/presence/population';
+import { PopulationService } from '../../../features/multiplayer/services/population.service';
+import { populationLine } from '../../../features/multiplayer/lib/presence/population';
+import type { Population } from '../../../features/multiplayer/lib/presence/population';
 import { GraphicsNoticeService } from '../../services/graphics-notice/graphics-notice.service';
 import { phaserRendererInfo } from '../../../shared/lib/rendering/software-renderer';
 import { graphicsNoticeKeys } from '../../../shared/lib/rendering/graphics-advice';

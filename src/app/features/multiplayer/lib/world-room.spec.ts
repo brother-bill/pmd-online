@@ -1,0 +1,842 @@
+import { WORLD_PROTOCOL_VERSION } from '@singularity/pmd-contracts';
+import type { DataPayload } from 'trystero';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { FakeWorldSocket as FakeSocket, fakeCafeState } from '../../../../testing/fake-world-socket';
+import { WorldRoom, WorldTicketRefusal, worldRoomKeyFor, type WorldRoomStatus } from './world-room';
+
+/**
+ * `WorldRoom` against a fake socket: the tests play the relay's side of doc 50
+ * §13 by hand, so nothing here touches the network.
+ */
+
+/** Past the longest single reconnect wait. */
+const longestWait = BALANCE.worldReconnectMaxMs;
+
+const WELCOME = {
+    t: 'welcome',
+    self: 'me',
+    world: { id: 'zosma', name: 'Zosma', capacity: 50 },
+    resume: 'r.tok',
+};
+
+const ALICE = { name: 'Brave Charizard #4821', location: 'hub', x: 10, y: 20, dir: 'down', mv: 0 };
+const BOB = { name: 'Calm Squirtle #0007', location: 'north', x: 1, y: 2, dir: 'up', mv: 0 };
+
+interface Received {
+    action: string;
+    data: DataPayload;
+    peerId: string;
+}
+
+/** `getTicket` is asked at once, so a spec that wants it to fail hands it in here. */
+function harness(getTicket = vi.fn(() => Promise.resolve('ticket-1'))) {
+    const sockets: FakeSocket[] = [];
+    const room = new WorldRoom({
+        url: 'wss://world.test',
+        getTicket,
+        build: 'test-build',
+        createSocket: () => {
+            const socket = new FakeSocket();
+            sockets.push(socket);
+            return socket;
+        },
+        random: () => 0.5,
+    });
+    const events: string[] = [];
+    const received: Received[] = [];
+    const statuses: WorldRoomStatus[] = [];
+    room.onPeerJoin = id => events.push(`join ${id}`);
+    room.onPeerLeave = id => events.push(`leave ${id}`);
+    room.onStatus = status => statuses.push(status);
+    const actions = {
+        presence: room.makeAction('presence'),
+        chat: room.makeAction('chat'),
+        emote: room.makeAction('emote'),
+        runStart: room.makeAction('runStart'),
+        rttProbe: room.makeAction('rttProbe'),
+    };
+    for (const [action, handle] of Object.entries(actions)) {
+        handle.onMessage = (data, context) => {
+            received.push({ action, data, peerId: context.peerId });
+        };
+    }
+    const socket = (): FakeSocket => sockets.at(-1)!;
+    /** Connect, get welcomed, and stand in `key` with `peers` already there. */
+    async function openIn(key: 'hub' | 'north' | 'restaurant' | null, peers: { id: string; d: object }[] = []) {
+        await vi.advanceTimersByTimeAsync(0);
+        room.setRoom(key);
+        socket().open();
+        socket().frame(WELCOME);
+        if (key !== null) socket().frame({ t: 'peers', room: key, join: peers, leave: [] });
+    }
+    return { room, sockets, socket, getTicket, events, received, statuses, actions, openIn };
+}
+
+describe('WorldRoom (doc 50 §7)', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    describe('connect', () => {
+        it('says hello with a ticket, then takes its peer id and world from welcome', async () => {
+            const h = harness();
+            expect(h.room.status()).toEqual({ state: 'connecting' });
+            await vi.advanceTimersByTimeAsync(0);
+            expect(h.sockets).toHaveLength(1);
+            h.socket().open();
+            expect(h.socket().sent).toEqual([
+                { t: 'hello', v: WORLD_PROTOCOL_VERSION, ticket: 'ticket-1', world: 'auto', build: 'test-build' },
+            ]);
+            h.socket().frame(WELCOME);
+            expect(h.room.status()).toEqual({ state: 'open' });
+            expect(h.statuses.at(-1)).toEqual({ state: 'open' });
+            expect(h.room.selfId).toBe('me');
+            expect(h.room.world).toEqual(WELCOME.world);
+        });
+
+        it('announces the room it was given before welcome', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            expect(h.socket().framesOf('room')).toEqual([{ t: 'room', key: 'hub' }]);
+        });
+
+        it('maps presence locations to relay rooms, and dungeon and plot to none', () => {
+            expect(worldRoomKeyFor('north')).toBe('north');
+            expect(worldRoomKeyFor('dungeon')).toBeNull();
+            expect(worldRoomKeyFor('plot')).toBeNull();
+        });
+    });
+
+    describe('presence (the state kind)', () => {
+        it('merges a peer’s tick deltas into a FULL record before the receiver sees it', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            expect(h.events).toEqual(['join alice']);
+            expect(h.received).toEqual([{ action: 'presence', data: ALICE, peerId: 'alice' }]);
+
+            h.socket().frame({ t: 'tick', s: { alice: { x: 11, mv: 1 } } });
+            h.socket().frame({ t: 'tick', s: { alice: { dir: 'left' } } });
+            expect(h.received.slice(1).map(r => r.data)).toEqual([
+                { ...ALICE, x: 11, mv: 1 },
+                { ...ALICE, x: 11, mv: 1, dir: 'left' },
+            ]);
+        });
+
+        it('hands each receiver its own copy, so a handler cannot corrupt the merge', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            (h.received[0].data as Record<string, unknown>)['x'] = 999;
+            h.socket().frame({ t: 'tick', s: { alice: { y: 21 } } });
+            expect(h.received[1].data).toEqual({ ...ALICE, y: 21 });
+        });
+
+        it('ignores a tick for a peer it holds no full record for', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.socket().frame({ t: 'tick', s: { stranger: { x: 1 }, me: { x: 2 } } });
+            expect(h.received).toEqual([]);
+        });
+
+        it('sends the whole record first, then only the changed keys, then nothing for no change', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            const me = { name: 'Team', location: 'hub', x: 0, y: 0, dir: 'down' };
+            void h.actions.presence.send(me);
+            void h.actions.presence.send({ ...me, x: 4 });
+            void h.actions.presence.send({ ...me, x: 4 });
+            void h.actions.presence.send({ ...me, x: 4, dir: 'up' });
+            expect(h.socket().framesOf('state')).toEqual([
+                { t: 'state', a: 'presence', d: me, full: 1 },
+                { t: 'state', a: 'presence', d: { x: 4 } },
+                { t: 'state', a: 'presence', d: { dir: 'up' } },
+            ]);
+        });
+
+        it('sends a key removal as a whole record, since a delta cannot remove', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            void h.actions.presence.send({ x: 0, emote: 'Tackle' });
+            void h.actions.presence.send({ x: 0 });
+            expect(h.socket().framesOf('state').at(-1)).toEqual({ t: 'state', a: 'presence', d: { x: 0 }, full: 1 });
+        });
+
+        it('sends the whole record every partyPresenceIntervalMs', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            void h.actions.presence.send({ x: 0 });
+            void h.actions.presence.send({ x: 1 });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(h.socket().framesOf('state')).toEqual([
+                { t: 'state', a: 'presence', d: { x: 0 }, full: 1 },
+                { t: 'state', a: 'presence', d: { x: 1 } },
+                { t: 'state', a: 'presence', d: { x: 1 }, full: 1 },
+            ]);
+        });
+
+        it('holds presence until welcome and sends it whole with the room', async () => {
+            const h = harness();
+            void h.actions.presence.send({ x: 7 });
+            await h.openIn('hub');
+            const [, room, state] = h.socket().sent;
+            expect(room).toEqual({ t: 'room', key: 'hub' });
+            expect(state).toEqual({ t: 'state', a: 'presence', d: { x: 7 }, full: 1 });
+        });
+
+        it('sends and receives nothing in no room (dungeon, plot)', async () => {
+            const h = harness();
+            await h.openIn(null);
+            const before = h.socket().sent.length;
+            void h.actions.presence.send({ x: 1 });
+            void h.actions.chat.send({ k: 'q', p: 'greet.hello' });
+            expect(h.socket().sent).toHaveLength(before);
+        });
+    });
+
+    describe('chat and emote (the msg kind)', () => {
+        it('pass straight through, to the room or to one peer', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            const line = { k: 'q', p: 'greet.hello', t: '', ts: 1, seq: 1 };
+            void h.actions.chat.send(line);
+            void h.actions.emote.send({ move: 'Tackle' }, { target: 'alice' });
+            expect(h.socket().framesOf('msg')).toEqual([
+                { t: 'msg', a: 'chat', d: line },
+                { t: 'msg', a: 'emote', d: { move: 'Tackle' }, to: 'alice' },
+            ]);
+
+            h.socket().frame({ t: 'msg', a: 'chat', d: line, from: 'alice' });
+            expect(h.received.at(-1)).toEqual({ action: 'chat', data: line, peerId: 'alice' });
+        });
+
+        it('sends one frame per peer when targeted at several', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            void h.actions.emote.send({ move: 'Growl' }, { target: ['alice', 'bob'] });
+            expect(h.socket().framesOf('msg').map(f => f['to'])).toEqual(['alice', 'bob']);
+        });
+    });
+
+    describe('report (audit WORLD-03)', () => {
+        function reportFlag(on: boolean): void {
+            const flags = BALANCE as { worldChatReport: boolean };
+            const before = flags.worldChatReport;
+            flags.worldChatReport = on;
+            onTestFinished(() => void (flags.worldChatReport = before));
+        }
+
+        it('sends one report frame naming the peer and the line, trimmed, and nothing else', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            const before = h.socket().sent.length;
+            expect(h.room.report('alice', '  you are ♪♪♪  ')).toBe(true);
+            expect(h.socket().sent.slice(before)).toEqual([{ t: 'report', peer: 'alice', line: 'you are ♪♪♪' }]);
+        });
+
+        it('reports a peer who has left the room: the relay matches on what they sent', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            expect(h.room.report('gone', 'mean words')).toBe(true);
+            expect(h.socket().framesOf('report')).toEqual([{ t: 'report', peer: 'gone', line: 'mean words' }]);
+        });
+
+        it('sends nothing before welcome, for ourselves, or for a line the contract refuses', async () => {
+            const h = harness();
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            expect(h.room.report('alice', 'early')).toBe(false);
+            h.socket().frame(WELCOME);
+            expect(h.room.report('me', 'my own line')).toBe(false);
+            expect(h.room.report('alice', '   ')).toBe(false);
+            expect(h.room.report('alice', 'x'.repeat(141))).toBe(false);
+            expect(h.room.report('not a peer id!', 'line')).toBe(false);
+            expect(h.socket().framesOf('report')).toEqual([]);
+        });
+
+        it('sends nothing with BALANCE.worldChatReport off: an older relay strikes the frame', async () => {
+            reportFlag(false);
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            expect(h.room.report('alice', 'mean words')).toBe(false);
+            expect(h.socket().framesOf('report')).toEqual([]);
+        });
+
+        it('sends nothing once the room has closed', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            await h.room.leave();
+            expect(h.room.report('alice', 'mean words')).toBe(false);
+        });
+    });
+
+    describe('the café (#4189, doc 75 §2)', () => {
+        function cafeFlag(on: boolean): void {
+            const flags = BALANCE as { worldCafe: boolean };
+            const before = flags.worldCafe;
+            flags.worldCafe = on;
+            onTestFinished(() => void (flags.worldCafe = before));
+        }
+
+        const HELD = fakeCafeState({ status: 'held', chef: { peer: 'alice', since: 1 }, crew: ['alice'] });
+
+        it('keeps the latest café frame in the restaurant, and tells onCafe', async () => {
+            cafeFlag(true);
+            const h = harness();
+            const heard: unknown[] = [];
+            h.room.onCafe = cafe => heard.push(cafe);
+            await h.openIn('restaurant');
+            h.socket().frame({ ...fakeCafeState(), full: 1 });
+            expect(h.room.cafe()).toEqual({ ...fakeCafeState(), full: 1 });
+            h.socket().frame(HELD);
+            expect(h.room.cafe()).toEqual(HELD);
+            expect(heard).toEqual([{ ...fakeCafeState(), full: 1 }, HELD]);
+        });
+
+        it('sends a café request in the restaurant, and returns whether it left', async () => {
+            cafeFlag(true);
+            const h = harness();
+            await h.openIn('restaurant');
+            expect(h.room.sendCafe({ t: 'cafe', op: 'volunteer' })).toBe(true);
+            expect(h.room.sendCafe({ t: 'cafe', op: 'order', dish: 'steak' })).toBe(true);
+            expect(h.socket().framesOf('cafe')).toEqual([
+                { t: 'cafe', op: 'volunteer' },
+                { t: 'cafe', op: 'order', dish: 'steak' },
+            ]);
+        });
+
+        it('sends nothing outside the restaurant, before welcome, or for a frame the contract refuses', async () => {
+            cafeFlag(true);
+            const h = harness();
+            await vi.advanceTimersByTimeAsync(0);
+            h.room.setRoom('restaurant');
+            h.socket().open();
+            expect(h.room.sendCafe({ t: 'cafe', op: 'volunteer' })).toBe(false);
+            h.socket().frame(WELCOME);
+            expect(h.room.sendCafe({ t: 'cafe', op: 'order', dish: 'Not A Dish!' })).toBe(false);
+            expect(h.room.sendCafe({ t: 'cafe', op: 'crew', action: 'accept' })).toBe(false);
+            h.room.setRoom('hub');
+            expect(h.room.sendCafe({ t: 'cafe', op: 'volunteer' })).toBe(false);
+            expect(h.socket().framesOf('cafe')).toEqual([]);
+        });
+
+        it('forgets the café on leaving its room, and drops a frame that lands after', async () => {
+            cafeFlag(true);
+            const h = harness();
+            const heard: unknown[] = [];
+            h.room.onCafe = cafe => heard.push(cafe);
+            await h.openIn('restaurant');
+            h.socket().frame(HELD);
+            h.room.setRoom('hub');
+            expect(h.room.cafe()).toBeNull();
+            expect(heard).toEqual([HELD, null]);
+            // In flight across the room change: not the café we stand in.
+            h.socket().frame(HELD);
+            expect(h.room.cafe()).toBeNull();
+        });
+
+        it('keeps the café across a reconnect, then takes the relay’s fresh one', async () => {
+            cafeFlag(true);
+            const h = harness();
+            await h.openIn('restaurant');
+            h.socket().frame(HELD);
+            h.socket().drop();
+            expect(h.room.cafe()).toEqual(HELD);
+            await vi.advanceTimersByTimeAsync(longestWait);
+            h.socket().open();
+            h.socket().frame(WELCOME);
+            const fresh = { ...fakeCafeState(), full: 1 as const };
+            h.socket().frame(fresh);
+            expect(h.room.cafe()).toEqual(fresh);
+        });
+
+        it('forgets the café when the room closes', async () => {
+            cafeFlag(true);
+            const h = harness();
+            await h.openIn('restaurant');
+            h.socket().frame(HELD);
+            await h.room.leave();
+            expect(h.room.cafe()).toBeNull();
+            expect(h.room.sendCafe({ t: 'cafe', op: 'volunteer' })).toBe(false);
+        });
+
+        it('drops a café frame with an op or field the contract does not know', async () => {
+            cafeFlag(true);
+            const h = harness();
+            await h.openIn('restaurant');
+            h.socket().frame({ ...HELD, status: 'brewing' });
+            h.socket().frame({ ...HELD, orders: [{ id: 'o1', from: 'amy', dish: 'steak', st: 'burnt' }] });
+            expect(h.room.cafe()).toBeNull();
+        });
+
+        it('with BALANCE.worldCafe off, neither keeps a café nor sends one: an older relay strikes the frame', async () => {
+            cafeFlag(false);
+            const h = harness();
+            await h.openIn('restaurant');
+            h.socket().frame(HELD);
+            expect(h.room.cafe()).toBeNull();
+            expect(h.room.sendCafe({ t: 'cafe', op: 'volunteer' })).toBe(false);
+            expect(h.socket().framesOf('cafe')).toEqual([]);
+        });
+    });
+
+    describe('the phase-1 allow-list', () => {
+        it('never lets a send on any other action reach the socket', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            const before = [...h.socket().sent];
+            void h.actions.runStart.send({ dungeon: 'tiny-woods' });
+            void h.actions.rttProbe.send({ id: 1, at: 0 }, { target: 'alice' });
+            void h.room.makeAction('tblIntent').send({ a: 1 });
+            expect(h.socket().sent).toEqual(before);
+        });
+
+        it('sends a targeted action (the party invite) only to a peer, never to the room', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            const invite = h.room.makeAction('pInvite');
+            void invite.send({ c: 'ABCDEF', v: 1 });
+            void invite.send({ c: 'ABCDEF', v: 1 }, { target: null });
+            expect(h.socket().framesOf('msg')).toEqual([]);
+            void invite.send({ c: 'ABCDEF', v: 1 }, { target: 'alice' });
+            expect(h.socket().framesOf('msg')).toEqual([
+                { t: 'msg', a: 'pInvite', d: { c: 'ABCDEF', v: 1 }, to: 'alice' },
+            ]);
+        });
+
+        it('sends the targeted pair from no room too: away in a dungeon, busy is still an answer', async () => {
+            const h = harness();
+            await h.openIn(null);
+            const reply = h.room.makeAction('pInviteRe');
+            void h.actions.chat.send({ k: 'q', p: 'x' });
+            void reply.send({ r: 'busy' }, { target: 'alice' });
+            expect(h.socket().framesOf('msg')).toEqual([{ t: 'msg', a: 'pInviteRe', d: { r: 'busy' }, to: 'alice' }]);
+        });
+
+        it('delivers nothing on an action outside it, even if the relay sends one', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            h.received.length = 0;
+            h.socket().frame({ t: 'msg', a: 'runStart', d: { dungeon: 'x' }, from: 'alice' });
+            h.socket().frame({ t: 'msg', a: 'presence', d: { x: 1 }, from: 'alice' });
+            expect(h.received).toEqual([]);
+        });
+    });
+
+    describe('rooms', () => {
+        it('turns a room change into leave-then-join', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            h.events.length = 0;
+            h.room.setRoom('north');
+            expect(h.socket().framesOf('room').at(-1)).toEqual({ t: 'room', key: 'north' });
+            h.socket().frame({ t: 'peers', room: 'north', join: [{ id: 'bob', d: BOB }], leave: ['alice'] });
+            expect(h.events).toEqual(['leave alice', 'join bob']);
+            expect(Object.keys(h.room.getPeers())).toEqual(['bob']);
+        });
+
+        it('treats peers into no room as everyone leaving', async () => {
+            const h = harness();
+            await h.openIn('hub', [
+                { id: 'alice', d: ALICE },
+                { id: 'bob', d: BOB },
+            ]);
+            h.events.length = 0;
+            h.room.setRoom(null);
+            h.socket().frame({ t: 'peers', room: null, join: [], leave: [] });
+            expect(h.events).toEqual(['leave alice', 'leave bob']);
+        });
+
+        it('reports a single arrival and departure', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.socket().frame({ t: 'peers', room: 'hub', join: [{ id: 'bob', d: BOB }], leave: [] });
+            h.socket().frame({ t: 'peers', room: 'hub', join: [], leave: ['bob'] });
+            expect(h.events).toEqual(['join bob', 'leave bob']);
+        });
+    });
+
+    describe('invalid frames', () => {
+        it('are dropped, and the session carries on', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            h.received.length = 0;
+            h.events.length = 0;
+            h.socket().raw('{"t":"tick"');
+            h.socket().raw(new ArrayBuffer(8));
+            h.socket().frame({ t: 'roster', who: [] });
+            h.socket().frame({ t: 'tick', s: { alice: { pos: { x: 1 } } } });
+            h.socket().frame({ t: 'tick', s: { alice: { mv: true } } });
+            h.socket().frame({ t: 'peers', room: 'dungeon', join: [], leave: ['alice'] });
+            h.socket().frame({ t: 'msg', a: 'chat', d: { k: 'q' } });
+            h.socket().frame({ t: 'brandNew', anything: 1 });
+            expect(h.received).toEqual([]);
+            expect(h.events).toEqual([]);
+            expect(h.room.status()).toEqual({ state: 'open' });
+
+            h.socket().frame({ t: 'tick', s: { alice: { x: 12 } } });
+            expect(h.received).toEqual([{ action: 'presence', data: { ...ALICE, x: 12 }, peerId: 'alice' }]);
+        });
+
+        it('drops a message from a peer not in our room', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.socket().frame({ t: 'msg', a: 'chat', d: { k: 'q', p: 'x' }, from: 'stranger' });
+            expect(h.received).toEqual([]);
+        });
+
+        it('takes the targeted invite pair from anyone in the world, in any room or none', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            const invites: string[] = [];
+            h.room.makeAction('pInvite').onMessage = (_data, context) => {
+                invites.push(context.peerId);
+            };
+            h.socket().frame({ t: 'msg', a: 'pInvite', d: { c: 'ABCDEF', v: 1 }, from: 'bob-in-north' });
+            // Never our own id echoed back.
+            h.socket().frame({ t: 'msg', a: 'pInvite', d: { c: 'ABCDEF', v: 1 }, from: 'me' });
+            expect(invites).toEqual(['bob-in-north']);
+            // Room traffic from the same stranger is still dropped.
+            h.socket().frame({ t: 'msg', a: 'chat', d: { k: 'q', p: 'x' }, from: 'bob-in-north' });
+            expect(h.received).toEqual([]);
+        });
+
+        it('drops room traffic that arrives before welcome', async () => {
+            const h = harness();
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            h.socket().frame({ t: 'peers', room: 'hub', join: [{ id: 'alice', d: ALICE }], leave: [] });
+            expect(h.events).toEqual([]);
+        });
+
+        it('does not send a payload the relay cannot carry', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            const before = h.socket().sent.length;
+            void h.actions.chat.send({ nested: { no: 1 } });
+            void h.actions.chat.send(['not', 'a', 'record']);
+            void h.actions.chat.send({ t: 'x'.repeat(5000) });
+            expect(h.socket().sent).toHaveLength(before);
+        });
+    });
+
+    describe('reconnect', () => {
+        it('after bye{restart}, reconnects with resume instead of a new ticket', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            const first = h.socket();
+            first.frame({ t: 'bye', reason: 'restart' });
+            expect(h.room.status()).toEqual({ state: 'reconnecting', attempt: 1 });
+            expect(first.closedWith).toBe(1000);
+
+            await vi.advanceTimersByTimeAsync(longestWait);
+            expect(h.sockets).toHaveLength(2);
+            h.socket().open();
+            expect(h.socket().sent[0]).toEqual({
+                t: 'hello',
+                v: WORLD_PROTOCOL_VERSION,
+                resume: 'r.tok',
+                world: 'zosma',
+                build: 'test-build',
+            });
+            expect(h.getTicket).toHaveBeenCalledTimes(1);
+
+            h.socket().frame({ ...WELCOME, resume: 'r.tok2' });
+            expect(h.room.status()).toEqual({ state: 'open' });
+            expect(h.socket().framesOf('room')).toEqual([{ t: 'room', key: 'hub' }]);
+        });
+
+        it('after an unexpected close, reconnects with resume too', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.socket().drop();
+            await vi.advanceTimersByTimeAsync(longestWait);
+            h.socket().open();
+            expect(h.socket().sent[0]).toMatchObject({ t: 'hello', resume: 'r.tok' });
+            expect(h.socket().sent[0]).not.toHaveProperty('ticket');
+        });
+
+        it('keeps peers through the gap, then drops the ones the new snapshot lacks', async () => {
+            const h = harness();
+            await h.openIn('hub', [
+                { id: 'alice', d: ALICE },
+                { id: 'bob', d: BOB },
+            ]);
+            h.socket().drop();
+            expect(Object.keys(h.room.getPeers())).toEqual(['alice', 'bob']);
+            h.events.length = 0;
+
+            await vi.advanceTimersByTimeAsync(longestWait);
+            h.socket().open();
+            h.socket().frame(WELCOME);
+            h.socket().frame({ t: 'peers', room: 'hub', join: [{ id: 'alice', d: ALICE }], leave: [] });
+            expect(h.events).toEqual(['leave bob']);
+        });
+
+        it(`gives up as closed(lost) after worldReconnectMaxTries failed attempts`, async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            h.socket().drop();
+            for (let attempt = 1; attempt <= BALANCE.worldReconnectMaxTries; attempt++) {
+                expect(h.room.status()).toEqual({ state: 'reconnecting', attempt });
+                await vi.advanceTimersByTimeAsync(longestWait);
+                h.socket().drop();
+            }
+            expect(h.room.status()).toEqual({ state: 'closed', reason: 'lost' });
+            expect(h.events.at(-1)).toBe('leave alice');
+            const count = h.sockets.length;
+            await vi.advanceTimersByTimeAsync(longestWait * 4);
+            expect(h.sockets).toHaveLength(count);
+        });
+
+        it('waits a jittered, bounded delay between attempts', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.socket().drop();
+            // random() is 0.5: halfway between base and base × 2 on the first attempt.
+            const wait = BALANCE.worldReconnectBaseMs * 1.5;
+            await vi.advanceTimersByTimeAsync(wait - 1);
+            expect(h.sockets).toHaveLength(1);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(h.sockets).toHaveLength(2);
+        });
+
+        it('falls back to a fresh ticket when the resume token is refused', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.socket().frame({ t: 'bye', reason: 'restart' });
+            await vi.advanceTimersByTimeAsync(longestWait);
+            h.socket().open();
+            h.socket().frame({ t: 'refuse', reason: 'auth' });
+            await vi.advanceTimersByTimeAsync(longestWait);
+            h.socket().open();
+            expect(h.socket().sent[0]).toMatchObject({ t: 'hello', ticket: 'ticket-1', world: 'zosma' });
+            expect(h.getTicket).toHaveBeenCalledTimes(2);
+        });
+
+        it('stops for good on a refusal or a final bye', async () => {
+            const full = harness();
+            await vi.advanceTimersByTimeAsync(0);
+            full.socket().open();
+            full.socket().frame({ t: 'refuse', reason: 'full' });
+            expect(full.room.status()).toEqual({ state: 'closed', reason: 'full' });
+
+            const moved = harness();
+            await moved.openIn('hub');
+            moved.socket().frame({ t: 'bye', reason: 'moved' });
+            expect(moved.room.status()).toEqual({ state: 'closed', reason: 'moved' });
+
+            await vi.advanceTimersByTimeAsync(longestWait * 4);
+            expect(full.sockets).toHaveLength(1);
+            expect(moved.sockets).toHaveLength(1);
+        });
+    });
+
+    describe('a relay newer than this build (audit LIB-32)', () => {
+        it('keeps a roster whose one entry names a room this build does not know', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            const alice = { id: 'alice', alias: 'Brave Charizard #4821', room: 'hub' };
+            const bob = { id: 'bob', alias: 'Calm Squirtle #0007', room: 'north' };
+            h.socket().frame({ t: 'roster', full: 1, set: [alice, bob], drop: [] });
+            // Bob walks into a room added after this build: he is dropped, not left stale in north.
+            h.socket().frame({ t: 'roster', set: [{ ...bob, room: 'beach' }, { ...alice, pt: '3fa' }], drop: [] });
+            expect(h.room.roster()).toEqual([{ ...alice, pt: '3fa' }]);
+            // And comes back with his next entry this build can read.
+            h.socket().frame({ t: 'roster', set: [bob], drop: [] });
+            expect(h.room.roster()).toEqual([{ ...alice, pt: '3fa' }, bob]);
+        });
+
+        it('keeps the readable peers and tick deltas, and treats an unreadable joiner as gone', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            h.events.length = 0;
+            h.received.length = 0;
+            h.socket().frame({
+                t: 'peers',
+                room: 'hub',
+                join: [
+                    { id: 'bob', d: BOB },
+                    { id: 'alice', d: { ...ALICE, gear: { nested: 1 } } },
+                ],
+                leave: [],
+            });
+            expect(h.events).toEqual(['leave alice', 'join bob']);
+            h.received.length = 0;
+            h.socket().frame({ t: 'tick', s: { bob: { x: 5 }, carol: { pos: [1] } } });
+            expect(h.received).toEqual([{ action: 'presence', data: { ...BOB, x: 5 }, peerId: 'bob' }]);
+        });
+
+        it('reads an unknown refusal as version, "Update to join Zosma"', async () => {
+            const h = harness();
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            h.socket().frame({ t: 'refuse', reason: 'maintenance' });
+            expect(h.room.status()).toEqual({ state: 'closed', reason: 'version' });
+            await vi.advanceTimersByTimeAsync(longestWait * 4);
+            expect(h.sockets).toHaveLength(1);
+        });
+
+        it('ends on an unknown bye without reconnecting into it', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.socket().frame({ t: 'bye', reason: 'bored' });
+            expect(h.room.status()).toEqual({ state: 'closed', reason: 'moved' });
+            await vi.advanceTimersByTimeAsync(longestWait * 4);
+            expect(h.sockets).toHaveLength(1);
+        });
+    });
+
+    describe('a ticket api-time will not mint', () => {
+        it('ends the room refused at once, rather than as five failed attempts', async () => {
+            for (const reason of ['auth', 'closed'] as const) {
+                const h = harness(vi.fn(() => Promise.reject(new WorldTicketRefusal(reason))));
+                await vi.advanceTimersByTimeAsync(0);
+                expect(h.room.status()).toEqual({ state: 'closed', reason });
+                await vi.advanceTimersByTimeAsync(longestWait * 6);
+                expect(h.getTicket).toHaveBeenCalledTimes(1);
+                expect(h.sockets).toHaveLength(0);
+            }
+        });
+
+        it('still retries a ticket that simply failed', async () => {
+            const getTicket = vi.fn(() => Promise.resolve('ticket-1'));
+            getTicket.mockImplementationOnce(() => Promise.reject(new Error('offline')));
+            const h = harness(getTicket);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(h.room.status()).toEqual({ state: 'reconnecting', attempt: 1 });
+            await vi.advanceTimersByTimeAsync(longestWait);
+            expect(h.getTicket).toHaveBeenCalledTimes(2);
+            expect(h.sockets).toHaveLength(1);
+        });
+    });
+
+    describe('leave()', () => {
+        it('closes the socket cleanly and never reconnects', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            const socket = h.socket();
+            const sentBefore = socket.sent.length;
+            h.events.length = 0;
+
+            await h.room.leave();
+            expect(socket.closedWith).toBe(1000);
+            expect(h.room.status()).toEqual({ state: 'closed', reason: 'left' });
+            expect(h.events).toEqual([]);
+            expect(h.room.getPeers()).toEqual({});
+
+            void h.actions.chat.send({ k: 'q', p: 'greet.bye' });
+            void h.actions.presence.send({ x: 1 });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs + longestWait * 10);
+            expect(socket.sent).toHaveLength(sentBefore);
+            expect(h.sockets).toHaveLength(1);
+        });
+
+        it('while the ticket is still being fetched, opens nothing', async () => {
+            const h = harness();
+            await h.room.leave();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(h.sockets).toHaveLength(0);
+        });
+    });
+
+    describe('away and the roster (#1114)', () => {
+        it('sends away with no room, a plot as plain no room, and drops an id the contract refuses', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.room.setRoom(null, 'tiny-woods');
+            h.room.setRoom(null, 'tiny-woods');
+            h.room.setRoom(null);
+            h.room.setRoom(null, 'Tiny Woods!');
+            h.room.setRoom('hub', 'tiny-woods');
+            expect(h.socket().framesOf('room')).toEqual([
+                { t: 'room', key: 'hub' },
+                { t: 'room', key: null, away: 'tiny-woods' },
+                { t: 'room', key: null },
+                { t: 'room', key: 'hub' },
+            ]);
+        });
+
+        it('keeps the world roster from a full snapshot and its deltas', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            const seen: unknown[] = [];
+            h.room.onRoster = roster => seen.push(roster);
+            const alice = { id: 'alice', alias: 'Brave Charizard #4821', room: 'hub', pt: '3fa' };
+            const bob = { id: 'bob', alias: 'Calm Squirtle #0007', room: null, away: 'tiny-woods' };
+            h.socket().frame({ t: 'roster', full: 1, set: [alice, bob], drop: [] });
+            h.socket().frame({ t: 'roster', set: [{ ...alice, room: 'north' }], drop: ['bob'] });
+            expect(h.room.roster()).toEqual([{ ...alice, room: 'north' }]);
+            expect(seen).toHaveLength(2);
+            h.socket().frame({ t: 'roster', full: 1, set: [bob], drop: [] });
+            expect(h.room.roster()).toEqual([bob]);
+        });
+
+        it('parks a socket lost while away, and reconnects with resume on the way back to town', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.room.setRoom(null, 'tiny-woods');
+            h.socket().drop();
+            expect(h.room.status()).toEqual({ state: 'parked' });
+            await vi.advanceTimersByTimeAsync(longestWait * 20);
+            expect(h.sockets).toHaveLength(1);
+            // Still away on a later floor: still parked.
+            h.room.setRoom(null, 'tiny-woods');
+            await vi.advanceTimersByTimeAsync(longestWait);
+            expect(h.sockets).toHaveLength(1);
+
+            h.room.setRoom('hub');
+            await vi.advanceTimersByTimeAsync(0);
+            expect(h.sockets).toHaveLength(2);
+            h.socket().open();
+            expect(h.socket().framesOf('hello')[0]).toMatchObject({ resume: 'r.tok' });
+            h.socket().frame(WELCOME);
+            expect(h.socket().framesOf('room')).toEqual([{ t: 'room', key: 'hub' }]);
+        });
+
+        it('asks for a fresh ticket once the parked resume token has expired', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.room.setRoom(null, 'tiny-woods');
+            h.socket().drop();
+            await vi.advanceTimersByTimeAsync(BALANCE.worldResumeTtlMs + 1);
+            h.room.setRoom('south');
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            expect(h.socket().framesOf('hello')[0]).toMatchObject({ ticket: 'ticket-1' });
+            expect(h.socket().framesOf('hello')[0]).not.toHaveProperty('resume');
+        });
+
+        it('holds a retry already pending when the run begins', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.socket().drop();
+            expect(h.room.status()).toEqual({ state: 'reconnecting', attempt: 1 });
+            h.room.setRoom(null, 'tiny-woods');
+            expect(h.room.status()).toEqual({ state: 'parked' });
+            await vi.advanceTimersByTimeAsync(longestWait * 5);
+            expect(h.sockets).toHaveLength(1);
+        });
+    });
+
+    describe('the rest of the Room shape', () => {
+        it('throws on media and request actions', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            expect(() => h.room.addStream()).toThrow(/no media/);
+            expect(() => h.room.addTrack()).toThrow(/no media/);
+            expect(() => h.room.makeAction('probe', { kind: 'request' })).toThrow(/request/);
+        });
+
+        it('pings a peer in the room with the socket’s latest round trip', async () => {
+            const h = harness();
+            await vi.advanceTimersByTimeAsync(0);
+            h.room.setRoom('hub');
+            h.socket().open();
+            await vi.advanceTimersByTimeAsync(40);
+            h.socket().frame(WELCOME);
+            await vi.advanceTimersByTimeAsync(25);
+            h.socket().frame({ t: 'peers', room: 'hub', join: [{ id: 'alice', d: ALICE }], leave: [] });
+            await expect(h.room.ping('nobody')).rejects.toThrow();
+            await expect(h.room.ping('alice')).resolves.toBe(25);
+        });
+    });
+});
+

@@ -9,9 +9,9 @@ import type {
 import { createEntityStats } from './entity-stats-factory';
 import { megaFormeByName } from '../../pokemon-data';
 import { DEFAULT_PMD_STAT_STAGES } from '../../pokemon-data/pmd-types';
-import type { CombatSheet } from '../../multiplayer/protocol';
+import type { CombatSheet } from '../../../../features/multiplayer/lib/protocol';
 import { resetTravelSpeed } from './travel-speed';
-import { parsePresenceStatuses } from '../../multiplayer/party-status';
+import { parsePresenceStatuses } from '../../../../features/multiplayer/lib/party-status';
 
 /**
  * Sprite-less grid marker mirroring a remote teammate (doc 10 §2): it makes

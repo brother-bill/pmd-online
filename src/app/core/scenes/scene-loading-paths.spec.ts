@@ -85,7 +85,7 @@ const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; ro
         routes: ['Colosseum → the map it was opened from'] },
     { file: 'core/scenes/dungeon/dungeon.scene.ts', calls: { transitionTo: 2, transitionToKey: 2 },
         routes: ['Dungeon → Square (every run end)', 'Tutorial → Plot (skip home)', 'Tutorial → Plot (home granted)', 'Tutorial → Beach'] },
-    { file: 'core/services/party/spar-arena-entry.service.ts', calls: { transitionTo: 1 },
+    { file: 'features/multiplayer/services/spar-arena-entry.service.ts', calls: { transitionTo: 1 },
         routes: ['Any world scene → Dungeon (a spar starts)'] },
     { file: 'core/services/test-api/test-api.service.ts', calls: { transitionTo: 1 },
         routes: ['test API → Dungeon'] },

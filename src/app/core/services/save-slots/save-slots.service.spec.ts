@@ -6,7 +6,7 @@ import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { StoryDevStateService } from '../../../features/story/services/story-dev-state.service';
 import { StoryStateService } from '../../../features/story/services/story-state.service';
 import { SyncService } from '../sync/sync.service';
-import { rememberParty, recallParty } from '../party/remembered-party';
+import { rememberParty, recallParty } from '../../../features/multiplayer/services/remembered-party';
 import {
     SAVE_SLOT_POINTER_KEY,
     activeSaveSlot,

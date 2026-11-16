@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { DistrictScene } from '../district/district.scene';
 import type { DistrictPoi } from '../district/district-poi';
 import { DISTRICT_DEPTHS } from '../district/district-plumbing';
-import type { PeerPresence } from '../../../../core/services/party/party-session.service';
+import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { SALTLIGHT_LAMP } from '../district/act2-landing-cutscenes';

@@ -10,7 +10,7 @@ import {
     devToolsAllowed,
 } from './debug-tools.service';
 import { DEV_TOOL_TOGGLES, DEV_TOOL_TOGGLES_KEY, readDevToolToggles } from './dev-tool-toggles';
-import { mplog } from '../../../shared/lib/multiplayer/mp-debug';
+import { mplog } from '../../../features/multiplayer/lib/mp-debug';
 
 /**
  * Who gets the developer tools (owner, 2026-10-12; one flag and one gate

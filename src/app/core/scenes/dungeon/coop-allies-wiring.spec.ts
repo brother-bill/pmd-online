@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const APP = join(nodeProcess?.cwd() ?? '', 'src/app');
 const sceneSource = readFileSync(join(APP, 'core/scenes/dungeon/dungeon.scene.ts'), 'utf8');
-const sessionSource = readFileSync(join(APP, 'core/services/party/party-session.service.ts'), 'utf8');
+const sessionSource = readFileSync(join(APP, 'features/multiplayer/services/party-session.service.ts'), 'utf8');
 
 /** The text of a brace-delimited block starting at the first `opener`. */
 function blockAfter(source: string, opener: string): string {

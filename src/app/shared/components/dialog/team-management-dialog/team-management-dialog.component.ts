@@ -22,7 +22,7 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { PartySessionService } from '../../../../features/multiplayer/services/party-session.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';

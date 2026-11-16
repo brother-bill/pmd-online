@@ -8,8 +8,8 @@ vi.mock('phaser', async () =>
 
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { calculatePMDDamage, PMD_VARIABLE_DAMAGE } from '../../pokemon-data';
-import type { CombatSheet, FloorEvent, ReplicatedHit } from '../../multiplayer/protocol';
-import { parseFloorEvent } from '../../multiplayer/parse';
+import type { CombatSheet, FloorEvent, ReplicatedHit } from '../../../../features/multiplayer/lib/protocol';
+import { parseFloorEvent } from '../../../../features/multiplayer/lib/parse';
 import { gameplayRng, seedGameplayRng } from '../rng';
 import { CombatResolver } from './combat-resolver';
 import type { DungeonEntity } from './entity-types';

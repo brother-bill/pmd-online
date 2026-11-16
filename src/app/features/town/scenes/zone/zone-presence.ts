@@ -1,4 +1,4 @@
-import type { PeerPresence } from '../../../../core/services/party/party-session.service';
+import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 
 /** A missing zone id is not proof that a peer stands in this painting. */
 export function peersInZone<T extends PeerPresence>(peers: readonly T[], slug: string): T[] {

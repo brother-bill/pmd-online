@@ -4,7 +4,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { groupTurn, turnDurationMs } from './colosseum-waves';
 import { DegradeMonitor, median, tierBudget } from './colosseum-degrade';
 import { CROWD_EMOTES, FANS_OF } from './colosseum-crowd';
-import { getEmoteDef } from '../../../shared/config/emote-registry';
+import { getEmoteDef } from '../../multiplayer/config/emote-registry';
 
 const strike = (id: string, ...targets: string[]): ColosseumEvent => ({
     k: 'strike',

@@ -60,7 +60,7 @@ import {
     type RhythmChartIdentity,
     type RhythmHit,
 } from '../lib/rhythm-sync';
-import type { RhythmRejection } from '../../../shared/lib/multiplayer/rhythm-protocol';
+import type { RhythmRejection } from '../../multiplayer/lib/rhythm-protocol';
 import { MusicService, type SyncedPrepareResult } from '../../../core/services/music/music.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import {

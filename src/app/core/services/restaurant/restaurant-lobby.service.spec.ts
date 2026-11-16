@@ -1,11 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DEFAULT_BLUEPRINT_ID } from '../../../shared/config/restaurant/blueprints';
-import type { TableHostOptions, TableState } from '../../../shared/lib/multiplayer/seq-table';
-import { initialTableState } from '../../../shared/lib/multiplayer/seq-table';
+import type { TableHostOptions, TableState } from '../../../features/multiplayer/lib/seq-table';
+import { initialTableState } from '../../../features/multiplayer/lib/seq-table';
 import { ServerClock } from '../clock/server-clock.service';
-import { PartySessionService } from '../party/party-session.service';
-import { TableSessionService } from '../party/table-session.service';
+import { PartySessionService } from '../../../features/multiplayer/services/party-session.service';
+import { TableSessionService } from '../../../features/multiplayer/services/table-session.service';
 import { ProgressService } from '../progress/progress.service';
 import { RESTAURANT_GAME_ID, RESTAURANT_TABLE_ID, parseRestaurantStart, quickStartConfig } from './restaurant-lobby';
 import { RestaurantLobbyService } from './restaurant-lobby.service';

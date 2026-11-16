@@ -89,7 +89,7 @@ within a week. Check the last CI run.
   `region` and `zone`
 - `src/app/shared/lib/dungeon/turn-system/` — turn engine, combat, status, AI, items
 - `src/app/shared/lib/dungeon/progression/` — XP, level-up, recruitment, rank, evolution
-- `src/app/shared/lib/multiplayer/` — pure floor-host protocol (reducer + validator + hash)
+- `src/app/features/multiplayer/lib/` — pure floor-host protocol (reducer + validator + hash)
 - `src/app/shared/config/` — dungeon registry (104), items (723 entries, of
   which 475 furniture/swatch rows — the 2026-10-12 recount under "Size"
   above; the old "526, of which 313 furniture" was the 2026-09-21 registry),
@@ -195,7 +195,7 @@ One line per merged pmd-online PR, from `git log origin/main` (UTC day, so
 - **#467** fix(ui): `--pmd-info` / `--pmd-ok` / `--pmd-warn` tokens; no `--pmd-menu-border` inside a border shorthand
 - **#468** docs: design-doc status passthrough; this section's first half
 - **#469** feat(status): Whiffer, Sleepless and Embargo, each off the move that causes it (doc 30 §1.1)
-- **#470** fix(multiplayer): one `electHost` (`shared/lib/multiplayer/host-election.ts`) for the floor, Play Yard tables, dojo lobby, restaurant and spar betting pool; the 8-player party cap is enforced on join (`partyFull`, and `admittedOnly` drops the joiner's traffic)
+- **#470** fix(multiplayer): one `electHost` (`features/multiplayer/lib/host-election.ts`) for the floor, Play Yard tables, dojo lobby, restaurant and spar betting pool; the 8-player party cap is enforced on join (`partyFull`, and `admittedOnly` drops the joiner's traffic)
 - **#471** perf(minimap): the wall layer is cached; a blink redraws markers only
 - **#472** fix(errors): unhandled rejections reach `CrashReportService`; the dungeon's fire-and-forget save writes `.catch(reportRejection(where))`
 - **#473** fix(multiplayer): Play Yard table intents are sequenced, acked and resent (doc 39 §2.10)
@@ -254,7 +254,7 @@ object layer).
 - **Minigame contract** — `shared/lib/minigames/minigame-def.ts`: pure,
   deterministic, serializable, no wall clock in state, `legal()` as the sole
   validator. Adding a game is a data change, not a protocol change.
-- **`SeqTable`** — `shared/lib/multiplayer/seq-table.ts`, a SIBLING of
+- **`SeqTable`** — `features/multiplayer/lib/seq-table.ts`, a SIBLING of
   `floor-host.ts`/`floor-state.ts` (both untouched; the combat golden is green).
   Six `tbl*` Trystero channels on `PartySessionService` (`tblIntent`,
   `tblEvent`, `tblHello`, `tblBye`, `tblSnapReq`, `tblSnap`), opener-hosts with
@@ -479,9 +479,9 @@ exists.
   (`shared/lib/dungeon/turn-system/reinforcement-authority.spec.ts`).
 - ~~**MP: peer→host intents have no ack or retry.**~~ **Closed**
   (2026-09-28): the dungeon-floor channel is sequenced, acked and
-  resent since 2026-09-25 (`cd75f766`; `shared/lib/multiplayer/intent-outbox.ts`,
+  resent since 2026-09-25 (`cd75f766`; `features/multiplayer/lib/intent-outbox.ts`,
   `intent-seen.ts`, `floor-sync.service.ts:62-63`), the dojo lobby since
-  #466 (`core/services/party/spar-lobby-link.ts`), and the Play Yard table
+  #466 (`features/multiplayer/services/spar-lobby-link.ts`), and the Play Yard table
   channel since 2026-09-28 (`TableHost.receive` in `seq-table.ts`, the outbox
   in `table-session.service.ts`). Finding: [audit F6](docs/audit/2026-09-11-p2p-plumbing.md);
   design and per-channel status: [doc 39](docs/design/39-intent-reliability.md)

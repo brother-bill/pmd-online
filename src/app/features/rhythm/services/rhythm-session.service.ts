@@ -7,7 +7,7 @@ import {
     type RhythmNudgeReceived,
 } from '../lib/rhythm-nudge';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { electHost } from '../../../shared/lib/multiplayer/host-election';
+import { electHost } from '../../multiplayer/lib/host-election';
 import {
     RHYTHM_LIMITS,
     RHYTHM_VERSION,
@@ -17,7 +17,7 @@ import {
     type RhythmRejection,
     type RhythmRunIdentity,
     type RhythmTimeBase,
-} from '../../../shared/lib/multiplayer/rhythm-protocol';
+} from '../../multiplayer/lib/rhythm-protocol';
 import {
     anchorAt,
     appendHits,

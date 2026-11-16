@@ -1,8 +1,8 @@
 import type Phaser from 'phaser';
-import type { OverheadStack } from '../../../../shared/lib/chat/overhead-stack';
+import type { OverheadStack } from '../../../multiplayer/lib/chat/overhead-stack';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { ChatBubbleManager, resolveBubbleAnchor } from '../../../../shared/lib/chat/chat-bubbles';
-import type { BubbleLike } from '../../../../shared/lib/chat/chat-bubbles';
+import { ChatBubbleManager, resolveBubbleAnchor } from '../../../multiplayer/lib/chat/chat-bubbles';
+import type { BubbleLike } from '../../../multiplayer/lib/chat/chat-bubbles';
 import { HUB_CAST } from '../../config/hub-chatter';
 import type { HubCastId } from '../../config/hub-chatter';
 import type { ChatterPlay, HubChatterService } from '../../../story/services/hub-chatter.service';

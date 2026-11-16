@@ -178,9 +178,9 @@ describe('no surface keeps its own copy of the badge', () => {
         '../features/town/ui/hub-menu/hub-menu.component.ts',
         'components/dialog/team-management-dialog/team-management-dialog.component.ts',
         'components/overlays/dungeon-hud-overlay/party-sidebar.component.ts',
-        'components/dialog/party-dialog/party-dialog.component.ts',
+        '../features/multiplayer/ui/dialog/party-dialog/party-dialog.component.ts',
         '../features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component.ts',
-        'components/overlays/chat/chat-widget.component.ts',
+        '../features/multiplayer/ui/chat/chat-widget.component.ts',
         '../features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts',
     ];
 

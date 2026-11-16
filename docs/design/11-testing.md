@@ -48,7 +48,7 @@ targets and the shared infrastructure.
 | Items (06) | every `ItemEffect` executor, bag cap enforcement, Reviver intercept ordering, throw trajectory/first-hit resolution |
 | Status (07) | immunity matrix (type × status × held item × isBoss), tick damage/durations, canAct/actionOverride rolls, secondary-proc rates, mainline→PMD stat-stage mapping |
 | Persistence (09) | save snapshot round-trip, schemaVersion migration hook, restore/push/fork decision logic |
-| Multiplayer (10) | event-application determinism, host election/migration, ~~combat-lock join/leave ordering~~ danger-scoped round gating, state-hash function. (Corrected 2026-10-12: the room combat lock was never built — doc 10 §2.1 rule 4b. What is pinned instead is the derived combat: free roam, engaged players gate the round and free-roamers do not, an attack engages from any range, combat ends when the last in-range enemy dies — `shared/lib/multiplayer/floor-sim.spec.ts:349`, `:369`, `:390`, `:406`.) |
+| Multiplayer (10) | event-application determinism, host election/migration, ~~combat-lock join/leave ordering~~ danger-scoped round gating, state-hash function. (Corrected 2026-10-12: the room combat lock was never built — doc 10 §2.1 rule 4b. What is pinned instead is the derived combat: free roam, engaged players gate the round and free-roamers do not, an attack engages from any range, combat ends when the last in-range enemy dies — `features/multiplayer/lib/floor-sim.spec.ts:349`, `:369`, `:390`, `:406`.) |
 
 ## §3 Golden/deterministic suites (highest value per line)
 

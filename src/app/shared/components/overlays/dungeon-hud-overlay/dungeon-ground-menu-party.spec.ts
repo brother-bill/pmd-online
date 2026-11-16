@@ -15,9 +15,9 @@ import { DungeonActionService } from '../../../../core/services/dungeon-action/d
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
-import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { PartySessionService } from '../../../../features/multiplayer/services/party-session.service';
 import { StatusPanelDialogComponent } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
-import { PartyStatusDialogComponent } from '../../dialog/party-status-dialog/party-status-dialog.component';
+import { PartyStatusDialogComponent } from '../../../../features/multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { enNode } from '../../../../../testing/en-pack';
 import { AppEvents, EventBus } from '../../../events';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';

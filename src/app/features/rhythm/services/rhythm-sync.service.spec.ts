@@ -4,7 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { RHYTHM, RHYTHM_LANES } from '../config/rhythm.config';
 import type { RhythmMachine } from '../lib/rhythm-machine';
-import { RHYTHM_VERSION } from '../../../shared/lib/multiplayer/rhythm-protocol';
+import { RHYTHM_VERSION } from '../../multiplayer/lib/rhythm-protocol';
 import {
     FakeRhythmRoom,
     FakeSyncedMusic,

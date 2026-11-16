@@ -31,7 +31,7 @@ const APP_ROOT = (globalThis as { process?: { cwd(): string } }).process?.cwd() 
 const read = (path: string) => readFileSync(join(APP_ROOT, path), 'utf8');
 
 describe('every town map hangs a line over its speaker, crisply', () => {
-    const layer = read('src/app/shared/lib/chat/scene-chat-layer.ts');
+    const layer = read('src/app/features/multiplayer/lib/chat/scene-chat-layer.ts');
     const district = read('src/app/features/town/scenes/district/district.scene.ts');
     const hub = read('src/app/features/town/scenes/hub-world/hub-world.scene.ts');
 

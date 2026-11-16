@@ -23,11 +23,11 @@ import { AudioSettingsDialogComponent } from '../../../../shared/components/dial
 import { TeamLogDialogComponent } from '../../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { StatusPanelDialogComponent } from '../../../../shared/components/dialog/status-panel-dialog/status-panel-dialog.component';
 import { TeamManagementDialogComponent } from '../../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
-import { WorldRosterDialogComponent } from '../../../../shared/components/dialog/world-roster/world-roster-dialog.component';
-import { PartyStatusDialogComponent } from '../../../../shared/components/dialog/party-status-dialog/party-status-dialog.component';
+import { WorldRosterDialogComponent } from '../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
+import { PartyStatusDialogComponent } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { TeamNameDialogComponent } from '../../../../shared/components/dialog/team-name-dialog/team-name-dialog.component';
-import { PartySessionService, type WorldSessionState } from '../../../../core/services/party/party-session.service';
-import { ChatService } from '../../../../core/services/chat/chat.service';
+import { PartySessionService, type WorldSessionState } from '../../../multiplayer/services/party-session.service';
+import { ChatService } from '../../../multiplayer/services/chat.service';
 import { WorldMapService } from '../../services/world-map.service';
 import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
 import { environment } from '../../../../../environments/environment';

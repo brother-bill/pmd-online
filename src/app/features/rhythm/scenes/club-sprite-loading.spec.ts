@@ -10,7 +10,7 @@ import { PokemonSpriteManager } from '../../../shared/lib/dungeon/dungeon-player
 import type { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { ClubScene } from './club.scene';
 import type { PeerGhostLayer } from '../../town/scenes/district/peer-ghosts';
-import type { PeerPresence } from '../../../core/services/party/party-session.service';
+import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 
 function deferred<T>() {
     let resolve!: (value: T) => void;

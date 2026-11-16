@@ -1,6 +1,6 @@
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
 import type { TranslationService } from '@singularity/ngx-utils';
-import type { RunStartPayload } from '../../../../shared/lib/multiplayer/protocol';
+import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 
 /**
  * A party run start heard anywhere in town but the square (doc 50 §7a.5).

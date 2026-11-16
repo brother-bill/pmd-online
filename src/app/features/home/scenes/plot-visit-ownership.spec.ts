@@ -4,7 +4,7 @@ import { PlotScene } from './plot.scene';
 import { HomeVisitStore } from '../services/home-visit.store';
 import type { VisitTarget } from '../services/home-visit.store';
 import { HomeService } from '../services/home.service';
-import { PartySessionService } from '../../../core/services/party/party-session.service';
+import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { getModelHome } from '../config/model-homes';
 import { terrainFor } from '../../../shared/config/terrain-registry';
 import { EXTERIOR_ID } from '../lib/placement';

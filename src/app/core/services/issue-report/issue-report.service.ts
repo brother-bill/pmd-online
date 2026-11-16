@@ -6,17 +6,17 @@ import {
     issueReportAttachments,
     issueReportTags,
     type IssueReportSummary,
-} from '../../../shared/lib/multiplayer/issue-report';
+} from '../../../features/multiplayer/lib/issue-report';
 import type {
     JoinAttemptDiagnostics,
     PartyConnectionDiagnostics,
-} from '../../../shared/lib/multiplayer/connection-diagnostics';
-import type { MpLogEntry } from '../../../shared/lib/multiplayer/mp-event-log';
+} from '../../../features/multiplayer/lib/connection-diagnostics';
+import type { MpLogEntry } from '../../../features/multiplayer/lib/mp-event-log';
 import { BuildVersionService } from '../build-version/build-version.service';
 import { CrashReportService, type FeedbackOutcome } from '../crash-report/crash-report.service';
-import { FloorSyncService } from '../party/floor-sync.service';
-import { MpEventLogService } from '../party/mp-event-log.service';
-import { PartySessionService } from '../party/party-session.service';
+import { FloorSyncService } from '../../../features/multiplayer/services/floor-sync.service';
+import { MpEventLogService } from '../../../features/multiplayer/services/mp-event-log.service';
+import { PartySessionService } from '../../../features/multiplayer/services/party-session.service';
 
 /** One report, taken at the moment the player pressed Send. */
 export interface IssueReport {

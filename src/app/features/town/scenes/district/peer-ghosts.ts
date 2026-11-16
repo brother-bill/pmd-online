@@ -6,8 +6,8 @@ import {
     peerSpriteIdentity,
     peerSpriteVariant,
 } from '../../../../shared/lib/dungeon/dungeon-player/sprite-variant';
-import type { PeerPresence } from '../../../../core/services/party/party-session.service';
-import { peerFacing } from '../../../../shared/lib/multiplayer/presence-pose';
+import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
+import { peerFacing } from '../../../multiplayer/lib/presence-pose';
 import { HUB_NPC_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import { parseAccessoryIds } from '../../../../shared/config/accessories.config';

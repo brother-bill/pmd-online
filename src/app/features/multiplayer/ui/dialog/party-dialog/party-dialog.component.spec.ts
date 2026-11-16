@@ -1,0 +1,513 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { DialogRef } from '@angular/cdk/dialog';
+import { Subject } from 'rxjs';
+import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { PartySessionService } from '../../../services/party-session.service';
+import { DojoSessionService } from '../../../services/dojo-session.service';
+import { TurnCredentialsService } from '../../../services/turn-credentials.service';
+import { WorldDirectoryService } from '../../../services/world-directory.service';
+import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { PartyDialogComponent } from './party-dialog.component';
+import { PartyStatusDialogComponent } from '../party-status-dialog/party-status-dialog.component';
+import { environment } from '../../../../../../environments/environment';
+import { TradePromptService, type TradeBlock } from '../../../services/trade-prompt.service';
+import type { TradeRequestOutcome } from '../../../services/trade-session.service';
+import type { RequesterLedgerRow } from '../../../lib/trade-protocol';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+
+/**
+ * "Play together": creating a party is a LOCAL act.
+ *
+ * The chat widget's Start Party button opens this dialog, and the Team Talk
+ * probe used to walk it in a real browser to put the widget into its party
+ * face without a second player: Create a party -> the code is on screen ->
+ * Close. That walk is the whole of what this pins — `createParty` answers a
+ * share code synchronously (peers arrive later or never), so the dialog shows
+ * it as soon as the room has finished opening.
+ */
+
+/** Only the surface the dialog reads. */
+class FakeSession {
+    readonly shareCode = signal<string | null>(null);
+    readonly isActive = signal(false);
+    readonly unavailable = signal(false);
+    readonly peers = signal<unknown[]>([]);
+    readonly refusedFull = signal<string | null>(null);
+    readonly maxPlayers = 8;
+    readonly worldState = signal({ state: 'off' as const });
+    readonly worldId = signal<string | null>(null);
+    readonly worldRoster = signal<unknown[]>([]);
+    readonly connectionAttemptsRecorded = signal(0);
+    /** A teammate's link is live — the transport fact, not presence. */
+    readonly live = signal(false);
+    joinResult = true;
+
+    hasLivePeers(): boolean {
+        return this.live();
+    }
+
+    async createParty(): Promise<string> {
+        this.shareCode.set('QK7PW3');
+        this.isActive.set(true);
+        return 'QK7PW3';
+    }
+
+    async joinParty(code: string): Promise<boolean> {
+        this.connectionAttemptsRecorded.update(n => n + 1);
+        if (!this.joinResult) return false;
+        // The room opened: that is all `true` means. Nobody need be in it.
+        this.shareCode.set(code);
+        this.isActive.set(true);
+        return true;
+    }
+
+    async leaveParty(): Promise<void> {
+        this.shareCode.set(null);
+        this.isActive.set(false);
+    }
+}
+
+/** The trade surface the dialog reads (doc 54 §6.1, §6.4); the real one is `trade-prompt.service.spec.ts`'s. */
+class FakeTrades {
+    readonly block = signal<TradeBlock | null>(null);
+    readonly pending = signal<readonly RequesterLedgerRow[]>([]);
+    outcome: TradeRequestOutcome = 'asked';
+    readonly request = vi.fn(async (_peerId: string) => this.outcome);
+    readonly reclaim = vi.fn(async (_tradeId: string) => undefined);
+
+    blocked(): TradeBlock | null {
+        return this.block();
+    }
+}
+
+async function setup(opts: { confirm?: boolean } = {}) {
+    const session = new FakeSession();
+    const trades = new FakeTrades();
+    const confirm = vi.fn(async () => opts.confirm ?? false);
+    const close = vi.fn();
+    const prefetch = vi.fn();
+    await TestBed.configureTestingModule({
+        imports: [PartyDialogComponent],
+        providers: [
+            { provide: PartySessionService, useValue: session },
+            { provide: TradePromptService, useValue: trades },
+            { provide: DojoSessionService, useValue: { listen: vi.fn(), refreshTickets: vi.fn() } },
+            { provide: TurnCredentialsService, useValue: { prefetch } },
+            // The Zosma row's services; with no world configured it renders nothing.
+            { provide: WorldDirectoryService, useValue: { load: async () => null } },
+            { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
+            { provide: DialogRef, useValue: { close } },
+            {
+                provide: TranslationService,
+                useValue: {
+                    instant: (key: string, params?: Record<string, unknown>) =>
+                        params ? `${key} ${JSON.stringify(params)}` : key,
+                },
+            },
+            {
+                provide: DialogService,
+                useValue: { walkFocus: vi.fn(), drivesInput: () => false, open: vi.fn(), confirm },
+            },
+            { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+            {
+                provide: LibGamepadService,
+                useValue: {
+                    registerAction: vi.fn(),
+                    unregisterAction: vi.fn(),
+                    buttonEvents: () => new Subject(),
+                },
+            },
+        ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(PartyDialogComponent);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const button = (name: string) =>
+        Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
+            b => (b.textContent ?? '').trim() === name,
+        );
+    return { fixture, root, session, trades, confirm, close, prefetch, button };
+}
+
+afterEach(() => TestBed.resetTestingModule());
+
+describe('PartyDialogComponent — Create a party', () => {
+    it('offers Create a party while there is no session', async () => {
+        const ui = await setup();
+        expect(ui.button('Create a party')).toBeDefined();
+        expect(ui.root.textContent).not.toContain('Party code:');
+    });
+
+    it('shows the share code the moment the party is created', async () => {
+        const ui = await setup();
+        ui.button('Create a party')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+
+        expect(ui.session.isActive()).toBe(true);
+        expect(ui.root.querySelector('.code-row')?.textContent).toContain('Party code:');
+        expect(ui.root.querySelector('.code')?.textContent).toBe('QK7PW3');
+        expect(ui.button('Create a party')).toBeUndefined();
+    });
+
+    it('closes from the frame\'s X, its one Close', async () => {
+        const ui = await setup();
+        expect(ui.button('Close')).toBeUndefined();
+        ui.root.querySelector<HTMLButtonElement>('[data-pmd-frame-close]')!.click();
+        expect(ui.close).toHaveBeenCalledTimes(1);
+    });
+});
+
+/**
+ * Create and Join are both a join, and Trystero builds its pooled offers at
+ * `joinRoom`: a TURN set that lands after the join's bound never reaches
+ * them (#1406 audit §3.4). So the fetch starts when the dialog opens.
+ */
+describe('PartyDialogComponent — the TURN set', () => {
+    it('is asked for the moment the dialog opens, before any button is pressed', async () => {
+        const ui = await setup();
+        expect(ui.prefetch).toHaveBeenCalledTimes(1);
+        expect(ui.session.connectionAttemptsRecorded()).toBe(0);
+        expect(ui.session.isActive()).toBe(false);
+    });
+});
+
+describe('PartyDialogComponent — a full party', () => {
+    it('replaces the join notice with the keyed full-party message', async () => {
+        const ui = await setup();
+        ui.fixture.componentInstance['joinCode'].set('QK7PW3');
+        ui.button('Join')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.notice')?.textContent).toContain('story.party.join.waiting {"code":"QK7PW3"}');
+
+        // The refusal lands after `joinParty` resolved; the session has left.
+        ui.session.refusedFull.set('QK7PW3');
+        ui.session.shareCode.set(null);
+        ui.session.isActive.set(false);
+        ui.fixture.detectChanges();
+
+        const notices = ui.root.querySelectorAll('.notice');
+        expect(notices).toHaveLength(1);
+        expect(notices[0].getAttribute('role')).toBe('alert');
+        expect(notices[0].textContent).toContain('story.party.full {"code":"QK7PW3","max":8}');
+        expect(ui.button('Join')).toBeDefined();
+    });
+});
+
+/**
+ * `joinParty` resolving true means the room OPENED — a Trystero room nobody
+ * else is in opens just the same — so the acknowledgement waits on the
+ * session's live-link state before it says anybody connected.
+ */
+describe('PartyDialogComponent — joining', () => {
+    async function joined() {
+        const ui = await setup();
+        ui.fixture.componentInstance['joinCode'].set('qk7pw3');
+        ui.button('Join')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        return ui;
+    }
+
+    it('says the room is open and waiting, not that anyone joined', async () => {
+        const ui = await joined();
+        const notice = ui.root.querySelector('.join-notice')!;
+        expect(notice.getAttribute('role')).toBe('status');
+        expect(notice.textContent).toContain('story.party.join.waiting {"code":"QK7PW3"}');
+        expect(ui.root.textContent).not.toContain('story.party.join.connected');
+    });
+
+    it('turns to connected once a teammate\'s link is live, in the same status line', async () => {
+        const ui = await joined();
+        const notice = ui.root.querySelector('.join-notice')!;
+        ui.session.live.set(true);
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.join-notice')).toBe(notice);
+        expect(notice.textContent).toContain('story.party.join.connected {"code":"QK7PW3"}');
+
+        // The link drops: back to waiting, never a stale "connected".
+        ui.session.live.set(false);
+        ui.fixture.detectChanges();
+        expect(notice.textContent).toContain('story.party.join.waiting');
+    });
+
+    it('drops the acknowledgement once the party is left', async () => {
+        const ui = await joined();
+        ui.button('Leave party')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.join-notice')).toBeNull();
+        expect(ui.root.querySelector('.notice')?.textContent).toContain('Left the party.');
+    });
+
+    it('after a failed join, offers the diagnostics of that attempt', async () => {
+        const ui = await setup();
+        expect(ui.root.querySelector('.diagnostics')).toBeNull();
+        ui.session.joinResult = false;
+        ui.fixture.componentInstance['joinCode'].set('QK7PW3');
+        ui.button('Join')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+
+        expect(ui.root.querySelector('.join-notice')).toBeNull();
+        expect(ui.root.querySelector('.notice')?.textContent).toContain('Could not reach the signaling network.');
+        const diagnostics = ui.root.querySelector<HTMLButtonElement>('button.diagnostics')!;
+        expect(diagnostics.textContent).toContain('story.party.status.diag.open');
+        diagnostics.click();
+        const open = (TestBed.inject(DialogService) as unknown as { open: ReturnType<typeof vi.fn> }).open;
+        expect(open).toHaveBeenCalledWith(PartyStatusDialogComponent, { data: { view: 'diagnostics' } });
+    });
+});
+
+/**
+ * The field hands normalizeShareCode everything the player typed or pasted
+ * (#1406 §5): a six-character maxlength used to cut " QK7PW3 " to " QK7PW"
+ * before it could be repaired, and the player was told the code was invalid.
+ */
+describe('PartyDialogComponent — the code field', () => {
+    function type(ui: Awaited<ReturnType<typeof setup>>, value: string): void {
+        const input = ui.root.querySelector<HTMLInputElement>('input.code-input')!;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        ui.fixture.detectChanges();
+    }
+
+    it('is labelled by visible text, keeps its keyboard behaviour, with no length cap', async () => {
+        const ui = await setup();
+        const input = ui.root.querySelector<HTMLInputElement>('input.code-input')!;
+        // Named by its VISIBLE label (for/id), with no aria-label over it,
+        // and the expected shape shown as a placeholder.
+        expect(input.hasAttribute('aria-label')).toBe(false);
+        const label = ui.root.querySelector<HTMLLabelElement>(`label[for="${input.id}"]`);
+        expect(input.id).not.toBe('');
+        expect(label?.textContent?.trim()).toBe('Party code');
+        expect(input.labels?.[0]).toBe(label);
+        expect(input.placeholder).toBe('e.g. QK7PW3');
+        expect(input.getAttribute('autocapitalize')).toBe('characters');
+        expect(input.hasAttribute('maxlength')).toBe(false);
+    });
+
+    it.each([' QK7PW3 ', 'QK7-PW3', 'ＱＫ７ＰＷ３'])('pasting %j joins QK7PW3', async pasted => {
+        const ui = await setup();
+        const joinParty = vi.spyOn(ui.session, 'joinParty');
+        type(ui, pasted);
+        ui.button('Join')!.click();
+        await ui.fixture.whenStable();
+        expect(joinParty).toHaveBeenCalledWith('QK7PW3');
+    });
+
+    it('joins on Enter in the field, as before', async () => {
+        const ui = await setup();
+        const joinParty = vi.spyOn(ui.session, 'joinParty');
+        type(ui, ' QK7PW3 ');
+        ui.root
+            .querySelector<HTMLInputElement>('input.code-input')!
+            .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        await ui.fixture.whenStable();
+        expect(joinParty).toHaveBeenCalledWith('QK7PW3');
+    });
+
+    it('still explains a code that is genuinely invalid', async () => {
+        const ui = await setup();
+        const joinParty = vi.spyOn(ui.session, 'joinParty');
+        type(ui, 'QK7PW0');
+        ui.button('Join')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        expect(joinParty).not.toHaveBeenCalled();
+        expect(ui.root.querySelector('.notice')?.textContent).toContain('Codes are 6 letters/numbers, e.g. QK7PW3.');
+    });
+});
+
+/**
+ * The Zosma row (doc 50 §7.3) heads the Party tab and leaves the party
+ * section exactly as it was: a player can be in the world, a party, or both.
+ */
+describe('PartyDialogComponent — the Zosma row', () => {
+    const worldUrl = environment.worldUrl;
+    afterEach(() => {
+        environment.worldUrl = worldUrl;
+    });
+
+    it('is absent with no world configured', async () => {
+        const ui = await setup();
+        expect(ui.root.querySelector('.zosma')).toBeNull();
+    });
+
+    it('sits above the party section, which is unchanged beneath it', async () => {
+        environment.worldUrl = 'wss://world.test';
+        const ui = await setup();
+        const row = ui.root.querySelector('.zosma');
+        expect(row?.textContent).toContain('story.zosma.row.signed-out');
+        const create = ui.button('Create a party')!;
+        expect(row!.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(ui.button('Join')).toBeDefined();
+    });
+});
+
+describe('PartyDialogComponent — trading (doc 54 §6.1)', () => {
+    const TEDDI = { peerId: 'p-teddi', name: 'Teddi', species: 'Teddiursa' };
+
+    async function inParty(opts: { confirm?: boolean } = {}) {
+        const ui = await setup(opts);
+        await ui.session.createParty();
+        ui.session.peers.set([TEDDI]);
+        ui.fixture.detectChanges();
+        await ui.fixture.whenStable();
+        const trade = () => ui.root.querySelector<HTMLButtonElement>('button.trade')!;
+        const reason = () => ui.root.querySelector('.trade-note.blocked');
+        return { ...ui, trade, reason };
+    }
+
+    it('puts a native Trade button on each member row, named for the member', async () => {
+        const ui = await inParty();
+        const trade = ui.trade();
+        expect(trade.closest('li')?.textContent).toContain('Teddi (Teddiursa)');
+        expect(trade.getAttribute('type')).toBe('button');
+        expect(trade.getAttribute('aria-label')).toBe('story.trade.buttonAria {"name":"Teddi"}');
+        expect(trade.textContent?.trim()).toBe('story.trade.button');
+        expect(trade.getAttribute('aria-disabled')).toBeNull();
+        expect(ui.reason()).toBeNull();
+        // Not on "You", and no row at all with nobody else here.
+        expect(ui.root.querySelector('.peer.self button')).toBeNull();
+    });
+
+    it('asks the member on a press', async () => {
+        const ui = await inParty();
+        ui.trade().click();
+        await ui.fixture.whenStable();
+        expect(ui.trades.request).toHaveBeenCalledWith('p-teddi');
+    });
+
+    for (const [block, key] of [
+        ['busy', 'story.trade.blocked.busy'],
+        ['trading', 'story.trade.blocked.trading'],
+        ['pending-full', 'story.trade.blocked.pendingFull'],
+    ] as const) {
+        it(`is aria-disabled while ${block}, described by the reason shown under the list`, async () => {
+            const ui = await inParty();
+            ui.trades.block.set(block);
+            ui.fixture.detectChanges();
+            const trade = ui.trade();
+            // aria-disabled, not disabled: a pad's focus can still land on it.
+            expect(trade.disabled).toBe(false);
+            expect(trade.getAttribute('aria-disabled')).toBe('true');
+            const reason = ui.reason()!;
+            expect(reason.textContent).toContain(key);
+            if (block === 'pending-full') expect(reason.textContent).toContain(`"max":${BALANCE.trade.maxPending}`);
+            expect(trade.getAttribute('aria-describedby')).toBe(reason.id);
+            trade.click();
+            await ui.fixture.whenStable();
+            expect(ui.trades.request).not.toHaveBeenCalled();
+        });
+    }
+
+    it('comes back on, and the reason goes, when the block lifts', async () => {
+        const ui = await inParty();
+        ui.trades.block.set('trading');
+        ui.fixture.detectChanges();
+        ui.trades.block.set(null);
+        ui.fixture.detectChanges();
+        expect(ui.trade().getAttribute('aria-disabled')).toBeNull();
+        expect(ui.trade().hasAttribute('aria-describedby')).toBe(false);
+        expect(ui.reason()).toBeNull();
+    });
+
+    it('says why a press sent nothing, in a status line', async () => {
+        const ui = await inParty();
+        ui.trades.outcome = 'absent';
+        ui.trade().click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        const status = ui.root.querySelector('.trade-note[role="status"]')!;
+        expect(status.textContent).toContain('story.trade.blocked.absent');
+        expect(status.textContent).toContain('"name":"Teddi"');
+    });
+});
+
+describe('PartyDialogComponent — unfinished trades (doc 54 §6.4)', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+
+    function escrow(id: string, ageDays: number, phase: RequesterLedgerRow['phase'] = 'escrowed'): RequesterLedgerRow {
+        return {
+            id,
+            role: 'requester',
+            phase,
+            h: 1,
+            out: [
+                ['oran_berry', 3],
+                ['big_apple', 1],
+            ],
+            in: [],
+            peerKey: 'KKKKKKKKKKK',
+            peerName: 'Teddi',
+            peerSpecies: 'Teddiursa',
+            createdAt: Date.now() - ageDays * DAY_MS,
+            settledAt: null,
+            expectOut: {},
+        };
+    }
+
+    async function withPending(rows: RequesterLedgerRow[], opts: { confirm?: boolean } = {}) {
+        const ui = await setup(opts);
+        ui.trades.pending.set(rows);
+        ui.fixture.detectChanges();
+        return ui;
+    }
+
+    it('lists each open escrow, with no party needed, and nothing when there is none', async () => {
+        const none = await setup();
+        expect(none.root.querySelector('.unfinished')).toBeNull();
+        TestBed.resetTestingModule();
+
+        const ui = await withPending([escrow('t1', 1)]);
+        const section = ui.root.querySelector('.unfinished')!;
+        expect(section.textContent).toContain('story.trade.pending.heading');
+        const line = section.querySelector('.unfinished-text')!.textContent!;
+        expect(line).toContain('story.trade.pending.line');
+        expect(line).toContain('"name":"Teddi"');
+        expect(line).toContain('story.trade.pending.item');
+        // Too young to take back.
+        expect(section.querySelector('button.reclaim')).toBeNull();
+    });
+
+    it('offers Take them back only once reclaimAfterDays have passed', async () => {
+        const ui = await withPending([
+            escrow('young', BALANCE.trade.reclaimAfterDays - 1),
+            escrow('old', BALANCE.trade.reclaimAfterDays + 1),
+            // Still being written: nothing to take back yet, whatever its age.
+            escrow('writing', BALANCE.trade.reclaimAfterDays + 1, 'escrowing'),
+        ]);
+        const rows = ui.root.querySelectorAll('.unfinished-row');
+        expect(rows).toHaveLength(3);
+        expect(rows[0].querySelector('button.reclaim')).toBeNull();
+        expect(rows[1].querySelector('button.reclaim')).not.toBeNull();
+        expect(rows[2].querySelector('button.reclaim')).toBeNull();
+    });
+
+    it('asks first, saying the risk, with focus on keeping the wait — and a no takes nothing back', async () => {
+        const ui = await withPending([escrow('old', BALANCE.trade.reclaimAfterDays + 1)], { confirm: false });
+        ui.root.querySelector<HTMLButtonElement>('button.reclaim')!.click();
+        await ui.fixture.whenStable();
+        expect(ui.confirm).toHaveBeenCalledTimes(1);
+        expect(ui.confirm).toHaveBeenCalledWith({
+            title: 'story.trade.pending.confirm.title',
+            body: 'story.trade.pending.confirm.body {"name":"Teddi"}',
+            confirmLabel: 'story.trade.pending.confirm.yes',
+            cancelLabel: 'story.trade.pending.confirm.no',
+            defaultTo: 'cancel',
+        });
+        expect(ui.trades.reclaim).not.toHaveBeenCalled();
+    });
+
+    it('takes them back on a yes', async () => {
+        const ui = await withPending([escrow('old', BALANCE.trade.reclaimAfterDays + 1)], { confirm: true });
+        ui.root.querySelector<HTMLButtonElement>('button.reclaim')!.click();
+        await ui.fixture.whenStable();
+        expect(ui.trades.reclaim).toHaveBeenCalledWith('old');
+    });
+});

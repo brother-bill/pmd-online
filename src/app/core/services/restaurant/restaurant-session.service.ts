@@ -1,8 +1,8 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { KitchenChefSeat, KitchenSetup, KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenDir, KitchenHostInput, KitchenIntent } from '../../../shared/lib/kitchen/kitchen-protocol';
-import { mplog } from '../../../shared/lib/multiplayer/mp-debug';
-import { PartySessionService } from '../party/party-session.service';
+import { mplog } from '../../../features/multiplayer/lib/mp-debug';
+import { PartySessionService } from '../../../features/multiplayer/services/party-session.service';
 import type { KitchenTransport } from './kitchen-transport';
 import { LoopbackKitchenTransport, PartyKitchenTransport } from './kitchen-transport';
 import type { KitchenInterpolation, KitchenSessionStats } from './restaurant-session';

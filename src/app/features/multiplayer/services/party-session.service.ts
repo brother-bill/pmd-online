@@ -1,0 +1,3113 @@
+import { boundIceGathering } from '../lib/bounded-ice-gathering';
+import { VOTE_ACTIONS } from '../lib/party-vote';
+import type { PartyVoteMessage } from '../lib/party-vote';
+import { isPresenceSlug, parsePartyVoteMessage } from '../lib/parse';
+import { RHYTHM_ACTIONS } from '../lib/rhythm-protocol';
+import type { RhythmMessage } from '../lib/rhythm-protocol';
+import { decodeRhythmFromWorld, encodeRhythmForWorld } from '../lib/rhythm-world-codec';
+import { TRADE_ACTIONS } from '../lib/trade-protocol';
+import type { TradeMessage } from '../lib/trade-protocol';
+import { connectTimeMs, joinFailureCategory } from '../lib/connection-diagnostics';
+import { parseAccessoryIds } from '../../../shared/config/accessories.config';
+import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, isDevMode, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { environment } from '../../../../environments/environment';
+import { distinctUntilChanged, map } from 'rxjs';
+import { WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
+import type {
+    Mission,
+    TurnCredentials,
+    WorldCafeClientFrame,
+    WorldCafeServerFrame,
+    WorldRefuseReason,
+    WorldPayload,
+    WorldRosterEntry,
+} from '@singularity/pmd-contracts';
+import { getRelaySockets, joinRoom, selfId } from 'trystero';
+import type { DataPayload, JoinRoomConfig, MessageAction, Room, TurnServerConfig } from 'trystero';
+import {
+    WorldRoom,
+    worldRoomKeyFor,
+    type WorldCloseReason,
+    type WorldRoomStatus,
+} from '../lib/world-room';
+import { partyTag } from '../lib/party-tag';
+import { BuildVersionService } from '../../../core/services/build-version/build-version.service';
+import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
+import { WorldTicketService } from './world-ticket.service';
+import { WorldConfigService } from './world-config.service';
+import { forgetWorld, rememberWorld } from './remembered-world';
+import { MpEventLogService } from './mp-event-log.service';
+import { payloadBytes } from '../lib/mp-event-log';
+import { ReceiveBudgets } from '../lib/receive-budget';
+import { TurnCredentialsService } from './turn-credentials.service';
+
+/**
+ * How this service opens a room, as an injectable rather than a direct import.
+ *
+ * The default IS `joinRoom` — nothing about production changes. What changes is
+ * that a test can supply a fake transport by providing this token, instead of
+ * module-mocking `trystero`.
+ *
+ * That distinction is worth a token because module mocking is not reliable
+ * here. `@angular/build:unit-test` runs vitest with `isolate: false` and
+ * bundles specs into shared chunks, so a `vi.fn()` is ONE object for every spec
+ * in the same worker — and eleven specs in this repository call
+ * `vi.restoreAllMocks()`, which strips its implementation. Which specs share a
+ * worker depends on the host's core count, so the result is a test that passes
+ * alone and fails about two runs in three inside the suite. That is exactly
+ * what `party-session-emote.spec.ts` did on the day it landed.
+ *
+ * A seam removes the nondeterminism rather than tolerating it: no shared
+ * mutable mock, nothing for another spec to clobber, and the fake is scoped to
+ * the injector that asked for it.
+ */
+export const JOIN_ROOM = new InjectionToken<typeof joinRoom>('trystero joinRoom', {
+    providedIn: 'root',
+    factory: () => joinRoom,
+});
+
+/**
+ * Trystero's live relay sockets (url to WebSocket), read only by
+ * `connectionDiagnostics`. It is a token for the same reason `JOIN_ROOM` is:
+ * a spec supplies a fake instead of module-mocking `trystero`.
+ */
+export const RELAY_SOCKETS = new InjectionToken<() => Record<string, { readyState: number }>>(
+    'trystero getRelaySockets',
+    { providedIn: 'root', factory: () => () => getRelaySockets() },
+);
+
+/**
+ * How this service opens a Zosma world room (doc 50 §7), shaped like
+ * `JOIN_ROOM`: given `'auto'` or a world id, a connecting `WorldRoom`. A spec
+ * provides a factory that hands `WorldRoom` a fake socket and plays the relay.
+ *
+ * The default resolves its services only when called, so injecting this
+ * token costs a party-only session (and every party spec) nothing. It
+ * throws when no world is configured (`WorldConfigService.url()` is empty).
+ */
+export const WORLD_ROOM = new InjectionToken<(world: string) => WorldRoom>('zosma world room', {
+    providedIn: 'root',
+    factory: () => {
+        const injector = inject(Injector);
+        return world => {
+            const url = injector.get(WorldConfigService).url();
+            if (!url) throw new Error('WORLD_ROOM: no world is configured');
+            const tickets = injector.get(WorldTicketService);
+            return new WorldRoom({
+                url,
+                getTicket: () => tickets.ticket(),
+                build: injector.get(BuildVersionService).version(),
+                world,
+            });
+        };
+    },
+});
+
+/**
+ * Where the world side of the session stands (doc 50 §7.1 `worldState`).
+ *
+ * `connecting` covers the first hello, a reconnect after `bye{restart}` and a
+ * socket parked while away in a dungeon: the seat is being kept or regained,
+ * and nothing about it is worth a toast. `refused` and `lost` are terminal
+ * for that room and stay readable (the Zosma row says why) until the next
+ * `joinWorld` or `leaveWorld`; `lost.reason` is `unavailable` when no room
+ * could be opened at all.
+ */
+export type WorldSessionState =
+    | { state: 'off' }
+    | { state: 'connecting' }
+    | { state: 'in' }
+    | { state: 'refused'; reason: WorldRefuseReason }
+    | {
+          state: 'lost';
+          reason: Exclude<WorldCloseReason, WorldRefuseReason | 'left'> | 'unavailable';
+      };
+
+/** Which room a chat line or an emote arrived by (doc 50 §7a.4). */
+export type ArrivedVia = 'world' | 'party';
+
+const WORLD_REFUSALS: readonly WorldCloseReason[] = ['auth', 'full', 'closed', 'version', 'banned'];
+const isRefusal = (reason: WorldCloseReason): reason is WorldRefuseReason =>
+    WORLD_REFUSALS.includes(reason);
+import { PARTY_SIGNALING_RELAYS } from '../config/signaling.config';
+import {
+    UNKNOWN_LINK,
+    pingSpread,
+    relaySocketState,
+    summarizeLinkStats,
+    type PartyConnectionDiagnostics,
+    type PeerDiagnostics,
+} from '../lib/connection-diagnostics';
+import { SaveService } from '../../../core/services/save/save.service';
+import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
+import type { KitchenMessage } from '../../../core/services/restaurant/kitchen-transport';
+import { parseKitchenMessage } from '../../../core/services/restaurant/kitchen-transport';
+import { KITCHEN_ACTIONS } from '../../../shared/lib/kitchen/kitchen-protocol';
+import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../../shared/lib/dungeon/heading';
+import { createRosterStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
+import {
+    deriveConnection,
+    type DepartedPeer,
+    type PeerConnectionMetric,
+    type PeerConnectionState,
+    type PeerConnectionView,
+} from '../lib/party-status';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { RANK_TIERS } from '../../../shared/config/rank.config';
+import { generateShareCode, normalizeShareCode } from './share-code';
+import { forgetParty, recallParty, rememberParty, touchParty } from './remembered-party';
+import { decodeSparLobby, encodeSparLobby, parseSparAck } from './spar-lobby-link';
+import type { SparAck, SparLinkStamp, SparLobbyMessage } from './spar-lobby-link';
+import type {
+    FloorEvent,
+    FloorHistoryRequest,
+    FloorHistoryPage,
+    IntentEnvelope,
+    MissionPlanRequest,
+    MissionPlanResponse,
+    PartyInvitePayload,
+    PartyInviteReply,
+    PartyInviteReplyPayload,
+    PartyWhereabouts,
+    PlotDirtyPayload,
+    RunStartPayload,
+} from '../lib/protocol';
+import { PLOT_DIRTY_ACTION } from '../lib/protocol';
+import {
+    parseFloorEvent,
+    parseFloorHistoryRequest,
+    parseFloorHistoryPage,
+    parseHubEmote,
+    parseFloorSnapshot,
+    parseIntentEnvelope,
+    parseMissionPlanRequest,
+    parseMissionPlanResponse,
+    parsePartyInvite,
+    parsePartyInviteReply,
+    parsePlotDirty,
+    parsePresence,
+    parseRunStart,
+    parseRhythmMessage,
+    parseStairsVote,
+    parseTradeMessage,
+    parseTableBye,
+    parseTableEvent,
+    parseTableHello,
+    parseTableIntentEnvelope,
+    parseTableSnapReq,
+    parseTableSnapshot,
+    parseWhereabouts,
+} from '../lib/parse';
+import type { FloorSimState } from '../lib/floor-state';
+import type {
+    TableEvent,
+    TableIntentEnvelope,
+    TableSnapshot,
+} from '../lib/seq-table';
+import type { SparBetMessage } from '../lib/spar-betting';
+import { parseSparBetMessage } from '../lib/spar-betting';
+import type { ChatPayload } from '../lib/chat/chat-protocol';
+import { worldCarriesChatKind } from '../lib/chat/chat-protocol';
+import type { DungeonMissionOffer } from '../../../shared/lib/missions/run-missions';
+import { everyMemberCleared } from '../../../shared/lib/dungeon/progression/first-clear-cap';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { MissionPlanAnswerService } from './mission-plan-answer';
+import { leaveLegacyCutscene, localCutsceneForLegacyPeer } from '../lib/cutscene-barrier';
+import type { SharedCutsceneSignal, SharedCutsceneState } from '../lib/cutscene-barrier';
+import type { HomeSnapshot } from '../../home/lib/home-snapshot';
+import { channelSend, type PartyChannel } from './party-channel';
+
+/**
+ * What a starter's mission-plan request gathered (`collectMissionOffers`):
+ * every member's accepted missions, and whether every member asked has
+ * cleared the dungeon — the starter's own record is not in it.
+ */
+export interface MissionOfferCollection {
+    offers: DungeonMissionOffer[];
+    /** False when any member has not cleared it, did not answer, or answered without `cleared`. */
+    membersCleared: boolean;
+}
+
+/**
+ * Where a peer's x/y live: 'dungeon' positions are grid tiles on `floor`,
+ * every other location is scene pixels on that map. Missing (older payloads)
+ * reads as 'dungeon' to keep floor-ghost behavior.
+ *
+ * The union itself now comes from the SCENE REGISTRY (doc 32 §6): adding an
+ * outdoor map used to mean editing this union, the chat widget's
+ * `WORLD_SCENES` and the party sidebar's label switch separately, and missing
+ * one of them was silent. Re-exported here because every presence field and
+ * filter below is typed on it.
+ */
+import type { PresenceLocation } from '../../../shared/config/scene-registry';
+export type { PresenceLocation };
+
+export interface PeerPresence {
+    /** Party-choice protocol version; absent on builds without the vote channel. */
+    partyVoteVersion?: number;
+    /** Validated catalogue ids, comma-joined; absent on older peers = bare. */
+    accessories?: string;
+    peerId: string;
+    name: string;
+    species: string;
+    /**
+     * Rank badge glyph. Kept beside `rankTier` because it is all a peer on a
+     * pre-2026-09-21 build sends — `rankBadgeView()` reads their tier back
+     * out of it, so an older teammate still gets a named badge.
+     */
+    badge: string;
+    /** Rank tier 1..10; absent on older peers (see `badge`). */
+    rankTier?: number;
+    location?: PresenceLocation;
+    /** Party-only painting identity; absent on older peers and outside zones. */
+    zoneId?: string;
+    /**
+     * Which dungeon this peer is in (doc 69 §8.1, R1): a registry id, or the
+     * Pit's or the raid's run id. '' or absent outside a dungeon, and on
+     * older peers, whose location line keeps reading `B{floor}F`.
+     * PARTY ONLY: never a `WORLD_PRESENCE_KEYS` entry, so a stranger in the
+     * Zosma world never learns where a player is underground.
+     */
+    dungeonId?: string;
+    /**
+     * Which named place this peer stands in (doc 69 §8.1): a region map's
+     * region id once region maps exist (doc 68 §5). '' or absent elsewhere,
+     * where `location` already says which district. Party only, as above.
+     */
+    placeKey?: string;
+    /**
+     * Which plot this peer is standing on (doc 22 §6.1) — the OWNER's peer
+     * id, so a player at home reports their own `selfId` and a visitor
+     * reports whose home they walked into. Async and model visits use the
+     * `async:<userId>` / `model:<id>` forms so a rendered copy never
+     * collides with a live plot.
+     *
+     * Absent or '' means "not on a plot"; every plot-side filter treats it
+     * that way, which is what keeps older peers from ghosting into a house
+     * they were never in.
+     */
+    homeOwner?: string;
+    /** Saved room id indoors; empty or absent means the yard. */
+    homeRoom?: string;
+    floor: number;
+    hp: number;
+    maxHp: number;
+    /** Scene px in town (1/4-px floats since doc 73), whole tiles in a dungeon. */
+    x: number;
+    y: number;
+    /**
+     * Px above the ground the receiving scene stands this peer on (doc 73
+     * §2.3), never terrain height. Absent = on the ground; nothing sends it yet.
+     */
+    z?: number;
+    /** 8-way facing (Direction8) so ghosts mirror the real rotation. */
+    dir?: string;
+    /**
+     * Heading in degrees clockwise from facing down, 0..360 (doc 73 §2.2). A
+     * ghost faces by it when present and by `dir` otherwise (`peerFacing`);
+     * absent on builds from before it.
+     */
+    hd?: number;
+    /** 1 while the peer is actively walking — drives the ghost walk anim. */
+    mv?: number;
+    /** 1 while the peer is watching a scripted cutscene (0 otherwise). */
+    inCutscene?: number;
+    /** 1 while the peer is standing on the stairs waiting for the party —
+     *  they're done with the floor, so mirrors drop off the combat grid. */
+    atStairs?: number;
+    /** Leader level — remote-peer grid mirrors derive plausible stats from it. */
+    level?: number;
+    /** Active status conditions, comma-joined StatusType names ('' = none).
+     *  Owner-authoritative (doc 10 §2.1 bucket 2): mirrors + ghost glyphs
+     *  read it so every screen shows a teammate's burn/sleep/poison. */
+    st?: string;
+    /** Non-neutral PMD stat stages, 'key:value' comma-joined ('' = none) —
+     *  the host resolves enemy hits against the mirror's REAL stages. */
+    stg?: string;
+    /**
+     * Live combat stats (2026-07-27). Owner-authoritative like hp/statuses:
+     * the host resolves enemy attacks against our mirror, so the mirror must
+     * carry the numbers we ACTUALLY fight with — species base stats at our
+     * level miss vitamins, held bands, IQ boosts and mega formes entirely.
+     * Absent on older peers: the mirror keeps its level-derived estimate.
+     */
+    atk?: number;
+    def?: number;
+    spa?: number;
+    spd?: number;
+    /**
+     * Mega forme suffix while mega-evolved ('' / absent = base forme).
+     * Dungeon ghosts only: it keeps the last forme fought in after the run,
+     * and town never shows a mega (`peerSpriteVariant(peer, 'town')`).
+     */
+    mega?: string;
+    /**
+     * 1 while the leader is shiny (owner report 2026-09-30). IDENTITY, like
+     * `vf`: read off the roster by `loadLocalIdentity`, never patched by a
+     * scene. Every ghost — dungeon, town, Zosma — reads the coat through
+     * `peerSpriteVariant`, and a change rebuilds the ghost. Absent = normal.
+     */
+    shiny?: number;
+    /**
+     * The leader's moveset, comma-joined move names ('' = none/unknown).
+     * Party-only (never a `WORLD_PRESENCE_KEYS` entry): teammates preload
+     * its particle sheets when the ghost spawns, so the first cast of a move
+     * on their screen does not wait on a CDN fetch (doc 51 §2).
+     */
+    mvs?: string;
+    /**
+     * 1 while this peer has ALREADY claimed the live weekly raid's legendary.
+     * Drives raid reward priority (pickRaidRecruit): every client needs the
+     * same claimed/unclaimed picture to agree on who takes the prize home,
+     * and there is no server to ask. Absent (older peers) reads as unclaimed,
+     * which is the generous direction — worst case an extra candidate.
+     */
+    rc?: number;
+    /**
+     * 1 while this peer's leader carries the Guild Register seal (doc 28 §2).
+     * Flat 0/1 like every other presence field — presence is a fixed-shape
+     * JSON record, and a nested object here would break older peers' parsing.
+     *
+     * Cosmetic ONLY on this side of the wire: it drives the seal shown in the
+     * party sidebar and on hub ghost labels. A peer asserting vf=1 proves
+     * nothing (MP-1) — the sparring lobby that T5b builds gates on the SIGNED
+     * attestation (`RegistryService.verifyPeerAttestation`), never on this.
+     * Absent (older peers) reads as unsealed.
+     */
+    vf?: number;
+    /**
+     * 1 = this build speaks doc 62 §10 (the Dojo seat seal). A CAPABILITY,
+     * not eligibility: it is sent whether or not we hold a seal, and it says
+     * only that `seal` and `refuse` lobby messages are safe to send us. A
+     * peer whose presence lacks it is legacy — its seat fails closed and it
+     * is never sent a kind its decoder would drop. Party-only.
+     */
+    dsv?: number;
+
+    /**
+     * Fishing pose (doc 27, T3): 0/absent = not fishing, 1 = line in the
+     * water (cast/wait/reel), 2 = splash (bite or landing). Purely cosmetic
+     * — party ghosts show the pose; nothing a peer asserts here writes any
+     * local state (MP-1). Absent on older peers reads as not fishing.
+     */
+    fs?: number;
+    /**
+     * The sender's world peer id (doc 50 §7.2), '' or absent outside a world.
+     * Party presence only: it is how `townPeersIn` knows a stranger in the
+     * world room is really this party member, and shows them once.
+     */
+    wid?: string;
+    /**
+     * The party tag (doc 50 §7a.3). WORLD presence only — a stranger's party,
+     * three hex digits, cosmetic; never read for membership.
+     */
+    pt?: string;
+    lastSeen: number;
+}
+
+export type { PeerConnectionState, PeerConnectionView };
+
+/**
+ * One ping (`rttProbe`) or its echo (`rttReply`). The id is the prober's own
+ * counter and the only field: the reply carries no timestamp of the
+ * responder's, because the round trip is timed entirely on the prober's
+ * clock — two clocks are never compared, so no one-way latency is claimed.
+ */
+interface RttProbePayload {
+    [key: string]: number;
+    id: number;
+}
+
+interface PresencePayload {
+    [key: string]: string | number;
+    name: string;
+    species: string;
+    /** Glyph form of `rankTier` — see `PeerPresence.badge` for why both ride. */
+    badge: string;
+    rankTier: number;
+    accessories: string;
+    location: PresenceLocation;
+    zoneId: string;
+    /** '' outside a dungeon — see PeerPresence.dungeonId. */
+    dungeonId: string;
+    /** '' outside a named place — see PeerPresence.placeKey. */
+    placeKey: string;
+    /** Whose plot this peer is on ('' = none) — see PeerPresence.homeOwner. */
+    homeOwner: string;
+    homeRoom: string;
+    floor: number;
+    hp: number;
+    maxHp: number;
+    x: number;
+    y: number;
+    /** 8-way facing (Direction8) so ghosts mirror the real player's rotation. */
+    dir: string;
+    /**
+     * Heading, whole degrees clockwise from facing down (doc 73 §2.2).
+     * `updateLocalStatus` keeps it and `dir` naming the same facing.
+     */
+    hd: number;
+    /** 1 while the peer is actively walking — drives the ghost walk anim. */
+    mv: number;
+    inCutscene: number;
+    /** 1 while the peer waits on the stairs (done with the floor). */
+    atStairs: number;
+    /** Leader level — remote-peer grid mirrors derive plausible stats from it. */
+    level: number;
+    /** Active statuses (comma-joined StatusType names, '' = none). */
+    st: string;
+    /** Non-neutral stat stages ('key:value' comma-joined, '' = none). */
+    stg: string;
+    /** Live combat stats — the host's mirror fights with these (see PeerPresence). */
+    atk: number;
+    def: number;
+    spa: number;
+    spd: number;
+    /** Mega forme suffix while mega-evolved ('' = base forme). */
+    mega: string;
+    /** 1 = the leader is shiny (identity — see PeerPresence.shiny). */
+    shiny: number;
+    /** The leader's moves, comma-joined ('' = none) — see PeerPresence.mvs. */
+    mvs: string;
+    /** 1 = already claimed this week's raid legendary (see PeerPresence). */
+    rc: number;
+    /** 1 = leader carries the Guild Register seal (see PeerPresence). */
+    vf: number;
+    /** 1 = this build speaks the Dojo seat seal (see PeerPresence.dsv). */
+    dsv: number;
+    /** Fishing pose: 0 none, 1 line in the water, 2 splash (see PeerPresence). */
+    fs: number;
+    /** Our world peer id ('' = not in a world) — see PeerPresence.wid. Never sent to the world. */
+    wid: string;
+}
+
+/**
+ * Play Yard table channel payloads (doc 26 §2). Trystero action names are
+ * capped at 12 bytes, which is why every one of them is `tbl*`.
+ */
+export interface TableHelloPayload {
+    [key: string]: string | number;
+    tableId: string;
+    gameId: string;
+    /** The sender's view of who hosts — lowest peer id wins on disagreement. */
+    hostId: string;
+    /** Last seq the sender has applied (a late joiner sends 0). */
+    seq: number;
+}
+
+export interface TableByePayload {
+    [key: string]: string;
+    tableId: string;
+}
+
+export interface TableSnapshotRequestPayload {
+    [key: string]: string;
+    tableId: string;
+}
+
+/**
+ * Stair vote messages (doc 10 §3): which floor's stairs opened the window,
+ * and WHERE they lead (doc 30 §1.3) — the party has to agree on the
+ * destination, not just on leaving, or one peer walks into a secret room the
+ * others never built.
+ */
+export interface StairsVotePayload {
+    [key: string]: number;
+    floor: number;
+    /**
+     * `DETOUR_WIRE_CODE` — 0 = the floor's own exit, otherwise which
+     * one-floor detour (treasure room / Secret Bazaar / sealed chamber).
+     *
+     * A code and not a flag since doc 30 §1.3.2 gave the hidden staircase a
+     * second destination: the name stays `secret` because it is the same
+     * field on the same wire, and the scene decodes it through
+     * `detourFromWireCode`. Always 0 on readiness.
+     */
+    secret: number;
+}
+
+const APP_ID = 'pmd-online';
+
+/** One `iceServers` entry from api-time's set: the contract's time fields stay behind. */
+function turnServerOf(credentials: TurnCredentials): TurnServerConfig {
+    return { urls: [...credentials.urls], username: credentials.username, credential: credentials.credential };
+}
+
+/** A TURN entry, as opposed to the STUN servers Trystero adds on its own. */
+function isTurnServer(server: RTCIceServer): boolean {
+    const urls = typeof server.urls === 'string' ? [server.urls] : server.urls;
+    return urls.some(url => /^turns?:/i.test(url));
+}
+
+/**
+ * A refreshed set for a room that is already open (doc 52 §2.4).
+ *
+ * Its `config` is the object `joinRoom` was given, and Trystero reads its
+ * `turnConfig` again every time it builds a peer connection (a teammate
+ * arriving, an offer it answers), so replacing it keeps the NEXT links on
+ * live credentials. The open links get the new set through
+ * `setConfiguration`, which is what an ICE restart or a network change
+ * gathers with. Their STUN entries are kept: `setConfiguration` replaces
+ * `iceServers` whole.
+ *
+ * Out of reach: the offers Trystero keeps pooled are connections it built
+ * earlier, and they keep the set they were built with (`getPeers` lists only
+ * connected peers). A pair still meets, because the side that ANSWERS such an
+ * offer builds a new connection with the live set, and one relay candidate
+ * on either side is enough.
+ */
+function applyTurnCredentials(room: Room, config: JoinRoomConfig, credentials: TurnCredentials): void {
+    const server = turnServerOf(credentials);
+    config.turnConfig = [server];
+    let connections: RTCPeerConnection[];
+    try {
+        connections = Object.values(room.getPeers());
+    } catch {
+        // A fake transport in a spec need not have `getPeers`.
+        return;
+    }
+    for (const connection of connections) {
+        try {
+            const current = connection.getConfiguration();
+            connection.setConfiguration({
+                ...current,
+                iceServers: [...(current.iceServers ?? []).filter(entry => !isTurnServer(entry)), server],
+            });
+        } catch {
+            // A connection closing under us refuses new configuration; it
+            // will never gather again, so there is nothing to keep live.
+        }
+    }
+}
+/**
+ * How long a chat line waits for the mesh, and how many may wait (see
+ * `sendChat`).
+ *
+ * `joinRoom` returns instantly; the WebRTC connections behind it take seconds
+ * — a relay round trip, an offer/answer, ICE. A Trystero action sends to the
+ * peers connected AT THAT MOMENT, so anything said in that window is
+ * delivered to nobody and reports nothing: `send` resolves, the sender's own
+ * log line appears, and the message is simply gone. That is the owner's "I am
+ * not seeing my party member's chat messages" (2026-09-21) — the first thing
+ * you say is the thing you say straight after joining, which is exactly the
+ * window, and it is one-sided because the player who has been in the room a
+ * while has a mesh already.
+ *
+ * Only CHAT gets this. Every other channel here is state that re-asserts
+ * itself (presence heartbeats, floor events replay from the journal, a
+ * snapshot can be re-requested); a sentence is said once and, unsent, is
+ * lost. The window is short because a held line must still read as live when
+ * it lands, and the queue is small because `ChatSendThrottle` caps a sender
+ * at one line per second anyway.
+ */
+const CHAT_HOLD_MS = 15_000;
+const CHAT_HOLD_MAX = 10;
+/** App-level ping samples kept per peer for `connectionDiagnostics` (one minute at 5s). */
+const RTT_SAMPLES_KEPT = 12;
+/**
+ * Up to `BALANCE.partyMaxPlayers` players per session including self (the
+ * one party cap, doc 50 §7a.7). Trystero is a full WebRTC mesh, so
+ * connection count grows quadratically.
+ *
+ * Enforced at the session's own join handshake (`onPeerJoin`), not at the
+ * transport. A settled member (see `arriving`) who already has this many
+ * admitted peers REFUSES the next arrival: it never admits them (no presence,
+ * no join callbacks, and nothing they send reaches a handler — see
+ * `admittedOnly`) and sends them a targeted `partyFull`. The newcomer leaves
+ * on that and shows `story.party.full`. A leave frees the slot for the next
+ * arrival.
+ *
+ * Why not Trystero's own `onPeerHandshake`, which can veto a link before it
+ * activates: a handshake that EXCHANGES anything times out against an older
+ * build, which sends nothing, and one that only refuses leaves the rejected
+ * side knowing "handshake failed", never why. Two newcomers racing for
+ * the last seat can both be refused (each member counts its own arrivals);
+ * that errs toward a clean room over a half-admitted player. A peer on an
+ * older build neither refuses nor leaves, so a mixed party behaves as before.
+ */
+const MAX_PEERS = BALANCE.partyMaxPlayers - 1;
+
+/** The share code `stagePeer` marks a roomless session with (see there). */
+const STAGED_PARTY_CODE = 'STAGED';
+
+/**
+ * What a world presence record is filled out with before `parsePresence` sees
+ * it (doc 50 §6). The world carries only `WORLD_PRESENCE_KEYS`, and these are
+ * the fields `parsePresence` requires that it leaves out: a stranger has no
+ * floor or HP to tell us, and reads as a town walker with neither.
+ */
+const WORLD_PRESENCE_DEFAULTS: Readonly<Record<string, string | number>> = {
+    name: '',
+    species: 'Unknown',
+    badge: RANK_TIERS[0].badge.glyph,
+    floor: 0,
+    hp: 0,
+    maxHp: 0,
+    x: 0,
+    y: 0,
+};
+
+/**
+ * A world peer's record, cut to `WORLD_PRESENCE_KEYS` and filled with
+ * `WORLD_PRESENCE_DEFAULTS`. The relay already drops every other key; this
+ * drops them again on receive, so a stranger can never claim a `wid`, a plot
+ * or a floor on our screen whatever the relay did.
+ */
+function fromWorldPresence(raw: unknown): Record<string, unknown> | null {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+    const record = raw as Record<string, unknown>;
+    const out: Record<string, unknown> = { ...WORLD_PRESENCE_DEFAULTS };
+    for (const key of WORLD_PRESENCE_KEYS) {
+        if (Object.prototype.hasOwnProperty.call(record, key)) out[key] = record[key];
+    }
+    return out;
+}
+
+/**
+ * Trystero party session (design doc 10 §2): serverless WebRTC rooms keyed
+ * by a short share code. This layer covers create/join, presence, position
+ * broadcast, and shared-seed run starts; floor-host arbitration and the
+ * room combat lock build on top of it.
+ */
+/** ICE servers for `PartySessionService.useTestIceServers` (e2e only). */
+export interface TestIceServers {
+    iceServers: { urls: string | string[]; username?: string; credential?: string }[];
+    /** `'relay'` gathers relay candidates only; the default is `'all'`. */
+    iceTransportPolicy?: 'all' | 'relay';
+}
+
+@Injectable({ providedIn: 'root' })
+export class PartySessionService {
+    private readonly save = inject(SaveService);
+    private readonly rosterIdentity = inject(RosterIdentityService);
+    /** See `JOIN_ROOM`: the real `joinRoom` in production, a fake under test. */
+    private diagnosticRoomId: string | null = null;
+    private readonly joinRoom = inject(JOIN_ROOM);
+    private readonly relaySockets = inject(RELAY_SOCKETS);
+    /** See `WORLD_ROOM`: a Zosma room over the relay, or a scripted one under test. */
+    private readonly openWorldRoom = inject(WORLD_ROOM);
+    /** For the one read a world needs from the run (the away id), resolved when it is needed. */
+    private readonly injector = inject(Injector);
+    /** The multiplayer event log (doc 51 §5): both rooms record into it. */
+    private readonly eventLog = inject(MpEventLogService);
+    /** api-time's TURN credentials (doc 52 §2.4); null means STUN-only. */
+    private readonly turnCredentials = inject(TurnCredentialsService);
+    /** Stops the open room following refreshed TURN credentials. */
+    private stopTurnWatch?: () => void;
+    /**
+     * ICE servers an e2e spec handed over (`useTestIceServers`): every room
+     * opened after that uses them and nothing else.
+     */
+    private testIceServers: RTCConfiguration | null = null;
+
+    private room: Room | null = null;
+    private sendPresenceAction?: (payload: PresencePayload) => void;
+    private sendRttProbeAction?: (payload: RttProbePayload, to: string) => void;
+    private sendRttReplyAction?: (payload: RttProbePayload, to: string) => void;
+    private sendRunStartAction?: (payload: RunStartPayload) => void;
+    private heartbeat?: ReturnType<typeof setInterval>;
+    /** The ping tick (`BALANCE.partyPingProbeMs`): one probe per connected peer. */
+    private rttTimer?: ReturnType<typeof setInterval>;
+    private rttProbeId = 0;
+    /** The one outstanding probe per peer; a newer probe supersedes it. */
+    private readonly pendingRtt = new Map<string, { id: number; sentAt: number }>();
+    /** When we last echoed each peer — a peer cannot make us reply faster than this. */
+    private readonly lastRttReply = new Map<string, number>();
+    /** Recent app-level round trips per peer, oldest first (`connectionDiagnostics`). */
+    private readonly rttSamples = new Map<string, number[]>();
+    /** When the current room was opened, and by which path (`connectionDiagnostics`). */
+    private joinedAt: number | null = null;
+    private joinedBy: 'create' | 'join' | null = null;
+    /** Full-HP numbers for the leader off the roster — what town presence carries. */
+    private townHp: { hp: number; maxHp: number } | null = null;
+    private localStatus: PresencePayload = {
+        partyVoteVersion: 1,
+        accessories: '',
+        name: 'Rescue Team',
+        species: 'Unknown',
+        badge: RANK_TIERS[0].badge.glyph,
+        rankTier: RANK_TIERS[0].tier,
+        location: 'hub',
+        zoneId: '',
+        dungeonId: '',
+        placeKey: '',
+        homeOwner: '',
+        homeRoom: '',
+        floor: 0,
+        hp: 0,
+        maxHp: 0,
+        x: 0,
+        y: 0,
+        dir: 'down',
+        hd: 0,
+        mv: 0,
+        inCutscene: 0,
+        atStairs: 0,
+        level: 1,
+        st: '',
+        stg: '',
+        atk: 0,
+        def: 0,
+        spa: 0,
+        spd: 0,
+        mega: '',
+        shiny: 0,
+        mvs: '',
+        rc: 0,
+        vf: 0,
+        dsv: 1,
+        fs: 0,
+        wid: '',
+    };
+
+    constructor() {
+        const destroyRef = inject(DestroyRef);
+        destroyRef.onDestroy(() => {
+            this.roomEpoch += 1;
+            this.eventLog.endAttempt();
+        });
+        // The name and rank badge are identity too, and the profile that
+        // carries them can change under a live session: a rename, a cloud
+        // save imported after the join read it (owner, 2026-10-20), a
+        // rank-up, another tab. Only those two fields re-announce — the
+        // profile is written for money and story flags far more often than
+        // a teammate needs a presence push.
+        this.save
+            .profileChanges()
+            .pipe(
+                map(profile => `${rankForRp(profile.rankPoints).tier}:${profile.teamName}`),
+                distinctUntilChanged(),
+                takeUntilDestroyed(destroyRef),
+            )
+            .subscribe(() => void this.reannounceIdentity());
+        // Evolution mutates the leader in place, so no party-slot change can
+        // otherwise tell presence that its identity is stale. Read the save
+        // again after the committed row and push immediately. A nonleader's
+        // evolution is deliberately quiet: presence describes only slot 0.
+        this.rosterIdentity.changes.subscribe(({ after }) => {
+            if (after.partySlot === 0) void this.reannounceIdentity();
+        });
+        // The run's party latch (`DungeonRunService.partyRun`, doc 51 §3 E)
+        // hears every time a party with peers appears or empties; the run
+        // service decides what a report means for the run in progress.
+        effect(() => {
+            const present = this.isActive() && this.peers().length > 0;
+            untracked(() => this.injector.get(DungeonRunService).notePartyPresence(present));
+        });
+    }
+
+    private readonly _shareCode = signal<string | null>(null);
+    private readonly _peers = signal<ReadonlyMap<string, PeerPresence>>(new Map());
+    /**
+     * Last presence of peers the transport reported gone, for the party status
+     * screen's "disconnected" row. Display only — never membership: nothing
+     * that decides who is in a round, a vote or a floor reads it.
+     */
+    private readonly _departedPeers = signal<ReadonlyMap<string, DepartedPeer<PeerPresence>>>(
+        new Map(),
+    );
+    private readonly _peerConnections = signal<ReadonlyMap<string, PeerConnectionMetric>>(new Map());
+    /** Local presence is a plain object; this makes its public projection reactive. */
+    private readonly localPresenceRevision = signal(0);
+    /**
+     * Bumped on every ping tick, so time-derived states (stale ping, stale HP,
+     * a departed row expiring) re-render even when no packet arrives.
+     */
+    private readonly _statusClock = signal(0);
+    private readonly _unavailable = signal(false);
+    /** Makes `hasLivePeers()` reactive without treating presence as connectivity. */
+    private readonly peerConnectionRevision = signal(0);
+    /**
+     * Changes whenever the owned room changes. A reconnect timer keeps the
+     * value it joined with so it cannot close a newer room, even one using the
+     * same share code.
+     */
+    private roomEpoch = 0;
+    /** All replacement joins wait for earlier rooms to leave Trystero’s cache. */
+    private roomLeave: Promise<void> = Promise.resolve();
+    /**
+     * Peers this room refused because it was full (`MAX_PEERS`): connected at
+     * the transport, never admitted by us. Per room — cleared on leave.
+     */
+    private readonly refusedPeers = new Set<string>();
+    /**
+     * Each sender's receive budget per channel (`BALANCE.partyReceiveBudgets`,
+     * charged in `admittedOnly`). Per room like `refusedPeers`: a peer's
+     * books go with its link, and all of them with the room.
+     */
+    private readonly receiveBudgets = new ReceiveBudgets(
+        BALANCE.partyReceiveBudgets,
+        BALANCE.partyReceiveStrikeLimit,
+        BALANCE.partyReceiveStrikeWindowMs,
+    );
+    /** The code of the party that refused US as full, until the next join. */
+    private readonly _refusedFull = signal<string | null>(null);
+
+    readonly shareCode = this._shareCode.asReadonly();
+    readonly isActive = computed(() => this._shareCode() !== null);
+    /**
+     * Our party's tag (doc 50 §7a.3), as world presence carries it, or null
+     * outside a party. A staged session (`stagePeer`) has no code to hash.
+     */
+    readonly partyTag = computed(() => {
+        const code = this._shareCode();
+        return code === null || code === STAGED_PARTY_CODE ? null : partyTag(code);
+    });
+    /** Signaling infra unreachable → MP degrades gracefully (doc 10 §4). */
+    readonly unavailable = this._unavailable.asReadonly();
+    /**
+     * Join attempts begun this session (`MpEventLogService`), kept after the
+     * party ends, so Play Together can offer the diagnostics of one that failed.
+     */
+    readonly connectionAttemptsRecorded = computed(() => this.eventLog.attemptsRecorded());
+    readonly peers = computed(() => [...this._peers().values()]);
+    /** Recently departed peers (see `_departedPeers`) — the status screen's only reader. */
+    readonly departedPeers = computed(() =>
+        [...this._departedPeers().values()].filter(entry => !this._peers().has(entry.presence.peerId)),
+    );
+    /** Our own presence as teammates receive it, for our row on the status screen. */
+    readonly localPresence = computed<PeerPresence>(() => {
+        this.localPresenceRevision();
+        return { ...this.localStatus, peerId: selfId, lastSeen: Date.now() };
+    });
+    readonly statusClock = this._statusClock.asReadonly();
+    readonly selfId = selfId;
+    /**
+     * Set when the party we tried to join was already full (`MAX_PEERS`) —
+     * the session has left it by then. The join dialog and the rejoin banner
+     * read it; the next `joinParty` clears it.
+     */
+    readonly refusedFull = this._refusedFull.asReadonly();
+    /** Players a party holds, self included — what `story.party.full` quotes. */
+    readonly maxPlayers = MAX_PEERS + 1;
+
+    // ─── the world room (doc 50 §7), held beside the party room ───
+
+    /**
+     * The Zosma room, when we hold one. It is ADDITIVE: `leaveParty` never
+     * touches it and `leaveWorld` never touches the party, and every name
+     * above this block keeps meaning the party (§7.1). It carries only the
+     * `WORLD_ACTIONS` allow-list — presence (projected), Quick Chat and
+     * emotes, and the targeted invite pair.
+     */
+    private worldRoom: WorldRoom | null = null;
+    /** The world's own epoch; `connectionEpoch()` stays the party's. */
+    private worldEpoch = 0;
+    /** A relay round-trip read is in flight (`sampleWorldRtt`). */
+    private worldRttSampling = false;
+    private readonly _worldState = signal<WorldSessionState>({ state: 'off' });
+    private readonly _worldHeld = signal(false);
+    private readonly _worldSelfId = signal<string | null>(null);
+    private readonly _worldId = signal<string | null>(null);
+    /** World-room peers, keyed by world peer id, as parsed full presence. */
+    private readonly _worldPeers = signal<ReadonlyMap<string, PeerPresence>>(new Map());
+    private readonly _worldRoster = signal<readonly WorldRosterEntry[]>([]);
+    private readonly _worldCafe = signal<WorldCafeServerFrame | null>(null);
+    private sendWorldPresenceAction?: (payload: Record<string, string | number>) => void;
+    private sendWorldChatAction?: (payload: ChatPayload) => void;
+    private sendWorldEmoteAction?: (payload: { move: string }) => void;
+    private sendPartyInviteAction?: (payload: PartyInvitePayload, to: string) => void;
+    private sendPartyInviteReplyAction?: (payload: PartyInviteReplyPayload, to: string) => void;
+    private sendWorldRhythmAction?: (message: RhythmMessage, target?: string) => void;
+    /** Keeps `pmd.world.rejoin` fresh while the world is held (the party heartbeat's `touchParty`). */
+    private worldTouch?: ReturnType<typeof setInterval>;
+    /** A rejoin's dungeon answer, held as away until presence reaches the dungeon (§7a.6). */
+    private worldAwayPin: { dungeonId: string; timer: ReturnType<typeof setTimeout> } | null = null;
+
+    /** Where the world side stands — see `WorldSessionState`. */
+    readonly worldState = this._worldState.asReadonly();
+    /**
+     * We hold a world room: connecting, in, or regaining our seat. True from
+     * `joinWorld` so a town scene's presence reaches the room before `welcome`
+     * (which then announces it); false again after `leaveWorld` or a
+     * refusal/loss.
+     */
+    readonly inWorld = this._worldHeld.asReadonly();
+    /** The world `welcome` put us in (`'zosma'`), or null. */
+    readonly worldId = this._worldId.asReadonly();
+    /** Our peer id in the world (from `welcome`), or null. Not `selfId`, which is the party's. */
+    readonly worldSelfId = this._worldSelfId.asReadonly();
+    /** Anyone to be seen by: a party, a world, or both (the town scenes' presence gate). */
+    readonly hasCompany = computed(() => this.isActive() || this.inWorld());
+    /**
+     * The world roster (§13 `roster`): everyone in this world, in any room or
+     * away, ourselves included (`worldSelfId`). Aliases only, never team names.
+     */
+    readonly worldRoster = this._worldRoster.asReadonly();
+    /**
+     * The Zosma café's latest state (doc 75 §2.1, `WorldRoom.cafe`): only
+     * while we stand in its room in a world, behind `BALANCE.worldCafe`;
+     * `null` otherwise, and always `null` in a party-only session.
+     * `ZosmaCafeService` is its reader.
+     */
+    readonly worldCafe = this._worldCafe.asReadonly();
+    /**
+     * Called with each café state as it lands (after `worldCafe` has moved),
+     * and with `null` when the café is forgotten. One listener, as with
+     * `onPartyInvite`: `ZosmaCafeService`, which reads the transitions.
+     */
+    onWorldCafe?: (cafe: WorldCafeServerFrame | null) => void;
+
+    /**
+     * A world peer sent us their party's code (§7a.2). The payload is parsed;
+     * whether to prompt, answer `busy` or decline silently is the caller's.
+     */
+    onPartyInvite?: (invite: PartyInvitePayload, fromWorldPeerId: string) => void;
+    /** The answer to an invite we sent. */
+    onPartyInviteReply?: (reply: PartyInviteReplyPayload, fromWorldPeerId: string) => void;
+
+    /** Hub registers this to react to a party member starting a run. */
+    onRunStart?: (payload: RunStartPayload) => void;
+    /**
+     * Floor host handler: validate incoming intents (doc 10 §2).
+     *
+     * `fromPeerId` is Trystero's transport identity and is the ONLY honest
+     * answer to "who sent this" — `envelope.from` is the sender's own claim
+     * and stays on the wire purely so older peers keep parsing (F2).
+     */
+    onFloorIntent?: (envelope: IntentEnvelope, fromPeerId: string) => void;
+    /** Everyone applies ordered floor events through the pure reducer.
+     *  `fromPeerId` lets the consumer check the sender is the host (F3). */
+    onFloorEvent?: (event: FloorEvent, fromPeerId: string) => void;
+    onFloorHistoryRequest?: (request: FloorHistoryRequest, fromPeerId: string) => void;
+    onFloorHistoryPage?: (page: FloorHistoryPage, fromPeerId: string) => void;
+    /** Host answers snapshot requests (seq-gap / desync resync, doc 10 §4). */
+    onSnapshotRequest?: (fromPeerId: string) => void;
+    /** Requester applies the host's authoritative snapshot — after checking
+     *  `fromPeerId` really is the host (a snapshot replaces everything). */
+    onSnapshot?: (state: FloorSimState, fromPeerId: string) => void;
+    /** Reusable co-op voting; ballots are broadcast for host handover. */
+    onVoteMessage?: (message: PartyVoteMessage, fromPeerId: string) => void;
+    onVotePeerLeave?: (peerId: string) => void;
+    onVoteSessionLeave?: () => void;
+    private sendVoteAction?: (message: PartyVoteMessage) => void;
+
+    sendVote(message: PartyVoteMessage): void { this.sendVoteAction?.(message); }
+
+    /** A party member stepped on stairs — the 30s wait window opened (doc 10 §3). */
+    onStairsVote?: (payload: StairsVotePayload, fromPeerId: string) => void;
+    /** A party member reached the stairs during the window. */
+    onStairsReady?: (payload: StairsVotePayload, fromPeerId: string) => void;
+    /**
+     * A party member (or, in the world, anyone in our room) flourished a move
+     * in town — animate their ghost. `via` is `'world'` for the world room and
+     * absent for the party room: absent is how every call looked before the
+     * world, so a party consumer reads exactly as it did.
+     */
+    onEmote?: (moveName: string, fromPeerId: string, via?: ArrivedVia) => void;
+    /**
+     * Spar lobby traffic (doc 25 §6, doc 39 §2.11): ready toggles, seat
+     * requests, the host's seat list, `dojoStart` and its abort — parsed at
+     * this boundary by `decodeSparLobby`. `stamp` is null for an older
+     * peer's unsequenced message, which is applied and never acked.
+     */
+    onSparLobby?: (message: SparLobbyMessage, stamp: SparLinkStamp | null, fromPeerId: string) => void;
+    /** A peer's `sparAck`: its contiguous watermark on our link to it. */
+    onSparAck?: (ack: SparAck, fromPeerId: string) => void;
+    /** A peer joined (true) or left (false) — the lobby resends and forgets. */
+    onSparLobbyPeer?: (peerId: string, joined: boolean) => void;
+    onSparBetMessage?: (message: SparBetMessage, fromPeerId: string) => void;
+    onSparDisconnect?: (peerId: string) => void;
+    onSparArenaState?: (poolId: string, state: FloorSimState | null) => void;
+    private sendSparBetAction?: (message: SparBetMessage) => void;
+
+    sendSparBet(message: SparBetMessage): void {
+        this.sendSparBetAction?.(message);
+    }
+
+    /**
+     * An owner sent us their house to walk through (doc 22 §6.1). The
+     * payload is UNTRUSTED: it goes through `sanitizeHomeSnapshot` before
+     * anything draws it, and it never reaches a save (MP-1).
+     */
+    onHomeSnap?: (payload: unknown, fromPeerId: string) => void;
+    /**
+     * A visitor saved their friend plot beside my home (doc 22 §6.4). Parsed
+     * before it gets here; it is a cue to re-read, never anything to draw.
+     */
+    onPlotDirty?: (payload: PlotDirtyPayload, fromPeerId: string) => void;
+    /**
+     * A party member sent chat (doc 23) — ChatService validates + logs it.
+     * `via` is `'world'` for a line the world room carried (never Team Talk:
+     * a `k: 't'` from the world is dropped here) and absent for the party
+     * room, as with `onEmote`.
+     */
+    onChat?: (payload: ChatPayload, fromPeerId: string, via?: ArrivedVia) => void;
+    /**
+     * Someone joined and asked where the party is. Answered by
+     * `PartyRejoinService` from our own location + run, targeted back at
+     * the asker — everyone else in the room already knows.
+     */
+    onWhereRequest?: (fromPeerId: string) => void;
+    /** A peer told us where they are; the rejoiner follows it (doc 10 §2). */
+    onWhereabouts?: (payload: PartyWhereabouts, fromPeerId: string) => void;
+
+    // ─── Play Yard tables (doc 26 §2) ───
+    /** Table host: validate an incoming table intent. */
+    onTableIntent?: (envelope: TableIntentEnvelope, fromPeerId: string) => void;
+    /** Everyone applies ordered table events through the pure reducer. */
+    onTableEvent?: (event: TableEvent, fromPeerId: string) => void;
+    /** Someone sat down at (or is still sitting at) a table. */
+    onTableHello?: (payload: TableHelloPayload, fromPeerId: string) => void;
+    /** Someone left a table (explicit goodbye; a disconnect uses presence). */
+    onTableBye?: (payload: TableByePayload, fromPeerId: string) => void;
+    /** Host answers a snapshot request (seq gap / late join). */
+    onTableSnapshotRequest?: (tableId: string, fromPeerId: string) => void;
+    /** Requester applies the host's authoritative table snapshot — `fromPeerId`
+     *  so it can refuse one that did not come from the host (F3). */
+    onTableSnapshot?: (snapshot: TableSnapshot, fromPeerId: string) => void;
+
+    /** Stadium messages carry the transport sender, never a payload player id. */
+    onRhythmMessage?: (message: RhythmMessage, fromPeerId: string) => void;
+    onRhythmPeerJoin?: (peerId: string) => void;
+    onRhythmPeerLeave?: (peerId: string) => void;
+    onRhythmSessionLeave?: () => void;
+    private sendRhythmAction?: (message: RhythmMessage, target?: string) => void;
+    /**
+     * The same four for the world room (doc 50 §7.1): its `rhythm` action,
+     * and the world peers on the Stadium floor with us — a join is a peer's
+     * first presence in the `club` room, a leave its last. Ids are WORLD
+     * ids. `RHYTHM_TRANSPORT` folds both rooms into one.
+     */
+    onWorldRhythmMessage?: (message: RhythmMessage, fromWorldPeerId: string) => void;
+    onWorldRhythmPeerJoin?: (worldPeerId: string) => void;
+    onWorldRhythmPeerLeave?: (worldPeerId: string) => void;
+    /** The world room itself went away (left, lost, refused or replaced). */
+    onWorldRhythmSessionLeave?: () => void;
+
+    // ─── player trade (doc 54 §1.1, §3) — the party room only, never the world ───
+    /** Every parsed `trade` message, with the transport sender. `TradeSessionService` owns this slot. */
+    onTradeMessage?: (message: TradeMessage, fromPeerId: string) => void;
+    /** Someone joined: a reloaded partner has a new peer id, so an orphaned `give` is rebroadcast. */
+    onTradePeerJoin?: (peerId: string) => void;
+    /** A peer's link went: a trade with them that has not escrowed is cancelled. */
+    onTradePeerLeave?: (peerId: string) => void;
+    /** We left the party: every counterparty is gone at once. */
+    onTradeSessionLeave?: () => void;
+    private sendTradeAction?: (message: TradeMessage, to?: string) => void;
+
+    // ─── the café (doc 45 §3.3) ───
+    /** Every parsed `ck*` message. `RestaurantSessionService` owns this slot. */
+    onKitchenMessage?: (message: KitchenMessage, fromPeerId: string) => void;
+    /** A peer's connection went — the café parks their chef (§3.6). */
+    onKitchenPeerLeave?: (peerId: string) => void;
+    /** A peer connected — the café says hello, which unparks a returning chef. */
+    onKitchenPeerJoin?: (peerId: string) => void;
+
+    private sendIntentAction?: (payload: IntentEnvelope) => void;
+    private sendEventAction?: (payload: FloorEvent) => void;
+    private sendMissionPlanRequestAction?: (payload: MissionPlanRequest) => void;
+    private sendMissionPlanResponseAction?: (payload: MissionPlanResponse, to: string) => void;
+    private missionPlanRequestSeq = 0;
+    private readonly missionPlanCollectors = new Map<
+        number,
+        {
+            dungeonId: string;
+            expected: Set<string>;
+            offers: Map<string, { missions: Mission[]; cleared?: boolean }>;
+            finish: () => void;
+        }
+    >();
+    private sendFloorHistoryRequestAction?: (payload: FloorHistoryRequest, to: string) => void;
+    private sendFloorHistoryPageAction?: (payload: FloorHistoryPage, to: string) => void;
+    private sendStairsVoteAction?: (payload: StairsVotePayload) => void;
+    private sendStairsReadyAction?: (payload: StairsVotePayload) => void;
+    private sendSnapshotRequestAction?: (payload: { floor: number }) => void;
+    private sendSnapshotAction?: (payload: FloorSimState, to: string) => void;
+    private sendEmoteAction?: (payload: { move: string }) => void;
+    private sendSparLobbyAction?: (message: SparLobbyMessage, stamp: SparLinkStamp | null, to?: string) => void;
+    private sendSparAckAction?: (ack: SparAck, to: string) => void;
+    private sendTableIntentAction?: (payload: TableIntentEnvelope) => void;
+    private sendTableEventAction?: (payload: TableEvent) => void;
+    private sendTableHelloAction?: (payload: TableHelloPayload) => void;
+    private sendTableByeAction?: (payload: TableByePayload) => void;
+    private sendTableSnapReqAction?: (payload: TableSnapshotRequestPayload) => void;
+    private sendTableSnapAction?: (payload: TableSnapshot, to: string) => void;
+    private sendKitchenAction?: (message: KitchenMessage, to?: string) => void;
+    private sendHomeSnapAction?: (payload: HomeSnapshot, to: string) => void;
+    private sendPlotDirtyAction?: (payload: PlotDirtyPayload, to: string) => void;
+    private sendChatAction?: (payload: ChatPayload) => void;
+    private sendWhereRequestAction?: () => void;
+    private sendWhereaboutsAction?: (payload: PartyWhereabouts, to: string) => void;
+    /** Chat said before anyone was reachable — see `sendChat`. */
+    private pendingChat: { payload: ChatPayload; at: number }[] = [];
+
+    async createParty(): Promise<string | null> {
+        const code = generateShareCode();
+        return (await this.joinParty(code, 'create')) ? code : null;
+    }
+
+    async joinParty(code: string, joinedBy: 'create' | 'join' = 'join'): Promise<boolean> {
+        // Carried across our own leave→join: `leaveParty` forgets the party
+        // (that is how a proven-dead code stops being retried), but a REJOIN
+        // of the SAME party still wants the tile it left from.
+        const carried = recallParty();
+        // Asked for first, so the request overlaps the goodbye below. It
+        // answers within `turnCredentialsTimeoutMs` and never rejects: no
+        // credentials is a STUN-only room, exactly as before TURN existed.
+        // Fetch after the diagnostic attempt starts below.
+        // Trystero retains a room in its namespace cache until `leave()` has
+        // finished (currently at least 99 ms). Rejoining the same code before
+        // that resolves returns the room that is already shutting down.
+        const leaving = this.leaveParty();
+        const joiningEpoch = this.roomEpoch;
+        this.eventLog.beginAttempt(joinedBy);
+        this.diagnosticRoomId = `party-${code}`;
+        const credentials = this.turnCredentials.current();
+        const [turn] = await Promise.all([credentials, leaving]);
+        // Another join/leave won while the asynchronous Trystero goodbye (or
+        // the credential request) was pending. It owns the next room; this
+        // superseded call opens nothing.
+        if (this.roomEpoch !== joiningEpoch) return false;
+        this._refusedFull.set(null);
+        // The relay list is pinned, not Trystero's derived default. See
+        // `PARTY_SIGNALING_RELAYS` for why, and for the mixed-version rule.
+        // TURN goes in `turnConfig`, which Trystero APPENDS to its STUN list;
+        // `rtcConfig.iceServers` would replace it. Never `iceTransportPolicy:
+        // 'relay'` either: ICE takes a direct route whenever one exists.
+        // `rtcPolyfill` is the browser's own class, watched into the event
+        // log (doc 52 §4): the only way to see a pairing that FAILS. Around
+        // that, the cap on how long an offer or answer waits for its
+        // candidates, and an answerer that checks no pair until its own
+        // wait is over (`boundIceGathering`, see `trickleIce` below).
+        const watched = this.eventLog.peerConnectionClass();
+        const observed = watched && boundIceGathering(watched, BALANCE.partyIceGatherCapMs);
+        const testIce = this.testIceServers;
+        const config: JoinRoomConfig = {
+            appId: APP_ID,
+            relayConfig: { urls: [...PARTY_SIGNALING_RELAYS] },
+            ...(turn && !testIce ? { turnConfig: [turnServerOf(turn)] } : {}),
+            // Trystero spreads `rtcConfig` over its own, so these iceServers
+            // REPLACE its STUN list: the spec's servers and nothing else.
+            ...(testIce ? { rtcConfig: testIce } : {}),
+            ...(observed ? { rtcPolyfill: observed } : {}),
+            // The inbound size bound (audit 2026-11-01 F1). Trystero refuses an
+            // offer past it from the size the sender declares, before it
+            // allocates or takes a chunk, and also caps all half-received
+            // transfers at once to it. `admittedOnly` is the second line.
+            maxReceiveBytes: BALANCE.partyMaxInboundBytes,
+            // Each offer and answer carries its candidates (it waits for
+            // gathering to end, at most `BALANCE.partyIceGatherCapMs`: the
+            // `boundIceGathering` in `observed`) rather than trickling them
+            // after. A trickled candidate can
+            // arrive after the far page's checks have connected it, and
+            // Trystero drops a connected peer's signals, so that page knows
+            // this one's addresses only from its checks: as peer-reflexive
+            // candidates, where Chromium ranks a TURN-relayed check ABOVE a
+            // direct one and then prunes the direct pair for good. The two
+            // pages then send on different pairs, one of them through TURN
+            // (the network matrix's rtt-150 row, e2e/network/README.md).
+            trickleIce: false,
+        };
+        let room: Room;
+        try {
+            room = this.joinRoom(config, `party-${code}`, {
+                onJoinError: details => {
+                    if (this.roomEpoch !== joiningEpoch) return;
+                    this.eventLog.pairingFailure(joinFailureCategory(details.error));
+                },
+            });
+        } catch {
+            this.eventLog.pairingFailure('unavailable');
+            this.eventLog.endAttempt();
+            this._unavailable.set(true);
+            return false;
+        }
+        this.room = room;
+        this.stopTurnWatch = this.turnCredentials.watch(fresh => {
+            if (this.room !== room || testIce) return;
+            applyTurnCredentials(room, config, fresh);
+            this.eventLog.noteTurn(true);
+        });
+        this.joinedAt = Date.now();
+        this.joinedBy = joinedBy;
+        this.eventLog.noteSelf(this.selfId);
+        this.eventLog.system('party', 'join', { detail: joinedBy });
+        this.eventLog.noteTurn(turn !== null);
+        this.eventLog.relaySockets(this.relaySockets);
+        this.eventLog.watchRelaySockets(this.relaySockets);
+        const isCurrentRoom = (): boolean => this.room === room;
+        // Every channel goes through this, so a refused peer (`MAX_PEERS`)
+        // reaches no handler — including a channel added after this line.
+        // `Out` is what this client sends on the channel (`PartyChannel`).
+        // It is never inferred: a channel that does not declare it is
+        // `never`, and nothing can be sent on it.
+        const makeAction = <Out = never, In extends DataPayload = DataPayload>(name: string): PartyChannel<Out, In> =>
+            this.admittedOnly<Out, In>(room.makeAction<In>(name), name);
+
+        const presence = makeAction<PresencePayload>('presence');
+        const rttProbe = makeAction<RttProbePayload>('rttProbe');
+        const rttReply = makeAction<RttProbePayload>('rttReply');
+        const runStart = makeAction<RunStartPayload>('runStart');
+        this.sendPresenceAction = payload => void presence.send(payload);
+        this.sendRttProbeAction = (payload, to) =>
+            void rttProbe.send(payload, { target: to });
+        this.sendRttReplyAction = (payload, to) =>
+            void rttReply.send(payload, { target: to });
+        this.sendRunStartAction = payload => void runStart.send(payload);
+
+        // The party cap (`MAX_PEERS`): a settled member at capacity tells the
+        // one arriving, and the arrival leaves. Honoured only while WE are
+        // arriving — later it could only be a teammate trying to kick us.
+        // The payload is empty and is never read.
+        const partyFull = makeAction<Record<string, never>>('partyFull');
+        partyFull.onMessage = () => {
+            if (!isCurrentRoom() || !this.arriving()) return;
+            this._refusedFull.set(code);
+            void this.leaveParty();
+        };
+        /**
+         * Refuse `peerId` if it is a new arrival and we are settled and full:
+         * it is never admitted (no presence entry, no join callbacks, and
+         * `admittedOnly` drops what it sends) and is told why. Asked by BOTH
+         * ways a peer gets admitted — its `onPeerJoin` and its presence —
+         * because the two ends of a link activate independently, so the
+         * arrival's first heartbeat can land before our join event for it.
+         */
+        const refuses = (peerId: string): boolean => {
+            if (this.refusedPeers.has(peerId)) return true;
+            if (this.arriving() || this._peerConnections().get(peerId)?.connected) return false;
+            if (!this.isFull()) return false;
+            this.refusedPeers.add(peerId);
+            void partyFull.send({}, { target: peerId });
+            return true;
+        };
+
+        presence.onMessage = (payload, context) => {
+            if (!isCurrentRoom() || refuses(context.peerId)) return;
+            const parsed = parsePresence(payload);
+            if (!parsed) return;
+            const next = new Map(this._peers());
+            next.set(context.peerId, {
+                ...parsed,
+                accessories: parseAccessoryIds(parsed.accessories).join(','),
+                peerId: context.peerId, lastSeen: Date.now(),
+            });
+            this._peers.set(next);
+            const departed = new Map(this._departedPeers());
+            if (departed.delete(context.peerId)) this._departedPeers.set(departed);
+            this.markPeerConnected(context.peerId);
+        };
+
+        rttProbe.onMessage = (payload, context) => {
+            if (!isCurrentRoom() || !this.validRttProbe(payload)) return;
+            // Echo at most once per gap per peer — a probe costs us a send,
+            // and nothing obliges us to answer a flood.
+            const now = Date.now();
+            const last = this.lastRttReply.get(context.peerId);
+            if (last !== undefined && now - last < BALANCE.partyPingReplyMinGapMs) return;
+            this.lastRttReply.set(context.peerId, now);
+            this.sendRttReplyAction?.({ id: payload.id }, context.peerId);
+        };
+        rttReply.onMessage = (payload, context) => {
+            if (!isCurrentRoom() || !this.validRttProbe(payload)) return;
+            const pending = this.pendingRtt.get(context.peerId);
+            if (!pending || pending.id !== payload.id) return;
+            this.pendingRtt.delete(context.peerId);
+            const metric = this._peerConnections().get(context.peerId);
+            if (!metric?.connected) return;
+            const rttMs = Math.max(0, Math.round(Date.now() - pending.sentAt));
+            const samples = [...(this.rttSamples.get(context.peerId) ?? []), rttMs];
+            this.rttSamples.set(context.peerId, samples.slice(-RTT_SAMPLES_KEPT));
+            const next = new Map(this._peerConnections());
+            next.set(context.peerId, { ...metric, rttMs, measuredAt: Date.now() });
+            this._peerConnections.set(next);
+            this.eventLog.rtt('party', context.peerId, rttMs);
+        };
+
+        runStart.onMessage = payload => {
+            if (!isCurrentRoom()) return;
+            const parsed = parseRunStart(payload);
+            if (parsed) this.onRunStart?.(parsed);
+        };
+
+        // Co-op missions are negotiated before runStart: the starter asks
+        // every connected member, then broadcasts one owner-aware union.
+        const missionRequests = makeAction<MissionPlanRequest>('missionReq');
+        const missionResponses = makeAction<MissionPlanResponse>('missionRsp');
+        this.sendMissionPlanRequestAction = payload => void missionRequests.send(payload);
+        this.sendMissionPlanResponseAction = (payload, to) =>
+            void missionResponses.send(payload, { target: to });
+        missionRequests.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const request = parseMissionPlanRequest(payload);
+            if (!request) return;
+            // Answered here, not by a scene (doc 55 ticket 4): a member in a
+            // district, the café or a home answers exactly as one in the
+            // square, because a silence caps the whole party (§5.1).
+            void this.injector
+                .get(MissionPlanAnswerService)
+                .answer(request.dungeonId)
+                .then(({ missions, cleared }) => {
+                    if (!isCurrentRoom()) return;
+                    this.sendMissionPlanResponseAction?.(
+                        { ...request, missions, cleared },
+                        context.peerId,
+                    );
+                })
+                .catch(error =>
+                    this.injector
+                        .get(CrashReportService)
+                        .reportRejection('PartySessionService.missionPlanAnswer')(error),
+                );
+        };
+        missionResponses.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const response = parseMissionPlanResponse(payload);
+            if (!response) return;
+            const collector = this.missionPlanCollectors.get(response.requestId);
+            if (
+                !collector ||
+                collector.dungeonId !== response.dungeonId ||
+                !collector.expected.has(context.peerId)
+            ) {
+                return;
+            }
+            collector.offers.set(context.peerId, {
+                missions: response.missions,
+                cleared: response.cleared,
+            });
+            if (collector.offers.size === collector.expected.size) collector.finish();
+        };
+
+        // Floor-host arbitration channels (doc 10 §2): intents up, events down.
+        // Envelopes are plain JSON and UNTRUSTED: every one of them becomes a
+        // typed value through `parse.ts` or it becomes nothing (MP-1), and
+        // every one of them is delivered with the TRANSPORT's sender id.
+        const intents = makeAction<IntentEnvelope>('intent');
+        const events = makeAction<FloorEvent>('event');
+        this.sendIntentAction = payload => void intents.send(payload);
+        this.sendEventAction = payload => void events.send(payload);
+        intents.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const envelope = parseIntentEnvelope(payload);
+            if (envelope) this.onFloorIntent?.(envelope, context.peerId);
+        };
+        events.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const event = parseFloorEvent(payload);
+            if (event) this.onFloorEvent?.(event, context.peerId);
+        };
+
+        // Retired presentation channels: no incoming state touches this
+        // client's scene. Older builds still need a reply to avoid waiting
+        // forever: an old guest hosts its own script, an old host drops us.
+        const cutsceneStates = makeAction<SharedCutsceneState>('cutState');
+        const cutsceneSignals = makeAction<SharedCutsceneSignal>('cutSignal');
+        const cutsceneRequests = makeAction<never>('cutReq'); // heard, never sent
+        cutsceneStates.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const leave = leaveLegacyCutscene(payload, context.peerId, this.selfId);
+            if (leave) void cutsceneSignals.send(leave, { target: context.peerId });
+        };
+        cutsceneRequests.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const local = localCutsceneForLegacyPeer(payload, context.peerId);
+            if (local) void cutsceneStates.send(local, { target: context.peerId });
+        };
+        // Unknown/retired dismissals are ignored, never applied to gameplay.
+        cutsceneSignals.onMessage = () => undefined;
+
+        // Reusable party votes: every ballot is broadcast for host handover.
+        const vote = makeAction<PartyVoteMessage>(VOTE_ACTIONS.message);
+        this.sendVoteAction = message => {
+            if (isCurrentRoom()) void vote.send(message);
+        };
+        vote.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const message = parsePartyVoteMessage(payload);
+            if (message) this.onVoteMessage?.(message, context.peerId);
+        };
+        // Stair vote (doc 10 §3): stepping stairs opens a wait-for-party window
+        const stairsVote = makeAction<StairsVotePayload>('stairsVote');
+        const stairsReady = makeAction<StairsVotePayload>('stairsRdy');
+        this.sendStairsVoteAction = payload => void stairsVote.send(payload);
+        this.sendStairsReadyAction = payload => void stairsReady.send(payload);
+        stairsVote.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const vote = parseStairsVote(payload);
+            if (vote) this.onStairsVote?.(vote, context.peerId);
+        };
+        stairsReady.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const ready = parseStairsVote(payload);
+            if (ready) this.onStairsReady?.(ready, context.peerId);
+        };
+
+        // Hub move flourish (doc 08): cosmetic, fire-and-forget
+        const emote = makeAction<{ move: string }>('emote');
+        this.sendEmoteAction = payload => void emote.send(payload);
+        emote.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const parsed = parseHubEmote(payload);
+            if (parsed) this.onEmote?.(parsed.move, context.peerId);
+        };
+
+        // Sparring lobby (doc 25 §6): ready toggles up, dojoStart down
+        const sparBets = makeAction<SparBetMessage>('sparBets');
+        this.sendSparBetAction = message => void sparBets.send(message);
+        sparBets.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const message = parseSparBetMessage(payload);
+            if (message) this.onSparBetMessage?.(message, context.peerId);
+        };
+        // Every lobby message is targeted and stamped `{ ep, seq }` (doc 39
+        // §2.11); `rdy` and `start` keep their original channels so an older
+        // peer still hears them, and the rest share `sparLobby`.
+        const sparChannels = new Map(
+            (['sparRdy', 'dojoStart', 'sparLobby'] as const).map(action => {
+                const channel = makeAction<ReturnType<typeof encodeSparLobby>['payload']>(action);
+                channel.onMessage = (payload, context) => {
+                    if (!isCurrentRoom()) return;
+                    const decoded = decodeSparLobby(action, payload);
+                    if (decoded) this.onSparLobby?.(decoded.message, decoded.stamp, context.peerId);
+                };
+                return [action, channel] as const;
+            }),
+        );
+        this.sendSparLobbyAction = (message, stamp, to) => {
+            const { action, payload } = encodeSparLobby(message, stamp);
+            const channel = sparChannels.get(action)!;
+            if (to) void channel.send(payload, { target: to });
+            else void channel.send(payload);
+        };
+        const sparAck = makeAction<SparAck>('sparAck');
+        this.sendSparAckAction = (ack, to) =>
+            void sparAck.send(ack, { target: to });
+        sparAck.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const ack = parseSparAck(payload);
+            if (ack) this.onSparAck?.(ack, context.peerId);
+        };
+        // Play Yard tables (doc 26 §2): the SAME intent-up / ordered-events-down
+        // shape as the floor, on its own six channels so a table can never
+        // stall behind a combat round — and named `tbl*` because Trystero
+        // action ids are hard-capped at 12 bytes.
+        const tableIntents = makeAction<TableIntentEnvelope>('tblIntent');
+        const tableEvents = makeAction<TableEvent>('tblEvent');
+        const tableHello = makeAction<TableHelloPayload>('tblHello');
+        const tableBye = makeAction<TableByePayload>('tblBye');
+        const tableSnapReq = makeAction<TableSnapshotRequestPayload>('tblSnapReq');
+        const tableSnap = makeAction<TableSnapshot>('tblSnap');
+        this.sendTableIntentAction = payload => void tableIntents.send(payload);
+        this.sendTableEventAction = payload => void tableEvents.send(payload);
+        this.sendTableHelloAction = payload => void tableHello.send(payload);
+        this.sendTableByeAction = payload => void tableBye.send(payload);
+        this.sendTableSnapReqAction = payload => void tableSnapReq.send(payload);
+        this.sendTableSnapAction = (payload, to) =>
+            void tableSnap.send(payload, { target: to });
+        tableIntents.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const envelope = parseTableIntentEnvelope(payload);
+            if (envelope) this.onTableIntent?.(envelope, context.peerId);
+        };
+        tableEvents.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const event = parseTableEvent(payload);
+            if (event) this.onTableEvent?.(event, context.peerId);
+        };
+        tableHello.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const hello = parseTableHello(payload);
+            if (hello) this.onTableHello?.(hello, context.peerId);
+        };
+        tableBye.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const bye = parseTableBye(payload);
+            if (bye) this.onTableBye?.(bye, context.peerId);
+        };
+        tableSnapReq.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const request = parseTableSnapReq(payload);
+            if (request) this.onTableSnapshotRequest?.(request.tableId, context.peerId);
+        };
+        tableSnap.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const snapshot = parseTableSnapshot(payload);
+            if (snapshot) this.onTableSnapshot?.(snapshot, context.peerId);
+        };
+        // The café (doc 45 §3.3): eight `ck*` actions, beside the `tbl*` family
+        // and for the same reason — a 20 Hz service must never queue behind a
+        // combat round or a table move. Every payload goes through
+        // `kitchen-parse.ts` (via `parseKitchenMessage`) or goes nowhere; the
+        // floor's `protocol.ts` / `parse.ts` are not touched.
+        const kitchenSenders = new Map<string, (payload: KitchenMessage['p'], to?: string) => void>();
+        for (const action of Object.values(KITCHEN_ACTIONS)) {
+            const channel = makeAction<KitchenMessage['p']>(action);
+            kitchenSenders.set(action, (payload, to) =>
+                to
+                    ? void channel.send(payload, { target: to })
+                    : void channel.send(payload),
+            );
+            channel.onMessage = (payload, context) => {
+                if (!isCurrentRoom()) return;
+                const message = parseKitchenMessage(action, payload);
+                if (message) this.onKitchenMessage?.(message, context.peerId);
+            };
+        }
+        this.sendKitchenAction = (message, to) => kitchenSenders.get(message.a)?.(message.p, to);
+        const rhythm = makeAction<RhythmMessage>(RHYTHM_ACTIONS.message);
+        this.sendRhythmAction = (message, target) => {
+            if (!isCurrentRoom()) return;
+            if (target === undefined) void rhythm.send(message);
+            else void rhythm.send(message, { target });
+        };
+        rhythm.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const message = parseRhythmMessage(payload);
+            if (message) this.onRhythmMessage?.(message, context.peerId);
+        };
+        // Player trade (doc 54 §3): one action, every message targeted but
+        // the post-reload `give` (see `sendTrade`). Never a world action: the
+        // relay carries no trade message, by decision (§1.2).
+        const trade = makeAction<TradeMessage>(TRADE_ACTIONS.message);
+        this.sendTradeAction = (message, to) => {
+            if (!isCurrentRoom()) return;
+            if (to === undefined) void trade.send(message);
+            else void trade.send(message, { target: to });
+        };
+        trade.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const message = parseTradeMessage(payload);
+            if (message) this.onTradeMessage?.(message, context.peerId);
+        };
+        // Home visiting (doc 22 §6.1): the owner sends their layout to the
+        // ONE peer who walked onto their plot. Targeted like `snap`, and for
+        // the same reason — a house is 12 KB and only the visitor wants it.
+        const homeSnap = makeAction<HomeSnapshot>('homeSnap');
+        this.sendHomeSnapAction = (payload, to) =>
+            void homeSnap.send(payload, { target: to });
+        homeSnap.onMessage = (payload, context) => {
+            if (isCurrentRoom()) this.onHomeSnap?.(payload, context.peerId);
+        };
+        // Friend plots (doc 22 §6.4): a deed holder's "I saved" to the ONE
+        // host they are visiting. Party room only — the world room never
+        // makes this action, and `WORLD_ACTIONS` does not list it.
+        const plotDirty = makeAction<PlotDirtyPayload>(PLOT_DIRTY_ACTION);
+        this.sendPlotDirtyAction = (payload, to) => void plotDirty.send(payload, { target: to });
+        plotDirty.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const hint = parsePlotDirty(payload);
+            if (hint) this.onPlotDirty?.(hint, context.peerId);
+        };
+        // Party chat (doc 23): Quick Chat phrase ids + opt-in Team Talk on
+        // one action. Payloads are UNTRUSTED — ChatService's receive path
+        // validates, filters and rate-shapes; this layer only transports.
+        const chat = makeAction<ChatPayload, ChatPayload>('chat');
+        this.sendChatAction = payload => void chat.send(payload);
+        chat.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            this.onChat?.(payload, context.peerId);
+        };
+
+        // "Where is the party?" (doc 10 §2 session lifecycle). The request is
+        // a broadcast because a joiner does not know who to ask; the answer
+        // is targeted because only the asker is lost. Both names are inside
+        // Trystero's 12-byte action-id cap.
+        const whereRequests = makeAction<Record<string, never>>('whereReq');
+        const whereabouts = makeAction<PartyWhereabouts>('whereAt');
+        this.sendWhereRequestAction = () => void whereRequests.send({});
+        this.sendWhereaboutsAction = (payload, to) =>
+            void whereabouts.send(payload, { target: to });
+        whereRequests.onMessage = (_payload, context) => {
+            if (isCurrentRoom()) this.onWhereRequest?.(context.peerId);
+        };
+        whereabouts.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const parsed = parseWhereabouts(payload);
+            if (parsed) this.onWhereabouts?.(parsed, context.peerId);
+        };
+
+        const historyRequests = makeAction<FloorHistoryRequest>('floorHistReq');
+        const historyPages = makeAction<FloorHistoryPage>('floorHist');
+        this.sendFloorHistoryRequestAction = (payload, to) =>
+            void historyRequests.send(payload, { target: to });
+        this.sendFloorHistoryPageAction = (payload, to) =>
+            void historyPages.send(payload, { target: to });
+        historyRequests.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const request = parseFloorHistoryRequest(payload);
+            if (request) this.onFloorHistoryRequest?.(request, context.peerId);
+        };
+        historyPages.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const page = parseFloorHistoryPage(payload);
+            if (page) this.onFloorHistoryPage?.(page, context.peerId);
+        };
+
+        const snapshotRequests = makeAction<{ floor: number }>('snapReq');
+        const snapshots = makeAction<FloorSimState>('snap');
+        this.sendSnapshotRequestAction = payload => void snapshotRequests.send(payload);
+        this.sendSnapshotAction = (payload, to) =>
+            void snapshots.send(payload, { target: to });
+        snapshotRequests.onMessage = (_payload, context) => {
+            if (isCurrentRoom()) this.onSnapshotRequest?.(context.peerId);
+        };
+        snapshots.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const snapshot = parseFloorSnapshot(payload);
+            if (snapshot) this.onSnapshot?.(snapshot, context.peerId);
+        };
+
+        room.onPeerJoin = peerId => {
+            if (!isCurrentRoom()) return;
+            // Before the refusal: a refused link is still a link, and its
+            // ICE entries so far are under a counter until named here.
+            this.bindPeerConnection(room, peerId);
+            if (refuses(peerId)) return;
+            this.eventLog.system('party', 'peerJoin', { peer: peerId });
+            this.peerConnectionRevision.update(value => value + 1);
+            this.markPeerConnected(peerId);
+            this.probePeer(peerId);
+            // A newcomer needs our state immediately, not on the next beat
+            this.broadcastPresence();
+            this.onKitchenPeerJoin?.(peerId);
+            this.onRhythmPeerJoin?.(peerId);
+            this.onTradePeerJoin?.(peerId);
+            this.onSparLobbyPeer?.(peerId, true);
+            // …and anything we said into an empty room now has an ear. Sent
+            // AFTER presence so the receiver already knows whose line it is
+            // (ChatService parks a line from an unknown peer; this keeps that
+            // from being the common case rather than the fallback).
+            this.flushPendingChat();
+        };
+
+        room.onPeerLeave = peerId => {
+            if (!isCurrentRoom()) return;
+            this.eventLog.noteConnectedPeerCount(Object.keys(room.getPeers()).filter(id => id !== peerId).length);
+            this.receiveBudgets.forget(peerId);
+            // A refused peer was never admitted, or was let go when it was
+            // refused (`admittedOnly`), so there is nothing left to undo.
+            if (this.refusedPeers.delete(peerId)) return;
+            this.eventLog.system('party', 'peerLeave', { peer: peerId });
+            this.forgetPeer(peerId);
+        };
+
+        this._shareCode.set(code);
+        this._unavailable.set(false);
+        // Survive a reload (owner, 2026-09-21). Written on every join, not
+        // only on a rejoin: the code a refresh needs is the one from the
+        // party you were in, whichever way you got into it.
+        rememberParty(code);
+        if (carried?.spot && carried.code === normalizeShareCode(code)) {
+            touchParty(carried.spot);
+        }
+        void this.loadLocalIdentity();
+        this.heartbeat = setInterval(() => {
+            this.broadcastPresence();
+            // Same beat, same facts: keep the remembered party alive while
+            // we are playing in it, and keep the tile a dungeon rejoin aims
+            // for roughly current. See `touchParty` for why it rides this
+            // timer rather than every presence push.
+            touchParty(
+                this.localStatus.location === 'dungeon' && this.localStatus.floor >= 1
+                    ? {
+                          floor: this.localStatus.floor,
+                          x: Math.round(this.localStatus.x),
+                          y: Math.round(this.localStatus.y),
+                      }
+                    : null,
+            );
+        }, BALANCE.partyPresenceIntervalMs);
+        this.rttTimer = setInterval(() => this.pingTick(), BALANCE.partyPingProbeMs);
+        return true;
+    }
+
+    /**
+     * Leave the room and forget it.
+     *
+     * Forgetting here (rather than only in the dialog's Leave button) is what
+     * keeps a code that has been proven dead from being retried on the next
+     * boot: `PartyRejoinService` gives up by calling this. `joinParty` calls
+     * it first and then re-remembers, so a join never loses its own code.
+     */
+    async leaveParty(): Promise<void> {
+        this.eventLog.endAttempt();
+        forgetParty();
+        const room = this.room;
+        this.room = null;
+        this.onVoteSessionLeave?.();
+        if (room) this.eventLog.system('party', 'leave');
+        this.roomEpoch += 1;
+        this.stopTurnWatch?.();
+        this.stopTurnWatch = undefined;
+        this.peerConnectionRevision.update(value => value + 1);
+        this.onSparDisconnect?.(this.selfId);
+        this.onSparLobbyPeer?.(this.selfId, false);
+        this.sendSparBetAction = undefined;
+        if (this.heartbeat) {
+            clearInterval(this.heartbeat);
+            this.heartbeat = undefined;
+        }
+        if (this.rttTimer) {
+            clearInterval(this.rttTimer);
+            this.rttTimer = undefined;
+        }
+        this.sendPresenceAction = undefined;
+        this.sendRttProbeAction = undefined;
+        this.sendRttReplyAction = undefined;
+        this.sendRunStartAction = undefined;
+        this.sendIntentAction = undefined;
+        this.sendEventAction = undefined;
+        this.sendMissionPlanRequestAction = undefined;
+        this.sendMissionPlanResponseAction = undefined;
+        for (const collector of this.missionPlanCollectors.values()) collector.finish();
+        this.missionPlanCollectors.clear();
+        this.sendVoteAction = undefined;
+        this.sendStairsVoteAction = undefined;
+        this.sendStairsReadyAction = undefined;
+        this.sendFloorHistoryRequestAction = undefined;
+        this.sendFloorHistoryPageAction = undefined;
+        this.sendSnapshotRequestAction = undefined;
+        this.sendSnapshotAction = undefined;
+        this.sendEmoteAction = undefined;
+        this.sendSparLobbyAction = undefined;
+        this.sendSparAckAction = undefined;
+        this.sendTableIntentAction = undefined;
+        this.sendTableEventAction = undefined;
+        this.sendTableHelloAction = undefined;
+        this.sendTableByeAction = undefined;
+        this.sendTableSnapReqAction = undefined;
+        this.sendTableSnapAction = undefined;
+        this.sendKitchenAction = undefined;
+        this.sendRhythmAction = undefined;
+        if (room) this.onRhythmSessionLeave?.();
+        this.sendTradeAction = undefined;
+        if (room) this.onTradeSessionLeave?.();
+        this.sendHomeSnapAction = undefined;
+        this.sendPlotDirtyAction = undefined;
+        this.sendChatAction = undefined;
+        this.sendWhereRequestAction = undefined;
+        this.sendWhereaboutsAction = undefined;
+        // Nothing held for one party may reach the next one (doc 23's session
+        // rule is the same reason ChatService wipes its log here).
+        this.pendingChat = [];
+        this.refusedPeers.clear();
+        this.receiveBudgets.clear();
+        this.pendingRtt.clear();
+        this.lastRttReply.clear();
+        this.rttSamples.clear();
+        this.joinedAt = null;
+        this.joinedBy = null;
+        this._shareCode.set(null);
+        this._peers.set(new Map());
+        this._departedPeers.set(new Map());
+        this._peerConnections.set(new Map());
+        // The world stays; it just stops wearing this party's tag.
+        this.sendWorldPresence();
+        const previousLeave = this.roomLeave;
+        this.roomLeave = (async () => {
+            await previousLeave;
+            try {
+                await room?.leave();
+            } catch {
+                // Local state is already closed. A failed best-effort goodbye must
+                // not prevent the replacement room from opening.
+            }
+        })();
+        await this.roomLeave;
+    }
+
+    /**
+     * Undo an admitted peer's admission: every system that seated it lets it
+     * go, its presence moves to the departed list and its link reads as down.
+     * Run when its link leaves, and when `admittedOnly` refuses it mid-session.
+     */
+    private forgetPeer(peerId: string): void {
+        this.peerConnectionRevision.update(value => value + 1);
+        this.onSparDisconnect?.(peerId);
+        this.onSparLobbyPeer?.(peerId, false);
+        this.onKitchenPeerLeave?.(peerId);
+        this.onRhythmPeerLeave?.(peerId);
+        this.onTradePeerLeave?.(peerId);
+        const next = new Map(this._peers());
+        const departed = next.get(peerId);
+        if (departed) {
+            const remembered = new Map(this._departedPeers());
+            remembered.set(peerId, { presence: departed, leftAt: Date.now() });
+            this._departedPeers.set(remembered);
+        }
+        next.delete(peerId);
+        this._peers.set(next);
+        this.onVotePeerLeave?.(peerId);
+        this.pendingRtt.delete(peerId);
+        this.lastRttReply.delete(peerId);
+        this.rttSamples.delete(peerId);
+        const connections = new Map(this._peerConnections());
+        const metric = connections.get(peerId);
+        connections.set(peerId, {
+            connected: false,
+            connectedAt: metric?.connectedAt ?? Date.now(),
+            measuredAt: metric?.measuredAt ?? null,
+            rttMs: metric?.rttMs ?? null,
+        });
+        this._peerConnections.set(connections);
+    }
+
+    /**
+     * True when the session is full: self + `MAX_PEERS` admitted, connected
+     * peers. Counted off the LINKS rather than presence — an arrival whose
+     * first heartbeat has not landed yet still holds its seat.
+     */
+    isFull(): boolean {
+        let admitted = 0;
+        for (const [peerId, link] of this._peerConnections()) {
+            if (link.connected && !this.refusedPeers.has(peerId)) admitted += 1;
+        }
+        return admitted >= MAX_PEERS;
+    }
+
+    /**
+     * Are WE the one arriving? A joiner, inside `partyFullRefusalWindowMs` of
+     * opening the room. An arrival is the only side a `partyFull` can be true
+     * of, so it is the only side that honours one — and it refuses nobody:
+     * its links come up one by one, so its own count cannot tell a member who
+     * got in ten seconds earlier from a ninth player, and two arrivals
+     * refusing each other would both leave. A creator is never arriving; its
+     * code is fresh, so it is the member who holds the cap in a new party.
+     */
+    private arriving(): boolean {
+        return (
+            this.joinedBy === 'join' &&
+            this.joinedAt !== null &&
+            Date.now() - this.joinedAt < BALANCE.partyFullRefusalWindowMs
+        );
+    }
+
+    /**
+     * Gate one action's inbound messages on admission: a peer this room
+     * refused (`MAX_PEERS`) is connected at the transport but reaches no
+     * handler. A Proxy over the action rather than a check in each handler,
+     * so a channel added later cannot forget it.
+     *
+     * It is also the size gate (audit 2026-11-01 F1): a message heavier than
+     * `BALANCE.partyMaxInboundBytes` reaches no handler, and its sender is
+     * refused for the rest of the session, an admitted one let go as if its
+     * link had left. No honest build sends one. Trystero itself refuses such
+     * a transmission before it is assembled (`maxReceiveBytes` in
+     * `joinParty`'s config, Trystero 0.26), so over the real transport this
+     * is the second line: it measures the decoded payload's JSON length, and
+     * it still holds if that option is ever dropped.
+     *
+     * And it is the rate gate: each sender has a token bucket per channel
+     * (`BALANCE.partyReceiveBudgets`, `receive-budget.ts`). A message past
+     * its bucket reaches no handler and counts a strike, and
+     * `partyReceiveStrikeLimit` strikes inside a minute refuse the sender the
+     * same way. So a teammate flooding `snapReq` gets a few floors back, not
+     * one per message, and then nothing.
+     *
+     * The same Proxy is where the event log hears the party room (doc 51
+     * §5): every `send`, and every admitted message before its handler runs.
+     * The log keeps the channel name and the payload's size, never the
+     * payload.
+     */
+    private admittedOnly<Out, In extends DataPayload>(action: MessageAction<In>, name: string): PartyChannel<Out, In> {
+        const refused = this.refusedPeers;
+        const budgets = this.receiveBudgets;
+        const log = this.eventLog;
+        const refuse = (peerId: string, kind: 'oversize' | 'flood', detail: string): void => {
+            const admitted = this._peerConnections().get(peerId)?.connected === true;
+            refused.add(peerId);
+            budgets.forget(peerId);
+            log.system('party', kind, { peer: peerId, detail });
+            if (admitted) this.forgetPeer(peerId);
+        };
+        const send = channelSend<Out, In>(action, (payload, target) => log.send('party', name, payload, target));
+        return new Proxy(action as unknown as PartyChannel<Out, In>, {
+            get(target, key, receiver) {
+                return key === 'send' ? send : Reflect.get(target, key, receiver);
+            },
+            set(target, key, value: MessageAction<In>['onMessage']) {
+                if (key !== 'onMessage' || !value) return Reflect.set(target, key, value);
+                const handler = value;
+                const gated: MessageAction<In>['onMessage'] = (data, context) => {
+                    if (refused.has(context.peerId)) return undefined;
+                    const bytes = payloadBytes(data);
+                    if (bytes !== undefined && bytes > BALANCE.partyMaxInboundBytes) {
+                        refuse(context.peerId, 'oversize', `${name} bytes=${bytes}`);
+                        return undefined;
+                    }
+                    // A drop is not logged (a flood would wash the log out);
+                    // the refusal that ends one is.
+                    const verdict = budgets.admit(context.peerId, name, Date.now());
+                    if (verdict === 'refuse') {
+                        refuse(context.peerId, 'flood', `${name} strikes=${BALANCE.partyReceiveStrikeLimit}`);
+                    }
+                    if (verdict !== 'deliver') return undefined;
+                    log.recv('party', name, data, context.peerId, bytes);
+                    return handler(data, context);
+                };
+                return Reflect.set(target, key, gated);
+            },
+        });
+    }
+
+    /**
+     * The world room's twin of `admittedOnly`'s logging (the world has no
+     * admission of its own: the relay seats whoever it seats). Every world
+     * action is made through this, so the log interleaves both rooms.
+     */
+    private worldLogged<Out, In extends DataPayload>(action: MessageAction<In>, name: string): PartyChannel<Out, In> {
+        const log = this.eventLog;
+        const send = channelSend<Out, In>(action, (payload, target) => log.send('world', name, payload, target));
+        return new Proxy(action as unknown as PartyChannel<Out, In>, {
+            get(target, key, receiver) {
+                return key === 'send' ? send : Reflect.get(target, key, receiver);
+            },
+            set(target, key, value: MessageAction<In>['onMessage']) {
+                if (key !== 'onMessage' || !value) return Reflect.set(target, key, value);
+                const handler = value;
+                const logged: MessageAction<In>['onMessage'] = (data, context) => {
+                    log.recv('world', name, data, context.peerId);
+                    return handler(data, context);
+                };
+                return Reflect.set(target, key, logged);
+            },
+        });
+    }
+
+    // ─── the world room (doc 50 §7, §7.1, §7.2, §7a) ───
+
+    /**
+     * Open a Zosma world room, `'auto'` (the fullest world with room) or a
+     * world id, beside whatever party we are in. Replaces a world we already
+     * hold. Returns false when no room could be opened at all (no world is
+     * configured); a refusal or a lost socket arrives later, on `worldState`.
+     *
+     * Synchronous on purpose: the room is open before this returns, so a
+     * rejoin that calls it before `joinParty` has the world first (§7a.6).
+     */
+    joinWorld(world = 'auto'): boolean {
+        this.closeWorld();
+        let room: WorldRoom;
+        try {
+            room = this.openWorldRoom(world);
+        } catch {
+            this._worldState.set({ state: 'lost', reason: 'unavailable' });
+            return false;
+        }
+        const epoch = ++this.worldEpoch;
+        this.worldRoom = room;
+        this._worldHeld.set(true);
+        this._worldState.set({ state: 'connecting' });
+        rememberWorld(world);
+        const isCurrentWorld = (): boolean => this.worldRoom === room && this.worldEpoch === epoch;
+
+        this.eventLog.system('world', 'join');
+        // Not behind `admittedOnly` (the world has no party cap), but logged
+        // the same way.
+        const makeAction = <Out = never, In extends DataPayload = DataPayload>(name: string): PartyChannel<Out, In> =>
+            this.worldLogged<Out, In>(room.makeAction<In>(name), name);
+        const presence = makeAction<Record<string, string | number>>('presence');
+        const chat = makeAction<ChatPayload, ChatPayload>('chat');
+        const emote = makeAction<{ move: string }>('emote');
+        const invite = makeAction<PartyInvitePayload>('pInvite');
+        const inviteReply = makeAction<PartyInviteReplyPayload>('pInviteRe');
+        // The Stadium (§7.1): the party's `rhythm`, flattened for the relay.
+        const rhythm = makeAction<WorldPayload, WorldPayload>(RHYTHM_ACTIONS.message);
+        this.sendWorldPresenceAction = payload => void presence.send(payload);
+        this.sendWorldChatAction = payload => void chat.send(payload);
+        this.sendWorldEmoteAction = payload => void emote.send(payload);
+        this.sendPartyInviteAction = (payload, to) => void invite.send(payload, { target: to });
+        this.sendPartyInviteReplyAction = (payload, to) => void inviteReply.send(payload, { target: to });
+        this.sendWorldRhythmAction = (message, target) => {
+            if (!isCurrentWorld()) return;
+            const payload = encodeRhythmForWorld(message);
+            if (target === undefined) void rhythm.send(payload);
+            else void rhythm.send(payload, { target });
+        };
+
+        presence.onMessage = (payload, context) => {
+            if (!isCurrentWorld()) return;
+            const parsed = parsePresence(fromWorldPresence(payload));
+            if (!parsed) return;
+            const before = this._worldPeers().get(context.peerId)?.location;
+            const next = new Map(this._worldPeers());
+            next.set(context.peerId, {
+                ...parsed,
+                accessories: parseAccessoryIds(parsed.accessories).join(','),
+                peerId: context.peerId,
+                lastSeen: Date.now(),
+            });
+            this._worldPeers.set(next);
+            // On the Stadium floor from their first presence there, so the
+            // join already has a name to check against the mute list.
+            if (parsed.location === 'club' && before !== 'club') this.onWorldRhythmPeerJoin?.(context.peerId);
+            else if (before === 'club' && parsed.location !== 'club') this.onWorldRhythmPeerLeave?.(context.peerId);
+        };
+        chat.onMessage = (payload, context) => {
+            if (!isCurrentWorld()) return;
+            // Only what the world carries (`worldChatKinds`): free text from
+            // strangers only while the world-talk flag is on (§10.4 B), even
+            // if a relay let it through.
+            const kind: unknown = (payload as { k?: unknown }).k;
+            if (!worldCarriesChatKind(kind)) return;
+            this.onChat?.(payload, context.peerId, 'world');
+        };
+        emote.onMessage = (payload, context) => {
+            if (!isCurrentWorld()) return;
+            const parsed = parseHubEmote(payload);
+            if (parsed) this.onEmote?.(parsed.move, context.peerId, 'world');
+        };
+        invite.onMessage = (payload, context) => {
+            if (!isCurrentWorld()) return;
+            const parsed = parsePartyInvite(payload);
+            if (parsed) this.onPartyInvite?.(parsed, context.peerId);
+        };
+        inviteReply.onMessage = (payload, context) => {
+            if (!isCurrentWorld()) return;
+            const parsed = parsePartyInviteReply(payload);
+            if (parsed) this.onPartyInviteReply?.(parsed, context.peerId);
+        };
+        rhythm.onMessage = (payload, context) => {
+            if (!isCurrentWorld()) return;
+            const message = parseRhythmMessage(decodeRhythmFromWorld(payload));
+            if (message) this.onWorldRhythmMessage?.(message, context.peerId);
+        };
+        room.onPeerJoin = peerId => {
+            if (!isCurrentWorld()) return;
+            this.eventLog.system('world', 'peerJoin', { peer: peerId });
+            this.sampleWorldRtt(room, peerId);
+        };
+        room.onPeerLeave = peerId => {
+            if (!isCurrentWorld()) return;
+            this.eventLog.system('world', 'peerLeave', { peer: peerId });
+            const next = new Map(this._worldPeers());
+            const departed = next.get(peerId);
+            if (next.delete(peerId)) this._worldPeers.set(next);
+            if (departed?.location === 'club') this.onWorldRhythmPeerLeave?.(peerId);
+        };
+        room.onRoster = roster => {
+            if (isCurrentWorld()) this._worldRoster.set(roster);
+        };
+        room.onCafe = cafe => {
+            if (isCurrentWorld()) this.setWorldCafe(cafe);
+        };
+        room.onStatus = status => {
+            if (isCurrentWorld()) this.worldStatusChanged(room, status);
+        };
+
+        this.worldTouch = setInterval(
+            () => rememberWorld(this._worldId() ?? world),
+            BALANCE.partyPresenceIntervalMs,
+        );
+        this.syncWorldRoom();
+        // Outside a party the identity was never read (only `joinParty` did).
+        void this.loadLocalIdentity();
+        this.sendWorldPresence();
+        return true;
+    }
+
+    /**
+     * Leave the world and forget it (`pmd.world.rejoin`). The party, if any,
+     * is untouched: its room, its epoch, its peers.
+     */
+    leaveWorld(): void {
+        forgetWorld();
+        this.closeWorld();
+        this._worldState.set({ state: 'off' });
+    }
+
+    /**
+     * The people to draw in one town location (§7.2): the party's `peersIn`,
+     * plus every world peer there whose id is no party member's `wid`, minus
+     * ourselves. The party copy wins — it is P2P, so it arrives sooner, and it
+     * carries the team name a party-mate is entitled to (§9).
+     */
+    townPeersIn(location: PresenceLocation): PeerPresence[] {
+        const party = this.peersIn(location);
+        const worldPeers = this._worldPeers();
+        if (worldPeers.size === 0) return party;
+        const members = new Set(this.peers().map(peer => peer.wid).filter(wid => !!wid));
+        const self = this._worldSelfId();
+        const strangers = [...worldPeers.values()].filter(
+            peer => peer.location === location && peer.peerId !== self && !members.has(peer.peerId),
+        );
+        return [...party, ...strangers];
+    }
+
+    /**
+     * Is this peer id a member of our party — a party-room id, not a world
+     * one? It is how a town scene tells a party-mate (never hidden, marked as
+     * ours) from a stranger in `townPeersIn`'s union: membership comes from
+     * the party room itself, never from a matching `pt` (§7a.3).
+     */
+    isPartyPeer(peerId: string): boolean {
+        return this._peers().has(peerId);
+    }
+
+    /**
+     * The world peers on the Stadium floor with us (§7.1), by world id: every
+     * world peer whose presence stands in `club`, never ourselves. Null unless
+     * WE stand there in a world that has welcomed us — which is also when our
+     * world id is the one the Stadium knows us by (`RHYTHM_TRANSPORT`).
+     */
+    worldRhythmPeers(): string[] | null {
+        const self = this._worldSelfId();
+        if (!this.worldRoom || self === null || this.worldAwayPin || this.localStatus.location !== 'club') return null;
+        return [...this._worldPeers().values()]
+            .filter(peer => peer.location === 'club' && peer.peerId !== self)
+            .map(peer => peer.peerId);
+    }
+
+    /** A world peer's leader species, from their world presence; null when they have none here. */
+    worldPeerSpecies(worldPeerId: string): string | null {
+        const species = this._worldPeers().get(worldPeerId)?.species;
+        return species && species !== 'Unknown' ? species : null;
+    }
+
+    /** A world peer's pseudonym (§9): their presence, or failing that the roster. */
+    worldPeerName(worldPeerId: string): string | null {
+        return (
+            this._worldPeers().get(worldPeerId)?.name ||
+            this._worldRoster().find(entry => entry.id === worldPeerId)?.alias ||
+            null
+        );
+    }
+
+    /**
+     * Report a free-text line a world peer said to the relay (audit WORLD-03,
+     * doc 50 §10.4). False when there is no world to report through, or the
+     * frame did not leave (see `WorldRoom.report`). Never answered.
+     */
+    reportWorldLine(worldPeerId: string, line: string): boolean {
+        return this.worldRoom?.report(worldPeerId, line) ?? false;
+    }
+
+    /**
+     * Send one café request through the world room (doc 75 §2,
+     * `WorldRoom.sendCafe`). False when there is no world, or the frame did
+     * not leave. The relay answers with the café's next state, never a reply.
+     */
+    sendWorldCafe(frame: WorldCafeClientFrame): boolean {
+        return this.worldRoom?.sendCafe(frame) ?? false;
+    }
+
+    /** The party member a world peer id belongs to (their presence `wid`), or null — chat dedupe (§7a.4). */
+    partyPeerForWorldId(worldPeerId: string): string | null {
+        return this.peers().find(peer => peer.wid === worldPeerId)?.peerId ?? null;
+    }
+
+    /**
+     * Invite one world peer into our CURRENT party (§7a.2): the code rides a
+     * targeted `pInvite` and is never broadcast. False when there is nothing
+     * to invite into (no party, or only a staged one) or no world to send it
+     * through; creating a party first is the caller's (`createParty()`).
+     */
+    sendPartyInvite(toWorldPeerId: string): boolean {
+        const code = this._shareCode();
+        if (code === null || code === STAGED_PARTY_CODE || !this.sendPartyInviteAction) return false;
+        this.sendPartyInviteAction({ c: code, v: 1 }, toWorldPeerId);
+        return true;
+    }
+
+    /** Answer one world peer's invite (§7a.2). */
+    sendPartyInviteReply(toWorldPeerId: string, reply: PartyInviteReply): void {
+        this.sendPartyInviteReplyAction?.({ r: reply }, toWorldPeerId);
+    }
+
+    /**
+     * Put the world side away in `dungeonId` now, ahead of the scene (§7a.6):
+     * a rejoin whose party is in a run follows it, and strangers should see us
+     * leave for it rather than stand in the square while the follow starts.
+     * Held until presence reaches the dungeon, or `BALANCE.worldAwayPinMs`.
+     */
+    holdWorldAway(dungeonId: string): void {
+        if (!this.worldRoom) return;
+        this.releaseWorldAwayPin();
+        const timer = setTimeout(() => {
+            if (this.worldAwayPin?.timer !== timer) return;
+            this.worldAwayPin = null;
+            this.syncWorldRoom();
+        }, BALANCE.worldAwayPinMs);
+        this.worldAwayPin = { dungeonId, timer };
+        this.syncWorldRoom();
+    }
+
+    private worldStatusChanged(room: WorldRoom, status: WorldRoomStatus): void {
+        this.eventLog.noteSelf(room.selfId);
+        this.eventLog.system('world', 'status', {
+            detail:
+                status.state === 'closed' ? `closed ${status.reason}`
+                : status.state === 'reconnecting' ? `reconnecting ${status.attempt}`
+                : status.state,
+        });
+        switch (status.state) {
+            case 'open': {
+                const world = room.world;
+                this._worldSelfId.set(room.selfId);
+                this._worldId.set(world?.id ?? null);
+                if (world) rememberWorld(world.id);
+                this._worldState.set({ state: 'in' });
+                this.setWorldIdInPresence(room.selfId ?? '');
+                return;
+            }
+            case 'connecting':
+            case 'reconnecting':
+            case 'parked':
+                this._worldState.set({ state: 'connecting' });
+                return;
+            case 'closed': {
+                const reason = status.reason;
+                if (reason === 'left') return;
+                this.closeWorld();
+                this._worldState.set(
+                    isRefusal(reason) ? { state: 'refused', reason } : { state: 'lost', reason },
+                );
+                return;
+            }
+        }
+    }
+
+    /** Drop the world room and everything that rode it. Neither forgets it nor touches the party. */
+    private closeWorld(): void {
+        const room = this.worldRoom;
+        if (!room) {
+            this.unstageWorld();
+            return;
+        }
+        this.worldRoom = null;
+        this.worldEpoch += 1;
+        this.eventLog.system('world', 'leave');
+        room.onStatus = room.onRoster = room.onPeerJoin = room.onPeerLeave = null;
+        room.onCafe = null;
+        if (this.worldTouch) clearInterval(this.worldTouch);
+        this.worldTouch = undefined;
+        this.releaseWorldAwayPin();
+        this.sendWorldPresenceAction = undefined;
+        this.sendWorldChatAction = undefined;
+        this.sendWorldEmoteAction = undefined;
+        this.sendPartyInviteAction = undefined;
+        this.sendPartyInviteReplyAction = undefined;
+        this.sendWorldRhythmAction = undefined;
+        this.dropWorldSignals();
+        // After the signals: whoever hears this reads a world that is gone.
+        this.onWorldRhythmSessionLeave?.();
+        void room.leave();
+    }
+
+    private dropWorldSignals(): void {
+        this._worldHeld.set(false);
+        this._worldSelfId.set(null);
+        this._worldId.set(null);
+        this._worldPeers.set(new Map());
+        this._worldRoster.set([]);
+        this.setWorldCafe(null);
+        this.setWorldIdInPresence('');
+    }
+
+    private setWorldCafe(cafe: WorldCafeServerFrame | null): void {
+        if (cafe === null && this._worldCafe() === null) return;
+        this._worldCafe.set(cafe);
+        this.onWorldCafe?.(cafe);
+    }
+
+    private releaseWorldAwayPin(): void {
+        if (this.worldAwayPin) clearTimeout(this.worldAwayPin.timer);
+        this.worldAwayPin = null;
+    }
+
+    /** Tell the party our world id (§7.2 `wid`) — at once, so the dedupe converges in one beat. */
+    private setWorldIdInPresence(wid: string): void {
+        if (this.localStatus.wid === wid) return;
+        this.localStatus = { ...this.localStatus, wid };
+        this.localPresenceRevision.update(value => value + 1);
+        this.sendPresenceAction?.(this.localStatus);
+    }
+
+    /**
+     * Point the world room at our presence location (§5.1): a public room by
+     * name; `dungeon` is no room and away in the run's dungeon; `plot` is no
+     * room and no away ("at home").
+     */
+    private syncWorldRoom(): void {
+        const room = this.worldRoom;
+        if (!room) return;
+        const location = this.localStatus.location;
+        // The scene has caught up with a rejoin's pinned away: the run governs now.
+        if (location === 'dungeon') this.releaseWorldAwayPin();
+        if (location === 'dungeon') {
+            room.setRoom(null, this.awayDungeonId());
+        } else if (this.worldAwayPin) {
+            room.setRoom(null, this.worldAwayPin.dungeonId);
+        } else {
+            room.setRoom(worldRoomKeyFor(location));
+        }
+    }
+
+    /**
+     * The dungeon we are away in, read (only read) from the run: presence
+     * carries just `'dungeon'`. The pit and the raid go by their run ids; a
+     * dojo bout by its arena's. `WorldRoom` drops an id the contract refuses.
+     */
+    private awayDungeonId(): string | undefined {
+        const run = this.injector.get(DungeonRunService);
+        return run.describeForParty(1)?.dungeonId ?? run.dungeon()?.id;
+    }
+
+    /**
+     * Our presence as the world may see it (§6): `WORLD_PRESENCE_KEYS` only,
+     * plus the party tag while we are in a party. Never `floor`, HP, stats,
+     * statuses, the raid claim, a plot or `wid`.
+     */
+    private worldPresence(): Record<string, string | number> {
+        const out: Record<string, string | number> = {};
+        for (const key of WORLD_PRESENCE_KEYS) {
+            const value = this.localStatus[key];
+            if (value !== undefined) out[key] = value;
+        }
+        const tag = this.partyTag();
+        if (tag !== null) out['pt'] = tag;
+        return out;
+    }
+
+    private sendWorldPresence(): void {
+        this.sendWorldPresenceAction?.(this.worldPresence());
+    }
+
+    /** Scene pushes live status (location/floor/HP/position); heartbeat carries it. */
+    updateLocalStatus(
+        patch: Partial<
+            Pick<
+                PresencePayload,
+                | 'accessories'
+                | 'location'
+                | 'zoneId'
+                | 'dungeonId'
+                | 'placeKey'
+                | 'homeOwner'
+                | 'homeRoom'
+                | 'floor'
+                | 'hp'
+                | 'maxHp'
+                | 'x'
+                | 'y'
+                | 'dir'
+                | 'hd'
+                | 'mv'
+                | 'inCutscene'
+                | 'atk'
+                | 'def'
+                | 'spa'
+                | 'spd'
+                | 'mega'
+                | 'mvs'
+                | 'atStairs'
+                | 'level'
+                | 'st'
+                | 'stg'
+                | 'rc'
+                | 'vf'
+                | 'fs'
+            >
+        >,
+    ): void {
+        const next: PresencePayload = { ...this.localStatus };
+        for (const [key, value] of Object.entries(patch)) {
+            if (value !== undefined) next[key] = value;
+        }
+        // Doc 73 §4: `hd` and `dir` always name one facing. The relay merges
+        // and never deletes, so a `dir`-only patch (the dungeon's, a spawn
+        // facing) must move `hd` too, or a stale heading would outrank it.
+        if (patch.hd !== undefined) {
+            next.hd = quantizeHeading(patch.hd);
+            if (patch.dir === undefined) next.dir = headingToDir8(next.hd);
+        } else if (patch.dir !== undefined && isDirection8(patch.dir)) {
+            next.hd = dir8ToHeading(patch.dir);
+        }
+        next.accessories = parseAccessoryIds(next.accessories).join(',');
+        if (next.location !== 'zone') next.zoneId = '';
+        // Doc 69 §8.1: a dungeon id only underground, a place key only above.
+        if (next.location !== 'dungeon' || !isPresenceSlug(next.dungeonId)) next.dungeonId = '';
+        if (next.location === 'dungeon' || !isPresenceSlug(next.placeKey)) next.placeKey = '';
+        // Leaving a run: the dungeon's last HP beat (possibly 0 after a
+        // faint) and its statuses do not follow us into town, where the
+        // leader is whole again — the same numbers the identity carries.
+        if (this.localStatus.location === 'dungeon' && next.location !== 'dungeon') {
+            this.applyTownVitals(next);
+        }
+        this.localStatus = next;
+        this.localPresenceRevision.update(value => value + 1);
+        this.broadcastPresence();
+        // After the record, so arriving in a room announces where we now are
+        // rather than the last record from wherever we came from.
+        this.syncWorldRoom();
+    }
+
+    /**
+     * Current link state to one peer (see `deriveConnection`). A measured
+     * 0 ms stays distinct from "no measurement": the latter is `rttMs: null`.
+     */
+    connectionFor(peerId: string): PeerConnectionView {
+        this._statusClock();
+        return deriveConnection(this._peerConnections().get(peerId), Date.now(), this._unavailable());
+    }
+
+    /**
+     * Re-derive the IDENTITY half of presence from the save and push it now:
+     * team name, leader species and coat, rank badge/tier, level, seal.
+     *
+     * `updateLocalStatus` deliberately cannot carry any of those — they are
+     * read off the save, never patched by a caller — and `loadLocalIdentity`
+     * runs at join. The name and rank re-announce themselves (the constructor
+     * follows `SaveService.profileChanges`), but every later change to WHO
+     * leads (the team desk's Make leader, the in-dungeon switch) has to say so
+     * through here,
+     * or teammates keep dressing our ghost as the species we joined with.
+     * Receivers already rebuild a ghost when `species` changes
+     * (`reconcileHubGhosts` and the dungeon mirror), so the re-announce is
+     * the whole fix.
+     *
+     * A no-op outside a session. Awaiting it is optional — the next heartbeat
+     * would carry the change anyway; the push here just makes it immediate.
+     */
+    reannounceIdentity(): Promise<void> {
+        if (!this.room && !this.worldRoom) return Promise.resolve();
+        return this.loadLocalIdentity();
+    }
+
+    /**
+     * Stair-stepper → everyone: open the 30s wait-for-party window (doc 10
+     * §3). `detour` is a `DETOUR_WIRE_CODE` — 0 for the floor's own exit.
+     */
+    proposeStairsVote(floor: number, detour = 0): void {
+        this.sendStairsVoteAction?.({ floor, secret: detour });
+    }
+
+    /** Peer → everyone: I reached the stairs too — count me ready. */
+    signalStairsReady(floor: number): void {
+        this.sendStairsReadyAction?.({ floor, secret: 0 });
+    }
+
+    /** Hub flourish: my leader played a move animation — mirror it on my ghost. */
+    sendEmote(moveName: string): void {
+        this.sendEmoteAction?.({ move: moveName });
+        this.sendWorldEmoteAction?.({ move: moveName });
+    }
+
+    /**
+     * Spar lobby: one message to one peer (`to`), or to everyone. The stamp
+     * comes from `SparLobbyLinks`; null sends it the way an older build did.
+     */
+    sendSparLobby(message: SparLobbyMessage, stamp: SparLinkStamp | null, to?: string): void {
+        this.sendSparLobbyAction?.(message, stamp, to);
+    }
+
+    /** Spar lobby: tell `to` how far we have applied its link. */
+    sendSparAck(ack: SparAck, to: string): void {
+        this.sendSparAckAction?.(ack, to);
+    }
+
+    /**
+     * Owner → one visitor: the house they walked into (doc 22 §6.1).
+     * Targeted, so a party of eight does not carry seven copies of a home
+     * nobody is standing in.
+     */
+    sendHomeSnap(snapshot: HomeSnapshot, toPeerId: string): void {
+        this.sendHomeSnapAction?.(snapshot, toPeerId);
+    }
+
+    /** Deed holder → the live host: my plot changed, re-read it (doc 22 §6.4). */
+    sendPlotDirty(payload: PlotDirtyPayload, toPeerId: string): void {
+        this.sendPlotDirtyAction?.(payload, toPeerId);
+    }
+
+    /**
+     * Party chat broadcast (doc 23) — ChatService owns validation/throttle.
+     *
+     * Held rather than dropped while the mesh is still coming up (see
+     * `CHAT_HOLD_MS`). `isActive()` is true the instant `joinParty` returns,
+     * but nobody is reachable yet, and a send into that gap is silent loss.
+     */
+    sendChat(payload: ChatPayload): void {
+        // Strangers standing here hear what the world carries — Quick Chat,
+        // emotes and, with the world-talk flag on, Team Talk (§10.4 B).
+        if (worldCarriesChatKind(payload.k)) {
+            this.sendWorldChatAction?.(payload);
+        }
+        if (!this.sendChatAction) return;
+        if (this.connectedPeerCount() === 0) {
+            this.pendingChat.push({ payload, at: Date.now() });
+            if (this.pendingChat.length > CHAT_HOLD_MAX) this.pendingChat.shift();
+            return;
+        }
+        this.sendChatAction(payload);
+    }
+
+    /**
+     * Joiner → everyone: "what are you doing?" (doc 10 §2). Answered by
+     * `PartyRejoinService` on every peer that hears it.
+     */
+    requestWhereabouts(): void {
+        this.sendWhereRequestAction?.();
+    }
+
+    /** Us → one asker: where we are, and the run to follow if we are in one. */
+    sendWhereabouts(payload: PartyWhereabouts, toPeerId: string): void {
+        this.sendWhereaboutsAction?.(payload, toPeerId);
+    }
+
+    /**
+     * Where WE are, as presence reports it — the local half of a whereabouts
+     * answer. Read rather than recomputed so the answer cannot disagree with
+     * the ghost the asker is already looking at.
+     */
+    localWhereabouts(): { location: PresenceLocation; floor: number } {
+        return { location: this.localStatus.location, floor: this.localStatus.floor };
+    }
+
+    /**
+     * Is anybody actually reachable in this room right now?
+     *
+     * The rejoin check, and the reason it exists: a Trystero room is ad-hoc,
+     * so joining a room nobody is in SUCCEEDS. `isActive()` would report a
+     * dead code as a live party forever.
+     */
+    hasLivePeers(): boolean {
+        this.peerConnectionRevision();
+        return this.connectedPeerCount() > 0;
+    }
+
+    /** Every admitted live peer must advertise the actual party-choice protocol. */
+    supportsPartyVotes(): boolean {
+        if (!this.isActive()) return true;
+        try {
+            return Object.keys(this.room?.getPeers() ?? {}).filter(id => !this.refusedPeers.has(id))
+                .every(id => this._peers().get(id)?.partyVoteVersion === 1);
+        } catch { return false; }
+    }
+
+    /** Identity of the currently owned room, for cancellable reconnect work. */
+    connectionEpoch(): number {
+        return this.roomEpoch;
+    }
+
+    /** Peers with a live connection — NOT `peers()`, which needs presence too. */
+    private connectedPeerCount(): number {
+        try {
+            return Object.keys(this.room?.getPeers() ?? {}).filter(id => !this.refusedPeers.has(id))
+                .length;
+        } catch {
+            // getPeers is Trystero's, and a fake transport in a spec need not
+            // have it — treat "cannot tell" as connected so a test double
+            // sees sends rather than a queue that never drains.
+            return 1;
+        }
+    }
+
+    /**
+     * Send what was held while the room had nobody in it. Anything that has
+     * been waiting longer than the window is dropped instead: a line that
+     * arrives a minute late reads as a ghost of a conversation, and the
+     * sender has long since seen it in their own log.
+     */
+    private flushPendingChat(): void {
+        if (this.pendingChat.length === 0) return;
+        const queue = this.pendingChat;
+        this.pendingChat = [];
+        const cutoff = Date.now() - CHAT_HOLD_MS;
+        for (const { payload, at } of queue) {
+            if (at >= cutoff) this.sendChatAction?.(payload);
+        }
+    }
+
+    /** Non-host → host: submit an intent for validation (doc 10 §2). */
+    sendFloorIntent(envelope: IntentEnvelope): boolean {
+        if (!this.sendIntentAction) return false;
+        this.sendIntentAction(envelope);
+        return true;
+    }
+
+    /** Host → everyone: broadcast validated, ordered events. */
+    broadcastFloorEvents(events: FloorEvent[]): void {
+        for (const event of events) {
+            this.sendEventAction?.(event);
+        }
+    }
+
+    requestFloorHistory(request: FloorHistoryRequest, hostId: string): void {
+        this.sendFloorHistoryRequestAction?.(request, hostId);
+    }
+
+    sendFloorHistoryPage(page: FloorHistoryPage, toPeerId: string): void {
+        this.sendFloorHistoryPageAction?.(page, toPeerId);
+    }
+
+    /** Ask the current floor host for an authoritative snapshot (doc 10 §4). */
+    requestSnapshot(floor: number): void {
+        this.sendSnapshotRequestAction?.({ floor });
+    }
+
+    /** Host → one requester: the authoritative floor state. */
+    sendSnapshot(state: FloorSimState, toPeerId: string): void {
+        this.sendSnapshotAction?.(state, toPeerId);
+    }
+
+    // ─── Play Yard tables (doc 26 §2) ───
+
+    /** Anyone → table host: submit an intent for `legal()` validation. */
+    sendTableIntent(envelope: TableIntentEnvelope): void {
+        this.sendTableIntentAction?.(envelope);
+    }
+
+    /** Table host → everyone: broadcast validated, ordered events. */
+    broadcastTableEvents(events: readonly TableEvent[]): void {
+        for (const event of events) {
+            this.sendTableEventAction?.(event);
+        }
+    }
+
+    /** Announce presence at a table (opener, joiner, and periodic re-assert). */
+    announceTable(tableId: string, gameId: string, hostId: string, seq: number): void {
+        this.sendTableHelloAction?.({ tableId, gameId, hostId, seq });
+    }
+
+    /** Explicit goodbye — beats waiting out the leave grace. */
+    leaveTable(tableId: string): void {
+        this.sendTableByeAction?.({ tableId });
+    }
+
+    /** Ask the table host for an authoritative snapshot (seq gap / late join). */
+    requestTableSnapshot(tableId: string): void {
+        this.sendTableSnapReqAction?.({ tableId });
+    }
+
+    /** Table host → one requester: the authoritative table state. */
+    sendTableSnapshot(snapshot: TableSnapshot, toPeerId: string): void {
+        this.sendTableSnapAction?.(snapshot, toPeerId);
+    }
+
+    /** Stadium broadcast, or a targeted discovery/clock reply. */
+    sendRhythm(message: RhythmMessage, target?: string): void {
+        this.sendRhythmAction?.(message, target);
+    }
+
+    /** The same over the world room (§7.1); `target` is a world peer id in our room. */
+    sendWorldRhythm(message: RhythmMessage, target?: string): void {
+        this.sendWorldRhythmAction?.(message, target);
+    }
+
+    /**
+     * One `trade` message (doc 54 §3.4): targeted at `toPeerId`. The one
+     * broadcast is a `give` whose partner's peer id is gone (either side
+     * reloaded), because only the holder of that trade's row can answer it;
+     * any other kind without a target is refused here, so a negotiation can
+     * never leak to the rest of the party. False when nothing was sent.
+     */
+    sendTrade(message: TradeMessage, toPeerId?: string): boolean {
+        if (!this.sendTradeAction || (toPeerId === undefined && message.k !== 'give')) return false;
+        this.sendTradeAction(message, toPeerId);
+        return true;
+    }
+
+    /** One `ck*` message (doc 45 §3.3): broadcast, or targeted when `toPeerId` is given. */
+    sendKitchen(message: KitchenMessage, toPeerId?: string): void {
+        this.sendKitchenAction?.(message, toPeerId);
+    }
+
+    /** Broadcast a shared-seed run start so the party generates identical floors. */
+    broadcastRunStart(
+        dungeonId: string,
+        runSeed: number,
+        extras?: Omit<RunStartPayload, 'dungeonId' | 'runSeed'>,
+    ): void {
+        this.sendRunStartAction?.({ dungeonId, runSeed, ...extras });
+    }
+
+    /**
+     * Gather each currently connected member's accepted missions and clear
+     * record for one dungeon. A peer that does not answer within the bounded
+     * negotiation window contributes no missions and counts as NOT having
+     * cleared it (doc 55 §5.1), as does an older build's answer without
+     * `cleared`; it still follows the resulting authoritative plan.
+     */
+    collectMissionOffers(
+        dungeonId: string,
+        ownMissions: Mission[],
+        timeoutMs = BALANCE.partyMissionPlanWaitMs,
+    ): Promise<MissionOfferCollection> {
+        const expected = new Set(Object.keys(this.room?.getPeers() ?? {}));
+        if (!this.sendMissionPlanRequestAction || expected.size === 0) {
+            return Promise.resolve({
+                offers: [{ peerId: this.selfId, missions: ownMissions }],
+                membersCleared: true,
+            });
+        }
+        const requestId = ++this.missionPlanRequestSeq;
+        return new Promise(resolve => {
+            const offers = new Map<string, { missions: Mission[]; cleared?: boolean }>();
+            const finish = () => {
+                if (!this.missionPlanCollectors.delete(requestId)) return;
+                clearTimeout(timer);
+                resolve({
+                    offers: [
+                        { peerId: this.selfId, missions: ownMissions },
+                        ...[...offers.entries()].map(([peerId, offer]) => ({
+                            peerId,
+                            missions: offer.missions,
+                        })),
+                    ],
+                    membersCleared: everyMemberCleared(
+                        expected,
+                        new Map([...offers].map(([peerId, offer]) => [peerId, offer.cleared])),
+                    ),
+                });
+            };
+            this.missionPlanCollectors.set(requestId, { dungeonId, expected, offers, finish });
+            const timer = setTimeout(finish, timeoutMs);
+            this.sendMissionPlanRequestAction?.({ requestId, dungeonId });
+        });
+    }
+
+    /** Peers currently on the given dungeon floor (ghost rendering). */
+    peersOnFloor(floor: number): PeerPresence[] {
+        return this.peers().filter(
+            p => (p.location ?? 'dungeon') === 'dungeon' && p.floor === floor,
+        );
+    }
+
+    /**
+     * Peers standing on one outdoor map (doc 32 §6) — the general form every
+     * district's ghost pass uses; x/y are scene pixels.
+     *
+     * 'dungeon' is deliberately answerable here too, and reads the same way
+     * `peersOnFloor` does (an absent location is an older peer on a floor),
+     * so no caller has to special-case the one location that predates the tag.
+     */
+    peersIn(location: PresenceLocation): PeerPresence[] {
+        if (location === 'dungeon') {
+            return this.peers().filter(p => (p.location ?? 'dungeon') === 'dungeon');
+        }
+        return this.peers().filter(p => p.location === location);
+    }
+
+    /**
+     * Open every room from now on with these ICE servers in place of
+     * Trystero's public STUN list and the account's TURN credentials, for the
+     * e2e suite's two-browser specs: the loopback TURN relay with
+     * `iceTransportPolicy: 'relay'` (`e2e/helpers/turn-relay.ts`), so two
+     * pages on a CI runner depend on nothing about the host's network, or a
+     * network-matrix topology's own STUN and TURN servers. Through
+     * `__pmdTestApi.useIceServers`. Refused outside a dev build or the e2e
+     * build's `environment.debugHooks`: `?debug` installs the test hooks on a
+     * production build too, and a player's party must never be pointed at
+     * somebody else's relay.
+     */
+    useTestIceServers(config: TestIceServers): void {
+        if (!isDevMode() && !environment.debugHooks) {
+            throw new Error('PartySessionService.useTestIceServers: debug hooks only');
+        }
+        this.testIceServers = {
+            iceServers: config.iceServers.map(({ urls, username, credential }) => ({ urls, username, credential })),
+            iceTransportPolicy: config.iceTransportPolicy ?? 'all',
+        };
+    }
+
+    /**
+     * Put a peer in the room with no connection behind it — for
+     * `__pmdTestApi.stagePeer` and nothing else. The Phaser parity frames
+     * (doc 47 P4-1) need a teammate's name label over a ghost, and a second
+     * real client would put public signalling relays in the middle of a
+     * pixel diff. The presence lands in the same map a received one does, so
+     * every ghost layer draws it exactly as it would a real teammate; the
+     * next `leaveParty` drops it like any other, and so does `unstageParty`
+     * (every `__pmdTestApi.resetGame`).
+     *
+     * Ghost layers only draw while a party is active, so outside one this
+     * also marks the session active under `STAGED_PARTY_CODE` WITHOUT
+     * joining a room: nothing is sent (every send is an unset action), and
+     * nothing is remembered for a reload. A real code would put two parity
+     * runs on one box into the same room — the code generator draws from
+     * `Math.random`, which the capture seeds.
+     */
+    stagePeer(presence: PeerPresence): void {
+        if (this._shareCode() === null) this._shareCode.set(STAGED_PARTY_CODE);
+        const next = new Map(this._peers());
+        next.set(presence.peerId, presence);
+        this._peers.set(next);
+    }
+
+    /**
+     * Drop a staged party (`stagePeer`) and its teammates; a real room, or a
+     * real code without one yet, is left alone. `__pmdTestApi.resetGame`
+     * calls it: a staged party is `isActive()`, so one left over put the next
+     * test on that page in company, and the square deferred the lost child's
+     * plea ("come find me when you're on your own") instead of sending the
+     * save to the beach (nightly e2e run 39732264164).
+     */
+    unstageParty(): void {
+        if (this.room || this._shareCode() !== STAGED_PARTY_CODE) return;
+        this._peers.set(new Map());
+        this._shareCode.set(null);
+    }
+
+    /**
+     * `stagePeer`'s world twin: a STRANGER standing in a public room, with no
+     * relay behind them — for `__pmdTestApi.stageWorldPeer` and nothing else.
+     * The presence lands in the world-peer map a received one does, so every
+     * town scene draws it through `townPeersIn` exactly as it would a real
+     * one: under its pseudonym, its party tag (`pt`), and mute & hide.
+     *
+     * Town ghosts draw while `hasCompany()`, so outside a world this also
+     * marks the world held WITHOUT opening a room: nothing is sent, nothing is
+     * remembered for a reload, and `worldState()` stays as it was. The next
+     * `leaveWorld` drops it like any other world peer.
+     */
+    stageWorldPeer(presence: PeerPresence): void {
+        if (!this.worldRoom) this._worldHeld.set(true);
+        const next = new Map(this._worldPeers());
+        next.set(presence.peerId, presence);
+        this._worldPeers.set(next);
+    }
+
+    /**
+     * Drop a staged world (`stageWorldPeer`) and its strangers; a real world
+     * room is left alone. `__pmdTestApi.resetGame` calls it, so a staged
+     * stranger never stands in the next test's square.
+     */
+    unstageWorld(): void {
+        if (!this.worldRoom && this._worldHeld()) this.dropWorldSignals();
+    }
+
+    /**
+     * Peers standing on ONE plot (doc 22 §6.1 ghost rule): two teammates
+     * visiting two different homes do not see each other, because the plot
+     * they are on is part of their presence, not an assumption.
+     */
+    peersOnPlot(homeOwner: string): PeerPresence[] {
+        return this.peers().filter(
+            p => p.location === 'plot' && (p.homeOwner ?? '') === homeOwner,
+        );
+    }
+
+    /**
+     * Party members who have walked onto MY plot — the owner's cue to send
+     * a `homeSnap` (doc 22 §6.1).
+     */
+    visitorsOnMyPlot(): PeerPresence[] {
+        return this.peersOnPlot(selfId);
+    }
+
+    private broadcastPresence(): void {
+        this.sendPresenceAction?.(this.localStatus);
+        this.sendWorldPresence();
+    }
+
+    /**
+     * The ping tick: re-derive time-based states, drop long-departed rows,
+     * and send each connected peer one probe. A reply slower than the tick is
+     * superseded and never counted — it reads as stale instead.
+     */
+    private pingTick(): void {
+        const now = Date.now();
+        const departed = this._departedPeers();
+        if ([...departed.values()].some(entry => now - entry.leftAt >= BALANCE.partyDepartedVisibleMs)) {
+            const kept = new Map(departed);
+            const connections = new Map(this._peerConnections());
+            for (const [peerId, entry] of departed) {
+                if (now - entry.leftAt < BALANCE.partyDepartedVisibleMs) continue;
+                kept.delete(peerId);
+                if (!connections.get(peerId)?.connected) connections.delete(peerId);
+            }
+            this._departedPeers.set(kept);
+            this._peerConnections.set(connections);
+        }
+        this._statusClock.update(value => value + 1);
+        for (const peerId of Object.keys(this.room?.getPeers() ?? {})) {
+            if (this.refusedPeers.has(peerId)) continue;
+            this.markPeerConnected(peerId);
+            this.probePeer(peerId);
+        }
+    }
+
+    private validRttProbe(payload: unknown): payload is RttProbePayload {
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false;
+        const id = (payload as { id?: unknown }).id;
+        return typeof id === 'number' && Number.isSafeInteger(id) && id >= 0;
+    }
+
+    /**
+     * Open (or re-open) the link record for a peer. A reconnect starts from
+     * "measuring": a round trip measured on the old connection says nothing
+     * about the new one.
+     */
+    private markPeerConnected(peerId: string): void {
+        if (this._peerConnections().get(peerId)?.connected) return;
+        const next = new Map(this._peerConnections());
+        next.set(peerId, { connected: true, connectedAt: Date.now(), measuredAt: null, rttMs: null });
+        this._peerConnections.set(next);
+    }
+
+    /**
+     * What this party's links actually ride on (design doc 49 §3): the ICE
+     * route per peer, the round trip at both the ICE and the app layer, how
+     * long joining took and which signaling relays are open.
+     *
+     * Sanitized: no address, port or TURN URL leaves the stats reducer, so a
+     * player can paste the result into a report as it is. A peer whose stats
+     * cannot be read (a fake transport, a connection closing mid-read) reads
+     * as `unknown` rather than failing the whole snapshot.
+     */
+    /** The connection Trystero holds for `peerId`, named in the event log (see `bindPeerConnection` there). */
+    private bindPeerConnection(room: Room, peerId: string): void {
+        let connection: RTCPeerConnection | undefined;
+        try {
+            connection = room.getPeers()[peerId];
+        } catch {
+            // A fake transport in a spec need not have `getPeers`.
+            return;
+        }
+        if (connection) this.eventLog.bindPeerConnection(peerId, connection);
+        this.eventLog.noteConnectedPeerCount(Object.keys(this.room?.getPeers() ?? {}).length);
+    }
+
+    async connectionDiagnostics(): Promise<PartyConnectionDiagnostics> {
+        const room = this.room;
+        const joinedAt = this.joinedAt;
+        const epoch = this.roomEpoch;
+        const connections = this._peerConnections();
+        const peers: PeerDiagnostics[] = [];
+        for (const [peerId, connection] of Object.entries(room?.getPeers() ?? {})) {
+            let link = UNKNOWN_LINK;
+            try {
+                let timer: ReturnType<typeof setTimeout> | undefined;
+                try {
+                    const stats = await Promise.race([
+                        connection.getStats(),
+                        new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), BALANCE.mpDiagnosticStatsTimeoutMs); }),
+                    ]);
+                    if (stats) link = summarizeLinkStats(stats);
+                } finally { clearTimeout(timer); }
+            } catch {
+                // Kept as unknown (see above).
+            }
+            const metric = connections.get(peerId);
+            peers.push({
+                peerId,
+                ...link,
+                pingRttMs: metric?.rttMs ?? null,
+                pingSpread: pingSpread(this.rttSamples.get(peerId) ?? []),
+                connectedAfterJoinMs:
+                    metric?.connected && joinedAt !== null
+                        ? connectTimeMs(metric.connectedAt, joinedAt, this.eventLog.pairingStartedAt(connection))
+                        : null,
+            });
+        }
+        if (epoch !== this.roomEpoch) return this.connectionDiagnostics();
+        this.eventLog.noteConnectedPeerCount(Object.keys(room?.getPeers() ?? {}).length);
+        const connectedAfterJoin = peers
+            .map(peer => peer.connectedAfterJoinMs)
+            .filter((ms): ms is number => ms !== null);
+        let sockets: Record<string, { readyState: number }> = {};
+        try {
+            sockets = this.relaySockets() ?? {};
+        } catch {
+            // Diagnostics must not throw because a relay map could not be read.
+        }
+        return {
+            roomId: this.diagnosticRoomId,
+            attempts: this.eventLog.attemptSnapshots(),
+            measuredAt: new Date().toISOString(),
+            joinedBy: this.joinedBy,
+            firstPeerAfterJoinMs: connectedAfterJoin.length ? Math.min(...connectedAfterJoin) : null,
+            relays: Object.entries(sockets).map(([url, socket]) => ({
+                url,
+                state: relaySocketState(socket?.readyState),
+            })),
+            peers,
+        };
+    }
+
+    /**
+     * The relay's own round trip (`WorldRoom.ping`) into the event log. The
+     * world has one link, so every peer reports the same figure, and a new
+     * one exists only after a request/answer pair (a `peers` frame is the
+     * answer to `room`). The joins one frame seats arrive synchronously, so
+     * the first asks and the rest are the same sample.
+     */
+    private sampleWorldRtt(room: WorldRoom, peerId: string): void {
+        if (this.worldRttSampling) return;
+        this.worldRttSampling = true;
+        room.ping(peerId).then(
+            ms => {
+                this.worldRttSampling = false;
+                if (this.worldRoom === room) this.eventLog.rtt('world', null, ms);
+            },
+            () => {
+                this.worldRttSampling = false;
+            },
+        );
+    }
+
+    /** One targeted request; the echoed id is timed locally as a full RTT. */
+    private probePeer(peerId: string): void {
+        if (!this.sendRttProbeAction) return;
+        const probe = { id: ++this.rttProbeId };
+        this.pendingRtt.set(peerId, { id: probe.id, sentAt: Date.now() });
+        this.sendRttProbeAction(probe, peerId);
+    }
+
+    /**
+     * Town HP: the leader at full health (the roster keeps no damage between
+     * runs). Separate from the identity read so a roster row this cannot
+     * derive stats for still announces a name — HP just reads as unknown.
+     */
+    private rosterVitals(
+        leader: Parameters<typeof createRosterStats>[0] | null | undefined,
+    ): { hp: number; maxHp: number } | null {
+        if (!leader) return null;
+        try {
+            const stats = createRosterStats(leader);
+            return Number.isFinite(stats.maxHp) && stats.maxHp > 0
+                ? { hp: stats.maxHp, maxHp: stats.maxHp }
+                : null;
+        } catch {
+            return null;
+        }
+    }
+
+    private applyTownVitals(status: PresencePayload): void {
+        status.hp = this.townHp?.hp ?? 0;
+        status.maxHp = this.townHp?.maxHp ?? 0;
+        status.st = '';
+        status.stg = '';
+    }
+
+    /** The identity fields, read off the save. `reannounceIdentity` re-runs it. */
+    private async loadLocalIdentity(): Promise<void> {
+        try {
+            const [profile, leader] = await Promise.all([
+                this.save.getProfile(),
+                this.save.getLeader(),
+            ]);
+            const rank = rankForRp(profile.rankPoints);
+            this.townHp = this.rosterVitals(leader);
+            this.localStatus = {
+                ...this.localStatus,
+                name: profile.teamName,
+                species: leader?.species ?? 'Unknown',
+                badge: rank.badge.glyph,
+                rankTier: rank.tier,
+                // The leader's own level. Only the dungeon pushes this on the
+                // live status beat, so outside a run it is the identity that
+                // keeps a teammate's sidebar off "Lv 1".
+                level: leader?.level ?? this.localStatus.level,
+                // Seal state travels with the identity (doc 28 §2); the team
+                // desk re-pushes it whenever the leader or its seal changes.
+                vf: leader?.registered === true ? 1 : 0,
+                // The coat is identity too: a shiny made leader re-dresses
+                // every teammate's ghost of us through the same re-push.
+                shiny: leader?.shiny === true ? 1 : 0,
+            };
+            // In a run the dungeon's own beat owns HP and statuses; a leader
+            // switch re-announcing mid-floor must not heal us on their screens.
+            if (this.localStatus.location !== 'dungeon') this.applyTownVitals(this.localStatus);
+            this.localPresenceRevision.update(value => value + 1);
+            this.broadcastPresence();
+        } catch {
+            /* identity stays default */
+        }
+    }
+}

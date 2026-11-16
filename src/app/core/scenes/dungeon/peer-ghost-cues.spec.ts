@@ -1,8 +1,8 @@
 import { Injector } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
-import { FloorSyncService } from '../../services/party/floor-sync.service';
-import { PartySessionService } from '../../services/party/party-session.service';
-import type { FloorEvent, FloorEventBody } from '../../../shared/lib/multiplayer/protocol';
+import { FloorSyncService } from '../../../features/multiplayer/services/floor-sync.service';
+import { PartySessionService } from '../../../features/multiplayer/services/party-session.service';
+import type { FloorEvent, FloorEventBody } from '../../../features/multiplayer/lib/protocol';
 import { AppEvents, EventBus } from '../../../shared/events';
 import { DungeonScene } from './dungeon.scene';
 

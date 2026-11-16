@@ -1,4 +1,4 @@
-import { EMOTE_REGISTRY, emotePrizeId } from '../../../shared/config/emote-registry';
+import { EMOTE_REGISTRY, emotePrizeId } from '../../multiplayer/config/emote-registry';
 import {
     FISHING_JUNK,
     FISHING_PRIZES,

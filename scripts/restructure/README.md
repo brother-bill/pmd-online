@@ -81,6 +81,6 @@ typecheck, the full unit suite) and mergeable on its own.
 | 6 | home, plot and camps | moved |
 | 7 | town and economy | moved |
 | 8 | story, tutorial and intro | moved |
-| 9 | multiplayer and party | |
+| 9 | multiplayer and party | moved |
 | 10 | dungeon | |
 | 11 | platform layer and the import-direction lint rule | |

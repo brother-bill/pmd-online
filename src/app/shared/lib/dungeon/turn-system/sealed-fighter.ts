@@ -1,7 +1,7 @@
 import { getItemDef } from '../../../config/item-registry';
 import { megaEligibility, megaFormeByName } from '../../pokemon-data';
-import type { SealDeclaration } from '../../multiplayer/dojo-seal';
-import type { CombatSheet } from '../../multiplayer/protocol';
+import type { SealDeclaration } from '../../../../features/multiplayer/lib/dojo-seal';
+import type { CombatSheet } from '../../../../features/multiplayer/lib/protocol';
 import type { EntityStats, GridPosition } from './entity-types';
 import { addCombatBonus, createRosterStats } from './entity-stats-factory';
 import { RemotePeerEntity, type PeerMirrorPresence } from './remote-peer-entity';

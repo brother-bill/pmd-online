@@ -4,7 +4,7 @@ import {
     type WorldDirectory,
     type WorldDirectoryEntry,
 } from '@singularity/pmd-contracts';
-import type { WorldSessionState } from '../../../../core/services/party/party-session.service';
+import type { WorldSessionState } from '../../../../features/multiplayer/services/party-session.service';
 
 /**
  * What the Zosma row says (doc 50 §7.3, §12). Every refusal `worldState()`

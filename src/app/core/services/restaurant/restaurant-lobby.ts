@@ -16,7 +16,7 @@ import type { PmdRestaurantRecord } from '../../../shared/lib/economy/restaurant
 import { dishCookableOn } from '../../../shared/lib/kitchen/kitchen-recipes';
 import type { MinigameDef } from '../../../shared/lib/minigames/minigame-def';
 import { moveKey } from '../../../shared/lib/minigames/minigame-def';
-import type { TableHostOptions, TableState } from '../../../shared/lib/multiplayer/seq-table';
+import type { TableHostOptions, TableState } from '../../../features/multiplayer/lib/seq-table';
 import { dailySpecial } from '../../scenes/restaurant/daily-special';
 import { runPlaylist } from '../../scenes/restaurant/radio/radio-track';
 import { isRecord } from '../../../shared/lib/util/is-record';

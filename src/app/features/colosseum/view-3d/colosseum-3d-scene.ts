@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import { COLOSSEUM_3D } from '../config/colosseum-3d.config';
-import { drawnBoxAboutCentre, drawnFrameBoxes, type MeasurableTexture } from '../../../shared/lib/chat/bubble-anchor';
+import { drawnBoxAboutCentre, drawnFrameBoxes, type MeasurableTexture } from '../../multiplayer/lib/chat/bubble-anchor';
 import { PMD_DIRECTIONS } from '../../../shared/lib/dungeon/grid-util';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 import type { FormationEdit } from '../lib/colosseum-formation';

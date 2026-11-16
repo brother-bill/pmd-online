@@ -156,7 +156,7 @@ floor protocol with the floor-specific parts removed.
 
 ### 3.1 What is lifted from floor sync, and what is copied
 
-`FloorHost` (`shared/lib/multiplayer/floor-host.ts`) is `private emit(body)`
+`FloorHost` (`features/multiplayer/lib/floor-host.ts`) is `private emit(body)`
 minting `seq: this.nextSeq++` (`:34-36`), `resumeFrom(seq)` for host
 migration (`:30-32`), and a validate-intent → ordered-events method. The
 reducer side (`floor-state.ts`) is `applyEvent` dropping `event.seq <=
@@ -166,7 +166,7 @@ the event vocabulary.
 
 | Piece | Reuse | Home |
 |---|---|---|
-| seq minting, `resumeFrom`, host election (lowest peerId) | **lift** into `SeqTable<S,M>` | `shared/lib/multiplayer/seq-table.ts` |
+| seq minting, `resumeFrom`, host election (lowest peerId) | **lift** into `SeqTable<S,M>` | `features/multiplayer/lib/seq-table.ts` |
 | stale-seq drop, gap detection, snapshot request | **lift** | same |
 | 5 s hash cadence (`BALANCE.floorHashIntervalMs`), mismatch → snapshot | **copy the rule**, generic over `def.hash` | `TableSessionService` (the proposal called it `TableSyncService`) |
 | `FloorSimState` peers/rounds/enemies | **not used** — a table has seats, not rounds | — |
@@ -655,15 +655,15 @@ dialog; **T4b** chess + Concentration + personas + prize wall + the
 `square.yard` scene. T4b depends on T4a's run.
 
 - **App:** `pmd-online`. **Depends on:** T0 (the Charter row, `pmdTownRecords`,
-  the Gate evaluator). **Shares** `core/services/party/**` with T1 (chat adds
+  the Gate evaluator). **Shares** `features/multiplayer/services/**` with T1 (chat adds
   its own action in the same `joinParty()` block) — declare it as a touch so
   the two serialize rather than merge-conflict; whichever lands second
   rebases one hunk.
 - **Touches:** `src/app/shared/lib/minigames/**`,
-  `src/app/shared/lib/multiplayer/seq-table.ts`,
+  `src/app/features/multiplayer/lib/seq-table.ts`,
   `src/app/shared/config/{minigame-registry,yard-props,yard-personas,yard-prizes}.ts`,
   `src/app/features/town/ui/dialog/table-dialog/**`,
-  `src/app/core/services/party/**`,
+  `src/app/features/multiplayer/services/**`,
   `src/app/features/town/scenes/hub-world/yard-opening-cutscene.ts`,
   `src/app/shared/config/balance.config.ts`,
   `apps/pmd-online/public/i18n/**`.

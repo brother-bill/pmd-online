@@ -66,8 +66,8 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
-import { openPartyStatus } from '../../dialog/party-status-dialog/party-status-dialog.component';
-import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { openPartyStatus } from '../../../../features/multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
+import { PartySessionService } from '../../../../features/multiplayer/services/party-session.service';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import {
     LINK_BOX_ITEM_ID,

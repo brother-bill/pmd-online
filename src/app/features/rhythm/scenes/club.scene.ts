@@ -22,7 +22,7 @@ import {
 } from '../config/rhythm.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CLUB_BGM } from '../../../shared/config/music-registry';
-import { getEmoteDef, resolveEmoteAnimation } from '../../../shared/config/emote-registry';
+import { getEmoteDef, resolveEmoteAnimation } from '../../multiplayer/config/emote-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
 import { renderScaleOf } from '../../../shared/lib/canvas-text/device-pixel-canvas';
@@ -48,9 +48,9 @@ import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
 import { AppEvents } from '../../../shared/events';
-import { mountSceneChat } from '../../../shared/lib/chat/scene-chat-layer';
-import type { SceneChatBody, SceneChatLayer } from '../../../shared/lib/chat/scene-chat-layer';
-import type { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
+import { mountSceneChat } from '../../multiplayer/lib/chat/scene-chat-layer';
+import type { SceneChatBody, SceneChatLayer } from '../../multiplayer/lib/chat/scene-chat-layer';
+import type { ChatBubbleManager } from '../../multiplayer/lib/chat/chat-bubbles';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../../core/services/dialog/story-say.service';
@@ -68,17 +68,17 @@ import { installDistrictPhysics } from '../../town/scenes/district/district-phys
 import { PeerGhostLayer } from '../../town/scenes/district/peer-ghosts';
 import type { GhostSprite } from '../../town/scenes/district/peer-ghosts';
 import { townGhostLabel, visibleTownPeers } from '../../town/scenes/district/town-peers';
-import { ChatService } from '../../../core/services/chat/chat.service';
-import { PartySessionService } from '../../../core/services/party/party-session.service';
+import { ChatService } from '../../multiplayer/services/chat.service';
+import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { HubMenuService } from '../../town/services/hub-menu.service';
 import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
 import { RaidScheduleService } from '../../../core/services/raid/raid-schedule.service';
 import { runDisplayName } from '../../../shared/config/run-display-name';
 import { dir8ToHeading } from '../../../shared/lib/dungeon/heading';
-import { townPose } from '../../../shared/lib/multiplayer/presence-pose';
-import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
+import { townPose } from '../../multiplayer/lib/presence-pose';
+import type { RunStartPayload } from '../../multiplayer/lib/protocol';
 import { TownRunFollow, claimRunStartSlot } from '../../town/scenes/district/town-run-follow';
-import type { PeerPresence } from '../../../core/services/party/party-session.service';
+import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import {
     approachZoom,
     beatPulse,

@@ -4,9 +4,9 @@ import { NEVER } from 'rxjs';
 import { CAFE_TIMING_MS, type WorldCafeServerFrame } from '@singularity/pmd-contracts';
 import { FakeWorldSocket, fakeCafeState } from '../../../../testing/fake-world-socket';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { WorldRoom } from '../../../shared/lib/multiplayer/world-room';
+import { WorldRoom } from '../../../features/multiplayer/lib/world-room';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
-import { PartySessionService, WORLD_ROOM } from '../party/party-session.service';
+import { PartySessionService, WORLD_ROOM } from '../../../features/multiplayer/services/party-session.service';
 import { SaveService } from '../save/save.service';
 import { ZosmaCafeService } from './zosma-cafe.service';
 

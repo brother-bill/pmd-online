@@ -174,7 +174,7 @@ and answer carries the candidates gathered for it. Every check a page
 receives then comes from a candidate it already knows by type and priority.
 
 How long a description waits is the app's (`boundIceGathering`,
-`shared/lib/multiplayer/bounded-ice-gathering.ts`, passed to Trystero inside
+`features/multiplayer/lib/bounded-ice-gathering.ts`, passed to Trystero inside
 its `rtcPolyfill`): until gathering ENDS, and never longer than
 `BALANCE.partyIceGatherCapMs` (2 s), after which it goes with what has been
 gathered. Trystero on its own gets both ends wrong:

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
-import { OverheadStack } from '../../../shared/lib/chat/overhead-stack';
+import { ChatBubbleManager } from '../../../features/multiplayer/lib/chat/chat-bubbles';
+import { OverheadStack } from '../../../features/multiplayer/lib/chat/overhead-stack';
 
 /**
  * The dungeon bubble seam with a registered status row. The real badge rig

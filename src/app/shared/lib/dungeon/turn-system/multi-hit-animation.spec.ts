@@ -11,7 +11,7 @@ import { createEntityStats } from './entity-stats-factory';
 import type { PPTracker } from './pp-tracker';
 import type { DungeonEntity, EntityAction } from './entity-types';
 import type { CombatResult } from './combat-resolver';
-import type { ReplicatedHit } from '../../multiplayer/protocol';
+import type { ReplicatedHit } from '../../../../features/multiplayer/lib/protocol';
 import { EventBus, AppEvents } from '../../../events';
 import { resetGameplayRng, setGameplayRng } from '../rng';
 

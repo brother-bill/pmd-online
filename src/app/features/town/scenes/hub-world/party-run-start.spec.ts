@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import type { Mission } from '@singularity/pmd-contracts';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
-import type { MissionOfferCollection } from '../../../../core/services/party/party-session.service';
+import type { MissionOfferCollection } from '../../../multiplayer/services/party-session.service';
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
-import type { RunStartPayload } from '../../../../shared/lib/multiplayer/protocol';
+import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { startPartyRun, type PartyRunStartDeps } from './party-run-start';
 
 /**

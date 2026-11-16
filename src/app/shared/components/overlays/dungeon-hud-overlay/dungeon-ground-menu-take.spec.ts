@@ -14,7 +14,7 @@ import { DungeonActionService } from '../../../../core/services/dungeon-action/d
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
-import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { PartySessionService } from '../../../../features/multiplayer/services/party-session.service';
 import { enNode } from '../../../../../testing/en-pack';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 

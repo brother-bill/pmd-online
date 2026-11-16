@@ -4,8 +4,8 @@ import { attestationBytes, canonicalHash, mirrorOf, toBase64 } from '@singularit
 import type { AttestationPayload, AttestationResponse, AttestedPokemon } from '@singularity/pmd-contracts';
 import type { PmdRosterEntry } from '../app/core/services/database/database.service';
 import type { SealMaterial, SealRefusal } from '../app/shared/lib/registry/registry-types';
-import { attRef, declDigest, proofBytes } from '../app/shared/lib/multiplayer/dojo-seal';
-import type { SealDeclaration, SparSeal } from '../app/shared/lib/multiplayer/dojo-seal';
+import { attRef, declDigest, proofBytes } from '../app/features/multiplayer/lib/dojo-seal';
+import type { SealDeclaration, SparSeal } from '../app/features/multiplayer/lib/dojo-seal';
 
 /**
  * The Dojo seat seal's outside world, for specs that drive a real

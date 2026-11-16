@@ -130,7 +130,7 @@ import {
     applyDeepBreatherOnEntry,
 } from './iq-skills';
 import { addCombatBonus } from './entity-stats-factory';
-import type { CombatSheet, PeerSelfEffect, ReplicatedHit } from '../../multiplayer/protocol';
+import type { CombatSheet, PeerSelfEffect, ReplicatedHit } from '../../../../features/multiplayer/lib/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';

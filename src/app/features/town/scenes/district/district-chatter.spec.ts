@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { OverheadStack } from '../../../../shared/lib/chat/overhead-stack';
+import { OverheadStack } from '../../../multiplayer/lib/chat/overhead-stack';
 import { describe, expect, it, vi } from 'vitest';
 import {
     CHATTER_CAST_IDS,

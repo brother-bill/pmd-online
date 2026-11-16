@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PeerPresence } from '../../../core/services/party/party-session.service';
+import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import { ROOM_ORIGIN } from './room-map';
 import { peerGhostFrame, roomFrame, roomPeers } from './room-frame';
 import type { RoomFrameInput } from './room-frame';

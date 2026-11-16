@@ -6,7 +6,7 @@ import { CrashReportService } from '../crash-report/crash-report.service';
 import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import { DOJO_BOUTS } from '../../../features/town/config/dojo.config';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { normalizeRuleset } from '../../../shared/lib/multiplayer/dojo-ruleset';
+import { normalizeRuleset } from '../../../features/multiplayer/lib/dojo-ruleset';
 
 /**
  * Well rested raises the next EXPEDITION's max belly (doc 58 §4.2, item 5).

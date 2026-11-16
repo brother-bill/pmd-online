@@ -16,16 +16,16 @@ import { BALANCE } from '../../../config/balance.config';
 import { DEFAULT_ALLY_TACTIC } from './ally-tactics';
 import { shareXp, xpForLevel, xpYield } from '../progression/xp-engine';
 import { getPMDSpecies } from '../../pokemon-data/pmd-species-adapter';
-import { FloorHost } from '../../multiplayer/floor-host';
+import { FloorHost } from '../../../../features/multiplayer/lib/floor-host';
 import {
     applyEvent,
     initialFloorState,
     participantsFor,
     seedEnemies,
     upsertPeer,
-} from '../../multiplayer/floor-state';
-import type { FloorSimState } from '../../multiplayer/floor-state';
-import type { FloorEvent } from '../../multiplayer/protocol';
+} from '../../../../features/multiplayer/lib/floor-state';
+import type { FloorSimState } from '../../../../features/multiplayer/lib/floor-state';
+import type { FloorEvent } from '../../../../features/multiplayer/lib/protocol';
 
 /**
  * Shared EXP (owner report 2026-09-21: "Exp is not shared among party

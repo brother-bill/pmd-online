@@ -14,7 +14,7 @@ import { cafeSecondsLeft, zosmaPresetSettings } from '../../../shared/lib/kitche
 import { ServerClock } from '../clock/server-clock.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { DialogService } from '../dialog/dialog.service';
-import { PartySessionService } from '../party/party-session.service';
+import { PartySessionService } from '../../../features/multiplayer/services/party-session.service';
 import { RestaurantRecordsService } from './restaurant-records.service';
 import { ZosmaCafeService } from './zosma-cafe.service';
 

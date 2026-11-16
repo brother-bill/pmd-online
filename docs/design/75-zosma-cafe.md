@@ -151,7 +151,7 @@ loop, a 10 ms step timer and the tab's visibility.
 - **Own chef predicted, nothing else.** Pickups land one round trip later.
 - **Election.** At tick 0 the host is the table host (`hostId`), or else
   `electHost()` over the seated chefs' peer ids (`restaurant-session.ts:257`).
-  `electHost` (`shared/lib/multiplayer/host-election.ts`) is the lowest peer
+  `electHost` (`features/multiplayer/lib/host-election.ts`) is the lowest peer
   id, THE one election for every channel. So this is host-sequenced
   lockstep, not a server and not leaderless lockstep.
 
@@ -215,7 +215,7 @@ loop, a 10 ms step timer and the tab's visibility.
 
 ### §1.7 WorldRoom and the contract
 
-- `WorldRoom` (`shared/lib/multiplayer/world-room.ts`) is a Trystero
+- `WorldRoom` (`features/multiplayer/lib/world-room.ts`) is a Trystero
   `Room` look-alike over the relay socket, held by `PartySessionService`
   beside the party room. Phase 1 carries `presence` (state), `chat`, `emote`,
   the targeted `pInvite`/`pInviteRe` and the Stadium's room-scoped `rhythm`.
@@ -225,7 +225,7 @@ loop, a 10 ms step timer and the tab's visibility.
   (`RestaurantScene.peersHere`, `restaurant.scene.ts:1116`; a running kitchen
   draws none) and chat there, but cannot cook together unless they share a
   party.
-- `world-contract.spec.ts` (`shared/lib/multiplayer/`) pins the contract
+- `world-contract.spec.ts` (`features/multiplayer/lib/`) pins the contract
   against the client: the allow-list against every action the party service
   declares, the Stadium's `rhythm` under the party's name, the rooms as a
   subset of `PRESENCE_LOCATIONS`, payload limits, the chat kinds and the
@@ -774,11 +774,11 @@ the ticket and proven in CI.
 
 | File | Change |
 |---|---|
-| `src/app/shared/lib/multiplayer/world-room.ts` | `cafe(op)` sends a `t: 'cafe'` client frame (returns false when not connected, like `report`); the receive switch gains `case 'cafe'` → an `onCafe` slot; cleared on room change and leave |
-| `src/app/shared/lib/multiplayer/world-room.spec.ts` | Café frames in and out; an unknown op from the server dropped; nothing sent outside `restaurant` |
-| `src/app/shared/lib/multiplayer/world-contract.spec.ts` | Pins the café frames, `WORLD_CAFE` against `BALANCE` (`cafeActivityMinIntervalMs`, `maxChefs` = `cooksMax` + 1, `menuMin`/`menuMax` = `BALANCE.restaurantLobby`, `nameMaxChars` = `signMaxChars`), every `RECIPES` id against the dish-id pattern, every `WORLD_CAFE_THEMES` id against `zosma-cafe.config.ts`, and a worst-case `full` snapshot ≤ `WORLD_MAX_FRAME_BYTES` |
-| `src/app/core/services/party/party-session.service.ts` | Forwards the world room's café frames (`worldCafe` signal, `sendWorldCafe(op)`), torn down with the world room |
-| `src/app/core/services/party/party-session-world.spec.ts` | The forward, and that a party-only session has no café |
+| `src/app/features/multiplayer/lib/world-room.ts` | `cafe(op)` sends a `t: 'cafe'` client frame (returns false when not connected, like `report`); the receive switch gains `case 'cafe'` → an `onCafe` slot; cleared on room change and leave |
+| `src/app/features/multiplayer/lib/world-room.spec.ts` | Café frames in and out; an unknown op from the server dropped; nothing sent outside `restaurant` |
+| `src/app/features/multiplayer/lib/world-contract.spec.ts` | Pins the café frames, `WORLD_CAFE` against `BALANCE` (`cafeActivityMinIntervalMs`, `maxChefs` = `cooksMax` + 1, `menuMin`/`menuMax` = `BALANCE.restaurantLobby`, `nameMaxChars` = `signMaxChars`), every `RECIPES` id against the dish-id pattern, every `WORLD_CAFE_THEMES` id against `zosma-cafe.config.ts`, and a worst-case `full` snapshot ≤ `WORLD_MAX_FRAME_BYTES` |
+| `src/app/features/multiplayer/services/party-session.service.ts` | Forwards the world room's café frames (`worldCafe` signal, `sendWorldCafe(op)`), torn down with the world room |
+| `src/app/features/multiplayer/services/party-session-world.spec.ts` | The forward, and that a party-only session has no café |
 | **new** `src/app/shared/lib/kitchen/zosma-cafe.ts` | Pure: apply `full` / `d`; derive my role (visitor, waiting #n, offered, cook, head chef), `canVolunteer`, `canOrder`, my open order, the served transitions as events; drop menu ids with no recipe |
 | **new** `src/app/shared/lib/kitchen/zosma-cafe.spec.ts` | The reducer, the derived views, a served event fired once |
 | **new** `src/app/core/services/restaurant/zosma-cafe.service.ts` | The Angular face: signals; ops; the activity signal on real input at most every `cafeActivityMinIntervalMs`; applies the head chef's preset on taking the role; on `crew { code }`, `joinParty(code)` after the "You'll leave your party" confirm; leaves the crew party when no longer crew, at the service's end |
@@ -852,7 +852,7 @@ the ticket and proven in CI.
   `room/room-art.ts`. client-kitchen needs only
   `customers/customer-bubbles.ts`, and most of its work is
   `shared/lib/kitchen/**` and `core/services/restaurant/**`.
-- **`shared/lib/multiplayer/**`** narrows to `world-room.ts`,
+- **`features/multiplayer/lib/**`** narrows to `world-room.ts`,
   `world-room.spec.ts` and `world-contract.spec.ts` (client-cafe-state).
   `parse.ts` is not touched: café frames are parsed by the contract's
   `parseWorldServerFrame`, and guest inputs by `kitchen-parse.ts`.
@@ -860,7 +860,7 @@ the ticket and proven in CI.
   `i18n/translation-state.json` (`pnpm run i18n:state`) and
   `src/app/i18n-keys.spec.ts` go with it.
 - **Missing from the filed touches:**
-  - client-cafe-state needs `core/services/party/party-session.service.ts`
+  - client-cafe-state needs `features/multiplayer/services/party-session.service.ts`
     (3 065 lines, the hottest file in the app) and its world spec.
   - client-dishes needs `core/services/dungeon-run/dungeon-run.service.ts`,
     `core/scenes/dungeon/dungeon.scene.ts` and

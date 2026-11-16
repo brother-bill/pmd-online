@@ -1,11 +1,11 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import type { KitchenChefSeat, KitchenRunSetup } from '../../../shared/lib/kitchen/kitchen-machine';
-import { vetoThreshold } from '../../../shared/lib/multiplayer/seq-table';
-import type { TableSeat } from '../../../shared/lib/multiplayer/seq-table';
+import { vetoThreshold } from '../../../features/multiplayer/lib/seq-table';
+import type { TableSeat } from '../../../features/multiplayer/lib/seq-table';
 import { DEFAULT_BLUEPRINT_ID } from '../../../shared/config/restaurant/blueprints';
-import { PartySessionService } from '../party/party-session.service';
-import { TableSessionService } from '../party/table-session.service';
+import { PartySessionService } from '../../../features/multiplayer/services/party-session.service';
+import { TableSessionService } from '../../../features/multiplayer/services/table-session.service';
 import { ProgressService } from '../progress/progress.service';
 import { ServerClock } from '../clock/server-clock.service';
 import type {

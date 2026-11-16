@@ -1,8 +1,8 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { describe, expect, it } from 'vitest';
 
-import { parseRhythmMessage } from '../../../shared/lib/multiplayer/parse';
-import { RHYTHM_VERSION } from '../../../shared/lib/multiplayer/rhythm-protocol';
+import { parseRhythmMessage } from '../../multiplayer/lib/parse';
+import { RHYTHM_VERSION } from '../../multiplayer/lib/rhythm-protocol';
 import { NO_NUDGES_HELD, nudgeEdges, nudgeForKey, nudgeStateFromPad } from './rhythm-input';
 import { RhythmNudgeInbox, RhythmNudgeOutbox } from './rhythm-nudge';
 

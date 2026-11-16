@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { mulberry32 } from '@singularity/pmd-contracts';
-import { getEmoteDef } from '../../../shared/config/emote-registry';
-import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
-import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
+import { getEmoteDef } from '../../multiplayer/config/emote-registry';
+import { ChatBubbleManager } from '../../multiplayer/lib/chat/chat-bubbles';
+import type { EmoteStage } from '../../multiplayer/lib/chat/emote-stage';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
-import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
+import { createSceneEmoteStage } from '../../multiplayer/lib/emote/scene-emote-stage';
 import type { ColosseumSide } from '../lib/colosseum-types';
 import type { Stand } from './colosseum-layout';
 import { CHEER_HOPS, cheerHop, crowdSheetKey, type CrowdBody, type CrowdPlan, type CrowdTraits } from './colosseum-crowd-plan';

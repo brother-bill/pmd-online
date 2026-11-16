@@ -32,7 +32,7 @@ const DUNGEON_SCENE = 'src/app/core/scenes/dungeon/dungeon.scene.ts';
 const BOSS_FLOOR = 'src/app/core/scenes/dungeon/boss-floor.ts';
 const QUIZ_SCENE = 'src/app/features/story/scenes/personality-quiz/personality-quiz.scene.ts';
 const SAVE_SERVICE = 'src/app/core/services/save/save.service.ts';
-const PARTY_SESSION = 'src/app/core/services/party/party-session.service.ts';
+const PARTY_SESSION = 'src/app/features/multiplayer/services/party-session.service.ts';
 
 describe('roster cap coverage (doc 28 §4)', () => {
     const dungeon = read(DUNGEON_SCENE) + read(BOSS_FLOOR);

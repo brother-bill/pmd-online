@@ -6,17 +6,17 @@ import { MODEL_HOMES } from '../config/model-homes';
 import { HomeService } from './home.service';
 import { HomeResidentsService } from './home-residents.service';
 import { HomeVisitStore } from './home-visit.store';
-import { PartySessionService } from '../../../core/services/party/party-session.service';
+import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { tentRoom } from '../lib/placement';
-import type { PeerPresence } from '../../../core/services/party/party-session.service';
+import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import type { HomeSnapshot } from '../lib/home-snapshot';
 import { FriendPlotsService } from './friend-plots.service';
 import type { FriendPlotsRead } from './friend-plots.service';
-import { parsePlotDirty } from '../../../shared/lib/multiplayer/parse';
-import type { PlotDirtyPayload } from '../../../shared/lib/multiplayer/protocol';
+import { parsePlotDirty } from '../../multiplayer/lib/parse';
+import type { PlotDirtyPayload } from '../../multiplayer/lib/protocol';
 
 /**
  * Two peers, in memory, over the `floor-sim.spec.ts` pattern (doc 22 §11):

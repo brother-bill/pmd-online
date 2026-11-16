@@ -3,7 +3,7 @@ import { getFurnitureDef } from '../config/furniture-registry';
 import type { FurnitureDef, InteractVerb } from '../config/furniture-registry';
 import { CRAFT_STATIONS } from '../../town/config/craft-recipes.config';
 import type { CraftStationId } from '../../town/config/craft-recipes.config';
-import { MAX_ID_CHARS } from '../../../shared/lib/multiplayer/parse';
+import { MAX_ID_CHARS } from '../../multiplayer/lib/parse';
 import { asCrop, CROP_RIPE_STAGE } from './garden';
 import { cellKey, footprintBox, footprintCells } from './placement';
 import type { Cell, PlacedItem, RoomLayout } from './placement';

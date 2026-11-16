@@ -8,7 +8,7 @@ implemented on 2026-09-25, the dojo lobby and the table channel on
 **Status: floor channel, dojo lobby and table channel built.** The table
 channel (§2.10) landed on 2026-09-28 — see the note at the head of §2.10
 for the three places it departs from the floor's shape. The dojo
-lobby (§2.11) landed on 2026-09-28: `core/services/party/spar-lobby-link.ts`
+lobby (§2.11) landed on 2026-09-28: `features/multiplayer/services/spar-lobby-link.ts`
 drives the shared outbox and seen-book per (sender, recipient) link, with a
 `sparAck` watermark reply and an epoch reset after a give-up; the arena
 sweep never forfeits a seat still in `sparArrivals`; and an unacked start
@@ -593,11 +593,11 @@ mismatches; and there is no round timer, so `startSweep`
 The whole of §2.2–§2.5 applies unchanged, and it should be **the same
 code**:
 
-- `shared/lib/multiplayer/intent-seen.ts` — pure watermark math:
+- `features/multiplayer/lib/intent-seen.ts` — pure watermark math:
   `record(seen, ahead, peerId, seq)`, `isDuplicate`, `prune(peerId)`,
   `reanchor(selfSeq, seen, selfId)`. No transport, no clock. Used by
   `FloorHost` and `TableHost` alike.
-- `shared/lib/multiplayer/intent-outbox.ts` — pure outbox: `allocate`,
+- `features/multiplayer/lib/intent-outbox.ts` — pure outbox: `allocate`,
   `retireThrough(seq)`, `dueAt(now)` → entries to resend, `supersede()`
   for the §2.5.1 rule, `giveUpAt(now)`. Clock passed in, never read. Its
   ack source is a **parameter**, because the dojo lobby (§2.11) feeds it a

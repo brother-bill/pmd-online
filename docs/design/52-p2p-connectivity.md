@@ -403,7 +403,7 @@ source.
   the PR #99 runbook (`a53f0296`) in the private infra repository.
 
 **Guests get no TURN.** Party play does not require sign-in: nothing in
-`core/services/party/` reads `PmdAuthService`, and doc 50 `:722` keeps P2P
+`features/multiplayer/services/` reads `PmdAuthService`, and doc 50 `:722` keeps P2P
 parties for guests. A bearer-only endpoint therefore leaves signed-out
 players on STUN only, exactly as today. That follows the brief ("a small
 authenticated endpoint") and keeps the relay closed to anyone who has not
@@ -692,7 +692,7 @@ log, and adds nothing to the report except its summary line.
 internally, and `room.getPeers()` returns only connected ones. So a pairing
 that FAILS is never visible there, and it is the case this ticket exists
 for. The hook is Trystero's `rtcPolyfill` config option: `joinRoom` is given a
-thin `RTCPeerConnection` subclass (`shared/lib/multiplayer/observed-peer-connection.ts`)
+thin `RTCPeerConnection` subclass (`features/multiplayer/lib/observed-peer-connection.ts`)
 that attaches the listeners above and forwards to the real class. If 0.25.2
 turns out to lack `rtcPolyfill`, the ticket builds no workaround. It stops
 and files a Trystero bump within 0.25.x as its own ticket. The lockfile is

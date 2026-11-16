@@ -14,7 +14,7 @@ import {
 import { setCanvasTextScale } from './screen-text-size';
 import { BALANCE } from '../../config/balance.config';
 import { clearInkCache } from './ink-bounds';
-import { EMOTE_PORTRAIT_SOURCE_PX, emotePortraitIcon } from '../emote/emote-portrait';
+import { EMOTE_PORTRAIT_SOURCE_PX, emotePortraitIcon } from '../../../features/multiplayer/lib/emote/emote-portrait';
 
 /**
  * The bubble's geometry and raster, against a scene double (W7a).

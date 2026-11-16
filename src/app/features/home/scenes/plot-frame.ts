@@ -1,6 +1,6 @@
 import type { PlotFrame, PlotGardenFrame } from '../services/camp-3d-walk.service';
 import type { WalkChatLine, WalkKeyedActorFrame, WalkPickupFrame, WalkStageActorFrame } from '../services/walk-frame';
-import type { PeerPresence } from '../../../core/services/party/party-session.service';
+import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { peerGhostFrame, roomPeers } from './room-frame';
 import type { RoomPeerFilter, WorldActor } from './room-frame';

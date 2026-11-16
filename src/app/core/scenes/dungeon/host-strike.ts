@@ -1,11 +1,11 @@
-import type { HostStrikeOutcome } from '../../../shared/lib/multiplayer/floor-host';
-import { sid } from '../../../shared/lib/multiplayer/mp-debug';
+import type { HostStrikeOutcome } from '../../../features/multiplayer/lib/floor-host';
+import { sid } from '../../../features/multiplayer/lib/mp-debug';
 import type {
     CombatSheet,
     FloorIntent,
     GridPos,
     StrikeRefusal,
-} from '../../../shared/lib/multiplayer/protocol';
+} from '../../../features/multiplayer/lib/protocol';
 import { REGULAR_ATTACK_MOVE } from '../../../shared/lib/dungeon/turn-system/combat-resolver';
 import type {
     DungeonEntity,

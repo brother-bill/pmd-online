@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { LibGamepadButton } from '@singularity/ngx-ui';
-import { SparArenaEntryService } from '../../services/party/spar-arena-entry.service';
-import { PartyInviteService } from '../../services/party/party-invite.service';
-import { TradePromptService } from '../../services/trade/trade-prompt.service';
-import { PartyRejoinService } from '../../services/party/party-rejoin.service';
+import { SparArenaEntryService } from '../../../features/multiplayer/services/spar-arena-entry.service';
+import { PartyInviteService } from '../../../features/multiplayer/services/party-invite.service';
+import { TradePromptService } from '../../../features/multiplayer/services/trade-prompt.service';
+import { PartyRejoinService } from '../../../features/multiplayer/services/party-rejoin.service';
 import type { AfterViewInit, OnDestroy, OnInit, Signal } from '@angular/core';
 import {
     ChangeDetectionStrategy,
@@ -37,12 +37,12 @@ import { GAME_HEIGHT, PORTRAIT_FILL_SCENES, gameWidthForBox, gameWidthForViewpor
 import { TOUCH_DEVICE_QUERY } from '../../services/touch-device/touch-device.service';
 import { DungeonMoveWheelComponent } from '../../../shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component';
 import { TouchControlsComponent } from '../../../shared/components/overlays/touch-controls/touch-controls.component';
-import { ChatWidgetComponent } from '../../../shared/components/overlays/chat/chat-widget.component';
+import { ChatWidgetComponent } from '../../../features/multiplayer/ui/chat/chat-widget.component';
 import { DebugMenuComponent } from '../../../shared/components/overlays/debug-menu/debug-menu.component';
 import { HudDockComponent } from '../../../shared/components/overlays/hud-dock/hud-dock.component';
 import { RestaurantCompactHudComponent } from '../../../shared/components/overlays/restaurant/hud/restaurant-compact-hud.component';
-import { EmoteWheelComponent } from '../../../shared/components/overlays/emote-wheel/emote-wheel.component';
-import { PartyRejoinBannerComponent } from '../../../shared/components/overlays/party-rejoin/party-rejoin-banner.component';
+import { EmoteWheelComponent } from '../../../features/multiplayer/ui/emote-wheel/emote-wheel.component';
+import { PartyRejoinBannerComponent } from '../../../features/multiplayer/ui/party-rejoin/party-rejoin-banner.component';
 import { TransferNoticeBannerComponent } from '../../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
 import { GiftPromptComponent } from '../../../shared/components/overlays/gift-prompt/gift-prompt.component';
 import { MapPreviewBannerComponent } from '../../../shared/components/overlays/map-preview/map-preview-banner.component';
@@ -70,7 +70,7 @@ import { provideSpriteFallback } from '../../../shared/lib/dungeon/dungeon-playe
 import { IssueReportShortcutComponent } from '../../../shared/components/overlays/issue-report-shortcut/issue-report-shortcut.component';
 import { InputBindingsService } from '../../services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
-import { ChatService } from '../../services/chat/chat.service';
+import { ChatService } from '../../../features/multiplayer/services/chat.service';
 import { HubMenuService } from '../../../features/town/services/hub-menu.service';
 import { HomeEditorStore } from '../../../features/home/services/home-editor.store';
 import { RhythmService } from '../../../features/rhythm/services/rhythm.service';

@@ -1,5 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
-import { filterChatText } from '../chat/chat-filter';
+import { filterChatText } from '../../../features/multiplayer/lib/chat/chat-filter';
 
 /**
  * The café's name on its sign (doc 45 R18) — the one rule for what a name

@@ -51,7 +51,7 @@ describe('kitchen protocol surface (doc 45 §3.3)', () => {
     });
 
     it('leaves the floor protocol alone — no ck* action or kitchen kind leaked into it', () => {
-        const floor = readFileSync(join(SRC, 'shared/lib/multiplayer/protocol.ts'), 'utf8');
+        const floor = readFileSync(join(SRC, 'features/multiplayer/lib/protocol.ts'), 'utf8');
         expect(floor).not.toMatch(/\bck[A-Z]/);
         expect(floor).not.toMatch(/kitchen/i);
     });

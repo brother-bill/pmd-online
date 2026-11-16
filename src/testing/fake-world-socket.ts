@@ -1,5 +1,5 @@
 import type { WorldCafeServerFrame } from '@singularity/pmd-contracts';
-import type { WorldSocket } from '../app/shared/lib/multiplayer/world-room';
+import type { WorldSocket } from '../app/features/multiplayer/lib/world-room';
 
 /**
  * A `WorldSocket` a spec drives by hand: it records every frame `WorldRoom`

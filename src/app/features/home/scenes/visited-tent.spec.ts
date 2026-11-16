@@ -4,7 +4,7 @@ import { PlotScene } from './plot.scene';
 import { HomeVisitStore } from '../services/home-visit.store';
 import { HomeService } from '../services/home.service';
 import { HomeResidentsService } from '../services/home-residents.service';
-import { PartySessionService } from '../../../core/services/party/party-session.service';
+import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from '../../story/services/story-state.service';

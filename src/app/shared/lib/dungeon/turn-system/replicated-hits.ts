@@ -1,4 +1,4 @@
-import type { ReplicatedHit } from '../../multiplayer/protocol';
+import type { ReplicatedHit } from '../../../../features/multiplayer/lib/protocol';
 import type { CombatResult } from './combat-resolver';
 import type { DungeonEntity } from './entity-types';
 import type { LogLine } from './log-line';

@@ -351,7 +351,7 @@ its acceptance bar is p95 relay latency under 50 ms and RSS under 150 MB with
 
 ## §7 The client seam
 
-- `shared/lib/multiplayer/world-room.ts` gets a `WorldRoom` class that
+- `features/multiplayer/lib/world-room.ts` gets a `WorldRoom` class that
   implements the parts of Trystero's `Room` that `PartySessionService` uses:
   `makeAction` (send/receive with an optional target), `onPeerJoin`,
   `onPeerLeave`, `getPeers`, `leave` and `ping`. Media methods throw. It
@@ -573,7 +573,7 @@ or Team Talk needs.
   kind of surprise this phase avoids, and the fallback is correct, only
   less social.
 - **Shipped (1b-9).** What the build settled beyond the text above:
-  - `PartyInviteService` (`core/services/party/`) owns both ends and is
+  - `PartyInviteService` (`features/multiplayer/services/`) owns both ends and is
     built by `PhaserGameComponent`, like `PartyRejoinService`, because an
     invite can land before the roster was ever opened. The roster row reads
     its `outcomes()`: pending, joined, declined, busy, party full, no answer.

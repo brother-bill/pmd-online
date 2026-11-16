@@ -14,7 +14,7 @@ import {
     type TutorialFloorPlan,
 } from '../../../shared/lib/dungeon/tutorial/tutorial-floor';
 import { TutorialCoach, tutorialTipLine } from '../../../shared/lib/dungeon/tutorial/tutorial-coach';
-import { DANGER_RANGE_TILES } from '../../../shared/lib/multiplayer/floor-state';
+import { DANGER_RANGE_TILES } from '../../../features/multiplayer/lib/floor-state';
 import { partyStrikeSeed } from '../../../shared/lib/dungeon/turn-system/party-strike-resolver';
 import { combatSheetOf } from '../../../shared/lib/dungeon/turn-system/combat-sheet';
 import { applyCombatSheet } from '../../../shared/lib/dungeon/turn-system/remote-peer-entity';
@@ -24,8 +24,8 @@ import {
     sealCombatSheet,
     sealPresence,
 } from '../../../shared/lib/dungeon/turn-system/sealed-fighter';
-import type { SealDeclaration } from '../../../shared/lib/multiplayer/dojo-seal';
-import { overheadStackFor } from '../../../shared/lib/chat/overhead-stack';
+import type { SealDeclaration } from '../../../features/multiplayer/lib/dojo-seal';
+import { overheadStackFor } from '../../../features/multiplayer/lib/chat/overhead-stack';
 import { AppearanceService } from '../../services/appearance/appearance.service';
 import { DungeonFloorEntryService } from '../../services/scene/dungeon-floor-entry.service';
 import { CutsceneLoadingCueService } from '../../services/scene/cutscene-loading-cue.service';
@@ -139,8 +139,8 @@ import type {
     ReplicatedHit,
     StrikeRefusal,
     TrapOutcome,
-} from '../../../shared/lib/multiplayer/protocol';
-import type { HostStrikeOutcome, HostThrowOutcome } from '../../../shared/lib/multiplayer/floor-host';
+} from '../../../features/multiplayer/lib/protocol';
+import type { HostStrikeOutcome, HostThrowOutcome } from '../../../features/multiplayer/lib/floor-host';
 import {
     thrownItemRestingAt,
     type HostThrowRequest,
@@ -197,7 +197,7 @@ import { darknessForFloor, getDungeonById, missionFloorFor, weatherPoolFor } fro
 import { descentFloorNote } from '../../../features/story/config/story-descents.config';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
 import { UnstuckService } from '../../services/dungeon-action/unstuck.service';
-import { MpEventLogService } from '../../services/party/mp-event-log.service';
+import { MpEventLogService } from '../../../features/multiplayer/services/mp-event-log.service';
 import {
     runUnstuck,
     type UnstuckFloor,
@@ -223,14 +223,14 @@ import {
     assignArenaSlots,
     assignSpawnTiles,
     reservedSpawnTiles,
-} from '../../../shared/lib/multiplayer/mp-spawn';
-import { spawnRankIds } from '../../../shared/lib/multiplayer/run-entrants';
-import type { EscortLiveState, FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
-import { participantsFor } from '../../../shared/lib/multiplayer/floor-state';
-import { isEmptyRepair, planEnemyRosterRepair } from '../../../shared/lib/multiplayer/enemy-roster';
-import type { SharedEnemyRoster } from '../../../shared/lib/multiplayer/enemy-roster';
-import { mplog, sid } from '../../../shared/lib/multiplayer/mp-debug';
-import { recallParty } from '../../services/party/remembered-party';
+} from '../../../features/multiplayer/lib/mp-spawn';
+import { spawnRankIds } from '../../../features/multiplayer/lib/run-entrants';
+import type { EscortLiveState, FloorSimState } from '../../../features/multiplayer/lib/floor-state';
+import { participantsFor } from '../../../features/multiplayer/lib/floor-state';
+import { isEmptyRepair, planEnemyRosterRepair } from '../../../features/multiplayer/lib/enemy-roster';
+import type { SharedEnemyRoster } from '../../../features/multiplayer/lib/enemy-roster';
+import { mplog, sid } from '../../../features/multiplayer/lib/mp-debug';
+import { recallParty } from '../../../features/multiplayer/services/remembered-party';
 import {
     BOSS_BATTLE_BGM,
     MONSTER_HOUSE_BGM,
@@ -253,7 +253,7 @@ import type { FloorEncounterHost } from './floor-encounter';
 import { readKeeperConditions } from './keeper-scene';
 import type { KeeperLine } from './keeper-scene';
 import type { FloorEncounterDef } from '../../../features/story/config/story-floor-encounters.config';
-import { CHAT_SELF } from '../../../shared/lib/chat/chat-protocol';
+import { CHAT_SELF } from '../../../features/multiplayer/lib/chat/chat-protocol';
 import { GraypatchWash } from '../../../features/story/lib/graypatch-wash';
 import {
     WeatherOverlayLayer,
@@ -275,12 +275,12 @@ import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { HomeDeedsService } from '../../../features/home/services/home-deeds.service';
 import { haulFor, haulGrantId } from '../../../features/town/lib/crafting/material-haul';
 import { SyncService } from '../../services/sync/sync.service';
-import { PartyVoteService } from '../../services/party/party-vote.service';
-import { PartySessionService } from '../../services/party/party-session.service';
-import { DojoSessionService } from '../../services/party/dojo-session.service';
-import type { StairsVotePayload } from '../../services/party/party-session.service';
-import { FloorSyncService } from '../../services/party/floor-sync.service';
-import type { FloorAdoption, ReplicatedTrap } from '../../services/party/floor-sync.service';
+import { PartyVoteService } from '../../../features/multiplayer/services/party-vote.service';
+import { PartySessionService } from '../../../features/multiplayer/services/party-session.service';
+import { DojoSessionService } from '../../../features/multiplayer/services/dojo-session.service';
+import type { StairsVotePayload } from '../../../features/multiplayer/services/party-session.service';
+import { FloorSyncService } from '../../../features/multiplayer/services/floor-sync.service';
+import type { FloorAdoption, ReplicatedTrap } from '../../../features/multiplayer/services/floor-sync.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import { PIT_ENTRY_LEVEL, PIT_ID } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
@@ -317,13 +317,13 @@ import type { ExpeditionResultsData } from '../../../shared/components/dialog/ex
 import type { PmdPitPartyMember } from '../../services/database/database.service';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { createDamageNumber, floatDamageNumber } from '../../../shared/lib/dungeon/damage-number';
-import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
-import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
-import { TurnClockLayer, visibleTurnClocks } from '../../../shared/lib/multiplayer/turn-clock';
-import { getEmoteDef } from '../../../shared/config/emote-registry';
-import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
-import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
-import { ChatService } from '../../services/chat/chat.service';
+import { ChatBubbleManager } from '../../../features/multiplayer/lib/chat/chat-bubbles';
+import { chatBubbleAnchor } from '../../../features/multiplayer/lib/chat/bubble-anchor';
+import { TurnClockLayer, visibleTurnClocks } from '../../../features/multiplayer/lib/turn-clock';
+import { getEmoteDef } from '../../../features/multiplayer/config/emote-registry';
+import type { EmoteStage } from '../../../features/multiplayer/lib/chat/emote-stage';
+import { createSceneEmoteStage } from '../../../features/multiplayer/lib/emote/scene-emote-stage';
+import { ChatService } from '../../../features/multiplayer/services/chat.service';
 import { HeldInputService } from '../../services/input/held-input.service';
 import { InputDeviceService } from '../../services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
@@ -331,7 +331,7 @@ import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-buil
 import { BALANCE } from '../../../shared/config/balance.config';
 import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/economy/cafe-meal';
 import { CAFE_MEAL_KEYS } from '../../../shared/config/cafe-meals.config';
-import { emotePortraitIcon } from '../../../shared/lib/emote/emote-portrait';
+import { emotePortraitIcon } from '../../../features/multiplayer/lib/emote/emote-portrait';
 import {
     KECLEON_SPECIES,
     KECLEON_SHOPKEEPER_ID,
@@ -401,12 +401,12 @@ import type { RescueCodeDialogData } from '../../../shared/components/dialog/res
 import { TestApiHooks } from '../../services/test-api/test-api-hooks.service';
 import { firstValueFrom } from 'rxjs';
 import type { DialogRef } from '@angular/cdk/dialog';
-import type { DojoMatchResult } from '../../../shared/lib/multiplayer/dojo-match';
-import { SparResultDialogComponent } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
+import type { DojoMatchResult } from '../../../features/multiplayer/lib/dojo-match';
+import { SparResultDialogComponent } from '../../../features/multiplayer/ui/dialog/spar-result-dialog/spar-result-dialog.component';
 import type {
     SparResultChoice,
     SparResultData,
-} from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
+} from '../../../features/multiplayer/ui/dialog/spar-result-dialog/spar-result-dialog.component';
 import { devFlag } from '../../../shared/lib/debug/debug-query';
 import type { DungeonDevAction, DungeonDevRefusal } from '../../services/debug-tools/dungeon-dev-actions';
 import { DebugToolsService } from '../../services/debug-tools/debug-tools.service';

@@ -4,7 +4,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { crewRoomStep } from '../../../shared/lib/kitchen/zosma-cafe-kitchen';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { DialogService } from '../dialog/dialog.service';
-import { PartySessionService } from '../party/party-session.service';
+import { PartySessionService } from '../../../features/multiplayer/services/party-session.service';
 import { CafeKitchenDriver } from './cafe-kitchen-driver';
 import { RestaurantLobbyService } from './restaurant-lobby.service';
 import { RestaurantSessionService } from './restaurant-session.service';

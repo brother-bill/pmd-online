@@ -10,7 +10,7 @@ import { fakeCafeState } from '../../../../testing/fake-world-socket';
 import { fakeZosmaCafe, type FakeZosmaCafe } from '../../../../testing/fake-zosma-cafe';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { DialogService } from '../dialog/dialog.service';
-import { PartySessionService } from '../party/party-session.service';
+import { PartySessionService } from '../../../features/multiplayer/services/party-session.service';
 import { RestaurantLobbyService } from './restaurant-lobby.service';
 import { RestaurantSessionService } from './restaurant-session.service';
 import { ZosmaCafeKitchenService } from './zosma-cafe-kitchen.service';

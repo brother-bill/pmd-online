@@ -8,7 +8,7 @@ import { createEntityStats } from '../../../shared/lib/dungeon/turn-system/entit
 import { DEFAULT_ALLY_TACTIC } from '../../../shared/lib/dungeon/turn-system/ally-tactics';
 import { xpForLevel } from '../../../shared/lib/dungeon/progression/xp-engine';
 import { EventBus } from '../../../shared/events';
-import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
+import type { FloorSimState } from '../../../features/multiplayer/lib/floor-state';
 
 /**
  * A teammate's KO, in the order the wire really delivers it (doc 55 §1.3).

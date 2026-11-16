@@ -1,12 +1,12 @@
-import type { TableEvent, TableIntent, TableState } from '../../../shared/lib/multiplayer/seq-table';
+import type { TableEvent, TableIntent, TableState } from '../../../features/multiplayer/lib/seq-table';
 import {
     TableHost,
     applyTableEvent,
     initialTableState,
     tableStateHash,
     vetoThreshold,
-} from '../../../shared/lib/multiplayer/seq-table';
-import { parseTableEvent, parseTableSnapshot } from '../../../shared/lib/multiplayer/parse';
+} from '../../../features/multiplayer/lib/seq-table';
+import { parseTableEvent, parseTableSnapshot } from '../../../features/multiplayer/lib/parse';
 import { RECIPES } from '../../../shared/config/recipes.config';
 import { RESTAURANT_DAY_TRACKS, RESTAURANT_RADIO_TRACKS, RESTAURANT_RECORD_TRACKS } from '../../../shared/config/music-registry';
 import { emptyRestaurantRecord } from '../../../shared/lib/economy/restaurant-records';

@@ -3,7 +3,7 @@ import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { DIRECTION_OFFSETS } from '../grid-util';
 import { chance, mixSeed, withSeededRng } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
-import type { PeerSelfEffect, ResolvedStrike } from '../../multiplayer/protocol';
+import type { PeerSelfEffect, ResolvedStrike } from '../../../../features/multiplayer/lib/protocol';
 import { chainForMove, linkAccuracyScale } from '../progression/move-links';
 import { abilityDoubleStrikes } from './ability-engine';
 import { CombatResolver, type CombatResult } from './combat-resolver';

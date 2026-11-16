@@ -45,7 +45,7 @@ import type { PmdRosterEntry } from '../../../core/services/database/database.se
 import { DistrictScene } from '../../town/scenes/district/district.scene';
 import type { DistrictPromptTarget } from '../../town/scenes/district/district.scene';
 import type { GhostLabelView } from '../../town/scenes/district/town-peers';
-import type { PeerPresence } from '../../../core/services/party/party-session.service';
+import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import { PMD_INFO } from '../../../shared/config/ui-colours.config';
 import { belowTextureKey, districtCacheKey } from '../../town/scenes/district/district-descriptor';
 import type { DistrictExit } from '../../town/scenes/district/district-descriptor';
@@ -225,7 +225,7 @@ import type {
     FriendPlotSignResult,
 } from '../../../shared/components/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
 import { makeWorldTextReadable } from '../../../shared/lib/canvas-text/screen-text-size';
-import { friendCardName } from '../../../shared/components/dialog/friend-action/friend-action.component';
+import { friendCardName } from '../../multiplayer/ui/dialog/friend-action/friend-action.component';
 import {
     FRIEND_PLOT_SLOTS,
     PLOT_SIGN_ART,

@@ -32,8 +32,8 @@ import {
     type RhythmTransportHandlers,
 } from '../app/features/rhythm/services/rhythm-transport';
 import type { SyncedHealth, SyncedPlayResult, SyncedPrepareResult } from '../app/core/services/music/music.service';
-import { parseRhythmMessage } from '../app/shared/lib/multiplayer/parse';
-import type { RhythmMessage } from '../app/shared/lib/multiplayer/rhythm-protocol';
+import { parseRhythmMessage } from '../app/features/multiplayer/lib/parse';
+import type { RhythmMessage } from '../app/features/multiplayer/lib/rhythm-protocol';
 
 export class FakeTime {
     now = 10_000;

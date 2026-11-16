@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
 import { TownRecordsService } from './town-records.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
-import { ChatService } from '../../../core/services/chat/chat.service';
+import { ChatService } from '../../multiplayer/services/chat.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import {
     getYardPrize,

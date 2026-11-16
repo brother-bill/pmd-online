@@ -7,11 +7,11 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import {
     PartySessionService,
     type WorldSessionState,
-} from '../../../../core/services/party/party-session.service';
-import { WorldDirectoryService } from '../../../../core/services/world/world-directory.service';
+} from '../../../../features/multiplayer/services/party-session.service';
+import { WorldDirectoryService } from '../../../../features/multiplayer/services/world-directory.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
-import { PopulationService } from '../../../../core/services/presence/population.service';
-import type { Population } from '../../../lib/presence/population';
+import { PopulationService } from '../../../../features/multiplayer/services/population.service';
+import type { Population } from '../../../../features/multiplayer/lib/presence/population';
 import { SignInDialogComponent } from '../sign-in-dialog/sign-in-dialog.component';
 import { ZosmaRowComponent } from './zosma-row.component';
 
