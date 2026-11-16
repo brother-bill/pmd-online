@@ -17,7 +17,7 @@ import { HomeRoomsDialogComponent, type HomeRoomsData } from '../ui/dialog/home-
 import { Injector, effect, inject, signal, untracked } from '@angular/core';
 import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { SceneLoadCancelled } from '../../../shared/lib/dungeon/scene-load-visit';
+import { SceneLoadCancelled } from '../../dungeon/lib/scene-load-visit';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { StoryTextDialogComponent, type StoryTextData, type StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { WALKER_BODY_PX, walkerBodyBox } from '../../../shared/class/walker-body';
@@ -38,7 +38,7 @@ import {
 import { roomFrame, roomPeers } from './room-frame';
 import type { RoomPeerFilter, WorldActor } from './room-frame';
 import { plotFrame } from './plot-frame';
-import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import { spriteVariantFor } from '../../dungeon/lib/dungeon-player/sprite-variant';
 import { buildColliders, followWithFixedZoom } from '../../town/scenes/district/district-plumbing';
 import { interactCells } from '../lib/home-interact';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -117,17 +117,17 @@ import type { CampSlug } from '../config/camps.config';
 import type { ZoneSceneData } from '../../town/scenes/zone/zone.scene';
 import type { HomeVisitResult } from '../ui/dialog/home-visit-dialog/home-visit-dialog.component';
 import type { HomeResidentSnap } from '../lib/home-snapshot';
-import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
-import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
-import type { ParticleInstance } from '../../../shared/lib/dungeon/particle/particle-loader.service';
+import { SheetLoaderService } from '../../dungeon/lib/sheets/sheet-loader.service';
+import { ParticleLoaderService } from '../../dungeon/lib/particle/particle-loader.service';
+import type { ParticleInstance } from '../../dungeon/lib/particle/particle-loader.service';
 import {
     animatedPropHandle,
     ensureAnimatedProp,
     ensureSheetStrip,
     sheetStripHandle,
-} from '../../../shared/lib/dungeon/sheets/animated-prop';
+} from '../../dungeon/lib/sheets/animated-prop';
 import { atlasSwatch, isSheetSwatch } from '../../../shared/config/swatch-registry';
-import { DungeonLoaderService } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-loader.service';
+import { DungeonLoaderService } from '../../dungeon/lib/dungeon-renderer/dungeon-loader.service';
 import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-registry';
 import {
     AMBIENCE_EMITTERS,
@@ -138,11 +138,11 @@ import {
 } from '../../../shared/config/room-effects.config';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
 import { sameRoomEffects } from '../lib/room-effects';
-import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { PMDAnimationDriver } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
 // `idleResident` has named this type since D3 and never imported it — a
 // pre-existing `tsc -p tsconfig.app.json` failure on `main`, fixed here
 // because this ticket edits the file and cannot verify itself around it.
-import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import {
     HUB_NPC_ANIMATIONS,
     HUB_PLAYER_ANIMATIONS,
@@ -191,7 +191,7 @@ import { buildYardSet, yardPropDepth, yardStructureDepth, yardWalkerDepth } from
 import type { YardSet } from './yard-set';
 import type { ShadowArt } from './placed-props';
 import { SHADOW_SHEET, WALL_FACE_PX, worldToTile } from '../lib/furniture-draw';
-import { stillFrameName } from '../../../shared/lib/dungeon/sheets/animated-prop';
+import { stillFrameName } from '../../dungeon/lib/sheets/animated-prop';
 import { TownRecordsService } from '../../town/services/town-records.service';
 import { asCrop, CROP_RIPE_STAGE, flowerLook, plantedFlower } from '../lib/garden';
 import { GardenService, isFlowerPlacement } from '../services/garden.service';

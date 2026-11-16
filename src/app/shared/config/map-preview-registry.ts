@@ -1,5 +1,5 @@
 import { Scenes } from '../enums/scenes';
-import { BOSS_ARENAS } from './boss-arenas.config';
+import { BOSS_ARENAS } from '../../features/dungeon/config/boss-arenas.config';
 import { CAMPS, HOME_ZONES } from './terrain-registry';
 import type { TerrainId } from './terrain-registry';
 import { ZONE_REGISTRY } from '../../features/town/config/zone-registry';

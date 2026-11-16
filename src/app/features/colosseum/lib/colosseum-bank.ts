@@ -1,6 +1,6 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { mulberry32 } from '@singularity/pmd-contracts';
-import { mixSeed } from '../../../shared/lib/dungeon/rng';
+import { mixSeed } from '../../dungeon/lib/rng';
 import type { ColosseumOdds } from './colosseum-odds';
 import type { ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
 

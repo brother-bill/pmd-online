@@ -27,7 +27,7 @@ import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
  *
  * What it is NOT: the place for engine behaviour. Everything that only reads
  * deterministic engine state lives in the unit suite now — the floor advance
- * (`core/scenes/dungeon/floor-advance.spec.ts`), the floor clock and wind
+ * (`features/dungeon/scenes/floor-advance.spec.ts`), the floor clock and wind
  * (`floor-turn-limit.spec.ts`, `dungeon-floor-banner.component.spec.ts`),
  * ally orders (`ally-tactics.spec.ts`, `dungeon-ground-menu-party.spec.ts`)
  * and beams (`beam-vfx.spec.ts`). What stays here is what only a browser

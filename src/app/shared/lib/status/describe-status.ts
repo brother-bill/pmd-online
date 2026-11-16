@@ -1,19 +1,19 @@
 import { BALANCE } from '../../config/balance.config';
 import { getItemDef } from '../../config/item-registry';
 import type { MinimapReveal } from '../../config/item-registry';
-import { statLabel } from '../dungeon/turn-system/stat-label';
-import { STATUS_META } from '../dungeon/turn-system/status-engine';
-import { createRosterStats } from '../dungeon/turn-system/entity-stats-factory';
+import { statLabel } from '../../../features/dungeon/lib/turn-system/stat-label';
+import { STATUS_META } from '../../../features/dungeon/lib/turn-system/status-engine';
+import { createRosterStats } from '../../../features/dungeon/lib/turn-system/entity-stats-factory';
 import {
     BRICK_TOUGH_MAX_HP,
     STAT_TRADE_DOWN,
     STAT_TRADE_UP,
     TIME_TRIPPER_SPEED_LEVELS,
-} from '../dungeon/turn-system/iq-skills';
-import { weatherChipImmune } from '../dungeon/turn-system/weather-rules';
-import type { EntityStatus } from '../dungeon/turn-system/entity-types';
-import { logLine } from '../dungeon/turn-system/log-line';
-import type { LogLine } from '../dungeon/turn-system/log-line';
+} from '../../../features/dungeon/lib/turn-system/iq-skills';
+import { weatherChipImmune } from '../../../features/dungeon/lib/turn-system/weather-rules';
+import type { EntityStatus } from '../../../features/dungeon/lib/turn-system/entity-types';
+import { logLine } from '../../../features/dungeon/lib/turn-system/log-line';
+import type { LogLine } from '../../../features/dungeon/lib/turn-system/log-line';
 import {
     DEFAULT_PMD_STAT_STAGES,
     getPMDAbilityDesc,

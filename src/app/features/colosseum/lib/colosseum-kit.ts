@@ -1,6 +1,6 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { DungeonEntity } from '../../../shared/lib/dungeon/turn-system/entity-types';
-import { addCombatBonus } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
+import type { DungeonEntity } from '../../dungeon/lib/turn-system/entity-types';
+import { addCombatBonus } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import type { KitAffix, KitAffixKind, KitEffect, KitEffectKind, KitPiece, KitRarity } from './colosseum-types';
 
 /**

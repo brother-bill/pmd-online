@@ -4,7 +4,7 @@ import { TutorialRewardService } from './tutorial-reward.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { TUTORIAL_REWARD } from '../config/tutorial.config';
-import { tiersCrossed } from '../../../shared/lib/dungeon/progression';
+import { tiersCrossed } from '../../dungeon/lib/progression';
 
 function setup() {
     const grant = vi.fn(async () => 'bag');

@@ -45,7 +45,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { PartySessionService } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import { freshSeed } from '../../../shared/lib/dungeon/rng';
+import { freshSeed } from '../../dungeon/lib/rng';
 
 /**
  * Owns the ONE table this client is sitting at (design doc 26 §2).

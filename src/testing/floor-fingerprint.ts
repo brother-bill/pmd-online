@@ -28,13 +28,13 @@ import {
     DungeonGenerator,
     floorGenerationProps,
     floorHasHiddenStairs,
-} from '../app/shared/lib/dungeon/dungeon-generator/dungeon-generator';
-import type { Tile } from '../app/shared/lib/dungeon-mystery';
-import { DungeonStateManager } from '../app/shared/lib/dungeon/dungeon-state';
-import { floorSeedFrom, gameplayRng, gameplaySeedForFloor, seedGameplayRng } from '../app/shared/lib/dungeon/rng';
+} from '../app/features/dungeon/lib/dungeon-generator/dungeon-generator';
+import type { Tile } from '../app/features/dungeon/lib/dungeon-mystery';
+import { DungeonStateManager } from '../app/features/dungeon/lib/dungeon-state';
+import { floorSeedFrom, gameplayRng, gameplaySeedForFloor, seedGameplayRng } from '../app/features/dungeon/lib/rng';
 import { BALANCE } from '../app/shared/config/balance.config';
-import { dungeonLevel, getDungeonById } from '../app/shared/config/dungeon-registry';
-import { trapBandForDl, trapPoolForBand } from '../app/shared/config/trap-table';
+import { dungeonLevel, getDungeonById } from '../app/features/dungeon/config/dungeon-registry';
+import { trapBandForDl, trapPoolForBand } from '../app/features/dungeon/config/trap-table';
 
 export interface FloorFingerprint {
     /** FNV-1a over every tile's terrain type and position. */

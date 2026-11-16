@@ -36,11 +36,11 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
-        'src/app/shared/components/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component.html': {
+        'src/app/features/dungeon/ui/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component.html': {
             count: 7,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
-        'src/app/shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component.ts': {
+        'src/app/features/dungeon/ui/dialog/expedition-results-dialog/expedition-results-dialog.component.ts': {
             count: 1,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
@@ -84,11 +84,11 @@ export const LIB_ALLOWLIST = {
             count: 6,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },
-        'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-ground-menu.component.ts': {
+        'src/app/features/dungeon/ui/hud/dungeon-ground-menu.component.ts': {
             count: 1,
             reason: 'Rows are lib-game-menu, the bag\'s libGameBtn (2026-11-01); left is the aria-hidden pointer backdrop\'s (click) close, which Escape / B mirror. Goes with the hub menu\'s backdrop.',
         },
-        'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component.ts': {
+        'src/app/features/dungeon/ui/hud/dungeon-move-wheel.component.ts': {
             count: 1,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
@@ -134,7 +134,7 @@ export const LIB_ALLOWLIST = {
             count: 2,
             reason: 'Public wiki reader (also embedded in the Journal): native links/buttons with its own page styling; migrate to libGameBtn.',
         },
-        'src/app/shared/components/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component.scss': {
+        'src/app/features/dungeon/ui/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component.scss': {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
@@ -154,7 +154,7 @@ export const LIB_ALLOWLIST = {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/shared/components/dialog/rescue-reward-dialog/rescue-reward-dialog.component.ts': {
+        'src/app/features/dungeon/ui/dialog/rescue-reward-dialog/rescue-reward-dialog.component.ts': {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },

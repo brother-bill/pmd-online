@@ -4,7 +4,7 @@ import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enInstant } from '../../../../testing/en-pack';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { fakeSpriteResponse } from '../../../shared/lib/dungeon/dungeon-player/sprite-still.testing';
+import { fakeSpriteResponse } from '../../dungeon/lib/dungeon-player/sprite-still.testing';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';

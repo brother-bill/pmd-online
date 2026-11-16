@@ -814,13 +814,13 @@ the ticket and proven in CI.
 | `src/app/shared/lib/economy/restaurant-records.ts` (+ `.spec.ts`) | `meal: { dish, day }`, `zosmaWage: { day, earned }` read defensively |
 | `src/app/core/services/restaurant/restaurant-records.service.ts` (+ spec) | `eatMeal(dish)` (replaces), `takeMeal()` (Well rested's shape, valid `validGameDays`), `creditWage()` up to the cap |
 | `src/app/core/services/restaurant/zosma-cafe.service.ts` | On my order's `served`: `SaveService.spendMoney(price)` then `eatMeal`; on a `served` that lists me as crew: `creditWage()` (writes nobody awaits end in `.catch(crashReports.reportRejection(...))`) |
-| `src/app/core/services/dungeon-run/dungeon-run.service.ts` | Arm and take the meal beside Well rested (`takeRestedBellyBonus`, `:730`); `RunResume.cafeMeal?: { dish, floorsLeft }` |
-| **new** `src/app/core/services/dungeon-run/cafe-meal.spec.ts` | Beside `well-rested.spec.ts`: expedition only, spent once, resume keeps floors left, ends on any run end |
-| `src/app/core/scenes/dungeon/dungeon.scene.ts` | Hand the meal to the engine at floor build (beside `:3056`), count floors down, write it into the quicksave and resume (`:9585`, `:9697`, `:9772`), the log line |
-| `src/app/shared/lib/dungeon/turn-system/turn-engine.ts` (+ spec) | `setCafeMeal`: max belly (`:1269`), belly interval as `max(iq, meal)` (`:2256`), the player's EXP as `max(iq, meal)` (`:7080`); no meal leaves every number as today |
-| `src/app/shared/components/overlays/dungeon-hud-overlay/` | The buff chip with floors left |
+| `src/app/features/dungeon/services/dungeon-run.service.ts` | Arm and take the meal beside Well rested (`takeRestedBellyBonus`, `:730`); `RunResume.cafeMeal?: { dish, floorsLeft }` |
+| **new** `src/app/features/dungeon/services/cafe-meal.spec.ts` | Beside `well-rested.spec.ts`: expedition only, spent once, resume keeps floors left, ends on any run end |
+| `src/app/features/dungeon/scenes/dungeon.scene.ts` | Hand the meal to the engine at floor build (beside `:3056`), count floors down, write it into the quicksave and resume (`:9585`, `:9697`, `:9772`), the log line |
+| `src/app/features/dungeon/lib/turn-system/turn-engine.ts` (+ spec) | `setCafeMeal`: max belly (`:1269`), belly interval as `max(iq, meal)` (`:2256`), the player's EXP as `max(iq, meal)` (`:7080`); no meal leaves every number as today |
+| `src/app/features/dungeon/ui/hud/` | The buff chip with floors left |
 | `public/i18n/{en,es,ja}.json`, `i18n/translation-state.json` | `dungeon.log.cafeMeal.*`, the buff names, the chip |
-| `src/app/shared/lib/dungeon/turn-system/log-i18n.spec.ts` | Covers the new log keys (it greps `turn-system/`) |
+| `src/app/features/dungeon/lib/turn-system/log-i18n.spec.ts` | Covers the new log keys (it greps `turn-system/`) |
 | `src/app/features/wiki/wiki.content.ts` | A café-meal entry beside Well rested |
 
 ### §6.4 client-kitchen: guests in the shift, and the crew's table
@@ -862,9 +862,9 @@ the ticket and proven in CI.
 - **Missing from the filed touches:**
   - client-cafe-state needs `features/multiplayer/services/party-session.service.ts`
     (3 065 lines, the hottest file in the app) and its world spec.
-  - client-dishes needs `core/services/dungeon-run/dungeon-run.service.ts`,
-    `core/scenes/dungeon/dungeon.scene.ts` and
-    `shared/lib/dungeon/turn-system/turn-engine.ts`, which collide with any
+  - client-dishes needs `features/dungeon/services/dungeon-run.service.ts`,
+    `features/dungeon/scenes/dungeon.scene.ts` and
+    `features/dungeon/lib/turn-system/turn-engine.ts`, which collide with any
     dungeon lane running at the same time.
   - client-kitchen needs `shared/lib/kitchen/kitchen-machine.ts`, under the
     kitchen goldens.

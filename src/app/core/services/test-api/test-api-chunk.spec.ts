@@ -119,7 +119,7 @@ describe('Test API lazy chunk (audit PMD-06)', () => {
         // nothing — and it met the gate's import, so the cut is the real one.
         expect(inputs.length).toBeGreaterThan(1000);
         expect(inputs).toContain(join(SRC, 'app/app.component.ts'));
-        expect(inputs).toContain(join(SRC, 'app/core/scenes/dungeon/dungeon.scene.ts'));
+        expect(inputs).toContain(join(SRC, 'app/features/dungeon/scenes/dungeon.scene.ts'));
         expect(inputs).toContain(GATE);
         expect(inputs).toContain(HOOKS);
         expect(graph.cut).toEqual([{ importer: GATE, kind: 'dynamic-import' }]);

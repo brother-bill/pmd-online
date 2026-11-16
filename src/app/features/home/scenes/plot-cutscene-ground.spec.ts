@@ -5,8 +5,8 @@ import { faults, fmt, onGround, stageRun } from '../../../../testing/stage-walk-
 import type { StageRunParts } from '../../../../testing/stage-walk-audit';
 import { TERRAINS } from '../../../shared/config/terrain-registry';
 import { CELL_PX } from '../lib/furniture-draw';
-import { stageGround } from '../../../shared/lib/dungeon/cutscene/stage-ground';
-import type { StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { stageGround } from '../../dungeon/lib/cutscene/stage-ground';
+import type { StagePoint } from '../../dungeon/lib/cutscene/cutscene-stage';
 import { playHomeArrival } from '../../story/lib/home-arrival-cutscene';
 import { StoryScript } from '../../story/lib/story-script';
 import { arrivalPoint } from '../../town/scenes/district/district-descriptor';

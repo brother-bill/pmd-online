@@ -1,22 +1,22 @@
 import type { CombatSheet } from '../app/features/multiplayer/lib/protocol';
-import { createEntityStats } from '../app/shared/lib/dungeon/turn-system/entity-stats-factory';
+import { createEntityStats } from '../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import type {
     DungeonEntity,
     EntityStatus,
     GridPosition,
     StatusType,
     TurnEngineContext,
-} from '../app/shared/lib/dungeon/turn-system/entity-types';
+} from '../app/features/dungeon/lib/turn-system/entity-types';
 import {
     logLine,
     type LogLine,
     type LogParams,
-} from '../app/shared/lib/dungeon/turn-system/log-line';
+} from '../app/features/dungeon/lib/turn-system/log-line';
 import {
     RemotePeerEntity,
     applyCombatSheet,
-} from '../app/shared/lib/dungeon/turn-system/remote-peer-entity';
-import { StatusEngine } from '../app/shared/lib/dungeon/turn-system/status-engine';
+} from '../app/features/dungeon/lib/turn-system/remote-peer-entity';
+import { StatusEngine } from '../app/features/dungeon/lib/turn-system/status-engine';
 
 /**
  * A floor host's world for `resolvePartyStrike` specs (doc 55 §4.3): one

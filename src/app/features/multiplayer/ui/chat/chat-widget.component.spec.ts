@@ -14,7 +14,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { FeatureGateService } from '../../../town/services/feature-gate.service';
 import { fakeFeatureGates } from '../../../../../testing/fake-feature-gates';
-import { DungeonTurnStore } from '../../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
+import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { MIN_UI_MAGNIFICATION } from '../../../../shared/config/ui-scale.config';
 import { Scenes } from '../../../../shared/enums/scenes';

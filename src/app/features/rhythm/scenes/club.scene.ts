@@ -33,7 +33,7 @@ import {
     screenTextSize,
 } from '../../../shared/lib/canvas-text/screen-text-size';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
-import { hasLiveTextureFrame } from '../../../shared/lib/dungeon/dungeon-player/animation-lifetime';
+import { hasLiveTextureFrame } from '../../dungeon/lib/dungeon-player/animation-lifetime';
 import {
     CONTROLS_CARD_CHIP,
     CONTROLS_CARD_HELP_BUTTON,
@@ -42,9 +42,9 @@ import {
     controlsCardLines,
 } from './club-controls-card';
 import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
-import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
-import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { spriteVariantFor } from '../../dungeon/lib/dungeon-player/sprite-variant';
+import { PMDAnimationDriver } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { PokemonLoaderService } from '../../dungeon/lib/dungeon-player/pokemon-loader.service';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
 import { AppEvents } from '../../../shared/events';
@@ -71,10 +71,10 @@ import { townGhostLabel, visibleTownPeers } from '../../town/scenes/district/tow
 import { ChatService } from '../../multiplayer/services/chat.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { HubMenuService } from '../../town/services/hub-menu.service';
-import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
-import { RaidScheduleService } from '../../../core/services/raid/raid-schedule.service';
+import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
+import { RaidScheduleService } from '../../dungeon/services/raid-schedule.service';
 import { runDisplayName } from '../../../shared/config/run-display-name';
-import { dir8ToHeading } from '../../../shared/lib/dungeon/heading';
+import { dir8ToHeading } from '../../dungeon/lib/heading';
 import { townPose } from '../../multiplayer/lib/presence-pose';
 import type { RunStartPayload } from '../../multiplayer/lib/protocol';
 import { TownRunFollow, claimRunStartSlot } from '../../town/scenes/district/town-run-follow';

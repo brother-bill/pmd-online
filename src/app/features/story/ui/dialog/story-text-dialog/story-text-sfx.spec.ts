@@ -7,7 +7,7 @@ import { EMPTY } from 'rxjs';
 import { StoryTextDialogComponent } from './story-text-dialog.component';
 import type { StoryTextData } from './story-text-dialog.component';
 import { TranslationService } from '@singularity/ngx-utils';
-import { PortraitLoaderService } from '../../../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
 import { providePmdSoundFx } from '../../../../../shared/providers/pmd-sound-fx.provider';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
 import { AudioSettingsService } from '../../../../../core/services/audio-settings/audio-settings.service';

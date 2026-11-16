@@ -12,7 +12,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { DatabaseService } from '../../../../../core/services/database/database.service';
 import type { PmdMissionDoc } from '../../../../../core/services/database/database.service';
-import { RescueService } from '../../../../../core/services/rescue/rescue.service';
+import { RescueService } from '../../../../dungeon/services/rescue.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';

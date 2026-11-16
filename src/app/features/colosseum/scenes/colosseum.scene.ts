@@ -5,14 +5,14 @@ import { Scenes } from '../../../shared/enums/scenes';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { COLOSSEUM_BGM } from '../../../shared/config/music-registry';
 import { AppEvents } from '../../../shared/events';
-import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
-import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import type { PokemonSpriteManager } from '../../../shared/lib/dungeon/dungeon-player/pokemon-sprite-manager';
+import { PokemonLoaderService } from '../../dungeon/lib/dungeon-player/pokemon-loader.service';
+import { PMDAnimationDriver } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { PokemonSpriteManager } from '../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
-import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
-import { provideBadgeSheets } from '../../../shared/lib/dungeon/badges/badge-sheets';
-import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
-import { playParticleEvent } from '../../../shared/lib/dungeon/particle/play-particle-event';
+import { SheetLoaderService } from '../../dungeon/lib/sheets/sheet-loader.service';
+import { provideBadgeSheets } from '../../dungeon/lib/badges/badge-sheets';
+import { ParticleLoaderService } from '../../dungeon/lib/particle/particle-loader.service';
+import { playParticleEvent } from '../../dungeon/lib/particle/play-particle-event';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { ColosseumSim, colosseumTurnLimit, frontColumn } from '../lib/colosseum-sim';
 import { openFormation, type FormationEdit } from '../lib/colosseum-formation';
@@ -51,7 +51,7 @@ import {
     type HopMoveChoice,
     type HopOrder,
 } from '../lib/colosseum-hop-in';
-import type { EntityAction } from '../../../shared/lib/dungeon/turn-system/entity-types';
+import type { EntityAction } from '../../dungeon/lib/turn-system/entity-types';
 import { ColosseumPlacementStore } from '../services/colosseum-placement.store';
 import { Colosseum3dViewService } from '../services/colosseum-3d-view.service';
 import { BaseScene } from '../../../core/scenes/base/base.scene';
@@ -68,8 +68,8 @@ import {
 import type { PresenterMoment } from './colosseum-presenter';
 import { ColosseumCrowd, CROWD_EMOTES, FANS_OF, type CrowdSheet } from './colosseum-crowd';
 import { CROWD_SPECIES, crowdCast, crowdSeats, crowdSeed, crowdSheetKey, type CrowdPlan, type CrowdSheetNeed } from './colosseum-crowd-plan';
-import { PMD_DIRECTIONS, deltaToDir } from '../../../shared/lib/dungeon/grid-util';
-import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { PMD_DIRECTIONS, deltaToDir } from '../../dungeon/lib/grid-util';
+import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import {
     APRON,
     STAND_FACING,

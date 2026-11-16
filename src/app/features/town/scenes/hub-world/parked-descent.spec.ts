@@ -2,13 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HubWorldScene } from './hub-world.scene';
-import { DungeonScene } from '../../../../core/scenes/dungeon/dungeon.scene';
-import { DungeonTurnStore } from '../../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
+import { DungeonScene } from '../../../dungeon/scenes/dungeon.scene';
+import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
 import { parkedDescentBeat } from './parked-descent';
 import { startPartyRun, type PartyRunStartDeps } from './party-run-start';
-import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
-import { getDungeonById, type DungeonDef } from '../../../../shared/config/dungeon-registry';
+import { getDungeonById, type DungeonDef } from '../../../dungeon/config/dungeon-registry';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 
 /**

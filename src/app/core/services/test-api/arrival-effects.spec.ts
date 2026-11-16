@@ -6,8 +6,8 @@ vi.mock('phaser', async () =>
 );
 import { TestApiService } from './test-api.service';
 import { AssetService } from '../asset.service';
-import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
-import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { BeamRenderer } from '../../../features/dungeon/lib/sheets/beam-renderer.service';
+import { SheetLoaderService } from '../../../features/dungeon/lib/sheets/sheet-loader.service';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
 import { beamManifestFixture } from '../../../../testing/sheet-manifest.fixture';
 

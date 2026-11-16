@@ -19,7 +19,7 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { bankFileName } from '../lib/colosseum-bank';
 import { colosseumSimVersion } from '../lib/colosseum-fingerprint';
-import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../dungeon/lib/dungeon-player/portrait-loader.service';
 import { ColosseumHudComponent } from './colosseum-hud.component';
 
 /**

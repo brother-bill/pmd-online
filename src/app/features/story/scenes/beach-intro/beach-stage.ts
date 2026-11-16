@@ -1,6 +1,6 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
-import type { StageActor, StagePoint } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import type { OffViewMark } from '../../../../shared/lib/dungeon/cutscene/off-view';
+import type { StageActor, StagePoint } from '../../../dungeon/lib/cutscene/cutscene-stage';
+import type { OffViewMark } from '../../../dungeon/lib/cutscene/off-view';
 import { GAME_HEIGHT, MAX_GAME_ASPECT } from '../../../../core/components/phaser-game/game-aspect';
 import type { PixelBuffer, WaterMaskSpec } from '../../../town/scenes/district/district-water-mask';
 

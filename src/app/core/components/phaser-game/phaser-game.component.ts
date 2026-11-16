@@ -35,7 +35,7 @@ import { UiSettingsService } from '../../services/ui-settings/ui-settings.servic
 import { TouchDeviceService } from '../../services/touch-device/touch-device.service';
 import { GAME_HEIGHT, PORTRAIT_FILL_SCENES, gameWidthForBox, gameWidthForViewport } from './game-aspect';
 import { TOUCH_DEVICE_QUERY } from '../../services/touch-device/touch-device.service';
-import { DungeonMoveWheelComponent } from '../../../shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component';
+import { DungeonMoveWheelComponent } from '../../../features/dungeon/ui/hud/dungeon-move-wheel.component';
 import { TouchControlsComponent } from '../../../shared/components/overlays/touch-controls/touch-controls.component';
 import { ChatWidgetComponent } from '../../../features/multiplayer/ui/chat/chat-widget.component';
 import { DebugMenuComponent } from '../../../shared/components/overlays/debug-menu/debug-menu.component';
@@ -66,7 +66,7 @@ import { setCanvasTextScale } from '../../../shared/lib/canvas-text/screen-text-
 import { MENU_BORDER_PATH } from '../../../shared/config/menu-border.config';
 import { TitleVideoService } from '../../services/title-video/title-video.service';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
-import { provideSpriteFallback } from '../../../shared/lib/dungeon/dungeon-player/sprite-fallback';
+import { provideSpriteFallback } from '../../../features/dungeon/lib/dungeon-player/sprite-fallback';
 import { IssueReportShortcutComponent } from '../../../shared/components/overlays/issue-report-shortcut/issue-report-shortcut.component';
 import { InputBindingsService } from '../../services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
@@ -74,7 +74,7 @@ import { ChatService } from '../../../features/multiplayer/services/chat.service
 import { HubMenuService } from '../../../features/town/services/hub-menu.service';
 import { HomeEditorStore } from '../../../features/home/services/home-editor.store';
 import { RhythmService } from '../../../features/rhythm/services/rhythm.service';
-import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
+import { DungeonTurnStore } from '../../../features/dungeon/lib/turn-system/dungeon-turn.store';
 
 @Component({
     selector: 'app-phaser-game',

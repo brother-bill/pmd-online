@@ -573,7 +573,7 @@ requirement to are marked partial, with the outstanding half named. The list
 is kept for the record rather than as a work queue._
 
 - [x] RNG audit → seeded streams everywhere (landed back in M2 —
-      `shared/lib/dungeon/rng.ts`, one seeded draw per call)
+      `features/dungeon/lib/rng.ts`, one seeded draw per call)
 - [x] Trystero party create/join with share code; presence sidebar
       (`party-session.service.ts`, `share-code.ts`, `party-sidebar.component.ts`)
 - [x] Shared-seed floor sync; optimistic free-roam movement

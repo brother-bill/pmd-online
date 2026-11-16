@@ -11,7 +11,7 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import type { InputAction } from '../../../../shared/config/input-bindings.config';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
-import { DungeonTurnStore } from '../../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
+import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { getEmoteDef, starterEmoteIds } from '../../config/emote-registry';
 import { EMOTE_SLOT_COUNT, defaultSlots } from '../../lib/emote/emote-slots';

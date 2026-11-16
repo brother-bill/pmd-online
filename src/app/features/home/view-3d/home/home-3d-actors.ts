@@ -1,7 +1,7 @@
 import type { Home3dActorFrame, Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { HOME_3D } from '../../config/home-3d.config';
 import { HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { DIRECTION_OFFSETS } from '../../../../shared/lib/dungeon/grid-util';
+import { DIRECTION_OFFSETS } from '../../../dungeon/lib/grid-util';
 import { CELL_PX } from '../../lib/furniture-draw';
 import type { RoomLayout } from '../../lib/placement';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';

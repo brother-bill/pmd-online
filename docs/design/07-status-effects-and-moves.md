@@ -33,7 +33,7 @@ Stat stages already exist (0–20 PMD scale in `pmd-damage.ts`) — this doc add
   `{ type: StatusType; turnsLeft: number; data?: {...} }[]` per entity
   (player, allies, enemies all use the same shape — enemies can sleep too;
   the AI must skip statused turns).
-- New `shared/lib/dungeon/turn-system/status-engine.ts`:
+- New `features/dungeon/lib/turn-system/status-engine.ts`:
   - `applyStatus(entity, status, source)` — immunity checks first: type-based
     (Electric can't be paralyzed, Fire can't burn, Ice can't freeze),
     held-item (Pecha Scarf, Sleepless — doc 06), `isBoss` caps (doc 03),

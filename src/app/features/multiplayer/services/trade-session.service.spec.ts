@@ -14,7 +14,7 @@ import {
 } from '../lib/trade-protocol';
 import { isOpenEscrow, mayReclaim, type TradeEvent, type TradeView } from '../lib/trade/trade-machine';
 import { ChatService } from './chat.service';
-import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { MpEventLogService } from './mp-event-log.service';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { TableSessionService } from './table-session.service';

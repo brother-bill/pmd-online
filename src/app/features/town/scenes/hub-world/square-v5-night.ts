@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { SceneLoadCancelled, SceneLoadVisit } from '../../../../shared/lib/dungeon/scene-load-visit';
+import { SceneLoadCancelled, SceneLoadVisit } from '../../../dungeon/lib/scene-load-visit';
 import { LampSchedule } from '../../../../shared/lib/lighting/lamp-lights';
 import { lightMapAmbient } from '../../../../shared/lib/lighting/light-map';
 import type { Rgb } from '../../../../shared/lib/lighting/light-map';

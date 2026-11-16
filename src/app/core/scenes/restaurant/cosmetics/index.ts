@@ -1,4 +1,4 @@
-import type { StageActor } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { StageActor } from '../../../../features/dungeon/lib/cutscene/cutscene-stage';
 import type { CustomerState, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenLayer, KitchenLayerContext } from '../kitchen-layers';
 import { CosmeticsLayer, type CosmeticsDeps } from './cosmetics-layer';

@@ -18,7 +18,7 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { RegistryService } from '../../../core/services/registry/registry.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { PartySessionService } from '../../../features/multiplayer/services/party-session.service';
-import { PortraitLoaderService } from '../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../features/dungeon/lib/dungeon-player/portrait-loader.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { applyRosterQuery } from '../../lib/roster/roster-query';
 import { scopePhaserKeyboardCapture } from '../../lib/input/scope-phaser-keyboard';

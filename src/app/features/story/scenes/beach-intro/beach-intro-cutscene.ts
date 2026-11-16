@@ -1,9 +1,9 @@
-import type { CutsceneDirector } from '../../../../shared/lib/dungeon/cutscene/cutscene-director';
+import type { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
 import type {
     CutsceneAnimationDecl,
     CutsceneStage,
     StageActor,
-} from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
+} from '../../../dungeon/lib/cutscene/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import type {
     StoryLine,
@@ -12,7 +12,7 @@ import type {
 import type { StoryScript } from '../../lib/story-script';
 import { bounded } from '../../../../core/scenes/base/camera-fade';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { spriteVariantFor } from '../../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import { spriteVariantFor } from '../../../dungeon/lib/dungeon-player/sprite-variant';
 import type { BeachOffView, BeachStage } from './beach-stage';
 import type { BeachPair } from './beach-plea-cutscene';
 

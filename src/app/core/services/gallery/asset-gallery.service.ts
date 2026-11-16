@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
-import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
-import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { ParticleLoaderService } from '../../../features/dungeon/lib/particle/particle-loader.service';
+import { SheetLoaderService } from '../../../features/dungeon/lib/sheets/sheet-loader.service';
 import {
     GALLERY_SHEET_CATEGORY,
     GalleryVerdictStore,

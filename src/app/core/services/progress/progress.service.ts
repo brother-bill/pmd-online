@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatabaseService, type PmdProgress } from '../database/database.service';
-import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../features/dungeon/config/dungeon-registry';
 
 /**
  * The save's unlock state (doc 21 §3): which dungeons are open, which

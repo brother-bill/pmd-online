@@ -11,7 +11,7 @@ import { StoryStateService } from '../../story/services/story-state.service';
 import { getHouse, heroHouseFor, homeStructureFor } from '../../../shared/config/house-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
 import { terrainFor } from '../../../shared/config/terrain-registry';
-import type { SheetEntry } from '../../../shared/lib/dungeon/sheets/sheet-manifest';
+import type { SheetEntry } from '../../dungeon/lib/sheets/sheet-manifest';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
 /**

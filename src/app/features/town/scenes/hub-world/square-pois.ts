@@ -1,8 +1,8 @@
 import { requiresMet } from '../../config/hub-chatter';
 import type { ChatterConditions, ChatterRequires } from '../../config/hub-chatter';
-import type { Direction8 } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { spriteVariantKey } from '../../../../shared/lib/dungeon/dungeon-player/sprite-variant';
-import type { SpriteVariant } from '../../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { spriteVariantKey } from '../../../dungeon/lib/dungeon-player/sprite-variant';
+import type { SpriteVariant } from '../../../dungeon/lib/dungeon-player/sprite-variant';
 import { TALK_TO_KEY, interactableKey } from '../district/district-interactables';
 import type {
     DistrictInteractable,

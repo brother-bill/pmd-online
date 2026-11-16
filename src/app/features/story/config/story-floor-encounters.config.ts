@@ -1,11 +1,11 @@
-import type { KeeperSceneSpec } from '../../../core/scenes/dungeon/keeper-scene';
+import type { KeeperSceneSpec } from '../../dungeon/scenes/keeper-scene';
 import {
     CORSOLA_BOUND,
     JIRACHI_DREAMING,
     PACHIRISU_BOUND,
     WINGULL_BOUND,
-} from '../../../core/scenes/dungeon/keeper-scenes.act3';
-import { CHIME_LOST_AND_FOUND, DARKRAI_MOUTH } from '../../../core/scenes/dungeon/keeper-scenes.act4';
+} from '../../dungeon/scenes/keeper-scenes.act3';
+import { CHIME_LOST_AND_FOUND, DARKRAI_MOUTH } from '../../dungeon/scenes/keeper-scenes.act4';
 
 /**
  * Mid-run story encounters (doc 70 §8.1 and A3-5c, the dungeon+floor
@@ -26,7 +26,7 @@ import { CHIME_LOST_AND_FOUND, DARKRAI_MOUTH } from '../../../core/scenes/dungeo
  * The beat ids and their floors live on the campaign (`act3.campaign.ts`);
  * this table only says who stands there and what they say. Which floor
  * stages what, solo and in a party, is `floorEncounterBeat`
- * (`party-story.ts`); the staging is `core/scenes/dungeon/floor-encounter.ts`.
+ * (`party-story.ts`); the staging is `features/dungeon/scenes/floor-encounter.ts`.
  */
 export interface FloorEncounterDef {
     beat: string;

@@ -1,6 +1,6 @@
 import { getItemDef } from '../../config/item-registry';
-import { trapDisplayName } from '../../config/trap-table';
-import { logLine, type LogLine } from '../dungeon/turn-system/log-line';
+import { trapDisplayName } from '../../../features/dungeon/config/trap-table';
+import { logLine, type LogLine } from '../../../features/dungeon/lib/turn-system/log-line';
 
 /**
  * "You picked up an Apple!" — an item (or trap) named with its indefinite

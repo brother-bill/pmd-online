@@ -39,8 +39,8 @@ import {
     isFishingGrantId,
 } from '../lib/fishing-records';
 import { getFurnitureDef } from '../../home/config/furniture-registry';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
-import { getDefaultMoveset } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
+import { rankForRp } from '../../dungeon/lib/progression';
+import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';

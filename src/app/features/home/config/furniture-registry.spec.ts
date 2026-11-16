@@ -19,7 +19,7 @@ import {
     unlockedSwatches,
 } from '../../../shared/config/swatch-registry';
 import type { SwatchDef } from '../../../shared/config/swatch-registry';
-import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../dungeon/config/dungeon-registry';
 import { WARES_ART_CATEGORIES, waresCategory } from '../../town/config/shop.config';
 import { CRAFT_STATIONS } from '../../town/config/craft-recipes.config';
 import NEW_FURNITURE from '../../../../../docs/art/new-furniture-2026-10-04.json';

@@ -4,10 +4,10 @@ vi.mock('phaser', async () =>
 
 import type { MockInstance } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
-import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
-import { createEntityStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
-import type { DungeonEntity, EntityAction, EntityStatus } from '../../../shared/lib/dungeon/turn-system/entity-types';
+import { TurnEngine } from '../../dungeon/lib/turn-system/turn-engine';
+import { EntityGrid } from '../../dungeon/lib/turn-system/entity-grid';
+import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import type { DungeonEntity, EntityAction, EntityStatus } from '../../dungeon/lib/turn-system/entity-types';
 import type { FloorSyncService } from './floor-sync.service';
 import { FakeNet, type LinkedSession, dungeonPresence } from '../../../../testing/floor-sync-net.harness';
 

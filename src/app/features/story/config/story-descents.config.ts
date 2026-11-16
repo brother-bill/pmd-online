@@ -1,5 +1,5 @@
-import type { DungeonDef } from '../../../shared/config/dungeon-registry';
-import { dungeonLevel, getDungeonById } from '../../../shared/config/dungeon-registry';
+import type { DungeonDef } from '../../dungeon/config/dungeon-registry';
+import { dungeonLevel, getDungeonById } from '../../dungeon/config/dungeon-registry';
 
 /**
  * Story descents (doc 68 §3.9, doc 71 §1): a registry dungeon entered FOR

@@ -12,7 +12,7 @@ import { StoryScript } from '../../story/lib/story-script';
 import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { TUTORIAL_REWARD } from '../../story/config/tutorial.config';
 import { TUTORIAL_LINES } from '../../story/config/tutorial-lines';
-import { tiersCrossed } from '../../../shared/lib/dungeon/progression';
+import { tiersCrossed } from '../../dungeon/lib/progression';
 import { rankBadgeView, type RankTier } from '../../../shared/config/rank.config';
 
 /**

@@ -7,7 +7,7 @@ import {
     cellPhase,
     playAnimatedProp,
     type AnimatedPropHandle,
-} from '../../../shared/lib/dungeon/sheets/animated-prop';
+} from '../../dungeon/lib/sheets/animated-prop';
 import {
     CELL_PX,
     floorTopDrawBox,

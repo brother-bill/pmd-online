@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getDungeonById, type DungeonDef } from '../../../shared/config/dungeon-registry';
+import { getDungeonById, type DungeonDef } from '../../dungeon/config/dungeon-registry';
 
 /** Separate from Tiny Woods' clears, missions and parked saves. */
 export const TUTORIAL_DUNGEON_ID = 'tiny-woods-tutorial';

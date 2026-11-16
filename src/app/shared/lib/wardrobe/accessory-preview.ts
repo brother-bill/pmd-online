@@ -1,5 +1,5 @@
 import { ACCESSORY_PALETTE } from '../../config/accessories.config';
-import type { AccessoryDefinition } from '../dungeon/dungeon-player/accessory-pose';
+import type { AccessoryDefinition } from '../../../features/dungeon/lib/dungeon-player/accessory-pose';
 
 /** One run of same-coloured pixels in a preview row. */
 export interface AccessoryPreviewRun { x: number; y: number; w: number; fill: string }

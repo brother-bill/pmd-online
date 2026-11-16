@@ -1,7 +1,7 @@
 import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../services/tutorial-skip-controls.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
-import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import type { StorySaySession } from '../../../../core/services/dialog/story-say.service';
 import { inject } from '@angular/core';
@@ -9,7 +9,7 @@ import Phaser from 'phaser';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BaseScene } from '../../../../core/scenes/base/base.scene';
 import { HubWorldScene } from '../../../town/scenes/hub-world/hub-world.scene';
-import { DungeonScene } from '../../../../core/scenes/dungeon/dungeon.scene';
+import { DungeonScene } from '../../../dungeon/scenes/dungeon.scene';
 import { PlotScene } from '../../../home/scenes/plot.scene';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -25,10 +25,10 @@ import {
     TownLightingService,
     atGameCivilHour,
 } from '../../../town/services/town-lighting.service';
-import { PokemonLoaderService } from '../../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
-import { PortraitLoaderService } from '../../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import { CutsceneDirector } from '../../../../shared/lib/dungeon/cutscene/cutscene-director';
-import { CutsceneStage } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
+import { PortraitLoaderService } from '../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
+import { CutsceneStage } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import { StoryScript } from '../../lib/story-script';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { DistrictLighting } from '../../../town/scenes/district/district-lighting';
@@ -36,7 +36,7 @@ import type { LightingClock } from '../../../town/scenes/district/district-light
 import { mountPaintedWater } from '../../../town/scenes/district/district-painted-water';
 import type { PixelBuffer } from '../../../town/scenes/district/district-water-mask';
 import { BEACH_BACKDROP_KEY, BEACH_STAGE, beachCoverRect, paintPlaceholderBeach } from './beach-stage';
-import { offViewPoint } from '../../../../shared/lib/dungeon/cutscene/off-view';
+import { offViewPoint } from '../../../dungeon/lib/cutscene/off-view';
 import { beachIntroAnimations, playBeachIntro, type BeachIntroContext } from './beach-intro-cutscene';
 import {
     beachPleaAnimations,

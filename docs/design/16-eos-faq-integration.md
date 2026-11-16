@@ -102,7 +102,7 @@ Two invariants govern all integration:
 - **Netcode**: shareable codes require a **pure `(seed, dungeon_id, floor)` generator**
   with versioned RNG so a code reproduces byte-identical dungeons for everyone.
 - ✅ **Built 2026-09-21** (the code half; the taxonomy half is still open).
-  `shared/lib/rescue-code/` is 100 bits — format, `GENERATOR_VERSION`, kind
+  `features/dungeon/lib/rescue-code/` is 100 bits — format, `GENERATOR_VERSION`, kind
   (SOS / A-OK / thank-you / mission), dungeon index, floor, 32-bit seed,
   **11-bit** dex, reserved, CRC-16 — rendered as 20 glyphs with no `O/0/I/1`
   in four groups of five. The purity prerequisite is `generator-version.ts`

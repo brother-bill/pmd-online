@@ -1,5 +1,5 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
-import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
 
 /**
  * The arena around a bout's pit (doc 64 §8.1, phase-1 placeholder art).

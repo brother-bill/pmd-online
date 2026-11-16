@@ -20,8 +20,8 @@
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { ThemeTag } from '../../../../shared/config/dungeon-registry';
-import { mixSeed, randInt, weightedIndex } from '../../../../shared/lib/dungeon/rng';
+import type { ThemeTag } from '../../../dungeon/config/dungeon-registry';
+import { mixSeed, randInt, weightedIndex } from '../../../dungeon/lib/rng';
 
 export interface HaulEntry {
     itemId: string;

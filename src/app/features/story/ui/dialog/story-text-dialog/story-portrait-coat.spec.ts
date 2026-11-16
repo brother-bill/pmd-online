@@ -6,10 +6,10 @@ import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { StoryTextDialogComponent } from './story-text-dialog.component';
 import type { StoryTextData } from './story-text-dialog.component';
-import type { PortraitManifest, PortraitVariant } from '../../../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import { PortraitLoaderService } from '../../../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import { pickPortraitFace } from '../../../../../shared/lib/dungeon/dungeon-player/portrait-face';
-import type { PortraitCoat } from '../../../../../shared/lib/dungeon/dungeon-player/portrait-face';
+import type { PortraitManifest, PortraitVariant } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { pickPortraitFace } from '../../../../dungeon/lib/dungeon-player/portrait-face';
+import type { PortraitCoat } from '../../../../dungeon/lib/dungeon-player/portrait-face';
 
 /**
  * The box shows the speaker's face in the speaker's coat (owner,

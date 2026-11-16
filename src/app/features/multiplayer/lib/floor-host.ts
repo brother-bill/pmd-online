@@ -1,8 +1,8 @@
-import type { ItemResolution } from '../../../shared/lib/dungeon/turn-system/item-use-handler';
+import type { ItemResolution } from '../../dungeon/lib/turn-system/item-use-handler';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { KECLEON_SHOPKEEPER_ID } from '../../../shared/config/kecleon-shop.config';
-import { chebyshev, deltaToDir } from '../../../shared/lib/dungeon/grid-util';
-import { logLine, type LogLine } from '../../../shared/lib/dungeon/turn-system/log-line';
+import { KECLEON_SHOPKEEPER_ID } from '../../dungeon/config/kecleon-shop.config';
+import { chebyshev, deltaToDir } from '../../dungeon/lib/grid-util';
+import { logLine, type LogLine } from '../../dungeon/lib/turn-system/log-line';
 import type {
     FloorEvent,
     FloorEventBody,

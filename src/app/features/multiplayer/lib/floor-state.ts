@@ -1,5 +1,5 @@
 import type { FloorEvent, GridPos, ReplicatedHit } from './protocol';
-import { chebyshev } from '../../../shared/lib/dungeon/grid-util';
+import { chebyshev } from '../../dungeon/lib/grid-util';
 import type { DojoMatchState } from './dojo-match';
 import { initialMatchState } from './dojo-match';
 import type { DojoRuleset } from './dojo-ruleset';

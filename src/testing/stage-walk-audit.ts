@@ -1,12 +1,12 @@
 import { vi } from 'vitest';
 import type Phaser from 'phaser';
 import { BALANCE } from '../app/shared/config/balance.config';
-import { CutsceneStage } from '../app/shared/lib/dungeon/cutscene/cutscene-stage';
-import type { StageActor, StageFooting, StagePoint } from '../app/shared/lib/dungeon/cutscene/cutscene-stage';
-import type { CutsceneDirector } from '../app/shared/lib/dungeon/cutscene/cutscene-director';
-import type { StageGround } from '../app/shared/lib/dungeon/cutscene/stage-ground';
-import { PokemonSpriteManager } from '../app/shared/lib/dungeon/dungeon-player/pokemon-sprite-manager';
-import type { PokemonLoaderService } from '../app/shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { CutsceneStage } from '../app/features/dungeon/lib/cutscene/cutscene-stage';
+import type { StageActor, StageFooting, StagePoint } from '../app/features/dungeon/lib/cutscene/cutscene-stage';
+import type { CutsceneDirector } from '../app/features/dungeon/lib/cutscene/cutscene-director';
+import type { StageGround } from '../app/features/dungeon/lib/cutscene/stage-ground';
+import { PokemonSpriteManager } from '../app/features/dungeon/lib/dungeon-player/pokemon-sprite-manager';
+import type { PokemonLoaderService } from '../app/features/dungeon/lib/dungeon-player/pokemon-loader.service';
 import { DEFAULT_BODY } from './station-reach';
 import type { ReachGrid } from './station-reach';
 import { fakePhaserScene, makeSpriteManifest } from './phaser-scene.fake';

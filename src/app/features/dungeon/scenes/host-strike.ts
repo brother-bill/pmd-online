@@ -1,0 +1,168 @@
+import type { HostStrikeOutcome } from '../../multiplayer/lib/floor-host';
+import { sid } from '../../multiplayer/lib/mp-debug';
+import type {
+    CombatSheet,
+    FloorIntent,
+    GridPos,
+    StrikeRefusal,
+} from '../../multiplayer/lib/protocol';
+import { REGULAR_ATTACK_MOVE } from '../lib/turn-system/combat-resolver';
+import type {
+    DungeonEntity,
+    EntityStats,
+    EntityStatus,
+    TurnEngineContext,
+} from '../lib/turn-system/entity-types';
+import { resolvePartyStrike } from '../lib/turn-system/party-strike-resolver';
+import {
+    applyCombatSheet,
+    type RemotePeerEntity,
+} from '../lib/turn-system/remote-peer-entity';
+import { getPMDSpecies } from '../../../shared/lib/pokemon-data';
+
+export type StrikeIntent = Extract<FloorIntent, { kind: 'strike' }>;
+
+/** What the floor host's scene lends a teammate's strike (doc 55 §4.3). */
+export interface HostedStrikeWorld {
+    /** The host's engine: every strike on this floor resolves in it. */
+    engine: TurnEngineContext;
+    /** This floor's seed — the root of every per-action sub-stream. */
+    floorSeed: number;
+    /** Our own peer id, so a hit on our leader names us. */
+    localPeerId: string;
+    /** The run's one first-clear cap (doc 55 §4.7); undefined when uncapped. */
+    runCap: number | undefined;
+    /** The attacker's host-ordered tile (`FloorSyncService.peerSharedPos`). */
+    sharedPos(peerId: string): GridPos | null;
+    /**
+     * The attacker's mirror, standing on `at`. Built from the sheet when
+     * presence has not built one yet; undefined when nothing can stand there.
+     */
+    mirrorAt(peerId: string, at: GridPos, sheet: CombatSheet): RemotePeerEntity | undefined;
+    /**
+     * The sheet the attacker may fold. On an arena that is the sheet sealed
+     * to its seat's declaration (doc 62 §10.6 lane 6, `sealCombatSheet`),
+     * and null for a seat the start froze no fighter for, which refuses the
+     * strike. Absent, or off an arena: the sheet as sent.
+     */
+    sealSheet?(peerId: string, sheet: CombatSheet): CombatSheet | null;
+    /**
+     * Every OTHER player-side body on this screen — our leader, the other
+     * teammates' mirrors. Each is its owner's (doc 10 §2 owner authority), so
+     * the resolution may not write them; a hit on one reaches its owner on
+     * the event instead.
+     */
+    bystanders(peerId: string): DungeonEntity[];
+    /** One line on the mp event log. */
+    note(message: string): void;
+}
+
+/**
+ * FLOOR HOST: one teammate's `strike`, resolved on our engine (doc 55 §4.3).
+ *
+ * Fold the strike's sheet (sealed first on an arena, `sealSheet`) onto the
+ * attacker's mirror, clamped to the run's cap (a clamp is logged: one level
+ * reaches the calc, whatever the client believed), stand it on its ordered
+ * tile, and run `resolvePartyStrike` on its own sub-stream. Enemy copies
+ * take the outcome for real — they are the host's. A teammate's body, ours
+ * included, does not: it is put back as it was, and its owner applies the
+ * hit from `strikeResolved`.
+ *
+ * Refused as `'sheet'`: a species this build does not know, an arena seat
+ * with no frozen fighter, or an attacker with no tile (or no room on it) to
+ * strike from.
+ */
+export function resolveHostedStrike(
+    world: HostedStrikeWorld,
+    peerId: string,
+    seq: number,
+    intent: StrikeIntent,
+): HostStrikeOutcome | StrikeRefusal {
+    const sheet = world.sealSheet ? world.sealSheet(peerId, intent.sheet) : intent.sheet;
+    if (!sheet) return 'sheet';
+    if (sheet.species !== undefined && !getPMDSpecies(sheet.species)) return 'sheet';
+    const at = world.sharedPos(peerId);
+    if (!at) return 'sheet';
+    const mirror = world.mirrorAt(peerId, at, sheet);
+    if (!mirror) return 'sheet';
+
+    const fold = applyCombatSheet(mirror, sheet, world.runCap);
+    if (fold.clamped) {
+        world.note(
+            `strike #${seq} from ${sid(peerId)}: Lv ${fold.sentLevel} resolved at the cap, Lv ${fold.level}`,
+        );
+    }
+    const restore = holdBodies(world.bystanders(peerId).filter(body => body !== mirror));
+    let resolution: ReturnType<typeof resolvePartyStrike>;
+    try {
+        resolution = resolvePartyStrike(
+            world.engine,
+            mirror,
+            intent,
+            { floorSeed: world.floorSeed, seq },
+            { localPeerId: world.localPeerId },
+        );
+    } finally {
+        restore();
+    }
+    for (const owed of resolution.extraPp) {
+        // Not on the wire yet: the attacker's own PP tracker spends it (ticket 7).
+        world.note(`strike #${seq} from ${sid(peerId)}: owes ${owed.amount} more PP of ${owed.moveName}`);
+    }
+    return {
+        moveName: intent.moveName ?? REGULAR_ATTACK_MOVE,
+        direction: resolution.direction,
+        at: { ...at },
+        spd: intent.spd,
+        strikes: resolution.strikes,
+        self: resolution.self,
+        log: resolution.log,
+        defeats: resolution.defeats,
+        hitDelayMs: intent.hitDelayMs,
+        animMs: intent.animMs,
+    };
+}
+
+/** The parts of a body a strike can write, kept to be put back. */
+interface HeldBody {
+    stats: EntityStats;
+    hp: number;
+    xp: number | undefined;
+    statStages: EntityStats['statStages'];
+    travelSpeed: number;
+    travelSpeedChanges: EntityStats['travelSpeedChanges'];
+    travelSpeedBase: EntityStats['travelSpeedBase'];
+    lastDamageTaken: EntityStats['lastDamageTaken'];
+    entity: DungeonEntity;
+    statuses: EntityStatus[] | undefined;
+}
+
+/** Remember `bodies` as they are now; the returned call puts them back. */
+function holdBodies(bodies: readonly DungeonEntity[]): () => void {
+    const held: HeldBody[] = bodies.map(entity => ({
+        entity,
+        stats: entity.stats,
+        hp: entity.stats.hp,
+        xp: entity.stats.xp,
+        statStages: { ...entity.stats.statStages },
+        travelSpeed: entity.stats.travelSpeed,
+        travelSpeedChanges: entity.stats.travelSpeedChanges?.map(change => ({ ...change })),
+        travelSpeedBase: entity.stats.travelSpeedBase,
+        lastDamageTaken: entity.stats.lastDamageTaken
+            ? { ...entity.stats.lastDamageTaken }
+            : undefined,
+        statuses: entity.statuses?.map(status => ({ ...status })),
+    }));
+    return () => {
+        for (const body of held) {
+            body.stats.hp = body.hp;
+            body.stats.xp = body.xp;
+            body.stats.statStages = body.statStages;
+            body.stats.travelSpeed = body.travelSpeed;
+            body.stats.travelSpeedChanges = body.travelSpeedChanges;
+            body.stats.travelSpeedBase = body.travelSpeedBase;
+            body.stats.lastDamageTaken = body.lastDamageTaken;
+            body.entity.statuses = body.statuses;
+        }
+    };
+}

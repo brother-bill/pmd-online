@@ -17,7 +17,7 @@ import { TouchDeviceService } from '../app/core/services/touch-device/touch-devi
 import type { Camp3dBench, Camp3dScene, Camp3dSceneOptions } from '../app/features/home/view-3d/camp/camp-3d-scene';
 import { CAMP_3D_HEIGHTFIELD, CAMP_3D_SCENE_FACTORY, Camp3dViewComponent } from '../app/features/home/view-3d/camp/camp-3d-view.component';
 import type { CampHeightfield } from '../app/features/home/view-3d/camp/camp-heightfield';
-import { SheetLoaderService } from '../app/shared/lib/dungeon/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../app/features/dungeon/lib/sheets/sheet-loader.service';
 import { StageSetCamera } from '../app/shared/lib/three/stage-set-camera';
 import {
     DEFAULT_GRAPHICS_LIMITS,

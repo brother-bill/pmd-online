@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { resumeFrozenRaid } from './frozen-raid';
-import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
-import { RAID_FLOORS, RAID_ID } from '../../../../shared/config/raid-config';
-import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
+import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
+import { RAID_FLOORS, RAID_ID } from '../../../dungeon/config/raid-config';
+import { DUNGEON_REGISTRY } from '../../../dungeon/config/dungeon-registry';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
-import type { ResolvedRaidWeek } from '../../../../core/services/raid/raid-schedule.service';
+import type { ResolvedRaidWeek } from '../../../dungeon/services/raid-schedule.service';
 
 const weekOf = (weekKey: string, sourceDungeonId = DUNGEON_REGISTRY[0].id): ResolvedRaidWeek => ({
     weekKey,

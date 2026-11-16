@@ -1,0 +1,190 @@
+import { vi } from 'vitest';
+
+// The spawner builds real EnemyEntity objects; the Phaser package is stubbed
+// from the ONE shared factory (see `src/testing/phaser.mock.ts`).
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import type { Scene } from 'phaser';
+import { describe, expect, it } from 'vitest';
+import { Tile, TerrainType } from '../dungeon-mystery';
+import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
+import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
+import { seedGameplayRng } from '../rng';
+import { assignSpawnTiles, reservedSpawnTiles } from '../../../multiplayer/lib/mp-spawn';
+import { EntityGrid } from './entity-grid';
+import { EnemySpawner } from './enemy-spawner';
+import type { DungeonEntity, GridPosition } from './entity-types';
+
+/**
+ * The opening roster of a party floor is the same on every client
+ * (doc 51 §3 A — "a player sees Pokémon the others cannot").
+ *
+ * Each client's own player is on the grid before the spawner runs. Rank 0
+ * stands on the seeded tile, which the generator keeps enemy-free; every
+ * other rank stands on a ring tile, which the generator does not. When that
+ * tile is also an enemy location, the old occupancy filter skipped it on
+ * THAT client alone — every later `enemy-N` and every draw after it shifted,
+ * and that client's roster was one short. Each client then seeded its own
+ * list into shared floor state.
+ */
+
+const SEED = 0x51a3;
+const SPAWN: GridPosition = { x: 5, y: 5 };
+
+/**
+ * An 11×11 open room. The generator's enemy flags are on all four
+ * neighbours of the seeded spawn — every tile a second party member could
+ * be handed — and on two tiles far away, which come first in scan order so
+ * the four-slot cap takes both of them plus the left and upper neighbours.
+ */
+function partyFloor(): Tile[][] {
+    const tiles: Tile[][] = [];
+    for (let x = 0; x < 11; x++) {
+        tiles[x] = [];
+        for (let y = 0; y < 11; y++) {
+            const tile = new Tile();
+            const inRoom = x >= 1 && x <= 9 && y >= 1 && y <= 9;
+            tile.terrain_flags.terrain_type = inRoom
+                ? TerrainType.TERRAIN_NORMAL
+                : TerrainType.TERRAIN_WALL;
+            tile.room_index = inRoom ? 0 : 0xff;
+            tiles[x][y] = tile;
+        }
+    }
+    const flagged = [
+        { x: 1, y: 1 },
+        { x: 2, y: 8 },
+        { x: SPAWN.x - 1, y: SPAWN.y },
+        { x: SPAWN.x, y: SPAWN.y - 1 },
+        { x: SPAWN.x, y: SPAWN.y + 1 },
+        { x: SPAWN.x + 1, y: SPAWN.y },
+    ];
+    for (const { x, y } of flagged) tiles[x][y].spawn_or_visibility_flags.f_monster = true;
+    return tiles;
+}
+
+const walkableIn = (tiles: Tile[][]) => (x: number, y: number) =>
+    tiles[x]?.[y]?.terrain_flags.terrain_type === TerrainType.TERRAIN_NORMAL;
+
+const POOL: PokemonConfig[] = [
+    { id: '0019', name: 'Rattata' },
+    { id: '0016', name: 'Pidgey' },
+    { id: '0010', name: 'Caterpie' },
+    { id: '0041', name: 'Zubat' },
+];
+
+const OPTIONS = { levelMin: 3, levelMax: 7 };
+
+const loader = { loadPokemon: async () => ({}) } as unknown as PokemonLoaderService;
+/**
+ * What is under test is the roster — ids, species, tiles, levels, coats — not
+ * the sprites. The driver asks the scene for two sprites; one with no `scene`
+ * of its own reads as not alive, so the driver never plays anything on it.
+ */
+const deadSprite = { setDepth: () => deadSprite, destroy: () => undefined };
+const scene = { add: { sprite: () => deadSprite } } as unknown as Scene;
+
+function localPlayer(id: string, position: GridPosition): DungeonEntity {
+    return { id, position: { ...position }, isPlayer: true } as unknown as DungeonEntity;
+}
+
+interface RosterEntry {
+    species: string;
+    pos: GridPosition;
+    level: number;
+    shiny: boolean;
+}
+
+/** One client's floor build: its own player on the grid, then the spawn. */
+async function rosterOn(
+    selfId: string,
+    at: GridPosition,
+    reservedTiles?: ReadonlySet<string>,
+): Promise<Record<string, RosterEntry>> {
+    seedGameplayRng(SEED);
+    const tiles = partyFloor();
+    const grid = new EntityGrid();
+    grid.add(localPlayer(selfId, at));
+    const enemies = await EnemySpawner.spawnEnemies(
+        scene,
+        tiles,
+        grid,
+        loader,
+        POOL,
+        OPTIONS,
+        reservedTiles,
+    );
+    return Object.fromEntries(
+        enemies.map(e => [
+            e.id,
+            {
+                species: e.speciesName,
+                pos: { ...e.position },
+                level: e.stats.level,
+                shiny: e.isShiny === true,
+            },
+        ]),
+    );
+}
+
+describe('EnemySpawner — the opening roster of a party floor', () => {
+    it('is identical on every client, whoever stands on a spawn slot', async () => {
+        const ids = ['aaa-host', 'bbb-peer'];
+        const tiles = partyFloor();
+        const assignments = assignSpawnTiles(ids, SPAWN, walkableIn(tiles));
+        // The case under test: the peer's ring tile IS an enemy location
+        const peerTile = assignments.get('bbb-peer')!;
+        expect(tiles[peerTile.x][peerTile.y].spawn_or_visibility_flags.f_monster).toBe(true);
+
+        const reserved = reservedSpawnTiles(SPAWN, walkableIn(tiles));
+        // One client after the other: each re-seeds the one gameplay stream
+        const rosters: Record<string, RosterEntry>[] = [];
+        for (const id of ids) rosters.push(await rosterOn(id, assignments.get(id)!, reserved));
+
+        expect(rosters[1]).toEqual(rosters[0]);
+        // Not vacuous: the far slots still spawn, and nothing lands on a
+        // tile a party member could be standing on
+        expect(Object.keys(rosters[0]).length).toBeGreaterThan(0);
+        for (const { pos } of Object.values(rosters[0])) {
+            expect(reserved.has(`${pos.x},${pos.y}`)).toBe(false);
+        }
+    });
+
+    it('reserves every tile any party rank can be handed', () => {
+        const tiles = partyFloor();
+        const reserved = reservedSpawnTiles(SPAWN, walkableIn(tiles));
+        const party = ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a'];
+        for (let size = 1; size <= party.length; size++) {
+            const ranks = assignSpawnTiles(party.slice(0, size), SPAWN, walkableIn(tiles));
+            for (const pos of ranks.values()) {
+                expect(reserved.has(`${pos.x},${pos.y}`), `${size}: ${pos.x},${pos.y}`).toBe(true);
+            }
+        }
+    });
+});
+
+describe('EnemySpawner — solo keeps the occupancy filter', () => {
+    it('rolls the same roster as before for a fixed seed', async () => {
+        // Recorded from the pre-change spawner: a solo floor (no reserved
+        // set) skips only what is on its grid, so seeded solo runs and
+        // rescue replays roll exactly what they always did.
+        expect(await rosterOn('solo', SPAWN)).toEqual({
+            'enemy-0': { species: 'Pidgey', pos: { x: 1, y: 1 }, level: 7, shiny: false },
+            'enemy-1': { species: 'Pidgey', pos: { x: 2, y: 8 }, level: 7, shiny: false },
+            'enemy-2': { species: 'Pidgey', pos: { x: 4, y: 5 }, level: 5, shiny: false },
+            'enemy-3': { species: 'Caterpie', pos: { x: 5, y: 4 }, level: 3, shiny: false },
+        });
+    });
+
+    it('still skips a slot its own body holds, and only that one', async () => {
+        const roster = await rosterOn('solo', { x: 4, y: 5 });
+        expect(Object.keys(roster)).toEqual(['enemy-0', 'enemy-1', 'enemy-2']);
+        expect(Object.values(roster).map(e => e.pos)).toEqual([
+            { x: 1, y: 1 },
+            { x: 2, y: 8 },
+            { x: 5, y: 4 },
+        ]);
+    });
+});

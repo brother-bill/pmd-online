@@ -1,6 +1,6 @@
-import type { StatusType } from '../dungeon/turn-system/entity-types';
-import type { Translate } from '../dungeon/turn-system/log-line';
-import { STATUS_META } from '../dungeon/turn-system/status-engine';
+import type { StatusType } from '../../../features/dungeon/lib/turn-system/entity-types';
+import type { Translate } from '../../../features/dungeon/lib/turn-system/log-line';
+import { STATUS_META } from '../../../features/dungeon/lib/turn-system/status-engine';
 
 /**
  * A dungeon status condition's NAME in the player's language — the word on a

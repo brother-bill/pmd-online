@@ -7,12 +7,12 @@ vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import { AssetService } from '../../../core/services/asset.service';
-import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../dungeon/lib/sheets/sheet-loader.service';
 import {
     ensureSheetStrip,
     sheetStripHandle,
-} from '../../../shared/lib/dungeon/sheets/animated-prop';
-import type { AnimatedPropHandle } from '../../../shared/lib/dungeon/sheets/animated-prop';
+} from '../../dungeon/lib/sheets/animated-prop';
+import type { AnimatedPropHandle } from '../../dungeon/lib/sheets/animated-prop';
 import {
     fakePhaserScene,
     makeSpriteManifest,

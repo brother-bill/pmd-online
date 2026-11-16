@@ -1,4 +1,4 @@
-import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../features/dungeon/lib/dungeon-player/pmd-animation-driver';
 import type { KitchenDir } from '../../../shared/lib/kitchen/kitchen-protocol';
 
 /**

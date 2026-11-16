@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
-import type { BossArenaBackdropObservation } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
-import type { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
+import type { BossArenaBackdropObservation } from '../../../features/dungeon/lib/boss/boss-arena-backdrop';
+import type { TurnEngine } from '../../../features/dungeon/lib/turn-system/turn-engine';
 
 /** A boss floor's ambience, as `__pmdTestApi.bossArenaAmbience()` reads it. */
 export type BossArenaAmbienceReader = () => BossArenaBackdropObservation | null;

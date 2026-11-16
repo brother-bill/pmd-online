@@ -34,7 +34,7 @@ of its dialogs. This doc lists them, sets the rule for which way is the
 | **Hub Tab / START menu** | `features/town/ui/hub-menu/hub-menu.component.ts:75` (`MAIN_ROWS`) | 10 rows, 11 while Zosma is shown: Bag, Moves, Status, Co-op, [Zosma], Team (the Register, `:727`), Team name, Team Log (`:744`), Last expedition, Options (Settings, `:755`), Controls (`:761`). It is mounted for every scene with `hubMenu: true` in `shared/config/scene-registry.ts` (HubWorld, HomeRoom, Plot, DistrictNorth, DistrictSouth, Club, Restaurant). |
 | **Escape, per scene** | see right | **Square:** opens Settings (`features/town/scenes/hub-world/hub-world.scene.ts:1726`). **Guild Grounds, Landing, Plot, HomeRoom:** nothing. **Dungeon:** the ground menu (the menu component owns the key; `dungeon.scene.ts:4714`). **Club:** leaves (`club.scene.ts:540`). **Restaurant:** pauses the kitchen (`restaurant.scene.ts:1639`). |
 | **Title main menu** | `core/scenes/main-menu/main-menu.scene.ts:52` | Play, Player Wiki, Account, Settings → (Audio, Video, Controls, Back). **Video and Controls are `console.info` stubs** (`:92`, `:99`). Only Audio does anything. |
-| **Dungeon ground menu** | `shared/components/overlays/dungeon-hud-overlay/dungeon-ground-menu.component.ts:1910` | Moves, Items, Throw, Wait, Settings, Party (tactics), Status, Co-op status, Unstuck, Rest, Mega. |
+| **Dungeon ground menu** | `features/dungeon/ui/hud/dungeon-ground-menu.component.ts:1910` | Moves, Items, Throw, Wait, Settings, Party (tactics), Status, Co-op status, Unstuck, Rest, Mega. |
 
 The in-game control reference already says **"Menu / Items: Tab / Esc"**
 (`audio-settings-dialog.component.ts:210`). Only the dungeon behaves that way.

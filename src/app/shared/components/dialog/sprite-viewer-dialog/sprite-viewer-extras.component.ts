@@ -6,10 +6,10 @@ import { AssetService } from '../../../../core/services/asset.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../enums/scenes';
 import { AppEvents, EventBus } from '../../../events';
-import type { Direction8 } from '../../../lib/dungeon/dungeon-player/pmd-animation-driver';
-import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
-import type { PortraitVariant } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
-import { DungeonLoaderService } from '../../../lib/dungeon/dungeon-renderer/dungeon-loader.service';
+import type { Direction8 } from '../../../../features/dungeon/lib/dungeon-player/pmd-animation-driver';
+import { PortraitLoaderService } from '../../../../features/dungeon/lib/dungeon-player/portrait-loader.service';
+import type { PortraitVariant } from '../../../../features/dungeon/lib/dungeon-player/portrait-loader.service';
+import { DungeonLoaderService } from '../../../../features/dungeon/lib/dungeon-renderer/dungeon-loader.service';
 import { DEV_DUNGEON_TILESETS } from '../../../lib/debug/sprite-viewer/dev-tilesets';
 
 /** How many particles or tilesets a filter lists at once. */

@@ -35,7 +35,7 @@ import { GardenService } from '../../../../features/home/services/garden.service
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { BALANCE } from '../../../config/balance.config';
 import { WATERING_CAN_ID } from '../../../config/item-registry';
-import { DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../../features/dungeon/config/dungeon-registry';
 import { FURNITURE_REGISTRY } from '../../../../features/home/config/furniture-registry';
 import { SWATCH_LIST } from '../../../config/swatch-registry';
 import { HOME_TIERS, PLOT_GRANT_BEAT } from '../../../../features/home/config/home.config';
@@ -79,7 +79,7 @@ import { cosmeticKey, slotKey } from '../restaurant/summary/restaurant-summary.m
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TownLightingService } from '../../../../features/town/services/town-lighting.service';
 import { type StoryDevTab, openStoryDevPanel } from '../../../../features/story/services/open-story-dev-panel';
-import { spriteLoadMeter } from '../../../lib/dungeon/dungeon-player/sprite-load-meter';
+import { spriteLoadMeter } from '../../../../features/dungeon/lib/dungeon-player/sprite-load-meter';
 import { SpriteViewerEntryComponent } from '../../dialog/sprite-viewer-dialog/sprite-viewer-entry.component';
 import { SaveSlotsDevRowComponent } from '../../dialog/audio-settings-dialog/save-slots-dev-row.component';
 

@@ -4,12 +4,12 @@ vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import { TestApiService } from './test-api.service';
-import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
-import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
-import { createEntityStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
-import type { DungeonEntity } from '../../../shared/lib/dungeon/turn-system/entity-types';
-import { setGameplayRng } from '../../../shared/lib/dungeon/rng';
-import { DungeonPlayer } from '../../../shared/lib/dungeon/dungeon-player/dungeon-player';
+import { TurnEngine } from '../../../features/dungeon/lib/turn-system/turn-engine';
+import { EntityGrid } from '../../../features/dungeon/lib/turn-system/entity-grid';
+import { createEntityStats } from '../../../features/dungeon/lib/turn-system/entity-stats-factory';
+import type { DungeonEntity } from '../../../features/dungeon/lib/turn-system/entity-types';
+import { setGameplayRng } from '../../../features/dungeon/lib/rng';
+import { DungeonPlayer } from '../../../features/dungeon/lib/dungeon-player/dungeon-player';
 import { KeyTapLatch } from '../../../shared/lib/input/key-tap-latch';
 
 interface Hooks {

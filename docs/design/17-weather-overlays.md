@@ -12,8 +12,8 @@ Designed 2026-07-17; the overlay half of this doc is now live and the
 sections below are marked per-part. What shipped:
 
 - Seven skies, each with its own full-screen layer: `WEATHER_OVERLAYS`
-  (`shared/config/weather-overlays.config.ts`) names the art,
-  `WeatherOverlayLayer` (`shared/lib/dungeon/weather/weather-overlay.ts`)
+  (`features/dungeon/config/weather-overlays.config.ts`) names the art,
+  `WeatherOverlayLayer` (`features/dungeon/lib/weather/weather-overlay.ts`)
   mounts it as a camera-fixed `TileSprite` at depth 2000 — above entities
   (10) and effects (10.5), below thrown items (10 000) and the DOM HUD.
   Alpha, crossfade length and the fog vignette are `BALANCE` knobs.
@@ -137,11 +137,11 @@ because both are correct on their own (see the last section).
 No `BgOverlayLoaderService`: `SheetLoaderService` is that service, for all
 four categories. The work splits three ways:
 
-- `shared/config/weather-overlays.config.ts` — one `WeatherOverlaySpec` per
+- `features/dungeon/config/weather-overlays.config.ts` — one `WeatherOverlaySpec` per
   weather: source prefix, manifest key, fps, blend mode, drift, tint.
   Alphas are NOT here; they are `BALANCE.weatherOverlayAlpha`, because alpha
   is what decides whether the floor is still readable through the weather.
-- `shared/lib/dungeon/weather/weather-overlay.ts` — `WeatherOverlayLayer`
+- `features/dungeon/lib/weather/weather-overlay.ts` — `WeatherOverlayLayer`
   (mount / crossfade / drift / frame-cycle / destroy) plus
   `ensureWeatherTexture`, the ~15 lines that pick a loader and hand back a
   key + frames. Both are Phaser-only and take their scene through a deps

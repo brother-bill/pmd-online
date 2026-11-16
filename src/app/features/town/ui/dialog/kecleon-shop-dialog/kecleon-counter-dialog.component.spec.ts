@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { KecleonCheckoutDialogComponent } from './kecleon-counter-dialog.component';
-import type { ShopCheckoutSheet } from '../../../../../shared/lib/dungeon/kecleon-shop';
+import type { ShopCheckoutSheet } from '../../../../dungeon/lib/kecleon-shop';
 
 /**
  * Kecleon's pay-up sheet (doc 30 §1.3), the dialog `DungeonScene` opens from

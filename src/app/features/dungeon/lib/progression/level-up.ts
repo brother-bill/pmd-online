@@ -1,0 +1,69 @@
+import type { StatID } from '@pkmn/data';
+import { getPMDSpecies, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import type { EntityStats } from '../turn-system/entity-types';
+
+export interface LevelUpResult {
+    levelsGained: number;
+    newLevel: number;
+    /** Max-HP increase (current HP is raised by the same amount, PMD-style). */
+    hpGained: number;
+}
+
+const PMD_IV = 15;
+const PMD_EV = 0;
+
+/**
+ * Raise an entity to `newLevel`, ADDING the species-curve growth between the
+ * two levels (same formula as entity-stats-factory). Mutates `stats` in place.
+ * Growth is delta-based, never a recompute: flat bonuses already sitting on
+ * the entity — vitamins (permanent-stat items), held-item bands/scarves,
+ * Brick Tough's +10 HP — survive the level-up instead of being wiped by a
+ * fresh calc from base stats. For an unboosted entity built by
+ * entity-stats-factory the result is identical to a recompute.
+ * Current HP grows by the max-HP delta — leveling never heals damage taken.
+ */
+export function applyLevelUps(
+    stats: EntityStats,
+    speciesName: string,
+    newLevel: number,
+    genNum = 9,
+): LevelUpResult {
+    const oldLevel = stats.level;
+    if (newLevel <= oldLevel) {
+        return { levelsGained: 0, newLevel: oldLevel, hpGained: 0 };
+    }
+
+    const species = getPMDSpecies(speciesName, genNum);
+    if (!species) {
+        // Unknown species: flat +2 HP / +1 stat per level (factory fallback curve)
+        const levels = newLevel - oldLevel;
+        stats.level = newLevel;
+        stats.maxHp += levels * 2;
+        stats.hp += levels * 2;
+        stats.atk += levels;
+        stats.def += levels;
+        stats.spAtk += levels;
+        stats.spDef += levels;
+        stats.speed += levels;
+        return { levelsGained: levels, newLevel, hpGained: levels * 2 };
+    }
+
+    const gen = pmdGenerations.get(genNum);
+    const base = species.baseStats;
+    const growth = (stat: StatID) =>
+        gen.stats.calc(stat, base[stat], PMD_IV, PMD_EV, newLevel) -
+        gen.stats.calc(stat, base[stat], PMD_IV, PMD_EV, oldLevel);
+
+    const hpGained = Math.max(0, growth('hp'));
+
+    stats.level = newLevel;
+    stats.maxHp += hpGained;
+    stats.hp = Math.min(stats.maxHp, stats.hp + hpGained);
+    stats.atk += growth('atk');
+    stats.def += growth('def');
+    stats.spAtk += growth('spa');
+    stats.spDef += growth('spd');
+    stats.speed += growth('spe');
+
+    return { levelsGained: newLevel - oldLevel, newLevel, hpGained };
+}

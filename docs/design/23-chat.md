@@ -863,7 +863,7 @@ and gated on the Charter once T0 merges (say so in the PR).
 `src/app/shared/lib/canvas-text/speech-bubble.ts`,
 `src/app/core/components/phaser-game/phaser-game.component.html`,
 `src/app/features/town/scenes/hub-world/hub-world.scene.ts`,
-`src/app/core/scenes/dungeon/dungeon.scene.ts`,
+`src/app/features/dungeon/scenes/dungeon.scene.ts`,
 `src/app/shared/config/balance.config.ts`,
 `src/app/shared/config/rank.config.ts`,
 `apps/pmd-online/public/i18n/**`.

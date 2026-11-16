@@ -1,5 +1,5 @@
 import { BALANCE } from './balance.config';
-import { DUNGEON_REGISTRY } from './dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../features/dungeon/config/dungeon-registry';
 import { THEME_BGM } from './music-registry';
 import type { RoomEffects } from './room-effects.config';
 

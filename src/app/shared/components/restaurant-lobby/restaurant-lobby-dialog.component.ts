@@ -15,7 +15,7 @@ import {
     dishUnlocked,
 } from '../../../core/services/restaurant/restaurant-lobby';
 import { BALANCE } from '../../config/balance.config';
-import { getDungeonById } from '../../config/dungeon-registry';
+import { getDungeonById } from '../../../features/dungeon/config/dungeon-registry';
 import type { DishDef } from '../../config/recipes.config';
 import type { BlueprintDef } from '../../config/restaurant/blueprints';
 import type { KitchenAssists, KitchenRunSetup } from '../../lib/kitchen/kitchen-machine';

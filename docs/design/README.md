@@ -205,7 +205,7 @@ Moved to [`docs/archive/design/`](../archive/README.md) on 2026-11-14. They keep
 > The block is kept, struck, because deleting it would hide how far the
 > project moved.
 
-**Working (2026-07-04):** PIGO floor generator port (`shared/lib/dungeon-mystery/`, ~6.9k LOC),
+**Working (2026-07-04):** PIGO floor generator port (`features/dungeon/lib/dungeon-mystery/`, ~6.9k LOC),
 turn engine with Player→Ally→Enemy→World phases, `@smogon/calc` damage with PMD
 type multipliers (1.4/0.7/0.5) and stat stages, PMD-faithful enemy AI (A*, LOS,
 move scoring), PP tracking, belly, 5 trap types, weather (5 types), auto-pickup

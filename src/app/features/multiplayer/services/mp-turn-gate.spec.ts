@@ -3,14 +3,14 @@ vi.mock('phaser', async () =>
 );
 
 import { Injector } from '@angular/core';
-import { DungeonScene } from '../../../core/scenes/dungeon/dungeon.scene';
+import { DungeonScene } from '../../dungeon/scenes/dungeon.scene';
 import { AppEvents, EventBus } from '../../../shared/events';
-import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
-import type { PlayerStrike } from '../../../shared/lib/dungeon/turn-system/turn-engine';
-import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
-import { createEntityStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
-import type { DungeonEntity, EntityAction } from '../../../shared/lib/dungeon/turn-system/entity-types';
-import { resetGameplayRng, setGameplayRng } from '../../../shared/lib/dungeon/rng';
+import { TurnEngine } from '../../dungeon/lib/turn-system/turn-engine';
+import type { PlayerStrike } from '../../dungeon/lib/turn-system/turn-engine';
+import { EntityGrid } from '../../dungeon/lib/turn-system/entity-grid';
+import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import type { DungeonEntity, EntityAction } from '../../dungeon/lib/turn-system/entity-types';
+import { resetGameplayRng, setGameplayRng } from '../../dungeon/lib/rng';
 import type { FloorEvent, FloorEventBody, IntentEnvelope } from '../lib/protocol';
 import { FloorSyncService } from './floor-sync.service';
 import { PartySessionService } from './party-session.service';

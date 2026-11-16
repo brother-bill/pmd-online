@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { speciesArtKey } from '../../lib/dungeon/dungeon-player/species-portrait';
-import type { SpeciesArtStatus } from '../../lib/dungeon/dungeon-player/species-portrait';
+import { speciesArtKey } from '../../../features/dungeon/lib/dungeon-player/species-portrait';
+import type { SpeciesArtStatus } from '../../../features/dungeon/lib/dungeon-player/species-portrait';
 
 /**
  * One line saying what art a Pokémon has (owner, 2026-10-20): "Full art",

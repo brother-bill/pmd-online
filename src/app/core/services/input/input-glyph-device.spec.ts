@@ -1,8 +1,8 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LIB_GAME_GLYPH_DEVICE, LibGameGlyphComponent, LibGamepadButton, LibGamepadInputDevice } from '@singularity/ngx-ui';
-import { FACE_GLYPH_BUTTONS, FACE_GLYPH_KEYS } from '../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-toolbar.component';
-import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../shared/config/dungeon.config';
+import { FACE_GLYPH_BUTTONS, FACE_GLYPH_KEYS } from '../../../features/dungeon/ui/hud/dungeon-hud-toolbar.component';
+import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../features/dungeon/config/dungeon.config';
 import { InputDeviceService } from './input-device.service';
 import { inputGlyphDevice, provideInputGlyphDevice } from './input-glyph-device';
 

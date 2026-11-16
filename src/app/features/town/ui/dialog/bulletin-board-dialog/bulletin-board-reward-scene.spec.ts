@@ -10,7 +10,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { DatabaseService } from '../../../../../core/services/database/database.service';
 import type { PmdMissionDoc } from '../../../../../core/services/database/database.service';
-import { RescueService } from '../../../../../core/services/rescue/rescue.service';
+import { RescueService } from '../../../../dungeon/services/rescue.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
@@ -18,7 +18,7 @@ import { RewardSceneService } from '../../../../story/services/reward-scene.serv
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { getStoryQuest, storyQuestToMission } from '../../../../story/config/story-quests';
-import { claimRewardScene } from '../../../../../shared/lib/missions/claim-reward-scene';
+import { claimRewardScene } from '../../../../dungeon/lib/missions/claim-reward-scene';
 
 // The board's EventBus extends Phaser's emitter (see the board's own spec)
 vi.mock('phaser', async () =>

@@ -18,7 +18,7 @@ import { EmoteService } from '../../services/emote.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
-import { DungeonTurnStore } from '../../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
+import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
 import { WORLD_SCENES } from '../../../../shared/config/scene-registry';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import type { EmoteDef } from '../../config/emote-registry';

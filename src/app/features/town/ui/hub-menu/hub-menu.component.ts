@@ -28,7 +28,7 @@ import { DebugToolsService } from '../../../../core/services/debug-tools/debug-t
 import { TeamLogDialogComponent } from '../../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { openStatusPanel } from '../../../../shared/components/dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
-import { openLastRunLog } from '../../../../shared/components/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
+import { openLastRunLog } from '../../../dungeon/ui/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
 import { openWorldRoster } from '../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import { openTeamNameDialog } from '../../../../shared/components/dialog/team-name-dialog/team-name-dialog.component';
 import { zosmaShown } from '../../../../shared/components/dialog/zosma-row/zosma-row-view';
@@ -41,7 +41,7 @@ import { rosterStatusSubject } from '../../../../shared/lib/status/describe-stat
 import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
 import { describeItem } from '../../../../shared/config/item-registry';
 import { describeMove } from '../../../../shared/lib/pokemon-data';
-import { rankForRp } from '../../../../shared/lib/dungeon/progression';
+import { rankForRp } from '../../../dungeon/lib/progression';
 import { rowSlotsUsed, type SlotRow } from '../../../../shared/lib/items/item-stacking';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';

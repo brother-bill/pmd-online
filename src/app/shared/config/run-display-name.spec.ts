@@ -1,8 +1,8 @@
 import type { RaidWeek } from '@singularity/pmd-contracts';
 import { runDisplayName } from './run-display-name';
-import { DUNGEON_REGISTRY } from './dungeon-registry';
-import { PIT_ID, PIT_NAME } from './pit-config';
-import { RAID_ID } from './raid-config';
+import { DUNGEON_REGISTRY } from '../../features/dungeon/config/dungeon-registry';
+import { PIT_ID, PIT_NAME } from '../../features/dungeon/config/pit-config';
+import { RAID_ID } from '../../features/dungeon/config/raid-config';
 
 const WEEK: RaidWeek = {
     boss: 'Rayquaza',

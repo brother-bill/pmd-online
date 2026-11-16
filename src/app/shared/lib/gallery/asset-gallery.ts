@@ -1,5 +1,5 @@
-import { BEAM_LAYERS, beamLayerPresent } from '../dungeon/sheets/sheet-manifest';
-import type { BeamEntry, SheetCategory } from '../dungeon/sheets/sheet-manifest';
+import { BEAM_LAYERS, beamLayerPresent } from '../../../features/dungeon/lib/sheets/sheet-manifest';
+import type { BeamEntry, SheetCategory } from '../../../features/dungeon/lib/sheets/sheet-manifest';
 
 /**
  * The hub asset gallery's data layer (design doc 30 §4, ticket A4).

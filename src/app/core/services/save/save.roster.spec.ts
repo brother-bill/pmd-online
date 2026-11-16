@@ -7,8 +7,8 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { defaultRosterFilters } from '../../../shared/lib/roster/roster-query';
 import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
 import { RosterIdentityService } from './roster-identity.service';
-import { createRosterStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
-import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import { createRosterStats } from '../../../features/dungeon/lib/turn-system/entity-stats-factory';
+import { spriteVariantFor } from '../../../features/dungeon/lib/dungeon-player/sprite-variant';
 
 const entry = (overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
     id: 'pikachu-1',

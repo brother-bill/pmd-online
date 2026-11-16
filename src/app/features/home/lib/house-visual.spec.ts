@@ -5,7 +5,7 @@ import DAY_ATLAS from '../../../../../docs/art/house-redraw-2015/accepted/House_
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getHouse } from '../../../shared/config/house-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
-import type { SheetEntry } from '../../../shared/lib/dungeon/sheets/sheet-manifest';
+import type { SheetEntry } from '../../dungeon/lib/sheets/sheet-manifest';
 import {
     confirmHouseVisual, houseDoorRowAt, houseFlickerColumn, houseFrameAt, houseFrameName, houseNightFrame,
     houseSheetGeometryValid, houseSheetUsable, houseVisualDefValid, resolveHouseVisual,

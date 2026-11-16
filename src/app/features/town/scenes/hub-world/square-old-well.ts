@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import type { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { objectSheetFor } from '../district/district-props';
 import { districtPropDepth } from '../district/district-plumbing';
 

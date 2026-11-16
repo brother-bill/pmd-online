@@ -33,14 +33,14 @@ interface ArenaApi {
 // playable on its tiles) was a second test here until 2026-11-05; that
 // fallback is boss-arena-backdrop.spec.ts ("leaves tiles alone for an
 // unmapped dungeon or a failed art request") and
-// core/scenes/dungeon/boss-arena-ambience.spec.ts ("reaches turn setup while
+// features/dungeon/scenes/boss-arena-ambience.spec.ts ("reaches turn setup while
 // decorative sidecars never settle"). Which arena shows it is the unit
 // tables' business, as below. What the arenas used to
 // prove here is engine-side and lives in unit tables: each arena's
 // presentation, crop and object depth, and where its leader stands and draws,
 // in boss-arena-backdrop.spec.ts (the crop is the fixed room's cover crop of
 // the native painting, so no seed or swarm count moves it); a re-entered floor
-// being a fresh owner in core/scenes/dungeon/boss-arena-ambience.spec.ts; each
+// being a fresh owner in features/dungeon/scenes/boss-arena-ambience.spec.ts; each
 // arena's ambience effect in zone-ambience-real-zones.spec.ts, from the
 // shipped sidecar. Resuming an expedition is expedition-board.spec.ts.
 test.describe.configure({ mode: 'serial' });

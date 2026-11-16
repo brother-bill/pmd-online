@@ -63,14 +63,14 @@ the F3 Asset gallery is the visual inventory once the game is running.
 
 ### Dungeon tiles: 24px, with a specific autotile order
 
-[DungeonConfig](../src/app/shared/config/dungeon.config.ts) declares 24×24px
+[DungeonConfig](../src/app/features/dungeon/config/dungeon.config.ts) declares 24×24px
 tiles, 1px extrusion and a 432×192 source layout: three sections (`wall`,
 `secondary`, `floor`), each six tiles wide and eight high. These are source
 layout dimensions, not a required size for the packed atlas PNG.
 
-[DungeonTileSelector](../src/app/shared/lib/dungeon/dungeon-renderer/dungeon-tile-selector.ts)
+[DungeonTileSelector](../src/app/features/dungeon/lib/dungeon-renderer/dungeon-tile-selector.ts)
 contains 47 neighbor rules in 48 positions (one null slot).
-[DungeonTileset](../src/app/shared/lib/dungeon/dungeon-renderer/dungeon-tileset.ts)
+[DungeonTileset](../src/app/features/dungeon/lib/dungeon-renderer/dungeon-tileset.ts)
 expects frame names such as `tileset_0_floor_7`, with no `.png` suffix.
 The fully surrounded fill is index 7. Animation names encode sequence and
 duration; preserve the generator's names and ordering. Do not feed a generic
@@ -84,10 +84,10 @@ Run the existing tileset ingest, then check its generated frame keys against
 the selector. The external generator's custom source configuration must be
 checked locally; there is no repo-verified `custom/TileDtef` import command.
 
-[DungeonLoaderService](../src/app/shared/lib/dungeon/dungeon-renderer/dungeon-loader.service.ts)
+[DungeonLoaderService](../src/app/features/dungeon/lib/dungeon-renderer/dungeon-loader.service.ts)
 HEAD-checks both `tilesets/<Name>/dungeon-atlas.png` and `.json`, then calls
 `load.atlas`. A new theme needs a consuming `tileset` entry in
-[dungeon-registry.ts](../src/app/shared/config/dungeon-registry.ts).
+[dungeon-registry.ts](../src/app/features/dungeon/config/dungeon-registry.ts).
 Home floor/wall swatches are a separate consumer in
 [swatch-registry.ts](../src/app/shared/config/swatch-registry.ts) and
 [interior-set.ts](../src/app/features/home/scenes/interior-set.ts): atlas swatches
@@ -137,7 +137,7 @@ a second ground shadow into furniture: the current
 draws one for pieces that cast shadows.
 
 Object atlas contracts are in
-[sheet-manifest.ts](../src/app/shared/lib/dungeon/sheets/sheet-manifest.ts):
+[sheet-manifest.ts](../src/app/features/dungeon/lib/sheets/sheet-manifest.ts):
 `objects/<Key>.png`, `objects/<Key>.json` and `objects/manifest.json`, with
 row and column padded to three digits in each frame name, e.g.
 `Chair_Wood.None_000_000.png`. Use the helpers `sheetFrameName()` and

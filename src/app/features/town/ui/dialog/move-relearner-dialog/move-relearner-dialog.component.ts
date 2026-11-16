@@ -13,7 +13,7 @@ import {
     normalizeMoveLinks,
     rankForRp,
     relearnableMoves,
-} from '../../../../../shared/lib/dungeon/progression';
+} from '../../../../dungeon/lib/progression';
 import { describeMove } from '../../../../../shared/lib/pokemon-data';
 
 /** Which stock the counter is showing — the two prices are its two pages. */

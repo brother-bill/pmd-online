@@ -3,7 +3,7 @@ import { NEVER } from 'rxjs';
 import type { joinRoom } from 'trystero';
 import { FakeWorldSocket } from '../../../../testing/fake-world-socket';
 import { JOIN_ROOM, PartySessionService, WORLD_ROOM } from './party-session.service';
-import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { RHYTHM_ACTIONS, RHYTHM_VERSION, type RhythmMessage } from '../lib/rhythm-protocol';

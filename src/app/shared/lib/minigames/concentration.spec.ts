@@ -1,4 +1,4 @@
-import { withSeededRng } from '../dungeon/rng';
+import { withSeededRng } from '../../../features/dungeon/lib/rng';
 import { CONCENTRATION, CONCENTRATION_COLS, CONCENTRATION_ROWS } from './concentration';
 import type { ConcentrationState } from './concentration';
 

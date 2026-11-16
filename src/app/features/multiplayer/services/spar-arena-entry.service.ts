@@ -1,11 +1,11 @@
 import { Injectable, effect, inject, untracked } from '@angular/core';
 import { BaseScene } from '../../../core/scenes/base/base.scene';
-import { DungeonScene } from '../../../core/scenes/dungeon/dungeon.scene';
+import { DungeonScene } from '../../dungeon/scenes/dungeon.scene';
 import { Scenes } from '../../../shared/enums/scenes';
 import { WORLD_SCENES } from '../../../shared/config/scene-registry';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { DojoSessionService } from './dojo-session.service';
 import { PartySessionService } from './party-session.service';
 

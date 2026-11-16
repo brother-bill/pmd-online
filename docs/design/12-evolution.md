@@ -6,7 +6,7 @@ _Provenance: **written by the owner** (2026-07-04, `3f13967`). Fleet jobs have s
 > is scoped to land alongside the doc 06 item expansion (evolution items).~~
 >
 > **SHIPPED (corrected 2026-09-21).** All four boxes below are done:
-> `shared/lib/dungeon/progression/evolution.ts` (+ the generated
+> `features/dungeon/lib/progression/evolution.ts` (+ the generated
 > `pmd-evolution.generated.ts` and `evolution.spec.ts`), the Luminous Spring
 > station in the square, and the evolution items in the doc 06 registry.
 > STATUS.md and doc 30 §1.5 have both listed evolution as done for months

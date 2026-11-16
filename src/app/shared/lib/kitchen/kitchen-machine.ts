@@ -4,7 +4,7 @@ import { dishIngredients, getDish, isTimedDish } from '../../config/recipes.conf
 import { getBlueprint } from '../../config/restaurant/blueprints';
 import type { DayDef } from '../../config/restaurant/days.config';
 import { dayCookMenu, dayDishes } from '../../config/restaurant/days.config';
-import { chance, randInt } from '../dungeon/rng';
+import { chance, randInt } from '../../../features/dungeon/lib/rng';
 import { hashSerializable } from '../minigames/minigame-def';
 import type { KitchenGrid, StationDef } from './kitchen-grid';
 import { cellChebyshev, compileKitchenGrid, isChefWay, platesFor } from './kitchen-grid';

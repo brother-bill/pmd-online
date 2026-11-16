@@ -157,7 +157,7 @@
     {
         "file": "src/app/core/scenes/base/story-backdrops.spec.ts",
         "find": "const sceneSources = ['hub-world', 'district', 'dungeon'].flatMap(dir =>",
-        "replace": "const TOWN_SCENES = '../../features/town/scenes';\nconst sceneSources = [`${TOWN_SCENES}/hub-world`, `${TOWN_SCENES}/district`, 'dungeon'].flatMap(dir =>"
+        "replace": "const TOWN_SCENES = '../../features/town/scenes';\nconst sceneSources = [`${TOWN_SCENES}/hub-world`, `${TOWN_SCENES}/district`, '../../features/dungeon/scenes'].flatMap(dir =>"
     },
     {
         "file": "src/app/core/scenes/base/story-backdrops.spec.ts",
@@ -203,5 +203,30 @@
         "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
         "find": "const OVERLAYS = 'src/app/shared/components/overlays';\n",
         "replace": ""
+    },
+    {
+        "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
+        "find": "file: `${DIALOGS}/set-out-dialog/set-out-dialog.component.ts`",
+        "replace": "file: 'src/app/features/dungeon/ui/dialog/set-out-dialog/set-out-dialog.component.ts'"
+    },
+    {
+        "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
+        "find": "file: `${DIALOGS}/rescue-reward-dialog/rescue-reward-dialog.component.ts`",
+        "replace": "file: 'src/app/features/dungeon/ui/dialog/rescue-reward-dialog/rescue-reward-dialog.component.ts'"
+    },
+    {
+        "file": "src/app/shared/components/rank-badge/rank-badge.spec.ts",
+        "find": "'components/overlays/dungeon-hud-overlay/party-sidebar.component.ts'",
+        "replace": "'../features/dungeon/ui/hud/party-sidebar.component.ts'"
+    },
+    {
+        "file": "src/app/shared/components/overlays/menu-panel.layout.spec.ts",
+        "find": "expect(MENU).toContain(\"styleUrls: ['../pmd-menu-panel.scss']\");",
+        "replace": "expect(MENU).toContain(\"styleUrls: ['../../../../shared/components/overlays/pmd-menu-panel.scss']\");"
+    },
+    {
+        "file": "src/app/core/services/test-api/test-api-chunk.spec.ts",
+        "find": "join(SRC, 'app/core/scenes/dungeon/dungeon.scene.ts')",
+        "replace": "join(SRC, 'app/features/dungeon/scenes/dungeon.scene.ts')"
     }
 ]

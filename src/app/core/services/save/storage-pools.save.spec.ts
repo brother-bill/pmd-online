@@ -6,7 +6,7 @@ import { DatabaseService, type PmdRunState } from '../database/database.service'
 import { FakeCollection, fakeDatabaseService } from '../database/database.testing';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { rankForRp } from '../../../features/dungeon/lib/progression';
 
 /**
  * The two storage limits as the save service keeps them (doc 57, ticket

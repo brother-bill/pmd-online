@@ -15,7 +15,7 @@ import { MpEventLogService } from '../../../services/mp-event-log.service';
 import type { FloorRoundDiagnostics } from '../../../lib/connection-diagnostics';
 import type { MpLogEntry } from '../../../lib/mp-event-log';
 import { IssueReportDialogComponent } from '../../../../../shared/components/dialog/issue-report-dialog/issue-report-dialog.component';
-import { PortraitLoaderService } from '../../../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
 import {
     UNKNOWN_LINK,
     type JoinAttemptDiagnostics,

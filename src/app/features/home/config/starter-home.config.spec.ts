@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { QUIZ_CONFIG } from '../../story/scenes/personality-quiz/game-config';
-import { evolutionTargets } from '../../../shared/lib/dungeon/progression/evolution';
+import { evolutionTargets } from '../../dungeon/lib/progression/evolution';
 import {
     HOUSES,
     drawableHouse,

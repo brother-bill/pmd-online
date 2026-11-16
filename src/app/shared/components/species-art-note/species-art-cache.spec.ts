@@ -1,5 +1,5 @@
-import type { PortraitManifest, PortraitVariant } from '../../lib/dungeon/dungeon-player/portrait-loader.service';
-import type { SpeciesPortraitSource } from '../../lib/dungeon/dungeon-player/species-portrait';
+import type { PortraitManifest, PortraitVariant } from '../../../features/dungeon/lib/dungeon-player/portrait-loader.service';
+import type { SpeciesPortraitSource } from '../../../features/dungeon/lib/dungeon-player/species-portrait';
 import { SpeciesArtCache } from './species-art-cache';
 
 /**

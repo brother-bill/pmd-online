@@ -28,10 +28,10 @@ import { normalizeShareCode } from '../services/share-code';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
-import { DIR_ORDER } from '../../../shared/lib/dungeon/grid-util';
-import { DETOUR_WIRE_CODE } from '../../../shared/lib/dungeon/secret-room/dungeon-detour';
-import { trapDef } from '../../../shared/config/trap-table';
-import { STATUS_META } from '../../../shared/lib/dungeon/turn-system/status-engine';
+import { DIR_ORDER } from '../../dungeon/lib/grid-util';
+import { DETOUR_WIRE_CODE } from '../../dungeon/lib/secret-room/dungeon-detour';
+import { trapDef } from '../../dungeon/config/trap-table';
+import { STATUS_META } from '../../dungeon/lib/turn-system/status-engine';
 import { filterChatText } from './chat/chat-filter';
 import { TEAM_NAME_MAX_LENGTH } from '../../../shared/lib/team/team-name';
 import type { MinigameOutcome } from '../../../shared/lib/minigames/minigame-def';
@@ -59,7 +59,7 @@ import {
     type LogEntityRef,
     type LogLine,
     type LogParams,
-} from '../../../shared/lib/dungeon/turn-system/log-line';
+} from '../../dungeon/lib/turn-system/log-line';
 import type {
     CombatSheet,
     FloorEvent,
@@ -94,7 +94,7 @@ import {
     PEER_ITEM_ACTIONS,
     STRIKE_REFUSALS,
 } from './protocol';
-import type { DungeonMissionPlan } from '../../../shared/lib/missions/run-missions';
+import type { DungeonMissionPlan } from '../../dungeon/lib/missions/run-missions';
 import type {
     TableEvent,
     TableEventBody,

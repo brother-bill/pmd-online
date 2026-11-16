@@ -10,7 +10,7 @@ import {
 } from './save-slot-pointer';
 import { LAST_SYNCED_KEY, readLastSynced, writeLastSynced } from '../sync/last-synced';
 import { GIFT_ACCEPT_LEDGER_KEY, readAcceptLedger, recordAccept } from '../grant/gift-rules';
-import { LAST_RUN_LOG_KEY, readLastRunLog, writeLastRunLog, type LastRunLog } from '../dungeon-run/dungeon-run.service';
+import { LAST_RUN_LOG_KEY, readLastRunLog, writeLastRunLog, type LastRunLog } from '../../../features/dungeon/services/dungeon-run.service';
 
 function inSlot(slot: 1 | 2): void {
     localStorage.setItem(

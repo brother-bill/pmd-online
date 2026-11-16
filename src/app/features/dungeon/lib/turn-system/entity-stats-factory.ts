@@ -1,0 +1,254 @@
+import type { StatID } from '@pkmn/data';
+
+import {
+    getPMDSpecies,
+    pmdDefaultMoveset,
+    DEFAULT_PMD_STAT_STAGES,
+    pmdGenerations as gens,
+    iqGroupFor,
+} from '../../../../shared/lib/pokemon-data';
+import { KECLEON_SPECIES } from '../../config/kecleon-shop.config';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { traversalFor } from './terrain-traversal';
+import { filterImplementedMoves } from './move-support';
+import type { EntityStats } from './entity-types';
+import { applyIqStatSkills } from './iq-skills';
+
+/** Persisted fields that contribute to a roster member's fresh-run stats. */
+export interface RosterStatSource {
+    species: string;
+    dexNo: number;
+    level: number;
+    xp: number;
+    iq?: number;
+    gender?: 'M' | 'F';
+    statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
+    /**
+     * Set only on a first-clear entrant COPY (`firstClearEntrant`), never on
+     * a saved entry: `level` is then the cap, and the stats built here carry
+     * the mark so the engine banks XP instead of levelling the body.
+     */
+    levelCap?: number;
+}
+
+/**
+ * Apply a roster member's persisted permanent stat boosts (vitamins, doc 06
+ * §4) on top of freshly-built stats. Runs once per dungeon entry — floor
+ * carry-over stats already include them. maxHp boosts raise current HP too.
+ */
+/** Track a flat combat-stat bonus so the damage calc can see it. */
+export function addCombatBonus(
+    stats: EntityStats,
+    key: 'atk' | 'def' | 'spAtk' | 'spDef',
+    amount: number,
+): void {
+    if (!amount) return;
+    stats.combatBonuses = {
+        ...stats.combatBonuses,
+        [key]: (stats.combatBonuses?.[key] ?? 0) + amount,
+    };
+}
+
+export function applyPermanentBoosts(
+    stats: EntityStats,
+    boosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>,
+): void {
+    if (!boosts) return;
+    for (const [stat, amount] of Object.entries(boosts)) {
+        if (!amount) continue;
+        if (stat === 'maxHp') {
+            stats.maxHp += amount;
+            stats.hp += amount;
+        } else {
+            const key = stat as 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed';
+            stats[key] += amount;
+            if (key !== 'speed') addCombatBonus(stats, key, amount);
+        }
+    }
+}
+
+/**
+ * Create real EntityStats for a Pokemon species at a given level.
+ * Uses @pkmn/data for base stats, types, and abilities.
+ */
+export function createEntityStats(speciesName: string, level: number, genNum = 9): EntityStats {
+    const gen = gens.get(genNum);
+    const species = getPMDSpecies(speciesName, genNum);
+
+    if (!species) {
+        // Fallback for unknown species
+        return {
+            hp: 20 + level * 2,
+            maxHp: 20 + level * 2,
+            atk: 5 + level,
+            def: 5 + level,
+            spAtk: 5 + level,
+            spDef: 5 + level,
+            speed: 5 + level,
+            level,
+            types: ['Normal'],
+            statStages: { ...DEFAULT_PMD_STAT_STAGES },
+            travelSpeed: 1,
+            traversal: traversalFor(['Normal']),
+        };
+    }
+
+    const base = species.baseStats;
+    const iv = 15; // PMD uses lower IVs than mainline
+    const ev = 0;
+
+    const calcStat = (stat: StatID) => gen.stats.calc(stat, base[stat], iv, ev, level);
+
+    const hp = calcStat('hp');
+
+    return {
+        hp,
+        maxHp: hp,
+        atk: calcStat('atk'),
+        def: calcStat('def'),
+        spAtk: calcStat('spa'),
+        spDef: calcStat('spd'),
+        speed: calcStat('spe'),
+        level,
+        types: species.types,
+        ability: species.abilities['0'],
+        statStages: { ...DEFAULT_PMD_STAT_STAGES },
+        travelSpeed: 1,
+        // Any ability slot counts for Levitate: PMD terrain rules go by what
+        // the species can be, not the rolled ability slot.
+        traversal: traversalFor(species.types, Object.values(species.abilities)),
+    };
+}
+
+/**
+ * A roster member at the start of a dungeon visit (leader, ally and town
+ * status preview all use this answer). Evolution deliberately stores no
+ * derived numbers: changing `species` makes this rebuild at the unchanged
+ * level, then legitimate earned vitamin/IQ bonuses are layered back on.
+ * Current HP starts at the resulting max HP because no between-run HP is
+ * persisted; floor carry-over takes a different path and keeps live damage.
+ */
+export function createRosterStats(entry: RosterStatSource, statsSpecies = entry.species): EntityStats {
+    const stats = createEntityStats(statsSpecies, entry.level);
+    if (entry.xp > 0) stats.xp = entry.xp;
+    if (entry.levelCap !== undefined) stats.levelCap = entry.levelCap;
+    stats.iq = entry.iq ?? 0;
+    stats.iqGroup = iqGroupFor(entry.dexNo, getPMDSpecies(entry.species)?.eggGroups ?? []);
+    stats.gender = entry.gender;
+    applyPermanentBoosts(stats, entry.statBoosts);
+    applyIqStatSkills(stats);
+    return stats;
+}
+
+/** The counter and the pursuit share one floor-independent combat profile. */
+export function createKecleonStats(): EntityStats {
+    const profile = BALANCE.kecleonStats;
+    const stats = createEntityStats(KECLEON_SPECIES, profile.level);
+    applyPermanentBoosts(stats, {
+        maxHp: profile.maxHp - stats.maxHp,
+        atk: profile.atk - stats.atk,
+        def: profile.def - stats.def,
+        spAtk: profile.spAtk - stats.spAtk,
+        spDef: profile.spDef - stats.spDef,
+    });
+    stats.travelSpeed = BALANCE.kecleonTravelSpeed;
+    return stats;
+}
+
+/**
+ * Get the default moveset for a Pokemon species at a given level.
+ * Uses @pkmn/data learnsets to find level-up moves the Pokemon would know.
+ * Returns the last 4 moves learned at or below the given level.
+ */
+export async function getDefaultMoveset(
+    speciesName: string,
+    level: number,
+    genNum = 9,
+): Promise<string[]> {
+    // PMD-authentic starting moveset (gen 1-4) wins; null → @pkmn (gen 5+).
+    // Unimplemented moves (no-mislabel rule, move-support.ts) never get
+    // offered — an emptied set falls back to Tackle like a missing one.
+    const eos = pmdDefaultMoveset(speciesName, level);
+    if (eos) {
+        const kept = filterImplementedMoves(eos, genNum);
+        return kept.length > 0 ? kept : ['Tackle'];
+    }
+
+    const gen = gens.get(genNum);
+
+    try {
+        const learnset = await gen.learnsets.get(speciesName);
+        if (!learnset?.learnset) return ['Tackle'];
+
+        // Collect level-up moves at or below the entity's level
+        const levelMoves: { name: string; learnLevel: number }[] = [];
+
+        for (const [moveId, sources] of Object.entries(learnset.learnset)) {
+            for (const source of sources) {
+                // Format: "9L15" = Gen 9, Level 15
+                const match = source.match(/^\d+L(\d+)$/);
+                if (match) {
+                    const learnLevel = parseInt(match[1], 10);
+                    if (learnLevel <= level) {
+                        const moveData = gen.moves.get(moveId);
+                        if (moveData) {
+                            levelMoves.push({ name: moveData.name, learnLevel });
+                        }
+                    }
+                    break; // Only need one level-up source per move
+                }
+            }
+        }
+
+        // Sort by learn level ascending, take the last 4 IMPLEMENTED moves
+        // (most recently learned; unimplemented ones are never offered)
+        levelMoves.sort((a, b) => a.learnLevel - b.learnLevel);
+        const implemented = filterImplementedMoves(
+            levelMoves.map(m => m.name),
+            genNum,
+        );
+        if (implemented.length === 0) return ['Tackle'];
+        return implemented.slice(-4);
+    } catch {
+        return ['Tackle'];
+    }
+}
+
+/**
+ * Boss moveset: the species' strongest level-up moves regardless of learn
+ * level, capped at `bpCap` (defaults to BALANCE.bossMoveBpCap; pass the
+ * dungeon-tier cap so late-game guardians keep their big moves). A
+ * guardian fights with its real kit — the level-appropriate learnset left
+ * a Lv-9 Articuno flailing with 40-BP filler. Pads from the level moveset
+ * when fewer than 4 qualify.
+ */
+export async function getBossMoveset(
+    speciesName: string,
+    level: number,
+    genNum = 9,
+    bpCap: number = BALANCE.bossMoveBpCap,
+): Promise<string[]> {
+    const gen = gens.get(genNum);
+    try {
+        const learnset = await gen.learnsets.get(speciesName);
+        if (!learnset?.learnset) return getDefaultMoveset(speciesName, level, genNum);
+
+        const damaging: { name: string; bp: number }[] = [];
+        for (const [moveId, sources] of Object.entries(learnset.learnset)) {
+            if (!sources.some(s => /^\d+L\d+$/.test(s))) continue;
+            const move = gen.moves.get(moveId);
+            if (!move?.basePower || move.basePower > bpCap) continue;
+            damaging.push({ name: move.name, bp: move.basePower });
+        }
+        damaging.sort((a, b) => b.bp - a.bp);
+        const picks = damaging.slice(0, 4).map(m => m.name);
+
+        for (const move of await getDefaultMoveset(speciesName, level, genNum)) {
+            if (picks.length >= 4) break;
+            if (!picks.includes(move)) picks.push(move);
+        }
+        return picks.length > 0 ? picks : ['Tackle'];
+    } catch {
+        return getDefaultMoveset(speciesName, level, genNum);
+    }
+}

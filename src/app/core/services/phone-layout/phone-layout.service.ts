@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, computed, inject } from '@angular/core';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../shared/config/ui-scale.config';
 import { trackMediaQuery } from '../../../shared/components/hover-detail/pmd-pointer-media.service';
-import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system';
+import { DungeonTurnStore } from '../../../features/dungeon/lib/turn-system';
 
 /**
  * Is this screen a phone (`UI_PHONE_LAYOUT_QUERY`), and what folds away on

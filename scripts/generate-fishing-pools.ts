@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 import { Dex } from '@pkmn/dex';
 
-import { DUNGEON_REGISTRY } from '../src/app/shared/config/dungeon-registry.ts';
+import { DUNGEON_REGISTRY } from '../src/app/features/dungeon/config/dungeon-registry.ts';
 import type { FishPoolEntry, FishTier } from '../src/app/features/fishing/config/fishing.config.ts';
 import { hasSprite } from '../src/app/shared/config/sprite-coverage.ts';
 

@@ -4,7 +4,7 @@ import {
     resolveMega,
     megaEligibility,
 } from './pmd-mega';
-import { createEntityStats } from '../dungeon/turn-system/entity-stats-factory';
+import { createEntityStats } from '../../../features/dungeon/lib/turn-system/entity-stats-factory';
 
 describe('pmd-mega', () => {
     it('enumerates the mega formes with stones and pretty names', () => {

@@ -1,6 +1,6 @@
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { mixSeed } from '../../../shared/lib/dungeon/rng';
+import { mixSeed } from '../../dungeon/lib/rng';
 
 export const VOTE_ACTIONS = { message: 'pVote' } as const;
 export const MAX_VOTE_OPTIONS = 64;

@@ -19,11 +19,11 @@ import { DistrictLighting, DistrictLightingVisit } from './district-lighting';
 import { TownLightingService } from '../../services/town-lighting.service';
 import type { LightingFrame, LightingProfile, LightingTarget, LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
-import { setPokemonBaseTint } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { setPokemonBaseTint } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import { chatBubbleAnchor } from '../../../multiplayer/lib/chat/bubble-anchor';
 import { overheadStackFor, type OverheadStack } from '../../../multiplayer/lib/chat/overhead-stack';
 import type Phaser from 'phaser';
-import { SceneLoadCancelled, SceneLoadVisit } from '../../../../shared/lib/dungeon/scene-load-visit';
+import { SceneLoadCancelled, SceneLoadVisit } from '../../../dungeon/lib/scene-load-visit';
 import { AppearanceService } from '../../../../core/services/appearance/appearance.service';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
@@ -43,27 +43,27 @@ import { WorldMapService } from '../../services/world-map.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { emotePortraitIcon } from '../../../multiplayer/lib/emote/emote-portrait';
-import { PokemonLoaderService } from '../../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
-import { PortraitLoaderService } from '../../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import { spriteVariantFor, spriteVariantKey } from '../../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
+import { PortraitLoaderService } from '../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { spriteVariantFor, spriteVariantKey } from '../../../dungeon/lib/dungeon-player/sprite-variant';
 import { StoryStateService, type StoryCast } from '../../../story/services/story-state.service';
 import { StoryDirectorService } from '../../../story/services/story-director.service';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { HubChatterService } from '../../../story/services/hub-chatter.service';
-import { PMDAnimationDriver } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import type { Direction8 } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import {
     HUB_PLAYER_ANIMATIONS,
     HUB_STATION_ANIMATIONS,
     animationsForMoves,
 } from '../../../../shared/config/sprite-animation-sets';
-import { CutsceneDirector } from '../../../../shared/lib/dungeon/cutscene/cutscene-director';
-import { CutsceneStage } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import { stageGround } from '../../../../shared/lib/dungeon/cutscene/stage-ground';
-import type { StageGround } from '../../../../shared/lib/dungeon/cutscene/stage-ground';
+import { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
+import { CutsceneStage } from '../../../dungeon/lib/cutscene/cutscene-stage';
+import { stageGround } from '../../../dungeon/lib/cutscene/stage-ground';
+import type { StageGround } from '../../../dungeon/lib/cutscene/stage-ground';
 import type { RewardSceneStaging } from '../../../story/lib/reward-scene';
 import type { RewardSceneHost } from '../../../story/services/reward-scene.service';
-import type { CutsceneAnimationDecl, StageActorFrame } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { CutsceneAnimationDecl, StageActorFrame } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryMoment } from '../../../story/lib/campaign';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
@@ -100,7 +100,7 @@ import {
 import { mountDistrictPois } from './district-poi';
 import type { DistrictPoi, PlacedPoiNpc } from './district-poi';
 import type { DistrictPropSet } from './district-props';
-import { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { ChatBubbleManager } from '../../../multiplayer/lib/chat/chat-bubbles';
 import type { EmoteStage } from '../../../multiplayer/lib/chat/emote-stage';
@@ -114,15 +114,15 @@ import type { BubbleLike } from '../../../multiplayer/lib/chat/chat-bubbles';
 import { AppEvents } from '../../../../shared/events';
 import { mountSceneChat } from '../../../multiplayer/lib/chat/scene-chat-layer';
 import type { SceneChatBody, SceneChatLayer } from '../../../multiplayer/lib/chat/scene-chat-layer';
-import { ParticleLoaderService } from '../../../../shared/lib/dungeon/particle/particle-loader.service';
+import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import { activeGamepad, padButtonPressed } from '../../../../shared/lib/input/gamepad-poll';
-import { BeamRenderer } from '../../../../shared/lib/dungeon/sheets/beam-renderer.service';
+import { BeamRenderer } from '../../../dungeon/lib/sheets/beam-renderer.service';
 import {
     emitColumn,
     fadeSpriteForColumn,
     resolveBeamGeometry,
-} from '../../../../shared/lib/dungeon/sheets/column-vfx';
-import { worldToTile } from '../../../../shared/config/dungeon.config';
+} from '../../../dungeon/lib/sheets/column-vfx';
+import { worldToTile } from '../../../dungeon/config/dungeon.config';
 import {
     DISTRICT_DEPTHS,
     SHADOW_DEPTH_GAP,
@@ -146,10 +146,10 @@ import { townGhostLabel, visibleTownPeers } from './town-peers';
 import type { GhostLabelView } from './town-peers';
 import { resolveKeeperSwap } from './keeper-swap';
 import type { KeeperSwap } from './keeper-swap';
-import { deltaToDir } from '../../../../shared/lib/dungeon/grid-util';
+import { deltaToDir } from '../../../dungeon/lib/grid-util';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
-import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
-import { RaidScheduleService } from '../../../../core/services/raid/raid-schedule.service';
+import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
+import { RaidScheduleService } from '../../../dungeon/services/raid-schedule.service';
 import { runDisplayName } from '../../../../shared/config/run-display-name';
 import { townPose } from '../../../multiplayer/lib/presence-pose';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';

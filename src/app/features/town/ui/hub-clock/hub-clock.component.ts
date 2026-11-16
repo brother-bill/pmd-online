@@ -10,7 +10,7 @@ import { sceneHasTownClock } from '../../../../shared/config/scene-registry';
 import { boxesOverlap, clearanceBoxes, onRenderedFrame } from '../../../../shared/lib/canvas-text/hud-clearance';
 import { lightingPhaseAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import type { LightingPhase } from '../../../../shared/lib/lighting/lighting-clock';
-import { HudDividerComponent } from '../../../../shared/components/overlays/dungeon-hud-overlay/hud-divider.component';
+import { HudDividerComponent } from '../../../dungeon/ui/hud/hud-divider.component';
 
 /** Each phase's word, spelled out so the i18n key check sees every key. */
 export const HUB_CLOCK_PHASE_KEYS: Readonly<Record<LightingPhase, string>> = {
@@ -100,7 +100,7 @@ export function formatTownTime(instant: Date, lang: string): string {
     `,
     styles: [
         `
-            @use '../../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-chrome' as chrome;
+            @use '../../../dungeon/ui/hud/dungeon-hud-chrome' as chrome;
             @use './hub-clock-geometry' as geometry;
 
             :host {

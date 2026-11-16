@@ -5,7 +5,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FISHING_JUNK } from '../config/fishing.config';
 import type { FishingCatch } from '../lib/fishing-roll';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { rankForRp } from '../../dungeon/lib/progression';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../core/services/database/database.testing';
 import { DialogService } from '../../../core/services/dialog/dialog.service';

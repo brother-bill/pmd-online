@@ -33,7 +33,7 @@ import {
 } from '../lib/world-room';
 import { partyTag } from '../lib/party-tag';
 import { BuildVersionService } from '../../../core/services/build-version/build-version.service';
-import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { WorldTicketService } from './world-ticket.service';
 import { WorldConfigService } from './world-config.service';
 import { forgetWorld, rememberWorld } from './remembered-world';
@@ -144,9 +144,9 @@ import { RosterIdentityService } from '../../../core/services/save/roster-identi
 import type { KitchenMessage } from '../../../core/services/restaurant/kitchen-transport';
 import { parseKitchenMessage } from '../../../core/services/restaurant/kitchen-transport';
 import { KITCHEN_ACTIONS } from '../../../shared/lib/kitchen/kitchen-protocol';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
-import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../../shared/lib/dungeon/heading';
-import { createRosterStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
+import { rankForRp } from '../../dungeon/lib/progression';
+import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../dungeon/lib/heading';
+import { createRosterStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import {
     deriveConnection,
     type DepartedPeer,
@@ -210,8 +210,8 @@ import type { SparBetMessage } from '../lib/spar-betting';
 import { parseSparBetMessage } from '../lib/spar-betting';
 import type { ChatPayload } from '../lib/chat/chat-protocol';
 import { worldCarriesChatKind } from '../lib/chat/chat-protocol';
-import type { DungeonMissionOffer } from '../../../shared/lib/missions/run-missions';
-import { everyMemberCleared } from '../../../shared/lib/dungeon/progression/first-clear-cap';
+import type { DungeonMissionOffer } from '../../dungeon/lib/missions/run-missions';
+import { everyMemberCleared } from '../../dungeon/lib/progression/first-clear-cap';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { MissionPlanAnswerService } from './mission-plan-answer';
 import { leaveLegacyCutscene, localCutsceneForLegacyPeer } from '../lib/cutscene-barrier';

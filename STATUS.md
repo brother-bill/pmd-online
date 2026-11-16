@@ -87,8 +87,8 @@ within a week. Check the last CI run.
   `DistrictScene`), `plot`/`base` (doc 22/33), `club` (doc 35),
   `restaurant` (doc 45), and `beach-intro`, `colosseum`, `map-preview`,
   `region` and `zone`
-- `src/app/shared/lib/dungeon/turn-system/` — turn engine, combat, status, AI, items
-- `src/app/shared/lib/dungeon/progression/` — XP, level-up, recruitment, rank, evolution
+- `src/app/features/dungeon/lib/turn-system/` — turn engine, combat, status, AI, items
+- `src/app/features/dungeon/lib/progression/` — XP, level-up, recruitment, rank, evolution
 - `src/app/features/multiplayer/lib/` — pure floor-host protocol (reducer + validator + hash)
 - `src/app/shared/config/` — dungeon registry (104), items (723 entries, of
   which 475 furniture/swatch rows — the 2026-10-12 recount under "Size"
@@ -476,7 +476,7 @@ exists.
   `suppressReinforcements` boolean is gone; the reinforcement gate reads the
   live `isPuppet()` (`puppetEnemyPhase`), so a promoted host spawns on the
   next interval and a demoted one stops
-  (`shared/lib/dungeon/turn-system/reinforcement-authority.spec.ts`).
+  (`features/dungeon/lib/turn-system/reinforcement-authority.spec.ts`).
 - ~~**MP: peer→host intents have no ack or retry.**~~ **Closed**
   (2026-09-28): the dungeon-floor channel is sequenced, acked and
   resent since 2026-09-25 (`cd75f766`; `features/multiplayer/lib/intent-outbox.ts`,
@@ -551,8 +551,8 @@ exists.
   filed as `throwable` (`item-registry.ts:312`).
 - ~~Weather overlays + status icons: `bg/` … and `icon/` … are uploaded but
   nothing loads them — the M5 weather engine is invisible.~~ **Both shipped
-  2026-09-14** (doc 30 A2/A3/A7): `shared/lib/dungeon/weather/weather-overlay.ts`
+  2026-09-14** (doc 30 A2/A3/A7): `features/dungeon/lib/weather/weather-overlay.ts`
   draws seven skies through `SheetLoaderService`, and
-  `shared/lib/dungeon/badges/status-badge-rig.ts` draws the `icon/` badges,
+  `features/dungeon/lib/badges/status-badge-rig.ts` draws the `icon/` badges,
   stat arrows and aggro markers. Doc 17 now opens with "SHIPPED".
 - Storage/team/party dialogs are functional but minimal (user OK'd menu-only)

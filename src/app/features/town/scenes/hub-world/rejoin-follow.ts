@@ -1,5 +1,5 @@
 import type { PmdRunState } from '../../../../core/services/database/database.service';
-import type { RunResume } from '../../../../core/services/dungeon-run/dungeon-run.service';
+import type { RunResume } from '../../../dungeon/services/dungeon-run.service';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 
 /**

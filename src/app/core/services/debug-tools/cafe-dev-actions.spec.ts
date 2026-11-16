@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_BLUEPRINT_ID, getBlueprint } from '../../../shared/config/restaurant/blueprints';
-import { DUNGEON_SPAWN_TABLES } from '../../../shared/config/dungeon-spawn-tables.generated';
+import { DUNGEON_SPAWN_TABLES } from '../../../features/dungeon/config/dungeon-spawn-tables.generated';
 import { botWonCheckpoint } from '../../../shared/lib/kitchen/kitchen-bot';
 import type { KitchenSetup } from '../../../shared/lib/kitchen/kitchen-machine';
 import { initKitchen } from '../../../shared/lib/kitchen/kitchen-machine';

@@ -3,7 +3,7 @@ import type { UnlockRunRef } from '@singularity/pmd-contracts';
 import { SaveService } from '../../../core/services/save/save.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
 import { ProgressService } from '../../../core/services/progress/progress.service';
-import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import type { DungeonDef } from '../../dungeon/config/dungeon-registry';
 import type { GateSnapshot } from '../lib/progression/gate';
 import { emptyGateSnapshot } from '../lib/progression/gate';
 import { emptyUnlockState, evaluateUnlocks, lockReason } from '../lib/progression/unlock';

@@ -1,11 +1,11 @@
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
-import { gameplayRng, seedGameplayRng, resetGameplayRng, withSeededRng } from '../../../shared/lib/dungeon/rng';
-import { CombatResolver } from '../../../shared/lib/dungeon/turn-system/combat-resolver';
-import { EnemyAI } from '../../../shared/lib/dungeon/turn-system/enemy-ai';
-import { RangeResolver } from '../../../shared/lib/dungeon/turn-system/range-resolver';
-import type { DungeonEntity, TurnEngineContext } from '../../../shared/lib/dungeon/turn-system/entity-types';
+import { gameplayRng, seedGameplayRng, resetGameplayRng, withSeededRng } from '../../dungeon/lib/rng';
+import { CombatResolver } from '../../dungeon/lib/turn-system/combat-resolver';
+import { EnemyAI } from '../../dungeon/lib/turn-system/enemy-ai';
+import { RangeResolver } from '../../dungeon/lib/turn-system/range-resolver';
+import type { DungeonEntity, TurnEngineContext } from '../../dungeon/lib/turn-system/entity-types';
 import { estimateOdds } from './colosseum-odds';
-import { hasStatus } from '../../../shared/lib/dungeon/turn-system/status-engine';
+import { hasStatus } from '../../dungeon/lib/turn-system/status-engine';
 import { ColosseumSim, colosseumTurnLimit, formationArea, frontColumn, spawnTiles, startTiles, validFormation } from './colosseum-sim';
 import type { ColosseumEvent, ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
 

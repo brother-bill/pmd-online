@@ -8,7 +8,7 @@
  */
 import type { FishingRodId, FishTier } from '../config/fishing.config';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { randInt } from '../../../shared/lib/dungeon/rng';
+import { randInt } from '../../dungeon/lib/rng';
 import { REEL_STEP_MS, ReelSim, type ReelView, reelAutoHold, reelParamsFor } from './reel-sim';
 
 export type Fish3dTier = FishTier | 'junk';

@@ -1,7 +1,7 @@
-import { RAID_FLOORS, RAID_ID } from '../../../../shared/config/raid-config';
-import type { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
+import { RAID_FLOORS, RAID_ID } from '../../../dungeon/config/raid-config';
+import type { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
-import type { ResolvedRaidWeek } from '../../../../core/services/raid/raid-schedule.service';
+import type { ResolvedRaidWeek } from '../../../dungeon/services/raid-schedule.service';
 
 /** How resuming a parked raid resolved (the scene narrates each outcome). */
 export type FrozenRaidOutcome = 'stale-week' | 'unavailable' | 'resumed';

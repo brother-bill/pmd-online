@@ -24,8 +24,8 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../enums/scenes';
 import { AppEvents, EventBus } from '../../../events';
 import { allPokemonList } from '../../../config/pokemon.config';
-import type { Direction8 } from '../../../lib/dungeon/dungeon-player/pmd-animation-driver';
-import type { PokemonManifest } from '../../../lib/dungeon/dungeon-player/pokemon-sprite-manager';
+import type { Direction8 } from '../../../../features/dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { PokemonManifest } from '../../../../features/dungeon/lib/dungeon-player/pokemon-sprite-manager';
 import {
     SPRITE_VIEWER_PAGE_SIZE,
     SPRITE_VIEWER_SPEEDS,

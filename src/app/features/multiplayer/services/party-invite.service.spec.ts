@@ -11,7 +11,7 @@ import { PartyInviteDialogComponent } from '../ui/dialog/party-invite-dialog/par
 import { ChatService } from './chat.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { RestaurantSessionService } from '../../../core/services/restaurant/restaurant-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { PartyInviteService } from './party-invite.service';

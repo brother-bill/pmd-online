@@ -1,7 +1,7 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
-import { STATUS_META } from '../../../shared/lib/dungeon/turn-system/status-engine';
-import type { StatusType } from '../../../shared/lib/dungeon/turn-system/entity-types';
+import { STATUS_META } from '../../dungeon/lib/turn-system/status-engine';
+import type { StatusType } from '../../dungeon/lib/turn-system/entity-types';
 
 /**
  * The co-op party status screen's model: who is in the party, how healthy

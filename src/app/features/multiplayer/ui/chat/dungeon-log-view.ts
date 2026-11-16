@@ -1,6 +1,6 @@
-import type { LogLine, LogTone, Translate } from '../../../../shared/lib/dungeon/turn-system/log-line';
-import { segmentLine, toneOf, type LogSegment } from '../../../../shared/lib/dungeon/turn-system/log-tone';
-import { translateLine } from '../../../../shared/lib/dungeon/turn-system/log-line';
+import type { LogLine, LogTone, Translate } from '../../../dungeon/lib/turn-system/log-line';
+import { segmentLine, toneOf, type LogSegment } from '../../../dungeon/lib/turn-system/log-tone';
+import { translateLine } from '../../../dungeon/lib/turn-system/log-line';
 
 /**
  * One dungeon log line as the chat widget draws it (doc 69 §5.2, ticket

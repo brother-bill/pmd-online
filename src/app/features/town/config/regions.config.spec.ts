@@ -1,4 +1,4 @@
-import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, getDungeonById } from '../../dungeon/config/dungeon-registry';
 import {
     DUNGEON_GATES,
     REGIONS,
@@ -11,8 +11,8 @@ import {
 import type { Gate, GateSnapshot } from '../../story/lib/progression/gate';
 import { emptyGateSnapshot } from '../../story/lib/progression/gate';
 import { evaluateUnlocks } from '../../story/lib/progression/unlock';
-import { PIT_ID } from '../../../shared/config/pit-config';
-import { RAID_ID } from '../../../shared/config/raid-config';
+import { PIT_ID } from '../../dungeon/config/pit-config';
+import { RAID_ID } from '../../dungeon/config/raid-config';
 
 /** Every `Gate` node in a tree, so a rule can be checked over all of them. */
 function walk(gate: Gate): Gate[] {

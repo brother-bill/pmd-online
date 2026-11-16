@@ -11,10 +11,10 @@ import {
     COLOSSEUM_TYPE_CLASHES,
     type ColosseumArchetype,
 } from '../config/colosseum.config';
-import { mixSeed } from '../../../shared/lib/dungeon/rng';
-import { EnemyAI } from '../../../shared/lib/dungeon/turn-system/enemy-ai';
-import { getDefaultMoveset } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
-import { filterImplementedMoves } from '../../../shared/lib/dungeon/turn-system/move-support';
+import { mixSeed } from '../../dungeon/lib/rng';
+import { EnemyAI } from '../../dungeon/lib/turn-system/enemy-ai';
+import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import { filterImplementedMoves } from '../../dungeon/lib/turn-system/move-support';
 import { getPMDMove, pmdDefaultMoveset, pmdGenerations } from '../../../shared/lib/pokemon-data';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { copiesCap } from './colosseum-army';

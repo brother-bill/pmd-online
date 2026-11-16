@@ -6,9 +6,9 @@ import SHIPPED_OBSTACLES from '../../../../../testing/fixtures/hub-obstacles.jso
 import { reachGrid } from '../../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../../testing/station-reach';
 import { faults, firstBlock, fmt, near, onGround, stageRun } from '../../../../../testing/stage-walk-audit';
-import type { CutsceneStage, StagePoint } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import { stageGround } from '../../../../shared/lib/dungeon/cutscene/stage-ground';
-import type { CutsceneDirector } from '../../../../shared/lib/dungeon/cutscene/cutscene-director';
+import type { CutsceneStage, StagePoint } from '../../../dungeon/lib/cutscene/cutscene-stage';
+import { stageGround } from '../../../dungeon/lib/cutscene/stage-ground';
+import type { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
 import { StoryScript } from '../../../story/lib/story-script';
 import { arrivalPoint } from '../district/district-descriptor';
 import { readDistrictMap } from '../district/district-map';
@@ -278,8 +278,8 @@ describe('every staged cast is audited', () => {
     ];
     /** A stage built without ground: a dungeon's or the beach's. */
     const NO_GROUND = [
-        'core/scenes/dungeon/dungeon.scene.ts',
-        'core/scenes/dungeon/tutorial-memory-room.ts',
+        'features/dungeon/scenes/dungeon.scene.ts',
+        'features/dungeon/scenes/tutorial-memory-room.ts',
         'features/story/scenes/beach-intro/beach-intro-cutscene.ts',
         'features/story/scenes/beach-intro/beach-plea-cutscene.ts',
     ];

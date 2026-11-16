@@ -19,7 +19,7 @@ import { ProgressService } from '../../../../core/services/progress/progress.ser
 import { ProgressionService } from '../../../story/services/progression.service';
 import { WorldMapArtService, type WorldMapArtUrls } from '../../services/world-map-art.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { PIT_NAME } from '../../../../shared/config/pit-config';
+import { PIT_NAME } from '../../../dungeon/config/pit-config';
 import { dungeonIdsInRegion, getRegion } from '../../config/regions.config';
 import type { WorldMapNodeDef, WorldMapNodeState } from '../../config/world-map.config';
 import {
@@ -45,7 +45,7 @@ import type { StoryLayerView } from './story-layer';
 import {
     requestCountsSpoken,
     type PlaceRequestCounts,
-} from '../../../../shared/components/dialog/set-out-dialog/detail/place-requests';
+} from '../../../dungeon/ui/dialog/set-out-dialog/detail/place-requests';
 
 /** One node of the map, resolved for the template. */
 export interface GateMapNode {

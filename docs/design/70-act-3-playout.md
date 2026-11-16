@@ -1201,7 +1201,7 @@ Settled:
 
 - **Mid-run mini-boss injection** (item 10, built last, 2026-11-03): a beat
   whose home is one floor of a run is staged on that floor
-  (`story-floor-encounters.config.ts`, `core/scenes/dungeon/floor-encounter.ts`).
+  (`story-floor-encounters.config.ts`, `features/dungeon/scenes/floor-encounter.ts`).
   Corsola, the Wingull twin and Pachirisu (§8.1) are mini-bosses beside the
   stairs; A3-0c's notice now ends at Corsola's freeing or Palkia, and the
   twins' notices and Pachirisu's "mochi'd" townsfolk line are in. Still

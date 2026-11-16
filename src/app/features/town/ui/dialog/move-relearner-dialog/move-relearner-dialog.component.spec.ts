@@ -7,7 +7,7 @@ import { MoveRelearnerDialogComponent } from './move-relearner-dialog.component'
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { linkBoxRequiredAt } from '../../../../../shared/lib/dungeon/progression';
+import { linkBoxRequiredAt } from '../../../../dungeon/lib/progression';
 import { enText } from '../../../../../../testing/en-pack';
 
 /**

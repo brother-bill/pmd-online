@@ -1,4 +1,4 @@
-import { DungeonScene } from '../../../core/scenes/dungeon/dungeon.scene';
+import { DungeonScene } from '../../dungeon/scenes/dungeon.scene';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';

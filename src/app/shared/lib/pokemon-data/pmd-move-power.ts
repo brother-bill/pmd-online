@@ -2,7 +2,7 @@ import { isDevMode } from '@angular/core';
 import type { TypeName } from '@pkmn/data';
 import { hashString } from '@singularity/pmd-contracts';
 
-import { randInt, weightedIndex } from '../dungeon/rng';
+import { randInt, weightedIndex } from '../../../features/dungeon/lib/rng';
 import { pmdGenerations } from './pmd-generations';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
 import type { PMDDamageContext, PMDMove } from './pmd-types';

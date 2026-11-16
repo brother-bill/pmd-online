@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { getDungeonById } from '../../../dungeon/config/dungeon-registry';
 import { BUILT_IN_STORY_CAMPAIGNS } from './index';
 import {
     CAMPAIGN_ROUTE,

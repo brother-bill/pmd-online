@@ -56,7 +56,7 @@ main quest" framing is superseded by the owner's 2026-11-03 decision below.
 
 ## Dungeon registry (new data module)
 
-New file: `shared/config/dungeon-registry.ts` — a single typed array of 104
+New file: `features/dungeon/config/dungeon-registry.ts` — a single typed array of 104
 entries, the authoritative source for everything below. This replaces the
 hard-coded `FloorProperties` in `dungeon-generator.ts` (the existing
 `// todo map to ui inputs`) and the debug `availableMaps` list as the source
@@ -134,7 +134,7 @@ its own levels) rather than on every row of a 104-entry list.
 - **Rule.** An expedition into a capping dungeon this save has NOT cleared:
   the cap is `max(recommendedLevel, BALANCE.starterLevel)`, and every party
   Pokémon above it enters AT it. At or under it, untouched. Once cleared,
-  never again. Code: `shared/lib/dungeon/progression/first-clear-cap.ts`;
+  never again. Code: `features/dungeon/lib/progression/first-clear-cap.ts`;
   the level comes from `recommendedLevel()` above and nowhere else, floored
   at the level the quiz starter and partner join at (`BALANCE.starterLevel`,
   Lv 5 — the same key `SaveService` stamps them with).

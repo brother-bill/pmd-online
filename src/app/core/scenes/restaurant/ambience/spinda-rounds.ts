@@ -1,9 +1,9 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { CellKind } from '../../../../shared/config/restaurant/blueprints';
-import { chance, randInt } from '../../../../shared/lib/dungeon/rng';
-import { stageDirection } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import type { Direction8 } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import { chance, randInt } from '../../../../features/dungeon/lib/rng';
+import { stageDirection } from '../../../../features/dungeon/lib/cutscene/cutscene-stage';
+import type { Direction8 } from '../../../../features/dungeon/lib/dungeon-player/pmd-animation-driver';
 import type { MapPoint } from '../../../../features/town/scenes/district/district-map';
 import { sortMonByFeet } from '../../../../features/town/scenes/district/district-plumbing';
 import type { RestaurantLayout } from '../restaurant-map';

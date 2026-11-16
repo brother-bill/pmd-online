@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
-import type { ShopCheckoutChoice, ShopCheckoutSheet } from '../../../../../shared/lib/dungeon/kecleon-shop';
+import type { ShopCheckoutChoice, ShopCheckoutSheet } from '../../../../dungeon/lib/kecleon-shop';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**

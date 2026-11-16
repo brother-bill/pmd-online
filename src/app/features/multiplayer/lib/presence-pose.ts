@@ -1,5 +1,5 @@
-import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { headingToDir8, isDirection8, quantizeHeading } from '../../../shared/lib/dungeon/heading';
+import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { headingToDir8, isDirection8, quantizeHeading } from '../../dungeon/lib/heading';
 
 /**
  * A town walker's pose on the presence wire (doc 73 phase P). Town presence

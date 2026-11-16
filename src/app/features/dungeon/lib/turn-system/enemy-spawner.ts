@@ -1,0 +1,643 @@
+import type { Scene } from 'phaser';
+import { manhattan } from '../grid-util';
+import type { Tile } from '../dungeon-mystery';
+import { TerrainType } from '../dungeon-mystery';
+import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
+import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
+import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
+import type { EntityGrid } from './entity-grid';
+import { EnemyEntity } from './enemy-entity';
+import type { DungeonEntity, GridPosition } from './entity-types';
+import { createEntityStats, createKecleonStats, getDefaultMoveset } from './entity-stats-factory';
+import { chance, randInt, shuffleInPlace, weightedIndex } from '../rng';
+import { isKecleonShopEnemy } from '../../config/kecleon-shop.config';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { animationsForMoves } from '../../../../shared/config/sprite-animation-sets';
+import { clampSpawnLevel } from '../../config/dungeon-registry';
+import { canSpawnOnSecondary } from '../../config/secondary-terrain.config';
+import type { SecondaryTerrainKind } from './terrain-traversal';
+import { traversalFor } from './terrain-traversal';
+import { getPMDSpecies } from '../../../../shared/lib/pokemon-data';
+
+
+export interface SpawnOptions {
+    /** Inclusive enemy level range (doc 02 §3: DL−2..DL+2 across floors). */
+    levelMin: number;
+    levelMax: number;
+    /**
+     * The dungeon this floor belongs to, so an explicit `SpawnEntry.level`
+     * can be fitted to it (clampSpawnLevel). Absent → explicit levels are
+     * taken as-is (free-roam/debug, which has no dungeon curve to fit).
+     */
+    dungeonLevel?: number;
+    floorNumber?: number;
+    /** Total regular floors, so the level ramp is fitted to THIS dungeon's
+     *  length (they vary from 3 to 98 — see floorsForDungeon). */
+    totalFloors?: number;
+    /**
+     * What this dungeon's secondary tiles are (doc 30 §1.3). Present →
+     * a share of the floor's enemies is placed on that terrain, drawn only
+     * from species that can live there. Absent (free-roam/debug) → every
+     * spawn is on plain ground, exactly as before.
+     */
+    secondaryTerrain?: SecondaryTerrainKind;
+}
+
+/** A candidate spawn tile and whether it is secondary terrain. */
+export interface SpawnTile {
+    x: number;
+    y: number;
+    secondary: boolean;
+}
+
+/**
+ * A live enemy's state, captured before a mid-run turn-system rebuild so the
+ * floor can be restored exactly rather than re-spawned (see respawnCarried).
+ */
+export interface EnemyCarry {
+    id: string;
+    species: string;
+    pokemonId: string;
+    level: number;
+    hp: number;
+    position: GridPosition;
+    direction: string;
+    moves: string[];
+    shiny: boolean;
+    isPassive?: boolean;
+}
+
+/** Snapshot the live enemies for a rebuild on the SAME floor. */
+export function captureEnemyCarry(enemies: readonly DungeonEntity[]): EnemyCarry[] {
+    return enemies
+        .filter(e => e.stats.hp > 0)
+        .map(e => ({
+            id: e.id,
+            species: e.speciesName,
+            pokemonId: e.pokemonId,
+            level: e.stats.level,
+            hp: e.stats.hp,
+            position: { ...e.position },
+            direction: e.direction,
+            moves: [...e.moves],
+            shiny: e.isShiny === true,
+            isPassive: e.isPassive,
+        }));
+}
+
+/**
+ * Can this species live on a secondary tile of the given kind?
+ *
+ * Memoized per species name because a floor asks the same question for the
+ * whole pool on every water tile, and the answer is a property of the dex.
+ * "Any ability slot counts" matches createEntityStats: PMD terrain rules go
+ * by what the species CAN be, not by the ability it happened to roll.
+ */
+const secondaryEligibility = new Map<string, boolean>();
+
+function livesOnSecondary(speciesName: string, kind: SecondaryTerrainKind): boolean {
+    const key = `${kind}:${speciesName}`;
+    const cached = secondaryEligibility.get(key);
+    if (cached !== undefined) return cached;
+    const species = getPMDSpecies(speciesName);
+    const eligible = species
+        ? canSpawnOnSecondary(
+              traversalFor(species.types, Object.values(species.abilities)),
+              kind,
+          )
+        : false;
+    secondaryEligibility.set(key, eligible);
+    return eligible;
+}
+
+/** Weighted roulette when pool entries carry a `weight`; uniform otherwise. */
+function pickSpecies(pool: PokemonConfig[]): PokemonConfig | undefined {
+    if (pool.length === 0) return undefined;
+    const weights = pool.map(p => Math.max(1, (p as { weight?: number }).weight ?? 1));
+    return pool[weightedIndex(weights)];
+}
+
+function rollLevel(options?: SpawnOptions): number {
+    if (!options) return 2 + randInt(5); // legacy debug range 2-6
+    const span = options.levelMax - options.levelMin + 1;
+    return options.levelMin + randInt(span);
+}
+
+/**
+ * The level this pool entry actually spawns at. An explicit level from the
+ * spawn table is a RELATIVE hint and gets fitted to the dungeon's own curve —
+ * the EoS import carries the original games' absolute levels, which put a
+ * level-43 Starmie on a DL-12 floor (see clampSpawnLevel).
+ */
+function spawnLevelFor(species: PokemonConfig, options?: SpawnOptions): number {
+    const explicit = (species as { level?: number }).level;
+    if (explicit === undefined) return rollLevel(options);
+    if (options?.dungeonLevel === undefined || options.floorNumber === undefined) {
+        return explicit;
+    }
+    return clampSpawnLevel(
+        explicit,
+        options.dungeonLevel,
+        options.floorNumber,
+        options.totalFloors,
+    );
+}
+
+export class EnemySpawner {
+    static getMonsterSpawnLocations(listTiles: Tile[][]): GridPosition[] {
+        const locations: GridPosition[] = [];
+        for (let x = 0; x < listTiles.length; x++) {
+            for (let y = 0; y < listTiles[x].length; y++) {
+                if (listTiles[x][y].spawn_or_visibility_flags.f_monster) {
+                    locations.push({ x, y });
+                }
+            }
+        }
+        return locations;
+    }
+
+    /**
+     * Secondary-terrain tiles a wild Pokémon could plausibly be met on: a
+     * secondary tile that a walkable tile actually touches (the shoreline).
+     *
+     * PIGO never flags these itself — `SpawnEnemies` only considers
+     * TERRAIN_NORMAL, which is why turning secondary terrain on left the
+     * rivers empty. Deliberately restricted to the shoreline rather than
+     * every water tile: secondary terrain replaces WALL tiles, so most of a
+     * floor's water is out in dead rock the player never sees, and a mon
+     * spawned there would sit unreachable and un-meetable for the whole run.
+     *
+     * Pure scan order — no rng — so every peer derives the same list.
+     */
+    static getSecondarySpawnLocations(listTiles: Tile[][]): GridPosition[] {
+        const locations: GridPosition[] = [];
+        for (let x = 0; x < listTiles.length; x++) {
+            for (let y = 0; y < listTiles[x].length; y++) {
+                if (listTiles[x][y].terrain_flags.terrain_type !== TerrainType.TERRAIN_SECONDARY) {
+                    continue;
+                }
+                const touchesFloor = [
+                    listTiles[x + 1]?.[y],
+                    listTiles[x - 1]?.[y],
+                    listTiles[x]?.[y + 1],
+                    listTiles[x]?.[y - 1],
+                ].some(t => t?.terrain_flags.terrain_type === TerrainType.TERRAIN_NORMAL);
+                if (touchesFloor) locations.push({ x, y });
+            }
+        }
+        return locations;
+    }
+
+    /**
+     * The floor's spawn tiles, ground and water alike, capped at
+     * `maxEnemiesPerFloor`. When the dungeon has inhabitable secondary
+     * terrain, `secondaryTerrainSpawnShare` of the slots go to it, sampled
+     * by an even stride across the shoreline so the aquatic spawns are
+     * spread around the floor instead of clustered at the first lake the
+     * scan happens to reach. No rng: the whole selection is a pure function
+     * of the tiles, which is what keeps a party's floors identical.
+     */
+    static selectSpawnTiles(
+        listTiles: Tile[][],
+        secondary: SecondaryTerrainKind | undefined,
+        cap: number,
+    ): SpawnTile[] {
+        const ground = this.getMonsterSpawnLocations(listTiles);
+        if (!secondary) {
+            return ground.slice(0, cap).map(p => ({ ...p, secondary: false }));
+        }
+        const shoreline = this.getSecondarySpawnLocations(listTiles);
+        const quota = Math.min(
+            shoreline.length,
+            Math.floor(cap * BALANCE.secondaryTerrainSpawnShare),
+        );
+        const water: SpawnTile[] = [];
+        if (quota > 0) {
+            const stride = shoreline.length / quota;
+            for (let i = 0; i < quota; i++) {
+                const { x, y } = shoreline[Math.floor(i * stride)];
+                water.push({ x, y, secondary: true });
+            }
+        }
+        const groundTiles = ground
+            .slice(0, cap - water.length)
+            .map(p => ({ ...p, secondary: false }));
+        return [...groundTiles, ...water];
+    }
+
+    /**
+     * Roll and place the floor's opening enemies.
+     *
+     * `reservedTiles` (`"x,y"` keys, `reservedSpawnTiles` in `mp-spawn.ts`)
+     * is a party floor's: the spawn slots skipped are exactly those, on every
+     * client, so ids and draws line up across the party (doc 51 §3 A). It
+     * used to be live occupancy there too, and a teammate's ring tile that
+     * was also an enemy location held ONE client's own player — that client
+     * alone skipped the slot, every later `enemy-N` and draw shifted, and it
+     * saw a roster nobody else did. Absent (solo) → today's occupancy filter,
+     * byte for byte, which seeded solo runs and rescue replays depend on.
+     */
+    static async spawnEnemies(
+        scene: Scene,
+        listTiles: Tile[][],
+        entityGrid: EntityGrid,
+        pokemonLoader: PokemonLoaderService,
+        enemyPool: PokemonConfig[],
+        options?: SpawnOptions,
+        reservedTiles?: ReadonlySet<string>,
+    ): Promise<EnemyEntity[]> {
+        // Ground slots plus, on a dungeon whose secondary terrain can hold
+        // anyone, a share of water/lava/chasm slots (doc 30 §1.3)
+        const selectedLocations = this.selectSpawnTiles(
+            listTiles,
+            options?.secondaryTerrain,
+            BALANCE.maxEnemiesPerFloor,
+        );
+
+        // Prepare spawn tasks with pre-selected species and levels. Shiny
+        // rolls happen HERE, in the synchronous seeded-stream section, so
+        // every party member's client rolls the same coats (doc 10 §2).
+        const spawnTasks = selectedLocations
+            .filter(pos =>
+                reservedTiles ? !reservedTiles.has(`${pos.x},${pos.y}`) : !entityGrid.getAt(pos),
+            )
+            .map((pos, i) => {
+                // A secondary tile only ever draws from species that can
+                // LIVE on it — Water types and fliers in water, Fire types
+                // in lava, fliers over a chasm. An empty filtered pool
+                // spawns nothing here (and draws no rng), which is how
+                // "nothing spawns in lava unless Fire" falls out.
+                const tilePool =
+                    pos.secondary && options?.secondaryTerrain
+                        ? enemyPool.filter(p =>
+                              livesOnSecondary(p.name, options.secondaryTerrain!),
+                          )
+                        : enemyPool;
+                const species = pickSpecies(tilePool);
+                if (!species) return null;
+                // Unified format (doc 16): an EoS band entry proposes its own
+                // level, fitted to this dungeon's curve;
+                // otherwise roll the per-floor formula range.
+                const level = spawnLevelFor(species, options);
+                const shiny = chance(BALANCE.shinySpawnChance);
+                return { pos, species, level, shiny, index: i };
+            })
+            .filter((task): task is NonNullable<typeof task> => task !== null);
+
+        // Load all Pokemon sprites + movesets in parallel
+        const results = await Promise.allSettled(
+            spawnTasks.map(async task => {
+                // The moveset now decides which animations get loaded
+                // (animationsForMoves), so it is resolved BEFORE the sprite
+                // rather than alongside it. It reads bundled learnset data
+                // and draws no rng, so the seeded stream is untouched and
+                // this costs no extra round trip — the spawns still load
+                // in parallel with each other.
+                const moves = await getDefaultMoveset(task.species.name, task.level);
+                const manager = await pokemonLoader.loadPokemon(
+                    scene,
+                    task.species.id,
+                    task.species.name,
+                    { shiny: task.shiny, animations: animationsForMoves(moves) },
+                );
+                return { ...task, manager, moves };
+            }),
+        );
+
+        // Create all entities synchronously from successful loads — sprites appear at once
+        const enemies: EnemyEntity[] = [];
+        for (const result of results) {
+            if (result.status !== 'fulfilled') continue;
+            const { pos, species, level, shiny, index, manager, moves } = result.value;
+            if (!manager) continue;
+
+            const stats = createEntityStats(species.name, level);
+            const driver = new PMDAnimationDriver(scene, manager);
+            const enemy = new EnemyEntity(
+                `enemy-${index}`,
+                species.name,
+                species.id.padStart(4, '0'),
+                { x: pos.x, y: pos.y },
+                scene,
+                driver,
+                stats,
+                moves,
+            );
+
+            enemy.isShiny = shiny;
+
+            console.debug(
+                `[Spawn] ${shiny ? '✨ SHINY ' : ''}${species.name} Lv${level} at (${pos.x},${
+                    pos.y
+                }) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
+            );
+
+            // The tile was reserved before the async sprite load — if
+            // anything took it meanwhile, drop this spawn rather than
+            // stacking two mons on one tile.
+            if (!entityGrid.claim(enemy)) {
+                enemy.destroy();
+                continue;
+            }
+            enemies.push(enemy);
+        }
+
+        return enemies;
+    }
+
+    /**
+     * Rebuild enemies from a mid-run snapshot instead of spawning fresh
+     * (doc 02 §5). A rebuild of the turn system on a floor you're still
+     * standing on — any mid-run leader/sprite swap — used to re-run
+     * `spawnEnemies`, which re-rolls the whole roster: every enemy back at
+     * full HP on its original spawn tile, mid-fight. The floor visibly reset.
+     *
+     * Draws NO rng: the snapshot is the authority, so a rebuild can't shift
+     * the seeded stream out from under a party.
+     */
+    static async respawnCarried(
+        scene: Scene,
+        entityGrid: EntityGrid,
+        pokemonLoader: PokemonLoaderService,
+        carry: readonly EnemyCarry[],
+    ): Promise<EnemyEntity[]> {
+        const results = await Promise.allSettled(
+            carry.map(async entry => {
+                const manager = await pokemonLoader.loadPokemon(
+                    scene,
+                    entry.pokemonId,
+                    entry.species,
+                    { shiny: entry.shiny, animations: animationsForMoves(entry.moves) },
+                );
+                return { entry, manager };
+            }),
+        );
+
+        const enemies: EnemyEntity[] = [];
+        for (const result of results) {
+            if (result.status !== 'fulfilled' || !result.value.manager) continue;
+            const { entry, manager } = result.value;
+            const stats = isKecleonShopEnemy(entry.id)
+                ? createKecleonStats()
+                : createEntityStats(entry.species, entry.level);
+            stats.hp = Math.max(0, Math.min(stats.maxHp, entry.hp));
+            const driver = new PMDAnimationDriver(scene, manager);
+            const enemy = new EnemyEntity(
+                entry.id,
+                entry.species,
+                entry.pokemonId,
+                { ...entry.position },
+                scene,
+                driver,
+                stats,
+                [...entry.moves],
+            );
+            enemy.isShiny = entry.shiny;
+            enemy.isPassive = entry.isPassive === true;
+            enemy.direction = entry.direction as typeof enemy.direction;
+            if (!entityGrid.claim(enemy)) {
+                enemy.destroy();
+                continue;
+            }
+            enemies.push(enemy);
+        }
+        return enemies;
+    }
+
+    /**
+     * Monster House wave: pour enemies onto the house's own free tiles.
+     * Host/solo only — in MP each spawn is announced via the
+     * enemyReinforced replication path, so ids must be unique per wave.
+     */
+    static async spawnMonsterHouseWave(
+        scene: Scene,
+        houseTiles: GridPosition[],
+        listTiles: Tile[][],
+        entityGrid: EntityGrid,
+        pokemonLoader: PokemonLoaderService,
+        enemyPool: PokemonConfig[],
+        options?: SpawnOptions,
+        waveSize = BALANCE.monsterHouseWaveSize,
+    ): Promise<EnemyEntity[]> {
+        // Free plain-floor tiles inside the house, shuffled with the
+        // gameplay stream (host-side rolls; puppets never run this)
+        const free = houseTiles.filter(pos => {
+            const tile = listTiles[pos.x]?.[pos.y];
+            return tile?.terrain_flags.terrain_type === 1 && !entityGrid.getAt(pos);
+        });
+        shuffleInPlace(free);
+        const picks = free.slice(0, Math.min(waveSize, free.length));
+
+        const waveStamp = Date.now();
+        const spawnTasks = picks
+            .map((pos, i) => {
+                const species = pickSpecies(enemyPool);
+                if (!species) return null;
+                const level = spawnLevelFor(species, options);
+                const shiny = chance(BALANCE.shinySpawnChance);
+                return { pos, species, level, shiny, index: i };
+            })
+            .filter((task): task is NonNullable<typeof task> => task !== null);
+
+        const results = await Promise.allSettled(
+            spawnTasks.map(async task => {
+                // Moveset first — it picks the animation set (see spawnEnemies).
+                const moves = await getDefaultMoveset(task.species.name, task.level);
+                const manager = await pokemonLoader.loadPokemon(
+                    scene,
+                    task.species.id,
+                    task.species.name,
+                    { shiny: task.shiny, animations: animationsForMoves(moves) },
+                );
+                return { ...task, manager, moves };
+            }),
+        );
+
+        const enemies: EnemyEntity[] = [];
+        for (const result of results) {
+            if (result.status !== 'fulfilled') continue;
+            const { pos, species, level, shiny, index, manager, moves } = result.value;
+            if (!manager) continue;
+            const stats = createEntityStats(species.name, level);
+            const driver = new PMDAnimationDriver(scene, manager);
+            const enemy = new EnemyEntity(
+                `enemy-mh${index}-${waveStamp}`,
+                species.name,
+                species.id.padStart(4, '0'),
+                { ...pos },
+                scene,
+                driver,
+                stats,
+                moves,
+            );
+            enemy.isShiny = shiny;
+            if (!entityGrid.claim(enemy)) {
+                enemy.destroy();
+                continue;
+            }
+            enemies.push(enemy);
+        }
+        return enemies;
+    }
+
+    /**
+     * Spawn one enemy ON or NEXT TO a tile — the Summon and Pokémon traps
+     * (doc 30 §1.2), which put their mobs where the victim is standing
+     * rather than across the floor like a reinforcement.
+     *
+     * `radius` 0 means that exact tile (the Pokémon trap turns the item on
+     * it into the Pokémon); larger rings out from it, nearest tiles first,
+     * so a summon crowds the stepper the way EoS does.
+     */
+    static async spawnEnemyNear(
+        scene: Scene,
+        listTiles: Tile[][],
+        entityGrid: EntityGrid,
+        pokemonLoader: PokemonLoaderService,
+        enemyPool: PokemonConfig[],
+        center: GridPosition,
+        radius: number,
+        existingEnemyCount: number,
+        options?: SpawnOptions,
+    ): Promise<EnemyEntity | null> {
+        const species = pickSpecies(enemyPool);
+        if (!species) return null;
+
+        const candidates: GridPosition[] = [];
+        for (let dx = -radius; dx <= radius; dx++) {
+            for (let dy = -radius; dy <= radius; dy++) {
+                const pos = { x: center.x + dx, y: center.y + dy };
+                const tile = listTiles[pos.x]?.[pos.y];
+                // Plain floor only (raw TERRAIN_NORMAL=1), same rule the
+                // reinforcement path uses — no stranding on water or lava.
+                if (!tile || tile.terrain_flags.terrain_type !== 1) continue;
+                if (entityGrid.getAt(pos)) continue;
+                candidates.push(pos);
+            }
+        }
+        candidates.sort(
+            (a, b) => manhattan(a, center) - manhattan(b, center),
+        );
+        for (const pos of candidates) {
+            const enemy = await this.buildEnemy(
+                scene,
+                species,
+                pos,
+                pokemonLoader,
+                existingEnemyCount,
+                options,
+            );
+            if (enemy) return enemy;
+        }
+        return null;
+    }
+
+    /**
+     * Spawn a single reinforcement enemy at a random walkable tile far from the player.
+     */
+    static async spawnSingleEnemy(
+        scene: Scene,
+        listTiles: Tile[][],
+        entityGrid: EntityGrid,
+        pokemonLoader: PokemonLoaderService,
+        enemyPool: PokemonConfig[],
+        playerPos: GridPosition,
+        existingEnemyCount: number,
+        options?: SpawnOptions,
+    ): Promise<EnemyEntity | null> {
+        const species = pickSpecies(enemyPool);
+        if (!species) return null;
+
+        // Find a walkable tile far from the player (>10 tiles)
+        const maxAttempts = 100;
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+            const x = randInt(listTiles.length);
+            if (!listTiles[x]) continue;
+            const y = randInt(listTiles[x].length);
+            if (!listTiles[x][y]) continue;
+
+            const tile = listTiles[x][y];
+            // Plain floor only (raw TERRAIN_NORMAL=1): spawning a grounded
+            // species on secondary terrain (water/lava) would strand it.
+            if (tile.terrain_flags.terrain_type !== 1) continue;
+
+            const pos = { x, y };
+            // Must be far from the player
+            const dist = manhattan(pos, playerPos);
+            if (dist < 10) continue;
+
+            // Must not be occupied
+            if (entityGrid.getAt(pos)) continue;
+
+            const enemy = await this.buildEnemy(
+                scene,
+                species,
+                pos,
+                pokemonLoader,
+                existingEnemyCount,
+                options,
+            );
+            if (enemy) return enemy;
+        }
+
+        return null;
+    }
+
+    /**
+     * Roll and build one mid-floor enemy on a tile already chosen as free.
+     * Shared by the reinforcement path and the trap summons so both draw the
+     * same values in the same order (shiny, then level) — the stream must
+     * advance identically on every peer (doc 10 §2).
+     */
+    private static async buildEnemy(
+        scene: Scene,
+        species: PokemonConfig,
+        pos: GridPosition,
+        pokemonLoader: PokemonLoaderService,
+        existingEnemyCount: number,
+        options?: SpawnOptions,
+    ): Promise<EnemyEntity | null> {
+        try {
+            // Host-only path in MP (spawns are announced) — the shiny flag
+            // rides the enemyReinforced event to the party
+            const shiny = chance(BALANCE.shinySpawnChance);
+            // Both seeded draws (shiny, then level) are taken here, BEFORE
+            // the sprite load, so the stream advances by the same amount
+            // whether or not the CDN hands back a manager — the level is
+            // also what picks the moveset, and the moveset is what picks
+            // the animation set.
+            const level = rollLevel(options);
+            const moves = await getDefaultMoveset(species.name, level);
+            const manager = await pokemonLoader.loadPokemon(scene, species.id, species.name, {
+                shiny,
+                animations: animationsForMoves(moves),
+            });
+            if (!manager) return null;
+
+            const stats = createEntityStats(species.name, level);
+
+            const driver = new PMDAnimationDriver(scene, manager);
+            const enemy = new EnemyEntity(
+                `enemy-r${existingEnemyCount}-${Date.now()}`,
+                species.name,
+                species.id.padStart(4, '0'),
+                { ...pos },
+                scene,
+                driver,
+                stats,
+                moves,
+            );
+            enemy.isShiny = shiny;
+
+            console.debug(
+                `[Spawn] Reinforcement: ${shiny ? '✨ SHINY ' : ''}${species.name} Lv${level} at (${pos.x},${
+                    pos.y
+                }) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
+            );
+
+            return enemy;
+        } catch {
+            return null;
+        }
+    }
+}

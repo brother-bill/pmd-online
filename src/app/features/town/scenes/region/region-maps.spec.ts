@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { readDistrictMap, type TiledMapJson } from '../district/district-map';
 import { resolvePoiAnchor } from '../district/district-poi';
 import { REGIONS } from '../../config/regions.config';
-import { regionsHaveMaps } from '../../../../shared/components/dialog/set-out-dialog/set-out-rows';
+import { regionsHaveMaps } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-rows';
 import { REGION_MAPS, regionZoneId } from './region-maps';
 import { REGION_SCENE_LOADERS, regionSceneLoader } from './region-scene-loaders';
 

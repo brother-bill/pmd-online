@@ -13,9 +13,9 @@ import { RegisteredSealComponent } from '../../../../../shared/components/regist
 import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { locationLabelFor, locationRegionIcon } from '../../../lib/location-label';
 import { RegionIconComponent } from '../../../../../shared/components/region-icon/region-icon.component';
-import { STATUS_META } from '../../../../../shared/lib/dungeon/turn-system/status-engine';
-import { PortraitLoaderService } from '../../../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/dungeon/dungeon-player/species-portrait';
+import { STATUS_META } from '../../../../dungeon/lib/turn-system/status-engine';
+import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { loadSpeciesPortraitUrl } from '../../../../dungeon/lib/dungeon-player/species-portrait';
 import {
     buildPartyStatusRows,
     type PartyStatusRow,

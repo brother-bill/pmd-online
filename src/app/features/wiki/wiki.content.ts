@@ -11,8 +11,8 @@ import {
 import {
     DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, MIN_DUNGEON_FLOORS,
     bossLevel, dungeonLevel, enemyLevelForFloor, floorsForDungeon, rankBand, recommendedLevel,
-} from '../../shared/config/dungeon-registry';
-import { FACE_IN_PLACE_KEYS } from '../../shared/config/dungeon.config';
+} from '../dungeon/config/dungeon-registry';
+import { FACE_IN_PLACE_KEYS } from '../dungeon/config/dungeon.config';
 import { FLOWER_SPECIES_DEFS } from '../../shared/config/flower-genetics';
 import { FURNITURE_REGISTRY } from '../home/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
@@ -20,19 +20,19 @@ import { HOME_TIERS } from '../home/config/home.config';
 import { DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS, type InputAction } from '../../shared/config/input-bindings.config';
 import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
 import { ITEM_REGISTRY, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
-import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_SEGMENT_FLOORS } from '../../shared/config/pit-config';
-import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidBossLevel } from '../../shared/config/raid-config';
+import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_SEGMENT_FLOORS } from '../dungeon/config/pit-config';
+import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidBossLevel } from '../dungeon/config/raid-config';
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { REGIONS, THREADS } from '../town/config/regions.config';
 import {
     RESCUE_CODE_GROUP_SIZE, RESCUE_CODE_LENGTH,
-} from '../../shared/lib/rescue-code/rescue-code';
+} from '../dungeon/lib/rescue-code/rescue-code';
 import { STARTER_HOME_THEMES } from '../home/config/starter-home.config';
 import { STORY_QUESTS } from '../story/config/story-quests';
-import { TRAP_DEFS, TrapType, trapDisplayName } from '../../shared/config/trap-table';
+import { TRAP_DEFS, TrapType, trapDisplayName } from '../dungeon/config/trap-table';
 import { TOWN_FEATURES } from '../town/config/town-features';
-import { STATUS_META, wonderTileCureLists } from '../../shared/lib/dungeon/turn-system/status-engine';
-import { isMoveImplemented } from '../../shared/lib/dungeon/turn-system/move-support';
+import { STATUS_META, wonderTileCureLists } from '../dungeon/lib/turn-system/status-engine';
+import { isMoveImplemented } from '../dungeon/lib/turn-system/move-support';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
@@ -45,7 +45,7 @@ import { FINAL_BOUT, ladderRowFor, opponentLevelFor } from '../colosseum/lib/col
 import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../colosseum/lib/colosseum-types';
 import { countsByStack } from '../../shared/lib/items/storage-pools';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
-import { firstClearLevelCap } from '../../shared/lib/dungeon/progression/first-clear-cap';
+import { firstClearLevelCap } from '../dungeon/lib/progression/first-clear-cap';
 import { lostLimit } from '../../shared/lib/kitchen/kitchen-run';
 import { stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
 import type { WikiSection, WikiTable } from './wiki.models';
@@ -1119,14 +1119,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'questions', title: 'Questions new players ask',
         summary: 'Short answers to the questions that come up in the first few hours, each pointing at the section with the whole rule.',
         sources: [
-            'src/app/shared/lib/dungeon/turn-system/turn-engine.ts',
-            'src/app/shared/lib/dungeon/turn-system/iq-skills.ts',
+            'src/app/features/dungeon/lib/turn-system/turn-engine.ts',
+            'src/app/features/dungeon/lib/turn-system/iq-skills.ts',
             'src/app/features/multiplayer/services/floor-sync.service.ts',
             'src/app/features/multiplayer/lib/floor-state.ts',
             'src/app/features/town/scenes/hub-world/hub-world.scene.ts',
-            'src/app/shared/lib/rescue-code/rescue-code.ts',
+            'src/app/features/dungeon/lib/rescue-code/rescue-code.ts',
             'src/app/features/town/config/town-features.ts',
-            'src/app/shared/lib/dungeon/progression/first-clear-cap.ts',
+            'src/app/features/dungeon/lib/progression/first-clear-cap.ts',
         ],
         topics: [
             { title: 'What is the Belly, and what happens when it runs out?', paragraphs: [
@@ -1169,12 +1169,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'exploring', title: 'Dungeons & town',
         summary: 'Build a rescue team, take on expeditions, and return to a town with more to do as you progress.',
         sources: [
-            'src/app/shared/config/dungeon-registry.ts',
+            'src/app/features/dungeon/config/dungeon-registry.ts',
             'src/app/features/town/config/regions.config.ts',
             'src/app/features/town/config/town-features.ts',
-            'src/app/shared/lib/dungeon/turn-system/turn-engine.ts',
-            'src/app/core/services/dungeon-run/dungeon-run.service.ts',
-            'src/app/shared/lib/dungeon/progression/first-clear-cap.ts',
+            'src/app/features/dungeon/lib/turn-system/turn-engine.ts',
+            'src/app/features/dungeon/services/dungeon-run.service.ts',
+            'src/app/features/dungeon/lib/progression/first-clear-cap.ts',
         ],
         topics: [
             { title: 'Your expedition loop', bullets: [
@@ -1259,12 +1259,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'What a generated floor can contain, how long you may stay, and what is watching you.',
         sources: [
             'src/app/shared/config/balance.config.ts',
-            'src/app/shared/config/dungeon.config.ts',
-            'src/app/shared/lib/dungeon/turn-system/terrain-traversal.ts',
-            'src/app/shared/lib/dungeon/turn-system/tile-interaction-handler.ts',
-            'src/app/shared/lib/dungeon/turn-system/enemy-ai.ts',
-            'src/app/shared/lib/dungeon/turn-system/dungeon-turn.store.ts',
-            'src/app/core/scenes/dungeon/dungeon.scene.ts',
+            'src/app/features/dungeon/config/dungeon.config.ts',
+            'src/app/features/dungeon/lib/turn-system/terrain-traversal.ts',
+            'src/app/features/dungeon/lib/turn-system/tile-interaction-handler.ts',
+            'src/app/features/dungeon/lib/turn-system/enemy-ai.ts',
+            'src/app/features/dungeon/lib/turn-system/dungeon-turn.store.ts',
+            'src/app/features/dungeon/scenes/dungeon.scene.ts',
         ],
         topics: [
             { title: 'Sight, stairs and the clock', bullets: [
@@ -1311,9 +1311,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ? `${TRAP_COUNTS.traps} traps, and one tile that is a gift rather than a hazard. The count and the table are both read from the trap registry, so neither can fall behind the game.`
             : `${TRAP_COUNTS.traps} traps, and ${TRAP_COUNTS.tiles} tiles that are gifts rather than hazards. The count and the table are both read from the trap registry, so neither can fall behind the game.`,
         sources: [
-            'src/app/shared/config/trap-table.ts',
-            'src/app/shared/lib/dungeon/turn-system/trap-effect-handler.ts',
-            'src/app/shared/lib/dungeon/turn-system/tile-interaction-handler.ts',
+            'src/app/features/dungeon/config/trap-table.ts',
+            'src/app/features/dungeon/lib/turn-system/trap-effect-handler.ts',
+            'src/app/features/dungeon/lib/turn-system/tile-interaction-handler.ts',
             'src/app/shared/config/balance.config.ts',
         ],
         topics: [
@@ -1342,9 +1342,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/pokemon-data/pmd-damage.ts',
             'src/app/shared/lib/pokemon-data/pmd-type-effectiveness.ts',
             'src/app/shared/lib/pokemon-data/pmd-types.ts',
-            'src/app/shared/lib/dungeon/turn-system/combat-resolver.ts',
-            'src/app/shared/lib/dungeon/turn-system/iq-skills.ts',
-            'src/app/shared/lib/dungeon/turn-system/ability-engine.ts',
+            'src/app/features/dungeon/lib/turn-system/combat-resolver.ts',
+            'src/app/features/dungeon/lib/turn-system/iq-skills.ts',
+            'src/app/features/dungeon/lib/turn-system/ability-engine.ts',
             'src/app/shared/config/balance.config.ts',
             'src/app/shared/lib/pokemon-data/pmd-move-power.ts',
         ],
@@ -1406,10 +1406,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'moves', title: 'Moves: what works and what does not',
         summary: 'The game knows every move in generation 9 and performs most of them. The ones it cannot perform are hidden rather than broken — you will never be taught one.',
         sources: [
-            'src/app/shared/lib/dungeon/turn-system/move-support.ts',
-            'src/app/shared/lib/dungeon/turn-system/combat-resolver.ts',
-            'src/app/shared/lib/dungeon/turn-system/range-resolver.ts',
-            'src/app/shared/lib/dungeon/progression/move-learn.ts',
+            'src/app/features/dungeon/lib/turn-system/move-support.ts',
+            'src/app/features/dungeon/lib/turn-system/combat-resolver.ts',
+            'src/app/features/dungeon/lib/turn-system/range-resolver.ts',
+            'src/app/features/dungeon/lib/progression/move-learn.ts',
             'src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts',
             'src/app/shared/lib/pokemon-data/pmd-move-overrides.ts',
         ],
@@ -1438,10 +1438,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'statuses', title: 'Status conditions',
         summary: 'Every condition the engine tracks, how long it lasts, and which ones the original games have that this one does not. Conditions are per-Pokémon states, not battle-long afflictions — there is no switching out to shed one.',
         sources: [
-            'src/app/shared/lib/dungeon/turn-system/status-engine.ts',
-            'src/app/shared/lib/dungeon/turn-system/entity-types.ts',
+            'src/app/features/dungeon/lib/turn-system/status-engine.ts',
+            'src/app/features/dungeon/lib/turn-system/entity-types.ts',
             'src/app/shared/config/balance.config.ts',
-            'src/app/shared/lib/dungeon/badges/status-badge-rig.ts',
+            'src/app/features/dungeon/lib/badges/status-badge-rig.ts',
         ],
         topics: [
             { title: 'The rules that apply to all of them', bullets: [
@@ -1476,9 +1476,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Abilities are described in the words the original games used, and a good many of those descriptions are the only thing that happens.',
         sources: [
             'src/app/shared/lib/pokemon-data/pmd-ability-effects.ts',
-            'src/app/shared/lib/dungeon/turn-system/ability-engine.ts',
+            'src/app/features/dungeon/lib/turn-system/ability-engine.ts',
             'src/app/shared/lib/pokemon-data/pmd-damage.ts',
-            'src/app/shared/lib/dungeon/turn-system/terrain-traversal.ts',
+            'src/app/features/dungeon/lib/turn-system/terrain-traversal.ts',
         ],
         topics: [
             { title: 'Three ways an ability can reach the game', paragraphs: [
@@ -1499,11 +1499,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Bring food, healing, PP recovery, and escape options. An item’s use, throw, and held effect are different actions.',
         sources: [
             'src/app/shared/config/item-registry.ts',
-            'src/app/shared/lib/dungeon/turn-system/item-use-handler.ts',
-            'src/app/shared/lib/dungeon/turn-system/item-throw-path.ts',
+            'src/app/features/dungeon/lib/turn-system/item-use-handler.ts',
+            'src/app/features/dungeon/lib/turn-system/item-throw-path.ts',
             'src/app/shared/lib/items/item-stacking.ts',
             'src/app/shared/lib/items/storage-pools.ts',
-            'src/app/shared/lib/dungeon/turn-system/turn-engine.ts',
+            'src/app/features/dungeon/lib/turn-system/turn-engine.ts',
         ],
         topics: [
             { title: 'The bag', bullets: [
@@ -1595,13 +1595,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'party', title: 'Your team',
         summary: 'Levels, moves, evolution and who comes with you.',
         sources: [
-            'src/app/shared/lib/dungeon/progression/xp-engine.ts',
-            'src/app/shared/lib/dungeon/progression/level-up.ts',
-            'src/app/shared/lib/dungeon/progression/move-learn.ts',
-            'src/app/shared/lib/dungeon/progression/evolution.ts',
+            'src/app/features/dungeon/lib/progression/xp-engine.ts',
+            'src/app/features/dungeon/lib/progression/level-up.ts',
+            'src/app/features/dungeon/lib/progression/move-learn.ts',
+            'src/app/features/dungeon/lib/progression/evolution.ts',
             'src/app/core/services/save/party-slots.ts',
-            'src/app/shared/lib/dungeon/turn-system/leader-switch.ts',
-            'src/app/core/scenes/dungeon/coop-allies.ts',
+            'src/app/features/dungeon/lib/turn-system/leader-switch.ts',
+            'src/app/features/dungeon/scenes/coop-allies.ts',
         ],
         topics: [
             { title: 'Who goes in', paragraphs: [
@@ -1632,14 +1632,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'recruitment', title: 'Recruitment & IQ',
         summary: 'Recruitment expands your roster; feeding Gummis develops each Pokémon’s own IQ skills.',
         sources: [
-            'src/app/shared/lib/dungeon/progression/recruitment.ts',
-            'src/app/shared/lib/dungeon/progression/pmd-recruit-data.generated.ts',
-            'src/app/shared/lib/dungeon/turn-system/turn-engine.ts',
-            'src/app/core/scenes/dungeon/dungeon.scene.ts',
+            'src/app/features/dungeon/lib/progression/recruitment.ts',
+            'src/app/features/dungeon/lib/progression/pmd-recruit-data.generated.ts',
+            'src/app/features/dungeon/lib/turn-system/turn-engine.ts',
+            'src/app/features/dungeon/scenes/dungeon.scene.ts',
             'src/app/shared/lib/pokemon-data/pmd-gummi.ts',
             'src/app/shared/lib/pokemon-data/pmd-iq.ts',
             'src/app/shared/lib/pokemon-data/pmd-iq-data.generated.ts',
-            'src/app/shared/lib/dungeon/turn-system/iq-skills.ts',
+            'src/app/features/dungeon/lib/turn-system/iq-skills.ts',
         ],
         topics: [
             { title: 'Getting a new teammate', paragraphs: [
@@ -1670,11 +1670,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Rank is a second track beside your Pokémon’s levels. It buys bag space, storage, better recruiting and a bigger stall at the Trade Post.',
         sources: [
             'src/app/shared/config/rank.config.ts',
-            'src/app/shared/lib/dungeon/progression/rank-engine.ts',
-            'src/app/shared/lib/missions/run-missions.ts',
+            'src/app/features/dungeon/lib/progression/rank-engine.ts',
+            'src/app/features/dungeon/lib/missions/run-missions.ts',
             'src/app/features/story/config/story-quests.ts',
-            'src/app/shared/lib/rescue-code/rescue-code.ts',
-            'src/app/core/services/rescue/rescue-code.service.ts',
+            'src/app/features/dungeon/lib/rescue-code/rescue-code.ts',
+            'src/app/features/dungeon/services/rescue-code.service.ts',
         ],
         topics: [
             { title: 'The ladder', paragraphs: [
@@ -1716,8 +1716,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/multiplayer/services/floor-sync.service.ts',
             'src/app/features/multiplayer/services/chat.service.ts',
             'src/app/features/multiplayer/lib/floor-host.ts',
-            'src/app/shared/lib/dungeon/rng.ts',
-            'src/app/shared/lib/dungeon/turn-system/entity-types.ts',
+            'src/app/features/dungeon/lib/rng.ts',
+            'src/app/features/dungeon/lib/turn-system/entity-types.ts',
             'src/app/core/services/database/database.service.ts',
         ],
         topics: [
@@ -2081,7 +2081,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/multiplayer/services/trade-ledger.service.ts',
             'src/app/features/multiplayer/services/activity-busy.ts',
             'src/app/features/town/services/market.service.ts',
-            'src/app/core/services/rescue/rescue.service.ts',
+            'src/app/features/dungeon/services/rescue.service.ts',
             'src/app/shared/config/item-registry.ts',
         ],
         topics: [
@@ -2105,10 +2105,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Unfinished mechanics, built features awaiting authored content, and deliberate differences from the original games.',
         sources: [
             'docs/design/30-pmd-feature-gaps.md',
-            'src/app/shared/lib/dungeon/turn-system/move-support.ts',
+            'src/app/features/dungeon/lib/turn-system/move-support.ts',
             'src/app/shared/lib/pokemon-data/pmd-ability-effects.ts',
-            'src/app/shared/lib/dungeon/turn-system/iq-skills.ts',
-            'src/app/shared/lib/dungeon/turn-system/status-engine.ts',
+            'src/app/features/dungeon/lib/turn-system/iq-skills.ts',
+            'src/app/features/dungeon/lib/turn-system/status-engine.ts',
             'src/app/shared/config/type-particle-fallback.ts',
         ],
         topics: [
@@ -2139,7 +2139,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'credits', title: 'Credits & asset sources',
         summary: 'PMD Online is an unofficial fan project built on the work of many artists, researchers, and open-source contributors.',
-        sources: ['docs/asset-attribution.md', 'public/asset-attribution/spritecollab.json', 'public/asset-attribution/spritecollab-bytes.json', 'public/asset-attribution/audio.json', 'public/asset-attribution/manual.json', 'docs/asset-pipeline.md', 'docs/asset-cdn.md', 'docs/faq/README.md', 'THIRD_PARTY_NOTICES.md', 'package.json', 'src/styles.scss', 'public/fonts/PixelOperator.ttf', 'src/app/core/scenes/dungeon/boss-cutscene.ts'],
+        sources: ['docs/asset-attribution.md', 'public/asset-attribution/spritecollab.json', 'public/asset-attribution/spritecollab-bytes.json', 'public/asset-attribution/audio.json', 'public/asset-attribution/manual.json', 'docs/asset-pipeline.md', 'docs/asset-cdn.md', 'docs/faq/README.md', 'THIRD_PARTY_NOTICES.md', 'package.json', 'src/styles.scss', 'public/fonts/PixelOperator.ttf', 'src/app/features/dungeon/scenes/boss-cutscene.ts'],
         topics: [
             { title: 'Pokémon and the original games', paragraphs: [
                 'Pokémon and the original Pokémon Mystery Dungeon characters, designs, art and audio belong to their respective creators and rights holders, including Nintendo, Creatures, GAME FREAK, The Pokémon Company, and Chunsoft / Spike Chunsoft. This fan game is not an official Pokémon release or an endorsement by those companies.',

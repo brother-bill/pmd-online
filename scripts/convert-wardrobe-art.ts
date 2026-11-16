@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { ACCESSORY_ART_BOX, ACCESSORY_PALETTE } from '../src/app/shared/config/accessories.config.ts';
-import type { AccessorySlot } from '../src/app/shared/lib/dungeon/dungeon-player/accessory-pose.ts';
+import type { AccessorySlot } from '../src/app/features/dungeon/lib/dungeon-player/accessory-pose.ts';
 import { convertWardrobeArt, decodePng, type CropRect } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
 import { WARDROBE_SOURCES, type WardrobeSource } from '../src/app/shared/lib/wardrobe/wardrobe-sources.ts';
 

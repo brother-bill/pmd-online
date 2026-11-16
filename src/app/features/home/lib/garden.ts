@@ -21,8 +21,8 @@ import type {
 import { getFurnitureDef } from '../config/furniture-registry';
 import { CROPS, cropOf } from '../../../shared/config/crops.config';
 import type { CropId } from '../../../shared/config/crops.config';
-import { chance, pick } from '../../../shared/lib/dungeon/rng';
-import { chebyshev } from '../../../shared/lib/dungeon/grid-util';
+import { chance, pick } from '../../dungeon/lib/rng';
+import { chebyshev } from '../../dungeon/lib/grid-util';
 import { EXTERIOR_ID, cellKey, footprintCells, isWallCell, roomBlocked, slotCap } from './placement';
 import { formatDayKey } from '../../../shared/lib/time/day-key';
 import type { Cell, PlacedItem, RoomLayout } from './placement';

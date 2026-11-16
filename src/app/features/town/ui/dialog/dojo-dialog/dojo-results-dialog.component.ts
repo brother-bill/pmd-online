@@ -3,7 +3,7 @@ import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
-import type { ExpeditionResultsData } from '../../../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
+import type { ExpeditionResultsData } from '../../../../dungeon/ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 
 export interface DojoResultsData {
     boutId: string;

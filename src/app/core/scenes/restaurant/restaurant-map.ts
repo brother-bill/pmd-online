@@ -5,10 +5,10 @@ import { blueprintKinds, isChefWay } from '../../../shared/lib/kitchen/kitchen-g
 import { BALANCE } from '../../../shared/config/balance.config';
 import { RESTAURANT_LOBBY_BGM } from '../../../shared/config/music-registry';
 import { atlasSwatch, getSwatchDef, swatchRef } from '../../../shared/config/swatch-registry';
-import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { getDungeonById } from '../../../features/dungeon/config/dungeon-registry';
 import { WALKER_BODY_DY } from '../../../shared/class/walker-body';
 import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
-import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../features/dungeon/lib/dungeon-player/pmd-animation-driver';
 import type { DistrictDescriptor } from '../../../features/town/scenes/district/district-descriptor';
 import type { ColliderSpec, MapPoint, MapRect, TiledMapJson } from '../../../features/town/scenes/district/district-map';
 import type { DistrictStationDef } from '../../../features/town/scenes/district/district-stations';

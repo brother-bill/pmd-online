@@ -1,11 +1,11 @@
 import type Phaser from 'phaser';
 import { vi } from 'vitest';
 import { AppEvents, EventBus } from '../../../shared/events';
-import { tileToWorld } from '../../../shared/config/dungeon.config';
+import { tileToWorld } from '../../dungeon/config/dungeon.config';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { impactDelayMs } from '../../../shared/lib/dungeon/turn-system/combat-resolver';
+import { impactDelayMs } from '../../dungeon/lib/turn-system/combat-resolver';
 import { getPMDMove } from '../../../shared/lib/pokemon-data/pmd-move-adapter';
-import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import type { PokemonLoaderService } from '../../dungeon/lib/dungeon-player/pokemon-loader.service';
 import { LogWriter, logRoster, type ColosseumLogLine } from '../ui/colosseum-log.model';
 import { LogPacer } from '../ui/colosseum-log-pacer';
 import type { ShownEvent } from '../services/colosseum-shown';

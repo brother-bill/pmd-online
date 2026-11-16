@@ -1,4 +1,4 @@
-import type { DungeonEntity } from '../../../shared/lib/dungeon/turn-system/entity-types';
+import type { DungeonEntity } from '../../dungeon/lib/turn-system/entity-types';
 import type { ColosseumEvent, ColosseumHit, ColosseumReactions } from '../lib/colosseum-types';
 
 /**

@@ -1,5 +1,5 @@
 /**
- * Generates src/app/shared/lib/dungeon/progression/pmd-recruit-data.generated.ts
+ * Generates src/app/features/dungeon/lib/progression/pmd-recruit-data.generated.ts
  * from docs/faq/recruitment.txt (Explorers of Sky recruit-rate tables).
  *
  * Source: the detailed tab-separated table ("Pokémon / Normal Recruit Rate /

@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { Direction8, PMDAnimationDriver } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { Direction8, PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 
 /** Cosmetic state only: no entity, turn, PP, or save is reachable here. */

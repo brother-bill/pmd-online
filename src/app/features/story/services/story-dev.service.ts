@@ -3,8 +3,8 @@ import { buildGameOverview } from './game-overview';
 import type { OverviewSection } from './game-overview';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
-import { DUNGEON_REGISTRY, getDungeonById, recommendedLevel } from '../../../shared/config/dungeon-registry';
-import { BOSS_ENCOUNTERS, GUARDIAN_TEMPLATE, GUARDIAN_TEMPLATE_SHORT, bossFirstMetFlag } from '../../../shared/config/boss-encounters.config';
+import { DUNGEON_REGISTRY, getDungeonById, recommendedLevel } from '../../dungeon/config/dungeon-registry';
+import { BOSS_ENCOUNTERS, GUARDIAN_TEMPLATE, GUARDIAN_TEMPLATE_SHORT, bossFirstMetFlag } from '../../dungeon/config/boss-encounters.config';
 import { STORY_QUESTS, getStoryQuest, storyQuestToMission } from '../config/story-quests';
 import type { StoryQuestDef } from '../config/story-quests';
 import { TOWN_FEATURES } from '../../town/config/town-features';
@@ -13,14 +13,14 @@ import { Scenes } from '../../../shared/enums/scenes';
 import { EventBus } from '../../../shared/events/event-bus';
 import { AppEvents } from '../../../shared/events/event-types';
 import { evaluateUnlocks } from '../lib/progression/unlock';
-import { xpForLevel } from '../../../shared/lib/dungeon/progression/xp-engine';
-import { rankForRp } from '../../../shared/lib/dungeon/progression/rank-engine';
+import { xpForLevel } from '../../dungeon/lib/progression/xp-engine';
+import { rankForRp } from '../../dungeon/lib/progression/rank-engine';
 import { emptyGateSnapshot } from '../lib/progression/gate';
 import type { GateSnapshot } from '../lib/progression/gate';
 import { TEAM_NAMED_FLAG } from '../../../shared/lib/team/team-name';
 import { storyCampaigns } from '../lib/campaign-registry';
 import '../lib/campaigns';
-import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
+import { DungeonTurnStore } from '../../dungeon/lib/turn-system/dungeon-turn.store';
 import {
     STORY_BEAT_DEV_INFO,
     buildDialogCatalog,
@@ -48,7 +48,7 @@ import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
-import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { ProgressionService } from './progression.service';
 import { FeatureGateService } from '../../town/services/feature-gate.service';

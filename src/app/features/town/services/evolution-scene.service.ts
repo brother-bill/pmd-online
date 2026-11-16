@@ -7,7 +7,7 @@ import {
 } from '../../../shared/components/dialog/evolution-scene-dialog/evolution-scene-dialog.component';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import { spriteVariantFor } from '../../dungeon/lib/dungeon-player/sprite-variant';
 
 /**
  * THE way an evolution is shown (owner 2026-11-06): the five-second scene,

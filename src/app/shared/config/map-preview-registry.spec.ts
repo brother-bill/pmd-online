@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Scenes } from '../enums/scenes';
-import { BOSS_ARENAS } from './boss-arenas.config';
+import { BOSS_ARENAS } from '../../features/dungeon/config/boss-arenas.config';
 import {
     MAP_PREVIEW_ENTRIES,
     MAP_PREVIEW_GROUPS,

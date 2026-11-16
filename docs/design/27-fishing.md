@@ -443,7 +443,7 @@ grieving *over* water, not living in it.
 ### 5.3 The roll
 
 One roll, at the bite, on the seeded `gameplayRng` stream through the
-`chance()/randInt()/pick()` helpers in `shared/lib/dungeon/rng.ts` — **one
+`chance()/randInt()/pick()` helpers in `features/dungeon/lib/rng.ts` — **one
 draw per helper call**, the CLAUDE.md rule, kept so the spec in §12 can count
 draws. Weighted roulette is the `enemy-spawner.ts:65-73` shape.
 

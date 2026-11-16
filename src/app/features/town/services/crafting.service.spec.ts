@@ -11,7 +11,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { WardrobeOwnershipService } from '../../../core/services/wardrobe/wardrobe-ownership.service';
 import { CraftingService } from './crafting.service';
 import { starterCraftRecipeIds, type CraftRecipeDef } from '../config/craft-recipes.config';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { rankForRp } from '../../dungeon/lib/progression';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FURNITURE_REGISTRY } from '../../home/config/furniture-registry';
 

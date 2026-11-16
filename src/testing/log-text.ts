@@ -7,7 +7,7 @@ import {
     type LogLine,
     type LogParams,
     type LogParamValue,
-} from '../app/shared/lib/dungeon/turn-system/log-line';
+} from '../app/features/dungeon/lib/turn-system/log-line';
 
 /**
  * Render a dungeon log line the way the HUD does — through en.json (doc 30

@@ -8,7 +8,7 @@
 // iPhone the clock took a quarter of the canvas's width and covered a
 // character's line). Everywhere else the numbers are the ones it shipped with.
 
-@use '../../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-chrome' as chrome;
+@use '../../../dungeon/ui/hud/dungeon-hud-chrome' as chrome;
 
 // UI_PHONE_LAYOUT_QUERY, spelled out; ui-scale.config.spec.ts holds it equal.
 $phone-query: '(max-height: 500px), (max-width: 500px)';

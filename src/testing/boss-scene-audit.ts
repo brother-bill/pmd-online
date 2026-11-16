@@ -33,15 +33,15 @@
 
 import { GAME_HEIGHT, gameWidthForViewport } from '../app/core/components/phaser-game/game-aspect';
 import { BALANCE } from '../app/shared/config/balance.config';
-import { DUNGEON_REGISTRY } from '../app/shared/config/dungeon-registry';
-import { DungeonConfig, tileToWorld } from '../app/shared/config/dungeon.config';
+import { DUNGEON_REGISTRY } from '../app/features/dungeon/config/dungeon-registry';
+import { DungeonConfig, tileToWorld } from '../app/features/dungeon/config/dungeon.config';
 import { computeUiScaleVars, isPhoneLayout } from '../app/shared/config/ui-scale.config';
-import { arenaSlotsAround, buildBossArena } from '../app/shared/lib/dungeon/boss/boss-arena-builder';
+import { arenaSlotsAround, buildBossArena } from '../app/features/dungeon/lib/boss/boss-arena-builder';
 import {
     bossCutsceneCenter,
     bossCutsceneFlanks,
     bossCutsceneTile,
-} from '../app/shared/lib/dungeon/boss/boss-cutscene-staging';
+} from '../app/features/dungeon/lib/boss/boss-cutscene-staging';
 import type {
     CameraFraming,
     CanvasBox,
@@ -50,7 +50,7 @@ import type {
     FramingView,
     Rect,
     SettledShot,
-} from '../app/shared/lib/dungeon/cutscene/cutscene-framing';
+} from '../app/features/dungeon/lib/cutscene/cutscene-framing';
 import {
     cssToViewRect,
     frameCast,
@@ -59,9 +59,9 @@ import {
     legibleMinZoom,
     rectAround,
     rectInClearView,
-} from '../app/shared/lib/dungeon/cutscene/cutscene-framing';
-import type { CssRect } from '../app/shared/lib/dungeon/cutscene/scene-covers';
-import { estimateStoryBoxCovers } from '../app/shared/lib/dungeon/cutscene/scene-covers';
+} from '../app/features/dungeon/lib/cutscene/cutscene-framing';
+import type { CssRect } from '../app/features/dungeon/lib/cutscene/scene-covers';
+import { estimateStoryBoxCovers } from '../app/features/dungeon/lib/cutscene/scene-covers';
 import type { FrameSize, SpriteFrameSizes } from './sprite-frames';
 
 /** A screen the audit stages every floor on. */

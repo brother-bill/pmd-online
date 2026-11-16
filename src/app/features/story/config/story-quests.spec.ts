@@ -5,7 +5,7 @@ import {
     storyQuestToMission,
     tutorialSettled,
 } from './story-quests';
-import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { getDungeonById } from '../../dungeon/config/dungeon-registry';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { MissionSchema } from '@singularity/pmd-contracts';
 

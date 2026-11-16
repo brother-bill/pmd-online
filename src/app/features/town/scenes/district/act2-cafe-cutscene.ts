@@ -1,10 +1,10 @@
 import type Phaser from 'phaser';
-import type { CutsceneDirector } from '../../../../shared/lib/dungeon/cutscene/cutscene-director';
+import type { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
 import type {
     CutsceneAnimationDecl,
     CutsceneStage,
     StagePoint,
-} from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
+} from '../../../dungeon/lib/cutscene/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import type {
     StoryLine,

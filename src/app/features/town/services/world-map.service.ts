@@ -1,12 +1,12 @@
 import { Injectable, inject, signal } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
-import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import type { DungeonDef } from '../../dungeon/config/dungeon-registry';
 import {
     SetOutDialogComponent,
     type SetOutResult,
     type SetOutVisit,
-} from '../../../shared/components/dialog/set-out-dialog/set-out-dialog.component';
+} from '../../dungeon/ui/dialog/set-out-dialog/set-out-dialog.component';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { WorldMapArtService } from './world-map-art.service';
 

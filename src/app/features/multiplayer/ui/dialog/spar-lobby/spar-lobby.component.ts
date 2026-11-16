@@ -7,7 +7,7 @@ import type { DojoHazards, DojoItems, DojoMode } from '../../../lib/dojo-ruleset
 import { teamLetter, teamShape } from '../../../lib/dojo-ruleset';
 import { SparBettingComponent } from './spar-betting.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { freshSeed } from '../../../../../shared/lib/dungeon/rng';
+import { freshSeed } from '../../../../dungeon/lib/rng';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**

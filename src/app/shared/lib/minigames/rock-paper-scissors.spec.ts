@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mulberry32 } from '@singularity/pmd-contracts';
 
 import { BALANCE } from '../../config/balance.config';
-import { resetGameplayRng, setGameplayRng } from '../dungeon/rng';
+import { resetGameplayRng, setGameplayRng } from '../../../features/dungeon/lib/rng';
 import {
     RPS_THROWS,
     counterTo,

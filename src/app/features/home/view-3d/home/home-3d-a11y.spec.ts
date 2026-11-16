@@ -17,7 +17,7 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { Home3dOverlayComponent } from '../../ui/home-3d/home-3d-overlay.component';
 import { HomeEditorComponent } from '../../ui/home-editor/home-editor.component';
-import { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
 import { FakeEditorPad, FakeHomeSave } from '../../../../../testing/home-editor-fakes';
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';

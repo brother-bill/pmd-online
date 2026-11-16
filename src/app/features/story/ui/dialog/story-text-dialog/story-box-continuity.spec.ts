@@ -7,9 +7,9 @@ import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { StoryTextDialogComponent } from './story-text-dialog.component';
 import type { StoryTextData } from './story-text-dialog.component';
-import type { PortraitVariant } from '../../../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import { PortraitLoaderService } from '../../../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import { pickPortraitFace } from '../../../../../shared/lib/dungeon/dungeon-player/portrait-face';
+import type { PortraitVariant } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { pickPortraitFace } from '../../../../dungeon/lib/dungeon-player/portrait-face';
 import { StorySayService } from '../../../../../core/services/dialog/story-say.service';
 
 /**

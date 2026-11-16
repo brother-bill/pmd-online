@@ -5,7 +5,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { ACT1_CAMPAIGN } from '../../../features/story/lib/campaigns';
 import { DatabaseService } from '../database/database.service';
-import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../../features/dungeon/services/dungeon-run.service';
 import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
 import { forgetParty } from '../../../features/multiplayer/services/remembered-party';
 import { forgetWorld } from '../../../features/multiplayer/services/remembered-world';

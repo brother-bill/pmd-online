@@ -1,6 +1,6 @@
-import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { peerSpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
-import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { peerSpriteVariant } from '../../dungeon/lib/dungeon-player/sprite-variant';
+import type { SpriteVariant } from '../../dungeon/lib/dungeon-player/sprite-variant';
 import type { Home3dChatLine, Home3dKeyedActorFrame, Home3dRoomFrame } from '../services/home-3d-overlay.service';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import { peerFacing } from '../../multiplayer/lib/presence-pose';

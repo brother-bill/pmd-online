@@ -15,7 +15,7 @@ import { PendingGrantStore } from './pending-grant.store';
 import { ItemGrantService } from './item-grant.service';
 import { fakeDatabaseService } from '../database/database.testing';
 import type { PmdPendingGrant } from '../database/database.service';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { rankForRp } from '../../../features/dungeon/lib/progression';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { stackCapFor } from '../../../shared/lib/items/item-stacking';
 import { homeStorageCap } from '../../../shared/lib/items/storage-pools';

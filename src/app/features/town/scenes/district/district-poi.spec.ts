@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
-import type { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import type { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { TALK_TO_KEY, isInteractableKey } from './district-interactables';
 import type { DistrictInteractable } from './district-interactables';
 import type { MapPoint, MapRect } from './district-map';

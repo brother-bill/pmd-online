@@ -18,7 +18,7 @@ import {
     CAFE_STOVE_FRAMES,
     CAFE_SURFACE_LIFT,
 } from '../../../shared/config/restaurant/cafe-furniture';
-import { DUNGEON_SPAWN_TABLES } from '../../../shared/config/dungeon-spawn-tables.generated';
+import { DUNGEON_SPAWN_TABLES } from '../../../features/dungeon/config/dungeon-spawn-tables.generated';
 import type { CellKind } from '../../../shared/config/restaurant/blueprints';
 import { DEFAULT_BLUEPRINT_ID, getBlueprint } from '../../../shared/config/restaurant/blueprints';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
@@ -106,8 +106,8 @@ import { KitchenView } from './kitchen-view';
 import {
     peerSpriteVariant,
     spriteVariantFor,
-} from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
-import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+} from '../../../features/dungeon/lib/dungeon-player/sprite-variant';
+import type { SpriteVariant } from '../../../features/dungeon/lib/dungeon-player/sprite-variant';
 import type { KitchenLayer, KitchenLayerContext } from './kitchen-layers';
 import type { KitchenGrid } from '../../../shared/lib/kitchen/kitchen-grid';
 import { drawStationArt } from './stations/station-art';

@@ -19,8 +19,8 @@ import { STARTER_HOME_FAMILIES, STARTER_HOME_THEMES, starterHomeTheme, starterTe
 import type { StarterHomeTheme } from '../../features/home/config/starter-home.config';
 import { CAMP_IDS } from './terrain-registry';
 import { houseSheetGeometryValid, houseSheetUsable, resolveHouseVisual } from '../../features/home/lib/house-visual';
-import { sheetFrameName } from '../lib/dungeon/sheets/sheet-manifest';
-import type { SheetEntry } from '../lib/dungeon/sheets/sheet-manifest';
+import { sheetFrameName } from '../../features/dungeon/lib/sheets/sheet-manifest';
+import type { SheetEntry } from '../../features/dungeon/lib/sheets/sheet-manifest';
 import STAGED_ENTRIES from '../../../../docs/art/themed-house-2474/staging/objects/manifest-entries.json';
 import ACCEPTANCE from '../../../../docs/art/themed-house-2474/accepted/acceptance.json';
 

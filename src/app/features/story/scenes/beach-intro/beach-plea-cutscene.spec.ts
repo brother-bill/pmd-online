@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StageActor, StagePoint } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { StageActor, StagePoint } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import type { StoryLine, StoryTextResult } from '../../ui/dialog/story-text-dialog/story-text-dialog.component';
 import { StoryScript } from '../../lib/story-script';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { DungeonConfig } from '../../../../shared/config/dungeon.config';
+import { DungeonConfig } from '../../../dungeon/config/dungeon.config';
 import { tutorialCast } from '../../config/tutorial.config';
 import { TUTORIAL_LINES } from '../../config/tutorial-lines';
 import { BEACH_STAGE } from './beach-stage';
-import { centredWorldView, offViewPoint } from '../../../../shared/lib/dungeon/cutscene/off-view';
+import { centredWorldView, offViewPoint } from '../../../dungeon/lib/cutscene/off-view';
 import { GAME_HEIGHT, MAX_GAME_ASPECT } from '../../../../core/components/phaser-game/game-aspect';
 import {
     PLEA_CHOICE_ID,

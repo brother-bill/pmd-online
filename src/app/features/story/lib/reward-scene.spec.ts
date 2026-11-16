@@ -1,8 +1,8 @@
 import { vi } from 'vitest';
 import { enInstant } from '../../../../testing/en-pack';
 import type { StoryLine } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
-import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
-import type { CutsceneStage, StageActor, StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { CutsceneDirector } from '../../dungeon/lib/cutscene/cutscene-director';
+import type { CutsceneStage, StageActor, StagePoint } from '../../dungeon/lib/cutscene/cutscene-stage';
 import {
     handoutLine,
     playRewardScene,

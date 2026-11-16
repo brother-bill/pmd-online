@@ -123,7 +123,7 @@ export interface MinigameDef<S, M> {
    time pressure, §8) free.
 2. **RNG is the table seed only.** Games that need randomness (the
    Concentration shuffle, Munchlax's move choice) draw from a PRNG seeded
-   from `tableSeed` through the shared helpers in `shared/lib/dungeon/rng.ts`
+   from `tableSeed` through the shared helpers in `features/dungeon/lib/rng.ts`
    (`chance()` / `randInt()` / `pick()`, one draw each — `CLAUDE.md`). The
    table seed is chosen by the opener and carried in `tblOpen`, so the
    shuffle is bucket 1 (doc 10 §2.1): identical everywhere by construction.

@@ -17,11 +17,11 @@ import type { EffectRef } from '@angular/core';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
 import { MARKET_CONFIG, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
-import { getDungeonById, missionFloorFor } from '../../../../../shared/config/dungeon-registry';
+import { getDungeonById, missionFloorFor } from '../../../../dungeon/config/dungeon-registry';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdMissionDoc, PmdRunState } from '../../../../../core/services/database/database.service';
-import { PIT_ID, PIT_NAME } from '../../../../../shared/config/pit-config';
+import { PIT_ID, PIT_NAME } from '../../../../dungeon/config/pit-config';
 import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -37,22 +37,22 @@ import {
 import { availableNotices, noticeSeenFlag } from '../../../config/board-notices';
 import { BOARD } from '../../../../../shared/config/balance.config';
 import type { StoryQuestDef } from '../../../../story/config/story-quests';
-import { rankForRp } from '../../../../../shared/lib/dungeon/progression';
+import { rankForRp } from '../../../../dungeon/lib/progression';
 import { DatabaseService } from '../../../../../core/services/database/database.service';
 import {
     RESCUE_REWARD_RP,
     RescueService,
     rescueJobToMission,
     rescueJobIdFrom,
-} from '../../../../../core/services/rescue/rescue.service';
-import type { RescueCompletionResult, RescueJob } from '../../../../../core/services/rescue/rescue.service';
-import { offerRescueReclaim } from '../../../../../core/services/rescue/rescue-reclaim';
-import { rescueClaimTime, hasLiveRescueDeadline } from '../../../../../core/services/rescue/rescue-claim-time';
-import { RescueCodeDialogComponent } from '../../../../../shared/components/dialog/rescue-code-dialog/rescue-code-dialog.component';
+} from '../../../../dungeon/services/rescue.service';
+import type { RescueCompletionResult, RescueJob } from '../../../../dungeon/services/rescue.service';
+import { offerRescueReclaim } from '../../../../dungeon/services/rescue-reclaim';
+import { rescueClaimTime, hasLiveRescueDeadline } from '../../../../dungeon/services/rescue-claim-time';
+import { RescueCodeDialogComponent } from '../../../../dungeon/ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import type {
     RescueCodeDialogData,
     RescueCodeDialogResult,
-} from '../../../../../shared/components/dialog/rescue-code-dialog/rescue-code-dialog.component';
+} from '../../../../dungeon/ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { StoryDirectorService } from '../../../../story/services/story-director.service';
@@ -67,9 +67,9 @@ import { PmdCursorListDirective } from '../../../../../shared/components/cursor-
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
-import { missionBoardView } from '../../../../../shared/lib/missions/mission-status';
-import { claimRewardScene } from '../../../../../shared/lib/missions/claim-reward-scene';
-import { isBoardClaimOpen } from '../../../../../shared/lib/missions/board-claim-window';
+import { missionBoardView } from '../../../../dungeon/lib/missions/mission-status';
+import { claimRewardScene } from '../../../../dungeon/lib/missions/claim-reward-scene';
+import { isBoardClaimOpen } from '../../../../dungeon/lib/missions/board-claim-window';
 import { RewardSceneService } from '../../../../story/services/reward-scene.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx-ui';

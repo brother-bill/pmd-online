@@ -11,7 +11,7 @@ import type { TradePhase, TradeView } from '../lib/trade/trade-machine';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { DungeonRunService } from '../../../core/services/dungeon-run/dungeon-run.service';
+import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { PartySessionService } from './party-session.service';
 import { TableSessionService } from './table-session.service';
 import { RestaurantSessionService } from '../../../core/services/restaurant/restaurant-session.service';

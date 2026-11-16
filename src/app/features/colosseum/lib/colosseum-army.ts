@@ -6,7 +6,7 @@ import {
     COLOSSEUM_RECRUIT_POOLS,
     type ColosseumRecruitTier,
 } from '../config/colosseum.config';
-import { mixSeed } from '../../../shared/lib/dungeon/rng';
+import { mixSeed } from '../../dungeon/lib/rng';
 import { pmdGenerations } from '../../../shared/lib/pokemon-data';
 import type { ColosseumBank } from './colosseum-bank';
 import { ladderRowFor, type ArmyOpponent } from './colosseum-opponents';

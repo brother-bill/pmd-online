@@ -40,7 +40,7 @@ import { HOME_3D_CAMERA_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../.
 import { keyName } from '../../../../shared/components/dialog/controls-dialog/controls-labels';
 import { HOME_STYLES, homeStyleTrim, roomSurfaces } from '../../config/home-style.config';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
-import { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { footprintSize, type Cell, type PlacedItem, type RoomLayout } from '../../lib/placement';
 import { isOutdoorRoom } from '../../lib/yard-ground';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';

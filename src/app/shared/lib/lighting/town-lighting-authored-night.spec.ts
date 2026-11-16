@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newYorkTime } from '../../../../testing/civil-time';
-import { sheetFrameName } from '../dungeon/sheets/sheet-manifest';
+import { sheetFrameName } from '../../../features/dungeon/lib/sheets/sheet-manifest';
 import { houseNightFrame } from '../../../features/home/lib/house-visual';
 import type { ResolvedHouseVisual } from '../../../features/home/lib/house-visual';
 import { lightingAtMinute, mixTint } from './lighting-clock';

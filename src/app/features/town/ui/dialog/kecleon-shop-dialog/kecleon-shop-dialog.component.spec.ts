@@ -33,7 +33,7 @@ import { PendingGrantStore } from '../../../../../core/services/grant/pending-gr
 import { WardrobeOwnershipService } from '../../../../../core/services/wardrobe/wardrobe-ownership.service';
 import type { PmdTownRecords } from '../../../../../core/services/database/database.service';
 import type { TownRecordsMutation } from '../../../../../core/services/save/save.service';
-import { rankForRp } from '../../../../../shared/lib/dungeon/progression';
+import { rankForRp } from '../../../../dungeon/lib/progression';
 import { describeItem, getItemDef } from '../../../../../shared/config/item-registry';
 
 /** The shop's day — what `DailyCycleService` would resolve. */

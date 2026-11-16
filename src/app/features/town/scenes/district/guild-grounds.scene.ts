@@ -7,7 +7,7 @@ import {
     playCafeVisitor,
 } from './act2-cafe-cutscene';
 import { ACT3_SOUL_DEW_DEX_NOS, SOUL_DEW_BEAT, playSoulDew } from './act3-soul-dew-cutscene';
-import { LATIAS_HOME_CHOICE_ID } from '../../../../core/scenes/dungeon/keeper-scenes.act2';
+import { LATIAS_HOME_CHOICE_ID } from '../../../dungeon/scenes/keeper-scenes.act2';
 import { ColosseumGateService } from '../../../colosseum/services/colosseum-gate.service';
 import { lightingAtTime, lightingPhaseAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { GUILD_GROUNDS_LIGHTING, GUILD_GROUNDS_OPENINGS, GuildOpeningLight } from './guild-grounds-lighting';
@@ -40,7 +40,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 // The concrete scenes this map hands off to, imported directly rather than
 // through `scenes/index` — the barrel exports this file too, and a cycle
 // through it resolves to `undefined` at construction time.
-import { DungeonScene } from '../../../../core/scenes/dungeon/dungeon.scene';
+import { DungeonScene } from '../../../dungeon/scenes/dungeon.scene';
 import { PersonalityQuizScene } from '../../../story/scenes/personality-quiz/personality-quiz.scene';
 import type { PersonalityQuizSceneData } from '../../../story/scenes/personality-quiz/quiz-return';
 import { ChatService } from '../../../multiplayer/services/chat.service';
@@ -48,12 +48,12 @@ import { DatabaseService } from '../../../../core/services/database/database.ser
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import { TownRecordsService } from '../../services/town-records.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
-import { SheetLoaderService } from '../../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { FeatureGateService } from '../../services/feature-gate.service';
 import { getTownFeature } from '../../config/town-features';
 import { dailySpecial } from '../../../../core/scenes/restaurant/daily-special';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
-import { stillFrameName } from '../../../../shared/lib/dungeon/sheets/animated-prop';
+import { stillFrameName } from '../../../dungeon/lib/sheets/animated-prop';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
 import { TeamLogDialogComponent } from '../../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { KecleonShopDialogComponent } from '../../ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
@@ -67,15 +67,15 @@ import {
     type DojoBoutChoice,
     type DojoChoice,
 } from '../../ui/dialog/dojo-dialog/dojo-dialog.component';
-import { LevelSyncDialogComponent } from '../../../../shared/components/dialog/level-sync-dialog/level-sync-dialog.component';
+import { LevelSyncDialogComponent } from '../../../dungeon/ui/dialog/level-sync-dialog/level-sync-dialog.component';
 import type {
     LevelSyncBriefRow,
     LevelSyncData,
-} from '../../../../shared/components/dialog/level-sync-dialog/level-sync-dialog.component';
+} from '../../../dungeon/ui/dialog/level-sync-dialog/level-sync-dialog.component';
 import { getDojoBout, getDojoRuleset } from '../../config/dojo.config';
 import type { DojoBout } from '../../config/dojo.config';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
-import { previewLevelSync } from '../../../../shared/lib/dungeon/dojo/level-sync';
+import { previewLevelSync } from '../../../dungeon/lib/dojo/level-sync';
 import {
     YARD_OPENING_BEAT,
     YARD_OPENING_DEX_NOS,
