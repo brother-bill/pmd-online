@@ -1,6 +1,6 @@
 import { isCampSlug } from '../../config/camps.config';
 import type { CampSlug } from '../../config/camps.config';
-import { friendAreaFor } from '../../../../shared/lib/zone/friend-area';
+import { friendAreaFor } from '../../../town/lib/zone/friend-area';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data/pmd-generations';
 import { newestRecruitFirst } from '../../../../shared/lib/roster/recruit-order';
 

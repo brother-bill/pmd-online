@@ -1,6 +1,6 @@
 import { BALANCE } from './balance.config';
-import { DOJO_BELTS } from './dojo.config';
-import type { DojoBelt } from './dojo.config';
+import { DOJO_BELTS } from '../../features/town/config/dojo.config';
+import type { DojoBelt } from '../../features/town/config/dojo.config';
 import { FLOWER_SPECIES } from './flower-genetics';
 import type { FlowerSpecies } from './flower-genetics';
 

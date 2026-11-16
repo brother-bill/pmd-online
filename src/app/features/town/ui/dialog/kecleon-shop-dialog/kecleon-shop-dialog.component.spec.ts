@@ -1,0 +1,1365 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { Subject, NEVER } from 'rxjs';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { PmdHoverDetailDirective } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
+import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
+import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { TranslateService } from '@ngx-translate/core';
+import { KecleonShopDialogComponent } from './kecleon-shop-dialog.component';
+import { SaveService } from '../../../../../core/services/save/save.service';
+import { SyncService } from '../../../../../core/services/sync/sync.service';
+import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
+import { ProgressService } from '../../../../../core/services/progress/progress.service';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { EmoteService } from '../../../../../core/services/emote/emote.service';
+import { TownRecordsService } from '../../../services/town-records.service';
+import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
+import { SWATCH_LIST } from '../../../../../shared/config/swatch-registry';
+import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
+import { DailyCycleService } from '../../../services/daily-cycle.service';
+import {
+    SHOP_PRICING,
+    WORKSHOP_STATIONS,
+    dailyShopStock,
+    scrollWareRecipe,
+    wardrobeShelf,
+    wardrobeWareAccessory,
+    workshopShelf,
+} from '../../../config/shop.config';
+import { PendingGrantStore } from '../../../../../core/services/grant/pending-grant.store';
+import { WardrobeOwnershipService } from '../../../../../core/services/wardrobe/wardrobe-ownership.service';
+import type { PmdTownRecords } from '../../../../../core/services/database/database.service';
+import type { TownRecordsMutation } from '../../../../../core/services/save/save.service';
+import { rankForRp } from '../../../../../shared/lib/dungeon/progression';
+import { describeItem, getItemDef } from '../../../../../shared/config/item-registry';
+
+/** The shop's day — what `DailyCycleService` would resolve. */
+const TODAY = '2026-09-27';
+
+/**
+ * The Kecleon counter after the icon-grid migration (doc 29 §6c).
+ *
+ * Three things are asserted that are not just "it still renders":
+ *
+ * - the three tabs share ONE list (the change doc 29 §7 asked for — six
+ *   hover handlers across three lists became one cursor), and it is now an
+ *   Aria grid, with the single tab stop that buys;
+ * - switching tabs sends the cursor home, because a cursor left in a shorter
+ *   shelf points at nothing and the grid's page is derived from it;
+ * - every cell says in WORDS what the icon cannot — the name, the price, the
+ *   stock, and the reason it cannot be pressed — on the cell's own label and
+ *   in the Buy panel beside the grid, the one place a ware's details are
+ *   shown (owner playtest 2026-11-13). "Not enough Poké" in particular must
+ *   never be a dead control (§6c).
+ *
+ * jsdom has no layout, so `appPmdIconGrid` cannot measure a window and the
+ * `BALANCE.iconGrid*` fallbacks stand — which is what keeps the counts here
+ * predictable and the whole observable surface DOM attributes and nodes.
+ */
+
+const BAG = [
+    { itemId: 'oran-berry', qty: 12, stickyQty: 0 },
+    { itemId: 'apple', qty: 4, stickyQty: 4 },
+];
+
+describe('KecleonShopDialogComponent', () => {
+    let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
+
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
+            imports: [KecleonShopDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DIALOG_DATA, useValue: { kind: 'items' } },
+                { provide: TranslateService, useValue: { instant: (key: string) => key } },
+                {
+                    provide: SaveService,
+                    useValue: {
+                        profileChanges: () => NEVER,
+                        getProfile: async () => ({ money: 900, rankPoints: 0 }),
+                        getLeader: async () => null,
+                        getBag: async () => BAG,
+                        canAddToBag: async () => true,
+                        spendMoney: async () => true,
+                        addToBag: async () => true,
+                        removeFromBag: async () => true,
+                        earnMoney: async () => undefined,
+                    },
+                },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: TODAY }) } },
+                { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
+                { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
+            ],
+        }).compileComponents();
+    });
+
+    async function render(): Promise<HTMLElement> {
+        fixture = TestBed.createComponent(KecleonShopDialogComponent);
+        fixture.detectChanges();
+        // The loads are untracked promises, which zoneless `whenStable()`
+        // does not wait for — drain the macrotask queue instead.
+        for (let i = 0; i < 3; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 3; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+    }
+
+    function clickTab(el: HTMLElement, name: string): void {
+        const tab = [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(
+            b => b.textContent!.trim() === name,
+        )!;
+        tab.click();
+        fixture.detectChanges();
+    }
+
+    /** Every icon cell on the shelf, in reading order. */
+    function cells(el: HTMLElement): HTMLElement[] {
+        return [...el.querySelectorAll<HTMLElement>('.grid [role="gridcell"]')];
+    }
+
+    function cellButton(el: HTMLElement, at: number): HTMLButtonElement {
+        return cells(el)[at].querySelector<HTMLButtonElement>('button')!;
+    }
+
+    /** Press one cell: it is selected and the panel's button takes focus. */
+    async function openCell(el: HTMLElement, at: number): Promise<void> {
+        cellButton(el, at).click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+    }
+
+    const panelTitle = (el: HTMLElement): string =>
+        el.querySelector('.panel .panel-title')!.textContent!.trim();
+    const panelButton = (el: HTMLElement): HTMLButtonElement =>
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!;
+
+    /** A pointer event jsdom can build, carrying the type the gate reads. */
+    function pointerEnter(target: Element, pointerType: string): void {
+        const event = new Event('pointerenter', { bubbles: false });
+        Object.defineProperty(event, 'pointerType', { value: pointerType });
+        target.dispatchEvent(event);
+    }
+
+
+    /**
+     * One shelf's grid exists at a time — the tabs share ONE list in the
+     * sense doc 29 §7b meant (one cursor, one rail, one row shape), not by
+     * keeping a stale grid alive under a new label.
+     */
+    it('shows only the selected shelf, with one rail and one tab stop', async () => {
+        const el = await render();
+        for (const name of ['Buy', 'Sell', 'Buy']) {
+            clickTab(el, name);
+            expect(el.querySelectorAll('.grid')).toHaveLength(1);
+            expect(el.querySelectorAll('app-pmd-cursor-rail')).toHaveLength(1);
+            // ONE tab stop for the whole grid — the roving tabindex is the
+            // point of picking the Aria grid over a column of buttons.
+            expect(el.querySelectorAll('.grid [tabindex="0"]')).toHaveLength(1);
+            // The tab strip is really a tab strip: a selected tab, a panel it
+            // controls, and the panel named by it.
+            const selected = el.querySelector('[role="tab"][aria-selected="true"]')!;
+            expect(selected.textContent!.trim()).toBe(name);
+            const panel = el.querySelector('[role="tabpanel"]:not([inert])')!;
+            expect(panel.getAttribute('aria-labelledby')).toBe(selected.id);
+            expect(selected.getAttribute('aria-controls')).toBe(panel.id);
+        }
+        clickTab(el, 'Sell');
+        expect(cells(el)).toHaveLength(BAG.length);
+    });
+
+    it('states real grid semantics, numbered against the whole shelf', async () => {
+        const el = await render();
+        const grid = el.querySelector('.grid')!;
+        expect(grid.getAttribute('role')).toBe('grid');
+        expect(grid.getAttribute('aria-label')).toBe('Kecleon Shop stock');
+        expect(grid.getAttribute('aria-colcount')).toBe(String(BALANCE.iconGridColumns));
+        const rows = grid.querySelectorAll('[role="row"]');
+        expect(rows.length).toBeGreaterThan(0);
+        // The row number counts from the WHOLE list, not from the page.
+        expect(rows[0].getAttribute('aria-rowindex')).toBe('1');
+        expect(Number(grid.getAttribute('aria-rowcount'))).toBeGreaterThanOrEqual(rows.length);
+        expect(cells(el).length).toBeGreaterThan(0);
+        expect(cells(el)[0].getAttribute('aria-colindex')).toBe('1');
+    });
+
+    it('replaces the scrollbar with a named rail', async () => {
+        const el = await render();
+        const rail = el.querySelector('app-pmd-cursor-rail')!;
+        expect(rail.querySelector('.counter')!.textContent!.trim()).toContain('list_nav.page');
+        const chevrons = rail.querySelectorAll('.chev');
+        expect(chevrons).toHaveLength(2);
+        for (const chev of chevrons) expect(chev.getAttribute('aria-label')).toBeTruthy();
+    });
+
+    /**
+     * Left where it was, the cursor survives into a shorter tab and points at
+     * a ware that is no longer on the shelf — and the grid derives its PAGE
+     * from the cursor, so the window would open on a page that is not there.
+     */
+    it('sends the cursor home when the tab changes', async () => {
+        const el = await render();
+        const active = () => el.querySelector('.icon.pmd-cursor-active');
+        cellButton(el, 1).focus();
+        fixture.detectChanges();
+        expect(active()).toBe(cellButton(el, 1));
+
+        clickTab(el, 'Sell');
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(active()).toBe(cellButton(el, 0));
+        // …and the Aria grid's roving tabindex comes home with it, or the
+        // next Tab into the shelf lands where the cursor is not. That is what
+        // the per-panel rebuild buys: ngGrid owns its own active cell and has
+        // no API to move it, so a grid that survived the switch would keep
+        // this on the previous shelf's cell.
+        expect(el.querySelector('.grid [tabindex="0"]')).toBe(cellButton(el, 0));
+    });
+
+    /**
+     * A tabpanel is only a tab stop when it holds nothing focusable (APG);
+     * ours holds a roving grid, which is already its own single stop.
+     * `@angular/aria` said otherwise unconditionally and had to be patched
+     * out (#219); the shared strip's panel is a plain div this dialog writes
+     * itself, so it is true by construction now — but it is exactly the kind
+     * of thing that comes back when somebody adds a `tabindex` to make
+     * scripted focus work, which is why the assertion stays.
+     */
+    it('keeps the tabpanel out of the tab sequence, leaving the grid as the tab stop', async () => {
+        const el = await render();
+        const pane = el.querySelector<HTMLElement>('[role="tabpanel"]')!;
+        expect(pane.querySelector('[role="grid"]')).not.toBeNull();
+        expect(pane.getAttribute('tabindex')).toBeNull();
+
+        // One tab stop inside the pane, and it is the roving cursor's cell.
+        const stops = [...pane.querySelectorAll<HTMLElement>('[tabindex="0"]')];
+        expect(stops).toHaveLength(1);
+        expect(cells(el)[0].contains(stops[0])).toBe(true);
+    });
+
+    /**
+     * An icon alone says less than a row ever did, so the name, the price and
+     * the stock have to be somewhere a keyboard can reach: the cell's own
+     * label, and the Buy panel, which follows the cursor that `(focus)` moves.
+     */
+    it('names every cell in words, and the Buy panel follows the cursor', async () => {
+        const el = await render();
+        clickTab(el, 'Sell');
+        const label = cellButton(el, 0).getAttribute('aria-label')!;
+        expect(label).toContain('oran-berry');
+        expect(label).toContain('story.shop.grid.price');
+        expect(label).toContain('story.shop.grid.owned');
+        // The badge on the icon is the price, not the count.
+        expect(cellButton(el, 0).querySelector('.tag')!.textContent!.trim()).toMatch(/^\d+$/);
+
+        // The panel is up before anything is pressed: the cursor's ware.
+        expect(panelTitle(el)).toBe('oran-berry');
+        cellButton(el, 1).focus();
+        fixture.detectChanges();
+        expect(panelTitle(el)).toBe('apple');
+        expect(el.querySelector('.panel-desc')!.textContent).toBe(describeItem('apple'));
+    });
+
+    /**
+     * Owner playtest 2026-11-13: "we shouldn't repeat the item details twice.
+     * we should keep the details in the Buy panel." The description used to
+     * be on the tile, in a hover card, in the footer's info line and in the
+     * panel at once; now the panel is the only place it is drawn.
+     */
+    it('draws a ware’s description once, in the Buy panel, and opens no hover card', async () => {
+        const el = await render();
+        const first = cellButton(el, 0);
+        first.focus();
+        fixture.detectChanges();
+        const key = (fixture.componentInstance as unknown as { selected(): { key: string } }).selected().key;
+        const description = describeItem(key);
+        expect(description.length).toBeGreaterThan(0);
+        const occurrences = (el.textContent ?? '').split(description).length - 1;
+        expect(occurrences).toBe(1);
+        expect(el.querySelector('.panel-desc')!.textContent).toBe(description);
+        expect(el.querySelector('.info')).toBeNull();
+        expect(el.querySelector('.tile-desc')).toBeNull();
+        // The F / Y shortcut stays; its card does not.
+        const hover = fixture.debugElement.query(By.directive(PmdHoverDetailDirective));
+        expect(hover.injector.get(PmdHoverDetailDirective).hoverDetailPreview()).toBe(false);
+    });
+
+    /**
+     * A pointer passing over a cell changes nothing: the panel follows the
+     * cursor, so a mouse can travel to the panel's Buy button without the
+     * panel switching to whatever it crossed, and a tap never pre-selects
+     * before its own press (doc 29 §3.4).
+     */
+    it('keeps the panel on the selected ware while a pointer passes over others', async () => {
+        const el = await render();
+        clickTab(el, 'Sell');
+        pointerEnter(cellButton(el, 1), 'mouse');
+        pointerEnter(cellButton(el, 1), 'touch');
+        cellButton(el, 1).dispatchEvent(new Event('pointerover', { bubbles: true }));
+        fixture.detectChanges();
+        expect(panelTitle(el)).toBe('oran-berry');
+    });
+
+    /**
+     * A tap or a click on a cell is how a phone reads a ware and buys it: the
+     * cell is selected, the panel shows it, and focus is on its button so
+     * the next press (or Enter) trades. Escape there goes back to the cell,
+     * not out of the counter, and the panel stays.
+     */
+    it('selects a pressed cell into the panel, focuses its button, and Escape comes back', async () => {
+        const el = await render();
+        clickTab(el, 'Sell');
+        await openCell(el, 0);
+        expect(el.querySelectorAll('.panel')).toHaveLength(1);
+        // The grid is still there beside it.
+        expect(el.querySelectorAll('.grid')).toHaveLength(1);
+        expect(panelTitle(el)).toBe('oran-berry');
+        expect(panelButton(el).textContent!.trim()).toBe('Sell');
+        expect(document.activeElement).toBe(panelButton(el));
+
+        panelButton(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(TestBed.inject(DialogRef).close).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(cellButton(el, 0));
+        expect(panelTitle(el)).toBe('oran-berry');
+    });
+
+    it('sells through the panel, says so, and keeps focus there while there is more', async () => {
+        const save = TestBed.inject(SaveService);
+        const remove = vi.spyOn(save, 'removeFromBag');
+        const earn = vi.spyOn(save, 'earnMoney');
+        const el = await render();
+        clickTab(el, 'Sell');
+        await openCell(el, 0);
+        panelButton(el).click();
+        await settle();
+        expect(remove).toHaveBeenCalledWith('oran-berry', 1);
+        expect(earn).toHaveBeenCalled();
+        expect(el.querySelector('.notice')!.textContent).toContain('Sold');
+        // Still twelve berries in the (stubbed) bag: one more press sells one more.
+        expect(document.activeElement).toBe(panelButton(el));
+        expect(panelTitle(el)).toBe('oran-berry');
+    });
+
+    /**
+     * The hover card's move (owner, 2026-09-29) survives the card: F / Y on a
+     * focused cell runs the panel's button, focus stays on the cell — and a
+     * pile the panel refuses, the shortcut refuses too.
+     */
+    it('sells the focused ware on F without leaving the shelf', async () => {
+        const save = TestBed.inject(SaveService);
+        const remove = vi.spyOn(save, 'removeFromBag');
+        const el = await render();
+        clickTab(el, 'Sell');
+        const f = (at: number) => {
+            cellButton(el, at).focus();
+            fixture.detectChanges();
+            cellButton(el, at).dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'f', bubbles: true, cancelable: true }),
+            );
+        };
+        f(1);
+        await settle();
+        expect(remove).not.toHaveBeenCalled();
+        f(0);
+        await settle();
+        expect(remove).toHaveBeenCalledWith('oran-berry', 1);
+        expect(document.activeElement).toBe(cellButton(el, 0));
+        expect(el.querySelector('.notice')!.textContent).toContain('Sold');
+    });
+
+    /** The shortcut is named where the button is, in the device's words. */
+    it('names the F shortcut beside the button, and not for a refused one', async () => {
+        const el = await render();
+        clickTab(el, 'Sell');
+        expect(el.querySelector('.panel-hint')!.textContent).toContain('story.shop.grid.shortcut');
+        cellButton(el, 1).focus();
+        fixture.detectChanges();
+        expect(el.querySelector('.panel-hint')).toBeNull();
+    });
+
+    /**
+     * A pile Kecleon will not take IS refused at the control — and the reason
+     * is on the line above it, so the button is never dead for a reason
+     * nobody stated. Marker AND word, never colour alone (1.4.1).
+     */
+    it('refuses a fully stuck pile, and says which', async () => {
+        const el = await render();
+        clickTab(el, 'Sell');
+        // The apple is ×4 with all four stuck.
+        const stuck = cellButton(el, 1);
+        expect(stuck.classList.contains('blocked')).toBe(true);
+        expect(stuck.querySelector('.mark')!.textContent!.trim()).toBe('✕');
+        expect(stuck.getAttribute('aria-label')).toContain('story.shop.grid.allStuck');
+
+        // A real press focuses the cell first (jsdom's click() does not).
+        stuck.focus();
+        await openCell(el, 1);
+        expect(panelButton(el).disabled).toBe(true);
+        expect(el.querySelector('.panel-sub')!.textContent).toContain('story.shop.grid.allStuck');
+        // A disabled button cannot hold focus, so the press leaves it on the cell.
+        expect(document.activeElement).toBe(stuck);
+    });
+
+    /**
+     * §6c's rule: "you can't afford this" is a spoken reason, never a
+     * silently disabled control. The ⚠ marker and the words say it before the
+     * press; pressing it gets Kecleon's own refusal.
+     */
+    it('states a shortfall in words and still lets you press Buy', async () => {
+        const save = TestBed.inject(SaveService);
+        vi.spyOn(save, 'getProfile').mockResolvedValue({
+            money: 0,
+            rankPoints: 0,
+        } as Awaited<ReturnType<SaveService['getProfile']>>);
+        vi.spyOn(save, 'spendMoney').mockResolvedValue(false);
+        const el = await render();
+        const broke = cellButton(el, 0);
+        expect(broke.classList.contains('blocked')).toBe(false);
+        expect(broke.querySelector('.mark')!.textContent!.trim()).toBe('⚠');
+        expect(broke.getAttribute('aria-label')).toContain('story.shop.grid.cantAfford');
+        expect(el.querySelector('.panel-sub')!.textContent).toContain('story.shop.grid.cantAfford');
+
+        await openCell(el, 0);
+        const buy = panelButton(el);
+        expect(buy.disabled).toBe(false);
+        buy.click();
+        await settle();
+        expect(el.querySelector('.notice')!.textContent).toContain('short on Poké');
+    });
+
+    it('names an empty shelf explicitly and keeps a focus destination', async () => {
+        vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([]);
+        const el = await render();
+        clickTab(el, 'Sell');
+        expect(el.querySelector('.cell.empty')!.textContent).toContain('Your bag is empty.');
+        // An empty grid still has somewhere for the roving tabindex to sit,
+        // so a controller can walk back out of it.
+        expect(el.querySelectorAll('.grid [tabindex="0"]')).toHaveLength(1);
+        expect(el.querySelectorAll('app-pmd-cursor-rail')).toHaveLength(1);
+    });
+});
+
+/**
+ * The Wares counter's swatch shelves (doc 22 §5.3), which are gated on the
+ * cleared set and nothing else — the owner's 2026-09-23 report was these
+ * shelves standing empty for dungeons they had cleared.
+ *
+ * `clearedIds` here is a WRITABLE signal, because that is the contract the
+ * real `ProgressService` now keeps: a cloud restore or a clear landing while
+ * the counter is open changes the signal, and the shelf has to follow it
+ * without the dialog being reopened.
+ */
+describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
+    let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
+    let money = 900;
+    const cleared = signal<ReadonlySet<string>>(new Set());
+
+    beforeEach(async () => {
+        cleared.set(new Set());
+        money = 900;
+        await TestBed.configureTestingModule({
+            imports: [KecleonShopDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DIALOG_DATA, useValue: { kind: 'wares' } },
+                { provide: TranslateService, useValue: { instant: (key: string) => key } },
+                {
+                    provide: SaveService,
+                    useValue: {
+                        profileChanges: () => NEVER,
+                        getProfile: async () => ({ money, rankPoints: 0 }),
+                        getLeader: async () => null,
+                        getBag: async () => [],
+                        getStorage: async () => [],
+                        getHome: async () => ({ id: 'main' }),
+                        getTownRecords: async () => ({}),
+                    },
+                },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: TODAY }) } },
+                { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
+                { provide: ProgressService, useValue: { clearedIds: cleared.asReadonly() } },
+                {
+                    provide: EmoteService,
+                    useValue: { owned: signal(new Set<string>()), isOwned: () => false },
+                },
+                { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
+                {
+                    provide: HomeTerrainService,
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                },
+            ],
+        }).compileComponents();
+    });
+
+    async function render(): Promise<HTMLElement> {
+        fixture = TestBed.createComponent(KecleonShopDialogComponent);
+        fixture.detectChanges();
+        for (let i = 0; i < 3; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    function openShelf(el: HTMLElement, name: string): void {
+        const tab = [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(
+            b => b.textContent!.trim() === name,
+        )!;
+        tab.click();
+        fixture.detectChanges();
+    }
+
+    const cellLabels = (el: HTMLElement): string[] =>
+        [...el.querySelectorAll<HTMLElement>('.grid [role="gridcell"] button')].map(
+            b => b.getAttribute('aria-label') ?? '',
+        );
+
+    const empty = (el: HTMLElement): string | null =>
+        el.querySelector('.cell.empty')?.textContent?.trim() ?? null;
+
+    const tinyWoodsWall = SWATCH_LIST.find(
+        s => s.dungeonId === 'tiny-woods' && s.section === 'wall',
+    )!;
+    /** What the shelf names that swatch's cell — its label leads with it. */
+    const tinyWoodsWallName = ITEM_CONFIGS[tinyWoodsWall.id]?.name ?? tinyWoodsWall.id;
+    const listsTinyWoodsWall = (el: HTMLElement): boolean =>
+        cellLabels(el).some(label => label.startsWith(`${tinyWoodsWallName}, `));
+
+    it.each([
+        ['shortcut', 'cancelled'], ['shortcut', 'changed'], ['panel', 'cancelled'], ['panel', 'changed'],
+    ] as const)('stands the %s route down while the %s terrain picker is open, then returns to its cell', async (route, outcome) => {
+        money = 10_000;
+        const media = TestBed.inject(PmdPointerMediaService);
+        vi.spyOn(media, 'finePointer').mockReturnValue(true);
+        const closed = new Subject<unknown>();
+        const dialog = TestBed.inject(DialogService);
+        const el = await render();
+        openShelf(el, 'Ground');
+        const hover = fixture.debugElement.query(By.directive(PmdHoverDetailDirective)).injector.get(PmdHoverDetailDirective);
+        const grid = fixture.debugElement.query(By.directive(PmdIconGridDirective)).injector.get(PmdIconGridDirective);
+        const restore = vi.spyOn(grid, 'restoreCursor');
+        const cell = el.querySelector<HTMLElement>('[role="gridcell"]')!;
+        const button = cell.querySelector<HTMLButtonElement>('button')!;
+        button.focus();
+        fixture.detectChanges();
+        const open = vi.spyOn(dialog, 'open').mockImplementation(
+            () => ({ closed, close: vi.fn() }) as unknown as ReturnType<DialogService['open']>,
+        );
+        let pending: Promise<void>;
+        if (route === 'panel') {
+            button.click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+            pending = new Promise(resolve => setTimeout(resolve, 0));
+        } else {
+            const action = (fixture.componentInstance as unknown as { hoverDetail(): { actions: { run(): unknown }[] } }).hoverDetail().actions[0];
+            pending = action.run() as Promise<void>;
+        }
+        fixture.detectChanges();
+        // No card, ever, and a second F while the picker is up does nothing.
+        expect(hover.isOpen()).toBe(false);
+        hover.runPrimary();
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ data: { price: BALANCE.terrainRepickPrice } }));
+        expect(restore).not.toHaveBeenCalled();
+        if (outcome === 'changed') vi.spyOn(TestBed.inject(HomeTerrainService), 'terrain').mockReturnValue('snow');
+        closed.next(undefined);
+        closed.complete();
+        await pending;
+        await new Promise(resolve => setTimeout(resolve, 0));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(el.querySelector('.notice')!.textContent).toContain(outcome === 'changed' ? 'story.home.terrain.ware.moved' : 'story.home.terrain.ware.kept');
+        expect(restore).toHaveBeenCalledWith(0);
+        expect(hover.isOpen()).toBe(false);
+    });
+
+    it('retires the F action when shop destruction closes its owned terrain picker', async () => {
+        money = 10_000;
+        vi.spyOn(TestBed.inject(PmdPointerMediaService), 'finePointer').mockReturnValue(true);
+        const el = await render();
+        openShelf(el, 'Ground');
+        const closed = new Subject<unknown>();
+        const close = vi.fn(() => { closed.next(undefined); closed.complete(); });
+        vi.spyOn(TestBed.inject(DialogService), 'open').mockReturnValue({ closed, close } as unknown as ReturnType<DialogService['open']>);
+        const dirty = vi.spyOn(TestBed.inject(SyncService), 'markDirty');
+        dirty.mockClear();
+        const hover = fixture.debugElement.query(By.directive(PmdHoverDetailDirective)).injector.get(PmdHoverDetailDirective);
+        const cell = el.querySelector<HTMLElement>('[role="gridcell"]')!;
+        cell.querySelector<HTMLButtonElement>('button')!.focus();
+        fixture.detectChanges();
+        // Exercise the shared async action wrapper, not only buyGround():
+        // it previously registered afterNextRender after this view died.
+        hover.runPrimary();
+        fixture.destroy();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(close).toHaveBeenCalledOnce();
+        expect(dirty).not.toHaveBeenCalled();
+        expect(hover.isOpen()).toBe(false);
+    });
+
+    it('is kept by Sudowoodo, not a Kecleon (owner 2026-10-13)', async () => {
+        const el = await render();
+        expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('Sudowoodo Wares');
+    });
+
+    it('lists the wallpaper of a cleared dungeon', async () => {
+        cleared.set(new Set(['tiny-woods']));
+        const el = await render();
+        openShelf(el, 'Wallpaper');
+        expect(empty(el)).toBeNull();
+        expect(listsTinyWoodsWall(el)).toBe(true);
+    });
+
+    it('re-stocks the open shelf when a clear lands, with no reopen', async () => {
+        const el = await render();
+        openShelf(el, 'Wallpaper');
+        expect(empty(el)).toBe('story.shop.swatches.wallpaper.none-cleared');
+
+        // What a cloud restore (or a clear in another tab) does to the signal.
+        cleared.set(new Set(['tiny-woods']));
+        fixture.detectChanges();
+
+        expect(empty(el)).toBeNull();
+        expect(listsTinyWoodsWall(el)).toBe(true);
+    });
+
+    it('says "clear a dungeon" only when nothing is cleared', async () => {
+        const el = await render();
+        openShelf(el, 'Wallpaper');
+        expect(empty(el)).toBe('story.shop.swatches.wallpaper.none-cleared');
+        openShelf(el, 'Floor');
+        // The Floor shelf also carries the day's floor-decor roll; with
+        // nothing cleared it is only empty if that roll brought none.
+        const floor = empty(el);
+        if (floor !== null) expect(floor).toBe('story.shop.swatches.floor.none-cleared');
+    });
+
+    it('says the clears counted when none of them makes a swatch', async () => {
+        // A clear the registry no longer knows (a renamed dungeon in an old
+        // save) is a clear with no swatch: the shelf is empty, and saying
+        // "clear a dungeon" to someone who has would be the lie reported.
+        cleared.set(new Set(['a-dungeon-that-was-renamed']));
+        const el = await render();
+        openShelf(el, 'Wallpaper');
+        expect(empty(el)).toBe('story.shop.swatches.wallpaper.none-here');
+    });
+});
+
+/**
+ * The counter remembers what it sold (owner playtest, 2026-09-27):
+ *
+ * > "The shop refreshes every time I close the dialog talking to Kecleon. It
+ * > restocks the same items so you can infinitely get more."
+ *
+ * The roll is a pure function of the day, so these drive the REAL dialog
+ * against a save that keeps its town records between two openings — which
+ * is the whole bug: a purchase that only lived in the open dialog's signal.
+ */
+describe('KecleonShopDialogComponent — what Kecleon sold stays sold', () => {
+    let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
+
+    /** A save whose money and town records outlive one dialog. */
+    class CounterSave {
+        money = 10_000;
+        town = { id: 'main' } as PmdTownRecords;
+        profileChanges = () => NEVER;
+        getProfile = async () => ({ money: this.money, rankPoints: 0 });
+        getLeader = async () => null;
+        getBag = async () => [];
+        canAddToBag = async () => true;
+        addToBag = async () => true;
+        spendMoney = async (amount: number) => {
+            if (amount > this.money) return false;
+            this.money -= amount;
+            return true;
+        };
+        getTownRecords = async () => ({ ...this.town });
+        mutateTownRecords = async <T>(
+            mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
+        ): Promise<T> => {
+            const { patch, result } = mutate({ ...this.town });
+            this.town = { ...this.town, ...patch };
+            return result;
+        };
+    }
+
+    /**
+     * A day whose first refresh re-rolls a ware the morning already had —
+     * the case where "a refresh restocks it" would be visible. Searched for
+     * rather than hard-coded, so a change to the roll cannot quietly make
+     * the test vacuous.
+     */
+    const OVERLAP = (() => {
+        for (let d = 0; d < 365; d++) {
+            const day = new Date(Date.UTC(2026, 8, 27 + d)).toISOString().slice(0, 10);
+            const morning = dailyShopStock(day, 0, 'items', 0);
+            const refreshed = dailyShopStock(day, 0, 'items', 1);
+            const shared = morning.find(m => refreshed.some(r => r.itemKey === m.itemKey));
+            if (shared) return { day, morning, refreshed, shared };
+        }
+        throw new Error('no day in a year rolls the same ware twice — widen the search');
+    })();
+
+    let save: CounterSave;
+
+    beforeEach(async () => {
+        save = new CounterSave();
+        await TestBed.configureTestingModule({
+            imports: [KecleonShopDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DIALOG_DATA, useValue: { kind: 'items' } },
+                {
+                    // Params are spelled out so a label's stock count is readable.
+                    provide: TranslateService,
+                    useValue: {
+                        instant: (key: string, params?: object) =>
+                            params ? `${key} ${JSON.stringify(params)}` : key,
+                    },
+                },
+                { provide: SaveService, useValue: save },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
+                { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
+                {
+                    provide: DailyCycleService,
+                    useValue: { resolve: async () => ({ dayKey: OVERLAP.day }) },
+                },
+            ],
+        }).compileComponents();
+    });
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 4; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+    }
+
+    /** Open the counter — a second call is "closed it and talked to him again". */
+    async function open(): Promise<HTMLElement> {
+        fixture?.destroy();
+        fixture = TestBed.createComponent(KecleonShopDialogComponent);
+        fixture.detectChanges();
+        await settle();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    const cellButtons = (el: HTMLElement): HTMLButtonElement[] => [
+        ...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button'),
+    ];
+
+    /** The cell whose label leads with this ware's name. */
+    function cellFor(el: HTMLElement, itemKey: string): HTMLButtonElement {
+        const name = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+        const cell = cellButtons(el).find(b => b.getAttribute('aria-label')!.startsWith(`${name}, `));
+        if (!cell) throw new Error(`${itemKey} is not on the shelf`);
+        return cell;
+    }
+
+    const stockOf = (el: HTMLElement, itemKey: string): number =>
+        Number(/"count":(\d+)/.exec(cellFor(el, itemKey).getAttribute('aria-label')!)![1]);
+
+    async function buy(el: HTMLElement, itemKey: string): Promise<void> {
+        cellFor(el, itemKey).click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        await settle();
+    }
+
+    async function pressRefresh(el: HTMLElement): Promise<void> {
+        el.querySelector<HTMLButtonElement>('.refresh')!.click();
+        await settle();
+    }
+
+    it('keeps the reduced quantity when the counter is reopened', async () => {
+        const ware = OVERLAP.morning[0];
+        let el = await open();
+        expect(stockOf(el, ware.itemKey)).toBe(ware.qty);
+
+        await buy(el, ware.itemKey);
+        expect(stockOf(el, ware.itemKey)).toBe(ware.qty - 1);
+
+        el = await open();
+        expect(stockOf(el, ware.itemKey)).toBe(ware.qty - 1);
+    });
+
+    it('shows a bought-out ware as sold out after a reopen, in words and marker', async () => {
+        const ware = OVERLAP.morning[0];
+        let el = await open();
+        for (let i = 0; i < ware.qty; i++) await buy(el, ware.itemKey);
+
+        el = await open();
+        const cell = cellFor(el, ware.itemKey);
+        expect(stockOf(el, ware.itemKey)).toBe(0);
+        expect(cell.classList.contains('blocked')).toBe(true);
+        expect(cell.querySelector('.mark')!.textContent!.trim()).toBe('✕');
+        expect(cell.getAttribute('aria-label')).toContain('story.shop.grid.soldOut');
+        // Charged for exactly the copies that left the shelf.
+        expect(save.money).toBe(10_000 - ware.qty * ware.buyPrice);
+    });
+
+    it('does not restore what the previous roll sold when the shop is refreshed', async () => {
+        const { shared, refreshed } = OVERLAP;
+        let el = await open();
+        for (let i = 0; i < shared.qty; i++) await buy(el, shared.itemKey);
+
+        await pressRefresh(el);
+        expect(el.querySelector('.notice')!.textContent).toContain('story.shop.refresh.done');
+        const rolledAgain = refreshed.find(r => r.itemKey === shared.itemKey)!;
+        const left = Math.max(0, rolledAgain.qty - shared.qty);
+        expect(stockOf(el, shared.itemKey)).toBe(left);
+
+        // The refresh itself is remembered too: reopening is roll 1, not 0.
+        el = await open();
+        expect(stockOf(el, shared.itemKey)).toBe(left);
+        const onlyInRefresh = refreshed.find(
+            r => !OVERLAP.morning.some(m => m.itemKey === r.itemKey),
+        );
+        if (onlyInRefresh) expect(stockOf(el, onlyInRefresh.itemKey)).toBe(onlyInRefresh.qty);
+    });
+
+    it('allows two refreshes a day, then says so instead of vanishing', async () => {
+        const el = await open();
+        const refresh = () => el.querySelector<HTMLButtonElement>('.refresh')!;
+        expect(refresh().getAttribute('aria-label')).toBe(
+            'story.shop.refresh.aria {"cost":100,"left":2,"keeper":"story.shop.keeper.kecleon"}',
+        );
+
+        await pressRefresh(el);
+        expect(refresh().getAttribute('aria-label')).toBe(
+            'story.shop.refresh.aria {"cost":150,"left":1,"keeper":"story.shop.keeper.kecleon"}',
+        );
+        await pressRefresh(el);
+        expect(save.money).toBe(10_000 - 100 - 150);
+        expect(save.town.shopRefreshes).toEqual({ dateUtc: OVERLAP.day, counts: { items: 2 } });
+
+        // Still a live button, so focus is not dropped from under a keyboard
+        // player — pressing it gets Kecleon's answer and charges nothing.
+        expect(refresh().disabled).toBe(false);
+        expect(refresh().textContent!.trim()).toBe('story.shop.refresh.none');
+        await pressRefresh(el);
+        expect(el.querySelector('.notice')!.textContent).toContain('story.shop.refresh.spent');
+        expect(save.money).toBe(10_000 - 100 - 150);
+        expect(save.town.shopRefreshes!.counts.items).toBe(2);
+    });
+
+    it('books the sale in the town records against the day and roll on screen', async () => {
+        const ware = OVERLAP.morning[0];
+        const el = await open();
+        await buy(el, ware.itemKey);
+        expect(save.town.shopSales).toEqual({
+            dateUtc: OVERLAP.day,
+            sold: { items: { '0': { [ware.itemKey]: 1 } } },
+        });
+    });
+});
+
+/**
+ * The Wardrobe shelf (2026-10-04): today's roll of accessories, bought with
+ * the counter's wallet and owned through the REAL `WardrobeOwnershipService`
+ * on a save whose town records persist, so "a bought piece leaves the shelf
+ * and stays bought" is asserted end to end.
+ */
+describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
+    let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
+    const DAY = '2026-10-04';
+
+    class WardrobeSave {
+        money = 5_000;
+        town = { id: 'main' } as PmdTownRecords;
+        profileChanges = () => NEVER;
+        getProfile = async () => ({ money: this.money, rankPoints: 0 });
+        getLeader = async () => null;
+        getBag = async () => [];
+        getStorage = async () => [];
+        getHome = async () => ({ id: 'main' });
+        addToBag = vi.fn(async () => true);
+        spendMoney = async (amount: number) => {
+            if (amount > this.money) return false;
+            this.money -= amount;
+            return true;
+        };
+        getTownRecords = async () => ({ ...this.town });
+        mutateTownRecords = async <T>(
+            mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
+        ): Promise<T> => {
+            const { patch, result } = mutate({ ...this.town });
+            this.town = { ...this.town, ...patch };
+            return result;
+        };
+    }
+    let save: WardrobeSave;
+
+    beforeEach(async () => {
+        save = new WardrobeSave();
+        await TestBed.configureTestingModule({
+            imports: [KecleonShopDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DIALOG_DATA, useValue: { kind: 'wares' } },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        instant: (key: string, params?: object) =>
+                            params ? `${key} ${JSON.stringify(params)}` : key,
+                    },
+                },
+                { provide: SaveService, useValue: save },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: DAY }) } },
+                { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
+                { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
+                {
+                    provide: EmoteService,
+                    useValue: { owned: signal(new Set<string>()), isOwned: () => false },
+                },
+                { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
+                {
+                    provide: HomeTerrainService,
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                },
+            ],
+        }).compileComponents();
+    });
+    afterEach(() => fixture?.destroy());
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 4; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+    }
+
+    async function openWardrobe(): Promise<HTMLElement> {
+        fixture?.destroy();
+        fixture = TestBed.createComponent(KecleonShopDialogComponent);
+        fixture.detectChanges();
+        await settle();
+        const el = fixture.nativeElement as HTMLElement;
+        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'Wardrobe')!.click();
+        fixture.detectChanges();
+        return el;
+    }
+
+    const cells = (el: HTMLElement): HTMLButtonElement[] => [
+        ...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button'),
+    ];
+    const today = wardrobeShelf(DAY, new Set());
+    const pieceOf = (index: number) => wardrobeWareAccessory(today[index].itemKey)!;
+
+    it("lists today's roll by translated name and price, each drawn from its own pixels", async () => {
+        const el = await openWardrobe();
+        const labels = cells(el).map(b => b.getAttribute('aria-label')!);
+        expect(labels).toHaveLength(today.length);
+        today.forEach((entry, i) => {
+            expect(labels[i]).toContain(`story.wardrobe.${pieceOf(i).id}, `);
+            expect(labels[i]).toContain(`"price":${entry.buyPrice}`);
+        });
+        expect(cells(el)[0].querySelector('svg.accessory rect')).not.toBeNull();
+        expect(el.querySelector('.panel-desc')?.textContent).toContain('story.shop.wardrobe.info');
+    });
+
+    it('buys a piece into the wardrobe, never the bag, and takes it off the shelf for good', async () => {
+        let el = await openWardrobe();
+        const first = pieceOf(0);
+        cells(el)[0].click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        await settle();
+
+        expect(save.money).toBe(5_000 - today[0].buyPrice);
+        expect(save.addToBag).not.toHaveBeenCalled();
+        expect(save.town.wardrobe).toEqual({ v: 1, owned: [first.id] });
+        expect(TestBed.inject(WardrobeOwnershipService).owned().has(first.id)).toBe(true);
+        expect(el.querySelector('.notice')!.textContent).toContain('story.shop.wardrobe.bought');
+        expect(cells(el)).toHaveLength(today.length - 1);
+        // The piece left the shelf, so the panel now shows the NEXT one, and
+        // focus went back to the shelf: a second Enter must not buy that.
+        await fixture.whenStable();
+        expect(el.querySelector('.panel .panel-title')!.textContent).toContain(`story.wardrobe.${pieceOf(1).id}`);
+        expect(document.activeElement).toBe(cells(el)[0]);
+
+        el = await openWardrobe();
+        expect(cells(el).map(b => b.getAttribute('aria-label')).join()).not.toContain(`story.wardrobe.${first.id},`);
+    });
+
+    it('refuses when short, and grants nothing', async () => {
+        save.money = 10;
+        const el = await openWardrobe();
+        cells(el)[0].click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        await settle();
+        expect(el.querySelector('.notice')!.textContent).toContain('short on Poké');
+        expect(save.town.wardrobe).toBeUndefined();
+        expect(cells(el)).toHaveLength(today.length);
+    });
+});
+
+
+describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () => {
+    let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
+    const DAY = '2026-10-05';
+
+    class WorkshopSave {
+        money = 5_000;
+        bag: { itemId: string; qty: number; stickyQty?: number }[] = [];
+        storage: { itemId: string; qty: number; lockedQty: number }[] = [];
+        rooms: Record<string, unknown>[] = [];
+        town = { id: 'main' } as PmdTownRecords;
+        profileChanges = () => NEVER;
+        getProfile = async () => ({ money: this.money, rankPoints: 0 });
+        getLeader = async () => null;
+        getBag = async () => this.bag.map(row => ({ stickyQty: 0, ...row }));
+        getStorage = async () => this.storage;
+        getHome = async () => ({ id: 'main', rooms: this.rooms });
+        canAddToBag = vi.fn(async () => true);
+        addToBag = vi.fn(async (itemId: string, qty = 1) => {
+            const row = this.bag.find(r => r.itemId === itemId);
+            if (row) row.qty += qty;
+            else this.bag.push({ itemId, qty });
+            return true;
+        });
+        spendMoney = async (amount: number) => {
+            if (amount > this.money) return false;
+            this.money -= amount;
+            return true;
+        };
+        removeFromBag = vi.fn(async (itemId: string, qty = 1) => {
+            const row = this.bag.find(r => r.itemId === itemId);
+            if (!row || row.qty < qty) return false;
+            row.qty -= qty;
+            this.bag = this.bag.filter(r => r.qty > 0);
+            return true;
+        });
+        earnMoney = vi.fn(async (amount: number) => {
+            this.money += amount;
+        });
+        getTownRecords = async () => ({ ...this.town });
+        mutateTownRecords = async <T>(
+            mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
+        ): Promise<T> => {
+            const { patch, result } = mutate({ ...this.town });
+            this.town = { ...this.town, ...patch };
+            return result;
+        };
+    }
+    let save: WorkshopSave;
+
+    beforeEach(async () => {
+        save = new WorkshopSave();
+        await TestBed.configureTestingModule({
+            imports: [KecleonShopDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DIALOG_DATA, useValue: { kind: 'wares' } },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        instant: (key: string, params?: object) =>
+                            params ? `${key} ${JSON.stringify(params)}` : key,
+                    },
+                },
+                { provide: SaveService, useValue: save },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: DAY }) } },
+                { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
+                { provide: PendingGrantStore, useValue: {} },
+                { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
+                {
+                    provide: EmoteService,
+                    useValue: { owned: signal(new Set<string>()), isOwned: () => false },
+                },
+                { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
+                {
+                    provide: HomeTerrainService,
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                },
+            ],
+        }).compileComponents();
+    });
+    afterEach(() => fixture?.destroy());
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 4; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+    }
+
+    async function openWorkshop(): Promise<HTMLElement> {
+        fixture?.destroy();
+        fixture = TestBed.createComponent(KecleonShopDialogComponent);
+        fixture.detectChanges();
+        await settle();
+        const el = fixture.nativeElement as HTMLElement;
+        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'Workshop')!.click();
+        fixture.detectChanges();
+        return el;
+    }
+
+    const labels = (el: HTMLElement): string[] =>
+        [...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')].map(
+            b => b.getAttribute('aria-label')!,
+        );
+
+    async function buy(el: HTMLElement, name: string): Promise<void> {
+        const index = labels(el).findIndex(label => label.startsWith(name));
+        expect(index, `${name} is not on the shelf`).toBeGreaterThanOrEqual(0);
+        el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')[index].click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        await settle();
+    }
+
+    /** The five stations the table can also make: owning them fits the rest of the shelf in one window. */
+    const CRAFTED_STATIONS = WORKSHOP_STATIONS.filter(id => id !== 'crafting_table');
+    const ownCraftedStations = () => {
+        save.storage = CRAFTED_STATIONS.map(itemId => ({ itemId, qty: 1, lockedQty: 0 }));
+    };
+    const shelf = (known: ReadonlySet<string> = new Set()) =>
+        workshopShelf({ dateUtc: DAY, ownedStations: new Set(CRAFTED_STATIONS), ownedTools: new Set(), known });
+
+    it('stocks every station first, the Crafting Table leading', async () => {
+        const today = labels(await openWorkshop());
+        const names = WORKSHOP_STATIONS.map(id => ITEM_CONFIGS[id].name);
+        expect(today.slice(0, names.length).map(label => label.split(', ')[0])).toEqual(names);
+    });
+
+    it('stocks the table, the basic tools, bundles and the day\'s scrolls on its own tab', async () => {
+        ownCraftedStations();
+        const el = await openWorkshop();
+        const today = labels(el);
+        expect(today).toHaveLength(shelf().length);
+        expect(today[0]).toMatch(/^Crafting Table, /);
+        expect(today.some(label => label.startsWith(`Wood ×${BALANCE.crafting.workshopBundle}, `))).toBe(true);
+        expect(today.some(label => label.startsWith('story.shop.workshop.scroll.name'))).toBe(true);
+    });
+
+    it('sells a bundle as one press: the whole bundle into the bag, at the bundle price', async () => {
+        const el = await openWorkshop();
+        const bundle = BALANCE.crafting.workshopBundle;
+        await buy(el, `Wood ×${bundle}`);
+        expect(save.canAddToBag).toHaveBeenCalledWith('wood', bundle);
+        expect(save.addToBag).toHaveBeenCalledWith('wood', bundle);
+        expect(save.money).toBe(5_000 - BALANCE.crafting.materialPrice.common.buy * bundle);
+        // A bundle never runs out.
+        expect(labels(el).some(label => label.startsWith(`Wood ×${bundle}, `))).toBe(true);
+    });
+
+    it('teaches a scroll into the known set, never the bag, and takes its row off', async () => {
+        ownCraftedStations();
+        const el = await openWorkshop();
+        const scroll = shelf().find(entry => scrollWareRecipe(entry.itemKey))!;
+        const recipe = scrollWareRecipe(scroll.itemKey)!;
+        const before = labels(el).length;
+        await buy(el, `story.shop.workshop.scroll.name`);
+        expect(save.money).toBe(5_000 - BALANCE.crafting.scrollPrice);
+        expect(save.addToBag).not.toHaveBeenCalled();
+        expect(save.town.crafting?.known).toContain(recipe.id);
+        expect(el.querySelector('.notice')!.textContent).toContain('story.shop.workshop.scroll.bought');
+        expect(labels(el)).toHaveLength(before - 1);
+    });
+
+    it('buys back a piece Kecleon no longer sells, at its unchanged price (doc 53 §13 Q2)', async () => {
+        // The bed has a recipe, so it left the daily roll; owning one still sells.
+        expect(dailyShopStock(DAY, 20, 'wares').some(entry => entry.itemKey === 'bed')).toBe(false);
+        save.bag = [{ itemId: 'bed', qty: 1 }];
+        const el = await openWorkshop();
+        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'Sell')!.click();
+        fixture.detectChanges();
+        await buy(el, 'Bed');
+        expect(save.removeFromBag).toHaveBeenCalledWith('bed', 1);
+        expect(save.money).toBe(5_000 + SHOP_PRICING['bed'].sellPrice);
+    });
+
+    it('takes a station off once it is placed, and a tool once it is in storage', async () => {
+        save.rooms = [
+            {
+                id: 'main',
+                placed: [
+                    { instanceId: 't-1', furnitureId: 'crafting_table' },
+                    { instanceId: 'l-1', furnitureId: 'loom' },
+                ],
+            },
+        ];
+        save.storage = [{ itemId: 'saw', qty: 1, lockedQty: 0 }];
+        const el = await openWorkshop();
+        expect(labels(el).some(label => label.startsWith('Crafting Table, '))).toBe(false);
+        expect(labels(el).some(label => label.startsWith('Loom, '))).toBe(false);
+        // A station you do not own is still for sale (doc 53 §13 Q2).
+        expect(labels(el).some(label => label.startsWith('Anvil, '))).toBe(true);
+        expect(labels(el).some(label => label.startsWith('Saw, '))).toBe(false);
+        expect(labels(el).some(label => label.startsWith('Hammer, '))).toBe(true);
+    });
+});
+
+describe('KecleonShopDialogComponent — the bag counter (#1580)', () => {
+    let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
+
+    /** A save whose bag a buy really fills, so the header has something to move. */
+    class BagSave {
+        money = 10_000;
+        bag: { itemId: string; qty: number; stickyQty: number }[] = [
+            // Unstackable, so three slots
+            { itemId: 'power_band', qty: 3, stickyQty: 0 },
+        ];
+        fits = true;
+        profileChanges = () => NEVER;
+        getProfile = async () => ({ money: this.money, rankPoints: 0 });
+        getLeader = async () => null;
+        getBag = async () => this.bag.map(row => ({ ...row }));
+        canAddToBag = vi.fn(async () => this.fits);
+        addToBag = vi.fn(async (itemId: string, qty: number) => {
+            const row = this.bag.find(r => r.itemId === itemId);
+            if (row) row.qty += qty;
+            else this.bag.push({ itemId, qty, stickyQty: 0 });
+            return true;
+        });
+        spendMoney = vi.fn(async (amount: number) => {
+            if (amount > this.money) return false;
+            this.money -= amount;
+            return true;
+        });
+        getTownRecords = async () => ({ id: 'main' }) as PmdTownRecords;
+        mutateTownRecords = async <T>(
+            mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
+        ): Promise<T> => mutate({ id: 'main' } as PmdTownRecords).result;
+    }
+
+    const CAP = rankForRp(0).bagSlots;
+    let save: BagSave;
+    let offerRoomFor: ReturnType<typeof vi.fn>;
+
+    beforeEach(async () => {
+        save = new BagSave();
+        offerRoomFor = vi.fn(async () => false);
+        await TestBed.configureTestingModule({
+            imports: [KecleonShopDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DIALOG_DATA, useValue: { kind: 'items' } },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        instant: (key: string, params?: Record<string, unknown>) =>
+                            key.startsWith('capacity.') && params
+                                ? `${key}:${params['used']}/${params['max']}`
+                                : key,
+                    },
+                },
+                { provide: SaveService, useValue: save },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: ItemGrantService, useValue: { offerRoomFor } },
+                { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
+                { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: TODAY }) } },
+            ],
+        }).compileComponents();
+    });
+
+    afterEach(() => fixture?.destroy());
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 4; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+    }
+
+    async function open(): Promise<HTMLElement> {
+        fixture = TestBed.createComponent(KecleonShopDialogComponent);
+        fixture.detectChanges();
+        await settle();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    /** The header counter: what it shows, and what a screen reader hears. */
+    function counter(el: HTMLElement): { shown: string; spoken: string } {
+        const node = el.querySelector('.money .capacity');
+        expect(node, el.innerHTML).not.toBeNull();
+        return {
+            shown: node!.querySelector('[aria-hidden="true"]')!.textContent!.trim(),
+            spoken: node!.querySelector('.sr-only')!.textContent!.trim(),
+        };
+    }
+
+    /**
+     * A ware that takes exactly one fresh slot: not one already in the bag,
+     * and not ammo, which sells by a random handful.
+     */
+    const WARE = dailyShopStock(TODAY, 0, 'items', 0).find(
+        w => w.itemKey !== 'power_band' && getItemDef(w.itemKey)?.category !== 'throwable',
+    )!;
+
+    async function buyWare(el: HTMLElement): Promise<void> {
+        const name = ITEM_CONFIGS[WARE.itemKey]?.name ?? WARE.itemKey;
+        const cell = [...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')].find(b =>
+            b.getAttribute('aria-label')!.startsWith(`${name}, `),
+        )!;
+        cell.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        await settle();
+    }
+
+    it('shows the whole bag in slots beside the purse, and moves after a buy', async () => {
+        const el = await open();
+        expect(counter(el)).toEqual({
+            shown: `capacity.bag:3/${CAP}`,
+            spoken: `capacity.aria.bag:3/${CAP}`,
+        });
+
+        await buyWare(el);
+        expect(save.addToBag).toHaveBeenCalledWith(WARE.itemKey, expect.any(Number));
+        expect(counter(el).shown).toBe(`capacity.bag:4/${CAP}`);
+    });
+
+    it("says Kecleon's keyed full-bag line, and charges nothing", async () => {
+        save.fits = false;
+        const el = await open();
+        await buyWare(el);
+
+        expect(offerRoomFor).toHaveBeenCalled();
+        expect(el.querySelector('.notice')!.textContent!.trim()).toBe('story.shop.bagFull');
+        expect(save.spendMoney).not.toHaveBeenCalled();
+        expect(save.addToBag).not.toHaveBeenCalled();
+        expect(counter(el).shown).toBe(`capacity.bag:3/${CAP}`);
+    });
+
+    it('re-reads the counter after the make-room offer, even when the ware still does not fit', async () => {
+        save.fits = false;
+        // The panel put one Power Band away, but that was not room enough
+        offerRoomFor.mockImplementation(async () => {
+            save.bag[0].qty -= 1;
+            return true;
+        });
+        const el = await open();
+        await buyWare(el);
+
+        expect(el.querySelector('.notice')!.textContent!.trim()).toBe('story.shop.bagFull');
+        expect(counter(el).shown).toBe(`capacity.bag:2/${CAP}`);
+    });
+});

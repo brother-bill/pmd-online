@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
-import { HubWorldScene } from '../../scenes/hub-world/hub-world.scene';
+import { HubWorldScene } from '../../../features/town/scenes/hub-world/hub-world.scene';
 import { SaveService } from './save.service';
 import { DatabaseService, type PmdRunState } from '../database/database.service';
 import { FakeCollection, fakeDatabaseService } from '../database/database.testing';

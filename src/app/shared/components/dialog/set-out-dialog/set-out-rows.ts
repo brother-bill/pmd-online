@@ -1,6 +1,6 @@
 import { getDungeonById } from '../../../config/dungeon-registry';
-import type { RegionDef } from '../../../config/regions.config';
-import { REGIONS } from '../../../config/regions.config';
+import type { RegionDef } from '../../../../features/town/config/regions.config';
+import { REGIONS } from '../../../../features/town/config/regions.config';
 import type { ActiveGateEvent } from '../../../config/gate-events';
 import {
     isRouteRequired,

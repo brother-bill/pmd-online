@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { letterboxFitZoom } from '../../../../core/scenes/district/district-letterbox';
-import { PROMPT_LIFT_PX, readDistrictMap, type TiledMapJson } from '../../../../core/scenes/district/district-map';
-import { safeGroundSurfaces, supportedGroundColliders } from '../../../../core/scenes/district/district-ground-surfaces';
+import { letterboxFitZoom } from '../../../town/scenes/district/district-letterbox';
+import { PROMPT_LIFT_PX, readDistrictMap, type TiledMapJson } from '../../../town/scenes/district/district-map';
+import { safeGroundSurfaces, supportedGroundColliders } from '../../../town/scenes/district/district-ground-surfaces';
 import BODIES from '../../../../../testing/fixtures/sprite-bodies.json';
 import FRAMES from '../../../../../testing/fixtures/sprite-frame-sizes.json';
 import type { SpriteFrameSizes } from '../../../../../testing/sprite-frames';

@@ -9,7 +9,7 @@ import { CLUB_CAST, CLUB_SITTER_ANIMATIONS } from '../config/rhythm.config';
 import { PokemonSpriteManager } from '../../../shared/lib/dungeon/dungeon-player/pokemon-sprite-manager';
 import type { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { ClubScene } from './club.scene';
-import type { PeerGhostLayer } from '../../../core/scenes/district/peer-ghosts';
+import type { PeerGhostLayer } from '../../town/scenes/district/peer-ghosts';
 import type { PeerPresence } from '../../../core/services/party/party-session.service';
 
 function deferred<T>() {

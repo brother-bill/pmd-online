@@ -35,8 +35,8 @@ import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import type { PmdFishingRecord } from '../../../features/fishing/lib/fishing-records';
 import type { PmdRestaurantRecord } from '../../../shared/lib/economy/restaurant-records';
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
-import type { PmdCraftingRecord } from '../../../shared/lib/crafting/crafting-records';
-import type { ShopSalesRecord } from '../shop/shop-sales';
+import type { PmdCraftingRecord } from '../../../features/town/lib/crafting/crafting-records';
+import type { ShopSalesRecord } from '../../../features/town/services/shop-sales';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveConnection, type SaveClosedVia } from './save-database-closed';
 
 interface QuizAnswer {

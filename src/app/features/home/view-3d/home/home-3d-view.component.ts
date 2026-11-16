@@ -1,4 +1,4 @@
-import { GROUND_TIMBER } from '../../../../core/scenes/district/district-ground-surfaces';
+import { GROUND_TIMBER } from '../../../town/scenes/district/district-ground-surfaces';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -30,7 +30,7 @@ import { PageOwnerService, type PageOwner } from '../../../../core/services/inpu
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
-import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
+import { TownLightingService } from '../../../town/services/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { getFurnitureDef } from '../../config/furniture-registry';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';

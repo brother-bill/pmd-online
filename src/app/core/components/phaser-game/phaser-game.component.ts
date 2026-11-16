@@ -71,7 +71,7 @@ import { IssueReportShortcutComponent } from '../../../shared/components/overlay
 import { InputBindingsService } from '../../services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { ChatService } from '../../services/chat/chat.service';
-import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
+import { HubMenuService } from '../../../features/town/services/hub-menu.service';
 import { HomeEditorStore } from '../../../features/home/services/home-editor.store';
 import { RhythmService } from '../../../features/rhythm/services/rhythm.service';
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';

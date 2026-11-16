@@ -4529,7 +4529,7 @@ export const BALANCE = {
     },
 
     /**
-     * Plants that sway on their own (square v5, `shared/lib/ambient/plant-sway.ts`).
+     * Plants that sway on their own (square v5, `features/town/lib/ambient/plant-sway.ts`).
      * Each plant draws its own period, amplitude and phase from its seed
      * inside these ranges; `gust` is a slow front crossing the map west to
      * east at `speedPxPerS`, every `everyMs`, lifting each plant it passes by
@@ -4547,7 +4547,7 @@ export const BALANCE = {
     },
 
     /**
-     * Ambient animation (`shared/lib/ambient/ambient-anims.ts`, square v4):
+     * Ambient animation (`features/town/lib/ambient/ambient-anims.ts`, square v4):
      * water, flowers, bushes and trees the art contract animates over a
      * static painting. `bushIdleSlowdown` stretches a bush's frame time when
      * nobody is touching it, so it sways rather than shakes; a rustle plays

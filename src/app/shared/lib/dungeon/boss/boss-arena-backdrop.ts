@@ -1,16 +1,16 @@
-import { DistrictAmbience, readAmbiencePixels } from '../../../../core/scenes/district/ambience/district-ambience';
+import { DistrictAmbience, readAmbiencePixels } from '../../../../features/town/scenes/district/ambience/district-ambience';
 import { BOSS_ARENA_AMBIENCE } from '../../../config/boss-arena-ambience.config';
-import { nativeCoverZoneAmbiencePresentation } from '../../zones/zone-ambience-presentation';
+import { nativeCoverZoneAmbiencePresentation } from '../../../../features/town/lib/zones/zone-ambience-presentation';
 import { lightingAtMinute } from '../../lighting/lighting-clock';
 import type { SheetLoaderService } from '../sheets/sheet-loader.service';
 import type { GameObjects, Scene } from 'phaser';
-import { mountPagedZoneAnimation } from '../../zones/zone-paged-animation';
-import { liveZoneAnimation } from '../../zones/live-zone-animation';
-import type { LiveZoneAnimation } from '../../zones/live-zone-animation';
+import { mountPagedZoneAnimation } from '../../../../features/town/lib/zones/zone-paged-animation';
+import { liveZoneAnimation } from '../../../../features/town/lib/zones/live-zone-animation';
+import type { LiveZoneAnimation } from '../../../../features/town/lib/zones/live-zone-animation';
 import { onReducedMotionChange } from '../../motion/reduced-motion';
 import { BOSS_ARENAS } from '../../../config/boss-arenas.config';
 import { DungeonConfig } from '../../../config/dungeon.config';
-import { ZONE_REGISTRY, type ZoneRegistryEntry } from '../../../config/zone-registry';
+import { ZONE_REGISTRY, type ZoneRegistryEntry } from '../../../../features/town/config/zone-registry';
 import { TerrainType } from '../../dungeon-mystery';
 import type { BossArena } from './boss-arena-builder';
 

@@ -20,8 +20,8 @@ import {
 } from '../../../shared/config/swatch-registry';
 import type { SwatchDef } from '../../../shared/config/swatch-registry';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
-import { WARES_ART_CATEGORIES, waresCategory } from '../../../shared/config/shop.config';
-import { CRAFT_STATIONS } from '../../../shared/config/craft-recipes.config';
+import { WARES_ART_CATEGORIES, waresCategory } from '../../town/config/shop.config';
+import { CRAFT_STATIONS } from '../../town/config/craft-recipes.config';
 import NEW_FURNITURE from '../../../../../docs/art/new-furniture-2026-10-04.json';
 import NEW_FURNITURE_B from '../../../../../docs/art/new-furniture-2026-10-04-b.json';
 import PROJECTION_AUDIT from '../../../../../docs/art/furniture-projection-audit.json';

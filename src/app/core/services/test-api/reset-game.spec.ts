@@ -12,8 +12,8 @@ import { Home3dWalkService } from '../../../features/home/services/home-3d-walk.
 import { FullViewHost } from '../full-view/full-view-host';
 import { TestApiService } from './test-api.service';
 import { BaseScene } from '../../scenes/base/base.scene';
-import { HubWorldScene } from '../../scenes/hub-world/hub-world.scene';
-import { DistrictLightingVisit } from '../../scenes/district/district-lighting';
+import { HubWorldScene } from '../../../features/town/scenes/hub-world/hub-world.scene';
+import { DistrictLightingVisit } from '../../../features/town/scenes/district/district-lighting';
 import { Scenes } from '../../../shared/enums/scenes';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
 import { fakeCrashReports } from '../../../../testing/fake-crash-reports';

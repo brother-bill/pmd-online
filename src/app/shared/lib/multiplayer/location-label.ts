@@ -11,7 +11,7 @@
 import { getDungeonById } from '../../config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../config/pit-config';
 import { RAID_ID } from '../../config/raid-config';
-import { getRegion, placementFor } from '../../config/regions.config';
+import { getRegion, placementFor } from '../../../features/town/config/regions.config';
 import { REGION_ICON_IDS, type RegionIconId } from '../../components/region-icon/region-icon.types';
 import { locationKeyFor, type PresenceLocation } from '../../config/scene-registry';
 

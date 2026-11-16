@@ -27,15 +27,15 @@ export const MAP_PREVIEW_SCENE_LOADER = new InjectionToken<MapPreviewSceneLoader
 
 async function loadPreviewScene(key: MapPreviewSceneKey): Promise<new (...args: never[]) => unknown> {
     switch (key) {
-        case Scenes.HubWorld: return (await import('../../scenes/hub-world/hub-world.scene')).HubWorldScene;
-        case Scenes.DistrictNorth: return (await import('../../scenes/district/guild-grounds.scene')).GuildGroundsScene;
-        case Scenes.DistrictSouth: return (await import('../../scenes/district/landing.scene')).LandingScene;
+        case Scenes.HubWorld: return (await import('../../../features/town/scenes/hub-world/hub-world.scene')).HubWorldScene;
+        case Scenes.DistrictNorth: return (await import('../../../features/town/scenes/district/guild-grounds.scene')).GuildGroundsScene;
+        case Scenes.DistrictSouth: return (await import('../../../features/town/scenes/district/landing.scene')).LandingScene;
         case Scenes.Club: return (await import('../../../features/rhythm/scenes/club.scene')).ClubScene;
         case Scenes.Restaurant: return (await import('../../scenes/restaurant/restaurant.scene')).RestaurantScene;
         case Scenes.Plot: return (await import('../../../features/home/scenes/plot.scene')).PlotScene;
         case Scenes.HomeRoom: return (await import('../../../features/home/scenes/home-room.scene')).HomeRoomScene;
         case Scenes.BeachIntro: return (await import('../../scenes/beach-intro/beach-intro.scene')).BeachIntroScene;
-        case Scenes.Zone: return (await import('../../scenes/zone/zone.scene')).ZoneScene;
+        case Scenes.Zone: return (await import('../../../features/town/scenes/zone/zone.scene')).ZoneScene;
         case Scenes.MapPreview: return (await import('../../scenes/map-preview/backdrop-preview.scene')).BackdropPreviewScene;
     }
 }

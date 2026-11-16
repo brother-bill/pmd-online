@@ -12,7 +12,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
-import { FeatureGateService } from '../../../../core/services/town/feature-gate.service';
+import { FeatureGateService } from '../../../../features/town/services/feature-gate.service';
 import { fakeFeatureGates } from '../../../../../testing/fake-feature-gates';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import { BALANCE } from '../../../config/balance.config';

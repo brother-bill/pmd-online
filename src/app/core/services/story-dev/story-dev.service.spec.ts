@@ -21,7 +21,7 @@ import { SaveService } from '../save/save.service';
 import { SceneService } from '../scene/scene.service';
 import { StoryStateService } from '../story/story-state.service';
 import { SyncService } from '../sync/sync.service';
-import { FeatureGateService } from '../town/feature-gate.service';
+import { FeatureGateService } from '../../../features/town/services/feature-gate.service';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import { StoryDevService } from './story-dev.service';
 import { StoryDevStateService } from './story-dev-state.service';

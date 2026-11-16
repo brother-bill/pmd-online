@@ -1,7 +1,7 @@
 import { emptyGateSnapshot } from './gate';
 import type { Gate, GateSnapshot } from './gate';
 import { emptyUnlockState, evaluateUnlocks, lockReason } from './unlock';
-import { REGIONS } from '../../config/regions.config';
+import { REGIONS } from '../../../features/town/config/regions.config';
 
 function snapshot(patch: Partial<GateSnapshot> = {}): GateSnapshot {
     return { ...emptyGateSnapshot(), ...patch };

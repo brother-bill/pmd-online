@@ -1,6 +1,6 @@
 import { BOSS_ARENAS } from './boss-arenas.config';
 import { getDungeonById } from './dungeon-registry';
-import { ZONE_REGISTRY } from './zone-registry';
+import { ZONE_REGISTRY } from '../../features/town/config/zone-registry';
 
 describe('boss arena mappings', () => {
     it('maps only real dungeons to imported boss paintings', () => {

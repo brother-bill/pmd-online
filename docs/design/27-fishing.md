@@ -73,7 +73,7 @@ frames it as loss; he frames it as "the pond keeping them for me".
 
 ### 1.2 The unlock, as data
 
-Doc 19 §3.1 row 2, in `shared/config/town-features.ts`:
+Doc 19 §3.1 row 2, in `features/town/config/town-features.ts`:
 
 ```ts
 {
@@ -786,7 +786,7 @@ ticket (§2.3) is separate and not part of T3.
 
 **Touches** (declare narrowly so T3 runs beside T1/T2a; the hub scene lease
 serializes with them, which is correct):
-`src/app/core/scenes/hub-world/hub-world.scene.ts`,
+`src/app/features/town/scenes/hub-world/hub-world.scene.ts`,
 `src/app/features/fishing/lib/**`,
 `src/app/features/fishing/config/fishing.config.ts`,
 `src/app/features/fishing/config/fishing-pools.generated.ts`,

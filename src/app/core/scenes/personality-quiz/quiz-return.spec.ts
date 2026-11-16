@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Scenes } from '../../../shared/enums/scenes';
-import { NORTH_DESCRIPTOR } from '../district/guild-grounds-stations';
+import { NORTH_DESCRIPTOR } from '../../../features/town/scenes/district/guild-grounds-stations';
 import { quizExit } from './quiz-return';
 
 /**

@@ -14,7 +14,7 @@ import {
     XRAY_ITEMS, ZOOM_ITEMS,
 } from './wiki.content';
 import { enNode, enText } from '../../../testing/en-pack';
-import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes.config';
+import { CRAFT_RECIPES, CRAFT_STATIONS } from '../town/config/craft-recipes.config';
 import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { firstClearLevelCap } from '../../shared/lib/dungeon/progression/first-clear-cap';
@@ -25,8 +25,8 @@ import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidEnemyLevel, raidBossLevel } from '
 import { bossDropItem } from '../../shared/lib/dungeon/progression/rank-engine';
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
-import { REGIONS, THREADS } from '../../shared/config/regions.config';
-import { TOWN_FEATURES } from '../../shared/config/town-features';
+import { REGIONS, THREADS } from '../town/config/regions.config';
+import { TOWN_FEATURES } from '../town/config/town-features';
 import { TRAP_DEFS } from '../../shared/config/trap-table';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
@@ -450,7 +450,7 @@ describe('player wiki, the 2026-10-13 refresh', () => {
 
     it('names the town menu rows the menu actually has, in its order', () => {
         const source = readFileSync(
-            join(cwd(), 'src/app/shared/components/overlays/hub-menu/hub-menu.component.ts'), 'utf-8',
+            join(cwd(), 'src/app/features/town/ui/hub-menu/hub-menu.component.ts'), 'utf-8',
         );
         // Read the initializer, allowing a readonly type annotation before
         // it. Type brackets are not the menu's value; row labels are strings.

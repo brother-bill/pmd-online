@@ -1,7 +1,7 @@
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import type { GrantResult } from '../../../core/services/grant/item-grant.service';
-import { TownRecordsService } from '../../../core/services/town-records/town-records.service';
+import { TownRecordsService } from '../../town/services/town-records.service';
 import { GardenService } from './garden.service';
 import { HomeTerrainService } from './home-terrain.service';
 import { HomeVisitStore } from './home-visit.store';

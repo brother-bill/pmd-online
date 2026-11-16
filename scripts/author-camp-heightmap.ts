@@ -33,7 +33,7 @@ import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 import { campYardSquare, type GrayImage } from '../src/app/features/home/view-3d/camp/camp-heightfield.ts';
-import { readDistrictMap, type ColliderSpec, type MapPoint, type MapRect, type TiledMapJson } from '../src/app/core/scenes/district/district-map.ts';
+import { readDistrictMap, type ColliderSpec, type MapPoint, type MapRect, type TiledMapJson } from '../src/app/features/town/scenes/district/district-map.ts';
 import { CAMP_3D } from '../src/app/features/home/config/camp-3d.config.ts';
 
 type AuthorConfig = Pick<typeof CAMP_3D, 'texelPx' | 'author'>;

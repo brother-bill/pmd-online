@@ -5,8 +5,8 @@ import { mapReach } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { SEA } from '../config/home-zones/sea';
-import { readDistrictMap } from '../../../core/scenes/district/district-map';
-import type { MapPoint } from '../../../core/scenes/district/district-map';
+import { readDistrictMap } from '../../town/scenes/district/district-map';
+import type { MapPoint } from '../../town/scenes/district/district-map';
 
 /**
  * The sea homes' painted hazards (#2613).

@@ -4,7 +4,7 @@ import { homeCraftingOpening, resolveHomeInteract } from '../lib/home-interact';
 import { EXTERIOR_ID, type RoomLayout } from '../lib/placement';
 import { PlotScene } from './plot.scene';
 import { HomeRoomScene } from './home-room.scene';
-import { DistrictScene } from '../../../core/scenes/district/district.scene';
+import { DistrictScene } from '../../town/scenes/district/district.scene';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 

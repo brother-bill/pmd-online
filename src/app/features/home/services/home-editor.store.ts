@@ -3,7 +3,7 @@ import { growHomeRooms } from '../lib/home-growth';
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
 import type { FriendPlot } from '@singularity/pmd-contracts';
-import { DailyCycleService } from '../../../core/services/daily/daily-cycle.service';
+import { DailyCycleService } from '../../town/services/daily-cycle.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { HomeService } from './home.service';

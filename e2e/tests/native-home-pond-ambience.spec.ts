@@ -3,8 +3,8 @@ import type { Page } from '@playwright/test';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import PEANUT from '../../public/zone-ambience/peanut-swamp.json';
 import TURTLE from '../../public/zone-ambience/turtleshell-pond.json';
-import { parseZoneAmbienceSpec } from '../../src/app/shared/lib/zones/zone-ambience-contract';
-import { rasterWaterRegions } from '../../src/app/core/scenes/district/ambience/water/water-regions';
+import { parseZoneAmbienceSpec } from '../../src/app/features/town/lib/zones/zone-ambience-contract';
+import { rasterWaterRegions } from '../../src/app/features/town/scenes/district/ambience/water/water-regions';
 
 /**
  * Peanut Swamp and Turtleshell Pond still-water masks on a real visit to the

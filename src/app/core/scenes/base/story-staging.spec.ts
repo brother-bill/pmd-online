@@ -8,9 +8,9 @@ import {
     RASCAL_CHASE_CHOICE,
     playRascalChaseOffer,
     type Act2SquareContext,
-} from '../hub-world/act2-square-cutscenes';
-import { ACT2_LANDING_LINES } from '../district/act2-landing-cutscenes';
-import { ACT2_CAFE_LINES } from '../district/act2-cafe-cutscene';
+} from '../../../features/town/scenes/hub-world/act2-square-cutscenes';
+import { ACT2_LANDING_LINES } from '../../../features/town/scenes/district/act2-landing-cutscenes';
+import { ACT2_CAFE_LINES } from '../../../features/town/scenes/district/act2-cafe-cutscene';
 import { CHIME_GUEST } from '../dungeon/story-guests';
 import en from '../../../../../public/i18n/en.json';
 

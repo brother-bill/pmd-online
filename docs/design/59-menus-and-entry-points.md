@@ -31,8 +31,8 @@ of its dialogs. This doc lists them, sets the rule for which way is the
 
 | Menu | Where | What it holds today |
 |---|---|---|
-| **Hub Tab / START menu** | `shared/components/overlays/hub-menu/hub-menu.component.ts:75` (`MAIN_ROWS`) | 10 rows, 11 while Zosma is shown: Bag, Moves, Status, Co-op, [Zosma], Team (the Register, `:727`), Team name, Team Log (`:744`), Last expedition, Options (Settings, `:755`), Controls (`:761`). It is mounted for every scene with `hubMenu: true` in `shared/config/scene-registry.ts` (HubWorld, HomeRoom, Plot, DistrictNorth, DistrictSouth, Club, Restaurant). |
-| **Escape, per scene** | see right | **Square:** opens Settings (`core/scenes/hub-world/hub-world.scene.ts:1726`). **Guild Grounds, Landing, Plot, HomeRoom:** nothing. **Dungeon:** the ground menu (the menu component owns the key; `dungeon.scene.ts:4714`). **Club:** leaves (`club.scene.ts:540`). **Restaurant:** pauses the kitchen (`restaurant.scene.ts:1639`). |
+| **Hub Tab / START menu** | `features/town/ui/hub-menu/hub-menu.component.ts:75` (`MAIN_ROWS`) | 10 rows, 11 while Zosma is shown: Bag, Moves, Status, Co-op, [Zosma], Team (the Register, `:727`), Team name, Team Log (`:744`), Last expedition, Options (Settings, `:755`), Controls (`:761`). It is mounted for every scene with `hubMenu: true` in `shared/config/scene-registry.ts` (HubWorld, HomeRoom, Plot, DistrictNorth, DistrictSouth, Club, Restaurant). |
+| **Escape, per scene** | see right | **Square:** opens Settings (`features/town/scenes/hub-world/hub-world.scene.ts:1726`). **Guild Grounds, Landing, Plot, HomeRoom:** nothing. **Dungeon:** the ground menu (the menu component owns the key; `dungeon.scene.ts:4714`). **Club:** leaves (`club.scene.ts:540`). **Restaurant:** pauses the kitchen (`restaurant.scene.ts:1639`). |
 | **Title main menu** | `core/scenes/main-menu/main-menu.scene.ts:52` | Play, Player Wiki, Account, Settings → (Audio, Video, Controls, Back). **Video and Controls are `console.info` stubs** (`:92`, `:99`). Only Audio does anything. |
 | **Dungeon ground menu** | `shared/components/overlays/dungeon-hud-overlay/dungeon-ground-menu.component.ts:1910` | Moves, Items, Throw, Wait, Settings, Party (tactics), Status, Co-op status, Unstuck, Rest, Mega. |
 
@@ -46,8 +46,8 @@ Walk up, press E. Each map's `openStation` is the one switch.
 | Map | Switch | Station → what it opens |
 |---|---|---|
 | **Square** | `hub-world.scene.ts:615` | gate → world map / dungeon select · shop → Kecleon shop · tmshop → Kecleon (TMs) · bank → Persian bank · storage → Kangaskhan storage (items) · board → bulletin board · party (Chimecho) → Play Together · team (Chansey) → **the Register** (`team-management-dialog`) · guild → Guildmaster story beats · visitor → today's visitor lines · plot → town-feature placeholder · appraisal → Xatu appraisal |
-| **Guild Grounds** | `core/scenes/district/guild-grounds.scene.ts:516` | guildhall door → **Team Log** (`:524`) · megashop → Kecleon (Megas) · relearner → move relearner · quiz → quiz tent confirm · dojo → dojo · yard → Play Yard opening, then the table lobby · casino → casino · rps → hand game · stadium → Club scene · restaurant → Restaurant scene · yard-chess / yard-gummi / yard-memory → table dialog per game |
-| **Landing** | `core/scenes/district/landing.scene.ts:223` | spring → Luminous Spring · post → Pelipper's Trade Post · pond → Whiscash Pond |
+| **Guild Grounds** | `features/town/scenes/district/guild-grounds.scene.ts:516` | guildhall door → **Team Log** (`:524`) · megashop → Kecleon (Megas) · relearner → move relearner · quiz → quiz tent confirm · dojo → dojo · yard → Play Yard opening, then the table lobby · casino → casino · rps → hand game · stadium → Club scene · restaurant → Restaurant scene · yard-chess / yard-gummi / yard-memory → table dialog per game |
+| **Landing** | `features/town/scenes/district/landing.scene.ts:223` | spring → Luminous Spring · post → Pelipper's Trade Post · pond → Whiscash Pond |
 | **Plot** (anchors) | `features/home/scenes/plot.scene.ts:1981` | door → house interior · sign → home-visit dialog · pond → a line · wares → Kecleon (furniture) |
 | **Plot / home** (furniture verbs) | `plot.scene.ts:2041` | sit · sleep · read (bookshelf) → **Team Log** (`:2059`) · chest → storage, home scope · water → garden · play → table dialog · craft → crafting |
 | **Club** | `club.scene.ts:1767` | dance → rhythm run · bar → drink · leave → back to where you came from |
@@ -287,7 +287,7 @@ Found while taking the inventory. Each is a ticket of its own:
   generator and N/G (`setupEventHandlers`, read through
   `shared/lib/debug/debug-query.ts`), and so does the walker's O overlay.
 - **The `post` town feature is declared but not enforced, and `yard` is
-  never checked.** Both are rows in `shared/config/town-features.ts`
+  never checked.** Both are rows in `features/town/config/town-features.ts`
   (`:128`, `:162`), but nothing calls `isRemembered('post')` or
   `isRemembered('yard')`. The Trade Post and Play Yard doors read story
   beats instead.

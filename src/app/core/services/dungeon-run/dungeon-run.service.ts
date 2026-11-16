@@ -2,7 +2,7 @@ import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { LOG_SIDES, type LogLine, type LogParamValue } from '../../../shared/lib/dungeon/turn-system/log-line';
 import type { TurnMessage } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type { DojoStartPayload, RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
-import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo.config';
+import type { DojoRuleset as ArenaRuleset } from '../../../features/town/config/dojo.config';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonMissionPlan } from '../../../shared/lib/missions/run-missions';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
@@ -47,12 +47,12 @@ import {
     DOJO_KIT,
     getDojoRuleset,
     type DojoBout,
-} from '../../../shared/config/dojo.config';
+} from '../../../features/town/config/dojo.config';
 import { tutorialDungeonDef } from '../../../shared/config/tutorial.config';
 import { isStoryRunId, storyRun } from '../../../shared/config/story-runs.config';
 import { storyMissionTally, type PartyStoryWord, type StoryMissionTally } from '../../../shared/lib/story/party-story';
 import type { StoryRunDef } from '../../../shared/config/story-runs.config';
-import { TownRecordsService } from '../town-records/town-records.service';
+import { TownRecordsService } from '../../../features/town/services/town-records.service';
 import { RestaurantRecordsService } from '../restaurant/restaurant-records.service';
 import {
     cafeMealFloorsLeft,

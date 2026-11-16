@@ -9,7 +9,7 @@ import { ACT1_KEEPER_SCENES } from '../../../core/scenes/dungeon/keeper-scenes.a
 import { ACT2_KEEPER_SCENES, TEAM_RASCAL_CHASE } from '../../../core/scenes/dungeon/keeper-scenes.act2';
 import { BIDOOF_SAVINGS_CHOICE_ID } from '../../../core/scenes/dungeon/boss-cutscene';
 import { MOLTRES_QUARREL_CHOICE_ID } from '../../../core/scenes/dungeon/moltres-encounter';
-import { BELL_CHOICE_ID } from '../../../core/scenes/hub-world/vignette-bell-cutscene';
+import { BELL_CHOICE_ID } from '../../../features/town/scenes/hub-world/vignette-bell-cutscene';
 import { PLEA_CHOICE_ID } from '../../../core/scenes/beach-intro/beach-plea-cutscene';
 import { BOSS_ENCOUNTERS } from '../../config/boss-encounters.config';
 import {

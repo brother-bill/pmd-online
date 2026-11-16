@@ -655,7 +655,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 - Progression gates: `evaluateGate` (`shared/lib/progression/gate.ts`) over a
   `buildGateSnapshot` of the save. Zone visiting already has its gate:
   `ZoneAccessService.canVisit(slug)` reads `ZONE_ACCESS`
-  (`shared/config/zone-access.config.ts`, one explicit row per registry zone,
+  (`features/town/config/zone-access.config.ts`, one explicit row per registry zone,
   missing rows closed). **Nothing calls it yet on purpose** (owner,
   2026-11-14): players reach zone maps only as home grounds and previews, and
   `enterZone` is dev-only. Whatever first lets a player walk into a zone calls
@@ -906,7 +906,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   raw `this.events.on('update', …)` ran once more per visit, audit PMD-03 —
   `pmd/no-raw-frame-listener` fails one in `core/scenes/**`) and
   `BaseScene.transitionTo()/transitionToKey()` for scene handoffs.
-- Outdoor maps: `DistrictScene` (core/scenes/district, doc 32 §6). A new
+- Outdoor maps: `DistrictScene` (features/town/scenes/district, doc 32 §6). A new
   map is a `DistrictDescriptor` plus the hooks — never a new copy of
   anchors / object-layer colliders / fixed-zoom lerp camera / crisp world
   text / nearest-within-radius `[E]` prompt / exit zone with walk-into

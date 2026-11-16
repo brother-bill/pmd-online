@@ -3,15 +3,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import MAP from '../../../../../testing/fixtures/zone-test-map.json';
 import { AssetService } from '../../../../core/services/asset.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
-import { readDistrictMap } from '../../../../core/scenes/district/district-map';
-import type { TiledMapJson } from '../../../../core/scenes/district/district-map';
-import { ZONE_REGISTRY } from '../../../config/zone-registry';
+import { readDistrictMap } from '../../../../features/town/scenes/district/district-map';
+import type { TiledMapJson } from '../../../../features/town/scenes/district/district-map';
+import { ZONE_REGISTRY } from '../../../../features/town/config/zone-registry';
 import { HOME_ZONE_IDS } from '../../../config/terrain-registry';
 import { Scenes } from '../../../enums/scenes';
 // Enter and Back import these lazily; loading them while the file is
 // collected keeps their cold load out of a test's 5 s budget.
-import { ZoneScene } from '../../../../core/scenes/zone/zone.scene';
-import { HubWorldScene } from '../../../../core/scenes/hub-world/hub-world.scene';
+import { ZoneScene } from '../../../../features/town/scenes/zone/zone.scene';
+import { HubWorldScene } from '../../../../features/town/scenes/hub-world/hub-world.scene';
 import {
     DebugZoneBrowserComponent,
     ZONE_BROWSER_ROWS,

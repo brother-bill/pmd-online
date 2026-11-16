@@ -8,7 +8,7 @@ import { BossArenaBackdrop, type BossArenaBackdropObservation } from '../../../s
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { dungeonActorDepth } from '../../../shared/lib/dungeon/dungeon-depth';
 import { prefersReducedMotion, setReducedMotionOverride } from '../../../shared/lib/motion/reduced-motion';
-import { ZoneAmbienceBudget } from '../district/ambience/water';
+import { ZoneAmbienceBudget } from '../../../features/town/scenes/district/ambience/water';
 import { DungeonScene } from './dungeon.scene';
 import { BossFloor, type BossFloorHost } from './boss-floor';
 

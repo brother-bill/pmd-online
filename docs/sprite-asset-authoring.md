@@ -102,9 +102,9 @@ The Guild Grounds and Landing descriptors use **native 24px art at camera
 zoom 3**: a 24px feature occupies 72 screen pixels. Painted image layers draw
 at 1:1 world size. Do not export a 3× PNG or shrink a 24px map to 16px; the
 camera supplies the magnification. See
-[guild-grounds-stations.ts](../src/app/core/scenes/district/guild-grounds-stations.ts),
-[landing-stations.ts](../src/app/core/scenes/district/landing-stations.ts) and
-[district-plumbing.ts](../src/app/core/scenes/district/district-plumbing.ts).
+[guild-grounds-stations.ts](../src/app/features/town/scenes/district/guild-grounds-stations.ts),
+[landing-stations.ts](../src/app/features/town/scenes/district/landing-stations.ts) and
+[district-plumbing.ts](../src/app/features/town/scenes/district/district-plumbing.ts).
 
 **This is not a global 24px rule.** The home placement renderer currently
 uses `CELL_PX = 16` in
@@ -157,7 +157,7 @@ Do not coarsen that collision to 24px: it can seal narrow paths.
 
 In this repo, map JSON lives under `public/maps/`; paintings are usually
 CDN-relative `feature/district/...` image paths. The
-[district map reader](../src/app/core/scenes/district/district-map.ts) uses
+[district map reader](../src/app/features/town/scenes/district/district-map.ts) uses
 `Below Player` / `Above Player` image layers and named `obstacles`,
 `Stations`, `Exits`, `NPCs`, `Decorations` object layers. Coordinates are
 **world pixels**, not tile indices. Match image bounds to

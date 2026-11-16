@@ -4,7 +4,7 @@ import { BUILT_IN_STORY_CAMPAIGNS } from './index';
 import { act3CompleteCard } from '../../../components/dialog/act-complete-dialog/act-complete-dialog.component';
 import { DUNGEON_REGISTRY, getDungeonById } from '../../../config/dungeon-registry';
 import { STORY_DESCENTS, descentFloorNote, storyDescentDungeon, storyDescentFor, storyDescentLevel } from '../../../config/story-descents.config';
-import { placementFor } from '../../../config/regions.config';
+import { placementFor } from '../../../../features/town/config/regions.config';
 import { bossStoryBeatOf } from '../../../config/boss-encounters.config';
 import { emptyGateSnapshot } from '../../progression/gate';
 import type { GateSnapshot } from '../../progression/gate';

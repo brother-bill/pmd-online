@@ -76,7 +76,7 @@ nothing in the game is a food buff.
 
 - **The building.** `RestaurantScene` (`core/scenes/restaurant/restaurant.scene.ts`,
   a `DistrictScene`) is the café. Its door is the `restaurant` row of
-  `TOWN_FEATURES` (`shared/config/town-features.ts:199`, Charter + Tiny Woods
+  `TOWN_FEATURES` (`features/town/config/town-features.ts:199`, Charter + Tiny Woods
   cleared). Until it is worked, Spinda's one-minute **tutorial shift** gates
   the kitchen (`core/scenes/restaurant/tutorial/tutorial-shift.ts`,
   `BALANCE.restaurant.tutorial`, the `open` layout and the steak).

@@ -103,5 +103,65 @@
         "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
         "find": "file: `${OVERLAYS}/home-editor/home-editor.component.ts`",
         "replace": "file: 'src/app/features/home/ui/home-editor/home-editor.component.ts'"
+    },
+    {
+        "file": "e2e/tests/zone-ambience-proof.spec.ts",
+        "find": "'@pmd-app/core/scenes/district/ambience/water/water-regions'",
+        "replace": "'@pmd-app/features/town/scenes/district/ambience/water/water-regions'"
+    },
+    {
+        "file": "e2e/tests/zone-ambience-proof.spec.ts",
+        "find": "'@pmd-app/shared/lib/zones/zone-ambience-contract'",
+        "replace": "'@pmd-app/features/town/lib/zones/zone-ambience-contract'"
+    },
+    {
+        "file": "src/app/shared/components/rank-badge/rank-badge.spec.ts",
+        "find": "'components/overlays/hub-menu/hub-menu.component.ts'",
+        "replace": "'../features/town/ui/hub-menu/hub-menu.component.ts'"
+    },
+    {
+        "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
+        "find": "file: `${DIALOGS}/storage-dialog/storage-dialog.component.ts`",
+        "replace": "file: 'src/app/features/town/ui/dialog/storage-dialog/storage-dialog.component.ts'"
+    },
+    {
+        "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
+        "find": "file: `${DIALOGS}/kecleon-shop-dialog/kecleon-shop-dialog.component.ts`",
+        "replace": "file: 'src/app/features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component.ts'"
+    },
+    {
+        "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
+        "find": "file: `${DIALOGS}/bulletin-board-dialog/bulletin-board-dialog.component.ts`",
+        "replace": "file: 'src/app/features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component.ts'"
+    },
+    {
+        "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
+        "find": "file: `${DIALOGS}/dojo-dialog/dojo-dialog.component.ts`",
+        "replace": "file: 'src/app/features/town/ui/dialog/dojo-dialog/dojo-dialog.component.ts'"
+    },
+    {
+        "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
+        "find": "file: `${DIALOGS}/trade-post-dialog/trade-post-dialog.component.ts`",
+        "replace": "file: 'src/app/features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component.ts'"
+    },
+    {
+        "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
+        "find": "file: `${OVERLAYS}/hub-menu/hub-menu.component.ts`",
+        "replace": "file: 'src/app/features/town/ui/hub-menu/hub-menu.component.ts'"
+    },
+    {
+        "file": "src/app/core/scenes/base/story-backdrops.spec.ts",
+        "find": "import { join } from 'node:path';",
+        "replace": "import { basename, join } from 'node:path';"
+    },
+    {
+        "file": "src/app/core/scenes/base/story-backdrops.spec.ts",
+        "find": "const sceneSources = ['hub-world', 'district', 'dungeon'].flatMap(dir =>",
+        "replace": "const TOWN_SCENES = '../../features/town/scenes';\nconst sceneSources = [`${TOWN_SCENES}/hub-world`, `${TOWN_SCENES}/district`, 'dungeon'].flatMap(dir =>"
+    },
+    {
+        "file": "src/app/core/scenes/base/story-backdrops.spec.ts",
+        "find": ".map(file => ({ file: `${dir}/${file}`,",
+        "replace": ".map(file => ({ file: `${basename(dir)}/${file}`,"
     }
 ]

@@ -3,8 +3,8 @@ import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
-import { HubWorldScene } from '../hub-world/hub-world.scene';
-import { resumeFrozenRaid } from '../hub-world/frozen-raid';
+import { HubWorldScene } from '../../../features/town/scenes/hub-world/hub-world.scene';
+import { resumeFrozenRaid } from '../../../features/town/scenes/hub-world/frozen-raid';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import type { PmdRunState } from '../../services/database/database.service';
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';

@@ -2,7 +2,7 @@ import { Scenes } from '../enums/scenes';
 import { BOSS_ARENAS } from './boss-arenas.config';
 import { CAMPS, HOME_ZONES } from './terrain-registry';
 import type { TerrainId } from './terrain-registry';
-import { ZONE_REGISTRY } from './zone-registry';
+import { ZONE_REGISTRY } from '../../features/town/config/zone-registry';
 
 /**
  * Every non-dungeon map the game can show, for the developer map browser

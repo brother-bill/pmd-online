@@ -6,7 +6,7 @@ import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { getHouse } from '../../../shared/config/house-registry';
 import { FORESTS } from '../config/home-zones/forests';
-import type { MapPoint } from '../../../core/scenes/district/district-map';
+import type { MapPoint } from '../../town/scenes/district/district-map';
 import { houseSolidBox } from './base-ground';
 
 /**

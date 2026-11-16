@@ -517,7 +517,7 @@ The owner, 2026-10-07: a save migration is acceptable ("we don't have many playe
   is `home` for furniture, materials and tools (`BASE_CATEGORIES`) on the
   one `pmdStorage` collection.
 - **Crafting already spends from storage.** `craftCounts` / `spendPlan`
-  (`shared/lib/crafting/craft-resolver.ts`) count the bag's loose copies,
+  (`features/town/lib/crafting/craft-resolver.ts`) count the bag's loose copies,
   then storage's free copies, then its locked ones. So "stations draw from
   home storage directly" is **true today**. Nothing has to move into the
   bag to craft. The only gap is that the chest at home shows dungeon items.
@@ -739,7 +739,7 @@ Read from `git log` and the code on 2026-10-12. The PR numbers are pmd-online's;
 | H58-L1 | #738 | Six sets with room effects (`features/home/config/furniture-sets.config.ts`, `features/home/lib/furniture-sets.ts`) |
 | H58-L2 | #744 | The editor's Sets panel and the completion announcement |
 | H58-L3 | #747 | Residents notice completed sets and room moods |
-| H58-L4 | #749 | The haul's themed scroll (`haulFor`, `shared/lib/crafting/material-haul.ts`), which answers §8 item 3's missing roll |
+| H58-L4 | #749 | The haul's themed scroll (`haulFor`, `features/town/lib/crafting/material-haul.ts`), which answers §8 item 3's missing roll |
 | H58-M1 | #753, #756 | Layout reconcile on load (`features/home/lib/layout-reconcile.ts`), returns journalled |
 | H58-M2 | #763 | The statues take two cells |
 | H58-S1 | #754 | Box pieces host surface items |

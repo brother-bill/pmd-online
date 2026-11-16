@@ -17,7 +17,7 @@ import {
     yardRadius,
 } from '../lib/placement';
 import type { PlacedItem, RoomLayout } from '../lib/placement';
-import type { ColliderSpec, DistrictObject } from '../../../core/scenes/district/district-map';
+import type { ColliderSpec, DistrictObject } from '../../town/scenes/district/district-map';
 import {
     blockedYardCells,
     footprintYardCells,
@@ -29,7 +29,7 @@ import {
 } from './base-ground';
 import { reconcileRooms } from '../lib/layout-reconcile';
 import { yardStructureDepth, yardWalkerDepth } from './yard-set';
-import { DISTRICT_DEPTHS } from '../../../core/scenes/district/district-plumbing';
+import { DISTRICT_DEPTHS } from '../../town/scenes/district/district-plumbing';
 
 /**
  * The ground a base owns, and what rides to a visitor (doc 33 §3, W5a).

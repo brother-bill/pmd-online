@@ -23,7 +23,7 @@ import {
     sealedStairsIndex,
 } from '../secret-room/dungeon-detour';
 import { buildSecretRoom } from '../secret-room/secret-room-builder';
-import { DEPOSIT_BOX_IDS } from '../../../config/deposit-box.config';
+import { DEPOSIT_BOX_IDS } from '../../../../features/town/config/deposit-box.config';
 import { chamberTreasure } from '../../items/deposit-box';
 import { resetGameplayRng } from '../rng';
 

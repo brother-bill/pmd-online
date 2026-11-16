@@ -8,7 +8,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { partyTag } from '../../../shared/lib/multiplayer/party-tag';
 import { partyTagMark } from '../../../shared/config/party-tag.config';
 import { PMD_INFO } from '../../../shared/config/ui-colours.config';
-import { townGhostLabel, visibleTownPeers } from '../../scenes/district/town-peers';
+import { townGhostLabel, visibleTownPeers } from '../../../features/town/scenes/district/town-peers';
 import { WorldRoom } from '../../../shared/lib/multiplayer/world-room';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { SaveService } from '../save/save.service';

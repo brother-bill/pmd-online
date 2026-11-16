@@ -8,7 +8,7 @@ import type { GateSnapshot } from '../../../shared/lib/progression/gate';
 import { emptyGateSnapshot } from '../../../shared/lib/progression/gate';
 import { emptyUnlockState, evaluateUnlocks, lockReason } from '../../../shared/lib/progression/unlock';
 import type { LockReason, UnlockState } from '../../../shared/lib/progression/unlock';
-import { REGIONS, getThread, placementFor } from '../../../shared/config/regions.config';
+import { REGIONS, getThread, placementFor } from '../../../features/town/config/regions.config';
 import { buildGateSnapshot } from './gate-snapshot';
 
 /**

@@ -94,7 +94,7 @@ were reviewed and accepted after the correction.
 
 ## 4. Verification
 
-The [native unit spec](../../src/app/core/scenes/zone/native-home-pond-ambience.spec.ts)
+The [native unit spec](../../src/app/features/town/scenes/zone/native-home-pond-ambience.spec.ts)
 checks:
 
 - source hashes and dimensions;

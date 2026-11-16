@@ -24,15 +24,15 @@ import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directiv
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
-import { GateMapComponent } from '../../overlays/world-map/gate-map.component';
-import { storyLayer, type StoryLayerView } from '../../overlays/world-map/story-layer';
+import { GateMapComponent } from '../../../../features/town/ui/world-map/gate-map.component';
+import { storyLayer, type StoryLayerView } from '../../../../features/town/ui/world-map/story-layer';
 import type { DungeonDef } from '../../../config/dungeon-registry';
 import { DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
 import { BOARD } from '../../../config/balance.config';
 import { PIT_ID } from '../../../config/pit-config';
 import { RAID_ID } from '../../../config/raid-config';
-import { REGIONS, dungeonIdsInRegion, getRegion, placementFor } from '../../../config/regions.config';
-import { WORLD_MAP_PIT_NODE, WORLD_MAP_RAID_NODE } from '../../../config/world-map.config';
+import { REGIONS, dungeonIdsInRegion, getRegion, placementFor } from '../../../../features/town/config/regions.config';
+import { WORLD_MAP_PIT_NODE, WORLD_MAP_RAID_NODE } from '../../../../features/town/config/world-map.config';
 import { activeGateEvents, type ActiveGateEvent } from '../../../config/gate-events';
 import {
     CAMPAIGN_ROUTE,
@@ -1653,7 +1653,7 @@ export class SetOutDialogComponent {
      */
     protected openRequest(request: PlaceRequest): void {
         const missionId = request.id.slice(request.id.indexOf(':') + 1);
-        import('../bulletin-board-dialog/bulletin-board-dialog.component')
+        import('../../../../features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component')
             .then(m => {
                 const ref = this.dialogs.open(m.BulletinBoardDialogComponent, {
                     data: { tab: request.boardTab, missionId },

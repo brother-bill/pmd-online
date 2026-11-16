@@ -33,7 +33,7 @@ honest because he cannot lie — doc 21 §4) and it is load-bearing here too: he
 is the one keeper in the Charter (doc 19 §2.1) who *wants* you to unlock his
 feature, and his hint line says so without subtlety.
 
-**Unlock**, as data in `shared/config/town-features.ts` (doc 19 §3):
+**Unlock**, as data in `features/town/config/town-features.ts` (doc 19 §3):
 
 ```ts
 { id: 'yard', station: 'yard', keeper: 'munchlax', beat: 'square.yard',
@@ -405,7 +405,7 @@ each seen card with probability `BALANCE.yardMemoryForget[persona]`.
 ### 4.4 Personas
 
 ```ts
-// shared/config/yard-personas.ts
+// features/town/config/yard-personas.ts
 export interface YardPersona {
   id: 'munchlax' | 'alakazam' | 'persian' | 'kecleon' | 'chansey';
   npcId: string;                 // dex id for the seat's sprite/portrait
@@ -497,7 +497,7 @@ would be, and nothing is grayed.
 
 ## §6 UI
 
-One `TableDialogComponent` (`shared/components/dialog/table-dialog/`) in
+One `TableDialogComponent` (`features/town/ui/dialog/table-dialog/`) in
 `PmdDialogFrameComponent` chrome — no new panel styling, per `CLAUDE.md` —
 hosting the game's view component in its body slot. It has two states:
 
@@ -545,7 +545,7 @@ The e2e hook is one line in `HUB_STATION_DIALOGS`
 
 ## §7 Story integration
 
-- **`square.yard` scene** (`core/scenes/hub-world/yard-opening-cutscene.ts`,
+- **`square.yard` scene** (`features/town/scenes/hub-world/yard-opening-cutscene.ts`,
   written against `runStoryScene()` and `CutsceneStage` — doc 14 §8's rule):
   Munchlax leads the player behind his post; the overgrown props "remember"
   themselves in a stripe wipe (`CutsceneDirector.stripeWipe`); the Bidoof
@@ -640,7 +640,7 @@ way it will read `hub-chatter.ts`).
 - [x] `TableDialogComponent` with lobby + game states, `BoardGridComponent`, all three input worlds — shipped
 - [x] Five personas with six line families each, keyed in en/es/ja; validator reads `yard-personas.ts` — shipped (`validate-story-keys.ts` reads the `keyBase` values out of that file)
 - [x] Tickets, cap, `pmdTownRecords.yard`; identical NPC/peer rates — shipped (`yard-tickets.ts`, `SaveService.recordYardTable`)
-- [ ] Prize wall — tables and phrases shipped 2026-09-28; titles open. It is the table dialog's Prizes tab (`table-dialog/yard-prize-wall.component.ts`), paying through one `mutateTownRecords` + `claimYardPrize` (`core/services/yard/yard-prize.service.ts`), prices in `yard-prizes.ts`. Tables go through `ItemGrantService` to the bag or storeroom as `chess_table`, `card_table` (Concentration) and `gummi_table`; phrases go into `pmdTownRecords.quickChatUnlocked` via `TownRecordsService.addQuickChatUnlocks` (`social.good-game`, `social.your-move`, `social.rematch`). **Titles are listed, priced, and not on sale**: nothing in the game grants, stores or shows a title yet (doc 19 §4's player card has no slot for one). Owner's call (2026-09-28): they stay listed and not on sale until a title owner exists (a stored titles list and a player-card slot), which is its own ticket; turning them on is adding `'title'` to `KINDS_ON_SALE` in `yard-prizes.ts`. The 2026-09-28 audit found this line ticked with only the config table and an uncalled `claimYardPrize` behind it
+- [ ] Prize wall — tables and phrases shipped 2026-09-28; titles open. It is the table dialog's Prizes tab (`table-dialog/yard-prize-wall.component.ts`), paying through one `mutateTownRecords` + `claimYardPrize` (`features/town/services/yard-prize.service.ts`), prices in `yard-prizes.ts`. Tables go through `ItemGrantService` to the bag or storeroom as `chess_table`, `card_table` (Concentration) and `gummi_table`; phrases go into `pmdTownRecords.quickChatUnlocked` via `TownRecordsService.addQuickChatUnlocks` (`social.good-game`, `social.your-move`, `social.rematch`). **Titles are listed, priced, and not on sale**: nothing in the game grants, stores or shows a title yet (doc 19 §4's player card has no slot for one). Owner's call (2026-09-28): they stay listed and not on sale until a title owner exists (a stored titles list and a player-card slot), which is its own ticket; turning them on is adding `'title'` to `KINDS_ON_SALE` in `yard-prizes.ts`. The 2026-09-28 audit found this line ticked with only the config table and an uncalled `claimYardPrize` behind it
 - [x] `square.yard` scene, Charter row, board notices — shipped (`yard-opening-cutscene.ts:42,89`; Charter row `town-features.ts:128`; notice `board-notices.ts:51`)
 - [x] Every §9 spec green; `combat-replay.golden.spec.ts` untouched and green — the golden fixture is unchanged by the whole Play Yard line of work
 - [ ] WCAG 2.2 AA per §8
@@ -662,9 +662,9 @@ dialog; **T4b** chess + Concentration + personas + prize wall + the
 - **Touches:** `src/app/shared/lib/minigames/**`,
   `src/app/shared/lib/multiplayer/seq-table.ts`,
   `src/app/shared/config/{minigame-registry,yard-props,yard-personas,yard-prizes}.ts`,
-  `src/app/shared/components/dialog/table-dialog/**`,
+  `src/app/features/town/ui/dialog/table-dialog/**`,
   `src/app/core/services/party/**`,
-  `src/app/core/scenes/hub-world/yard-opening-cutscene.ts`,
+  `src/app/features/town/scenes/hub-world/yard-opening-cutscene.ts`,
   `src/app/shared/config/balance.config.ts`,
   `apps/pmd-online/public/i18n/**`.
 - **Does not touch:** `floor-state.ts`, `floor-host.ts`, `floor-sync.service.ts`

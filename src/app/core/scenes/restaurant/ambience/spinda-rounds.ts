@@ -4,8 +4,8 @@ import type { CellKind } from '../../../../shared/config/restaurant/blueprints';
 import { chance, randInt } from '../../../../shared/lib/dungeon/rng';
 import { stageDirection } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { Direction8 } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import type { MapPoint } from '../../district/district-map';
-import { sortMonByFeet } from '../../district/district-plumbing';
+import type { MapPoint } from '../../../../features/town/scenes/district/district-map';
+import { sortMonByFeet } from '../../../../features/town/scenes/district/district-plumbing';
 import type { RestaurantLayout } from '../restaurant-map';
 import { ROOM_CELL_PX, cellCentre, lobbyWalkable } from '../restaurant-map';
 

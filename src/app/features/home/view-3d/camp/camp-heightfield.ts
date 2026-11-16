@@ -3,7 +3,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import { CELL_PX } from '../../lib/furniture-draw';
 import { exteriorSize } from '../../lib/placement';
 import { yardOrigin } from '../../scenes/base-ground';
-import type { MapPoint, MapRect } from '../../../../core/scenes/district/district-map';
+import type { MapPoint, MapRect } from '../../../town/scenes/district/district-map';
 
 /**
  * The camp's ground as a height over every painting px (ticket #3303,

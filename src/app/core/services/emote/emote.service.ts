@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { SaveService } from '../save/save.service';
-import { TownRecordsService } from '../town-records/town-records.service';
+import { TownRecordsService } from '../../../features/town/services/town-records.service';
 import { ChatService } from '../chat/chat.service';
 import { getEmoteDef } from '../../../shared/config/emote-registry';
 import type { EmoteDef } from '../../../shared/config/emote-registry';

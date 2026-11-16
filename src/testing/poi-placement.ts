@@ -1,5 +1,5 @@
 import type { WalkerBodyBox } from '../app/shared/class/walker-body';
-import type { ColliderSpec, MapPoint } from '../app/core/scenes/district/district-map';
+import type { ColliderSpec, MapPoint } from '../app/features/town/scenes/district/district-map';
 import {
     poiInspectInteractable,
     poiNpcInteractable,
@@ -7,8 +7,8 @@ import {
     poiPropPoint,
     poiSolidRects,
     resolvePoiAnchor,
-} from '../app/core/scenes/district/district-poi';
-import type { DistrictPoi } from '../app/core/scenes/district/district-poi';
+} from '../app/features/town/scenes/district/district-poi';
+import type { DistrictPoi } from '../app/features/town/scenes/district/district-poi';
 import { DEFAULT_BODY, mapReach } from './station-reach';
 import type { MapReach, ObstacleFixture, PromptTarget } from './station-reach';
 

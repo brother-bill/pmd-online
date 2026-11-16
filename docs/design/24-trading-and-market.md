@@ -638,7 +638,7 @@ means a farm of accounts mints only what one honest account mints each).
   market); doc 27's release path may still want it, and that is its call.
   There is no `reserveItems`/`releaseItems` — nothing in the bag is ever
   reserved for the market.
-- **`MarketService`** (`core/services/market/`) is `RescueService`'s shape:
+- **`MarketService`** (`features/town/services/`) is `RescueService`'s shape:
   a `request()` that returns `null` without a token
   (`rescue.service.ts:89-96`), never throws, caches the last market page and
   the day's Import stock for the offline face, and generates a UUID
@@ -812,9 +812,9 @@ cached page.
 - [ ] **No route moves goods from the save into the vault** — spec-enforced (§9 first item)
 - [ ] Buy / parcel / Import transactions under `PESSIMISTIC_WRITE`; idempotency keys on every write; provenance on every vault and ledger row
 - [ ] Price bounds, stall size, fees, mint caps, expiry (lazy + sweep), throttles, freeze, audit flags
-- [~] Client: `applyVaultWithdrawal`, `addToRoster({id})`, roster `origin`/`vaultId`, `MarketService` — **shipped** (`core/services/market/market.service.ts`; roster `origin` is the `'quiz' | 'partner' | 'wild' | 'boss' | 'raid' | 'pond' | 'vault' | 'unfiled'` enum in contracts). **`PlayerCardService` is NOT built**
+- [~] Client: `applyVaultWithdrawal`, `addToRoster({id})`, roster `origin`/`vaultId`, `MarketService` — **shipped** (`features/town/services/market.service.ts`; roster `origin` is the `'quiz' | 'partner' | 'wild' | 'boss' | 'raid' | 'pond' | 'vault' | 'unfiled'` enum in contracts). **`PlayerCardService` is NOT built**
 - [ ] Trade Post dialog with five tabs (Market / My Stall / Vault / Imports / Parcels), guest and frozen faces, cached offline page
-- [x] Two-phase withdrawal with `collectedIds` — client acks after apply and recovers `claimed` rows on Post entry and at boot (`core/services/market/vault-withdrawal.service.ts`)
+- [x] Two-phase withdrawal with `collectedIds` — client acks after apply and recovers `claimed` rows on Post entry and at boot (`features/town/services/vault-withdrawal.service.ts`)
 - [ ] `square.post` scene, chatter, notice, error keys in en/es/ja; `validate:story-keys` green
 - [ ] WCAG 2.2 AA per §8; keyboard + gamepad + touch parity
 - [ ] Depends on doc 21 **M-A** only for Poké withdrawal to `bankMoney` — stated in T6b; listing, buying and item/Pokémon withdrawal do not
@@ -848,13 +848,13 @@ Skip Playwright (fleet job).
 ### T6b — Trade Post, client (pmd-online)
 
 **App:** `pmd-online`. **Role:** software-engineer.
-**Touches:** `src/app/core/services/market/**`,
+**Touches:** `src/app/features/town/services/**`,
 `src/app/core/services/save/save.service.ts`,
 `src/app/core/services/database/**`,
-`src/app/shared/components/dialog/trade-post-dialog/**`,
+`src/app/features/town/ui/dialog/trade-post-dialog/**`,
 `src/app/shared/config/item-registry.ts`,
 `src/app/shared/config/rank.config.ts`,
-`src/app/shared/config/town-features.ts`,
+`src/app/features/town/config/town-features.ts`,
 `scripts/generate-market-items.ts`,
 `apps/pmd-online/public/i18n/**`. **Depends on:** T6a, T0 (charter); M-A
 only for the Poké-withdrawal action (ship it gated with a keyed line).

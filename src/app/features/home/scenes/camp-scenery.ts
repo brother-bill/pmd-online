@@ -1,5 +1,5 @@
 import type { TerrainId } from '../../../shared/config/terrain-registry';
-import type { DistrictMapData } from '../../../core/scenes/district/district-map';
+import type { DistrictMapData } from '../../town/scenes/district/district-map';
 
 /** Spring's exported strip is a partial atlas, not a stack of region-sized
  * frames. Keep the complete still painting and dress its grassy banks with

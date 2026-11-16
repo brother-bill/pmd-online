@@ -7,7 +7,7 @@ import { DUNGEON_REGISTRY, getDungeonById, recommendedLevel } from '../../../sha
 import { BOSS_ENCOUNTERS, GUARDIAN_TEMPLATE, GUARDIAN_TEMPLATE_SHORT, bossFirstMetFlag } from '../../../shared/config/boss-encounters.config';
 import { STORY_QUESTS, getStoryQuest, storyQuestToMission } from '../../../shared/config/story-quests';
 import type { StoryQuestDef } from '../../../shared/config/story-quests';
-import { TOWN_FEATURES } from '../../../shared/config/town-features';
+import { TOWN_FEATURES } from '../../../features/town/config/town-features';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
 import { EventBus } from '../../../shared/events/event-bus';
@@ -51,7 +51,7 @@ import { DatabaseService } from '../database/database.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { ProgressService } from '../progress/progress.service';
 import { ProgressionService } from '../progression/progression.service';
-import { FeatureGateService } from '../town/feature-gate.service';
+import { FeatureGateService } from '../../../features/town/services/feature-gate.service';
 import { HomeDeedsService } from '../../../features/home/services/home-deeds.service';
 import { StoryStateService } from '../story/story-state.service';
 import { StoryDirectorService } from '../story/story-director.service';

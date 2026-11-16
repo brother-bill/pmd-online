@@ -69,16 +69,16 @@ const SURFACES: readonly Surface[] = [
     { name: 'set-out-dialog', file: `${DIALOGS}/set-out-dialog/set-out-dialog.component.ts`, windows: true },
     { name: 'team-management-dialog', file: `${DIALOGS}/team-management-dialog/team-management-dialog.component.ts`, windows: true },
     // The sweep (§7b), in the order it was committed.
-    { name: 'storage-dialog', file: `${DIALOGS}/storage-dialog/storage-dialog.component.ts`, windows: true },
-    { name: 'kecleon-shop-dialog', file: `${DIALOGS}/kecleon-shop-dialog/kecleon-shop-dialog.component.ts`, windows: true },
-    { name: 'bulletin-board-dialog', file: `${DIALOGS}/bulletin-board-dialog/bulletin-board-dialog.component.ts`, windows: true },
+    { name: 'storage-dialog', file: 'src/app/features/town/ui/dialog/storage-dialog/storage-dialog.component.ts', windows: true },
+    { name: 'kecleon-shop-dialog', file: 'src/app/features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component.ts', windows: true },
+    { name: 'bulletin-board-dialog', file: 'src/app/features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component.ts', windows: true },
     { name: 'rescue-reward-dialog', file: `${DIALOGS}/rescue-reward-dialog/rescue-reward-dialog.component.ts`, windows: true },
-    { name: 'dojo-dialog', file: `${DIALOGS}/dojo-dialog/dojo-dialog.component.ts`, windows: true },
+    { name: 'dojo-dialog', file: 'src/app/features/town/ui/dialog/dojo-dialog/dojo-dialog.component.ts', windows: true },
     { name: 'home-visit-dialog', file: 'src/app/features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component.ts', windows: true },
     { name: 'home-residents-dialog', file: 'src/app/features/home/ui/dialog/home-residents-dialog/home-residents-dialog.component.ts', windows: true },
-    { name: 'hub-menu.component', file: `${OVERLAYS}/hub-menu/hub-menu.component.ts`, windows: true },
+    { name: 'hub-menu.component', file: 'src/app/features/town/ui/hub-menu/hub-menu.component.ts', windows: true },
     { name: 'home-editor', docCell: '`home-editor` palette', file: 'src/app/features/home/ui/home-editor/home-editor.component.ts', windows: true },
-    { name: 'trade-post-dialog', file: `${DIALOGS}/trade-post-dialog/trade-post-dialog.component.ts`, windows: true },
+    { name: 'trade-post-dialog', file: 'src/app/features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component.ts', windows: true },
     // §8: the surfaces that keep free scrolling ON PURPOSE. Listed here so
     // "finishing the migration" by converting the combat log fails loudly.
     { name: 'chat-widget', file: `${OVERLAYS}/chat/chat-widget.component.ts`, windows: false },

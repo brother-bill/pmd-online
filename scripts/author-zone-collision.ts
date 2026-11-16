@@ -10,8 +10,8 @@ import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { decodePng } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
-import { extractWaterMask, type PixelBuffer, type WaterMaskSpec } from '../src/app/core/scenes/district/district-water-mask.ts';
-import { readDistrictMap, type MapRect, type TiledMapJson } from '../src/app/core/scenes/district/district-map.ts';
+import { extractWaterMask, type PixelBuffer, type WaterMaskSpec } from '../src/app/features/town/scenes/district/district-water-mask.ts';
+import { readDistrictMap, type MapRect, type TiledMapJson } from '../src/app/features/town/scenes/district/district-map.ts';
 
 const GRID = 8;
 

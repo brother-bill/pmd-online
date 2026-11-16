@@ -6,8 +6,8 @@ import {
     walkerBodyBox,
     walkerBodyOffset,
 } from './walker-body';
-import { WALKER_FEET_DY } from '../../core/scenes/district/district-plumbing';
-import { SWAP_BODY_PX } from '../../core/scenes/district/keeper-swap';
+import { WALKER_FEET_DY } from '../../features/town/scenes/district/district-plumbing';
+import { SWAP_BODY_PX } from '../../features/town/scenes/district/keeper-swap';
 import FRAMES from '../../../testing/fixtures/sprite-frame-sizes.json';
 import type { SpriteFrameSizes } from '../../../testing/sprite-frames';
 import { largestWalkFrame, smallestWalkFrame } from '../../../testing/sprite-frames';

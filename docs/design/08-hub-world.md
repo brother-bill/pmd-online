@@ -5,7 +5,7 @@ _Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have s
 When this doc was written the hub scene was a stub that auto-warped to the
 dungeon after 2s, on the Tiled map "pokemon-square-final.json". (Corrected
 2026-10-12: that is history. The hub is the town's home base today —
-`HubWorldScene extends DistrictScene`, `core/scenes/hub-world/hub-world.scene.ts:206`,
+`HubWorldScene extends DistrictScene`, `features/town/scenes/hub-world/hub-world.scene.ts:206`,
 configured by `HUB_DESCRIPTOR`, `hub-world/square-stations.ts:458`, whose
 map is the in-repo `public/maps/square.json`, `square-stations.ts:461`; the
 painting stays on the CDN.) This doc turns it into the game's home base. All hub
@@ -23,7 +23,7 @@ coordinate here.
 Three facts that follow from it and are worth having in one place:
 
 - The square is one outdoor map among four, and all four run on
-  `core/scenes/district/district.scene.ts` — the square included since doc 32
+  `features/town/scenes/district/district.scene.ts` — the square included since doc 32
   §6 H4. A new station is a row in a map's station table plus an
   `openStation` case; it is not scene plumbing.
 - The square's table is `hub-world/square-stations.ts` (eleven stations, three

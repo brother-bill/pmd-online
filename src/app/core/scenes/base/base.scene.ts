@@ -14,7 +14,7 @@ import { loadingTitleFor, OWN_ENTRANCE } from '../../../shared/config/loading-ti
 import { EventBus } from '../../../shared/events';
 import { claimCanvasTouches } from '../../../shared/lib/input/virtual-pad';
 import { scheduleFrontDoorRelease } from '../../boot/front-door-textures';
-import { sceneIsLive } from '../district/district-texture-budget';
+import { sceneIsLive } from '../../../features/town/scenes/district/district-texture-budget';
 import type { EventMap } from '../../../shared/events';
 import {
     formatSpriteLoadReport,

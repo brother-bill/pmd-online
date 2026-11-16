@@ -558,7 +558,7 @@ stay lit because someone keeps them.
 ## §10 Hub-world story events (fixing "nothing happens outside dungeons")
 
 > **Superseded 2026-09-08 by doc 20 §5** (the ambient layer, shipped as
-> `shared/config/hub-chatter.ts`). The events stay as the owner's list of
+> `features/town/config/hub-chatter.ts`). The events stay as the owner's list of
 > scenes. State on 2026-11-03: the bell vignette shipped (doc 15 A1-6) and
 > Kangaskhan's storage line shipped as ambient chatter. There is **no well**
 > in the square (its points of interest are a crossroads stone, a walled

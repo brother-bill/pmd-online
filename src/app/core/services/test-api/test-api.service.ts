@@ -1,10 +1,10 @@
 import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
-import { WorldMapService } from '../world-map/world-map.service';
+import { WorldMapService } from '../../../features/town/services/world-map.service';
 import { StoryDevStateService } from '../story-dev/story-dev-state.service';
 import { StoryDevService } from '../story-dev/story-dev.service';
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import { liveWalker, type SceneWalker } from './live-walker';
-import type { WaterProposalOptions } from '../../scenes/district/ambience/authoring/water-proposal';
+import type { WaterProposalOptions } from '../../../features/town/scenes/district/ambience/authoring/water-proposal';
 import type { BaseScene } from '../../scenes/base/base.scene';
 import { Injectable, Injector, inject, isDevMode } from '@angular/core';
 import { Dialog } from '@angular/cdk/dialog';
@@ -50,7 +50,7 @@ import { AssetService } from '../asset.service';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { UiSettingsService } from '../ui-settings/ui-settings.service';
-import { districtTextureLedger, textureBudgetReport } from '../../scenes/district/district-texture-budget';
+import { districtTextureLedger, textureBudgetReport } from '../../../features/town/scenes/district/district-texture-budget';
 import { frontDoorResidentBytes } from '../../boot/front-door-textures';
 import { spriteLoadMeter } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
 import { ACCESSORIES } from '../../../shared/config/accessories.config';
@@ -60,20 +60,20 @@ import type { IDungeonAnimationDriver } from '../../../shared/lib/dungeon/dungeo
 import { SceneService } from '../scene/scene.service';
 import { Scenes } from '../../../shared/enums/scenes';
 import { DialogService } from '../dialog/dialog.service';
-import { HubMenuService } from '../hub-menu/hub-menu.service';
-import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
-import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
+import { HubMenuService } from '../../../features/town/services/hub-menu.service';
+import { KecleonShopDialogComponent } from '../../../features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
+import { StorageDialogComponent } from '../../../features/town/ui/dialog/storage-dialog/storage-dialog.component';
 import { TeamManagementDialogComponent } from '../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
-import { BulletinBoardDialogComponent } from '../../../shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
-import { PersianBankDialogComponent } from '../../../shared/components/dialog/persian-bank-dialog/persian-bank-dialog.component';
-import { AppraisalDialogComponent } from '../../../shared/components/dialog/appraisal-dialog/appraisal-dialog.component';
+import { BulletinBoardDialogComponent } from '../../../features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
+import { PersianBankDialogComponent } from '../../../features/town/ui/dialog/persian-bank-dialog/persian-bank-dialog.component';
+import { AppraisalDialogComponent } from '../../../features/town/ui/dialog/appraisal-dialog/appraisal-dialog.component';
 import { PartyDialogComponent } from '../../../shared/components/dialog/party-dialog/party-dialog.component';
-import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
-import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
-import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
-import { RpsDialogComponent } from '../../../shared/components/dialog/rps-dialog/rps-dialog.component';
+import { TradePostDialogComponent } from '../../../features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component';
+import { DojoDialogComponent } from '../../../features/town/ui/dialog/dojo-dialog/dojo-dialog.component';
+import { TableDialogComponent } from '../../../features/town/ui/dialog/table-dialog/table-dialog.component';
+import { RpsDialogComponent } from '../../../features/town/ui/dialog/rps-dialog/rps-dialog.component';
 import { HomeVisitDialogComponent } from '../../../features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component';
-import { FriendAreasDialogComponent, type FriendAreasMode } from '../../../shared/components/dialog/friend-areas-dialog/friend-areas-dialog.component';
+import { FriendAreasDialogComponent, type FriendAreasMode } from '../../../features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
 import { CampsService } from '../../../features/home/services/camps.service';
 import { isCampSlug } from '../../../features/home/config/camps.config';
 import type { RosterOrigin } from '../database/database.service';
@@ -103,7 +103,7 @@ import { COLOSSEUM_RENDERER_STORAGE_KEY } from '../../../features/colosseum/conf
 import { RhythmService } from '../../../features/rhythm/services/rhythm.service';
 import type { RhythmLane } from '../../../features/rhythm/config/rhythm.config';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
-import { CasinoDialogComponent } from '../../../shared/components/dialog/casino-dialog/casino-dialog.component';
+import { CasinoDialogComponent } from '../../../features/town/ui/dialog/casino-dialog/casino-dialog.component';
 import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 import { ChatService } from '../chat/chat.service';
@@ -111,12 +111,12 @@ import { PartySessionService, type TestIceServers } from '../party/party-session
 import { MpEventLogService } from '../party/mp-event-log.service';
 import { PartyRejoinService } from '../party/party-rejoin.service';
 import { WorldConfigService } from '../world/world-config.service';
-import { SquarePaintingService } from '../square-painting/square-painting.service';
+import { SquarePaintingService } from '../../../features/town/services/square-painting.service';
 import { ColosseumGateService } from '../../../features/colosseum/services/colosseum-gate.service';
 import { ColosseumRunService } from '../../../features/colosseum/services/colosseum-run.service';
 import { Colosseum3dViewService } from '../../../features/colosseum/services/colosseum-3d-view.service';
 import { isConsumableId } from '../../../features/colosseum/lib/colosseum-consumables';
-import type { SquareTestChoice } from '../square-painting/square-painting.service';
+import type { SquareTestChoice } from '../../../features/town/services/square-painting.service';
 import { RegistryService } from '../registry/registry.service';
 import { SavePushedEvents } from '../sync/save-pushed';
 import { SyncService } from '../sync/sync.service';
@@ -131,10 +131,10 @@ import { partyTagMark } from '../../../shared/config/party-tag.config';
 import { EmoteService } from '../emote/emote.service';
 import { HubChatterService } from '../story/hub-chatter.service';
 import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-chat.config';
-import { DailyCycleService } from '../daily/daily-cycle.service';
+import { DailyCycleService } from '../../../features/town/services/daily-cycle.service';
 import { ServerClock } from '../clock/server-clock.service';
-import { TownRecordsService } from '../town-records/town-records.service';
-import { FeatureGateService } from '../town/feature-gate.service';
+import { TownRecordsService } from '../../../features/town/services/town-records.service';
+import { FeatureGateService } from '../../../features/town/services/feature-gate.service';
 import { AssetGalleryService } from '../gallery/asset-gallery.service';
 import type {
     GalleryKind,
@@ -2110,7 +2110,7 @@ export class TestApiService implements TestApiHookSink {
                 clearWaterProposal = cleanup;
                 scene.events.once('shutdown', cleanup);
                 scene.events.once('destroy', cleanup);
-                const authoring = await import('../../scenes/district/ambience/authoring/painting-proposal');
+                const authoring = await import('../../../features/town/scenes/district/ambience/authoring/painting-proposal');
                 if (cancelled || this.scenes.getCurrentScene() !== scene || !scene.scene.isActive()) {
                     cleanup();
                     return null;
@@ -2136,12 +2136,12 @@ export class TestApiService implements TestApiHookSink {
                 // Checked here as well, so production never fetches the chunk.
                 if (!isDevMode() && !environment.debugHooks) return false;
                 // Shared with the F3 zone browser's Enter, so the two cannot drift.
-                const { enterZone } = await import('../../scenes/zone/enter-zone');
+                const { enterZone } = await import('../../../features/town/scenes/zone/enter-zone');
                 return enterZone(() => this.scenes.getCurrentScene() as BaseScene | undefined, slug);
             },
             /** Walk into a region map by its scene key (`SaltlightScene`, doc 68 §5). Dev and e2e builds only. */
             enterRegion: async (key: string) => {
-                const { enterRegion } = await import('../../scenes/region/region-scene-loaders');
+                const { enterRegion } = await import('../../../features/town/scenes/region/region-scene-loaders');
                 return enterRegion(() => this.scenes.getCurrentScene() as BaseScene | undefined, key, isDevMode() || environment.debugHooks);
             },
             /**
@@ -3470,7 +3470,7 @@ export class TestApiService implements TestApiHookSink {
                 const wiki = await import('../../../features/wiki/wiki.content');
                 const { DUNGEON_REGISTRY } = await import('../../../shared/config/dungeon-registry');
                 const { allPokemonList } = await import('../../../shared/config/pokemon.config');
-                const { REGIONS } = await import('../../../shared/config/regions.config');
+                const { REGIONS } = await import('../../../features/town/config/regions.config');
                 return {
                     dungeons: DUNGEON_REGISTRY.length,
                     regions: REGIONS.length,

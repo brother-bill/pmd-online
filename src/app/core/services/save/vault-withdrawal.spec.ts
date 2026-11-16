@@ -3,7 +3,7 @@ import { PmdProfileSchema } from '@singularity/pmd-contracts';
 import type { Withdrawal } from '@singularity/pmd-contracts';
 import { SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
-import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
+import { BLOB_CARRIES_BANK_MONEY } from '../../../features/town/lib/market/blob-capabilities';
 import { makeDb } from '../../../../testing/fake-save-db';
 
 /**

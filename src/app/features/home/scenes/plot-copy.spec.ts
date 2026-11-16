@@ -15,9 +15,9 @@ import {
     type StoryTextData,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import { getTownFeature } from '../../../shared/config/town-features';
+import { getTownFeature } from '../../town/config/town-features';
 import { CAMPS, HOME_ZONES, TERRAINS } from '../../../shared/config/terrain-registry';
-import { readDistrictMap } from '../../../core/scenes/district/district-map';
+import { readDistrictMap } from '../../town/scenes/district/district-map';
 import { terrainMapJson } from '../../../../testing/home-zone-maps';
 
 /**

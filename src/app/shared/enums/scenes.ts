@@ -56,7 +56,7 @@ export enum Scenes {
     /**
      * The region maps (doc 68 §5, doc 69 R2): each region's own walkable
      * map, reached from the Dungeon Gate's Visit [region]
-     * (`core/scenes/region/`). Saltlight is the Sealed Coast's, Skyreach
+     * (`features/town/scenes/region/`). Saltlight is the Sealed Coast's, Skyreach
      * Steps the Spine of the Sky's.
      */
     RegionSaltlight = 'SaltlightScene',

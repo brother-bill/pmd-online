@@ -8,7 +8,7 @@ import { PartySessionService } from '../party/party-session.service';
 import { SaveService } from '../save/save.service';
 import type { TownRecordsMutation } from '../save/save.service';
 import type { PmdTownRecords } from '../database/database.service';
-import { FeatureGateService } from '../town/feature-gate.service';
+import { FeatureGateService } from '../../../features/town/services/feature-gate.service';
 import { EmoteService } from '../emote/emote.service';
 import { baseQuickChatIds } from '../../../shared/config/quick-chat.config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';

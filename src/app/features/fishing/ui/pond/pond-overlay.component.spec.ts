@@ -11,7 +11,7 @@ import {
 } from '../../services/fishing.service';
 import { PondOverlayService } from '../../services/pond-overlay.service';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
-import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
+import { TownRecordsService } from '../../../town/services/town-records.service';
 import { FISHING_RODS } from '../../config/fishing.config';
 import { emptyFishingRecord } from '../../lib/fishing-records';
 import { LAKESIDE_AVAILABLE } from '../../view-3d/lakeside-capability';

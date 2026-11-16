@@ -18,11 +18,11 @@ import { CombatResolver } from '../turn-system/combat-resolver';
 import type { DungeonEntity, TurnEngineContext } from '../turn-system/entity-types';
 import { resetGameplayRng, setGameplayRng } from '../rng';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
-import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
+import { TownRecordsService } from '../../../../features/town/services/town-records.service';
 import { emptyDojoRecord } from '../../economy/dojo-tickets';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdTownRecords } from '../../../../core/services/database/database.service';
-import { getDojoBout, getDojoRuleset } from '../../../config/dojo.config';
+import { getDojoBout, getDojoRuleset } from '../../../../features/town/config/dojo.config';
 import { BALANCE } from '../../../config/balance.config';
 import { FakeServerClock } from '../../../../../testing/fake-server-clock';
 

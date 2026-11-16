@@ -50,9 +50,14 @@ Some specs audit every file in a folder (`readdirSync` over
 the audit in silence, and where the spec loops inside one test the test
 count does not change either. Two rules follow:
 
-- A dialog moves to its feature's `ui/dialog/`. The four dialog audits
-  list their folders through `src/testing/dialog-dirs.ts`, which covers the
-  shared folder and every `features/*/ui/dialog`.
+- A dialog moves to its feature's `ui/dialog/`. The dialog audits and the
+  dialog sweeps in `ui-scale.config.spec.ts` list their folders through
+  `src/testing/dialog-dirs.ts`, which covers the shared folder and every
+  `features/*/ui/dialog`.
+- A spec that lists named folders (`story-backdrops.spec.ts` lists the
+  scene folders that stage a beat) gets a `patches.json` entry for the new
+  folder. The tool removes the emptied folder, so a stale name fails with
+  "no such file" instead of reading nothing.
 - Before a slice merges, compare the unit suite's test total with the
   total before the move. A lower total is an audit that lost a file; fix
   the sweep, never the count.
@@ -70,7 +75,7 @@ typecheck, the full unit suite) and mergeable on its own.
 | 4 | restaurant and kitchen | |
 | 5 | wiki, dev tools | |
 | 6 | home, plot and camps | moved |
-| 7 | town and economy | |
+| 7 | town and economy | moved |
 | 8 | story, tutorial and intro | |
 | 9 | multiplayer and party | |
 | 10 | dungeon | |

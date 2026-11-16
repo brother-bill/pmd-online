@@ -6,7 +6,7 @@ import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
 import type { PmdRestaurantRecord } from '../../../shared/lib/economy/restaurant-records';
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
-import type { PmdCraftingRecord } from '../../../shared/lib/crafting/crafting-records';
+import type { PmdCraftingRecord } from '../../../features/town/lib/crafting/crafting-records';
 
 /**
  * Every field the `PmdTownRecords` type can carry must be declared in the

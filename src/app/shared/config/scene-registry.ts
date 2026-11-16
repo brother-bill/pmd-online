@@ -247,7 +247,7 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
      */
     { key: Scenes.Colosseum, world: false },
     /**
-     * The region maps (doc 68 §5, `core/scenes/region/`). A `zone` location
+     * The region maps (doc 68 §5, `features/town/scenes/region/`). A `zone` location
      * whose `zoneId` is `region:<id>`, so ghosts stay on their own map, and
      * whose `placeKey` names the region on party cards.
      */

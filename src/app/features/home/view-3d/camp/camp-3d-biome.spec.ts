@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { readDistrictMap } from '../../../../core/scenes/district/district-map';
+import { readDistrictMap } from '../../../town/scenes/district/district-map';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_TERRAINS } from '../../config/camp-3d-pilot.config';
 import { CAMP_BIOMES, campBiome } from '../../config/camp-biome.config';

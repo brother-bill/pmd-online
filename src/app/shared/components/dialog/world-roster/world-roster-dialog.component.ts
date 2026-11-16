@@ -11,7 +11,7 @@ import {
 } from '../../../../core/services/party/party-invite.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { ZosmaRowComponent } from '../zosma-row/zosma-row.component';
-import { getRegion } from '../../../config/regions.config';
+import { getRegion } from '../../../../features/town/config/regions.config';
 import { buildWorldRosterRows, worldRoomLabelKey, type WorldRosterPresence, type WorldRosterRow } from './world-roster-rows';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 

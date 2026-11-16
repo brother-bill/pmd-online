@@ -8,7 +8,7 @@ import { WALKER_BODY_PX, walkerBodyBox } from '../../../shared/class/walker-body
 import { CELL_PX } from '../lib/furniture-draw';
 import { boxesOverlap, footprintBox, footprintSize } from '../lib/placement';
 import type { PlacedItem } from '../lib/placement';
-import type { ColliderSpec, MapPoint, MapRect } from '../../../core/scenes/district/district-map';
+import type { ColliderSpec, MapPoint, MapRect } from '../../town/scenes/district/district-map';
 import { houseSolidBox } from './base-ground';
 
 /**

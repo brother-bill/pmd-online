@@ -862,7 +862,7 @@ and gated on the Charter once T0 merges (say so in the PR).
 `src/app/shared/lib/chat/**`,
 `src/app/shared/lib/canvas-text/speech-bubble.ts`,
 `src/app/core/components/phaser-game/phaser-game.component.html`,
-`src/app/core/scenes/hub-world/hub-world.scene.ts`,
+`src/app/features/town/scenes/hub-world/hub-world.scene.ts`,
 `src/app/core/scenes/dungeon/dungeon.scene.ts`,
 `src/app/shared/config/balance.config.ts`,
 `src/app/shared/config/rank.config.ts`,
@@ -900,7 +900,7 @@ its wire format.
 `src/app/shared/events/event-types.ts`,
 `src/app/core/scenes/{hub-world,dungeon}/*.scene.ts`,
 `src/app/shared/config/{balance,shop,fishing}.config.ts`,
-`src/app/shared/components/dialog/kecleon-shop-dialog/**`,
+`src/app/features/town/ui/dialog/kecleon-shop-dialog/**`,
 `apps/pmd-online/public/i18n/**`.
 
 **Acceptance criteria:**

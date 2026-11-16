@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import {
     MAX_UI_MAGNIFICATION,
     MIN_UI_MAGNIFICATION,
@@ -39,6 +39,7 @@ import {
     uiFontCodepoints,
 } from '../../../testing/ui-font-metrics';
 import { enNode } from '../../../testing/en-pack';
+import { dialogDirs } from '../../../testing/dialog-dirs';
 
 /**
  * The guard against the two magnification chains splitting again.
@@ -470,7 +471,11 @@ function compareSpecificity(a: readonly number[], b: readonly number[]): number 
     return 0;
 }
 
-const DIALOG_DIR = 'src/app/shared/components/dialog';
+/** Every dialog folder, app-root relative: the shared one and each feature's `ui/dialog`. */
+const DIALOG_DIRS = dialogDirs(APP_ROOT).map(dir => relative(APP_ROOT, dir));
+/** Every file in a dialog folder, app-root relative. */
+const dialogFiles = () =>
+    DIALOG_DIRS.flatMap(dir => readdirSync(join(APP_ROOT, dir), { recursive: true }).map(name => join(dir, String(name))));
 
 describe('UI magnification — the CSS reads the model rather than restating it', () => {
     const globalStyles = read('src/styles.scss');
@@ -607,12 +612,10 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         // component that sets its own line-height on the heading has either
         // copied the fallback override (which the global rule already
         // applies) or moved an English title off the game font's box.
-        const files = readdirSync(join(APP_ROOT, DIALOG_DIR), { recursive: true })
-            .map(String)
-            .filter(name => name.endsWith('.component.ts'));
+        const files = dialogFiles().filter(name => name.endsWith('.component.ts'));
         expect(files.length, 'dialog components found').toBeGreaterThan(20);
         const offenders = files.filter(file =>
-            [...read(join(DIALOG_DIR, file)).matchAll(/([^{}]*)\{([^{}]*)\}/g)].some(
+            [...read(file).matchAll(/([^{}]*)\{([^{}]*)\}/g)].some(
                 ([, selector, body]) =>
                     /\.title(?![-\w])/.test(selector.split('*/').pop()!) &&
                     /line-height:/.test(body),
@@ -639,14 +642,12 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             return typeof node === 'string' ? node : undefined;
         };
 
-        const files = readdirSync(join(APP_ROOT, DIALOG_DIR), { recursive: true })
-            .map(String)
-            .filter(name => name.endsWith('.component.ts'));
+        const files = dialogFiles().filter(name => name.endsWith('.component.ts'));
         const unmarked: string[] = [];
         const needless: string[] = [];
         let marked = 0;
         for (const file of files) {
-            const source = read(join(DIALOG_DIR, file));
+            const source = read(file);
             for (const [, classes, body] of source.matchAll(
                 /<h2 class="(title(?: [^"]*)?)"[^>]*>([\s\S]*?)<\/h2>/g,
             )) {
@@ -1546,9 +1547,9 @@ describe('UI magnification — the formulas behind the retired browser probes', 
         // max-width beats a consumer's `width`, but a min-width beats
         // max-width — so no dialog may demand more than the reflow width.
         const wide: string[] = [];
-        for (const file of readdirSync(join(APP_ROOT, DIALOG_DIR), { recursive: true }).map(String)) {
+        for (const file of dialogFiles()) {
             if (!file.endsWith('.component.ts')) continue;
-            for (const value of declarations(read(join(DIALOG_DIR, file)), 'min-width')) {
+            for (const value of declarations(read(file), 'min-width')) {
                 const px = /^(\d+(?:\.\d+)?)px$/.exec(value);
                 if (px && Number(px[1]) > UI_REFLOW_WIDTH) wide.push(`${file}: min-width ${value}`);
             }
@@ -1569,9 +1570,9 @@ describe('UI magnification — the formulas behind the retired browser probes', 
         // unless the host is unscaled and pins that inverse to 1 itself
         // (the journal, opened `scaled: false`).
         const unscaled: string[] = [];
-        for (const file of readdirSync(join(APP_ROOT, DIALOG_DIR), { recursive: true }).map(String)) {
+        for (const file of dialogFiles()) {
             if (!/\.component\.(ts|scss)$/.test(file)) continue;
-            const source = read(join(DIALOG_DIR, file)).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+            const source = read(file).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
             for (const host of source.matchAll(/:host\s*\{([^{}]*)\}/g)) {
                 const body = host[1];
                 if (/--ui-dialog-zoom-inv:\s*1\s*;/.test(body)) continue;
@@ -1892,7 +1893,7 @@ describe('UI phone floors — a finger\'s target and the smallest text, in a pan
      * without being listed.
      */
     const PANE_STYLE_ROOTS = [
-        'src/app/shared/components/dialog',
+        ...DIALOG_DIRS,
         'src/app/shared/components/cursor-list',
         'src/app/shared/components/menu',
         'src/app/shared/components/item-icon',
@@ -1982,7 +1983,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
     });
 
     it('puts the hub clock on the bottom layer: every other piece of UI paints over it', () => {
-        const clock = read('src/app/shared/components/overlays/hub-clock/hub-clock.component.ts');
+        const clock = read('src/app/features/town/ui/hub-clock/hub-clock.component.ts');
         expect(clock).toMatch(/z-index:\s*var\(--pmd-z-hud-readout\);/);
         expect(Math.min(...scale.values())).toBe(z('hud-readout'));
     });
@@ -1990,7 +1991,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
     it('leaves no literal z-index on a layer over the canvas', () => {
         const layers = [
             'src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.scss',
-            'src/app/shared/components/overlays/hub-clock/hub-clock.component.ts',
+            'src/app/features/town/ui/hub-clock/hub-clock.component.ts',
             'src/app/shared/components/overlays/hud-dock/hud-dock.component.ts',
             'src/app/shared/components/overlays/chat/chat-widget.component.ts',
             'src/app/shared/components/overlays/touch-controls/touch-controls.component.ts',
@@ -2014,7 +2015,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
     });
 
     it('makes the clock compact on a phone, by the one phone query, and leaves the desktop panel as it was', () => {
-        const geometry = read('src/app/shared/components/overlays/hub-clock/_hub-clock-geometry.scss');
+        const geometry = read('src/app/features/town/ui/hub-clock/_hub-clock-geometry.scss');
         const query = /\$phone-query:\s*'([^']+)'/.exec(geometry);
         expect(query?.[1]).toBe(UI_PHONE_LAYOUT_QUERY);
         const [desktop, phone] = geometry.split('@media');
@@ -2033,7 +2034,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
             expect(px(phone, name), name).toBeLessThan(px(desktop, name));
         }
         // The online badge under it reads the same box rather than a copy.
-        const badge = read('src/app/shared/components/overlays/hub-online-badge/hub-online-badge.component.ts');
+        const badge = read('src/app/features/town/ui/hub-online-badge/hub-online-badge.component.ts');
         expect(badge).toContain("@use '../hub-clock/hub-clock-geometry' as clock;");
         expect(badge).toMatch(/top:\s*calc\(var\(--hub-clock-edge\) \+ var\(--hub-clock-height\)/);
     });

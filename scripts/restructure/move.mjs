@@ -31,7 +31,7 @@
  * script fails if one points nowhere.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -131,6 +131,13 @@ function applyEdits(text, edits) {
 function importEdits(oldFile, newFile, text) {
     const edits = [];
     const fix = (spec, start, scss = false) => {
+        // The e2e project reaches app code through the `@pmd-app/*` alias (src/app/*).
+        if (spec.startsWith('@pmd-app/')) {
+            const target = ['.ts', '/index.ts', ''].map(suffix => 'src/app/' + spec.slice(9) + suffix).find(file => oldSet.has(file));
+            const to = target && moved.get(target);
+            if (to && to !== target) edits.push([start, start + spec.length, '@pmd-app/' + to.slice(8).replace(/(\/index)?\.ts$/, '')]);
+            return;
+        }
         if (!spec.startsWith('.')) return;
         const hit = resolveOld(oldFile, spec, scss);
         if (!hit) return;
@@ -147,6 +154,10 @@ function importEdits(oldFile, newFile, text) {
         for (const match of text.matchAll(/\b(?:templateUrl|styleUrl)\s*:\s*(['"])(\.[^'"]+)\1/g)) fix(match[2], match.index + match[0].indexOf(match[2]));
         for (const block of text.matchAll(/\bstyleUrls\s*:\s*\[([^\]]*)\]/g)) {
             for (const match of block[1].matchAll(/(['"])(\.[^'"]+)\1/g)) fix(match[2], block.index + block[0].indexOf(block[1]) + match.index + 1);
+        }
+        // Inline component styles (`styles: [\`@use '../x' as y;\`]`) name Sass files the same way a stylesheet does.
+        if (oldFile.endsWith('.ts')) {
+            for (const match of text.matchAll(/^[ \t]*@(?:use|import|forward)\s+(['"])(\.[^'"]+)\1/gm)) fix(match[2], match.index + match[0].indexOf(match[2]), true);
         }
     }
     if (oldFile.endsWith('.scss')) {
@@ -173,6 +184,12 @@ for (const [from, to] of moves) {
     mkdirSync(join(ROOT, dirname(to)), { recursive: true });
     git('mv', '-k', from, to);
 }
+// `git mv` leaves the emptied folders behind, and a spec that lists a folder then reads nothing instead of failing.
+const pruneEmpty = dir => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) if (entry.isDirectory()) pruneEmpty(join(dir, entry.name));
+    if (!readdirSync(dir).length) rmdirSync(dir);
+};
+pruneEmpty(join(ROOT, 'src/app'));
 
 // 2. rewrite
 let importCount = 0;

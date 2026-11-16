@@ -19,7 +19,7 @@ import { CELL_PX } from '../lib/furniture-draw';
 import { HOME_TIER_COUNT } from '../config/home.config';
 import { cellKey, exteriorSize, yardDoorCell } from '../lib/placement';
 import type { PlacedItem } from '../lib/placement';
-import type { MapPoint, MapRect } from '../../../core/scenes/district/district-map';
+import type { MapPoint, MapRect } from '../../town/scenes/district/district-map';
 import { blockedYardCells, houseSolidBox, yardOrigin } from './base-ground';
 import {
     houseColliderBoxes,

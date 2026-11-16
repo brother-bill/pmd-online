@@ -15,10 +15,10 @@ import { CLUB_WALK } from '../config/rhythm.config';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { accessoryDepth } from '../../../shared/lib/dungeon/dungeon-player/pokemon-accessory-rig';
 import { sortClubActor, wardrobePresence } from './club-stage';
-import { PeerGhostLayer } from '../../../core/scenes/district/peer-ghosts';
-import { SHADOW_DEPTH_GAP } from '../../../core/scenes/district/district-plumbing';
-import type { GhostSprite, PeerGhostOptions } from '../../../core/scenes/district/peer-ghosts';
-import type { GhostLabelView } from '../../../core/scenes/district/town-peers';
+import { PeerGhostLayer } from '../../town/scenes/district/peer-ghosts';
+import { SHADOW_DEPTH_GAP } from '../../town/scenes/district/district-plumbing';
+import type { GhostSprite, PeerGhostOptions } from '../../town/scenes/district/peer-ghosts';
+import type { GhostLabelView } from '../../town/scenes/district/town-peers';
 import type { PeerPresence } from '../../../core/services/party/party-session.service';
 import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 

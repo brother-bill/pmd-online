@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DOJO_TILESET, dojoDungeonDef } from './dojo.config';
+import { DOJO_TILESET, dojoDungeonDef } from '../../features/town/config/dojo.config';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
 import { RASCAL_CHASE_ID, STORY_RUNS } from './story-runs.config';
 import { tutorialDungeonDef } from './tutorial.config';

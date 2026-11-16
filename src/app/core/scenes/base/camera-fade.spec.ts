@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bounded, fadeCameraOut } from './camera-fade';
-import { fadeCameraToBlack } from '../district/district-plumbing';
+import { fadeCameraToBlack } from '../../../features/town/scenes/district/district-plumbing';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PHASER_EVENTS } from '../../../../testing/phaser.mock';
 

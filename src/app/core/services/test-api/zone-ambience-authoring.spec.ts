@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 import { TestApiService } from './test-api.service';
 import { environment } from '../../../../environments/environment';
-import type { WaterProposalOptions, WaterProposalResult } from '../../scenes/district/ambience/authoring/water-proposal';
-import { previewProposal } from '../../scenes/district/ambience/authoring/painting-proposal';
+import type { WaterProposalOptions, WaterProposalResult } from '../../../features/town/scenes/district/ambience/authoring/water-proposal';
+import { previewProposal } from '../../../features/town/scenes/district/ambience/authoring/painting-proposal';
 import type { Scene } from 'phaser';
 
 const options: WaterProposalOptions = { mask: { hue: [180, 210], minSaturation: 0.8, minLightness: 0.3, maxLightness: 0.7, erode: 0, minRegionPx: 1 } };

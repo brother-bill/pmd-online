@@ -30,7 +30,7 @@ import {
 } from '../../services/fishing.service';
 import { PondOverlayService } from '../../services/pond-overlay.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
+import { TownRecordsService } from '../../../town/services/town-records.service';
 import {
     emptyFishingRecord,
     type PmdFishingRecord,

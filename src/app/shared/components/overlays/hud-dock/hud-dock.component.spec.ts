@@ -200,8 +200,8 @@ describe('the end row\'s inline reach — where the touch landscape clock stands
         // the clock onto the deck's R (hub audit 2026-11-06).
         const landscape = /@media \(hover: none\) and \(pointer: coarse\) and \(orientation: landscape\) \{([^@]*)\}/;
         for (const path of [
-            'src/app/shared/components/overlays/hub-clock/hub-clock.component.ts',
-            'src/app/shared/components/overlays/hub-online-badge/hub-online-badge.component.ts',
+            'src/app/features/town/ui/hub-clock/hub-clock.component.ts',
+            'src/app/features/town/ui/hub-online-badge/hub-online-badge.component.ts',
         ]) {
             const rule = landscape.exec(read(path))?.[1] ?? '';
             expect(rule, path).toMatch(/right:\s*calc\(var\(--hub-clock-edge\) \+ var\(--hud-dock-inline-size, 0px\) \/ var\(--ui-scale, 1\)\)/);

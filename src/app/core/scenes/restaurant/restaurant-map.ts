@@ -9,9 +9,9 @@ import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { WALKER_BODY_DY } from '../../../shared/class/walker-body';
 import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import type { DistrictDescriptor } from '../district/district-descriptor';
-import type { ColliderSpec, MapPoint, MapRect, TiledMapJson } from '../district/district-map';
-import type { DistrictStationDef } from '../district/district-stations';
+import type { DistrictDescriptor } from '../../../features/town/scenes/district/district-descriptor';
+import type { ColliderSpec, MapPoint, MapRect, TiledMapJson } from '../../../features/town/scenes/district/district-map';
+import type { DistrictStationDef } from '../../../features/town/scenes/district/district-stations';
 import type { RoomPiece, RoomShape } from './room/room-art';
 import { CAFE_CHEF_TABLE } from '../../../shared/config/restaurant/cafe-furniture';
 

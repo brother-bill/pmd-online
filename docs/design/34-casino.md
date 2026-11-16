@@ -46,7 +46,7 @@ fifth hit in an unbroken streak adds a point up to +2. A whack at an empty hole
 costs the streak and nothing else — a speed game that subtracts for a
 mis-aimed keyboard press is punishing the input method. A mole that goes down
 un-whacked also breaks the streak. Every number is in
-`src/app/shared/config/daily-dig.config.ts`.
+`src/app/features/town/config/daily-dig.config.ts`.
 
 **Payout.** The bands are SHARES of the board rather than fixed scores, because
 the board is drawn: a day is 12-20 moles worth 12-33 points (measured over

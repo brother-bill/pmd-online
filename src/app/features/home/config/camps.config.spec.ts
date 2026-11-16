@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import EN from '../../../../../public/i18n/en.json';
 import ES from '../../../../../public/i18n/es.json';
 import JA from '../../../../../public/i18n/ja.json';
-import { friendAreaFor } from '../../../shared/lib/zone/friend-area';
+import { friendAreaFor } from '../../town/lib/zone/friend-area';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CAMP_PRICE_TIER, CAMP_SLUGS, campNameKey, campPrice, isCampSlug } from './camps.config';
-import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../../../shared/config/friend-areas.config';
+import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../../town/config/friend-areas.config';
 
 function lookup(pack: unknown, key: string): unknown {
     return key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], pack);

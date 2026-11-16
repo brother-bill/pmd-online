@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 
-import { TOWN_FEATURES } from '../app/shared/config/town-features';
-import type { TownFeatureId } from '../app/shared/config/town-features';
+import { TOWN_FEATURES } from '../app/features/town/config/town-features';
+import type { TownFeatureId } from '../app/features/town/config/town-features';
 
 /**
  * `FeatureGateService`'s read surface over a settable table, for a spec whose

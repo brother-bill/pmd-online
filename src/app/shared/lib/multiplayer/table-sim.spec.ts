@@ -1,5 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
-import { YARD_PERSONAS } from '../../config/yard-personas';
+import { YARD_PERSONAS } from '../../../features/town/config/yard-personas';
 import { CHESS } from '../minigames/chess/chess';
 import { CONCENTRATION } from '../minigames/concentration';
 import { GUMMI_DROP } from '../minigames/gummi-drop';

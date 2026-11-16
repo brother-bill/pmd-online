@@ -1,8 +1,8 @@
 import { hashString } from '@singularity/pmd-contracts';
 import { getFurnitureDef } from '../config/furniture-registry';
 import type { FurnitureDef, InteractVerb } from '../config/furniture-registry';
-import { CRAFT_STATIONS } from '../../../shared/config/craft-recipes.config';
-import type { CraftStationId } from '../../../shared/config/craft-recipes.config';
+import { CRAFT_STATIONS } from '../../town/config/craft-recipes.config';
+import type { CraftStationId } from '../../town/config/craft-recipes.config';
 import { MAX_ID_CHARS } from '../../../shared/lib/multiplayer/parse';
 import { asCrop, CROP_RIPE_STAGE } from './garden';
 import { cellKey, footprintBox, footprintCells } from './placement';

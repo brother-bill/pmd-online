@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FURNITURE_REGISTRY, isPlaceholderFurniture } from '../../../features/home/config/furniture-registry';
 import { SWATCH_LIST } from '../../config/swatch-registry';
-import { WARES_ART_CATEGORIES } from '../../config/shop.config';
+import { WARES_ART_CATEGORIES } from '../../../features/town/config/shop.config';
 import { SHADOW_SHEET } from '../../../features/home/lib/furniture-draw';
 import { homeStyleSheets } from '../../../features/home/config/home-style.config';
 import { heroHouseSheets, starterTentSheets } from '../../config/house-registry';

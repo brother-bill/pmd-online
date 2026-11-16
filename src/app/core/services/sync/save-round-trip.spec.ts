@@ -6,8 +6,8 @@ import { DatabaseService } from '../database/database.service';
 import type { PmdProgress } from '../database/database.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from './sync.service';
-import { recordShopSale, shopSalesRecordOf, soldThrough } from '../shop/shop-sales';
-import { ShopRefreshService } from '../shop/shop-refresh.service';
+import { recordShopSale, shopSalesRecordOf, soldThrough } from '../../../features/town/services/shop-sales';
+import { ShopRefreshService } from '../../../features/town/services/shop-refresh.service';
 
 /**
  * The M-A regression suite (doc 21 §3.6). `buildSaveBlob()` ends with

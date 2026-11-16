@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readDistrictMap } from '../../../../core/scenes/district/district-map';
+import { readDistrictMap } from '../../../town/scenes/district/district-map';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_TERRAINS } from '../../config/camp-3d-pilot.config';

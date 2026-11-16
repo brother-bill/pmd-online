@@ -11,8 +11,8 @@ import { getHouse } from '../../../shared/config/house-registry';
 import { CELL_PX } from '../lib/furniture-draw';
 import { EXTERIOR_ID, exteriorSize, validatePlacement } from '../lib/placement';
 import type { PlacedItem, RoomLayout } from '../lib/placement';
-import { edgeFacing, readDistrictMap } from '../../../core/scenes/district/district-map';
-import type { MapPoint, MapRect, TiledMapJson } from '../../../core/scenes/district/district-map';
+import { edgeFacing, readDistrictMap } from '../../town/scenes/district/district-map';
+import type { MapPoint, MapRect, TiledMapJson } from '../../town/scenes/district/district-map';
 import { blockedYardCells, houseArtBox, houseSolidBox, yardOrigin } from './base-ground';
 
 // The native painting is a grass bowl around a central tree, with cliff faces

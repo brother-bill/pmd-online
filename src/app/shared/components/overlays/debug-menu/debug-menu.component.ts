@@ -45,7 +45,7 @@ import { DebugAssetMapComponent } from './debug-asset-map.component';
 import { DebugAssetGalleryComponent } from './debug-asset-gallery.component';
 import { DebugZoneBrowserComponent } from './debug-zone-browser.component';
 import { DebugGardenPanelComponent } from './debug-garden-panel.component';
-import { zoneDevToolsOpen } from '../../../../core/scenes/zone/enter-zone';
+import { zoneDevToolsOpen } from '../../../../features/town/scenes/zone/enter-zone';
 import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
 import { environment } from '../../../../../environments/environment';
 import {
@@ -77,7 +77,7 @@ import { cafeCosmeticsFor, cafeStyle, getCafeCosmetic } from '../../../lib/econo
 import { cafeLevel, unlockedDishes } from '../../../lib/economy/restaurant-records';
 import { cosmeticKey, slotKey } from '../restaurant/summary/restaurant-summary.model';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
+import { TownLightingService } from '../../../../features/town/services/town-lighting.service';
 import { type StoryDevTab, openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
 import { spriteLoadMeter } from '../../../lib/dungeon/dungeon-player/sprite-load-meter';
 import { SpriteViewerEntryComponent } from '../../dialog/sprite-viewer-dialog/sprite-viewer-entry.component';
