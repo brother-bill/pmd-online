@@ -73,7 +73,7 @@ if (newSet.size !== oldFiles.length) {
 }
 
 console.log(`${moves.length} files to move under ${rules.length} rules`);
-if (!moves.length) process.exit(0);
+if (!moves.length && CHECK) process.exit(0);
 if (CHECK) {
     const dirs = new Map();
     for (const [from, to] of moves) {

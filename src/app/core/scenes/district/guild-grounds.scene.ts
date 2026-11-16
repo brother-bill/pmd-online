@@ -8,7 +8,7 @@ import {
 } from './act2-cafe-cutscene';
 import { ACT3_SOUL_DEW_DEX_NOS, SOUL_DEW_BEAT, playSoulDew } from './act3-soul-dew-cutscene';
 import { LATIAS_HOME_CHOICE_ID } from '../dungeon/keeper-scenes.act2';
-import { ColosseumGateService } from '../../services/colosseum/colosseum-gate.service';
+import { ColosseumGateService } from '../../../features/colosseum/services/colosseum-gate.service';
 import { lightingAtTime, lightingPhaseAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { GUILD_GROUNDS_LIGHTING, GUILD_GROUNDS_OPENINGS, GuildOpeningLight } from './guild-grounds-lighting';
 import { districtArtVisit } from './district-lighting';
@@ -576,7 +576,7 @@ export class GuildGroundsScene extends DistrictScene {
         }
         if (!this.scene.isActive()) return;
         await this.transitionToLazy(Scenes.Colosseum,
-            () => import('../colosseum/colosseum.scene').then(m => m.ColosseumScene),
+            () => import('../../../features/colosseum/scenes/colosseum.scene').then(m => m.ColosseumScene),
             { from: this.scene.key });
     }
 

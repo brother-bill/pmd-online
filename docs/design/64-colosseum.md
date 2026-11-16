@@ -1057,37 +1057,37 @@ Paths are under `src/app/` unless noted.
 
 | File | Verdict | What changes |
 |---|---|---|
-| `shared/lib/colosseum/colosseum-sim.ts` | **kept** | + `use(side, item, target)` and the item stream (§4.3) |
-| `shared/lib/colosseum/colosseum-types.ts` | **kept** | + the `item` event, army squad and token types |
-| `shared/lib/colosseum/colosseum-fingerprint.ts` | **kept** | + one probe case with item uses (recalibration) |
-| `shared/lib/colosseum/colosseum-generator.ts` | **kept** (offline) | `priceIsHonest` dropped (#3137); opponent-side sizing and the `movesets` table wait for a v2 bank (§3.3, §9.4) |
-| `shared/lib/colosseum/colosseum-bank.ts` | **kept** | `drawCard`, `rowSpecies`, `bankMatchesSim` stay; `parseColosseumBank` reads `format: 2` |
-| `shared/lib/colosseum/colosseum-kit.ts`, `colosseum-kit-effects.ts` | **kept** | army-wide relics; `kittedMatchup` clamps reinforcements to `maxPerSide` |
-| `shared/lib/colosseum/colosseum-hop-in.ts` | **kept** | receipt adapters retargeted from `ColosseumBet` to `boutRecord`; `hopFrontier` → `inputFrontier` (orders and uses); v1's wrappers (`hopInOffer`, `openHopIn`, `markHopSeen`, `recordHopOrder`) deleted by #3137 |
-| `shared/lib/colosseum/colosseum-formation.ts` | **kept** | — |
-| `shared/lib/colosseum/colosseum-book.ts` (+ spec) | **deleted** (#3137) | `estimateOdds`, `favouriteShare`, `ColosseumOdds` moved to `colosseum-odds.ts` |
-| `shared/lib/colosseum/colosseum-kit-price.ts` (+ spec) | **deleted** (#3137) | no pricing |
+| `features/colosseum/lib/colosseum-sim.ts` | **kept** | + `use(side, item, target)` and the item stream (§4.3) |
+| `features/colosseum/lib/colosseum-types.ts` | **kept** | + the `item` event, army squad and token types |
+| `features/colosseum/lib/colosseum-fingerprint.ts` | **kept** | + one probe case with item uses (recalibration) |
+| `features/colosseum/lib/colosseum-generator.ts` | **kept** (offline) | `priceIsHonest` dropped (#3137); opponent-side sizing and the `movesets` table wait for a v2 bank (§3.3, §9.4) |
+| `features/colosseum/lib/colosseum-bank.ts` | **kept** | `drawCard`, `rowSpecies`, `bankMatchesSim` stay; `parseColosseumBank` reads `format: 2` |
+| `features/colosseum/lib/colosseum-kit.ts`, `colosseum-kit-effects.ts` | **kept** | army-wide relics; `kittedMatchup` clamps reinforcements to `maxPerSide` |
+| `features/colosseum/lib/colosseum-hop-in.ts` | **kept** | receipt adapters retargeted from `ColosseumBet` to `boutRecord`; `hopFrontier` → `inputFrontier` (orders and uses); v1's wrappers (`hopInOffer`, `openHopIn`, `markHopSeen`, `recordHopOrder`) deleted by #3137 |
+| `features/colosseum/lib/colosseum-formation.ts` | **kept** | — |
+| `features/colosseum/lib/colosseum-book.ts` (+ spec) | **deleted** (#3137) | `estimateOdds`, `favouriteShare`, `ColosseumOdds` moved to `colosseum-odds.ts` |
+| `features/colosseum/lib/colosseum-kit-price.ts` (+ spec) | **deleted** (#3137) | no pricing |
 | `shared/config/colosseum-kit-power.generated.ts` | **deleted** (#3137) | the harness's `items` is a report only |
-| `shared/lib/colosseum/colosseum-run.ts` (+ spec) | **deleted** (#3137) | replaced by `colosseum-army-run.ts`, built beside it (§10.1) |
-| `shared/lib/colosseum/colosseum-receipt.ts` (+ spec) | **deleted** (#3137) | replaced by `colosseum-army-receipt.ts` (`colosseum.run.v3`, §1.5), which holds `readColosseumDay` and `COLOSSEUM_DAY_KEY` |
-| new `shared/lib/colosseum/colosseum-army.ts` | **new** | members, the starter, `armyMoves`, `armyMatchup(run, card)`, offer draws (§1.2–§1.6, §7) |
-| new `shared/lib/colosseum/colosseum-consumables.ts` | **new** (built) | the token table, the orb's square, the cap and the offer rolls (§4.3); the sim resolves |
-| `shared/config/colosseum.config.ts` | **kept** | + the draft and recruit pool selectors |
+| `features/colosseum/lib/colosseum-run.ts` (+ spec) | **deleted** (#3137) | replaced by `colosseum-army-run.ts`, built beside it (§10.1) |
+| `features/colosseum/lib/colosseum-receipt.ts` (+ spec) | **deleted** (#3137) | replaced by `colosseum-army-receipt.ts` (`colosseum.run.v3`, §1.5), which holds `readColosseumDay` and `COLOSSEUM_DAY_KEY` |
+| new `features/colosseum/lib/colosseum-army.ts` | **new** | members, the starter, `armyMoves`, `armyMatchup(run, card)`, offer draws (§1.2–§1.6, §7) |
+| new `features/colosseum/lib/colosseum-consumables.ts` | **new** (built) | the token table, the orb's square, the cap and the offer rolls (§4.3); the sim resolves |
+| `features/colosseum/config/colosseum.config.ts` | **kept** | + the draft and recruit pool selectors |
 | `shared/config/balance.config.ts` `colosseum` | **edited** | §13.1 lists every key added and removed |
 | `shared/config/input-bindings.config.ts` | **edited** | + `COLOSSEUM_ITEM` |
-| `core/services/colosseum/colosseum-run.service.ts` | **rewritten** | around v2; `planBout`, `annotateTurn` and the hop plumbing kept |
-| `core/services/colosseum/colosseum-hud.store.ts` | **edited** | the v2 stages (recruit, spoils, stall, place, bout, result, over) |
-| `core/services/colosseum/colosseum-placement.store.ts` | **edited** | pricing and quote states removed |
-| `core/services/colosseum/colosseum-gate.service.ts` | **kept** | + the daily-cap read for the gate's line |
-| `core/services/colosseum/colosseum-shown.ts`, `colosseum-3d-view.service.ts` | **kept** | — |
-| `core/scenes/colosseum/*` (scene, presenter, crowd, waves, degrade, layout, arena paint, bar layout) | **kept** | the scene builds its matchup from `armyMatchup`; the presenter draws the `item` event |
-| `features/colosseum-3d/*` | **kept** | — |
-| `shared/components/overlays/colosseum/colosseum-phase-panel.component.ts` | **replaced** | the v2 run panels: start (the fee), cash out or next, result, spoils, stall |
-| new `shared/components/overlays/colosseum/colosseum-army-picker.component.ts` | **new** | the new Pokémon after each bout (§1.3) |
-| new `shared/components/overlays/colosseum/colosseum-item-panel.component.ts` | **new** | the pouch and the target pick (§4.3) |
-| `shared/components/overlays/colosseum/colosseum-hud.model.ts` | **edited** | `stakeLadder`, `stakeIndex`, `snapStake` and `quickBuyIns` removed; scouting and kit lines kept |
+| `features/colosseum/services/colosseum-run.service.ts` | **rewritten** | around v2; `planBout`, `annotateTurn` and the hop plumbing kept |
+| `features/colosseum/services/colosseum-hud.store.ts` | **edited** | the v2 stages (recruit, spoils, stall, place, bout, result, over) |
+| `features/colosseum/services/colosseum-placement.store.ts` | **edited** | pricing and quote states removed |
+| `features/colosseum/services/colosseum-gate.service.ts` | **kept** | + the daily-cap read for the gate's line |
+| `features/colosseum/services/colosseum-shown.ts`, `colosseum-3d-view.service.ts` | **kept** | — |
+| `features/colosseum/scenes/*` (scene, presenter, crowd, waves, degrade, layout, arena paint, bar layout) | **kept** | the scene builds its matchup from `armyMatchup`; the presenter draws the `item` event |
+| `features/colosseum/view-3d/*` | **kept** | — |
+| `features/colosseum/ui/colosseum-phase-panel.component.ts` | **replaced** | the v2 run panels: start (the fee), cash out or next, result, spoils, stall |
+| new `features/colosseum/ui/colosseum-army-picker.component.ts` | **new** | the new Pokémon after each bout (§1.3) |
+| new `features/colosseum/ui/colosseum-item-panel.component.ts` | **new** | the pouch and the target pick (§4.3) |
+| `features/colosseum/ui/colosseum-hud.model.ts` | **edited** | `stakeLadder`, `stakeIndex`, `snapStake` and `quickBuyIns` removed; scouting and kit lines kept |
 | `…/colosseum-hud.component.ts`, `colosseum-hop-panel`, `colosseum-kit-panel`, `colosseum-log-panel`, `colosseum-piece`, `colosseum-view-toggle`, `colosseum-3d-host` | **kept** | the HUD shell gains the hearts, purse and Items button |
-| `shared/components/overlays/colosseum-placement/*` | **kept** | priced and refusal states removed; + Use an item; + the Final bet row on the Final (§6.2 B3) |
+| `features/colosseum/ui/placement/*` | **kept** | priced and refusal states removed; + Use an item; + the Final bet row on the Final (§6.2 B3) |
 | `features/wiki/wiki.content.ts` | **edited** | + the `colosseum` section (§10.6) |
 | `core/services/test-api/test-api.service.ts` | **edited** | + pick and use hooks for the draft, recruit and items; `colosseumState`, `colosseumExhibition`, `colosseumHopBell`, `colosseumGate` kept |
 | `public/i18n/{en,es,ja}.json` `story.colosseum.*` | **edited** | `buyin`, `bet`, `book`, `refusal`, `place.priced` and the stake keys removed; `finale.*` reworded for the Final bet; recruit, hearts, purse, fee and item keys added (`muster.*`, `recruit.*` and the draft keys went with v2.1) |
@@ -1991,7 +1991,7 @@ A bout on it would be rigged.
 
 ### §11.2 `ColosseumSim`
 
-A pure, synchronous loop (`shared/lib/colosseum/colosseum-sim.ts`).
+A pure, synchronous loop (`features/colosseum/lib/colosseum-sim.ts`).
 
 **What it reuses, unchanged:**
 
@@ -2102,7 +2102,7 @@ strike's leftover, `strike.self`.
 *Since the v2.1 rules a run is 6v6 at most; the 30v30 numbers below are the
 exhibitions' and the presenter's own budget, kept.*
 
-**The presenter** (`core/scenes/colosseum/colosseum-presenter.ts`) plays a
+**The presenter** (`features/colosseum/scenes/colosseum-presenter.ts`) plays a
 log that is fully simulated before its first frame:
 
 - **Fighters** are PMD sprites (`PokemonSpriteManager`, `PMDAnimationDriver`).
