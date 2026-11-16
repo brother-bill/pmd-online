@@ -1,6 +1,7 @@
 import { createAngularConfig } from '../../eslint.angular-base.config.mjs';
 import a11yConfig from '../../eslint.angular-a11y.config.mjs';
 import noGlobalPhaser from './eslint-rules/no-global-phaser.mjs';
+import noFeatureImport from './eslint-rules/no-feature-import.mjs';
 import noRawFrameListener from './eslint-rules/no-raw-frame-listener.mjs';
 import interactionStyles, { plainTextParser } from './eslint-rules/no-component-interaction-styles.mjs';
 import focusableHasRing from './eslint-rules/focusable-has-ring.mjs';
@@ -11,6 +12,7 @@ import { allowance } from './eslint-rules/lib-allowlist.mjs';
 const pmd = {
     rules: {
         'no-global-phaser': noGlobalPhaser,
+        'no-feature-import': noFeatureImport,
         'no-raw-frame-listener': noRawFrameListener,
         'no-component-interaction-styles': interactionStyles,
         'focusable-has-ring': focusableHasRing,
@@ -140,6 +142,16 @@ overridden.push({
     rules: {
         '@typescript-eslint/no-misused-promises': 'error',
     },
+});
+
+// Import direction (scripts/restructure/README.md): core/ and shared/ are the
+// platform every feature builds on, so they do not import a feature. The
+// imports that already do are counted in eslint-suppressions.json; a new one
+// fails. Specs are exempt: a platform audit may read any feature.
+overridden.push({
+    files: ['src/app/core/**/*.ts', 'src/app/shared/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: { 'pmd/no-feature-import': 'error' },
 });
 
 export default overridden;
