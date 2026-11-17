@@ -7,7 +7,8 @@ import { DatabaseService } from '../../../core/services/database/database.servic
 import { fakeDatabaseService } from '../../../core/services/database/database.testing';
 import { TutorialMemoryRoom } from './tutorial-memory-room';
 import { buildMemoryRoom, type MemoryRoom } from '../lib/tutorial/memory-room';
-import { DungeonConfig, tileToWorld } from '../config/dungeon.config';
+import { tileToWorld } from '../config/dungeon.config';
+import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import type { GridPosition } from '../../../shared/types/grid';
 import { of, Subject } from 'rxjs';
 import { AppEvents } from '../../../shared/events';

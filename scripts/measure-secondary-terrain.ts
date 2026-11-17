@@ -1,6 +1,6 @@
 /** Fixed-seed playable-floor sample; run instructions: docs/handoffs/secondary-terrain-retune.md. */
 import { DungeonGenerator, floorGenerationProps } from '../src/app/features/dungeon/lib/dungeon-generator/dungeon-generator.ts';
-import { TerrainType } from '../src/app/features/dungeon/lib/dungeon-mystery/index.ts';
+import { TerrainType } from '../src/app/shared/lib/floor-generator/index.ts';
 import { floorSeedFrom } from '../src/app/shared/lib/util/rng.ts';
 
 const seeds = Array.from({ length: 24 }, (_, run) => floorSeedFrom(0x5ec0, run));

@@ -4,7 +4,7 @@ import type { TutorialSkipSettlement } from '../../../core/services/database/dat
 import { buildMemoryRoom, type MemoryRoom } from '../lib/tutorial/memory-room';
 import { TutorialMemoryRoom } from './tutorial-memory-room';
 import type { BossArenaBackdrop } from '../lib/boss/boss-arena-backdrop';
-import type { Tile } from '../lib/dungeon-mystery';
+import type { Tile } from '../../../shared/lib/floor-generator';
 import { TUTORIAL_FLOOR, TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../story/config/tutorial.config';
 import {
     planTutorialFloor,
@@ -40,7 +40,7 @@ import {
     floorHasHiddenStairs,
 } from '../lib/dungeon-generator/dungeon-generator';
 import { DungeonDebugger } from '../lib/dungeon-debugger';
-import { DungeonConfig } from '../config/dungeon.config';
+import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
 import { DungeonObjectManager } from '../lib/dungeon-object-manager/dungeon-object-manager';

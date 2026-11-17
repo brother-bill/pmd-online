@@ -1,4 +1,4 @@
-import { TerrainType } from '../dungeon-mystery';
+import { TerrainType } from '../../../../shared/lib/floor-generator';
 import { buildSecretRoom } from './secret-room-builder';
 import { DungeonStateManager } from '../dungeon-state';
 import { isReachableOnFoot } from '../dungeon-generator/floor-reachability';

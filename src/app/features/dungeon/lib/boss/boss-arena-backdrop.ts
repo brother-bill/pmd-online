@@ -9,9 +9,9 @@ import { liveZoneAnimation } from '../../../town/lib/zones/live-zone-animation';
 import type { LiveZoneAnimation } from '../../../town/lib/zones/live-zone-animation';
 import { onReducedMotionChange } from '../../../../shared/lib/motion/reduced-motion';
 import { BOSS_ARENAS } from '../../config/boss-arenas.config';
-import { DungeonConfig } from '../../config/dungeon.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { ZONE_REGISTRY, type ZoneRegistryEntry } from '../../../../shared/config/zones/zone-registry';
-import { TerrainType } from '../dungeon-mystery';
+import { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { BossArena } from './boss-arena-builder';
 
 export interface BossArenaBackdropObjectObservation {

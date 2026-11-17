@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { DungeonConfig } from '../config/dungeon.config';
+import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 
 /**
  * How long a step across the dungeon grid takes — the ONE answer, for the

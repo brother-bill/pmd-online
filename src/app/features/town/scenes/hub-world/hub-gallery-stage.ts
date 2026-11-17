@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { EventBus } from '../../../../shared/events';
 import { AppEvents } from '../../../../shared/events';
-import { DungeonConfig, tileToWorld, worldToTile } from '../../../dungeon/config/dungeon.config';
+import { tileToWorld, worldToTile } from '../../../dungeon/config/dungeon.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { HUB_STATION_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import type { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';

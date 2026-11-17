@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { DungeonStateManager } from './dungeon-state';
 import { setGameplayRng, resetGameplayRng } from '../../../shared/lib/util/rng';
 import { POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
-import type { Tile } from './dungeon-mystery';
+import type { Tile } from '../../../shared/lib/floor-generator';
 
 /** Minimal floor: every tile open ground, `items` of them flagged f_item. */
 function makeTiles(width: number, itemTiles: number): Tile[][] {

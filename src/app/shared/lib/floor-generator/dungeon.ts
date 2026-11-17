@@ -1,4 +1,4 @@
-import { BALANCE, getSecondaryTerrainRiverAttempts } from '../../../../shared/config/balance.config';
+import { BALANCE, getSecondaryTerrainRiverAttempts } from '../../config/balance.config';
 import * as Constants from './constants';
 import type { MissionSubtype, GenerationType } from './enums';
 import {
@@ -23,7 +23,7 @@ import type { RoomFlags } from './minor_types';
 import { StairsReachableFlags } from './minor_types';
 import { DungeonRandom } from './random';
 import { GenerationConstants, AdvancedGenerationSettings } from './settings';
-import { DungeonTileConfig, PatchDungeonGeneration } from '../../config/dungeon.config';
+import { DungeonTileConfig, PatchDungeonGeneration } from './tile-config';
 
 const patched = PatchDungeonGeneration;
 

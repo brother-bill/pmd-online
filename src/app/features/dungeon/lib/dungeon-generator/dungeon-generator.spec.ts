@@ -1,6 +1,6 @@
 import { DungeonGenerator, floorGenerationProps } from './dungeon-generator';
-import { FloorLayout } from '../dungeon-mystery';
-import type { Tile } from '../dungeon-mystery';
+import { FloorLayout } from '../../../../shared/lib/floor-generator';
+import type { Tile } from '../../../../shared/lib/floor-generator';
 
 /**
  * Early-dungeon floor sizing (doc 02): low-DL runs use the small layout

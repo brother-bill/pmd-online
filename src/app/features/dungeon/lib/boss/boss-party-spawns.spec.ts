@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { arenaSlotsAround, buildBossArena } from './boss-arena-builder';
 import { assignArenaSlots } from '../../../multiplayer/lib/mp-spawn';
-import { TerrainType } from '../dungeon-mystery';
+import { TerrainType } from '../../../../shared/lib/floor-generator';
 
 /**
  * The boss fight's own spawn contract (doc 03 §1, doc 10 §2).

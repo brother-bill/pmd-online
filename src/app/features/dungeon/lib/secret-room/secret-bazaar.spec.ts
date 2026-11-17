@@ -7,7 +7,7 @@ vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 
-import { TerrainType } from '../dungeon-mystery';
+import { TerrainType } from '../../../../shared/lib/floor-generator';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
     BAZAAR_STALLS,

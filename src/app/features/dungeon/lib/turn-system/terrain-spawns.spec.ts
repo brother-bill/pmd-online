@@ -1,4 +1,4 @@
-import { Tile, TerrainType } from '../dungeon-mystery';
+import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
 import { EnemySpawner } from './enemy-spawner';
 import { canEnterTile, traversalFor } from './terrain-traversal';
 import { canSpawnOnSecondary } from '../../config/secondary-terrain.config';

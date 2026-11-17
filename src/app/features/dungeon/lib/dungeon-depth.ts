@@ -22,7 +22,8 @@
  * draws the towns, which sort their own bodies into their own band.
  */
 import type { Scene } from 'phaser';
-import { DungeonConfig, tileToWorld } from '../config/dungeon.config';
+import { tileToWorld } from '../config/dungeon.config';
+import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 
 /** The flat depth every dungeon Pokémon used to draw at: the band's floor. */
 export const DUNGEON_ACTOR_DEPTH = 10;

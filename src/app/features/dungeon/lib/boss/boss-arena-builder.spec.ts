@@ -1,5 +1,5 @@
 import { arenaSlotsAround, buildBossArena } from './boss-arena-builder';
-import { TerrainType } from '../dungeon-mystery';
+import { TerrainType } from '../../../../shared/lib/floor-generator';
 
 describe('buildBossArena', () => {
     it('builds a single walled room with no stairs, items, or traps', () => {

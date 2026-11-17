@@ -1,5 +1,5 @@
 import type { Scene } from 'phaser';
-import { DungeonConfig } from '../../config/dungeon.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import type { ItemConfig } from '../../../../shared/types/dungeon-item-types';
 import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
 import { AssetService } from '../../../../core/services/asset.service';

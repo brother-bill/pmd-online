@@ -1,5 +1,5 @@
-import { Tile } from '../dungeon-mystery';
-import { TerrainType } from '../dungeon-mystery';
+import { Tile } from '../../../../shared/lib/floor-generator';
+import { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { BALANCE } from '../../../../shared/config/balance.config';
 

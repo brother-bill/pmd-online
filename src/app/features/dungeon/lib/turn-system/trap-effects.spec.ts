@@ -31,7 +31,7 @@ import { TileInteractionHandler } from './tile-interaction-handler';
 import { TrapEffectHandler } from './trap-effect-handler';
 import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
-import { Tile, TerrainType } from '../dungeon-mystery';
+import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
 import type { EntityAction } from './entity-types';
 import { pushLog } from '../../../../../testing/log-text';
 
