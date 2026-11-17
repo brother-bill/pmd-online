@@ -1,9 +1,9 @@
-import { DestroyRef, Injectable, Injector, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Subject, firstValueFrom } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { finalize, map, timeout } from 'rxjs/operators';
-import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
+import type { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
 import type { AuthFlowResult, AuthIdentity, AuthProviderName, PendingLink } from '@singularity/contracts';
 import { AuthService, SessionStore, SKIP_SESSION_REFRESH } from '@singularity/ngx-auth';
 import type { CurrentUser, GoogleSignInAuthResult, LogoutState, SessionEndpoints, SessionStatus } from '@singularity/ngx-auth';
@@ -147,9 +147,15 @@ function refusalCode(error: unknown): unknown {
     return body && typeof body === 'object' ? body.code : undefined;
 }
 
+/** What `start()` runs on: ngx-auth's store and flows, and the generated client. */
+export interface PmdAuthSession {
+    store: SessionStore<CurrentUser>;
+    flows: AuthService;
+    api: GeneratedAuthService;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PmdAuthService implements PmdApiSession {
-    private readonly injector = inject(Injector);
 
     /** Set by `start()`; null in a spec that never starts the session. */
     private readonly store = signal<SessionStore<CurrentUser> | null>(null);
@@ -315,12 +321,14 @@ export class PmdAuthService implements PmdApiSession {
 
     /**
      * Starts the session: restores it from the cookies. Idempotent.
-     * `providePmdAuth()` calls it once at boot.
+     * `providePmdAuth()` calls it once at boot (`startPmdAuth`), and hands it
+     * the session: the store is built from this service's endpoints, so this
+     * service cannot inject the store itself.
      */
-    start(): void {
+    start(session: PmdAuthSession): void {
         if (this.store()) return;
-        const store = this.injector.get<SessionStore<CurrentUser>>(SessionStore);
-        this.flows = this.injector.get(AuthService);
+        const { store } = session;
+        this.flows = session.flows;
         this.store.set(store);
         store.currentUser$.subscribe(user => this.publish(user));
         store.sessionEnded$.subscribe(() => this.forgetAccount());
@@ -335,7 +343,7 @@ export class PmdAuthService implements PmdApiSession {
         // logout fails and the restore that follows answers for itself (a
         // session it finds is reconciled like any other). Bounded, because
         // the restore and `sessionReady` wait on it.
-        const logout = this.injector.get(GeneratedAuthService).logout().pipe(timeout(BALANCE.legacyLogoutTimeoutMs));
+        const logout = session.api.logout().pipe(timeout(BALANCE.legacyLogoutTimeoutMs));
         void firstValueFrom(logout, { defaultValue: null })
             .catch(() => null)
             .finally(() => store.init());
@@ -356,8 +364,7 @@ export class PmdAuthService implements PmdApiSession {
      * a failed one is the store's `logoutState` `failed`, with the session
      * still standing, never a local sign-out over live cookies.
      */
-    sessionEndpoints(): SessionEndpoints<CurrentUser> {
-        const api = this.injector.get(GeneratedAuthService);
+    sessionEndpoints(api: GeneratedAuthService): SessionEndpoints<CurrentUser> {
         return {
             currentUser: () => {
                 const options = this._hint() ? undefined : { context: new HttpContext().set(SKIP_SESSION_REFRESH, true) };

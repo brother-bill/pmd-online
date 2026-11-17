@@ -12,6 +12,7 @@ import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { readParkedSave, readSaveOwner, writeSaveOwner } from './save-owner';
 import { answeredAccount, isAccountMismatch, isOtherAccount } from './save-account';
 import { SyncService } from './sync.service';
+import { startPmdAuth } from '../auth/pmd-auth.providers';
 
 /**
  * Ticket #4061 (found reviewing #1399): a save request names its account.
@@ -107,7 +108,7 @@ describe('SyncService: a save request names its account (ticket #4061)', () => {
             ],
         });
         const auth = TestBed.inject(PmdAuthService);
-        auth.start();
+        TestBed.runInInjectionContext(startPmdAuth);
         const sync = TestBed.inject(SyncService);
         return { auth, sync };
     }

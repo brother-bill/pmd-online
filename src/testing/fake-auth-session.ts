@@ -6,6 +6,7 @@ import { inject } from '@angular/core';
 import { NEVER, of, throwError } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { PmdAuthService } from '../app/core/services/auth/pmd-auth.service';
+import { pmdSessionEndpoints } from '../app/core/services/auth/pmd-auth.providers';
 
 /**
  * api-time's auth endpoints as a spec sets them: who `current-user` names
@@ -45,6 +46,6 @@ export function provideFakeAuthSession(server: FakeAuthServer): Provider[] {
     return [
         { provide: AUTH_CONFIG, useValue: { apiBaseUrl: '/api', onLogout: () => undefined } },
         { provide: GeneratedAuthService, useValue: api },
-        provideSessionEndpoints(() => inject(PmdAuthService).sessionEndpoints()),
+        provideSessionEndpoints(pmdSessionEndpoints),
     ];
 }
