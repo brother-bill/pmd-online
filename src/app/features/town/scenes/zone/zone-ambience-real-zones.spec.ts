@@ -3,17 +3,17 @@ import { readFileSync } from 'node:fs';
 import { BOSS_ARENAS } from '../../../dungeon/config/boss-arenas.config';
 import { BOSS_ARENA_AMBIENCE } from '../../../dungeon/config/boss-arena-ambience.config';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
-import { selectBiome } from '../district/ambience/biome/biome-selection';
-import { parseZoneAmbienceSpec } from '../../lib/zones/zone-ambience-contract';
+import { selectBiome } from '../../../../core/scenes/district-kit/ambience/biome/biome-selection';
+import { parseZoneAmbienceSpec } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import type Phaser from 'phaser';
 import BG_MANIFEST from '../../../../../testing/fixtures/bg-manifest.json';
 import { sheetFrameName, sheetTextureKey } from '../../../../shared/lib/rendering/sheet-manifest';
 import { bossArenaRoom } from '../../../dungeon/lib/boss/boss-arena-backdrop';
 import { buildBossArena } from '../../../dungeon/lib/boss/boss-arena-builder';
-import { nativeCoverZoneAmbiencePresentation } from '../../lib/zones/zone-ambience-presentation';
-import { BiomeRenderer } from '../district/ambience/biome';
-import type { BiomeRendererOptions } from '../district/ambience/biome/biome-renderer';
-import { ZoneAmbienceBudget } from '../district/ambience/water';
+import { nativeCoverZoneAmbiencePresentation } from '../../../../shared/lib/zone-ambience/zone-ambience-presentation';
+import { BiomeRenderer } from '../../../../core/scenes/district-kit/ambience/biome';
+import type { BiomeRendererOptions } from '../../../../core/scenes/district-kit/ambience/biome/biome-renderer';
+import { ZoneAmbienceBudget } from '../../../../core/scenes/district-kit/ambience/water';
 
 const manifest = JSON.parse(readFileSync('docs/reference/zone-paintings/staging/feature/zone/manifest.json', 'utf8')) as {
     zones: { slug: string; width: number; height: number; sha256: string; source: string }[];

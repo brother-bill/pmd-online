@@ -5,7 +5,7 @@ import type { ZoneRegistryEntry } from '../../../../shared/config/zones/zone-reg
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import ROW from '../../../../../testing/fixtures/zone-test-row.json';
 import { ZoneScene } from './zone.scene';
-import { zoneDescriptor } from './zone-descriptor';
+import { zoneDescriptor } from '../../../../core/scenes/district-kit/zone-descriptor';
 
 /** Run the scene's actual hooks without constructing its unrelated injected services. */
 class Probe extends ZoneScene {

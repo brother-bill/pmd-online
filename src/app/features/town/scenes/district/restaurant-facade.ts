@@ -2,8 +2,8 @@ import type { LightingFrame, LightingRegistration, WindowSeed } from '../../../.
 import { composeLightingTint } from '../../../../shared/lib/lighting/town-lighting';
 import { guildFacadeTint, type OpeningLight } from './guild-grounds-lighting';
 import type Phaser from 'phaser';
-import type { DistrictObject, MapPoint } from './district-map';
-import { WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
+import type { DistrictObject, MapPoint } from '../../../../core/scenes/district-kit/district-map';
+import { WALKER_FEET_DY, districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 
 /**
  * Spinda's Café, from OUTSIDE (doc 45 §5.2).

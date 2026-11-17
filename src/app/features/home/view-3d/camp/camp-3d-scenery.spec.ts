@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { readDistrictMap } from '../../../town/scenes/district/district-map';
+import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { campBiome } from '../../config/camp-biome.config';
@@ -12,7 +12,7 @@ import { CAMP_SCENERY, campSceneryFor, SCENERY_FOOTPRINT, SOLID_OVERHANG_PX, typ
 import { FRIEND_PLOT_SIGNS } from '../../config/friend-plots';
 import { CAMP_SCENERY_KINDS, MODEL_REGISTRY, type SceneryKind } from '../../../../shared/config/model-registry';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
-import { CELL_PX } from '../../lib/furniture-draw';
+import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';

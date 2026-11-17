@@ -2,13 +2,13 @@ import { EventEmitter } from 'node:events';
 import type { Scene, GameObjects } from 'phaser';
 import { TestBed } from '@angular/core/testing';
 import { AssetService } from '../../../core/services/asset.service';
-import { SheetLoaderService } from '../lib/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-loader.service';
 import BG_MANIFEST from '../../../../testing/fixtures/bg-manifest.json';
 import { BossArenaBackdrop, type BossArenaBackdropObservation } from '../lib/boss/boss-arena-backdrop';
 import { buildBossArena } from '../lib/boss/boss-arena-builder';
 import { dungeonActorDepth } from '../lib/dungeon-depth';
 import { prefersReducedMotion, setReducedMotionOverride } from '../../../shared/lib/motion/reduced-motion';
-import { ZoneAmbienceBudget } from '../../town/scenes/district/ambience/water';
+import { ZoneAmbienceBudget } from '../../../core/scenes/district-kit/ambience/water';
 import { DungeonScene } from './dungeon.scene';
 import { BossFloor, type BossFloorHost } from './boss-floor';
 

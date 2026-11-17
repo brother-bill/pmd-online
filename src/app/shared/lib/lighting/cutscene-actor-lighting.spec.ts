@@ -4,7 +4,7 @@ import { CutsceneStage } from '../../../features/dungeon/lib/cutscene/cutscene-s
 import { PMDAnimationDriver } from '../../../features/dungeon/lib/dungeon-player/pmd-animation-driver';
 import { PokemonSpriteManager } from '../../../features/dungeon/lib/dungeon-player/pokemon-sprite-manager';
 import type { PokemonLoaderService } from '../../../features/dungeon/lib/dungeon-player/pokemon-loader.service';
-import { DISTRICT_DEPTHS, districtActorDepth } from '../../../features/town/scenes/district/district-plumbing';
+import { DISTRICT_DEPTHS, districtActorDepth } from '../../../core/scenes/district-kit/district-plumbing';
 import { SQUARE_V5_LIGHT_MAP_DEPTH } from '../../../features/town/scenes/hub-world/square-v5-layout';
 import { lightMapAmbient } from './light-map';
 import type { LightSource } from './light-map';

@@ -19,7 +19,7 @@ import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data';
 import { STATUS_META } from '../turn-system/status-engine';
 import type { EntityStatus } from '../turn-system/entity-types';
 import type { StatusType } from '../../../../shared/types/status';
-import { SheetLoaderService } from '../sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { StatusBadgeRig, type BadgeAnchor } from './status-badge-rig';
 import { fakeBadgeScene } from './badge-scene.fake';
 

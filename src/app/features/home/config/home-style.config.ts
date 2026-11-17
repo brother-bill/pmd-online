@@ -1,4 +1,4 @@
-import { isOutdoorRoom } from '../lib/yard-ground';
+import { isOutdoorRoom } from '../../../shared/lib/home-draw/yard-ground';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { RoomLightTint } from '../../../shared/config/room-effects.config';
 import { mixTint } from '../../../shared/lib/lighting/lighting-clock';

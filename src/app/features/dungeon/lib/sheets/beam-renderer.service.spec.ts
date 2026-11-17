@@ -9,7 +9,7 @@ vi.mock('phaser', async () =>
 );
 import { AssetService } from '../../../../core/services/asset.service';
 import { BeamRenderer } from './beam-renderer.service';
-import { SheetLoaderService } from './sheet-loader.service';
+import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import {
     fakePhaserScene,
     makeSpriteManifest,

@@ -8,11 +8,11 @@ import { rosterBodies, type SpriteFrameSizes } from '../../../../testing/sprite-
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { getHouse } from '../config/house-registry';
-import { CELL_PX } from '../lib/furniture-draw';
+import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { EXTERIOR_ID, exteriorSize, validatePlacement } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
-import { edgeFacing, readDistrictMap } from '../../town/scenes/district/district-map';
-import type { MapPoint, MapRect, TiledMapJson } from '../../town/scenes/district/district-map';
+import { edgeFacing, readDistrictMap } from '../../../core/scenes/district-kit/district-map';
+import type { MapPoint, MapRect, TiledMapJson } from '../../../core/scenes/district-kit/district-map';
 import { blockedYardCells, houseArtBox, houseSolidBox, yardOrigin } from './base-ground';
 
 // The native painting is a grass bowl around a central tree, with cliff faces

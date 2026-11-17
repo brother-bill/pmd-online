@@ -8,7 +8,7 @@ import { compileKitchenGrid } from '../../lib/kitchen/kitchen-grid';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
 import { customerSpecies, gridOf } from '../../lib/kitchen/kitchen-machine';
 import type { LightingPhase } from '../../../../shared/lib/lighting/lighting-clock';
-import type { MapPoint } from '../../../town/scenes/district/district-map';
+import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
 import type { RestaurantLayout } from '../restaurant-map';
 import { CafeCrowdLayer } from './cafe-crowd-layer';
 import { SpindaRounds, cellAt } from './spinda-rounds';

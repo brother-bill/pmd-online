@@ -29,10 +29,10 @@ import type { SquareV4Contract } from './square-v4-contract';
 import { contractTownsfolk, v5Colliders, v5Descriptor } from './square-v5-layout';
 import type { SquareV5Contract } from './square-v5-contract';
 import type { SquareV5Atlas } from './square-v5-atlas';
-import type { DistrictDescriptor } from '../district/district-descriptor';
-import type { MapPoint, MapRect } from '../district/district-map';
+import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
+import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 import type { DistrictStationDef } from '../district/district-stations';
-import type { PaintedWaterSpec } from '../district/district-painted-water';
+import type { PaintedWaterSpec } from '../../../../core/scenes/district-kit/district-painted-water';
 
 /**
  * Which Pokémon Square a visit stands in, as data (doc 42 §13).

@@ -11,15 +11,15 @@ import { LATIAS_HOME_CHOICE_ID } from '../../../dungeon/scenes/keeper-scenes.act
 import { ColosseumGateService } from '../../../colosseum/services/colosseum-gate.service';
 import { lightingAtTime, lightingPhaseAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { GUILD_GROUNDS_LIGHTING, GUILD_GROUNDS_OPENINGS, GuildOpeningLight } from './guild-grounds-lighting';
-import { districtArtVisit } from './district-lighting';
+import { districtArtVisit } from '../../../../core/scenes/district-kit/district-lighting';
 import { acquireGlowTexture } from '../../../../shared/lib/lighting/lighting-textures';
 import { inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { DistrictScene, type DistrictPromptTarget } from './district.scene';
-import type { MapPoint } from './district-map';
+import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
 import type { AmbientNpcSet, DistrictPropSet } from './district-props';
 import { mountAmbientNpcs, mountMapDecorations, objectSheetFor } from './district-props';
-import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS, WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
+import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS, WALKER_FEET_DY, districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import { GUILD_GROUNDS_LAMP_LAYOUTS, GUILD_LAMP_SHEETS } from './guild-grounds-lamps';
 import { LampLightLayer } from '../../../../shared/lib/lighting/lamp-light-layer';
 import type { LampLightReport } from '../../../../shared/lib/lighting/lamp-light-layer';
@@ -46,7 +46,7 @@ import { DatabaseService } from '../../../../core/services/database/database.ser
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import { TownRecordsService } from '../../services/town-records.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
-import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { FeatureGateService } from '../../services/feature-gate.service';
 import { getTownFeature } from '../../config/town-features';
 import { dailySpecial } from '../../../restaurant/scenes/daily-special';

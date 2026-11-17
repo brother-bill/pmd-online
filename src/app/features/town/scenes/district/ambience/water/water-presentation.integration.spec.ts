@@ -7,11 +7,11 @@ import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import fixture from '../../../../../../../testing/fixtures/boss-ambience-wet-painting.json';
 import { decodePng } from '../../../../../../shared/lib/wardrobe/wardrobe-art';
-import type { ZoneAmbienceDependencies } from '../../../../lib/zones/zone-ambience-contract';
-import { parseZoneAmbienceSpec } from '../../../../lib/zones/zone-ambience-contract';
-import { rasterWaterRegions } from './water-regions';
-import { bakeWaterFrame } from './water-frame';
-import { WaterRenderer, ZoneAmbienceBudget } from './water-renderer';
+import type { ZoneAmbienceDependencies } from '../../../../../../shared/lib/zone-ambience/zone-ambience-contract';
+import { parseZoneAmbienceSpec } from '../../../../../../shared/lib/zone-ambience/zone-ambience-contract';
+import { rasterWaterRegions } from '../../../../../../core/scenes/district-kit/ambience/water/water-regions';
+import { bakeWaterFrame } from '../../../../../../core/scenes/district-kit/ambience/water/water-frame';
+import { WaterRenderer, ZoneAmbienceBudget } from '../../../../../../core/scenes/district-kit/ambience/water/water-renderer';
 function events() {
     const callbacks = new Map<string, Set<(...args: number[]) => void>>();
     return {

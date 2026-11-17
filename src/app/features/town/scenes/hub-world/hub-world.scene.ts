@@ -5,19 +5,19 @@ import { parseAccessoryIds } from '../../../../shared/config/accessories.config'
 import { inject, isDevMode } from '@angular/core';
 import { DistrictScene } from '../district/district.scene';
 import type { DistrictPromptTarget, DistrictStationNpc } from '../district/district.scene';
-import { aboveTextureKey, belowTextureKey, districtCacheKey } from '../district/district-descriptor';
-import type { DistrictDescriptor, DistrictExit } from '../district/district-descriptor';
-import type { DistrictMapData, MapPoint, MapRect } from '../district/district-map';
+import { aboveTextureKey, belowTextureKey, districtCacheKey } from '../../../../core/scenes/district-kit/district-descriptor';
+import type { DistrictDescriptor, DistrictExit } from '../../../../core/scenes/district-kit/district-descriptor';
+import type { DistrictMapData, MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 import type { DistrictStationDef } from '../district/district-stations';
 import {
     DISTRICT_DEPTHS,
     DISTRICT_LIGHTING_DEPTHS,
     WALKER_FEET_DY,
     sortMonByFeet,
-} from '../district/district-plumbing';
-import { addPaintingFrame } from '../district/district-painting-frame';
-import type { MountedAnimLayer } from '../district/district-anim-layer';
-import { mountPaintedWater } from '../district/district-painted-water';
+} from '../../../../core/scenes/district-kit/district-plumbing';
+import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-painting-frame';
+import type { MountedAnimLayer } from '../../../../core/scenes/district-kit/district-anim-layer';
+import { mountPaintedWater } from '../../../../core/scenes/district-kit/district-painted-water';
 import { DARK_BOARD_FACE, HUB_DESCRIPTOR, SQUARE_ROADS } from './square-stations';
 import { SQUARE_LAYOUT, gateTriggerHolds, pickSquareLayout } from './square-layout';
 import { IDENTITY_PRESENCE } from './square-presence';
@@ -184,7 +184,7 @@ import {
 import { getPMDSpriteInfo, getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
-import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { emitColumn, fadeSpriteForColumn } from '../../../dungeon/lib/sheets/column-vfx';
 import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { HubGalleryStage } from './hub-gallery-stage';

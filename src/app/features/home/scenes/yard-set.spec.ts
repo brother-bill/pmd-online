@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import { CELL_PX } from '../lib/furniture-draw';
+import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { EXTERIOR_ID, exteriorSize } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { AMBIENT_DEPTH } from '../../town/scenes/hub-world/hub-ambient-props';
@@ -10,7 +10,7 @@ import type { YardSetOptions } from './yard-set';
 import { flowerLook, plantedFlower } from '../lib/garden';
 import { LightingSpriteFixture, sceneFixture, textureFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
 import type { TownLightingService } from '../../../core/services/scene-lighting/town-lighting.service';
-import { DistrictLighting } from '../../town/scenes/district/district-lighting';
+import { DistrictLighting } from '../../../core/scenes/district-kit/district-lighting';
 import { newYorkTime } from '../../../../testing/civil-time';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());

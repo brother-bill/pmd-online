@@ -4,8 +4,8 @@ import { zoneObstacles } from '../../../../testing/home-zone-maps';
 import { mapReach } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
-import { RUINS } from '../config/home-zones/ruins';
-import type { MapPoint } from '../../town/scenes/district/district-map';
+import { RUINS } from '../../../shared/config/home-zone-rows/ruins';
+import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 
 /**
  * The ruins batch's painted-hazard witnesses (#2613).

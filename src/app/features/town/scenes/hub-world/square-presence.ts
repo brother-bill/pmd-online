@@ -1,4 +1,4 @@
-import type { MapPoint } from '../district/district-map';
+import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
 
 /**
  * Where a peer on one Pokémon Square stands on the other (owner 2026-10-21).

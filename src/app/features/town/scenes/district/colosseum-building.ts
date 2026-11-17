@@ -1,8 +1,8 @@
 import type { LightingFrame, LightingRegistration, WindowSeed } from '../../../../shared/lib/lighting/lighting.types';
 import { type OpeningLight } from './guild-grounds-lighting';
 import type Phaser from 'phaser';
-import type { MapPoint, MapRect } from './district-map';
-import { DISTRICT_LIGHTING_DEPTHS, WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
+import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
+import { DISTRICT_LIGHTING_DEPTHS, WALKER_FEET_DY, districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 
 /** `Phaser.BlendModes.ADD`, by value — this file is `import type` only. */
 const BLEND_ADD = 1;

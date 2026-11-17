@@ -23,7 +23,7 @@ import {
     stillFrameName,
 } from './animated-prop';
 import { HOME_STYLES } from '../../../home/config/home-style.config';
-import { SheetLoaderService } from './sheet-loader.service';
+import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 
 /**
  * Mounting an animated `objects/` strip (design doc 30 §3.2, ticket A6).

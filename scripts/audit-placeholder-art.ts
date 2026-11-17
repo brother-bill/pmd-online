@@ -81,7 +81,7 @@ const read = (path: string) => readFileSync(new URL(path, APP), 'utf-8');
 
 const FURNITURE_SRC = 'src/app/shared/config/furniture-registry.ts';
 const SWATCH_SRC = 'src/app/shared/config/swatch-registry.ts';
-const DRAW_SRC = 'src/app/features/home/lib/furniture-draw.ts';
+const DRAW_SRC = 'src/app/shared/lib/home-draw/furniture-draw.ts';
 const HOME_STYLE_SRC = 'src/app/features/home/config/home-style.config.ts';
 const STARTER_HOME_SRC = 'src/app/features/home/config/starter-home.config.ts';
 const MANIFEST_FIXTURE = 'src/testing/fixtures/objects-manifest.json';

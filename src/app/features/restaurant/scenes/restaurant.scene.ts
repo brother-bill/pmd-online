@@ -5,12 +5,12 @@ import { LibSoundFxService } from '@singularity/ngx-ui';
 import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from '../../town/scenes/district/district.scene';
 import type { DistrictStationDef } from '../../town/scenes/district/district-stations';
-import type { DistrictDescriptor } from '../../town/scenes/district/district-descriptor';
-import { districtCacheKey } from '../../town/scenes/district/district-descriptor';
-import type { MapPoint } from '../../town/scenes/district/district-map';
+import type { DistrictDescriptor } from '../../../core/scenes/district-kit/district-descriptor';
+import { districtCacheKey } from '../../../core/scenes/district-kit/district-descriptor';
+import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 import { TableProp } from '../../town/scenes/hub-world/table-prop';
 import { INTERIOR_DEPTHS } from '../../home/scenes/interior-set';
-import { districtPropDepth } from '../../town/scenes/district/district-plumbing';
+import { districtPropDepth } from '../../../core/scenes/district-kit/district-plumbing';
 import { queueKitchenSfx } from '../config/kitchen-sfx.config';
 import {
     CAFE_ATLAS,

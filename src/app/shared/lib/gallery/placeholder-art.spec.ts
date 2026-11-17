@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { FURNITURE_REGISTRY, isPlaceholderFurniture } from '../../config/furniture-registry';
 import { SWATCH_LIST } from '../../config/swatch-registry';
 import { WARES_ART_CATEGORIES } from '../../../features/town/config/shop.config';
-import { SHADOW_SHEET } from '../../../features/home/lib/furniture-draw';
+import { SHADOW_SHEET } from '../home-draw/furniture-draw';
 import { homeStyleSheets } from '../../../features/home/config/home-style.config';
 import { heroHouseSheets, starterTentSheets } from '../../../features/home/config/house-registry';
 import {

@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DistrictScene } from './district.scene';
-import { DistrictLightingVisit } from './district-lighting';
+import { DistrictLightingVisit } from '../../../../core/scenes/district-kit/district-lighting';
 import { CutsceneStage } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
 import { StoryScript } from '../../../story/lib/story-script';

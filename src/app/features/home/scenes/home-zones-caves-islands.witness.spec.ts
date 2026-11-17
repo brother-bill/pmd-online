@@ -4,9 +4,9 @@ import { zoneMapJson, zoneObstacles } from '../../../../testing/home-zone-maps';
 import { STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
-import { CAVES_ISLANDS } from '../config/home-zones/caves-islands';
-import { readDistrictMap } from '../../town/scenes/district/district-map';
-import type { MapPoint } from '../../town/scenes/district/district-map';
+import { CAVES_ISLANDS } from '../../../shared/config/home-zone-rows/caves-islands';
+import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
+import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 
 /**
  * The cave and island homes' painted hazards (#2613).

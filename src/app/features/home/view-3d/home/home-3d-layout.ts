@@ -7,7 +7,7 @@ import {
     castsShadow,
     propDrawBox,
     shadowBox,
-} from '../../lib/furniture-draw';
+} from '../../../../shared/lib/home-draw/furniture-draw';
 import { snapPlacementCoord, type PlacementMode } from '../../lib/placement-pose';
 import {
     footprintSize,
@@ -27,7 +27,7 @@ import {
     yardPaneRect,
     type YardGroundCut,
     type YardRect,
-} from '../../lib/yard-ground';
+} from '../../../../shared/lib/home-draw/yard-ground';
 
 /**
  * The home's room in world units (ticket #1583, step 2) — THREE-FREE, so a

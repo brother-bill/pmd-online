@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { SheetLoaderService } from '../sheets/sheet-loader.service';
+import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 
 /**
  * Which `SheetLoaderService` a scene's badges load from.

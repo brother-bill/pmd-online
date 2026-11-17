@@ -1,12 +1,12 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readDistrictMap } from '../../../town/scenes/district/district-map';
+import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_TERRAINS } from '../../../../shared/config/camp-3d-pilot.config';
 import { FRIEND_PLOT_SIGNS } from '../../config/friend-plots';
-import { CELL_PX } from '../../lib/furniture-draw';
+import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { readGrayPng } from '../../../../../testing/gray-png';
 import { terrainMapJson, terrainObstacles } from '../../../../../testing/home-zone-maps';
 import { reachGrid } from '../../../../../testing/station-reach';

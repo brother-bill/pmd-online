@@ -7,7 +7,7 @@ import { PlotScene } from '../../../home/scenes/plot.scene';
 import { RestaurantScene } from '../../../restaurant/scenes/restaurant.scene';
 import { exitSigns } from './district-exit-signs';
 import type { ExitSign } from './district-exit-signs';
-import type { MapRect } from './district-map';
+import type { MapRect } from '../../../../core/scenes/district-kit/district-map';
 import { GuildGroundsScene } from './guild-grounds.scene';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 

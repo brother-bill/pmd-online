@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { PlotExitFact, PlotFacts } from '../../services/camp-3d-walk.service';
 import { campBiome, type CampBiome } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { CELL_PX } from '../../lib/furniture-draw';
+import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import type { CampHeightfield } from './camp-heightfield';
 import { fbm, lerp, smoothstep, valueNoise } from './camp-noise';
 

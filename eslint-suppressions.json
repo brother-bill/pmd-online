@@ -2,14 +2,11 @@
   "src/app/core/scenes/base/base.scene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
-    },
-    "pmd/no-feature-import": {
-      "count": 1
     }
   },
-  "src/app/core/services/database/database.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 5
+  "src/app/core/scenes/district-kit/district-lighting.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 4
     }
   },
   "src/app/core/services/music/music.service.ts": {
@@ -32,11 +29,6 @@
       "count": 1
     }
   },
-  "src/app/features/dungeon/config/boss-arena-ambience.config.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
   "src/app/features/dungeon/config/kecleon-shop.config.ts": {
     "pmd/feature-order": {
       "count": 1
@@ -44,7 +36,7 @@
   },
   "src/app/features/dungeon/lib/boss/boss-arena-backdrop.ts": {
     "pmd/feature-order": {
-      "count": 5
+      "count": 3
     }
   },
   "src/app/features/dungeon/lib/dungeon-debugger.ts": {
@@ -115,7 +107,7 @@
   },
   "src/app/features/dungeon/services/dungeon-run.service.ts": {
     "pmd/feature-order": {
-      "count": 3
+      "count": 1
     }
   },
   "src/app/features/dungeon/ui/dialog/secret-bazaar-dialog/secret-bazaar-dialog.component.ts": {
@@ -158,57 +150,12 @@
       "count": 1
     }
   },
-  "src/app/features/home/config/friend-plots.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/home/config/home-zones/home-zone-row.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/home/scenes/base-ground.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/home/scenes/camp-scenery.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/home/scenes/interior-set.ts": {
-    "pmd/feature-order": {
-      "count": 3
-    }
-  },
-  "src/app/features/home/scenes/placed-props.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/home/scenes/plot-lighting.ts": {
-    "pmd/feature-order": {
-      "count": 2
-    }
-  },
-  "src/app/features/home/scenes/plot-prop-colliders.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
   "src/app/features/home/scenes/plot.scene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 4
     },
     "pmd/feature-order": {
-      "count": 27
-    }
-  },
-  "src/app/features/home/scenes/room-map.ts": {
-    "pmd/feature-order": {
-      "count": 2
+      "count": 16
     }
   },
   "src/app/features/home/scenes/yard-set.ts": {
@@ -239,16 +186,6 @@
   "src/app/features/home/view-3d/camp/camp-3d-props.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 3
-    }
-  },
-  "src/app/features/home/view-3d/camp/camp-heightfield.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/home/view-3d/home/home-3d-view.component.ts": {
-    "pmd/feature-order": {
-      "count": 1
     }
   },
   "src/app/features/multiplayer/lib/chat/chat-transcript.ts": {
@@ -361,87 +298,17 @@
       "count": 1
     }
   },
-  "src/app/features/restaurant/scenes/ambience/cafe-ambience.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/restaurant/scenes/ambience/cafe-crowd-layer.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/restaurant/scenes/ambience/spinda-rounds.ts": {
-    "pmd/feature-order": {
-      "count": 2
-    }
-  },
-  "src/app/features/restaurant/scenes/customers/customer-bubbles.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/restaurant/scenes/customers/customer-layer.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/restaurant/scenes/customers/seated-shadow.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/restaurant/scenes/fx/fx-layer.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/restaurant/scenes/kitchen-view.ts": {
-    "pmd/feature-order": {
-      "count": 2
-    }
-  },
-  "src/app/features/restaurant/scenes/modifiers/modifiers-view.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/restaurant/scenes/radio/index.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
   "src/app/features/restaurant/scenes/restaurant-map.ts": {
     "pmd/feature-order": {
-      "count": 3
+      "count": 1
     }
   },
   "src/app/features/restaurant/scenes/restaurant.scene.ts": {
     "pmd/feature-order": {
-      "count": 11
-    }
-  },
-  "src/app/features/restaurant/scenes/room/cafe-camera.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/restaurant/scenes/stations/prompts/index.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/restaurant/scenes/stations/stations-view.ts": {
-    "pmd/feature-order": {
-      "count": 1
+      "count": 7
     }
   },
   "src/app/features/restaurant/services/restaurant-records.service.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/rhythm/scenes/club-stage.ts": {
     "pmd/feature-order": {
       "count": 1
     }
@@ -451,7 +318,7 @@
       "count": 2
     },
     "pmd/feature-order": {
-      "count": 10
+      "count": 7
     }
   },
   "src/app/features/story/config/story-floor-encounters.config.ts": {
@@ -481,7 +348,7 @@
   },
   "src/app/features/story/scenes/beach-intro/beach-intro.scene.ts": {
     "pmd/feature-order": {
-      "count": 9
+      "count": 5
     }
   },
   "src/app/features/story/scenes/beach-intro/beach-plea-cutscene.ts": {
@@ -494,7 +361,7 @@
   },
   "src/app/features/story/scenes/beach-intro/beach-stage.ts": {
     "pmd/feature-order": {
-      "count": 3
+      "count": 2
     }
   },
   "src/app/features/story/scenes/personality-quiz/personality-quiz.scene.ts": {
@@ -557,11 +424,6 @@
       "count": 1
     }
   },
-  "src/app/features/town/scenes/district/district-lighting.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 4
-    }
-  },
   "src/app/features/town/scenes/district/district.scene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -588,26 +450,6 @@
   "src/app/features/town/ui/hub-menu/hub-menu.component.ts": {
     "pmd/feature-order": {
       "count": 4
-    }
-  },
-  "src/app/shared/config/terrain-registry.ts": {
-    "pmd/no-feature-import": {
-      "count": 4
-    }
-  },
-  "src/app/shared/events/event-types.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/features/dungeon/lib/arrival-moves/arrival-moves.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/shared/types/dungeon-generation.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
     }
   },
   "src/app/shell/scenes/main-menu/main-menu.scene.ts": {

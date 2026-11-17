@@ -28,10 +28,10 @@ import { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-directo
 import { CutsceneStage } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import { StoryScript } from '../../lib/story-script';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
-import { DistrictLighting } from '../../../town/scenes/district/district-lighting';
-import type { LightingClock } from '../../../town/scenes/district/district-lighting';
-import { mountPaintedWater } from '../../../town/scenes/district/district-painted-water';
-import type { PixelBuffer } from '../../../town/scenes/district/district-water-mask';
+import { DistrictLighting } from '../../../../core/scenes/district-kit/district-lighting';
+import type { LightingClock } from '../../../../core/scenes/district-kit/district-lighting';
+import { mountPaintedWater } from '../../../../core/scenes/district-kit/district-painted-water';
+import type { PixelBuffer } from '../../../../core/scenes/district-kit/district-water-mask';
 import { BEACH_BACKDROP_KEY, BEACH_STAGE, beachCoverRect, paintPlaceholderBeach } from './beach-stage';
 import { offViewPoint } from '../../../dungeon/lib/cutscene/off-view';
 import { beachIntroAnimations, playBeachIntro, type BeachIntroContext } from './beach-intro-cutscene';

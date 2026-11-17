@@ -8,7 +8,7 @@ import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-anim
 import type { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
 import { EFFECT_DEPTH_OVER } from '../../../dungeon/lib/particle/particle-loader.service';
 import type { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
-import type { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
+import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { GALLERY_SHEET_CATEGORY } from '../../../../shared/lib/gallery/asset-gallery';
 import type { GalleryPlayRequest, GalleryStage } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import type { AssetService } from '../../../../core/services/asset.service';

@@ -1,4 +1,4 @@
-import { worldToCell } from '../lib/furniture-draw';
+import { worldToCell } from '../../../shared/lib/home-draw/furniture-draw';
 import type { Cell } from '../../../shared/lib/home-layout/placement';
 
 /** Only decoration uses the cursor; room gameplay uses the shared walker. */

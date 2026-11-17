@@ -1,4 +1,4 @@
-import type { MapRect } from './district-map';
+import type { MapRect } from '../../../../core/scenes/district-kit/district-map';
 import type { LampLightDef } from '../../../../shared/lib/lighting/lamp-lights';
 
 /**

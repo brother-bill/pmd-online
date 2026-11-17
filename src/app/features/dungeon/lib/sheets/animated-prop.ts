@@ -4,7 +4,7 @@ import {
     animatedObjectRepeat,
     type AnimatedObject,
 } from '../../../../shared/config/animated-objects.config';
-import type { SheetLoaderService } from './sheet-loader.service';
+import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 
 /**
  * One animated `objects/` strip, mounted as a prop (design doc 30 §3.2, A6).

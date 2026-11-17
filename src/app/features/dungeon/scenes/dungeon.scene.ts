@@ -67,7 +67,7 @@ import { DungeonLoaderService } from '../lib/dungeon-renderer/dungeon-loader.ser
 import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
 import { ParticleLoaderService } from '../lib/particle/particle-loader.service';
 import { playParticleEvent } from '../lib/particle/play-particle-event';
-import { SheetLoaderService } from '../lib/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-loader.service';
 import { provideBadgeSheets } from '../lib/badges/badge-sheets';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { hudBarFollowOffsetY } from '../../../shared/lib/rendering/hud-bar-framing';

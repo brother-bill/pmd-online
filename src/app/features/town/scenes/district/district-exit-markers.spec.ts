@@ -5,7 +5,7 @@ import { EXIT_MARKER_ART } from '../../config/exit-marker-art.config';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { DistrictExitMarkers, chevron, pathTiles } from './district-exit-markers';
 import type { ExitSign } from './district-exit-signs';
-import { DISTRICT_DEPTHS } from './district-plumbing';
+import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 
 /**
  * The 2D marker draws what fires (owner playtest 2026-11-13: the exit's

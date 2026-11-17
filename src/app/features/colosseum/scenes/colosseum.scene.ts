@@ -9,7 +9,7 @@ import { PokemonLoaderService } from '../../dungeon/lib/dungeon-player/pokemon-l
 import { PMDAnimationDriver } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import type { PokemonSpriteManager } from '../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
-import { SheetLoaderService } from '../../dungeon/lib/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-loader.service';
 import { provideBadgeSheets } from '../../dungeon/lib/badges/badge-sheets';
 import { ParticleLoaderService } from '../../dungeon/lib/particle/particle-loader.service';
 import { playParticleEvent } from '../../dungeon/lib/particle/play-particle-event';

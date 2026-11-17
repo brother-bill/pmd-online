@@ -9,12 +9,12 @@ import { mapReach } from '../../../../testing/station-reach';
 import type { PromptTarget } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
-import { LAKES_SHORES } from '../config/home-zones/lakes-shores';
+import { LAKES_SHORES } from '../../../shared/config/home-zone-rows/lakes-shores';
 import { decodePng } from '../../../shared/lib/wardrobe/wardrobe-art';
-import { isWaterPixel } from '../../town/scenes/district/district-water-mask';
-import type { WaterMaskSpec } from '../../town/scenes/district/district-water-mask';
-import { readDistrictMap } from '../../town/scenes/district/district-map';
-import type { MapPoint } from '../../town/scenes/district/district-map';
+import { isWaterPixel } from '../../../core/scenes/district-kit/district-water-mask';
+import type { WaterMaskSpec } from '../../../core/scenes/district-kit/district-water-mask';
+import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
+import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 
 /**
  * The lake and shore homes' painted-hazard witnesses (#2613).

@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
-import { DistrictLighting } from './district-lighting';
+import { DistrictLighting } from '../../../../core/scenes/district-kit/district-lighting';
 import { sceneFixture } from '../../../../shared/lib/lighting/lighting-test-fixtures';
 import NORTH from '../../../../../../public/maps/north.json';
 import SOUTH from '../../../../../../public/maps/south.json';
 import MANIFEST from '../../../../../testing/fixtures/objects-manifest.json';
-import { readDistrictMap, type DistrictObject, type TiledMapJson } from './district-map';
+import { readDistrictMap, type DistrictObject, type TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
 import { ambientNpcPlacements, facingFor, mountMapDecorations, objectSheetFor } from './district-props';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
 import { SOUTH_STATIONS } from './landing-stations';
@@ -19,7 +19,7 @@ import {
     WALKER_FEET_DY,
     districtActorDepth,
     districtPropDepth,
-} from './district-plumbing';
+} from '../../../../core/scenes/district-kit/district-plumbing';
 import {
     FLASH_LUMINANCE_LIMIT,
     SATURATED_RED_LIMIT,

@@ -60,7 +60,7 @@ import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import type { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
 import { keeperCastOf } from './cutscene-assets';
 import { bounded } from '../../../core/scenes/base/camera-fade';
-import type { SheetLoaderService } from '../lib/sheets/sheet-loader.service';
+import type { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-loader.service';
 import {
     EnemyEntity,
     EnemySpawner,

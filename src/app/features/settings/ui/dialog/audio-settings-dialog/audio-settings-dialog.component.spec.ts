@@ -3,7 +3,7 @@ import { AUTH_CONFIG, authInterceptor, provideSessionEndpoints } from '@singular
 import { PMD_AUTH_CONFIG, pmdSessionEndpoints, startPmdAuth } from '../../../../../core/services/auth/pmd-auth.providers';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { readFileSync } from 'node:fs';
-import { ApplicationRef, Component, inject, signal } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';

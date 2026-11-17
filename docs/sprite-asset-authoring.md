@@ -104,11 +104,11 @@ at 1:1 world size. Do not export a 3× PNG or shrink a 24px map to 16px; the
 camera supplies the magnification. See
 [guild-grounds-stations.ts](../src/app/features/town/scenes/district/guild-grounds-stations.ts),
 [landing-stations.ts](../src/app/features/town/scenes/district/landing-stations.ts) and
-[district-plumbing.ts](../src/app/features/town/scenes/district/district-plumbing.ts).
+[district-plumbing.ts](../src/app/core/scenes/district-kit/district-plumbing.ts).
 
 **This is not a global 24px rule.** The home placement renderer currently
 uses `CELL_PX = 16` in
-[furniture-draw.ts](../src/app/features/home/lib/furniture-draw.ts).
+[furniture-draw.ts](../src/app/shared/lib/home-draw/furniture-draw.ts).
 Without an explicit `art: {w, h}`, a prop draws at its footprint ×16px.
 `art` is a display size, distinct from PNG frame size and collision footprint;
 feet are bottom-center and tall art may extend upward. Doc 31's proposed
@@ -157,7 +157,7 @@ Do not coarsen that collision to 24px: it can seal narrow paths.
 
 In this repo, map JSON lives under `public/maps/`; paintings are usually
 CDN-relative `feature/district/...` image paths. The
-[district map reader](../src/app/features/town/scenes/district/district-map.ts) uses
+[district map reader](../src/app/core/scenes/district-kit/district-map.ts) uses
 `Below Player` / `Above Player` image layers and named `obstacles`,
 `Stations`, `Exits`, `NPCs`, `Decorations` object layers. Coordinates are
 **world pixels**, not tile indices. Match image bounds to

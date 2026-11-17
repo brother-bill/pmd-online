@@ -1,4 +1,4 @@
-import { GROUND_TIMBER } from '../../../town/scenes/district/district-ground-surfaces';
+import { GROUND_TIMBER } from '../../../../core/scenes/district-kit/district-ground-surfaces';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -40,9 +40,9 @@ import { HOME_3D_CAMERA_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../.
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { HOME_STYLES, homeStyleTrim, roomSurfaces } from '../../config/home-style.config';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
-import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { footprintSize, type Cell, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
-import { isOutdoorRoom } from '../../lib/yard-ground';
+import { isOutdoorRoom } from '../../../../shared/lib/home-draw/yard-ground';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas-text/ink-bounds';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';

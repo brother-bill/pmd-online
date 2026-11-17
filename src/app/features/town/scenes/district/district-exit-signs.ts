@@ -1,8 +1,8 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { LOADING_PLACE_KEYS } from '../../../../shared/config/loading-titles';
 import type { Scenes } from '../../../../shared/enums/scenes';
-import type { DistrictExit } from './district-descriptor';
-import type { MapPoint, MapRect } from './district-map';
+import type { DistrictExit } from '../../../../core/scenes/district-kit/district-descriptor';
+import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 
 /**
  * Every way out of an outdoor map, as something a player can SEE (owner

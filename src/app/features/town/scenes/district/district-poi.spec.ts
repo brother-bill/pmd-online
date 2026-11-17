@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
-import type { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
+import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { TALK_TO_KEY, isInteractableKey } from './district-interactables';
 import type { DistrictInteractable } from './district-interactables';
-import type { MapPoint, MapRect } from './district-map';
-import { districtPropDepth } from './district-plumbing';
+import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
+import { districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import {
     mountDistrictPois,
     poiNpcInteractable,

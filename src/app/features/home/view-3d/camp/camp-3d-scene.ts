@@ -5,7 +5,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import { campBiome, type CampBiomeLightColumn } from '../../config/camp-biome.config';
 import { campSceneryFor } from '../../config/camp-scenery.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
-import { CELL_PX } from '../../lib/furniture-draw';
+import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import {
     DEFAULT_GRAPHICS_LIMITS,

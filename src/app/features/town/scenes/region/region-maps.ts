@@ -1,6 +1,6 @@
 import { Scenes } from '../../../../shared/enums/scenes';
 import { CANYON_BGM, CLIFF_BGM, FOREST_BGM, GARDEN_BGM, SNOW_BGM, SPRING_BGM } from '../../../../shared/config/music-registry';
-import type { DistrictDescriptor } from '../district/district-descriptor';
+import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictPoi } from '../district/district-poi';
 
 /**

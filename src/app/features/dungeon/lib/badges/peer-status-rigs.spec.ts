@@ -11,7 +11,7 @@ import {
     type FakePhaserScene,
     type FakeSprite,
 } from '../../../../../testing/phaser-scene.fake';
-import { SheetLoaderService } from '../sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { STATUS_META } from '../turn-system/status-engine';
 import { StatusBadgeRig, type BadgeAnchor } from './status-badge-rig';
 import { fakeBadgeScene } from './badge-scene.fake';

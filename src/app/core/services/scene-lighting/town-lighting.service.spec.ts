@@ -3,7 +3,7 @@ import { gameCivilMinutes } from '@singularity/pmd-contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { LightingSpriteFixture, sceneFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
-import { DistrictLighting } from '../../../features/town/scenes/district/district-lighting';
+import { DistrictLighting } from '../../scenes/district-kit/district-lighting';
 import { ServerClock } from '../clock/server-clock.service';
 import { UiSettingsService } from '../ui-settings/ui-settings.service';
 import { atGameCivilHour, installLightingDebug, TownLightingService, type TownLightingDebug } from './town-lighting.service';

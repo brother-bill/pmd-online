@@ -27,7 +27,7 @@ import {
     DISTRICT_DEPTHS as DEPTHS,
     SHADOW_DEPTH_GAP as SHADOW_GAP,
     WALKER_FEET_DY,
-} from '../../town/scenes/district/district-plumbing';
+} from '../../../core/scenes/district-kit/district-plumbing';
 import {
     pickBarflyLine,
     approachZoom,

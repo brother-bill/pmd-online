@@ -1,4 +1,4 @@
-import type { GroundSurfaceTile } from '../lib/yard-ground';
+import type { GroundSurfaceTile } from '../../../shared/lib/home-draw/yard-ground';
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -6,7 +6,7 @@ import type { HomeStyleId } from '../config/home-style.config';
 import type { HouseDef, HouseId } from '../config/house-registry';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
-import type { YardGroundCut } from '../lib/yard-ground';
+import type { YardGroundCut } from '../../../shared/lib/home-draw/yard-ground';
 import { FullViewHost } from '../../../core/services/full-view/full-view-host';
 import { HomeRendererPreferenceService } from './home-renderer-preference.service';
 import type { WalkActorFrame, WalkChatLine, WalkKeyedActorFrame, WalkLeaderFrame, WalkPromptFrame } from './walk-frame';

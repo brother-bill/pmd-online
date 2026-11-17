@@ -1,5 +1,5 @@
 import type { WalkerBodyBox } from '../app/shared/class/walker-body';
-import type { ColliderSpec, MapPoint } from '../app/features/town/scenes/district/district-map';
+import type { ColliderSpec, MapPoint } from '../app/core/scenes/district-kit/district-map';
 import {
     poiInspectInteractable,
     poiNpcInteractable,

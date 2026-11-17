@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { readDistrictMap, type TiledMapJson } from '../district/district-map';
+import { readDistrictMap, type TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
 import { resolvePoiAnchor } from '../district/district-poi';
 import { REGIONS } from '../../../../shared/config/regions/regions.config';
 import { regionsHaveMaps } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-rows';

@@ -8,10 +8,10 @@ import { rosterBodies, type SpriteFrameSizes } from '../../../../testing/sprite-
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { getHouse } from '../config/house-registry';
-import { CELL_PX } from '../lib/furniture-draw';
+import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { EXTERIOR_ID, exteriorSize, validatePlacement, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
-import { edgeFacing, readDistrictMap } from '../../town/scenes/district/district-map';
-import type { TiledMapJson } from '../../town/scenes/district/district-map';
+import { edgeFacing, readDistrictMap } from '../../../core/scenes/district-kit/district-map';
+import type { TiledMapJson } from '../../../core/scenes/district-kit/district-map';
 import { blockedYardCells, houseArtBox, houseSolidBox, yardOrigin } from './base-ground';
 
 /** Native 480×360 ice basin: the upper ice wall/stairs and side cliffs are

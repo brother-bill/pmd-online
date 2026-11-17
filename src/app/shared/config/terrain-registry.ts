@@ -1,8 +1,8 @@
-import { zoneDescriptor } from '../../features/town/scenes/zone/zone-descriptor';
+import { zoneDescriptor } from '../../core/scenes/district-kit/zone-descriptor';
 import { ZONE_REGISTRY, type ZoneSlug, type ZoneTag } from './zones/zone-registry';
-import { HOME_ZONE_ROWS } from '../../features/home/config/home-zones';
-import type { DistrictDescriptor } from '../../features/town/scenes/district/district-descriptor';
-import type { MapPoint } from '../../features/town/scenes/district/district-map';
+import { HOME_ZONE_ROWS } from './home-zone-rows';
+import type { DistrictDescriptor } from '../../core/scenes/district-kit/district-descriptor';
+import type { MapPoint } from '../../core/scenes/district-kit/district-map';
 import { Scenes } from '../enums/scenes';
 import {
     CANYON_BGM,

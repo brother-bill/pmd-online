@@ -7,7 +7,7 @@ import {
     type RainWeatherSpec,
     type SheetWeatherSpec,
 } from '../../config/weather-overlays.config';
-import type { SheetLoaderService } from '../sheets/sheet-loader.service';
+import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import type { WeatherType } from '../turn-system/dungeon-turn.store';
 import { RainField } from './rain-field';
 

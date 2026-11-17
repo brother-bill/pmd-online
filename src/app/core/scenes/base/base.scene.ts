@@ -35,7 +35,8 @@ export class BaseScene extends Scene {
     protected readonly logger = inject(LoggerService);
     /** Where a caught failure goes: `.catch(this.crashReports.reportRejection('<where>'))`. */
     protected readonly crashReports = inject(CrashReportService);
-    private readonly colliderMarkers = inject(COLLIDER_MARKERS);
+    /** Optional: a scene built on a bare injector (a spec's) has no root to find it in. */
+    private readonly colliderMarkers = inject(COLLIDER_MARKERS, { optional: true });
     /**
      * The loading curtain every handoff puts down and every arrival lifts
      * (doc 66). Optional only for the specs that build a scene on a bare
@@ -188,7 +189,7 @@ export class BaseScene extends Scene {
         const world = (this as { physics?: { world?: { drawDebug: boolean; debugGraphic?: { clear(): void } } } })
             .physics?.world;
         if (!world) return;
-        const on = this.colliderMarkers();
+        const on = this.colliderMarkers?.() ?? false;
         world.drawDebug = on;
         if (!on) world.debugGraphic?.clear();
     }

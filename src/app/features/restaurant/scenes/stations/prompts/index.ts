@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { activeGamepad } from '../../../../../shared/lib/input/gamepad-poll';
 import type { KitchenState } from '../../../lib/kitchen/kitchen-machine';
 import type { InputDevice } from '../../../../../core/services/input/input-device.service';
-import { DISTRICT_DEPTHS } from '../../../../town/scenes/district/district-plumbing';
+import { DISTRICT_DEPTHS } from '../../../../../core/scenes/district-kit/district-plumbing';
 import type { WorkMode } from '../../input/work/work-mode';
 import type { KitchenLayerContext } from '../../kitchen-layers';
 import { ROOM_CELL_PX } from '../../restaurant-map';

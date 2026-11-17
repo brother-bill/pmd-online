@@ -83,7 +83,7 @@ Four failures follow, in order of how badly they read:
   "wings" beside them at both pitches: `dresser`, `piano_upright`,
   `crafting_table`, the three play tables, `stove` and others (see the
   table).
-  - `boxBack` (`features/home/lib/box-views.ts`) fills an opaque panel across
+  - `boxBack` (`shared/lib/home-draw/box-views.ts`) fills an opaque panel across
     the art's whole canvas width. Wherever the front strip has clear
     columns, that panel shows through.
   - `bookshelf`, `arcade_cabinet` and `pool_table` fill their width, and

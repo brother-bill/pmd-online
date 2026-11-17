@@ -10,8 +10,8 @@ import type { ObstacleFixture } from '../../../../testing/station-reach';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getHouse } from '../config/house-registry';
 import { exteriorSize } from '../../../shared/lib/home-layout/placement';
-import { readDistrictMap } from '../../town/scenes/district/district-map';
-import type { TiledMapJson } from '../../town/scenes/district/district-map';
+import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
+import type { TiledMapJson } from '../../../core/scenes/district-kit/district-map';
 import { blockedYardCells, houseSolidBox, yardOrigin } from './base-ground';
 
 // Direct imports deliberately prove authored content before TerrainId registration.
