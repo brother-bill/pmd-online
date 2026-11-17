@@ -1,6 +1,6 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { PORTRAIT_FALLBACK_EMOTION, resolveEmoteAnimation } from '../../config/emote-registry';
-import type { EmoteDef } from '../../config/emote-registry';
+import { PORTRAIT_FALLBACK_EMOTION, resolveEmoteAnimation } from '../../../../shared/config/emotes/emote-registry';
+import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
 
 /**
  * Performing an emote in a Phaser scene (doc 23 §11.3).

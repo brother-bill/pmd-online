@@ -25,7 +25,7 @@ import { ACT3_CAMPAIGN } from '../lib/campaigns/act3.campaign';
 import { ACT3_EPILOGUE_CAMPAIGN } from '../lib/campaigns/act3-epilogue.campaign';
 import { ACT4_CAMPAIGN } from '../lib/campaigns/act4.campaign';
 import { ACT4_EPILOGUE_CAMPAIGN } from '../lib/campaigns/act4-epilogue.campaign';
-import { PARTY_POST_HANDOVER_BEAT, PARTY_POST_RETURN_BEAT, partyPostKeeper } from '../lib/party-post-keeper';
+import { PARTY_POST_HANDOVER_BEAT, PARTY_POST_RETURN_BEAT, partyPostKeeper } from '../../../shared/lib/party-post-keeper/party-post-keeper';
 import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
 
 /**

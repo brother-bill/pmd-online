@@ -29,13 +29,13 @@ import { CafeStreetCrowd } from './cafe-street-crowd';
 import { COLOSSEUM_BUILDING_TEXTURE, ColosseumBuilding, standsBehindColosseum, underColosseum } from './colosseum-building';
 import { RestaurantRecordsService } from '../../../restaurant/services/restaurant-records.service';
 import { cafeFacadeStyle } from '../../../restaurant/lib/economy/restaurant-rewards';
-import type { DistrictStationDef } from './district-stations';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { NorthStationKey } from './guild-grounds-stations';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
 import type { DistrictPoi } from './district-poi';
 import { GUILD_GROUNDS_POIS } from './guild-grounds-pois';
-import { TableProp } from '../hub-world/table-prop';
+import { TableProp } from '../../../../core/scenes/hub-props/table-prop';
 import { Scenes } from '../../../../shared/enums/scenes';
 // The concrete scenes this map hands off to, imported directly rather than
 // through `scenes/index` — the barrel exports this file too, and a cycle
@@ -44,11 +44,11 @@ import type { PersonalityQuizSceneData } from '../../../story/scenes/personality
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
-import { TownRecordsService } from '../../services/town-records.service';
+import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { FeatureGateService } from '../../services/feature-gate.service';
-import { getTownFeature } from '../../config/town-features';
+import { getTownFeature } from '../../../../shared/config/town/town-features';
 import { dailySpecial } from '../../../restaurant/scenes/daily-special';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { stillFrameName } from '../../../dungeon/lib/sheets/animated-prop';

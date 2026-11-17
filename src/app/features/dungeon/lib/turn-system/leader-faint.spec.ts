@@ -10,7 +10,7 @@ vi.mock('phaser', async () =>
 
 import { describe, expect, it } from 'vitest';
 import { TurnEngine } from './turn-engine';
-import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
+import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats, createKecleonStats } from './entity-stats-factory';
 import { captureEnemyCarry, EnemySpawner } from './enemy-spawner';

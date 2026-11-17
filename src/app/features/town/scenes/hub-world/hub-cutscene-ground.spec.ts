@@ -6,9 +6,9 @@ import SHIPPED_OBSTACLES from '../../../../../testing/fixtures/hub-obstacles.jso
 import { reachGrid } from '../../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../../testing/station-reach';
 import { faults, firstBlock, fmt, near, onGround, stageRun } from '../../../../../testing/stage-walk-audit';
-import type { CutsceneStage, StagePoint } from '../../../dungeon/lib/cutscene/cutscene-stage';
-import { stageGround } from '../../../dungeon/lib/cutscene/stage-ground';
-import type { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
+import type { CutsceneStage, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { stageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
+import type { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import { StoryScript } from '../../../story/lib/story-script';
 import { arrivalPoint } from '../../../../core/scenes/district-kit/district-descriptor';
 import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';

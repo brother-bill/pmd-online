@@ -1,6 +1,6 @@
 import { GUILD_GROUNDS_LIGHTING } from './guild-grounds-lighting';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
-import type { DistrictStationDef } from './district-stations';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { NORTH_BGM } from '../../../../shared/config/music-registry';
 

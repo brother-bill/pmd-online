@@ -22,7 +22,7 @@ import { EventBus } from '../../../shared/events/event-bus';
 import { AppEvents } from '../../../shared/events/event-types';
 import { carryBagIntoRun } from './carry-bag';
 import { deliverPrompt } from './deliver-prompt';
-import { deliveryItemsLeftHome } from '../lib/missions/run-missions';
+import { deliveryItemsLeftHome } from '../../../shared/lib/mission-ledger/run-missions';
 
 /**
  * Deliver jobs can actually be delivered (player feedback 2026-09-24: "No

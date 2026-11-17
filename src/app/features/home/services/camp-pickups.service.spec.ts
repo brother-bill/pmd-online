@@ -9,8 +9,8 @@ import { ItemGrantService } from '../../../core/services/grant/item-grant.servic
 import type { GrantRequest } from '../../../core/services/grant/item-grant.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import { TownRecordsService } from '../../town/services/town-records.service';
-import { campPickupsFor } from '../config/camp-pickups.config';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
+import { campPickupsFor } from '../../../shared/config/camp/camp-pickups.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 
 // Persist by value, like a real reload; no shared reference can hide a lost write.

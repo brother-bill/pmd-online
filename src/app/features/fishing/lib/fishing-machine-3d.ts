@@ -6,7 +6,7 @@
  * The reel is played on fixed 60 Hz steps against the wall clock, so a frame
  * that arrives late plays the steps it missed with the hold as it was.
  */
-import type { FishingRodId, FishTier } from '../config/fishing.config';
+import type { FishingRodId, FishTier } from '../../../shared/config/fishing/fishing.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { randInt } from '../../../shared/lib/util/rng';
 import { REEL_STEP_MS, ReelSim, type ReelView, reelAutoHold, reelParamsFor } from './reel-sim';

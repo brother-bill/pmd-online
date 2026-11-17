@@ -10,7 +10,7 @@ import type { Scene } from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
-import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
+import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { assignSpawnTiles, reservedSpawnTiles } from '../../../multiplayer/lib/mp-spawn';
 import { EntityGrid } from './entity-grid';

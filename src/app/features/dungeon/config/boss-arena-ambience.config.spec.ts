@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { BOSS_ARENA_AMBIENCE } from './boss-arena-ambience.config';
-import { BOSS_ARENAS } from './boss-arenas.config';
+import { BOSS_ARENAS } from '../../../shared/config/maps/boss-arenas.config';
 
 describe('boss ambience metadata', () => {
     it('covers exactly the eight mapped paintings with original PNG dimensions and local sidecars', () => {

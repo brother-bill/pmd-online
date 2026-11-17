@@ -13,10 +13,10 @@ import {
     isHeroHouse,
     isTentFamily,
     sanitizeHouseId,
-} from '../../features/home/config/house-registry';
-import type { HouseDef, HouseId } from '../../features/home/config/house-registry';
-import { STARTER_HOME_FAMILIES, STARTER_HOME_THEMES, starterHomeTheme, starterTerrainFor } from '../../features/home/config/starter-home.config';
-import type { StarterHomeTheme } from '../../features/home/config/starter-home.config';
+} from './home/house-registry';
+import type { HouseDef, HouseId } from './home/house-registry';
+import { STARTER_HOME_FAMILIES, STARTER_HOME_THEMES, starterHomeTheme, starterTerrainFor } from './home/starter-home.config';
+import type { StarterHomeTheme } from './home/starter-home.config';
 import { CAMP_IDS } from './terrain-registry';
 import { houseSheetGeometryValid, houseSheetUsable, resolveHouseVisual } from '../../features/home/lib/house-visual';
 import { sheetFrameName } from '../lib/rendering/sheet-manifest';

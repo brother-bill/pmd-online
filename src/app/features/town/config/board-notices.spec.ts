@@ -1,5 +1,5 @@
 import { BOARD_NOTICES, availableNotices } from './board-notices';
-import { TOWN_FEATURES } from './town-features';
+import { TOWN_FEATURES } from '../../../shared/config/town/town-features';
 
 const state = (patch: {
     beats?: string[];

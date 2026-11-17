@@ -1,5 +1,5 @@
-import { HUB_AMBIENT_PROPS } from './hub-ambient-props';
-import type { HubAmbientProp } from './hub-ambient-props';
+import { HUB_AMBIENT_PROPS } from '../../../../core/scenes/hub-props/hub-ambient-props';
+import type { HubAmbientProp } from '../../../../core/scenes/hub-props/hub-ambient-props';
 import { SQUARE_POIS } from './square-pois';
 import type { SquarePoi, SquareTownsfolk } from './square-pois';
 import {
@@ -31,7 +31,7 @@ import type { SquareV5Contract } from './square-v5-contract';
 import type { SquareV5Atlas } from './square-v5-atlas';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
-import type { DistrictStationDef } from '../district/district-stations';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import type { PaintedWaterSpec } from '../../../../core/scenes/district-kit/district-painted-water';
 
 /**

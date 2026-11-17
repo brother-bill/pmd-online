@@ -18,7 +18,7 @@ import {
     dungeonShopPlacement,
     dungeonShopStock,
     isPurpleStall,
-} from '../config/kecleon-shop.config';
+} from '../../../shared/config/shops/kecleon-shop.config';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { DungeonStateManager } from './dungeon-state';
 import {

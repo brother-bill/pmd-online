@@ -7,7 +7,7 @@ import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-setting
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
 import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
-import { flowerLook, plantedFlower, type FlowerState } from '../../lib/garden';
+import { flowerLook, plantedFlower, type FlowerState } from '../../../../shared/lib/garden/garden';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
 import { campTestField, FLAT_VALUE, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
@@ -15,7 +15,7 @@ import type { Home3dArt, Home3dSheetLookup } from '../home/home-3d-art';
 import { home3dPieces, HOME_3D_WORLD_PER_PX, type Home3dDefLookup } from '../home/home-3d-layout';
 import type { Home3dTextureSource } from '../home/home-3d-room';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { asCrop, initialFlowerState } from '../../lib/garden';
+import { asCrop, initialFlowerState } from '../../../../shared/lib/garden/garden';
 import {
     Camp3dProps,
     camp3dHouseUpright,

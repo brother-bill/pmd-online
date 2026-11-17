@@ -2,9 +2,9 @@ import { Injectable, inject, signal } from '@angular/core';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import { DailyCycleService } from '../../town/services/daily-cycle.service';
+import { DailyCycleService } from '../../../core/services/daily-cycle/daily-cycle.service';
 import { SaveService } from '../../../core/services/save/save.service';
-import { TownRecordsService } from '../../town/services/town-records.service';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { HomeEditorStore } from './home-editor.store';
 import { HomeVisitStore } from './home-visit.store';
 import { WATERING_CAN_ID } from '../../../shared/config/item-registry';
@@ -22,7 +22,7 @@ import {
     recordBlooms,
     rollGarden,
     speciesComplete,
-} from '../lib/garden';
+} from '../../../shared/lib/garden/garden';
 import type { GardenEvent } from '../../../shared/types/records/garden';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
@@ -34,7 +34,7 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * The garden's day roll and its watering can (design doc 31 §2.1, ticket D4)
  * — a FACADE over three owners, and an owner of nothing itself.
  *
- * The rules are pure (`features/home/lib/garden.ts`), the layout belongs to
+ * The rules are pure (`shared/lib/garden/garden.ts`), the layout belongs to
  * `HomeEditorStore` (which is the one loader for the picture and the editor
  * alike, doc 22 §5.4) and the records belong to `SaveService` through
  * `TownRecordsService.mutateGarden`. What is left here is the ORDER those

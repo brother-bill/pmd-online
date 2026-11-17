@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getHouse, houseForTier } from '../config/house-registry';
-import type { HouseDef } from '../config/house-registry';
-import type { HomeSnapshot } from '../lib/home-snapshot';
+import { getHouse, houseForTier } from '../../../shared/config/home/house-registry';
+import type { HouseDef } from '../../../shared/config/home/house-registry';
+import type { HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
 import { LightingSpriteFixture, textureFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
 import { PlotScene } from './plot.scene';
 

@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { tileToWorld } from '../../config/dungeon.config';
+import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { VisibleArea } from './visible-tiles';

@@ -1,4 +1,4 @@
-import { levelForXp, xpForLevel } from '../../../lib/progression/xp-engine';
+import { levelForXp, xpForLevel } from '../../../../../shared/lib/xp-engine/xp-engine';
 import { MAX_LEVEL } from '../../../../../shared/types/pokemon';
 
 /** The slice of `EntityStats` the EXP bar reads. */

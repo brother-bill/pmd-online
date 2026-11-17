@@ -16,7 +16,7 @@ import { TypeIconComponent } from '../../../../shared/components/type-icon/type-
 import { typeTint, type TypeTint } from '../../../../shared/config/type-colours.config';
 import { DHUD_PANEL_BG } from '../../../../shared/config/ui-colours.config';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
-import { HudIconComponent } from './hud-icon.component';
+import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { castMoveSlot, moveCastRefusal, type MoveCastOutcome, type MoveCastRefusal } from './move-cast';
 
 /** The card's short range word, by range (the long one is the Moves page's). */

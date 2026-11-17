@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RECIPES } from '../config/recipes.config';
+import { RECIPES } from '../../../shared/config/cafe/recipes.config';
 import { dailySpecial } from './daily-special';
 
 describe('the daily special (doc 45 §1.5)', () => {

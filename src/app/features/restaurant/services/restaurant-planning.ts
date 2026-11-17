@@ -1,4 +1,4 @@
-import { getDish, ingredientName } from '../config/recipes.config';
+import { getDish, ingredientName } from '../../../shared/config/cafe/recipes.config';
 import { getBlueprint } from '../config/restaurant/blueprints';
 import type { DayModifierKind } from '../config/restaurant/days.config';
 import { menuIngredients } from '../lib/kitchen/kitchen-grid';

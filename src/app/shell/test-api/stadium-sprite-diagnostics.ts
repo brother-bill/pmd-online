@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { hasLiveAnimationFrames, hasLiveTextureFrame } from '../../features/dungeon/lib/dungeon-player/animation-lifetime';
+import { hasLiveAnimationFrames, hasLiveTextureFrame } from '../../shared/lib/pokemon-sprite/animation-lifetime';
 
 export interface StadiumSpriteSnapshot {
     id: number;

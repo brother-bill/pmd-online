@@ -1,6 +1,6 @@
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import type { AnimatedPropHandle } from '../../dungeon/lib/sheets/animated-prop';
-import { AMBIENT_DEPTH } from '../../town/scenes/hub-world/hub-ambient-props';
+import { AMBIENT_DEPTH } from '../../../core/scenes/hub-props/hub-ambient-props';
 import {
     CELL_PX,
     propDepth,

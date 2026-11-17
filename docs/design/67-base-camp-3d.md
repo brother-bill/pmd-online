@@ -651,7 +651,7 @@ the dungeon haul, the pond and the workshop shelf. A pickup is a small daily
 trickle of the starter crafting inputs, never a farm (B3D-6, #1246; the scene
 half B3D-8, #1248).
 
-- **The nodes** are `CAMP_PICKUPS` (`features/home/config/camp-pickups.config.ts`),
+- **The nodes** are `CAMP_PICKUPS` (`shared/config/camp/camp-pickups.config.ts`),
   keyed by terrain, authored on the Forest and the Cave Stop, the same three
   on each: `fallen-branch` (1 wood), `twig-pile` (2 twigs) and `tall-grass`
   (2 plant fiber). The Spring has two (`fallen-branch`, `tall-grass`): its
@@ -663,7 +663,7 @@ half B3D-8, #1248).
   standing on the door), outside the largest yard square, and at least
   `BALANCE.walkUpPromptRadiusPx` from the door, the sign, the three friend-plot
   signs and each other.
-- **The rules** (`features/home/lib/camp-pickups.ts`, pure): `isAvailable`,
+- **The rules** (`shared/lib/camp-pickups/camp-pickups.ts`, pure): `isAvailable`,
   `take`, `regrowsOn` and `pickupStamps`. A node regrows
   `BALANCE.campPickups.regrowGameDays` (1) **garden** days after it is taken.
   The day is `GardenService`'s: the game day on a trusted clock, never behind

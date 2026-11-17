@@ -9,7 +9,7 @@ import {
     type ZosmaCafePromptKind,
 } from '../ui/dialog/zosma-cafe/zosma-cafe-prompt-dialog.component';
 import { zosmaCafeTheme } from '../config/zosma-cafe.config';
-import { getDish } from '../config/recipes.config';
+import { getDish } from '../../../shared/config/cafe/recipes.config';
 import { cafeSecondsLeft, zosmaPresetSettings } from '../lib/kitchen/zosma-cafe-view';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';

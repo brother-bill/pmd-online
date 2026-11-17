@@ -6,7 +6,7 @@ import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-lo
 import BG_MANIFEST from '../../../../testing/fixtures/bg-manifest.json';
 import { BossArenaBackdrop, type BossArenaBackdropObservation } from '../lib/boss/boss-arena-backdrop';
 import { buildBossArena } from '../lib/boss/boss-arena-builder';
-import { dungeonActorDepth } from '../lib/dungeon-depth';
+import { dungeonActorDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
 import { prefersReducedMotion, setReducedMotionOverride } from '../../../shared/lib/motion/reduced-motion';
 import { ZoneAmbienceBudget } from '../../../core/scenes/district-kit/ambience/water';
 import { DungeonScene } from './dungeon.scene';

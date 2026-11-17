@@ -18,7 +18,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { JournalService } from '../../../wiki/services/journal/journal.service';
-import { HubMenuService } from '../../services/hub-menu.service';
+import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';

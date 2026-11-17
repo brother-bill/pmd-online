@@ -20,7 +20,7 @@ import {
 } from './swatch-registry';
 import type { SwatchDef } from './swatch-registry';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
-import { WARES_ART_CATEGORIES, waresCategory } from '../../features/town/config/shop.config';
+import { WARES_ART_CATEGORIES, waresCategory } from './shops/shop.config';
 import { CRAFT_STATIONS } from './craft-recipes.config';
 import NEW_FURNITURE from '../../../../docs/art/new-furniture-2026-10-04.json';
 import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';

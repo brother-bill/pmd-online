@@ -1,4 +1,4 @@
-import { getDish } from '../../config/recipes.config';
+import { getDish } from '../../../../shared/config/cafe/recipes.config';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
 import { lostLimit, runDay } from '../../lib/kitchen/kitchen-run';
 import type { RestaurantPayout } from '../../lib/economy/restaurant-records';

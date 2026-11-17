@@ -1,6 +1,6 @@
 import { sanitizeBaseTerrain, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
-import type { HomeSnapshot } from '../lib/home-snapshot';
+import type { HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
 
 /**
  * WHOSE camp is on screen (doc 33 §3, W5a).

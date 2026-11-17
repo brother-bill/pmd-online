@@ -4,7 +4,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { EXIT_MARKER_ART } from '../../config/exit-marker-art.config';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { DistrictExitMarkers, chevron, pathTiles } from './district-exit-markers';
-import type { ExitSign } from './district-exit-signs';
+import type { ExitSign } from '../../../../core/scenes/district-kit/district-exit-signs';
 import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 
 /**

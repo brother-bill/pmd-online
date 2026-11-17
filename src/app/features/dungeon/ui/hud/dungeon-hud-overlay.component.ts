@@ -19,7 +19,7 @@ import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@si
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { TurnMessage } from '../../lib/turn-system/entity-types';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
-import { toneOf } from '../../lib/turn-system/log-tone';
+import { toneOf } from '../../../../shared/lib/log-tone/log-tone';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import { locationLabelFor } from '../../../multiplayer/lib/location-label';
 import { DungeonHudToolbarComponent, type HudToolbarButton } from './dungeon-hud-toolbar.component';
@@ -53,7 +53,7 @@ import { DungeonFloorPillComponent } from './dungeon-floor-pill.component';
 import { DungeonMoveCardsComponent } from './dungeon-move-cards.component';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { HudDividerComponent } from './hud-divider.component';
-import { HudIconComponent } from './hud-icon.component';
+import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { LevelUpPanelComponent } from '../level-up-panel/level-up-panel.component';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';

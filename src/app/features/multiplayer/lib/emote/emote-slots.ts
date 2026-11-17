@@ -5,7 +5,7 @@ import {
     getEmoteDef,
     ledgerEmoteIds,
     starterEmoteIds,
-} from '../../config/emote-registry';
+} from '../../../../shared/config/emotes/emote-registry';
 
 /**
  * The emote wheel's slot model and the ownership union (doc 23 §11.2/§11.4).

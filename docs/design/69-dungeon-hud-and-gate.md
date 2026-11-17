@@ -113,7 +113,7 @@ world map's graph (doc 41 §2 stands); §9 adds a story layer over it.
 | Folding | only automatic: `PhoneLayoutService.hudFolded` (phone, cutscene); the chat's resting/idle fade. **No player-facing collapse, no persisted HUD prefs** | `features/dungeon/services/phone-layout/phone-layout.service.ts:34`; prefs `core/services/ui-settings/ui-settings.service.ts:9-19` |
 
 Input today: arrows/WASD move, Space attacks (`dungeon-player.ts:1252-1260`),
-Z/C/R face (`features/dungeon/config/dungeon.config.ts:52`), Tab/Esc ground menu, hold Q
+Z/C/R face (`shared/config/dungeon-grid/dungeon.config.ts:52`), Tab/Esc ground menu, hold Q
 wheel, Enter chat. **No number keys, no item hotkeys, no log/map key.**
 Rebinding exists (`shared/config/input-bindings.config.ts:25,427`,
 `core/services/input/input-bindings.service.ts`) but has **no dungeon group**.
@@ -138,7 +138,7 @@ rail's buttons and the open chat log.
   (10 lateral routes): `shared/config/regions/regions.config.ts:133`, `:288`;
   `placementFor(id)` `:545`.
 - World-map nodes, edges, node state, emblems:
-  `features/town/config/world-map.config.ts:27-176`, `:327`, `:344-371`;
+  `shared/config/town/world-map.config.ts:27-176`, `:327`, `:344-371`;
   `WORLD_MAP_EMBLEM_KEYS` (12 stems) `:265`. The emblem PNGs (32×32) are
   **committed but not on the CDN** (doc 41, W2 art package); the game draws
   W1 placeholders.

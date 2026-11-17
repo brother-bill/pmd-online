@@ -15,11 +15,11 @@ import { ItemGrantService } from '../../../../../core/services/grant/item-grant.
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { EmoteService } from '../../../../multiplayer/services/emote.service';
-import { TownRecordsService } from '../../../services/town-records.service';
+import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
 import { SWATCH_LIST } from '../../../../../shared/config/swatch-registry';
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
-import { DailyCycleService } from '../../../services/daily-cycle.service';
+import { DailyCycleService } from '../../../../../core/services/daily-cycle/daily-cycle.service';
 import {
     SHOP_PRICING,
     WORKSHOP_STATIONS,
@@ -28,7 +28,7 @@ import {
     wardrobeShelf,
     wardrobeWareAccessory,
     workshopShelf,
-} from '../../../config/shop.config';
+} from '../../../../../shared/config/shops/shop.config';
 import { PendingGrantStore } from '../../../../../core/services/grant/pending-grant.store';
 import { WardrobeOwnershipService } from '../../../../../core/services/wardrobe/wardrobe-ownership.service';
 import type { PmdTownRecords } from '../../../../../core/services/database/database.service';

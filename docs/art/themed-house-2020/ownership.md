@@ -35,8 +35,8 @@ ticket completion. Revalidated dispatch source contains the mapping and guards.
 
 Exact six-file lease:
 
-- `src/app/features/home/config/starter-home.config.ts`
-- `src/app/features/home/config/starter-home.config.spec.ts`
+- `src/app/shared/config/home/starter-home.config.ts`
+- `src/app/shared/config/home/starter-home.config.spec.ts`
 - `src/app/features/home/services/home-deeds.service.ts`
 - `src/app/features/home/services/home-deeds.service.spec.ts`
 - `docs/design/22-home-building.md`
@@ -53,7 +53,7 @@ before art/source work. Dome/hut are not silently added to tier-1 scope. The old
 
 Exact parent lease:
 
-- `src/app/features/home/config/house-registry.ts`
+- `src/app/shared/config/home/house-registry.ts`
 - `src/app/features/home/scenes/**`
 
 The children below refine implementation ownership. Do not run overlapping parent
@@ -108,9 +108,9 @@ full combined validation pending.
 
 Exact lease:
 
-- `src/app/features/home/config/house-registry.ts`
-- `src/app/features/home/config/house-registry.spec.ts`
-- `src/app/features/home/config/starter-home.config.spec.ts`
+- `src/app/shared/config/home/house-registry.ts`
+- `src/app/shared/config/home/house-registry.spec.ts`
+- `src/app/shared/config/home/starter-home.config.spec.ts`
 - `src/app/shared/config/balance.config.ts`
 - `src/app/features/home/lib/house-visual.ts`
 - `src/app/features/home/lib/house-visual.spec.ts`

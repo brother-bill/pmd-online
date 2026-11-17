@@ -1,5 +1,5 @@
 import type { DistrictPoi } from '../district/district-poi';
-import type { DistrictStationDef } from '../district/district-stations';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 
 export interface ZoneContent {
     /** Includes townsfolk through each POI's npcs field. */

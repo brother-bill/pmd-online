@@ -1,5 +1,5 @@
-import { stageDirection } from '../../../dungeon/lib/cutscene/cutscene-stage';
-import type { StageActor } from '../../../dungeon/lib/cutscene/cutscene-stage';
+import { stageDirection } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import type { StageActor } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { cellCentre } from '../restaurant-map';
 

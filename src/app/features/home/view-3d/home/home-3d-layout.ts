@@ -8,7 +8,7 @@ import {
     propDrawBox,
     shadowBox,
 } from '../../../../shared/lib/home-draw/furniture-draw';
-import { snapPlacementCoord, type PlacementMode } from '../../lib/placement-pose';
+import { snapPlacementCoord, type PlacementMode } from '../../../../shared/lib/home-snapshot/placement-pose';
 import {
     footprintSize,
     itemAt,

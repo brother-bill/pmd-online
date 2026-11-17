@@ -29,7 +29,7 @@
  */
 import { readFileSync } from 'node:fs';
 // No imports of its own, so it loads under strip-types (unlike item-registry).
-import { RECIPES, dishTexture } from '../src/app/features/restaurant/config/recipes.config.ts';
+import { RECIPES, dishTexture } from '../src/app/shared/config/cafe/recipes.config.ts';
 
 const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
 

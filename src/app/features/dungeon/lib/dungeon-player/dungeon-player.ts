@@ -1,13 +1,13 @@
 import Phaser from 'phaser';
 import type { Scene } from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS, tileToWorld } from '../../config/dungeon.config';
+import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS, tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import type { Subscription } from 'rxjs';
 import { Subject, merge, take, tap } from 'rxjs';
 import { map, withLatestFrom, filter, share, takeUntil } from 'rxjs/operators';
-import type { IDungeonAnimationDriver } from './pmd-animation-driver';
+import type { IDungeonAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { ConfusionRedirect, EntityAction, SwingGate } from '../turn-system/entity-types';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';

@@ -2,15 +2,15 @@ import { DistrictScene } from '../district/district.scene';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictMapData } from '../../../../core/scenes/district-kit/district-map';
 import type { DistrictPoi } from '../district/district-poi';
-import type { DistrictStationDef } from '../district/district-stations';
-import type { LiveZoneAnimation } from '../../lib/zones/live-zone-animation';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
+import type { LiveZoneAnimation } from '../../../../shared/lib/zone-ambience/live-zone-animation';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import type { ZoneRegistryEntry } from '../../../../shared/config/zones/zone-registry';
 import type { DistrictAnimLayer } from '../../../../core/scenes/district-kit/district-map';
 import type { LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
-import { liveZoneAnimation } from '../../lib/zones/live-zone-animation';
-import { mountPagedZoneAnimation } from '../../lib/zones/zone-paged-animation';
+import { liveZoneAnimation } from '../../../../shared/lib/zone-ambience/live-zone-animation';
+import { mountPagedZoneAnimation } from '../../../../shared/lib/zone-ambience/zone-paged-animation';
 import { animLayerTextureKey, mountAnimLayer } from '../../../../core/scenes/district-kit/district-anim-layer';
 import { districtCacheKey } from '../../../../core/scenes/district-kit/district-descriptor';
 import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
@@ -28,7 +28,7 @@ import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-moti
 import { inject } from '@angular/core';
 import { hashString } from '@singularity/pmd-contracts';
 import { CampResidents, type CampResidentReport } from './camp-residents';
-import type { ZoneSceneData } from './zone-scene-data';
+import type { ZoneSceneData } from '../../../../core/scenes/district-kit/zone-scene-data';
 
 /** The walk-up key of a camp resident; not an interactable (no `npc:` kind). */
 const RESIDENT_KEY = 'camp-resident:';

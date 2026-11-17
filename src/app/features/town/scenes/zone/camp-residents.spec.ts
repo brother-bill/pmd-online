@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest, type FakeSprite } from '../../../../../testing/phaser-scene.fake';
-import { PokemonSpriteManager } from '../../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
+import { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import type { CampGround } from '../../../home/lib/camps/camp-layout';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { CAMP_RESIDENT_ANIMATIONS, CampResidents, type CampResidentsDeps } from './camp-residents';

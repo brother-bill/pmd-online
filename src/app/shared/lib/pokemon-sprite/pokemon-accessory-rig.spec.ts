@@ -1,0 +1,230 @@
+import { EventEmitter } from 'node:events';
+import type Phaser from 'phaser';
+import { vi } from 'vitest';
+import { ACCESSORIES } from '../../config/accessories.config';
+import { DISTRICT_DEPTHS, districtActorDepth, districtPropDepth } from '../../../core/scenes/district-kit/district-plumbing';
+import { dungeonActorDepth, dungeonPropDepth } from './dungeon-depth';
+import { PokemonAccessoryRig, accessoryDepth } from './pokemon-accessory-rig';
+import type { OffsetData } from '../sprites/accessory-pose';
+import { PMDAnimationDriver } from './pmd-animation-driver';
+import { PokemonSpriteManager } from './pokemon-sprite-manager';
+import walkOffsets from '../../../../testing/fixtures/sprite-0025-walk-offsets.json';
+
+function rigScene() {
+    const events = new EventEmitter();
+    const images: ReturnType<typeof makeImage>[] = [];
+    const context = { fillStyle: '', fillRect: vi.fn() };
+    const texture = { add: vi.fn(), refresh: vi.fn(), getContext: () => context };
+    let generated = false;
+    const scene = {
+        events,
+        textures: {
+            exists: vi.fn(() => generated),
+            createCanvas: vi.fn(() => { generated = true; return texture; }),
+        },
+        add: {
+            image: vi.fn(() => { const image = makeImage(); images.push(image); return image; }),
+            sprite: vi.fn(() => body),
+        },
+        cache: { json: { get: vi.fn() } },
+    };
+    const body = Object.assign(new EventEmitter(), {
+        x: 100, y: 200, width: 32, height: 40, displayOriginX: 16, displayOriginY: 20,
+        scaleX: 2, scaleY: 2, rotation: 0, depth: 10, alpha: 1, visible: true, active: true,
+        flipX: false, flipY: false, scrollFactorX: 1, scrollFactorY: 1, cameraFilter: 0,
+        parentContainer: null,
+        frame: { name: 'Walk-Anim_000_000.png' }, texture: { key: 'Walk_Anim_0025_0000' },
+        scene, setDepth: vi.fn().mockReturnThis(),
+    });
+    let offsets: OffsetData | undefined = walkOffsets;
+    const readOffsets = vi.fn(() => offsets);
+    const mount = (defs = [ACCESSORIES[0]]) => new PokemonAccessoryRig(
+        scene as unknown as Phaser.Scene, body as unknown as Phaser.GameObjects.Sprite, defs, readOffsets,
+    );
+    return { scene, body, events, images, mount, readOffsets, setOffsets: (value: OffsetData | undefined) => { offsets = value; } };
+}
+
+function makeImage() {
+    return {
+        setName: vi.fn().mockReturnThis(), setOrigin: vi.fn().mockReturnThis(),
+        setVisible: vi.fn().mockReturnThis(), setPosition: vi.fn().mockReturnThis(),
+        setScale: vi.fn().mockReturnThis(), setFlip: vi.fn().mockReturnThis(),
+        setRotation: vi.fn().mockReturnThis(),
+        depth: 0,
+        setDepth: vi.fn(function (this: { depth: number }, depth: number) { this.depth = depth; return this; }),
+        setAlpha: vi.fn().mockReturnThis(), setScrollFactor: vi.fn().mockReturnThis(),
+        cameraFilter: 0, destroy: vi.fn(),
+    };
+}
+
+describe('PokemonAccessoryRig', () => {
+    it('tracks tween movement between animation frames, body origin/scale/flip/rotation and relative depth', () => {
+        const f = rigScene();
+        f.mount();
+        const image = f.images[0];
+        // Head (15,14), hat offset (0,-5), untrimmed origin (16,20), scale 2.
+        expect(image.setPosition).toHaveBeenLastCalledWith(98, 178);
+        expect(image.setDepth).toHaveBeenLastCalledWith(accessoryDepth(10, 'front'));
+        f.body.x = 120;
+        f.body.flipX = true;
+        f.body.displayOriginX = 8;
+        f.body.rotation = Math.PI / 2;
+        f.body.alpha = 0.4;
+        f.body.depth = 400;
+        f.body.cameraFilter = 2;
+        f.events.emit('postupdate');
+        expect(image.setPosition).toHaveBeenLastCalledWith(142, 218);
+        expect(image.setFlip).toHaveBeenLastCalledWith(true, false);
+        expect(image.setRotation).toHaveBeenLastCalledWith(Math.PI / 2);
+        expect(image.setAlpha).toHaveBeenLastCalledWith(0.4);
+        expect(image.setDepth).toHaveBeenLastCalledWith(accessoryDepth(400, 'front'));
+        expect(image.cameraFilter).toBe(2);
+    });
+
+    it('uses the displayed frame on direction changes and holds stopped frames', () => {
+        const f = rigScene();
+        f.mount();
+        f.body.frame = { name: 'Walk-Anim_004_001.png' };
+        f.events.emit('postupdate');
+        expect(f.images[0].setPosition).toHaveBeenLastCalledWith(98, 174);
+        expect(f.images[0].setDepth).toHaveBeenLastCalledWith(accessoryDepth(10, 'behind'));
+        f.body.y = 210;
+        f.events.emit('postupdate');
+        expect(f.images[0].setPosition).toHaveBeenLastCalledWith(98, 184);
+        expect(f.readOffsets).toHaveBeenLastCalledWith('Walk', 'Walk_Anim_0025_0000');
+    });
+
+    it('hides missing data, recovers when it arrives, and respects visibility', () => {
+        const f = rigScene();
+        f.setOffsets(undefined);
+        f.mount();
+        expect(f.images[0].setVisible).toHaveBeenLastCalledWith(false);
+        f.setOffsets(walkOffsets);
+        f.events.emit('postupdate');
+        expect(f.images[0].setVisible).toHaveBeenLastCalledWith(true);
+        f.body.visible = false;
+        f.events.emit('postupdate');
+        expect(f.images[0].setVisible).toHaveBeenLastCalledWith(false);
+        f.body.visible = true;
+        f.body.frame = { name: 'Sleep-Anim_000_000.png' };
+        f.events.emit('postupdate');
+        expect(f.images[0].setVisible).toHaveBeenLastCalledWith(false);
+    });
+
+    it('mirrors a bottom-edge pivot along with vertical flips so the hat stays attached', () => {
+        const f = rigScene();
+        f.body.flipY = true;
+        f.mount();
+        expect(f.images[0].setPosition).toHaveBeenLastCalledWith(98, 222);
+        expect(f.images[0].setOrigin).toHaveBeenLastCalledWith(0.5, 1 - 6 / 7);
+        f.body.frame = { name: 'Walk-Anim_002_000.png' };
+        f.events.emit('postupdate');
+        expect(f.images[0].setRotation).toHaveBeenLastCalledWith(-12 * Math.PI / 180);
+    });
+
+    it('shares one atlas and creates only one Image per equipped item, without extra sprite animations', () => {
+        const f = rigScene();
+        const first = f.mount([ACCESSORIES[0], ACCESSORIES[2]]);
+        const second = f.mount();
+        for (let i = 0; i < 20; i++) f.events.emit('postupdate');
+        expect(f.scene.textures.createCanvas).toHaveBeenCalledTimes(1);
+        expect(f.scene.add.image).toHaveBeenCalledTimes(3);
+        expect(f.scene.add.sprite).not.toHaveBeenCalled();
+        expect(f.images.every(image => image.setDepth.mock.calls.length === 1)).toBe(true);
+        first.destroy();
+        second.destroy();
+    });
+
+    it.each(['destroy', 'shutdown', 'unequip'])('cleans images and both emitters on %s, idempotently', event => {
+        const f = rigScene();
+        const rig = f.mount();
+        if (event === 'destroy') f.body.emit(event);
+        else if (event === 'shutdown') f.events.emit(event);
+        else rig.destroy();
+        rig.destroy();
+        expect(f.images[0].destroy).toHaveBeenCalledTimes(1);
+        expect(f.events.listenerCount('postupdate')).toBe(0);
+        expect(f.events.listenerCount('shutdown')).toBe(0);
+        expect(f.body.listenerCount('destroy')).toBe(0);
+    });
+
+    it('adds no work to unequipped drivers and replaces/removes equipped slots', () => {
+        const f = rigScene();
+        const scene = f.scene as unknown as Phaser.Scene;
+        const manager = new PokemonSpriteManager(scene, '0025');
+        const driver = new PMDAnimationDriver(scene, manager);
+        driver.initSprites(0, 0);
+        expect(f.events.listenerCount('postupdate')).toBe(0);
+        expect(f.scene.add.image).not.toHaveBeenCalled();
+        expect(driver.setAccessories(['straw-hat', 'gold-pendant'])).toEqual(['straw-hat', 'gold-pendant']);
+        // Presence may repeat every frame: unchanged ids must allocate nothing.
+        driver.setAccessories(['gold-pendant', 'straw-hat']);
+        expect(f.images).toHaveLength(2);
+        expect(f.images.every(image => image.destroy.mock.calls.length === 0)).toBe(true);
+        expect(driver.getAccessories()).toEqual(['straw-hat', 'gold-pendant']);
+        driver.setAccessories(['ribbon-hat']);
+        expect(f.images.slice(0, 2).every(image => image.destroy.mock.calls.length === 1)).toBe(true);
+        expect(f.events.listenerCount('postupdate')).toBe(1);
+        driver.setAccessories([]);
+        expect(f.events.listenerCount('postupdate')).toBe(0);
+        expect(f.images[2].destroy).toHaveBeenCalledTimes(1);
+    });
+
+    it('sorts on the depth next to its body, and hands its images over to be mirrored', () => {
+        const f = rigScene();
+        const rig = f.mount();
+        expect(f.images[0].setDepth).toHaveBeenLastCalledWith(accessoryDepth(10, 'front'));
+        expect(f.images[0].depth).toBeGreaterThan(10);
+        // The club's polished floor needs the images themselves to mirror —
+        // a reflection of the body alone is a bare head.
+        expect(rig.images).toEqual([f.images[0]]);
+        rig.destroy();
+    });
+
+    it('leaves no depth between a body and what it wears, so whatever covers the body covers the hat', () => {
+        // Owner 2026-10-28: a body hidden behind a tree in the square, its hat
+        // floating over the trunk. A town spends 0.01 of depth per 16px row
+        // and the bracket was 0.1, ten rows. Real bodies and occluders from
+        // every model that wears accessories: the towns' y-sort, the
+        // dungeon's, the dungeon's flat 10, and depths either side of zero.
+        const bodies = [
+            ...[0, 7, 100, 333.3, 704, 1_500].map(y => districtActorDepth(y)),
+            ...[0, 48.5, 1_000].map(y => dungeonActorDepth(y)),
+            10, 0, -0, -3.25, 1e-300, 9000,
+        ];
+        const occluders = [
+            ...[0, 7, 100, 103.2, 333.3, 336.5, 704, 710, 1_500].map(y => districtPropDepth(y)),
+            ...[0, 3, 30].map(row => dungeonPropDepth(row)),
+            DISTRICT_DEPTHS.above, 9.5, 10.5, 10, 0, -3.25, 9000,
+        ];
+        for (const body of bodies) {
+            const front = accessoryDepth(body, 'front');
+            const behind = accessoryDepth(body, 'behind');
+            expect(behind, `${body}`).toBeLessThan(body);
+            expect(front, `${body}`).toBeGreaterThan(body);
+            for (const occluder of [...occluders, front, behind]) {
+                const between = (occluder > body && occluder < front) || (occluder < body && occluder > behind);
+                expect(between, `occluder ${occluder} between body ${body} and its accessory`).toBe(false);
+                // Body behind scenery ⇒ both accessories behind it; in front ⇒ in front.
+                if (occluder > body) expect(front).toBeLessThanOrEqual(occluder);
+                if (occluder < body) expect(behind).toBeGreaterThanOrEqual(occluder);
+            }
+        }
+        // The square's tree from the report: its trunk stands 3px south of
+        // the wearer's feet, which the old 0.1 bracket put the hat over.
+        const wearer = districtActorDepth(600);
+        const tree = districtPropDepth(603.5);
+        expect(wearer).toBeLessThan(tree);
+        expect(accessoryDepth(wearer, 'front')).toBeLessThan(tree);
+        expect(wearer + 0.1).toBeGreaterThan(tree);
+    });
+
+    it('reads offsets for the displayed variant instead of whichever variant just finished loading', () => {
+        const f = rigScene();
+        const manager = new PokemonSpriteManager(f.scene as unknown as Phaser.Scene, '0025');
+        manager.getFrameOffsetData('Walk', 'Walk_Anim_0025_0001');
+        expect(f.scene.cache.json.get).toHaveBeenLastCalledWith('Walk_Offsets_0025_0001');
+        expect(manager.getFrameOffsetData('Walk', 'Walk_Anim_0001_0000')).toBeUndefined();
+        expect(f.scene.cache.json.get).toHaveBeenCalledTimes(1);
+    });
+});

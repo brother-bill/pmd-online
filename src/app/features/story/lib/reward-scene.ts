@@ -3,13 +3,13 @@ import type {
     StoryTextResult,
 } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
-import type { CutsceneDirector } from '../../dungeon/lib/cutscene/cutscene-director';
+import type { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import type {
     CutsceneAnimationDecl,
     CutsceneStage,
     StageActor,
     StagePoint,
-} from '../../dungeon/lib/cutscene/cutscene-stage';
+} from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { StoryScript, StorySpeakerInfo } from './story-script';
 
 /**

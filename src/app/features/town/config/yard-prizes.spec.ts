@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FISHING_PRIZES } from '../../fishing/config/fishing.config';
+import { FISHING_PRIZES } from '../../../shared/config/fishing/fishing.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { QUICK_CHAT_GROUPS, baseQuickChatIds, findQuickChatGroup } from '../../multiplayer/config/quick-chat.config';

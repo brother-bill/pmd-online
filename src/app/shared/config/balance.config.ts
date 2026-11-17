@@ -3964,7 +3964,7 @@ export const BALANCE = {
      * One day in five: frequent enough that a garden left over a long weekend
      * is usually alive when you get back, rare enough that watering is still
      * the thing that grows flowers. Seeded per plot per day — see `rainedOn`
-     * in `features/home/lib/garden.ts` for why this is D4's own roll and not
+     * in `shared/lib/garden/garden.ts` for why this is D4's own roll and not
      * A3's (A3 shipped dungeon skies; there is no outdoor weather yet).
      */
     plotRainChance: 0.2,

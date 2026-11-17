@@ -13,7 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const pkg = resolve(here, '..');
 const app = resolve(pkg, '../../..');
 const runtime = resolve(pkg, 'feature/world-map');
-const { WORLD_MAP_EMBLEM_KEYS } = await import(resolve(app, 'src/app/features/town/config/world-map.config.ts'));
+const { WORLD_MAP_EMBLEM_KEYS } = await import(resolve(app, 'src/app/shared/config/town/world-map.config.ts'));
 
 const objectHexes = new Set(loadObjectPalette().map(c => c.hex));
 const failures = [];

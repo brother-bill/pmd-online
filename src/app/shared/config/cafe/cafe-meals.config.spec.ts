@@ -1,6 +1,6 @@
-import { RECIPES } from '../../../features/restaurant/config/recipes.config';
+import { RECIPES } from './recipes.config';
 import { CAFE_MEALS, CAFE_MEAL_BUFFS, CAFE_MEAL_KEYS, cafeMealBuff } from './cafe-meals.config';
-import { cafeMealBellyBonus } from '../../../features/restaurant/lib/economy/cafe-meal';
+import { cafeMealBellyBonus } from '../../lib/cafe-meal/cafe-meal';
 import { enText } from '../../../../testing/en-pack';
 
 /**

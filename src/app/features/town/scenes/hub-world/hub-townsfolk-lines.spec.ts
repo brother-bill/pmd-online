@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ChatterConditions } from '../../config/hub-chatter';
-import { InteractableRegistry } from '../district/district-interactables';
+import type { ChatterConditions } from '../../../../shared/config/town/hub-chatter';
+import { InteractableRegistry } from '../../../../core/scenes/district-kit/district-interactables';
 import type { SquareTownsfolk, TownsfolkLineSet, TownsfolkLook } from './square-pois';
 import { townsfolkInteractable, townsfolkLook } from './square-pois';
 import { SQUARE_LAYOUT } from './square-layout';

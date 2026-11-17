@@ -1,0 +1,904 @@
+// PokemonSpriteManager.ts (updated sections)
+import type { Scene } from 'phaser';
+import { queueSpriteResource } from './sprite-request-policy';
+import type { SpriteResourceRequest } from './sprite-request-policy';
+import { hasLiveAnimationFrames } from './animation-lifetime';
+import { spriteLoadMeter } from '../sprites/sprite-load-meter';
+import { ANIMATION_FALLBACKS } from '../../config/sprite-animation-sets';
+import type { OffsetData } from '../sprites/accessory-pose';
+import { PMD_DIRECTIONS, pmdDirIndex } from '../grid/grid-util';
+import { pickSpriteVariant } from '../sprites/sprite-variant';
+import type { SpriteVariant } from '../sprites/sprite-variant';
+import type { SpriteFaultReason } from './sprite-fallback';
+import type { PokemonVariant, AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
+
+/**
+ * Does this animation loop on its own? The one rule, shared by the atlas
+ * registration below and by a driver that substitutes one animation for
+ * another (a looping Idle standing in for a one-shot Attack must still END,
+ * or whatever waits on it waits forever).
+ */
+export function isLoopingAnimation(animName: string): boolean {
+    return animName === '' || /idle|sleep|breathe/i.test(animName);
+}
+
+export class PokemonSpriteManager {
+    // IDs are local to a scene; the WeakMap never owns a scene's lifetime.
+    private static readonly diagnosticIds = new WeakMap<object, number>();
+    private readonly diagnosticId: number;
+    private readonly diagnosticVisit?: number;
+    private diagnosticPass = 0;
+    private readonly diagnosticPasses = new Map<number, { phase: string; variant: string }>();
+    private manifestQueued = false;
+
+    /** Copies only scalar ownership state, never loader/File references. */
+    debugLoadSnapshot() {
+        return {
+            manager: this.diagnosticId, species: this.pokemonId,
+            visit: this.diagnosticVisit, destroyed: this.destroyed,
+            manifestKey: this.getManifestKey(),
+            phase: this.diagnosticPasses.size ? 'manager passes' :
+                this.manifestMissing ? 'manifest missing' : this.manifest ? 'initialized' : this.manifestQueued ? 'manifest wait' : 'not started',
+            outstanding: [...this.diagnosticPasses].slice(0, 24).map(([id, pass]) => ({ id, ...pass })),
+            outstandingTruncated: Math.max(0, this.diagnosticPasses.size - 24),
+        };
+    }
+
+    private reportDiagnostic(): void {
+        this.scene.events?.emit?.('debug-sprite-ownership');
+    }
+
+    private scene: Scene;
+    private pokemonId: string;
+    private currentVariant: string;
+    private manifest: PokemonManifest | null = null;
+    private loadedVariants = new Set<string>();
+    private baseUrl: string;
+    private animationData: Record<string, any> = {};
+    private onVariantChangeCallbacks: ((variant: string) => void)[] = [];
+    private readonly resolveUrl: (rel: string) => string;
+    private readonly baseRel: string;
+    /**
+     * The animation names this manager is scoped to, or undefined for "all
+     * of them". `loadAnimations()` widens it, so a variant switch after an
+     * on-demand upgrade re-loads the upgraded set rather than the original
+     * one.
+     */
+    private scopedAnimations?: Set<string>;
+    /** Animation names queued per variant, so an upgrade only adds the gaps. */
+    private readonly queuedAnimations = new Map<string, Set<string>>();
+    /** In-flight upgrades keyed `<variantId>:<animName>` (see loadAnimations). */
+    private readonly pendingAnimations = new Map<string, Promise<void>>();
+    /**
+     * Phaser resources this manager put into the game-wide caches, as
+     * `<kind>:<key>` (see `hold`/`destroy`). Tracked because Phaser's
+     * texture, JSON, XML and animation managers belong to the GAME, not to
+     * a scene: nothing a sprite load puts there is freed by a scene
+     * shutdown, so a manager that is evicted has to give them back itself.
+     */
+    private readonly held = new Set<string>();
+    /**
+     * Live holders per key, across every manager in ONE game.
+     *
+     * Managers of one species share keys by construction — the narrowed
+     * enemy manager and the boss's Idle/Walk cutscene stand-in both hold
+     * `Walk_Anim_0144_0000`, which is exactly why Phaser's loader skips the
+     * second download. So a key is only really removed when its LAST holder
+     * is destroyed; anything else would blank a sprite that is still on
+     * screen.
+     *
+     * The SCOPE matters as much as the count, hence the WeakMap. These keys
+     * are not unique to a process: two Phaser games (a `phaser-game`
+     * component re-created, or the fake scene each spec builds its cast on)
+     * hold `Walk_Anim_0025_0000` in two unrelated registries. A count kept
+     * per process lets a live manager in one game veto eviction in the
+     * other — the key is decremented to 1 instead of 0, nothing is freed,
+     * and the atlas is pinned for as long as the process lives, which is the
+     * exact accumulation this refcount exists to prevent. So the counts hang
+     * off the registry they count into. `scene.textures` identifies it:
+     * Phaser gives one TextureManager per GAME (shared by every scene in
+     * it), and the animation and cache registries a manager writes to are
+     * that same game's, so they live and die with it.
+     */
+    private static readonly refCounts = new WeakMap<object, Map<string, number>>();
+    /** This manager's registry's holder counts — see `refCounts`. */
+    private readonly counts: Map<string, number>;
+    /** Eviction waits for active loader passes before relinquishing their warm art. */
+    private activeLoads = 0;
+    private drainingResources = 0;
+    private readonly cancellation = new AbortController();
+    private manifestRequest?: SpriteResourceRequest;
+    private manifestLoad?: Promise<void>;
+    private queuedRequests: { request: SpriteResourceRequest; required: boolean }[] = [];
+    private destroyed = false;
+    /** Set when `initialize()` found no manifest — a 404, not "not yet". */
+    private manifestMissing = false;
+
+    constructor(
+        scene: Scene,
+        pokemonId: string,
+        opts?: { resolveUrl?: (rel: string) => string; animations?: readonly string[] },
+    ) {
+        this.scene = scene;
+        this.diagnosticId = (PokemonSpriteManager.diagnosticIds.get(scene) ?? 0) + 1;
+        PokemonSpriteManager.diagnosticIds.set(scene, this.diagnosticId);
+        this.diagnosticVisit = (scene as Scene & { debugLifecycleVisit?: number }).debugLifecycleVisit;
+        this.counts = PokemonSpriteManager.countsFor(scene);
+        this.pokemonId = pokemonId.padStart(4, '0');
+        this.baseRel = `sprites/${this.pokemonId}/`;
+        this.baseUrl = this.baseRel;
+        this.currentVariant = '0000';
+        this.resolveUrl = opts?.resolveUrl ?? (rel => rel);
+        this.scopedAnimations = opts?.animations ? new Set(opts.animations) : undefined;
+    }
+
+    /** The padded 4-digit sprite id this manager loads (`sprites/<id>/`). */
+    getPokemonId(): string {
+        return this.pokemonId;
+    }
+
+    /**
+     * Why this manager cannot draw, or undefined when it can — or simply has
+     * not finished loading yet, which is not a fault. `PMDAnimationDriver`
+     * reads this once per play and falls back (sprite-fallback.ts) instead
+     * of reading through a manager that will never hold its art.
+     */
+    fault(): SpriteFaultReason | undefined {
+        if (this.destroyed) return 'destroyed-manager';
+        if (this.manifestMissing) return 'manifest-missing';
+        if (this.manifest && !this.manifest.variants[this.currentVariant]) return 'missing-variant';
+        return undefined;
+    }
+
+    /** Initialised: the current variant's load has completed. */
+    isReady(): boolean {
+        return !this.destroyed && !!this.manifest && this.loadedVariants.has(this.currentVariant);
+    }
+
+    /** The manifest KEY of the variant being drawn ('0000', '0000/0001'…). */
+    getCurrentVariantId(): string {
+        return this.currentVariant;
+    }
+
+    /** The manifest's default (base) variant, once the manifest is known. */
+    getDefaultVariantId(): string | undefined {
+        return this.manifest?.default_variant;
+    }
+
+    /**
+     * A new, unloaded manager on the same scene and URL joiner — for a
+     * fallback that must not reuse this one (it was destroyed, or it is a
+     * different species). `animations` defaults to this manager's scope.
+     */
+    sibling(pokemonId: string, animations?: readonly string[]): PokemonSpriteManager {
+        return new PokemonSpriteManager(this.scene, pokemonId, {
+            resolveUrl: this.resolveUrl,
+            animations:
+                animations ?? (this.scopedAnimations ? [...this.scopedAnimations] : undefined),
+        });
+    }
+
+    /**
+     * The whole standalone load — manifest, loader pass, first variant — for
+     * a manager no loader service set up. Rejects when the manifest does not
+     * arrive, like `initialize()`.
+     */
+    async loadStandalone(variant?: SpriteVariant): Promise<void> {
+        await this.loadManifest();
+        await this.initialize(variant);
+    }
+
+    /**
+     * The manifest as loaded, or null before `initialize()` read it (or when
+     * it 404'd). For the sprite viewer, which lists what it declares; a
+     * render path asks the narrower getters below.
+     */
+    getManifest(): Readonly<PokemonManifest> | null {
+        return this.manifest;
+    }
+
+    /** Manifest species name — for dev diagnostics, not for display. */
+    getSpeciesLabel(): string {
+        return this.manifest?.name ?? this.pokemonId;
+    }
+
+    /**
+     * The animation names this manager has queued for a variant — what a
+     * narrowed load actually asked for, including on-demand upgrades.
+     * Unlike `getAnimationNames()` this does not depend on textures having
+     * finished loading, so it is what a "you asked for X, I hold Y" dev
+     * warning should print.
+     */
+    getRequestedAnimationNames(variantId?: string): string[] {
+        return [...(this.queuedAnimations.get(variantId ?? this.currentVariant) ?? [])];
+    }
+
+    /**
+     * An animation's frame cell, `[width, height]` px, as the manifest lists
+     * it; null when the variant has no such animation. Every frame of it is
+     * drawn inside this cell, centred on the sprite.
+     */
+    getFrameSize(animName: string, variantId?: string): [number, number] | null {
+        const anim = this.manifest?.variants[variantId ?? this.currentVariant]?.animations[animName];
+        return anim?.frame_width && anim.frame_height ? [anim.frame_width, anim.frame_height] : null;
+    }
+
+    /** True when the variant's manifest lists the animation at all. */
+    hasAnimationInManifest(animName: string, variantId?: string): boolean {
+        const v = variantId ?? this.currentVariant;
+        return !!this.manifest?.variants[v]?.animations[animName];
+    }
+
+    /** Queuing is not success: failed or evicted atlases must be loadable again. */
+    hasAnimationLoaded(animName: string, variantId = this.currentVariant): boolean {
+        const files = this.manifest?.variants[variantId]?.animations[animName]?.files;
+        return !!files?.Anim && this.scene.textures.exists(this.getAnimKey(animName, variantId)) &&
+            (!files.Shadow || this.scene.textures.exists(this.getShadowKey(animName, variantId)));
+    }
+
+    preloadManifest(): void {
+        this.manifestQueued = true;
+        const manifestKey = this.getManifestKey();
+        this.hold('json', manifestKey);
+        this.manifestRequest ??= this.retainResource(queueSpriteResource(this.scene, 'json', manifestKey,
+            () => !!this.scene.cache.json.get(manifestKey),
+            () => { this.scene.load.json(manifestKey, this.url(`${this.baseRel}manifest.json`)); }));
+    }
+
+    /** Await this manifest's publication, independently of other scene requests. */
+    loadManifest(): Promise<void> {
+        if (this.destroyed) return Promise.resolve();
+        if (this.manifestLoad) return this.manifestLoad;
+        this.preloadManifest();
+        this.queuedRequests.push({ request: this.manifestRequest!, required: true });
+        const load = this.runLoad('manifest wait', this.currentVariant, () => {});
+        this.manifestLoad = load;
+        void load.catch(() => {
+            // Failure is terminal for this attempt. A later explicit call may retry.
+            if (this.manifestLoad === load) {
+                this.manifestLoad = undefined;
+                this.manifestRequest = undefined;
+            }
+        });
+        return load;
+    }
+
+    private queueResource(type: 'json' | 'xml' | 'atlas', key: string, queue: () => void, required = true): void {
+        const present = () => type === 'atlas' ? this.scene.textures.exists(key)
+            : !!this.scene.cache[type].get(key);
+        this.queuedRequests.push({ request: this.retainResource(queueSpriteResource(this.scene, type, key, present, queue)), required });
+    }
+
+    private retainResource(request: SpriteResourceRequest): SpriteResourceRequest {
+        this.drainingResources++;
+        void request.drained.then(() => {
+            this.drainingResources--;
+            if (this.destroyed && this.drainingResources === 0 && this.activeLoads === 0) this.releaseHeld();
+        });
+        return request;
+    }
+
+    /**
+     * Resolve a relative asset path to its URL and count it.
+     *
+     * EVERY file a sprite load queues goes through here, which is the whole
+     * reason the meter sits at this level rather than at the call sites: a
+     * new caller cannot forget to be measured, and a file that stops being
+     * requested stops being counted, without either of them knowing the
+     * meter exists.
+     */
+    private url(rel: string): string {
+        const resolved = this.resolveUrl(rel);
+        spriteLoadMeter.record(this.pokemonId, resolved, this.scene.scene?.key);
+        return resolved;
+    }
+
+    /**
+     * The holder counts for the registry `scene` loads into, created on
+     * first use. Resolved once per manager, in the constructor, so eviction
+     * decrements the same map it incremented even if the scene is being
+     * torn down around it.
+     */
+    private static countsFor(scene: Scene): Map<string, number> {
+        const registry: object = (scene as { textures?: object }).textures ?? scene;
+        let counts = PokemonSpriteManager.refCounts.get(registry);
+        if (!counts) {
+            counts = new Map<string, number>();
+            PokemonSpriteManager.refCounts.set(registry, counts);
+        }
+        return counts;
+    }
+
+    /** Record that this manager is one of the live holders of a cache key. */
+    private hold(kind: 'tex' | 'json' | 'xml' | 'anim', key: string): void {
+        const id = `${kind}:${key}`;
+        if (this.held.has(id)) return;
+        this.held.add(id);
+        this.counts.set(id, (this.counts.get(id) ?? 0) + 1);
+    }
+
+    getAnimationNames(variantId?: string): string[] {
+        const v = variantId ?? this.currentVariant;
+        const names = Object.keys(this.manifest?.variants[v]?.animations ?? {});
+        return names.filter(n => this.scene.textures.exists(this.getAnimKey(n, v)));
+    }
+
+    /**
+     * Get available directions for a specific animation
+     */
+    getAvailableDirections(animName: string, variantId?: string): string[] {
+        const v = variantId ?? this.currentVariant;
+        const animData = this.manifest?.variants[v]?.animations[animName];
+
+        if (animData?.available_directions) {
+            return animData.available_directions;
+        }
+
+        // Fallback: detect from loaded textures
+        const atlas = this.getAnimKey(animName, v);
+        if (!atlas || !this.scene.textures.exists(atlas)) return [];
+
+        const available: string[] = [];
+        for (const [idx, dir] of PMD_DIRECTIONS.entries()) {
+            const frameName = `${animName}-Anim_${idx.toString().padStart(3, '0')}_000.png`;
+            if (this.scene.textures.getFrame(atlas, frameName)) {
+                available.push(dir);
+            }
+        }
+
+        return available;
+    }
+
+    /**
+     * Read the manifest and load the first variant: `variant`'s coat when
+     * the CDN has it (`pickSpriteVariant`), the default one otherwise. Picked
+     * here rather than switched to afterwards, so a shiny sprite never
+     * downloads the normal coat's atlases first.
+     */
+    async initialize(variant?: SpriteVariant): Promise<void> {
+        if (this.destroyed) return;
+        const manifestKey = this.getManifestKey();
+        this.manifest = this.scene.cache.json.get(manifestKey);
+
+        if (!this.manifest) {
+            this.manifestMissing = true;
+            throw new Error(`Manifest not found for Pokemon ${this.pokemonId}`);
+        }
+
+        const initialVariant =
+            pickSpriteVariant(this.getAvailableVariants(), variant)?.id ??
+            this.manifest.default_variant;
+        if (this.loadedVariants.size === 0) this.currentVariant = initialVariant;
+        await this.loadVariant(initialVariant);
+    }
+
+    /**
+     * Load a variant's animation atlases. `opts.animations` (falling back
+     * to the constructor's set) narrows the load to those manifest names;
+     * animations outside the set simply never get textures, which
+     * `getAnimationNames()` and the drivers already treat as "absent". A
+     * name the VARIANT does not have is substituted rather than dropped
+     * (`scopedNames`), so a one-animation set never resolves to nothing.
+     * AnimData.xml always loads in full — `parseAnimationData` needs every
+     * entry to resolve `CopyOf` timing references.
+     *
+     * A narrowed load is not a one-way door: `loadAnimations()` adds names
+     * later, and `PMDAnimationDriver` asks for them the moment a script
+     * plays something the set left out.
+     */
+    async loadVariant(
+        variantId: string,
+        opts?: { animations?: readonly string[] },
+    ): Promise<void> {
+        if (this.destroyed || !this.manifest) return;
+
+        const variant = this.manifest.variants[variantId];
+        if (!variant) return;
+
+        if (this.loadedVariants.has(variantId) &&
+            this.getRequestedAnimationNames(variantId).every(name => this.hasAnimationLoaded(name, variantId))) {
+            this.currentVariant = variantId;
+            this.notifyVariantChange();
+            return;
+        }
+
+        // AnimData.xml
+        const animDataKey = this.getAnimDataKey(variantId);
+        this.hold('xml', animDataKey);
+        this.queueResource('xml', animDataKey, () => {
+            this.scene.load.xml(animDataKey, this.url(`${this.variantRel(variantId)}AnimData.xml`));
+        });
+
+        const animationSet =
+            opts?.animations ??
+            (this.scopedAnimations ? [...this.scopedAnimations] : undefined);
+        const names = this.scopedNames(variantId, animationSet);
+        this.queueAnimationFiles(variantId, names);
+        return this.runLoad('variant', variantId, () => {
+            this.loadedVariants.add(variantId);
+            this.currentVariant = variantId;
+            this.parseAnimationData(variantId);
+            this.createAnimations(variantId);
+            this.notifyVariantChange();
+        });
+    }
+
+    /**
+     * Widen an already-initialised variant with animations its original
+     * load skipped — the safety net under `loadVariant`'s narrowing.
+     *
+     * Only the names still missing are queued, and each one is tracked in
+     * an in-flight map while its load runs, so a second caller asking for
+     * the same animation (a driver's fallback path firing every frame, a
+     * cutscene declaring what a peer ghost just requested) awaits the first
+     * load instead of queueing the files again. Phaser's loader accepts
+     * additions mid-run, so this is safe to call while the scene plays.
+     *
+     * Names absent from the manifest, or already loaded, resolve
+     * immediately: asking for an animation a species simply does not have
+     * is a no-op, not an error.
+     */
+    async loadAnimations(
+        animNames: readonly string[],
+        variantId = this.currentVariant,
+    ): Promise<void> {
+        const variant = this.manifest?.variants[variantId];
+        if (this.destroyed || !variant) return;
+
+        const waits: Promise<void>[] = [];
+        const missing: string[] = [];
+        for (const animName of new Set(animNames)) {
+            if (!variant.animations[animName]) continue; // species has no such animation
+            const pending = this.pendingAnimations.get(`${variantId}:${animName}`);
+            if (pending) {
+                waits.push(pending);
+                continue;
+            }
+            if (this.hasAnimationLoaded(animName, variantId)) {
+                // Repair after the current play call returns, like a real
+                // loader completion, rather than changing frames mid-play.
+                waits.push(Promise.resolve().then(() => {
+                    if (!this.destroyed) this.createAnimations(variantId, [animName]);
+                }));
+                continue;
+            }
+            missing.push(animName);
+        }
+
+        if (missing.length > 0) {
+            // Widen the manager's scope so a later variant switch carries
+            // the upgrade with it.
+            if (this.scopedAnimations) for (const n of missing) this.scopedAnimations.add(n);
+            this.queueAnimationFiles(variantId, missing);
+            const load = this.runLoad('animations', variantId, () => {
+                this.parseAnimationData(variantId);
+                this.createAnimations(variantId, missing);
+            }).finally(() => {
+                for (const n of missing) this.pendingAnimations.delete(`${variantId}:${n}`);
+            });
+            for (const n of missing) this.pendingAnimations.set(`${variantId}:${n}`, load);
+            waits.push(load);
+        }
+
+        await Promise.all(waits);
+    }
+
+    /**
+     * A scene shutdown or destroy aborts a pass; neither emits loader complete
+     * afterwards. Destroy can arrive without a shutdown (`SceneManager.remove`,
+     * game teardown), and the loader drops its completion listeners on it, so
+     * the pass settles on either event rather than waiting on its requests.
+     */
+    private runLoad(phase: string, variant: string, complete: () => void): Promise<void> {
+        const requests = this.queuedRequests.splice(0);
+        const pass = ++this.diagnosticPass;
+        this.diagnosticPasses.set(pass, { phase, variant });
+        this.activeLoads++;
+        this.reportDiagnostic();
+        // Keep held cache keys until every physical File can no longer publish,
+        // even if cancellation has already settled the logical caller.
+        void Promise.all(requests.map(({ request }) => request.drained)).then(() => {
+            this.activeLoads--;
+            if (this.destroyed && this.activeLoads === 0 && this.drainingResources === 0) this.releaseHeld();
+        });
+        return new Promise<void>((resolve, reject) => {
+            let settled = false;
+            const finish = (error?: unknown) => {
+                if (settled) return;
+                settled = true;
+                this.diagnosticPasses.delete(pass);
+                this.reportDiagnostic();
+                this.cancellation.signal.removeEventListener('abort', cancel);
+                this.scene.events?.off('shutdown', shutdown);
+                this.scene.events?.off('destroy', shutdown);
+                try {
+                    if (this.destroyed) resolve();
+                    else if (error) reject(error);
+                    else { complete(); resolve(); }
+                } catch (failure) { reject(failure); }
+            };
+            const cancel = () => finish();
+            const shutdown = () => finish(new Error(`Sprite load interrupted for ${this.pokemonId}`));
+            this.cancellation.signal.addEventListener('abort', cancel, { once: true });
+            this.scene.events?.once('shutdown', shutdown);
+            this.scene.events?.once('destroy', shutdown);
+            void Promise.all(requests.filter(item => item.required).map(item => item.request.result))
+                .then(() => finish(), error => finish(error));
+            if (this.destroyed) { finish(); return; }
+            try { this.scene.load.start(); } catch (error) { finish(error); }
+        });
+    }
+
+    /**
+     * The manifest names a scoped load queues for one variant.
+     *
+     * A set names what a ROLE plays; a manifest says what a SPECIES has,
+     * and the two disagree often enough to matter. Ask a variant with no
+     * `Idle` for `['Idle']` and the honest intersection is the empty set —
+     * a sprite with no texture at all. So a name the variant lacks is
+     * replaced by the first `ANIMATION_FALLBACKS` entry it does have: the
+     * same Idle→Walk substitution `PMDAnimationDriver.setIdle` makes at
+     * play time, decided here where it costs ONE atlas group instead of
+     * the two a set carrying both would always have fetched.
+     *
+     * A set that already lists its own fallback is unchanged — the
+     * substitute is a `Set` member either way — so this only ever narrows.
+     * Manifest order is preserved because `createAnimations` walks the
+     * parsed AnimData in that order and a spec reads the queue back.
+     */
+    private scopedNames(
+        variantId: string,
+        animationSet: readonly string[] | undefined,
+    ): string[] {
+        const variant = this.manifest?.variants[variantId];
+        if (!variant) return [];
+        const all = Object.keys(variant.animations);
+        if (!animationSet) return all;
+
+        const wanted = new Set<string>();
+        for (const animName of animationSet) {
+            if (variant.animations[animName]) {
+                wanted.add(animName);
+                continue;
+            }
+            const substitute = (ANIMATION_FALLBACKS[animName] ?? []).find(
+                alt => !!variant.animations[alt],
+            );
+            if (substitute) wanted.add(substitute);
+        }
+        return all.filter(animName => wanted.has(animName));
+    }
+
+    /** Asset root for a variant (`sprites/<id>/<variant path>/`). */
+    private variantRel(variantId: string): string {
+        const vPath = this.manifest?.variants[variantId]?.metadata.path ?? variantId;
+        return `${this.baseRel}${vPath}/`;
+    }
+
+    /**
+     * Queue the Anim/Shadow atlases and offset JSON for each animation and
+     * record the request for the variant. Shared by the initial variant
+     * load and `loadAnimations`; the caller owns starting the loader.
+     */
+    private queueAnimationFiles(variantId: string, animNames: readonly string[]): void {
+        const variant = this.manifest?.variants[variantId];
+        if (!variant) return;
+        const rel = this.variantRel(variantId);
+        const loaded = this.queuedAnimations.get(variantId) ?? new Set<string>();
+
+        for (const animName of animNames) {
+            const animData: AnimationMetadata | undefined = variant.animations[animName];
+            if (!animData) continue;
+            loaded.add(animName);
+
+            const anim = animData.files.Anim;
+            const shadow = animData.files.Shadow;
+            if (anim) {
+                const key = this.getAnimKey(animName, variantId);
+                this.hold('tex', key);
+                if (!this.scene.textures.exists(key)) this.queueResource('atlas', key, () => {
+                    this.scene.load.atlas(key, this.url(`${rel}${anim.image}`), this.url(`${rel}${anim.json}`));
+                });
+            }
+            if (shadow) {
+                const key = this.getShadowKey(animName, variantId);
+                this.hold('tex', key);
+                if (!this.scene.textures.exists(key)) this.queueResource('atlas', key, () => {
+                    this.scene.load.atlas(key, this.url(`${rel}${shadow.image}`), this.url(`${rel}${shadow.json}`));
+                });
+            }
+            if (animData.files.offset_data) {
+                const key = this.getOffsetKey(animName, variantId);
+                this.hold('json', key);
+                this.queueResource('json', key, () => {
+                    this.scene.load.json(key, this.url(`${rel}${animData.files.offset_data}`));
+                }, false);
+            }
+        }
+
+        this.queuedAnimations.set(variantId, loaded);
+    }
+
+    private parseAnimationData(variantId: string): void {
+        const animDataKey = this.getAnimDataKey(variantId);
+        const xmlData = this.scene.cache.xml.get(animDataKey);
+        if (!xmlData) return;
+
+        const variant = this.manifest?.variants[variantId];
+        if (!variant) return;
+
+        const animData: Record<string, any> = {};
+        const anims = xmlData.querySelectorAll('Anim');
+
+        anims.forEach((anim: Element) => {
+            const name = anim.querySelector('Name')?.textContent;
+            if (!name) return;
+
+            const copyOf = anim.querySelector('CopyOf');
+            if (!copyOf) {
+                const frameWidth = parseInt(anim.querySelector('FrameWidth')?.textContent || '0');
+                const frameHeight = parseInt(anim.querySelector('FrameHeight')?.textContent || '0');
+                const durations = Array.from(anim.querySelectorAll('Duration')).map(d =>
+                    parseInt(d.textContent || '0'),
+                );
+
+                animData[name] = {
+                    frameWidth,
+                    frameHeight,
+                    durations,
+                    rushFrame:
+                        parseInt(anim.querySelector('RushFrame')?.textContent || '0') || undefined,
+                    hitFrame:
+                        parseInt(anim.querySelector('HitFrame')?.textContent || '0') || undefined,
+                    returnFrame:
+                        parseInt(anim.querySelector('ReturnFrame')?.textContent || '0') ||
+                        undefined,
+                    // Include available_directions from manifest if present
+                    available_directions: variant.animations[name]?.available_directions,
+                };
+            } else {
+                animData[name] = { copyOf: copyOf.textContent };
+            }
+        });
+
+        // Resolve copies
+        Object.entries(animData).forEach(([name, data]) => {
+            if (data.copyOf && animData[data.copyOf]) {
+                animData[name] = { ...animData[data.copyOf] };
+            }
+        });
+
+        this.animationData[variantId] = animData;
+    }
+
+    /** `only` restricts creation to freshly loaded names (on-demand upgrade). */
+    private createAnimations(variantId: string, only?: readonly string[]): void {
+        const animData = this.animationData[variantId];
+        if (!animData) return;
+
+        const variant = this.manifest?.variants[variantId];
+        if (!variant) return;
+
+        Object.entries(animData).forEach(([animName, data]: [string, any]) => {
+            if (data.copyOf) return;
+            if (only && !only.includes(animName)) return;
+
+            const shouldLoop = isLoopingAnimation(animName);
+
+            // Use available_directions from manifest if present
+            const availableDirections =
+                variant.animations[animName]?.available_directions || PMD_DIRECTIONS;
+            const directionIndices = availableDirections
+                .map(pmdDirIndex)
+                .filter(idx => idx >= 0);
+
+            directionIndices.forEach(dirIndex => {
+                const direction = PMD_DIRECTIONS[dirIndex];
+                const animKey = this.getAnimationKey(animName, direction, variantId);
+                const atlasKey = this.getAnimKey(animName, variantId);
+
+                if (this.scene.textures.exists(atlasKey)) {
+                    this.hold('anim', animKey);
+                    const frames = this.scene.anims.generateFrameNames(atlasKey, {
+                        prefix: `${animName}-Anim_${dirIndex.toString().padStart(3, '0')}_`,
+                        start: 0,
+                        end: data.durations.length - 1,
+                        zeroPad: 3,
+                        suffix: '.png',
+                    });
+
+                    if (this.scene.anims.exists(animKey) &&
+                        !hasLiveAnimationFrames(this.scene.anims.get(animKey))) this.scene.anims.remove(animKey);
+                    if (!this.scene.anims.exists(animKey)) {
+                        this.scene.anims.create({
+                            key: animKey,
+                            frames: frames.map((frame, i) => ({
+                                key: frame.key,
+                                frame: frame.frame,
+                                duration: data.durations[i] * (1000 / 60),
+                            })),
+                            frameRate: 60,
+                            repeat: shouldLoop ? -1 : 0,
+                        });
+                    }
+                }
+
+                // Create shadow animation
+                const shadowKey = this.getShadowAnimationKey(animName, direction, variantId);
+                const shadowAtlasKey = this.getShadowKey(animName, variantId);
+
+                if (this.scene.textures.exists(shadowAtlasKey)) {
+                    this.hold('anim', shadowKey);
+                    const shadowFrames = this.scene.anims.generateFrameNames(shadowAtlasKey, {
+                        prefix: `${animName}-Shadow_${dirIndex.toString().padStart(3, '0')}_`,
+                        start: 0,
+                        end: data.durations.length - 1,
+                        zeroPad: 3,
+                        suffix: '.png',
+                    });
+
+                    if (this.scene.anims.exists(shadowKey) &&
+                        !hasLiveAnimationFrames(this.scene.anims.get(shadowKey))) this.scene.anims.remove(shadowKey);
+                    if (!this.scene.anims.exists(shadowKey)) {
+                        this.scene.anims.create({
+                            key: shadowKey,
+                            frames: shadowFrames.map((frame, i) => ({
+                                key: frame.key,
+                                frame: frame.frame,
+                                duration: data.durations[i] * (1000 / 60),
+                            })),
+                            frameRate: 60,
+                            repeat: shouldLoop ? -1 : 0,
+                        });
+                    }
+                }
+            });
+        });
+    }
+
+    // Rest of the methods remain the same...
+    async switchVariant(variantId: string): Promise<void> {
+        if (!this.manifest?.variants[variantId]) {
+            console.error(`Variant ${variantId} does not exist`);
+            return;
+        }
+        if (variantId === this.currentVariant &&
+            this.getRequestedAnimationNames(variantId).every(name => this.hasAnimationLoaded(name, variantId))) {
+            return;
+        }
+        await this.loadVariant(variantId);
+    }
+
+    /** Every variant, `id` being the manifest KEY `switchVariant` takes. */
+    getAvailableVariants(): PokemonVariant[] {
+        if (!this.manifest) return [];
+        return Object.entries(this.manifest.variants).map(([id, v]) => ({ ...v.metadata, id }));
+    }
+
+    getCurrentVariant(): PokemonVariant | null {
+        if (!this.manifest) return null;
+        return this.manifest.variants[this.currentVariant]?.metadata || null;
+    }
+
+    onVariantChange(callback: (variant: string) => void): void {
+        this.onVariantChangeCallbacks.push(callback);
+    }
+
+    private notifyVariantChange(): void {
+        this.onVariantChangeCallbacks.forEach(cb => cb(this.currentVariant));
+    }
+
+    getAnimationKey(animName: string, direction: string, variantId?: string): string {
+        const variant = variantId || this.currentVariant;
+        return `${this.pokemonId}_${variant}_${animName}_${direction}`;
+    }
+
+    getShadowAnimationKey(animName: string, direction: string, variantId?: string): string {
+        const variant = variantId || this.currentVariant;
+        return `${this.pokemonId}_${variant}_${animName}_shadow_${direction}`;
+    }
+
+    /** The texture key of `animName`'s loaded sheet (one untrimmed grid of frames). */
+    getAnimTextureKey(animName: string, variantId?: string): string {
+        return this.getAnimKey(animName, variantId || this.currentVariant);
+    }
+
+    getOffsetData(animName: string): any {
+        const offsetKey = this.getOffsetKey(animName, this.currentVariant);
+        return this.scene.cache.json.get(offsetKey);
+    }
+
+    /** Match the displayed atlas even while a variant swap holds its previous frame. */
+    getFrameOffsetData(animName: string, textureKey: string): OffsetData | undefined {
+        const prefix = `${animName}_Anim_${this.pokemonId}_`;
+        if (!textureKey.startsWith(prefix)) return undefined;
+        return this.scene.cache.json.get(this.getOffsetKey(animName, textureKey.slice(prefix.length)));
+    }
+
+    private getManifestKey(): string {
+        return `pokemon_${this.pokemonId}_manifest`;
+    }
+
+    private getAnimDataKey(variantId: string): string {
+        return `animData_${this.pokemonId}_${variantId}`;
+    }
+
+    private getAnimKey(animName: string, variantId: string): string {
+        return `${animName}_Anim_${this.pokemonId}_${variantId}`;
+    }
+
+    private getShadowKey(animName: string, variantId: string): string {
+        return `${animName}_Shadow_${this.pokemonId}_${variantId}`;
+    }
+
+    private getOffsetKey(animName: string, variantId: string): string {
+        return `${animName}_Offsets_${this.pokemonId}_${variantId}`;
+    }
+
+    _getAnimAtlasKey(animName: string): string {
+        return this.getAnimKey(animName, this.currentVariant);
+    }
+
+    _getAnimMetadata(animName: string): any {
+        return this.animationData[this.currentVariant]?.[animName];
+    }
+
+    /**
+     * Give back everything this manager put into the game-wide caches.
+     *
+     * Without this, evicting a manager frees its bookkeeping and nothing
+     * else: the atlases stay in the TextureManager, the animations stay
+     * registered, and a session that walks hub → dungeon → hub accumulates
+     * every set it has ever loaded. Keys still held by another live manager
+     * of the same species are left alone (see `refCounts`) — the eviction
+     * is a decrement, not a delete.
+     *
+     * Safe to call on a torn-down scene: the four managers it touches are
+     * owned by the Game, and each removal is guarded so a half-built
+     * manager (manifest 404, scene killed mid-load) still releases the rest.
+     */
+    destroy(): void {
+        this.destroyed = true;
+        this.cancellation.abort();
+        this.reportDiagnostic();
+        this.onVariantChangeCallbacks = [];
+        this.loadedVariants.clear();
+        this.queuedAnimations.clear();
+        this.pendingAnimations.clear();
+        this.animationData = {};
+        if (this.activeLoads === 0 && this.drainingResources === 0) this.releaseHeld();
+    }
+
+    private releaseHeld(): void {
+        const counts = this.counts;
+        for (const id of this.held) {
+            const remaining = (counts.get(id) ?? 1) - 1;
+            if (remaining > 0) {
+                counts.set(id, remaining);
+                continue;
+            }
+            counts.delete(id);
+            this.removeResource(id);
+        }
+        this.held.clear();
+    }
+
+    private removeResource(id: string): void {
+        const separator = id.indexOf(':');
+        const kind = id.slice(0, separator);
+        const key = id.slice(separator + 1);
+        try {
+            if (kind === 'tex') {
+                if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+            } else if (kind === 'anim') {
+                if (this.scene.anims.exists(key)) this.scene.anims.remove(key);
+            } else if (kind === 'json') {
+                this.scene.cache.json.remove(key);
+            } else {
+                this.scene.cache.xml.remove(key);
+            }
+        } catch {
+            /* a dead scene reference must not turn cleanup into a throw */
+        }
+    }
+}

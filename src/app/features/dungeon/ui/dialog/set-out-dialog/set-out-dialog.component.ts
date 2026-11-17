@@ -32,7 +32,7 @@ import { BOARD } from '../../../../../shared/config/balance.config';
 import { PIT_ID } from '../../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../../shared/config/raid-config';
 import { REGIONS, dungeonIdsInRegion, getRegion, placementFor } from '../../../../../shared/config/regions/regions.config';
-import { WORLD_MAP_PIT_NODE, WORLD_MAP_RAID_NODE } from '../../../../town/config/world-map.config';
+import { WORLD_MAP_PIT_NODE, WORLD_MAP_RAID_NODE } from '../../../../../shared/config/town/world-map.config';
 import { activeGateEvents, type ActiveGateEvent } from '../../../config/gate-events';
 import {
     CAMPAIGN_ROUTE,

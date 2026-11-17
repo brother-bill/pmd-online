@@ -10,7 +10,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { HubMenuComponent } from './hub-menu.component';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { JournalService } from '../../../wiki/services/journal/journal.service';
-import { HubMenuService } from '../../services/hub-menu.service';
+import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';

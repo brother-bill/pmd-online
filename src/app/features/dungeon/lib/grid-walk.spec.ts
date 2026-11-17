@@ -7,13 +7,13 @@ import {
     maxCatchUpStepPx,
     maxStepDurationMs,
 } from './grid-walk';
-import { tileToWorld } from '../config/dungeon.config';
+import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EnemyEntity } from './turn-system/enemy-entity';
 import { createEntityStats } from './turn-system/entity-stats-factory';
 import type { TurnEngineContext } from './turn-system/entity-types';
-import type { IDungeonAnimationDriver } from './dungeon-player/pmd-animation-driver';
+import type { IDungeonAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 
 /**
  * The party walks as one body.

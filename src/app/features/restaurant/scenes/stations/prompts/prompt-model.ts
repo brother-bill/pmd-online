@@ -11,11 +11,11 @@ import {
     vesselStage,
     vesselTimer,
 } from '../../../lib/kitchen/kitchen-machine';
-import { getDish } from '../../../config/recipes.config';
+import { getDish } from '../../../../../shared/config/cafe/recipes.config';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { chopFits, cookTicks, ingredientKey, timedDishIn, vesselFits, vesselsTaking } from '../../../lib/kitchen/kitchen-recipes';
 import { chopNotches, chopStrokes } from '../../../lib/kitchen/kitchen-work';
-import type { IngredientProcess } from '../../../config/recipes.config';
+import type { IngredientProcess } from '../../../../../shared/config/cafe/recipes.config';
 import type { WorkMode } from '../../input/work/work-mode';
 
 /**

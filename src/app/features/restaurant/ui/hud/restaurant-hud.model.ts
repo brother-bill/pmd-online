@@ -1,8 +1,8 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { dishIngredients, dishTexture, getDish, ingredientName, isCookedStep, isTimedDish } from '../../config/recipes.config';
+import { dishIngredients, dishTexture, getDish, ingredientName, isCookedStep, isTimedDish } from '../../../../shared/config/cafe/recipes.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
-import type { DishDef, IngredientStep } from '../../config/recipes.config';
+import type { DishDef, IngredientStep } from '../../../../shared/config/cafe/recipes.config';
 import { dayOf, isCooked, isHeatHolder, patienceStage, vesselTimer } from '../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../lib/kitchen/kitchen-machine';
 import { dishKeys, ingredientKey, sameMultiset, vesselKey } from '../../lib/kitchen/kitchen-recipes';

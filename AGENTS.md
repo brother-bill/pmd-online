@@ -1185,7 +1185,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 - Progression gates: `evaluateGate` (`shared/lib/progression-gate/gate.ts`) over a
   `buildGateSnapshot` of the save. Zone visiting already has its gate:
   `ZoneAccessService.canVisit(slug)` reads `ZONE_ACCESS`
-  (`features/town/config/zone-access.config.ts`, one explicit row per registry zone,
+  (`shared/config/town/zone-access.config.ts`, one explicit row per registry zone,
   missing rows closed). **Nothing calls it yet on purpose** (owner,
   2026-11-14): players reach zone maps only as home grounds and previews, and
   `enterZone` is dev-only. Whatever first lets a player walk into a zone calls

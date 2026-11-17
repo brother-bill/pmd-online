@@ -1,8 +1,8 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../dungeon/config/dungeon-spawn-tables.generated';
-import { RECIPES, getDish } from '../config/recipes.config';
-import type { DishDef } from '../config/recipes.config';
+import { RECIPES, getDish } from '../../../shared/config/cafe/recipes.config';
+import type { DishDef } from '../../../shared/config/cafe/recipes.config';
 import { BLUEPRINTS, getBlueprint } from '../config/restaurant/blueprints';
 import type { BlueprintDef } from '../config/restaurant/blueprints';
 import { getSwatchDef } from '../../../shared/config/swatch-registry';

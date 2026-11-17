@@ -3,7 +3,7 @@ import { cropOf } from '../../../shared/config/crops.config';
 import { isFlowerRow } from '../../../shared/config/flower-genetics';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import type { HouseDef } from '../config/house-registry';
+import type { HouseDef } from '../../../shared/config/home/house-registry';
 import { WALKER_BODY_PX, walkerBodyBox } from '../../../shared/class/walker-body';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { boxesOverlap, footprintBox, footprintSize } from '../../../shared/lib/home-layout/placement';

@@ -14,7 +14,7 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DEFAULT_ALLY_TACTIC } from './ally-tactics';
-import { shareXp, xpForLevel, xpYield } from '../progression/xp-engine';
+import { shareXp, xpForLevel, xpYield } from '../../../../shared/lib/xp-engine/xp-engine';
 import { getPMDSpecies } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { FloorHost } from '../../../multiplayer/lib/floor-host';
 import {

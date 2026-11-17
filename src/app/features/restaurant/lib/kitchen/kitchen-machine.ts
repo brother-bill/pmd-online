@@ -1,6 +1,6 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { IngredientProcess, VesselKind } from '../../config/recipes.config';
-import { dishIngredients, getDish, isTimedDish } from '../../config/recipes.config';
+import type { IngredientProcess, VesselKind } from '../../../../shared/config/cafe/recipes.config';
+import { dishIngredients, getDish, isTimedDish } from '../../../../shared/config/cafe/recipes.config';
 import { getBlueprint } from '../../config/restaurant/blueprints';
 import type { DayDef } from '../../config/restaurant/days.config';
 import { dayCookMenu, dayDishes } from '../../config/restaurant/days.config';

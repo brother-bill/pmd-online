@@ -5,8 +5,8 @@ import { TownLighting } from '../../../../shared/lib/lighting/town-lighting';
 import { LightingSpriteFixture, sceneFixture } from '../../../../shared/lib/lighting/lighting-test-fixtures';
 import type { CornerTints } from '../../../../shared/lib/lighting/lighting.types';
 import { newYorkTime } from '../../../../../testing/civil-time';
-import { PMDAnimationDriver } from './pmd-animation-driver';
-import { PokemonSpriteManager } from './pokemon-sprite-manager';
+import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 
 /**
  * The night grade reaches a Pokémon's wardrobe (owner playtest 2026-10-06:

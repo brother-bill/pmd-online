@@ -15,7 +15,7 @@ import { DungeonTurnStore } from '../../lib/turn-system';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { PeerConnectionView } from '../../../multiplayer/lib/party-status';
 import { PartySidebarComponent } from './party-sidebar.component';
-import { HUD_ICON_PATHS } from './hud-icon.component';
+import { HUD_ICON_PATHS } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { WEATHER_ICONS } from './leader-panel/weather-name';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { enText } from '../../../../../testing/en-pack';

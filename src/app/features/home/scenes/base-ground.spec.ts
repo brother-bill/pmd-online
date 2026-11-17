@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getHouse } from '../config/house-registry';
+import { getHouse } from '../../../shared/config/home/house-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import {
     boundHomeSnapshot,
     homeSnapshotBytes,
     sanitizeHomeSnapshot,
-} from '../lib/home-snapshot';
-import type { HomeSnapshot } from '../lib/home-snapshot';
+} from '../../../shared/lib/home-snapshot/home-snapshot';
+import type { HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
 import {
     EXTERIOR_ID,
     cellKey,

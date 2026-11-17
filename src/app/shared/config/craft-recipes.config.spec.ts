@@ -12,8 +12,8 @@ import {
 } from './craft-recipes.config';
 import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY, getFurnitureDef } from './furniture-registry';
 import { ITEM_REGISTRY, WATERING_CAN_ID, getItemDef } from './item-registry';
-import { WORKSHOP_MATERIALS, scrollWareId, scrollWareRecipe } from '../../features/town/config/shop.config';
-import { spendPlan } from '../../features/town/lib/crafting/craft-resolver';
+import { WORKSHOP_MATERIALS, scrollWareId, scrollWareRecipe } from './shops/shop.config';
+import { spendPlan } from '../lib/craft-resolver/craft-resolver';
 import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';
 import { landedArt } from '../../../testing/front-redraw';
 

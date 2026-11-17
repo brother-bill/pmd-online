@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { getDish, ingredientName, isTimedDish } from '../../config/recipes.config';
+import { getDish, ingredientName, isTimedDish } from '../../../../shared/config/cafe/recipes.config';
 import type { DayModifierKind } from '../../config/restaurant/days.config';
 import { dayDefFor } from '../../config/restaurant/days.config';
 import { dayOf, outageAt } from '../../lib/kitchen/kitchen-machine';

@@ -4,7 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { DojoDialogComponent } from './dojo-dialog.component';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { TownRecordsService } from '../../../services/town-records.service';
+import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
 import { enText } from '../../../../../../testing/en-pack';

@@ -4,11 +4,11 @@ import { nativeCoverZoneAmbiencePresentation } from '../../../../shared/lib/zone
 import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';
 import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import type { GameObjects, Scene } from 'phaser';
-import { mountPagedZoneAnimation } from '../../../town/lib/zones/zone-paged-animation';
-import { liveZoneAnimation } from '../../../town/lib/zones/live-zone-animation';
-import type { LiveZoneAnimation } from '../../../town/lib/zones/live-zone-animation';
+import { mountPagedZoneAnimation } from '../../../../shared/lib/zone-ambience/zone-paged-animation';
+import { liveZoneAnimation } from '../../../../shared/lib/zone-ambience/live-zone-animation';
+import type { LiveZoneAnimation } from '../../../../shared/lib/zone-ambience/live-zone-animation';
 import { onReducedMotionChange } from '../../../../shared/lib/motion/reduced-motion';
-import { BOSS_ARENAS } from '../../config/boss-arenas.config';
+import { BOSS_ARENAS } from '../../../../shared/config/maps/boss-arenas.config';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { ZONE_REGISTRY, type ZoneRegistryEntry } from '../../../../shared/config/zones/zone-registry';
 import { TerrainType } from '../../../../shared/lib/floor-generator';

@@ -11,7 +11,7 @@ import { FloorSyncService } from './floor-sync.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
-import { TownRecordsService } from '../../town/services/town-records.service';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { BaseScene } from '../../../core/scenes/base/base.scene';
 import { DungeonScene } from '../../dungeon/scenes/dungeon.scene';
 import { Scenes } from '../../../shared/enums/scenes';

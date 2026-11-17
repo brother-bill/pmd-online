@@ -3,7 +3,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { recommendedLevel, type DungeonDef } from '../../../../shared/config/dungeon-registry';
 import { levelSyncRow } from '../dojo/level-sync';
 import type { EntityStats } from '../turn-system/entity-types';
-import { levelForXp, xpForLevel } from './xp-engine';
+import { levelForXp, xpForLevel } from '../../../../shared/lib/xp-engine/xp-engine';
 
 /**
  * The first-clear level cap (doc 02 §3.1, owner 2026-09-28): the first time

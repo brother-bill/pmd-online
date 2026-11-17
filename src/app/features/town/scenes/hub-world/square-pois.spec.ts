@@ -7,16 +7,16 @@ import SOUTH from '../../../../../../public/maps/south.json';
 import SQUARE from '../../../../../../public/maps/square.json';
 import { mapReach } from '../../../../../testing/station-reach';
 import type { MapReach, ObstacleFixture, PromptTarget } from '../../../../../testing/station-reach';
-import { DAILY_VISITOR_PERSONAS } from '../../config/daily-visitor';
-import { getEmoteDef } from '../../../multiplayer/config/emote-registry';
+import { DAILY_VISITOR_PERSONAS } from '../../../../shared/config/town/daily-visitor';
+import { getEmoteDef } from '../../../../shared/config/emotes/emote-registry';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
-import { TALK_TO_KEY, isInteractableKey, pickTalkLine } from '../district/district-interactables';
-import type { DistrictInteractable } from '../district/district-interactables';
+import { TALK_TO_KEY, isInteractableKey, pickTalkLine } from '../../../../core/scenes/district-kit/district-interactables';
+import type { DistrictInteractable } from '../../../../core/scenes/district-kit/district-interactables';
 import { pickSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { WALKER_FEET_DY } from '../../../../core/scenes/district-kit/district-plumbing';
 import { NORTH_STATIONS } from '../district/guild-grounds-stations';
 import { SOUTH_STATIONS } from '../district/landing-stations';
-import type { ChatterConditions } from '../../config/hub-chatter';
+import type { ChatterConditions } from '../../../../shared/config/town/hub-chatter';
 import {
     SQUARE_POIS,
     SQUARE_TOWNSFOLK,

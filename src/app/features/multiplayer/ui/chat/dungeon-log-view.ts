@@ -1,5 +1,5 @@
 import type { LogLine, LogTone, Translate } from '../../../../shared/lib/log-line/log-line';
-import { segmentLine, toneOf, type LogSegment } from '../../../dungeon/lib/turn-system/log-tone';
+import { segmentLine, toneOf, type LogSegment } from '../../../../shared/lib/log-tone/log-tone';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
 
 /**

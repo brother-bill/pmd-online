@@ -29,7 +29,7 @@ import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { DIR_ORDER } from '../../../shared/lib/grid/grid-util';
-import { DETOUR_WIRE_CODE } from '../../dungeon/lib/secret-room/dungeon-detour';
+import { DETOUR_WIRE_CODE } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import { trapDef } from '../../../shared/config/trap-table';
 import { STATUS_META } from '../../dungeon/lib/turn-system/status-engine';
 import { filterChatText } from '../../../shared/lib/chat-filter/chat-filter';
@@ -94,7 +94,7 @@ import {
     PEER_ITEM_ACTIONS,
     STRIKE_REFUSALS,
 } from './protocol';
-import type { DungeonMissionPlan } from '../../dungeon/lib/missions/run-missions';
+import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
 import type {
     TableEvent,
     TableEventBody,

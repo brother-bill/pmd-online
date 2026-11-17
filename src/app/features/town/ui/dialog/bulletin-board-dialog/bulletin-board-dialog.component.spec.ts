@@ -28,7 +28,7 @@ import { ProgressService } from '../../../../../core/services/progress/progress.
 import { MediaMatcher } from '@angular/cdk/layout';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
-import { getTownFeature } from '../../../config/town-features';
+import { getTownFeature } from '../../../../../shared/config/town/town-features';
 
 // The board closes itself over the EventBus to reopen the expedition review,
 // and the bus extends Phaser's emitter — slow under jsdom and needing a

@@ -27,8 +27,8 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatKeyboardComponent } from './chat-keyboard.component';
-import { HudIconComponent } from '../../../dungeon/ui/hud/hud-icon.component';
-import { HubMenuService } from '../../../town/services/hub-menu.service';
+import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
+import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { ChatService } from '../../services/chat.service';
 import { PartySessionService } from '../../services/party-session.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';

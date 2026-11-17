@@ -8,7 +8,7 @@ import {
     DEFAULT_RPS_OPPONENT,
     getRpsOpponent,
     type RpsOpponentDef,
-} from '../../../config/rps-opponents';
+} from '../../../../../shared/config/town/rps-opponents';
 import {
     RPS_THROWS,
     dailyTell,

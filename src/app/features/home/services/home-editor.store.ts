@@ -3,7 +3,7 @@ import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
 import type { FriendPlot } from '@singularity/pmd-contracts';
-import { DailyCycleService } from '../../town/services/daily-cycle.service';
+import { DailyCycleService } from '../../../core/services/daily-cycle/daily-cycle.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { HomeService } from './home.service';
@@ -28,11 +28,11 @@ import {
 } from '../../../shared/config/swatch-registry';
 import type { SwatchDef, SwatchRef } from '../../../shared/config/swatch-registry';
 import { isFlowerRow } from '../../../shared/config/flower-genetics';
-import { initialFlowerState, sanitizeFlowerState } from '../lib/garden';
-import { headingPose, isGardenPiece, placementCoord, quantizeTile } from '../lib/placement-pose';
+import { initialFlowerState, sanitizeFlowerState } from '../../../shared/lib/garden/garden';
+import { headingPose, isGardenPiece, placementCoord, quantizeTile } from '../../../shared/lib/home-snapshot/placement-pose';
 import { headingToQuarterTurn, normalizeHeading } from '../../../shared/lib/grid/heading';
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { FlowerState } from '../lib/garden';
+import type { FlowerState } from '../../../shared/lib/garden/garden';
 import { furnitureSetsIn } from '../lib/furniture-sets';
 import type { FurnitureSetProgress } from '../lib/furniture-sets';
 import {

@@ -7,8 +7,8 @@ import {
     TOWN_FEATURES,
     isFeatureListed,
     isFeatureRemembered,
-} from '../config/town-features';
-import type { TownFeatureDef, TownFeatureId } from '../config/town-features';
+} from '../../../shared/config/town/town-features';
+import type { TownFeatureDef, TownFeatureId } from '../../../shared/config/town/town-features';
 
 /** One Charter-page row: the feature def plus its evaluated state. */
 export interface TownFeatureState {

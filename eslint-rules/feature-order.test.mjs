@@ -20,7 +20,7 @@ const tester = new RuleTester({
 
 const back = { messageId: 'backEdge' };
 const dungeon = 'src/app/features/dungeon/services/dungeon-run.service.ts';
-const town = 'src/app/features/town/services/town-records.service.ts';
+const town = 'src/app/core/services/town-ledger/town-records.service.ts';
 
 tester.run('feature-order', rule, {
     valid: [

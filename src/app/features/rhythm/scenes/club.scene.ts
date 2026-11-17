@@ -22,7 +22,7 @@ import {
 } from '../config/rhythm.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CLUB_BGM } from '../../../shared/config/music-registry';
-import { getEmoteDef, resolveEmoteAnimation } from '../../multiplayer/config/emote-registry';
+import { getEmoteDef, resolveEmoteAnimation } from '../../../shared/config/emotes/emote-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
 import { renderScaleOf } from '../../../shared/lib/canvas-text/device-pixel-canvas';
@@ -33,7 +33,7 @@ import {
     screenTextSize,
 } from '../../../shared/lib/canvas-text/screen-text-size';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
-import { hasLiveTextureFrame } from '../../dungeon/lib/dungeon-player/animation-lifetime';
+import { hasLiveTextureFrame } from '../../../shared/lib/pokemon-sprite/animation-lifetime';
 import {
     CONTROLS_CARD_CHIP,
     CONTROLS_CARD_HELP_BUTTON,
@@ -41,10 +41,10 @@ import {
     ControlsCardClock,
     controlsCardLines,
 } from './club-controls-card';
-import { HubWorldPlayer } from '../../town/lib/walker/HubWorldPlayer';
+import { HubWorldPlayer } from '../../../core/scenes/hub-props/HubWorldPlayer';
 import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
-import { PMDAnimationDriver } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
-import { PokemonLoaderService } from '../../dungeon/lib/dungeon-player/pokemon-loader.service';
+import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
 import { AppEvents } from '../../../shared/events';
@@ -64,13 +64,13 @@ import { BaseScene } from '../../../core/scenes/base/base.scene';
 import { nearestWithin } from '../../../core/scenes/district-kit/district-map';
 import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 import { buildColliders } from '../../../core/scenes/district-kit/district-plumbing';
-import { installDistrictPhysics } from '../../town/scenes/district/district-physics';
+import { installDistrictPhysics } from '../../../core/scenes/district-kit/district-physics';
 import { PeerGhostLayer } from '../../town/scenes/district/peer-ghosts';
 import type { GhostSprite } from '../../town/scenes/district/peer-ghosts';
 import { townGhostLabel, visibleTownPeers } from '../../town/scenes/district/town-peers';
 import { ChatService } from '../../multiplayer/services/chat.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
-import { HubMenuService } from '../../town/services/hub-menu.service';
+import { HubMenuService } from '../../../core/services/town-menu/hub-menu.service';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { RaidScheduleService } from '../../dungeon/services/raid-schedule.service';
 import { runDisplayName } from '../../story/config/run-display-name';

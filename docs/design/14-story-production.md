@@ -22,8 +22,8 @@ built. Verified against code on this date — the inventory below is what is
 
 | System | Where | What it gives story |
 |---|---|---|
-| **CutsceneDirector** | `features/dungeon/lib/cutscene/cutscene-director.ts` | Awaitable primitives: `wait`, `flashWhite`, `fadeToWhite/FromWhite`, `stripeWipe`, `shake`, `panTo`, `exclaim`/`emote` (`! ? … ♪ 💢` glyphs), SFX hooks. Scripts read as sequential beats; parallelism via un-awaited calls |
-| **CutsceneStage** | `features/dungeon/lib/cutscene/cutscene-stage.ts` | Spawn cutscene-only Pokémon (no turn entity), awaitable `walkTo`/`walkPath`/`face`/`faceToward`/`setAlpha`, waypoints resolved from live map data |
+| **CutsceneDirector** | `shared/lib/cutscene-stage/cutscene-director.ts` | Awaitable primitives: `wait`, `flashWhite`, `fadeToWhite/FromWhite`, `stripeWipe`, `shake`, `panTo`, `exclaim`/`emote` (`! ? … ♪ 💢` glyphs), SFX hooks. Scripts read as sequential beats; parallelism via un-awaited calls |
+| **CutsceneStage** | `shared/lib/cutscene-stage/cutscene-stage.ts` | Spawn cutscene-only Pokémon (no turn entity), awaitable `walkTo`/`walkPath`/`face`/`faceToward`/`setAlpha`, waypoints resolved from live map data |
 | **Story dialog** | `features/story/ui/dialog/story-text-dialog/` | Portraits with PMD emotions (SpriteCollab CDN, alias fallback table), typewriter (25ms/char + `textSpeak` blips), skip/advance, speaker nameplate, `[item]…[/item]` gold markup, next-line portrait prefetch |
 | **Guardian boss cinematic** | `features/dungeon/scenes/boss-cutscene.ts` + `dungeon.scene.ts` | Generic intro/outro for all 104 guardians (walk-in, flashes, whiteout reveal, dialog, stripe-wipe into fight; outro with chest gag). The template that Layer-1 moods will specialize |
 | **Hub story cutscene** | `features/town/scenes/hub-world/team-alakazam-cutscene.ts` | Proof of the E-tier format: NPC team spawns at waypoints, walks, talks, vanishes. Flag-gated in `maybePlayStoryCutscenes()` |

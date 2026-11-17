@@ -115,7 +115,7 @@ function furnitureIds(): string[] {
  */
 function emoteIds(): string[] {
     const source = readFileSync(
-        join(SRC, 'app', 'features', 'multiplayer', 'config', 'emote-registry.ts'),
+        join(SRC, 'app', 'shared', 'config', 'emotes', 'emote-registry.ts'),
         'utf-8',
     );
     const body = source.slice(source.indexOf('export const EMOTE_REGISTRY'));
@@ -212,7 +212,7 @@ for (const base of personaBases) referenced.delete(base);
  * to `rps-opponents.ts` without their voice fails HERE rather than putting
  * a raw key in an NPC's mouth. The suffix list mirrors RPS_LINE_SUFFIXES.
  */
-const RPS_FILE = join(SRC, 'app/features/town/config/rps-opponents.ts');
+const RPS_FILE = join(SRC, 'app/shared/config/town/rps-opponents.ts');
 const RPS_SUFFIXES = [
     'name', 'greet', 'tell', 'taunt',
     'round-win', 'round-loss', 'round-draw',
@@ -233,7 +233,7 @@ for (const base of rpsBases) referenced.delete(base);
  * table read here is the CLIENT's persona list — `daily-visitor.spec.ts` is
  * the other half of the guard and holds it to the pool.
  */
-const VISITOR_FILE = join(SRC, 'app/features/town/config/daily-visitor.ts');
+const VISITOR_FILE = join(SRC, 'app/shared/config/town/daily-visitor.ts');
 const VISITOR_SUFFIXES = ['greet', 'want', 'opinion'];
 const visitorBases = [
     ...readFileSync(VISITOR_FILE, 'utf-8').matchAll(/keyBase:\s*'([^']+)'/g),
@@ -471,7 +471,7 @@ const CONFIG_KEYS: { key: string; from: string }[] = [];
 // town-features.ts: every feature has .name/.hint/.open/.notice; stationed
 // features (station value === feature id) add .closed and .soon.
 {
-    const file = 'app/features/town/config/town-features.ts';
+    const file = 'app/shared/config/town/town-features.ts';
     const bases = scrape(file, KEYBASE_RE);
     const stationed = new Set(scrape(file, STATION_RE));
     if (bases.length === 0) fail(`${file}: no keyBase values found — scraper broken?`);
@@ -490,7 +490,7 @@ const CONFIG_KEYS: { key: string; from: string }[] = [];
 // `${keyBase}.1 … .${lines}`. Without this block the whole town is invisible
 // to CI, which is exactly the failure doc 20 §9 warns about.
 {
-    const file = 'app/features/town/config/hub-chatter.ts';
+    const file = 'app/shared/config/town/hub-chatter.ts';
     const text = readFileSync(join(SRC, file), 'utf-8');
 
     const castBases = [...text.matchAll(/keyBase:\s*'(story\.cast\.[a-z0-9-]+)'/g)].map(

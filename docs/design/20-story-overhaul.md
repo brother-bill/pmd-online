@@ -4,7 +4,7 @@ _Provenance: **written by a fleet job as a proposal**, not by the owner — PR #
 
 **Status (2026-11-03): partly stale.** Current: the diagnosis (§1), the
 register rules 8–11 (§3, the house style), the authoring rule (§4.4) and the
-ambient layer (§5, shipped as `features/town/config/hub-chatter.ts`). Corrected on
+ambient layer (§5, shipped as `shared/config/town/hub-chatter.ts`). Corrected on
 2026-11-03: the station table (§4.1), the visitor sprite (§5, §8) and the
 blocking gap (§7, closed by M-A). Superseded on 2026-11-03 by
 [doc 68](68-four-act-spine.md) (four-act spine; Act 2 approved 2026-11-03): the settled
@@ -182,7 +182,7 @@ are illustrative, keyed as `story.cast.<npc>.*`.
 | **Munchlax** — the Play Yard | `yard` | Delighted, competitive, a terrible liar | A rematch with anyone who has beaten him | Nobody. Loves everyone. That is the joke — and it is what makes his tell honest (doc 21 §4) | "Best of three? …That's the same as best of one but longer. I like longer." |
 | **Manaphy** — Luminous Spring | `spring` | Tiny, imperious, genuinely ancient | To be taken seriously at the height it is | Being picked up. Croagunk picked it up once. | "You may approach. …You are already approaching. Stop that. Approach **properly**." |
 
-_Corrected 2026-11-03 against `HUB_CAST` (`features/town/config/hub-chatter.ts`):
+_Corrected 2026-11-03 against `HUB_CAST` (`shared/config/town/hub-chatter.ts`):
 Chimecho runs Play Together (`party`) and Munchlax keeps the Play Yard
 (`yard`, on the Guild Grounds), so his row above now names the yard.
 Wobbuffet runs the quiz tent; Xatu, who doc 13 §10 put there, runs the
@@ -228,7 +228,7 @@ The owner's ask: *"NPC villagers bickering about other pokémon/teams… really
 immersive NPC dialog."* This replaces doc 13 §10's list of one-shots with a
 system that runs continuously.
 
-**Shape.** A config module (`features/town/config/hub-chatter.ts`, sibling to
+**Shape.** A config module (`shared/config/town/hub-chatter.ts`, sibling to
 `story-quests.ts`) of declarative entries:
 
 ```ts
@@ -249,7 +249,7 @@ interface ChatterDef {
 }
 ```
 
-**As shipped** (`features/town/config/hub-chatter.ts`), with four deltas worth
+**As shipped** (`shared/config/town/hub-chatter.ts`), with four deltas worth
 naming: `lines` counts the entry's i18n lines so the validator can demand
 them; `needsCast` holds a `{{partner}}` line back until the cast resolves;
 `minPartySize`/`maxPartySize`/`partyHasSpecies` are the party-composition
@@ -436,7 +436,7 @@ milestone **M-A** in doc 21 §7, which blocks this whole section.
 
 > **State on 2026-11-03.** Built: one visitor a day from `HUB_VISITOR_POOL`
 > (`libs/pmd-contracts/src/daily-gen.ts`, 24 species), each with a greeting,
-> a want and an opinion (`features/town/config/daily-visitor.ts`), drawn in the
+> a want and an opinion (`shared/config/town/daily-visitor.ts`), drawn in the
 > square as a station. Not built: the four kinds below, and tokens or keys.
 > The pool holds an Alakazam, a Charizard and a Tyranitar unrelated to Team
 > Alakazam (doc 61 §2.3).

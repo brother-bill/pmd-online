@@ -1,19 +1,19 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import type { GrantResult } from '../../../core/services/grant/item-grant.service';
-import { TownRecordsService } from '../../town/services/town-records.service';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { GardenService } from './garden.service';
 import { HomeTerrainService } from './home-terrain.service';
 import { HomeVisitStore } from './home-visit.store';
-import { campPickup, campPickupsFor } from '../config/camp-pickups.config';
-import type { CampPickupNode } from '../config/camp-pickups.config';
+import { campPickup, campPickupsFor } from '../../../shared/config/camp/camp-pickups.config';
+import type { CampPickupNode } from '../../../shared/config/camp/camp-pickups.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
-import { isAvailable, regrowsOn, take } from '../lib/camp-pickups';
+import { isAvailable, regrowsOn, take } from '../../../shared/lib/camp-pickups/camp-pickups';
 import type { PickupStamps } from '../../../shared/types/records/pickups';
 
 /**
  * Ground pickups on the owner's camp (ticket #3303, step 6) — a FACADE in
- * `GardenService`'s shape: the rules are pure (`features/home/lib/camp-pickups.ts`),
+ * `GardenService`'s shape: the rules are pure (`shared/lib/camp-pickups/camp-pickups.ts`),
  * the nodes are authored (`CAMP_PICKUPS`), the stamps belong to `SaveService`
  * through `TownRecordsService.mutatePickups`, the day belongs to the garden,
  * and the item belongs to `ItemGrantService`. What is left here is the ORDER:

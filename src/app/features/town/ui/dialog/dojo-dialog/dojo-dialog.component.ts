@@ -17,7 +17,7 @@ import {
     getDojoRuleset,
 } from '../../../../../shared/config/dojo/dojo.config';
 import type { DojoBout } from '../../../../../shared/config/dojo/dojo.config';
-import { TownRecordsService } from '../../../services/town-records.service';
+import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import type { PmdDojoRecord } from '../../../../../shared/lib/records/dojo-tickets';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { LibGameButtonDirective, LibInfoTipComponent } from '@singularity/ngx-ui';

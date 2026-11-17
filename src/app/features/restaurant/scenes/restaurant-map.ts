@@ -11,7 +11,7 @@ import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets
 import type { Direction8 } from '../../../shared/types/grid';
 import type { DistrictDescriptor } from '../../../core/scenes/district-kit/district-descriptor';
 import type { ColliderSpec, MapPoint, MapRect, TiledMapJson } from '../../../core/scenes/district-kit/district-map';
-import type { DistrictStationDef } from '../../town/scenes/district/district-stations';
+import type { DistrictStationDef } from '../../../core/scenes/district-kit/district-stations';
 import type { RoomPiece, RoomShape } from './room/room-art';
 import { CAFE_CHEF_TABLE } from '../config/restaurant/cafe-furniture';
 

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import HOUSE_ACCEPTANCE from '../../../../../docs/art/house-redraw-2015/accepted/acceptance.json';
 import HERO_HOUSE_ENTRIES from '../../../../../docs/art/themed-house-2474/staging/objects/manifest-entries.json';
-import { HOUSES, getHouse, houseForTier } from '../config/house-registry';
-import type { HouseDef } from '../config/house-registry';
+import { HOUSES, getHouse, houseForTier } from '../../../shared/config/home/house-registry';
+import type { HouseDef } from '../../../shared/config/home/house-registry';
 import { sheetFrameName } from '../../../shared/lib/rendering/sheet-manifest';
 import type { SheetEntry } from '../../../shared/lib/rendering/sheet-manifest';
 import type { ResolvedHouseVisual } from '../lib/house-visual';

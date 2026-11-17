@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DungeonScene } from './dungeon.scene';
 import type { BossFloor } from './boss-floor';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
-import { PMDAnimationDriver } from '../lib/dungeon-player/pmd-animation-driver';
+import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { EnemyEntity } from '../lib/turn-system/enemy-entity';
 
 /** `spawnBosses` on the stand-in's boss floor — a real controller over its fields. */

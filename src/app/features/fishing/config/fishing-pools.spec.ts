@@ -1,5 +1,5 @@
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
-import { FISH_TIERS, type FishTier } from './fishing.config';
+import { FISH_TIERS, type FishTier } from '../../../shared/config/fishing/fishing.config';
 import { FISHING_POOLS } from './fishing-pools.generated';
 import { hasSprite } from '../../../shared/config/sprite-coverage';
 

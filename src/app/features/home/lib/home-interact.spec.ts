@@ -13,7 +13,7 @@ import {
     stationsOnPlot,
     visitorRefusal,
 } from './home-interact';
-import { CAMP_PICKUP_KEYS } from '../config/camp-pickups.config';
+import { CAMP_PICKUP_KEYS } from '../../../shared/config/camp/camp-pickups.config';
 import { CRAFT_STATIONS } from '../../../shared/config/craft-recipes.config';
 import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import { YARD_GAME_IDS } from '../../../shared/lib/minigames/yard-games';

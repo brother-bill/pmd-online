@@ -7,13 +7,13 @@ import { DUNGEON_REGISTRY, getDungeonById, recommendedLevel } from '../../../sha
 import { BOSS_ENCOUNTERS, GUARDIAN_TEMPLATE, GUARDIAN_TEMPLATE_SHORT, bossFirstMetFlag } from '../../dungeon/config/boss-encounters.config';
 import { STORY_QUESTS, getStoryQuest, storyQuestToMission } from '../config/story-quests';
 import type { StoryQuestDef } from '../config/story-quests';
-import { TOWN_FEATURES } from '../../town/config/town-features';
+import { TOWN_FEATURES } from '../../../shared/config/town/town-features';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
 import { EventBus } from '../../../shared/events/event-bus';
 import { AppEvents } from '../../../shared/events/event-types';
 import { evaluateUnlocks } from '../lib/progression/unlock';
-import { xpForLevel } from '../../dungeon/lib/progression/xp-engine';
+import { xpForLevel } from '../../../shared/lib/xp-engine/xp-engine';
 import { rankForRp } from '../../../shared/lib/rank/rank-engine';
 import { emptyGateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import type { GateSnapshot } from '../../../shared/lib/progression-gate/gate';
@@ -60,7 +60,7 @@ import type { JirachiWeekState } from '../lib/jirachi-week';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
 import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
-import type { MapPreviewSceneKey } from '../../dev-tools/config/map-preview-registry';
+import type { MapPreviewSceneKey } from '../../../shared/config/maps/map-preview-registry';
 import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
 
 /** Why an action was refused, as the panel says it. */

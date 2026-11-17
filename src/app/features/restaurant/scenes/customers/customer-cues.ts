@@ -1,4 +1,4 @@
-import { getDish } from '../../config/recipes.config';
+import { getDish } from '../../../../shared/config/cafe/recipes.config';
 import type { KitchenGrid } from '../../lib/kitchen/kitchen-grid';
 import { patienceStage } from '../../lib/kitchen/kitchen-machine';
 import type { CustomerState, KitchenState, Order } from '../../lib/kitchen/kitchen-machine';

@@ -6,7 +6,7 @@ import { evaluateGate } from '../../../shared/lib/progression-gate/gate';
 import { NORTH_STATIONS } from '../../town/scenes/district/guild-grounds-stations';
 import { SOUTH_STATIONS } from '../../town/scenes/district/landing-stations';
 import { STORY_QUESTS } from '../config/story-quests';
-import { MAP_PREVIEW_ENTRIES } from '../../dev-tools/config/map-preview-registry';
+import { MAP_PREVIEW_ENTRIES } from '../../../shared/config/maps/map-preview-registry';
 import { Scenes } from '../../../shared/enums/scenes';
 import { buildDialogCatalog, storyBeatEffects, storyPointRows } from '../lib/story-dev/story-dev-catalog';
 import { buildStoryTimeline } from '../lib/story-dev/story-timeline';

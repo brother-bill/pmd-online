@@ -29,7 +29,7 @@
       "count": 1
     }
   },
-  "src/app/features/dungeon/config/kecleon-shop.config.ts": {
+  "src/app/shared/config/shops/kecleon-shop.config.ts": {
     "pmd/feature-order": {
       "count": 1
     }
@@ -419,7 +419,7 @@
       "count": 5
     }
   },
-  "src/app/features/town/lib/walker/HubWorldPlayer.spec.ts": {
+  "src/app/core/scenes/hub-props/HubWorldPlayer.spec.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     }

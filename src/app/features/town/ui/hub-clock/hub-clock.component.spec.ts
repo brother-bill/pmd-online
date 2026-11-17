@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { HubMenuService } from '../../services/hub-menu.service';
+import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { Scenes } from '../../../../shared/enums/scenes';

@@ -27,8 +27,8 @@
  */
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ITEM_REGISTRY, getItemDef } from '../../../shared/config/item-registry';
-import { dungeonBuyPrice, dungeonSellPrice, dungeonShopStock } from './kecleon-shop.config';
-import type { DungeonShopEntry } from './kecleon-shop.config';
+import { dungeonBuyPrice, dungeonSellPrice, dungeonShopStock } from '../../../shared/config/shops/kecleon-shop.config';
+import type { DungeonShopEntry } from '../../../shared/config/shops/kecleon-shop.config';
 import { hash32 } from '../../../shared/lib/util/rng';
 
 /**

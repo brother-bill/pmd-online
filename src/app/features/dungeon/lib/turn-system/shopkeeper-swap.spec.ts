@@ -11,7 +11,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { PlayerEntityAdapter } from './player-entity-adapter';
 import { RemotePeerEntity } from './remote-peer-entity';
 import { isCalmShopkeeper } from './entity-queries';
-import { KECLEON_SHOPKEEPER_ID } from '../../config/kecleon-shop.config';
+import { KECLEON_SHOPKEEPER_ID } from '../../../../shared/config/shops/kecleon-shop.config';
 import { EnemyAI } from './enemy-ai';
 import type { DungeonEntity, EntityAction } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';

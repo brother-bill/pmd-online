@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SQUARE_WINDOW_SEEDS } from '../../../features/town/scenes/hub-world/square-lighting';
-import { HUB_AMBIENT_PROPS } from '../../../features/town/scenes/hub-world/hub-ambient-props';
+import { HUB_AMBIENT_PROPS } from '../../../core/scenes/hub-props/hub-ambient-props';
 import { DistrictLighting } from '../../../core/scenes/district-kit/district-lighting';
 import type { TownLightingService } from '../../../core/services/scene-lighting/town-lighting.service';
 import { LightingSpriteFixture, sceneFixture, textureFixture } from './lighting-test-fixtures';

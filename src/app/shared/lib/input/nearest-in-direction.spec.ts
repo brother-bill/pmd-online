@@ -1,4 +1,4 @@
-import { WORLD_MAP_NODES } from '../../../features/town/config/world-map.config';
+import { WORLD_MAP_NODES } from '../../config/town/world-map.config';
 import type { NavDirection, NavPoint } from './nearest-in-direction';
 import { nearestInDirection } from './nearest-in-direction';
 

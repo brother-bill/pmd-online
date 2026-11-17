@@ -2,7 +2,7 @@ import {
     cafeMealBellyInterval,
     cafeMealXpMultiplier,
     type CafeMealEffect,
-} from '../../../restaurant/lib/economy/cafe-meal';
+} from '../../../../shared/lib/cafe-meal/cafe-meal';
 import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import type { RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
@@ -30,7 +30,7 @@ import {
     dungeonBuyPrice,
     dungeonSellPrice,
     KECLEON_SHOPKEEPER_ID,
-} from '../../config/kecleon-shop.config';
+} from '../../../../shared/config/shops/kecleon-shop.config';
 import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../../../../shared/types/grid';
 import {
@@ -128,7 +128,7 @@ import type { AllyTactic } from './ally-tactics';
 import { alliesFrontToBack } from './ally-order';
 import { entityRef, logLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
-import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
+import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
@@ -153,7 +153,7 @@ import { TrapEffectHandler } from './trap-effect-handler';
 import { ItemUseHandler } from './item-use-handler';
 import type { LocalThrowCue } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
-import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
+import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { who } from './log-ref';
 
 /**

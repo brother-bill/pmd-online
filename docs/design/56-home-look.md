@@ -195,7 +195,7 @@ A chosen swatch always wins. The style also covers what a new room looks
 like before any decorating. **Lighting is done in the game** when the room
 is drawn, so a style's art does not bake in light or shadow.
 
-**Built** (#685, #692, 2026-10-06): `features/home/config/home-style.config.ts`
+**Built** (#685, #692, 2026-10-06): `shared/config/home/home-style.config.ts`
 holds all four styles (`tent`, `house`, `dome`, `hut`). The tent and house
 sheets are on the CDN; the dome and hut sheets are still rows in doc 31 §7's
 art ledger, so those rooms draw a still dungeon tile until the art is

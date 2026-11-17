@@ -19,7 +19,7 @@ import { DistrictLighting, DistrictLightingVisit } from '../../../../core/scenes
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import type { LightingFrame, LightingProfile, LightingTarget, LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
-import { setPokemonBaseTint } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { setPokemonBaseTint } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { chatBubbleAnchor } from '../../../multiplayer/lib/chat/bubble-anchor';
 import { overheadStackFor, type OverheadStack } from '../../../multiplayer/lib/chat/overhead-stack';
 import type Phaser from 'phaser';
@@ -29,7 +29,7 @@ import { LibGamepadButton } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { inject, isDevMode } from '@angular/core';
 import { BaseScene } from '../../../../core/scenes/base/base.scene';
-import { HubWorldPlayer } from '../../lib/walker/HubWorldPlayer';
+import { HubWorldPlayer } from '../../../../core/scenes/hub-props/HubWorldPlayer';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../../story/services/story-say.service';
@@ -38,32 +38,32 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
 import { MusicService } from '../../../../core/services/music/music.service';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import type { PeerPresence, PresenceLocation } from '../../../multiplayer/services/party-session.service';
-import { HubMenuService } from '../../services/hub-menu.service';
+import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { WorldMapService } from '../../services/world-map.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { emotePortraitIcon } from '../../../multiplayer/lib/emote/emote-portrait';
-import { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
+import { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { spriteVariantFor, spriteVariantKey } from '../../../../shared/lib/sprites/sprite-variant';
 import { StoryStateService, type StoryCast } from '../../../story/services/story-state.service';
 import { StoryDirectorService } from '../../../story/services/story-director.service';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { HubChatterService } from '../../../story/services/hub-chatter.service';
-import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../../shared/types/grid';
 import {
     HUB_PLAYER_ANIMATIONS,
     HUB_STATION_ANIMATIONS,
     animationsForMoves,
 } from '../../../../shared/config/sprite-animation-sets';
-import { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
-import { CutsceneStage } from '../../../dungeon/lib/cutscene/cutscene-stage';
-import { stageGround } from '../../../dungeon/lib/cutscene/stage-ground';
-import type { StageGround } from '../../../dungeon/lib/cutscene/stage-ground';
+import { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
+import { CutsceneStage } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { stageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
+import type { StageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
 import type { RewardSceneStaging } from '../../../story/lib/reward-scene';
 import type { RewardSceneHost } from '../../../story/services/reward-scene.service';
-import type { CutsceneAnimationDecl, StageActorFrame } from '../../../dungeon/lib/cutscene/cutscene-stage';
+import type { CutsceneAnimationDecl, StageActorFrame } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryMoment } from '../../../story/lib/campaign';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
@@ -75,9 +75,9 @@ import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from '../../../
 import { nearestWithin, promptPosition } from '../../../../core/scenes/district-kit/district-map';
 import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from '../../../../core/scenes/district-kit/district-descriptor';
 import { DistrictExitMarkers } from './district-exit-markers';
-import type { ExitSign } from './district-exit-signs';
-import { EXIT_ARROWS, exitDirectionKey, exitNameOfPromptKey, exitPromptKey, exitPromptPoint, exitSigns } from './district-exit-signs';
-import { releaseCollider } from './collider-swap';
+import type { ExitSign } from '../../../../core/scenes/district-kit/district-exit-signs';
+import { EXIT_ARROWS, exitDirectionKey, exitNameOfPromptKey, exitPromptKey, exitPromptPoint, exitSigns } from '../../../../core/scenes/district-kit/district-exit-signs';
+import { releaseCollider } from '../../../../core/scenes/district-kit/collider-swap';
 import { bindPromptUpdates } from './prompt-lifetime';
 import { InteractEdge } from '../../../../shared/lib/input/interact-edge';
 import {
@@ -87,16 +87,16 @@ import {
     districtCacheKey,
     mountDistrictMap,
 } from '../../../../core/scenes/district-kit/district-descriptor';
-import type { DistrictStationDef } from './district-stations';
-import { FORGOTTEN_TINT, stationSitterPoint } from './district-stations';
-import type { DistrictInteractable, InteractableHost } from './district-interactables';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
+import { FORGOTTEN_TINT, stationSitterPoint } from '../../../../core/scenes/district-kit/district-stations';
+import type { DistrictInteractable, InteractableHost } from '../../../../core/scenes/district-kit/district-interactables';
 import {
     InteractableRegistry,
     isInteractableKey,
     resolveLabelParams,
     runInteractable,
     sitterInteractable,
-} from './district-interactables';
+} from '../../../../core/scenes/district-kit/district-interactables';
 import { mountDistrictPois } from './district-poi';
 import type { DistrictPoi, PlacedPoiNpc } from './district-poi';
 import type { DistrictPropSet } from './district-props';
@@ -105,7 +105,7 @@ import { ServerClock } from '../../../../core/services/clock/server-clock.servic
 import { ChatBubbleManager } from '../../../multiplayer/lib/chat/chat-bubbles';
 import type { EmoteStage } from '../../../multiplayer/lib/chat/emote-stage';
 import { createSceneEmoteStage } from '../../../multiplayer/lib/emote/scene-emote-stage';
-import { emoteNameKey, getEmoteDef } from '../../../multiplayer/config/emote-registry';
+import { emoteNameKey, getEmoteDef } from '../../../../shared/config/emotes/emote-registry';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import type { ChatterHost } from './district-chatter';
@@ -122,7 +122,7 @@ import {
     fadeSpriteForColumn,
     resolveBeamGeometry,
 } from '../../../dungeon/lib/sheets/column-vfx';
-import { worldToTile } from '../../../dungeon/config/dungeon.config';
+import { worldToTile } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import {
     DISTRICT_DEPTHS,
     SHADOW_DEPTH_GAP,
@@ -140,7 +140,7 @@ import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-
 import { refreshWorldTextZoom, gameOf } from '../../../../shared/lib/canvas-text/canvas-text';
 import { makeWorldTextReadable } from '../../../../shared/lib/canvas-text/screen-text-size';
 import { letterboxFitZoom, mountLetterboxBackdrop } from '../../../../core/scenes/district-kit/district-letterbox';
-import { installDistrictPhysics } from './district-physics';
+import { installDistrictPhysics } from '../../../../core/scenes/district-kit/district-physics';
 import { PeerGhostLayer } from './peer-ghosts';
 import { townGhostLabel, visibleTownPeers } from './town-peers';
 import type { GhostLabelView } from './town-peers';

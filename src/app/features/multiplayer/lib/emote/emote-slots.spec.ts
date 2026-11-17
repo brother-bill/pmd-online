@@ -8,7 +8,7 @@ import {
     parseSlots,
     serialiseSlots,
 } from './emote-slots';
-import { emotePrizeId, starterEmoteIds } from '../../config/emote-registry';
+import { emotePrizeId, starterEmoteIds } from '../../../../shared/config/emotes/emote-registry';
 
 /**
  * The wheel's slot model and the ownership union (doc 23 §11.2/§11.4).

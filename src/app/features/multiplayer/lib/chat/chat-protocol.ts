@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { isEmoteId } from '../../config/emote-registry';
+import { isEmoteId } from '../../../../shared/config/emotes/emote-registry';
 
 /**
  * Party chat wire protocol (doc 23). Three kinds ride one Trystero action:

@@ -3,7 +3,7 @@ import { CRAFT_RECIPES } from '../../../shared/config/craft-recipes.config';
 import { FURNITURE_SETS, getFurnitureSet } from './furniture-sets.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { AMBIENCE_PARTICLE, LIGHT_TINT, MOOD_BEHAVIOUR, ROOM_EFFECT_FIELDS } from '../../../shared/config/room-effects.config';
-import { isCraftGated } from '../../town/config/shop.config';
+import { isCraftGated } from '../../../shared/config/shops/shop.config';
 
 /**
  * The furniture sets table (design doc 58 §4.2.1, H58-L1).

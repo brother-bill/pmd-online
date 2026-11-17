@@ -5,8 +5,8 @@ import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryProp, storyPropTextureKey, type StoryBackdrop, type StoryProp } from '../../story/scenes/story-backdrops';
 import type { BackdropPoint, HeldBlack } from '../../story/scenes/story-staging';
-import { stageDirection } from '../lib/cutscene/cutscene-stage';
-import { dungeonActorDepth } from '../lib/dungeon-depth';
+import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
+import { dungeonActorDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
 
 /**
  * The Keeper scene (doc 13 §11 "Keeper moods", doc 61 §5 item 15, owner

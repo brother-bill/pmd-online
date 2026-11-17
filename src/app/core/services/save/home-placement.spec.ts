@@ -3,7 +3,7 @@ import { HomeEditorStore } from '../../../features/home/services/home-editor.sto
 import { HomeService } from '../../../features/home/services/home.service';
 import { HomeVisitStore } from '../../../features/home/services/home-visit.store';
 import { SyncService } from '../sync/sync.service';
-import { DailyCycleService } from '../../../features/town/services/daily-cycle.service';
+import { DailyCycleService } from '../daily-cycle/daily-cycle.service';
 import { FurnitureTransferRecovery } from '../../../features/home/services/furniture-transfer.recovery';
 import { LoggerService } from '../logger/logger.service';
 import { TestBed } from '@angular/core/testing';

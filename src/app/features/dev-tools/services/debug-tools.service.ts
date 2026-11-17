@@ -20,7 +20,7 @@ import {
     devToolStorage,
     readDevToolToggles,
     writeDevToolToggles,
-} from './dev-tool-toggles';
+} from '../../../core/services/dev-state/dev-tool-toggles';
 import { spriteLoadMeter } from '../../../shared/lib/sprites/sprite-load-meter';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';

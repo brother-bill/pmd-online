@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { getDish, isTimedDish } from '../recipes.config';
+import { getDish, isTimedDish } from '../../../../shared/config/cafe/recipes.config';
 import { BLUEPRINTS } from './blueprints';
 import { DAY_MODIFIER_KINDS, DAYS, RUN_DAYS, dayCookMenu, dayDefFor, dayDishes, dayOrder } from './days.config';
 

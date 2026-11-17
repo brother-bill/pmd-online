@@ -1,15 +1,15 @@
-import { requiresMet } from '../../config/hub-chatter';
-import type { ChatterConditions, ChatterRequires } from '../../config/hub-chatter';
+import { requiresMet } from '../../../../shared/config/town/hub-chatter';
+import type { ChatterConditions, ChatterRequires } from '../../../../shared/config/town/hub-chatter';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { spriteVariantKey } from '../../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
-import { TALK_TO_KEY, interactableKey } from '../district/district-interactables';
+import { TALK_TO_KEY, interactableKey } from '../../../../core/scenes/district-kit/district-interactables';
 import type {
     DistrictInteractable,
     InteractableEmote,
     InteractableChoice,
     TalkLinePick,
-} from '../district/district-interactables';
+} from '../../../../core/scenes/district-kit/district-interactables';
 import { HUB_DESCRIPTOR } from './square-stations';
 
 /**

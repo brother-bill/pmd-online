@@ -43,8 +43,8 @@ that original home.ts SHA-256; it identifies those bytes, not a claim about toda
 root or native producer integration. Revalidate current drift before downstream
 implementation; the historical 20 SHA-256 records remain unchanged.
 
-The [starter configuration](../../../src/app/features/home/config/starter-home.config.ts)
-and [spec](../../../src/app/features/home/config/starter-home.config.spec.ts) enumerate
+The [starter configuration](../../../src/app/shared/config/home/starter-home.config.ts)
+and [spec](../../../src/app/shared/config/home/starter-home.config.spec.ts) enumerate
 16 starter lines (46 species including evolution stages and Pichu) and all 30
 [partner candidates](../../../src/app/features/story/config/partner-registry.ts).
 The [terrain registry](../../../src/app/shared/config/terrain-registry.ts) has
@@ -70,7 +70,7 @@ Keep the following behavior:
   the free deed picker remains available. `forest` is the existing display and
   invalid-value sanitizer default, not a replacement habitat grant. Luminous Spring
   is not the new-save default.
-- Preserve the [house registry](../../../src/app/features/home/config/house-registry.ts)
+- Preserve the [house registry](../../../src/app/shared/config/home/house-registry.ts)
   tier clamps, structure choice, interior styles and placement. Tents cannot persist
   as tier-1 structures; dome/hut remain optional tier-2/3 choices with `awaitingArt`.
   Current missing dome/hut art draws no structure; do not describe the old comment
@@ -235,7 +235,7 @@ That shape can carry this proposal without a wire field. The existing
 [HomeService.buildMine](../../../src/app/features/home/services/home.service.ts) is the
 producer: currently it publishes `houseForTier(sanitizeHouseId(home.house),tier).id`
 and returns null at tier 0. It does not currently resolve hero appearance. The local
-[visitor sanitizer](../../../src/app/features/home/lib/home-snapshot.ts) accepts only
+[visitor sanitizer](../../../src/app/shared/lib/home-snapshot/home-snapshot.ts) accepts only
 registered house IDs. Future accepted integration must resolve the host appearance
 at that existing producer and preserve it through the canonical export/import,
 parser and rendering paths. Visitors use the host's resolved id, never their own hero.

@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { ingredientName } from '../../config/recipes.config';
+import { ingredientName } from '../../../../shared/config/cafe/recipes.config';
 import { gridOf } from '../../lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
 import {

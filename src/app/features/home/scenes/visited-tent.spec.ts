@@ -10,8 +10,8 @@ import { PartySessionService } from '../../multiplayer/services/party-session.se
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from '../../story/services/story-state.service';
-import { houseForTier } from '../config/house-registry';
-import type { HouseDef } from '../config/house-registry';
+import { houseForTier } from '../../../shared/config/home/house-registry';
+import type { HouseDef } from '../../../shared/config/home/house-registry';
 import { terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
 import { EXTERIOR_ID, tentRoom } from '../../../shared/lib/home-layout/placement';

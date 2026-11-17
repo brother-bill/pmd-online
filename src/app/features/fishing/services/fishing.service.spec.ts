@@ -3,10 +3,10 @@ import { vi } from 'vitest';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { BALANCE } from '../../../shared/config/balance.config';
-import { FISHING_JUNK } from '../config/fishing.config';
+import { FISHING_JUNK } from '../../../shared/config/fishing/fishing.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import type { FishingCatch } from '../lib/fishing-roll';
-import { emptyFishingRecord } from '../lib/fishing-records';
+import { emptyFishingRecord } from '../../../shared/lib/fishing-records/fishing-records';
 import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
 import { FishingService } from './fishing.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
@@ -14,7 +14,7 @@ import { ProgressService } from '../../../core/services/progress/progress.servic
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from '../../story/services/story-state.service';
-import { TownRecordsService } from '../../town/services/town-records.service';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 

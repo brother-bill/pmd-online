@@ -12,9 +12,9 @@ import {
     terrainFor,
 } from '../../../shared/config/terrain-registry';
 import type { BaseTerrainId, TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
-import { homeStructureFor, sanitizeHouseId } from '../config/house-registry';
-import type { HouseDef, HouseId, StarterTentId } from '../config/house-registry';
-import type { StarterHomeTheme } from '../config/starter-home.config';
+import { homeStructureFor, sanitizeHouseId } from '../../../shared/config/home/house-registry';
+import type { HouseDef, HouseId, StarterTentId } from '../../../shared/config/home/house-registry';
+import type { StarterHomeTheme } from '../../../shared/config/home/starter-home.config';
 
 /**
  * Which ground the base stands on (design doc 33 §3, W5a).

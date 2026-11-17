@@ -8,8 +8,8 @@ import {
     MAP_PREVIEW_GROUPS,
     MAP_PREVIEW_GROUP_LABELS,
     filterMapPreviewEntries,
-} from '../../../config/map-preview-registry';
-import type { MapPreviewEntry, MapPreviewGroup } from '../../../config/map-preview-registry';
+} from '../../../../../shared/config/maps/map-preview-registry';
+import type { MapPreviewEntry, MapPreviewGroup } from '../../../../../shared/config/maps/map-preview-registry';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 const REFUSALS: Readonly<Record<MapPreviewRefusal, string>> = {

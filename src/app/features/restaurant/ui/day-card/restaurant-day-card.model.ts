@@ -1,4 +1,4 @@
-import { getDish, ingredientName } from '../../config/recipes.config';
+import { getDish, ingredientName } from '../../../../shared/config/cafe/recipes.config';
 import { dayDishes } from '../../config/restaurant/days.config';
 import { dayOf } from '../../lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';

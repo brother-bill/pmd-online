@@ -54,12 +54,12 @@ import {
     renderGraphNodeCount,
 } from '../../../../shared/lib/rendering/render-graph';
 import { DebugToolsService } from '../../services/debug-tools.service';
-import type { DevToolToggle } from '../../services/dev-tool-toggles';
+import type { DevToolToggle } from '../../../../core/services/dev-state/dev-tool-toggles';
 import {
     type DungeonDevAction,
     type DungeonDevRefusal,
     runDungeonDevAction,
-} from '../../services/dungeon-dev-actions';
+} from '../../../dungeon/services/dungeon-dev-actions';
 import {
     CAFE_DEV_DAYS,
     CAFE_DEV_GROUP_MAX,
@@ -71,7 +71,7 @@ import {
 import { RestaurantRecordsService } from '../../../restaurant/services/restaurant-records.service';
 import { RestaurantSessionService } from '../../../restaurant/services/restaurant-session.service';
 import { cookMenu } from '../../../restaurant/lib/kitchen/kitchen-machine';
-import { getDish } from '../../../restaurant/config/recipes.config';
+import { getDish } from '../../../../shared/config/cafe/recipes.config';
 import { CAFE_COSMETIC_SLOTS, type CafeCosmeticSlot } from '../../../restaurant/config/restaurant-quests.config';
 import { cafeCosmeticsFor, cafeStyle, getCafeCosmetic } from '../../../restaurant/lib/economy/restaurant-rewards';
 import { cafeLevel, unlockedDishes } from '../../../restaurant/lib/economy/restaurant-records';

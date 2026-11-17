@@ -11,17 +11,17 @@ import {
     stillFrameName,
 } from '../../../dungeon/lib/sheets/animated-prop';
 import { animatedObject } from '../../../../shared/config/animated-objects.config';
-import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../../shared/types/grid';
-import type { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
+import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HUB_STATION_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
-import { townsfolkFor } from '../../config/townsfolk.config';
-import type { TownsfolkMap } from '../../config/townsfolk.config';
-import { TALK_TO_KEY, interactableKey } from './district-interactables';
-import type { DistrictInteractable } from './district-interactables';
+import { townsfolkFor } from '../../../../shared/config/town/townsfolk.config';
+import type { TownsfolkMap } from '../../../../shared/config/town/townsfolk.config';
+import { TALK_TO_KEY, interactableKey } from '../../../../core/scenes/district-kit/district-interactables';
+import type { DistrictInteractable } from '../../../../core/scenes/district-kit/district-interactables';
 
 /**
  * The set dressing a painted district ships ON the map (doc 32 §2, H2).

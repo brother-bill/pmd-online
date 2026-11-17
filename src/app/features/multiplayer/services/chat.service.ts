@@ -6,9 +6,9 @@ import type { ArrivedVia, PeerPresence } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import type { PmdProfile } from '../../../core/services/database/database.service';
 import { FeatureGateService } from '../../town/services/feature-gate.service';
-import { TownRecordsService } from '../../town/services/town-records.service';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getEmoteDef } from '../config/emote-registry';
+import { getEmoteDef } from '../../../shared/config/emotes/emote-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import {
     baseQuickChatIds,

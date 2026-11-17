@@ -7,7 +7,7 @@ import { StoryScript } from '../../story/lib/story-script';
 import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { DungeonScene } from './dungeon.scene';
 import { BossFloor } from './boss-floor';
-import { StageActor } from '../lib/cutscene/cutscene-stage';
+import { StageActor } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 
 function harness(cleared: string[] = []) {
     const calls: string[] = [];

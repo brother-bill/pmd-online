@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { getDish } from '../recipes.config';
+import { getDish } from '../../../../shared/config/cafe/recipes.config';
 import type { KitchenGrid } from '../../lib/kitchen/kitchen-grid';
 import { blueprintKinds, cellChebyshev, compileKitchenGrid, crateCount, isChefFloor, isChefWay } from '../../lib/kitchen/kitchen-grid';
 import { layoutOf } from '../../lib/kitchen/kitchen-layout';

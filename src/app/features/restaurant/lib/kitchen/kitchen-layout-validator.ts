@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { getDish } from '../../config/recipes.config';
+import { getDish } from '../../../../shared/config/cafe/recipes.config';
 import type { BlueprintDef, CellKind } from '../../config/restaurant/blueprints';
 import { BLUEPRINT_MAX_H, BLUEPRINT_MAX_W, CELL_KINDS } from '../../config/restaurant/blueprints';
 import { cellChebyshev, compileKitchenGrid, isChefFloor, isChefWay, withPlants } from './kitchen-grid';

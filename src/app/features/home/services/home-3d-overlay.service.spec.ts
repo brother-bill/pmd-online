@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { drawableHouse, getHouse, heroHouseFor } from '../config/house-registry';
+import { drawableHouse, getHouse, heroHouseFor } from '../../../shared/config/home/house-registry';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
 import { Home3dOverlayService, home3dYardHouse, type Home3dRoomFrame, type Home3dSceneFacts } from './home-3d-overlay.service';
 import { HomeRendererPreferenceService } from './home-renderer-preference.service';

@@ -1,7 +1,7 @@
 import { CAFE_DEFAULT_SETTINGS } from '@singularity/pmd-contracts';
 import { fakeCafeState } from '../../../../../testing/fake-world-socket';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { RECIPES } from '../../config/recipes.config';
+import { RECIPES } from '../../../../shared/config/cafe/recipes.config';
 import { DEFAULT_BLUEPRINT_ID, getBlueprint } from '../../config/restaurant/blueprints';
 import { emptyRestaurantRecord } from '../economy/restaurant-records';
 import type { PmdRestaurantRecord } from '../economy/restaurant-records';

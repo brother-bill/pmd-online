@@ -1,5 +1,5 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
-import { dishSteps, getDish } from '../recipes.config';
+import { dishSteps, getDish } from '../../../../shared/config/cafe/recipes.config';
 
 /**
  * The run's ten days (doc 45 §14): each adds ONE mechanic, announced by the

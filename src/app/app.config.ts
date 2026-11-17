@@ -35,7 +35,7 @@ import { provideColliderMarkers } from './features/dev-tools/services/debug-tool
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
-import { provideRunRest } from './features/town/services/town-records.service';
+import { provideRunRest } from './core/services/town-ledger/town-records.service';
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
 import { provideRhythmParty } from './features/rhythm/services/rhythm-transport';
 import { provideGameClock } from './core/services/clock/game-clock';

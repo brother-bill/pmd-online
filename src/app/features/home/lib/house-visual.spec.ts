@@ -3,8 +3,8 @@ import ACCEPTANCE from '../../../../../docs/art/house-redraw-2015/accepted/accep
 import NIGHT_ATLAS from '../../../../../docs/art/house-redraw-2015/accepted/House_Normal_V2.Night.json';
 import DAY_ATLAS from '../../../../../docs/art/house-redraw-2015/accepted/House_Normal_V2.None.json';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getHouse } from '../config/house-registry';
-import type { HouseDef } from '../config/house-registry';
+import { getHouse } from '../../../shared/config/home/house-registry';
+import type { HouseDef } from '../../../shared/config/home/house-registry';
 import type { SheetEntry } from '../../../shared/lib/rendering/sheet-manifest';
 import {
     confirmHouseVisual, houseDoorRowAt, houseFlickerColumn, houseFrameAt, houseFrameName, houseNightFrame,

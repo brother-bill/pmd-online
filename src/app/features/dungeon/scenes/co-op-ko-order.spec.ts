@@ -6,7 +6,7 @@ import { TurnEngine } from '../lib/turn-system/turn-engine';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
 import { DEFAULT_ALLY_TACTIC } from '../lib/turn-system/ally-tactics';
-import { xpForLevel } from '../lib/progression/xp-engine';
+import { xpForLevel } from '../../../shared/lib/xp-engine/xp-engine';
 import { EventBus } from '../../../shared/events';
 import type { FloorSimState } from '../../multiplayer/lib/floor-state';
 

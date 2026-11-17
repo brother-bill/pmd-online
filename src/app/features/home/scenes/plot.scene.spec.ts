@@ -717,8 +717,8 @@ import { HomeVisitStore } from '../services/home-visit.store';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import { TownRecordsService } from '../../town/services/town-records.service';
-import { campPickupsFor, CAMP_PICKUP_KEYS } from '../config/camp-pickups.config';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
+import { campPickupsFor, CAMP_PICKUP_KEYS } from '../../../shared/config/camp/camp-pickups.config';
 import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { HOME_INTERACT, VISITOR_REFUSAL_KEY } from '../lib/home-interact';
@@ -939,7 +939,7 @@ describe('ground pickups on the plot (#3303 step 6)', () => {
 
 // ─── the pilot camp's prop colliders (ticket #3303, step 3) ───
 import { terrainObstacles } from '../../../../testing/home-zone-maps';
-import { getHouse } from '../config/house-registry';
+import { getHouse } from '../../../shared/config/home/house-registry';
 import { yardOrigin } from './base-ground';
 import { houseColliderBoxes, plotPropColliders, yardPieceBox } from './plot-prop-colliders';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';

@@ -1,5 +1,5 @@
 import type { Scene } from 'phaser';
-import { tileToWorld } from '../../config/dungeon.config';
+import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { deltaToDir } from '../../../../shared/lib/grid/grid-util';
 import {
     clampStepDurationMs,
@@ -8,7 +8,7 @@ import {
     MOVE_TWEEN_GRACE_MS,
     walkDurationMs,
 } from '../grid-walk';
-import type { IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
+import type { IDungeonAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { EnemyAI } from './enemy-ai';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';

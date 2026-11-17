@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
-import { TALK_TO_KEY, isInteractableKey } from './district-interactables';
-import type { DistrictInteractable } from './district-interactables';
+import { TALK_TO_KEY, isInteractableKey } from '../../../../core/scenes/district-kit/district-interactables';
+import type { DistrictInteractable } from '../../../../core/scenes/district-kit/district-interactables';
 import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 import { districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import {

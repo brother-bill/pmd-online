@@ -60,7 +60,7 @@ leaves on a wall — is budgeted for the `square.dojo` scene and nowhere else.
 **Unlock** (doc 19 §3.1, row 5; all local, OFF-1):
 
 ```ts
-// features/town/config/town-features.ts
+// shared/config/town/town-features.ts
 { id: 'dojo', station: 'dojo', keeper: 'marowak', beat: 'square.dojo',
   keyBase: 'story.square.dojo',
   unlock: { kind: 'all', of: [
@@ -161,7 +161,7 @@ Everything a maze pays goes through one function so the cap is one number:
 Tickets and records live in `pmdTownRecords.dojo` (doc 19 §8):
 `{ tickets, ticketsEarnedDayKey, ticketsEarnedToday, mazesWon: Record<id, {count, best: turns}>, sparring: {wins, losses, draws} }`.
 The day key comes from `DailyCycleService`
-(`features/town/services/daily-cycle.service.ts`, shipped — doc 21 M-F, client
+(`core/services/daily-cycle/daily-cycle.service.ts`, shipped — doc 21 M-F, client
 half) and from `localDayKey()` otherwise. **Names corrected 2026-09-21:** the
 class is `DailyCycleService`, not `DayCycleService`, and the pure function is
 `localDayKey` / `utcDayKey` in `libs/pmd-contracts/src/day-key.ts`, not

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HUB_AMBIENT_PROPS } from './hub-ambient-props';
+import { HUB_AMBIENT_PROPS } from '../../../../core/scenes/hub-props/hub-ambient-props';
 import { SQUARE_POIS, SQUARE_TOWNSFOLK } from './square-pois';
 import {
     HUB_DESCRIPTOR,

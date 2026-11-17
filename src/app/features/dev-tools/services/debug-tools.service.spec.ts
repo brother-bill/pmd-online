@@ -9,7 +9,7 @@ import {
     DebugToolsService,
     devToolsAllowed,
 } from './debug-tools.service';
-import { DEV_TOOL_TOGGLES, DEV_TOOL_TOGGLES_KEY, readDevToolToggles } from './dev-tool-toggles';
+import { DEV_TOOL_TOGGLES, DEV_TOOL_TOGGLES_KEY, readDevToolToggles } from '../../../core/services/dev-state/dev-tool-toggles';
 import { mplog } from '../../multiplayer/lib/mp-debug';
 
 /**

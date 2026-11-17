@@ -21,7 +21,7 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
 import { WORLD_SCENES } from '../../../../shared/config/scene-registry';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
-import type { EmoteDef } from '../../config/emote-registry';
+import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
 
 /** Pad actions — emote-prefixed so they never collide with another overlay. */
 const PAD = {

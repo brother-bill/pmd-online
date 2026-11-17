@@ -51,7 +51,7 @@ import {
     wardrobeWareAccessory,
     waresCategory,
     workshopShelf,
-} from '../../../config/shop.config';
+} from '../../../../../shared/config/shops/shop.config';
 import { WardrobeOwnershipService } from '../../../../../core/services/wardrobe/wardrobe-ownership.service';
 import { wardrobeKey } from '../../../../../shared/config/accessories.config';
 import { accessoryPreview } from '../../../../../shared/lib/wardrobe/accessory-preview';
@@ -62,12 +62,12 @@ import { TerrainPickerDialogComponent } from '../../../../home/ui/dialog/terrain
 import type { TerrainPickerData } from '../../../../home/ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
-import { getEmoteDef } from '../../../../multiplayer/config/emote-registry';
+import { getEmoteDef } from '../../../../../shared/config/emotes/emote-registry';
 import { EmoteService } from '../../../../multiplayer/services/emote.service';
-import type { ShopStockEntry, WaresCategory } from '../../../config/shop.config';
+import type { ShopStockEntry, WaresCategory } from '../../../../../shared/config/shops/shop.config';
 import type { ShopKind } from '../../../../../shared/types/records/shop-sales';
 import { isPlaceholderFurniture } from '../../../../../shared/config/furniture-registry';
-import { CraftingService } from '../../../services/crafting.service';
+import { CraftingService } from '../../../../../core/services/craft-bench/crafting.service';
 import { isFurniturePlaced, ownedCopies } from '../../../../../shared/lib/save-repair/transfer-recovery';
 import { rankForRp } from '../../../../dungeon/lib/progression';
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
@@ -80,8 +80,8 @@ import {
     describeItem,
     getItemDef,
 } from '../../../../../shared/config/item-registry';
-import { unlockedWildRows } from '../../../../home/lib/garden';
-import { TownRecordsService } from '../../../services/town-records.service';
+import { unlockedWildRows } from '../../../../../shared/lib/garden/garden';
+import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { ShopRefreshService } from '../../../services/shop-refresh.service';
 import {
     recordShopSale,
@@ -89,7 +89,7 @@ import {
     soldThrough,
     withSalesApplied,
 } from '../../../services/shop-sales';
-import { DailyCycleService } from '../../../services/daily-cycle.service';
+import { DailyCycleService } from '../../../../../core/services/daily-cycle/daily-cycle.service';
 import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../../dungeon/lib/turn-system/iq-skills';
 import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';

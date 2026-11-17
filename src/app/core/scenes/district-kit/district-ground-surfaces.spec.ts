@@ -5,7 +5,7 @@ import type { ColliderSpec, MapRect, TiledMapJson, TiledObjectLike } from './dis
 import { readDistrictMap } from './district-map';
 import { GROUND_TIMBER, groundSurfaceTiles, groundSupportTiles, subtractGroundRect, safeGroundSurfaces, supportedGroundColliders } from './district-ground-surfaces';
 import { readGroundSurfaces } from './district-map';
-import { HOUSES } from '../../../features/home/config/house-registry';
+import { HOUSES } from '../../../shared/config/home/house-registry';
 import { blockedYardCells, yardOrigin } from '../../../features/home/scenes/base-ground';
 import { EXTERIOR_ID, exteriorSize, slotCap, validatePlacement, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
 

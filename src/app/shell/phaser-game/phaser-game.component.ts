@@ -66,12 +66,12 @@ import { setCanvasTextScale } from '../../shared/lib/canvas-text/screen-text-siz
 import { MENU_BORDER_PATH } from '../../shared/config/menu-border.config';
 import { TitleVideoService } from '../../core/services/title-video/title-video.service';
 import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
-import { provideSpriteFallback } from '../../features/dungeon/lib/dungeon-player/sprite-fallback';
+import { provideSpriteFallback } from '../../shared/lib/pokemon-sprite/sprite-fallback';
 import { IssueReportShortcutComponent } from '../../features/settings/ui/issue-report-shortcut/issue-report-shortcut.component';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
 import { ChatService } from '../../features/multiplayer/services/chat.service';
-import { HubMenuService } from '../../features/town/services/hub-menu.service';
+import { HubMenuService } from '../../core/services/town-menu/hub-menu.service';
 import { HomeEditorStore } from '../../features/home/services/home-editor.store';
 import { RhythmService } from '../../features/rhythm/services/rhythm.service';
 import { DungeonTurnStore } from '../../features/dungeon/lib/turn-system/dungeon-turn.store';

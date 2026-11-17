@@ -1,6 +1,6 @@
 import type { KitchenGrid } from '../../lib/kitchen/kitchen-grid';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
-import { dishIngredients, getDish } from '../../config/recipes.config';
+import { dishIngredients, getDish } from '../../../../shared/config/cafe/recipes.config';
 
 /**
  * "Which crate is the steak in?" (owner playtest 2026-11-13: "its hard to

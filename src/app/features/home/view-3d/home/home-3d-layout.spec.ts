@@ -7,7 +7,7 @@ import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 
 import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
-import { HOME_STYLES } from '../../config/home-style.config';
+import { HOME_STYLES } from '../../../../shared/config/home/home-style.config';
 import { furniture3dKind } from '../../../../shared/lib/home-layout/furniture-3d-kind';
 import { CELL_PX, propDrawBox } from '../../../../shared/lib/home-draw/furniture-draw';
 import { BALANCE } from '../../../../shared/config/balance.config';

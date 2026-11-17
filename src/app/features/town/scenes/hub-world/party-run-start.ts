@@ -5,7 +5,7 @@ import type { PartySessionService } from '../../../multiplayer/services/party-se
 import {
     buildDungeonMissionPlan,
     conflictingStoryMissions,
-} from '../../../dungeon/lib/missions/run-missions';
+} from '../../../../shared/lib/mission-ledger/run-missions';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import type { StoryDirectorService } from '../../../story/services/story-director.service';
 

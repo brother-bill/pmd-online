@@ -2,8 +2,8 @@ import type { TypeName } from '@pkmn/data';
 import { hashString } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RESTAURANT_RECORD_TRACKS } from '../../../../shared/config/music-registry';
-import { getDish, isCookedStep } from '../../config/recipes.config';
-import type { DishDef } from '../../config/recipes.config';
+import { getDish, isCookedStep } from '../../../../shared/config/cafe/recipes.config';
+import type { DishDef } from '../../../../shared/config/cafe/recipes.config';
 import {
     QUEST_MAX_MEASURES,
     QUEST_POOL,

@@ -13,7 +13,7 @@ import type { InputAction } from '../../../../shared/config/input-bindings.confi
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
 import { Scenes } from '../../../../shared/enums/scenes';
-import { getEmoteDef, starterEmoteIds } from '../../config/emote-registry';
+import { getEmoteDef, starterEmoteIds } from '../../../../shared/config/emotes/emote-registry';
 import { EMOTE_SLOT_COUNT, defaultSlots } from '../../lib/emote/emote-slots';
 import { EmoteWheelComponent } from './emote-wheel.component';
 

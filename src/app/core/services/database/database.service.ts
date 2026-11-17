@@ -642,7 +642,7 @@ export interface PmdHomeRecord {
     garden?: PmdGardenRecord;
     /**
      * Ground pickups' take stamps (ticket #3303, step 6): terrain → node id →
-     * the garden day it was taken (`features/home/lib/camp-pickups.ts`). Free-form
+     * the garden day it was taken (`shared/lib/camp-pickups/camp-pickups.ts`). Free-form
      * `home` in the schema, so no version bump; read through `pickupStamps`.
      */
     pickups?: PmdPickupsRecord;
