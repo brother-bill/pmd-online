@@ -30,6 +30,7 @@ import { providePmdAuth } from './core/services/auth/pmd-auth.providers';
 import { provideTestApiLoader } from './shell/test-api-loader';
 import { provideGameScenes } from './shell/game-scenes';
 import { provideUiText } from './core/services/i18n/ui-text';
+import { provideMissionPlanAnswers } from './features/multiplayer/services/mission-plan-answer';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
 import { provideRunRest } from './features/town/services/town-records.service';
@@ -96,6 +97,8 @@ export const appConfig: ApplicationConfig = {
         // What a run takes from town: the café meal and a night's sleep (`RUN_MEAL`, `RUN_REST`).
         provideRunMeal(),
         provideRunRest(),
+        // A teammate's mission-plan request is answered from this save (`MISSION_PLAN_ANSWERS`).
+        provideMissionPlanAnswers(),
         // Zosma world rooms over the relay (`WORLD_ROOM`).
         provideWorldRoom(),
         // Shared Stadium runs play over the party and the world (`RHYTHM_ROOMS`).

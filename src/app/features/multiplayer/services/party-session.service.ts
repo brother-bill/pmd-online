@@ -222,7 +222,7 @@ import { worldCarriesChatKind } from '../lib/chat/chat-protocol';
 import type { DungeonMissionOffer } from '../../dungeon/lib/missions/run-missions';
 import { everyMemberCleared } from '../../dungeon/lib/progression/first-clear-cap';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
-import { MissionPlanAnswerService } from './mission-plan-answer';
+import { MISSION_PLAN_ANSWERS } from './mission-plan-answer';
 import { leaveLegacyCutscene, localCutsceneForLegacyPeer } from '../lib/cutscene-barrier';
 import type { SharedCutsceneSignal, SharedCutsceneState } from '../lib/cutscene-barrier';
 import type { HomeSnapshot } from '../../home/lib/home-snapshot';
@@ -700,7 +700,7 @@ export class PartySessionService {
     /** The run: told when a party appears or empties, read for the dungeon we are away in. */
     private readonly run = inject(DungeonRunService);
     /** Answers a teammate asking which missions this save can take (doc 55). */
-    private readonly missionPlans = inject(MissionPlanAnswerService);
+    private readonly missionPlans = inject(MISSION_PLAN_ANSWERS);
     private readonly crashReports = inject(CrashReportService);
     /** The multiplayer event log (doc 51 §5): both rooms record into it. */
     private readonly eventLog = inject(MpEventLogService);
