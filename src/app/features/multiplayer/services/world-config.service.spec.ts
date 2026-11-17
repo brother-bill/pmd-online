@@ -1,10 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
+import { answerPmdApi } from '../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { WorldTicketRefusal } from '../lib/world-room';
 import { WorldConfigService } from './world-config.service';
-import { WorldTicketService } from './world-ticket.service';
+import { WorldTicketError, WorldTicketService } from './world-ticket.service';
 
 /**
  * The two-player Zosma e2e's seam (`__pmdTestApi.useWorldRelay`): a local
@@ -16,17 +18,13 @@ import { WorldTicketService } from './world-ticket.service';
  * session) and never with an Authorization header.
  */
 
+const TICKET = '/api/pmd/world/ticket';
+
 function build(signedIn: boolean): {
     config: WorldConfigService;
     tickets: WorldTicketService;
-    fetch: ReturnType<typeof vi.fn>;
+    http: HttpTestingController;
 } {
-    const fetchMock = vi.fn(async () => ({
-        ok: true,
-        status: 200,
-        json: async () => ({ ticket: 'signed.ticket.here', expiresIn: 60 }),
-    }));
-    vi.stubGlobal('fetch', fetchMock);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [{ provide: PmdAuthService, useValue: { isSignedIn: () => signedIn, renewSession: async () => false } }],
@@ -34,15 +32,19 @@ function build(signedIn: boolean): {
     return {
         config: TestBed.inject(WorldConfigService),
         tickets: TestBed.inject(WorldTicketService),
-        fetch: fetchMock,
+        http: TestBed.inject(HttpTestingController),
     };
+}
+
+/** api-time mints one: the one `POST /api/pmd/world/ticket`, answered, for a look at what was sent. */
+function mint(http: HttpTestingController) {
+    return answerPmdApi(http, 'POST', TICKET, { body: { ticket: 'signed.ticket.here', expiresIn: 60 } }).request;
 }
 
 describe('WorldConfigService', () => {
     const worldUrl = environment.worldUrl;
     afterEach(() => {
         environment.worldUrl = worldUrl;
-        vi.unstubAllGlobals();
     });
 
     it('is the environment until a test relay is set', () => {
@@ -66,34 +68,50 @@ describe('WorldConfigService', () => {
 });
 
 describe('WorldTicketService', () => {
-    afterEach(() => vi.unstubAllGlobals());
+    let http: HttpTestingController | undefined;
+    afterEach(() => {
+        http?.verify();
+        http = undefined;
+    });
 
     it('refuses a signed-out player with auth, and asks api-time nothing', async () => {
-        const { tickets, fetch } = build(false);
-        await expect(tickets.ticket()).rejects.toBeInstanceOf(WorldTicketRefusal);
-        expect(fetch).not.toHaveBeenCalled();
+        const built = build(false);
+        http = built.http;
+        await expect(built.tickets.ticket()).rejects.toBeInstanceOf(WorldTicketRefusal);
+        http.expectNone(TICKET);
     });
 
     it('asks with the cookie session when there is one, and no Authorization header', async () => {
-        const { tickets, fetch } = build(true);
-        await expect(tickets.ticket()).resolves.toBe('signed.ticket.here');
-        expect(fetch).toHaveBeenCalledWith(
-            '/api/pmd/world/ticket',
-            expect.objectContaining({ method: 'POST', credentials: 'include' }),
-        );
-        const init = fetch.mock.calls[0][1] as RequestInit;
-        expect(new Headers(init.headers).has('Authorization')).toBe(false);
+        const built = build(true);
+        http = built.http;
+        const ticket = built.tickets.ticket();
+        const request = mint(http);
+        await expect(ticket).resolves.toBe('signed.ticket.here');
+        expect(request.method).toBe('POST');
+        expect(request.withCredentials).toBe(true);
+        expect(request.headers.has('Authorization')).toBe(false);
     });
 
     it('asks a test relay with credentials too, and no Authorization header', async () => {
-        const { config, tickets, fetch } = build(false);
-        config.useTestRelay('ws://localhost:44647');
-        await expect(tickets.ticket()).resolves.toBe('signed.ticket.here');
-        expect(fetch).toHaveBeenCalledWith(
-            '/api/pmd/world/ticket',
-            expect.objectContaining({ method: 'POST', credentials: 'include' }),
-        );
-        const init = fetch.mock.calls[0][1] as RequestInit;
-        expect(new Headers(init.headers).has('Authorization')).toBe(false);
+        const built = build(false);
+        http = built.http;
+        built.config.useTestRelay('ws://localhost:44647');
+        const ticket = built.tickets.ticket();
+        const request = mint(http);
+        await expect(ticket).resolves.toBe('signed.ticket.here');
+        expect(request.method).toBe('POST');
+        expect(request.withCredentials).toBe(true);
+        expect(request.headers.has('Authorization')).toBe(false);
+    });
+
+    it('ends the room on 403 world_closed, and is one failed attempt on 503 world_not_configured', async () => {
+        const built = build(true);
+        http = built.http;
+        const closed = built.tickets.ticket();
+        answerPmdApi(http, 'POST', TICKET, { status: 403, body: { code: 'world_closed' } });
+        await expect(closed).rejects.toMatchObject({ reason: 'closed' });
+        const unconfigured = built.tickets.ticket();
+        answerPmdApi(http, 'POST', TICKET, { status: 503, body: { code: 'world_not_configured' } });
+        await expect(unconfigured).rejects.toBeInstanceOf(WorldTicketError);
     });
 });

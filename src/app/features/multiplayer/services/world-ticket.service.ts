@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
+import { PmdWorldService } from '@singularity/contracts/angular';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { WorldTicketRefusal } from '../lib/world-room';
 import { WorldConfigService } from './world-config.service';
-import { pmdRequest } from '../../../shared/lib/http/pmd-request';
+import { pmdCall } from '../../../shared/lib/http/pmd-call';
 
 const TICKET_TIMEOUT_MS = 8_000;
 
@@ -16,7 +17,7 @@ export class WorldTicketError extends Error {
 /**
  * api-time's 60-second world ticket (doc 50 §8, the `/auth/sse-token`
  * pattern): `POST /pmd/world/ticket` with the player's session cookies
- * (`pmdRequest`), answered with
+ * (`pmdMintWorldTicket`), answered with
  * `{ ticket, expiresIn }`. `WorldRoom` asks for one only when it has no
  * `resume` token, so an api-time outage strands nobody already in a world.
  *
@@ -25,20 +26,20 @@ export class WorldTicketError extends Error {
  * "Lost connection to Zosma". Two rejections are answers instead, and end
  * the room at once (`WorldTicketRefusal`): no session is `auth` ("Sign in to
  * join Zosma"), and api-time's `world_closed` beta gate is `closed`, which
- * hides the Zosma row (doc 50 §7.3).
+ * hides the Zosma row (doc 50 §7.3). A 503 `world_not_configured` (no
+ * ticket key on api-time) is no answer: one failed attempt, like any 5xx.
  */
 @Injectable({ providedIn: 'root' })
 export class WorldTicketService {
     private readonly auth = inject(PmdAuthService);
     private readonly config = inject(WorldConfigService);
+    private readonly api = inject(PmdWorldService);
 
     async ticket(): Promise<string> {
         // A test relay's ticket is the suite's stub, which needs no session
         // (`WorldConfigService.ticketsWithoutSession`).
         if (!this.auth.isSignedIn() && !this.config.ticketsWithoutSession()) throw new WorldTicketRefusal('auth');
-        const answer = await pmdRequest({
-            path: '/pmd/world/ticket',
-            method: 'POST',
+        const answer = await pmdCall(context => this.api.pmdMintWorldTicket('response', false, { context }), {
             timeoutMs: TICKET_TIMEOUT_MS,
             session: this.auth,
         });

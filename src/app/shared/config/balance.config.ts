@@ -5463,6 +5463,15 @@ export const GIFTS = {
 } as const;
 
 /**
+ * The friends list (doc 19 §4): one timeout for the two list reads and the
+ * four answers (send, accept, decline, remove). Each is one api-time hop, so
+ * the Post's 6s, like a gift. One that runs out reads as offline.
+ */
+export const FRIENDS = {
+    requestTimeoutMs: 6_000,
+} as const;
+
+/**
  * Minecraft account link (Options → Minecraft): how this client paces the
  * `/minecraft/account-link` routes. The code's five-minute life, the
  * one-time disclosure and the rate buckets are api-time's; only the client's
