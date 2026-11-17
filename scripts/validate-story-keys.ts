@@ -279,7 +279,7 @@ const LOG_WEATHER_FLAVORS = [
  */
 function statusTypes(): string[] {
     const source = readFileSync(
-        join(SRC, 'app/features/dungeon/lib/turn-system/entity-types.ts'),
+        join(SRC, 'app/shared/types/status.ts'),
         'utf-8',
     );
     const block = source.slice(
@@ -289,7 +289,7 @@ function statusTypes(): string[] {
     const types = [...block.matchAll(/\|\s*'([a-zA-Z]+)'/g)].map(match => match[1]);
     if (types.length < 30) {
         fail(
-            `entity-types.ts yielded only ${types.length} StatusType members — ` +
+            `shared/types/status.ts yielded only ${types.length} StatusType members — ` +
                 'the union reader is stale (did the type move or change shape?)',
         );
     }

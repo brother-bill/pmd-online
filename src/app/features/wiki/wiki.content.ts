@@ -1439,7 +1439,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Every condition the engine tracks, how long it lasts, and which ones the original games have that this one does not. Conditions are per-Pokémon states, not battle-long afflictions — there is no switching out to shed one.',
         sources: [
             'src/app/features/dungeon/lib/turn-system/status-engine.ts',
-            'src/app/features/dungeon/lib/turn-system/entity-types.ts',
+            'src/app/shared/types/status.ts',
             'src/app/shared/config/balance.config.ts',
             'src/app/features/dungeon/lib/badges/status-badge-rig.ts',
         ],
