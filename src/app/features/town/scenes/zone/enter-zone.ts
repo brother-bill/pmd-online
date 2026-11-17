@@ -32,8 +32,7 @@ export async function enterZone(
     if (!await zoneMapAvailable(slug, fetchMap)) return false;
     const scene = currentScene();
     if (!scene?.transitionTo) return false;
-    const { ZoneScene } = await import('./zone.scene');
-    await scene.transitionTo(Scenes.Zone, ZoneScene, { slug });
+    await scene.transitionTo(Scenes.Zone, { slug });
     return true;
 }
 
@@ -46,7 +45,6 @@ export async function enterZone(
 export async function returnToSquare(scene: BaseScene | undefined): Promise<boolean> {
     if (!zoneDevToolsOpen()) return false;
     if (!scene?.transitionTo || scene.scene.key === Scenes.HubWorld) return false;
-    const { HubWorldScene } = await import('../hub-world/hub-world.scene');
-    await scene.transitionTo(Scenes.HubWorld, HubWorldScene, { from: 'zone' });
+    await scene.transitionTo(Scenes.HubWorld, { from: 'zone' });
     return true;
 }

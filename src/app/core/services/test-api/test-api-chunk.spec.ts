@@ -31,7 +31,7 @@ const APP_ROOT = ['.', 'apps/pmd-online']
 const SRC = join(APP_ROOT, 'src');
 const TEST_API_DIR = join(SRC, 'app/core/services/test-api');
 const TEST_API = join(TEST_API_DIR, 'test-api.service.ts');
-const GATE = join(SRC, 'app/features/dev-tools/services/debug-tools.service.ts');
+const GATE = join(SRC, 'app/shell/test-api-loader.ts');
 const HOOKS = join(TEST_API_DIR, 'test-api-hooks.service.ts');
 
 /** Every static import's module path, `import type` excluded (it is erased). */

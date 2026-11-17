@@ -55,9 +55,9 @@ describe('district recovery is before any staging admission', () => {
 
 it('routes a recovered non-Plot visit to the actual owner Plot before any layout admission', async () => {
     const f = fixture(); f.scene.scene.key = Scenes.HubWorld;
-    f.scene.addInjectableSceneIfNotExists = vi.fn(async (key: string) => key);
+    f.scene.ensureScene = vi.fn(async (key: string) => key);
     await f.create();
-    expect(f.scene.addInjectableSceneIfNotExists).toHaveBeenCalledWith(Scenes.Plot, expect.any(Function));
+    expect(f.scene.ensureScene).toHaveBeenCalledWith(Scenes.Plot);
     expect(f.scene.transitionToKey).toHaveBeenCalledWith(Scenes.Plot, {}); expect(f.reset).not.toHaveBeenCalled();
 });
 it('keeps a failed intent read blocked and closes its owned notice on shutdown without routing', async () => {

@@ -1,13 +1,5 @@
 import type { DialogService } from '../../../core/services/dialog/dialog.service';
-
-/** Which tab the story browser opens on. */
-export type StoryDevTab = 'overview' | 'story' | 'script' | 'dialogs' | 'flags' | 'coverage';
-
-/** What the story browser is opened with: a tab, and a line to show (a refusal from the last action). */
-export interface StoryDevPanelData {
-    tab?: StoryDevTab;
-    status?: string;
-}
+import type { StoryDevPanelData } from './story-dev-panel-data';
 
 /**
  * Open Dev tools → Story → Story browser. The dialog is a lazy chunk:

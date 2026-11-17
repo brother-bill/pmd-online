@@ -38,7 +38,7 @@ export class SparArenaEntryService {
                 ) return;
                 this.run.startSparring(payload);
                 this.dialogs.closeAll();
-                void scene.transitionTo(Scenes.Dungeon, DungeonScene);
+                void scene.transitionTo(Scenes.Dungeon);
             });
         });
         // A start that some seat never acknowledged is called off (doc 39

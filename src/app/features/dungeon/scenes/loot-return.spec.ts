@@ -153,7 +153,7 @@ describe('expedition loot comes home to the bag', () => {
             allyRoster: new Map([['partner', {}]]),
             tutorialCoachAbort: new AbortController(),
             persistLeader: vi.fn(async () => {}), cleanupTurnSystem: vi.fn(), changeScene: vi.fn(), transitionTo: vi.fn(async () => {}),
-            addInjectableSceneIfNotExists: vi.fn(async () => Scenes.Plot), transitionToKey: vi.fn(),
+            ensureScene: vi.fn(async () => Scenes.Plot), transitionToKey: vi.fn(),
         });
         DungeonScene.prototype['registerTutorialSkip'].call(scene);
         return { scene, owner: register.mock.calls[0][0], player, engine };
@@ -278,7 +278,7 @@ describe('expedition loot comes home to the bag', () => {
     it('does not hand a replacement account to Plot when target scene registration resolves late', async () => {
         const { scene, owner } = tutorialScene(); expect(owner.admit()).toBe(true); owner.retire();
         let release!: (key: Scenes) => void;
-        scene.addInjectableSceneIfNotExists = vi.fn(() => new Promise<Scenes>(resolve => { release = resolve; }));
+        scene.ensureScene = vi.fn(() => new Promise<Scenes>(resolve => { release = resolve; }));
         const route = owner.routeHome();
         scene.auth.accountVersion++; release(Scenes.Plot); await route;
         expect(scene.transitionToKey).not.toHaveBeenCalled();

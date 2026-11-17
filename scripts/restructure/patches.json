@@ -232,7 +232,7 @@
     {
         "file": "src/app/core/services/test-api/test-api-chunk.spec.ts",
         "find": "join(SRC, 'app/core/services/debug-tools/debug-tools.service.ts')",
-        "replace": "join(SRC, 'app/features/dev-tools/services/debug-tools.service.ts')"
+        "replace": "join(SRC, 'app/shell/test-api-loader.ts')"
     },
     {
         "file": "scripts/validate-story-keys.ts",

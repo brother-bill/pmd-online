@@ -36,6 +36,34 @@ To remove one: move the piece several features share down into `core/` or
 `shared/`, or have the feature hand itself to the platform (a registry, an
 injection token) instead of being named by it.
 
+Above both sits the shell, `src/app/shell/`: the composition root, the few
+files that know every feature at once. It hands them to the platform through
+a token that `app.config.ts` provides (`provideGameScenes`, the scene
+catalog's list; `provideTestApiLoader`, the test API's one `import()`), and
+nothing below imports it back (`pmd/no-shell-import`).
+
+No import cycle at run time, anywhere in `src/app`
+(`scripts/check-import-cycles.mjs`, run by `pnpm run lint`; `--list` prints
+them). The six there were went like this, and a new one goes the same way,
+never by a lazy `injector.get()` or an `import()` used to dodge the loop:
+
+- Scenes imported the scenes they lead to. A handoff now names its target
+  by key (`BaseScene.transitionTo(Scenes.Plot)`), and `SceneCatalog` holds
+  the classes, filled from `shell/game-scenes.ts`.
+- The multiplayer log looked floor sync up lazily to watch it. Floor sync
+  now reports to the log (`MpEventLogService.noteFloor`): the lower service
+  exposes a method, the upper one calls it.
+- The developer gate imported the test API it gates. The shell provides the
+  loader (`TEST_API_LOADER`).
+- Two files that each needed a piece of the other: the piece moved to a file
+  of its own (`district-painting-frame.ts`, `kitchen-layout-validator.ts`,
+  `story-dev-panel-data.ts`), or to the file whose job it was
+  (`readGroundSurfaces` into `district-map.ts`).
+
+The same script counts the files caught in a cycle once type-only imports
+count (271, nearly all one knot through the dungeon's types) and lets that
+number only fall.
+
 Not ruled yet: one feature importing another's internals. Town, home and
 the dungeon import each other heavily (plots are districts, the square
 starts a run), and a rule there needs each feature to say what it exports

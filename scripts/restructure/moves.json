@@ -277,5 +277,8 @@
     ["src/app/shared/components/dialog/map-browser-dialog", "src/app/features/dev-tools/ui/dialog/map-browser-dialog"],
     ["src/app/shared/config/map-preview-registry.spec.ts", "src/app/features/dev-tools/config/map-preview-registry.spec.ts"],
     ["src/app/shared/config/map-preview-registry.ts", "src/app/features/dev-tools/config/map-preview-registry.ts"],
-    ["src/app/shared/config/sprite-coverage.ts", "src/app/features/dev-tools/config/sprite-coverage.ts"]
+    ["src/app/shared/config/sprite-coverage.ts", "src/app/features/dev-tools/config/sprite-coverage.ts"],
+    ["src/app/core/components/phaser-game/phaser-game.component.html", "src/app/shell/phaser-game/phaser-game.component.html"],
+    ["src/app/core/components/phaser-game/phaser-game.component.scss", "src/app/shell/phaser-game/phaser-game.component.scss"],
+    ["src/app/core/components/phaser-game/phaser-game.component.ts", "src/app/shell/phaser-game/phaser-game.component.ts"]
 ]

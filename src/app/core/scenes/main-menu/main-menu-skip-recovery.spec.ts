@@ -29,7 +29,7 @@ function fixture() {
         skipRecovery: { recoverPending: recover }, saveService: { isQuizCompleted: quiz },
         userService: { hasPokemon: () => false }, storyState: { hasBeat: async () => true, cast: async () => null },
         homeArrival: { coldStartAtHome: async () => true }, trans: { instant: (key: string) => key },
-        dialogService: { open: notice }, addInjectableSceneIfNotExists: vi.fn(async (key: string) => key),
+        dialogService: { open: notice }, ensureScene: vi.fn(async (key: string) => key),
         transitionToKey: vi.fn(),
     });
     return { scene, auth, db, events, recover, quiz, notice, play: () => scene['changeScene']() as Promise<void> };

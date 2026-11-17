@@ -2007,8 +2007,7 @@ export class TestApiService implements TestApiHookSink {
                 const scene = this.scenes.getCurrentScene();
                 if (!scene) return false;
                 this.run.startTutorialRun(seed);
-                const { DungeonScene } = await import('../../../features/dungeon/scenes/dungeon.scene');
-                await (scene as BaseScene).transitionTo(Scenes.Dungeon, DungeonScene);
+                await (scene as BaseScene).transitionTo(Scenes.Dungeon);
                 return true;
             },
             tutorialState: () => {
@@ -2141,7 +2140,7 @@ export class TestApiService implements TestApiHookSink {
             },
             /** Walk into a region map by its scene key (`SaltlightScene`, doc 68 §5). Dev and e2e builds only. */
             enterRegion: async (key: string) => {
-                const { enterRegion } = await import('../../../features/town/scenes/region/region-scene-loaders');
+                const { enterRegion } = await import('../../../features/town/scenes/region/region-scene-keys');
                 return enterRegion(() => this.scenes.getCurrentScene() as BaseScene | undefined, key, isDevMode() || environment.debugHooks);
             },
             /**

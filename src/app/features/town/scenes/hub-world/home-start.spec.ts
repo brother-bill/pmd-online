@@ -21,7 +21,7 @@ describe('home start and square arrival', () => {
             userService: { hasPokemon: () => true },
             storyState: { hasBeat: async () => true },
             homeArrival: { coldStartAtHome: async () => atHome },
-            addInjectableSceneIfNotExists: add,
+            ensureScene: add,
             transitionToKey: transition,
         });
         await (MainMenuScene.prototype as unknown as { changeScene(): Promise<void> }).changeScene.call(scene);

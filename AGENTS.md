@@ -1136,6 +1136,19 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   shrink).
 - A feature's dialog goes in `ui/dialog/`: the dialog audits sweep that
   folder and no other feature folder.
+- `src/app/shell/` is the composition root: the few files that know every
+  feature at once and hand them to the platform through a token (the scene
+  list, the test API's loader). `app.config.ts` provides them. Nothing under
+  `core/`, `shared/` or `features/` imports the shell (`pmd/no-shell-import`).
+- A scene leaves for another by key: `this.transitionTo(Scenes.Plot, data)`
+  (`transitionToLazy` for a scene that is its own chunk). The class comes
+  from the scene catalog, so a scene never imports another scene; a new
+  scene is added to `shell/game-scenes.ts`.
+- No import cycles at run time (`scripts/check-import-cycles.mjs`, part of
+  `pnpm run lint`). Do not get out of one with a lazy `injector.get()` or an
+  `import()`: fix the direction. Move the shared piece to a file both sides
+  import, have the lower service expose a method the upper one calls, or
+  provide it from the shell.
 - Moving files: `scripts/restructure/README.md` (the move tool, the path
   checks to run after it).
 

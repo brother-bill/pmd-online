@@ -2,16 +2,12 @@ import { TutorialSkipService } from '../../../features/story/services/tutorial-s
 import { DatabaseService } from '../../services/database/database.service';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { StoryTextDialogComponent } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { PlotScene } from '../../../features/home/scenes/plot.scene';
 import { HomeArrivalService } from '../../../features/home/services/home-arrival.service';
 import { UserService } from '../../services/user/user.service';
 import { effect, inject, Injector } from '@angular/core';
 import type { EffectRef } from '@angular/core';
-import { BaseScene } from '../index';
+import { BaseScene } from '../base/base.scene';
 import { MenuControllerService } from '../../services/menu/menu-controller.service';
-import { HubWorldScene } from '../index';
-import { PersonalityQuizScene } from '../index';
-import { BeachIntroScene } from '../../../features/story/scenes/beach-intro/beach-intro.scene';
 import { beachOwed } from '../../../features/story/scenes/beach-intro/intro-owed';
 import { StoryStateService } from '../../../features/story/services/story-state.service';
 import { Scenes } from '../../../shared/enums/scenes';
@@ -222,26 +218,20 @@ export class MainMenuScene extends BaseScene {
             if (!owned()) return;
             let nextSceneKey: string;
             if (!quizDone && !this.userService.hasPokemon()) {
-                nextSceneKey = await this.addInjectableSceneIfNotExists(
-                    Scenes.PersonalityQuiz,
-                    PersonalityQuizScene,
-                );
+                nextSceneKey = await this.ensureScene(Scenes.PersonalityQuiz);
             } else if (owesIntro) {
                 // Quiz done, the beach not: a first run that closed the tab on
                 // the beach (the cold open or the plea), or a save from the old
                 // order that met the plea in the square, goes back to the beach,
                 // not past it.
-                nextSceneKey = await this.addInjectableSceneIfNotExists(
-                    Scenes.BeachIntro,
-                    BeachIntroScene,
-                );
+                nextSceneKey = await this.ensureScene(Scenes.BeachIntro);
             } else if (atHome) {
                 // District exits and party follow handoffs expect the square registered.
-                await this.addInjectableSceneIfNotExists(Scenes.HubWorld, HubWorldScene);
+                await this.ensureScene(Scenes.HubWorld);
                 if (!owned()) return;
-                nextSceneKey = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);
+                nextSceneKey = await this.ensureScene(Scenes.Plot);
             } else {
-                nextSceneKey = await this.addInjectableSceneIfNotExists(Scenes.HubWorld, HubWorldScene);
+                nextSceneKey = await this.ensureScene(Scenes.HubWorld);
             }
 
             if (!owned()) return;

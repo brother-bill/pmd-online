@@ -7,7 +7,7 @@ import { DungeonScene } from './dungeon.scene';
  * A second trip into the dungeon does not run the first trip's frame
  * listeners again (audit PMD-03, 2026-11).
  *
- * The scene is made once (`addInjectableSceneIfNotExists`) and every handoff
+ * The scene is made once (`ensureScene`) and every handoff
  * keeps it (`remove: false`), so each visit runs `onCreate` again on the SAME
  * `events` emitter. Its eight `update`/`postupdate` listeners were raw
  * `this.events.on` closures that nothing removed before `handleDestroy`, so

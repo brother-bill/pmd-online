@@ -28,6 +28,7 @@ import {
     roundEngine,
 } from '../../../../testing/floor-sync-net.harness';
 import type { FakePresence } from '../../../../testing/floor-sync-net.harness';
+import { SILENT_MP_EVENT_LOG } from '../../../../testing/mp-event-log.fake';
 
 /**
  * F2 and F3 (see docs/audit/2026-09-11-p2p-plumbing.md).
@@ -720,7 +721,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         const peerSession = Object.assign(new FakeSession(), { selfId: PEER });
         peerSession.presence = [dungeonPresence(SELF, 1), dungeonPresence(VICTIM, 1)];
         const guest = Injector.create({
-            providers: [FloorSyncService, { provide: PartySessionService, useValue: peerSession }],
+            providers: [FloorSyncService, SILENT_MP_EVENT_LOG, { provide: PartySessionService, useValue: peerSession }],
         }).get(FloorSyncService);
         guest.startFloor(1);
         guest.seedExpectedPeers([

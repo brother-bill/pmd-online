@@ -78,7 +78,8 @@ import { cafeLevel, unlockedDishes } from '../../../restaurant/lib/economy/resta
 import { cosmeticKey, slotKey } from '../../../restaurant/ui/summary/restaurant-summary.model';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TownLightingService } from '../../../town/services/town-lighting.service';
-import { type StoryDevTab, openStoryDevPanel } from '../../../story/services/open-story-dev-panel';
+import { openStoryDevPanel } from '../../../story/services/open-story-dev-panel';
+import type { StoryDevTab } from '../../../story/services/story-dev-panel-data';
 import { spriteLoadMeter } from '../../../dungeon/lib/dungeon-player/sprite-load-meter';
 import { SpriteViewerEntryComponent } from '../dialog/sprite-viewer-dialog/sprite-viewer-entry.component';
 import { SaveSlotsDevRowComponent } from '../../../../shared/components/dialog/audio-settings-dialog/save-slots-dev-row.component';

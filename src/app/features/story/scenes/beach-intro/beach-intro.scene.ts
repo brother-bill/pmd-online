@@ -8,9 +8,6 @@ import { inject } from '@angular/core';
 import Phaser from 'phaser';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BaseScene } from '../../../../core/scenes/base/base.scene';
-import { HubWorldScene } from '../../../town/scenes/hub-world/hub-world.scene';
-import { DungeonScene } from '../../../dungeon/scenes/dungeon.scene';
-import { PlotScene } from '../../../home/scenes/plot.scene';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
@@ -186,7 +183,7 @@ export class BeachIntroScene extends BaseScene {
      */
     override returnToDebugHub(): boolean {
         if (this.scene.get(Scenes.HubWorld)) return super.returnToDebugHub();
-        void this.transitionTo(Scenes.HubWorld, HubWorldScene, {});
+        void this.transitionTo(Scenes.HubWorld, {});
         return true;
     }
 
@@ -293,7 +290,7 @@ export class BeachIntroScene extends BaseScene {
                     },
                     routeHome: async () => {
                         if (!current() || !solo()) return;
-                        const target = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);
+                        const target = await this.ensureScene(Scenes.Plot);
                         if (current() && solo()) this.transitionToKey(target);
                     },
                 });
@@ -336,10 +333,10 @@ export class BeachIntroScene extends BaseScene {
         // instead, where the parent asks them to come back alone.
         if (answer === 'go' && solo()) {
             this.run.startTutorialRun();
-            await this.transitionTo(Scenes.Dungeon, DungeonScene);
+            await this.transitionTo(Scenes.Dungeon);
             return;
         }
-        await this.transitionTo(Scenes.HubWorld, HubWorldScene, answer ? { pleaUnanswered: true } : {});
+        await this.transitionTo(Scenes.HubWorld, answer ? { pleaUnanswered: true } : {});
     }
 
     /**

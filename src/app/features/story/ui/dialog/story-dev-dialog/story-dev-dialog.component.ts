@@ -5,8 +5,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { STORY_DEV_REFUSALS, StoryDevService } from '../../../services/story-dev.service';
 import type { StoryDevRefusal } from '../../../services/story-dev.service';
 import { StoryDevCoverageService } from '../../../services/story-dev-coverage.service';
-import { openStoryDevPanel } from '../../../services/open-story-dev-panel';
-import type { StoryDevPanelData, StoryDevTab } from '../../../services/open-story-dev-panel';
+import type { StoryDevPanelData, StoryDevTab } from '../../../services/story-dev-panel-data';
 import type { OverviewAction, OverviewRow, OverviewSection } from '../../../services/game-overview';
 import { MapBrowserDialogComponent } from '../../../../dev-tools/ui/dialog/map-browser-dialog/map-browser-dialog.component';
 import { STORY_QUESTS } from '../../../config/story-quests';
@@ -455,7 +454,12 @@ export class StoryDevDialogComponent {
         }
         this.dialogRef.close();
         const ok = await this.dev.restoreRealSave();
-        if (!ok) await openStoryDevPanel(this.dialogs, { status: 'Could not restore: no readable parked save, or still busy.' });
+        if (!ok) this.reopen({ status: 'Could not restore: no readable parked save, or still busy.' });
+    }
+
+    /** This browser again, after it closed for an action that then refused. */
+    private reopen(data: StoryDevPanelData): void {
+        this.dialogs.open<StoryDevDialogComponent, StoryDevPanelData>(StoryDevDialogComponent, { data });
     }
 
     /** Cancel on the strip: the action under way ends at its next poll. */
@@ -485,7 +489,7 @@ export class StoryDevDialogComponent {
         this.dialogRef.close();
         const refusal = await work();
         if (refusal && REOPEN_ON.has(refusal)) {
-            await openStoryDevPanel(this.dialogs, { tab: this.tab(), status: this.reasonFor(refusal) ?? STORY_DEV_REFUSALS[refusal] });
+            this.reopen({ tab: this.tab(), status: this.reasonFor(refusal) ?? STORY_DEV_REFUSALS[refusal] });
         }
     }
 

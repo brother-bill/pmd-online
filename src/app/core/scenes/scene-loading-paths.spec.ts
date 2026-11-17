@@ -16,6 +16,7 @@ import { SceneLoadingService } from '../services/scene/scene-loading.service';
 import { CONNECTION_HEALTH } from '../services/scene/connection-health';
 import { SceneService } from '../services/scene/scene.service';
 import { InjectableService } from '../services/injectable/injectable.service';
+import { SceneCatalog } from './scene-catalog';
 import { LoggerService } from '../services/logger/logger.service';
 import { CrashReportService } from '../services/crash-report/crash-report.service';
 import { BALANCE } from '../../shared/config/balance.config';
@@ -60,7 +61,7 @@ const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; ro
             'Square → Beach (plea owed)', 'Square → Plot (tutorial plot)', 'Square → Plot (plot grant)', 'Square → Dungeon (the gate)',
             "Square → a region's own map (the gate's Visit, doc 69 R2; a scene registered at boot)",
             "Square → a region's own map (a lazily loaded region chunk, doc 68 §5)"] },
-    { file: 'features/town/scenes/region/region-scene-loaders.ts', calls: { transitionToLazy: 1 },
+    { file: 'features/town/scenes/region/region-scene-keys.ts', calls: { transitionToLazy: 1 },
         routes: ['Test API → a region map (enterRegion)'] },
     { file: 'features/town/scenes/district/district.scene.ts', calls: { transitionToKey: 4 },
         routes: ['Any town map → Main menu (skip recovery failed)', 'Any town map → Plot (skip home pending)',
@@ -93,8 +94,8 @@ const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; ro
         routes: ['Developer map browser → a map'] },
     { file: 'features/story/services/story-dev.service.ts', calls: { transitionTo: 1 },
         routes: ['Story dev → a scene'] },
-    { file: 'core/scenes/base/base.scene.ts', calls: { transitionTo: 1, transitionToKey: 3, transitionToLazy: 1 },
-        routes: ['transitionTo → transitionToKey', 'transitionToLazy → transitionTo (and its Retry)',
+    { file: 'core/scenes/base/base.scene.ts', calls: { transitionToKey: 3, transitionToLazy: 1 },
+        routes: ['transitionTo / transitionToLazy → transitionToKey (handOff)', "transitionToLazy's Retry",
             'test reset → Square', 'the curtain\'s way out → Main menu'] },
 ];
 
@@ -217,9 +218,14 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
         vi.unstubAllGlobals();
     });
 
+    /** The doors these tests open: a fresh catalog a test fills with its own chunk. */
+    let catalog: SceneCatalog;
+
     function scene<T extends Room>(Kind: new (key: string) => T, key: string): T {
+        catalog = new SceneCatalog();
         const injector = Injector.create({
             providers: [
+                { provide: SceneCatalog, useValue: catalog },
                 { provide: SceneLoadingService, useValue: loading },
                 { provide: SceneService, useValue: { setCurrentScene: () => {}, getCurrentScene: () => undefined } },
                 { provide: InjectableService, useValue: {} },
@@ -325,8 +331,9 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
 
     it('a door fades the room out under the curtain while its chunk downloads, then hands off', async () => {
         const grounds = scene(Room, Scenes.DistrictNorth);
-        const handoff = vi.spyOn(grounds, 'transitionTo').mockResolvedValue();
-        const going = grounds.transitionToLazy(Scenes.Restaurant, async () => Room);
+        const handoff = vi.spyOn(grounds as unknown as { handOff(): Promise<void> }, 'handOff').mockResolvedValue();
+        catalog.register({ [Scenes.Restaurant]: { load: async () => Room } });
+        const going = grounds.transitionToLazy(Scenes.Restaurant);
         expect(loading.curtain()).toMatchObject({ target: Scenes.Restaurant, coverMs: BALANCE.sceneLoading.coverMs });
         await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.coverMs - 1);
         expect(handoff).not.toHaveBeenCalled();
@@ -337,9 +344,10 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
 
     it('a door whose chunk is still coming when the player picks Main menu never hands off', async () => {
         const grounds = scene(Room, Scenes.DistrictNorth);
-        const handoff = vi.spyOn(grounds, 'transitionTo').mockResolvedValue();
+        const handoff = vi.spyOn(grounds as unknown as { handOff(): Promise<void> }, 'handOff').mockResolvedValue();
         let arrive!: (kind: typeof Room) => void;
-        const going = grounds.transitionToLazy(Scenes.Club, () => new Promise<typeof Room>(resolve => { arrive = resolve; }));
+        catalog.register({ [Scenes.Club]: { load: () => new Promise<typeof Room>(resolve => { arrive = resolve; }) } });
+        const going = grounds.transitionToLazy(Scenes.Club);
         await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs - 1);
         loading.clear(); // what Main menu does before its own handoff
         arrive(Room);
@@ -349,9 +357,10 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
 
     it('a door whose chunk never lands is given up at the time limit: no curtain, no late handoff', async () => {
         const grounds = scene(Room, Scenes.DistrictNorth);
-        const handoff = vi.spyOn(grounds, 'transitionTo').mockResolvedValue();
+        const handoff = vi.spyOn(grounds as unknown as { handOff(): Promise<void> }, 'handOff').mockResolvedValue();
         let arrive!: (kind: typeof Room) => void;
-        const going = grounds.transitionToLazy(Scenes.Club, () => new Promise<typeof Room>(resolve => { arrive = resolve; }));
+        catalog.register({ [Scenes.Club]: { load: () => new Promise<typeof Room>(resolve => { arrive = resolve; }) } });
+        const going = grounds.transitionToLazy(Scenes.Club);
         await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs);
         expect(loading.curtain()).toBeNull();
         arrive(Room);

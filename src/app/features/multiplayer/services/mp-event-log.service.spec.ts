@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { effect, signal, untracked } from '@angular/core';
 import { NEVER } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import type { joinRoom } from 'trystero';
@@ -130,6 +130,11 @@ function harness() {
     });
     const session = TestBed.inject(PartySessionService);
     const log = TestBed.inject(MpEventLogService);
+    // What the real `FloorSyncService` does with its three signals.
+    TestBed.runInInjectionContext(() => effect(() => {
+        const host = floor.hostId(), desync = floor.desync(), recovering = floor.recovering();
+        untracked(() => log.noteFloor(host, desync, recovering));
+    }));
     const socket = (): FakeWorldSocket => sockets.at(-1)!;
 
     async function enterWorld(peers: { id: string; d: object }[]) {

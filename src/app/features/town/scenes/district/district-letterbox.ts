@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { addPaintingFrame } from './district-plumbing';
+import { addPaintingFrame } from './district-painting-frame';
 
 /**
  * Outdoor maps smaller than the camera (owner, 2026-10-21).

@@ -2,6 +2,7 @@ import { createAngularConfig } from '../../eslint.angular-base.config.mjs';
 import a11yConfig from '../../eslint.angular-a11y.config.mjs';
 import noGlobalPhaser from './eslint-rules/no-global-phaser.mjs';
 import noFeatureImport from './eslint-rules/no-feature-import.mjs';
+import noShellImport from './eslint-rules/no-shell-import.mjs';
 import noRawFrameListener from './eslint-rules/no-raw-frame-listener.mjs';
 import interactionStyles, { plainTextParser } from './eslint-rules/no-component-interaction-styles.mjs';
 import focusableHasRing from './eslint-rules/focusable-has-ring.mjs';
@@ -13,6 +14,7 @@ const pmd = {
     rules: {
         'no-global-phaser': noGlobalPhaser,
         'no-feature-import': noFeatureImport,
+        'no-shell-import': noShellImport,
         'no-raw-frame-listener': noRawFrameListener,
         'no-component-interaction-styles': interactionStyles,
         'focusable-has-ring': focusableHasRing,
@@ -152,6 +154,14 @@ overridden.push({
     files: ['src/app/core/**/*.ts', 'src/app/shared/**/*.ts'],
     ignores: ['**/*.spec.ts'],
     rules: { 'pmd/no-feature-import': 'error' },
+});
+
+// The shell is the composition root: it imports everything, and nothing
+// below it imports it back (eslint-rules/no-shell-import.mjs).
+overridden.push({
+    files: ['src/app/core/**/*.ts', 'src/app/shared/**/*.ts', 'src/app/features/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: { 'pmd/no-shell-import': 'error' },
 });
 
 export default overridden;

@@ -1,6 +1,4 @@
-import { PlotScene } from '../../home/scenes/plot.scene';
 import { wheelReachesCamera } from '../lib/wheel-target';
-import { BeachIntroScene } from '../../story/scenes/beach-intro/beach-intro.scene';
 import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../story/services/tutorial-skip-controls.service';
 import type { TutorialSkipSettlement } from '../../../core/services/database/database.service';
 import { buildMemoryRoom, type MemoryRoom } from '../lib/tutorial/memory-room';
@@ -56,7 +54,7 @@ import { DialogDungeonGeneratorComponent } from '../ui/dialog/dialog-dungeon-gen
 import { openSpriteViewer } from '../../dev-tools/services/open-sprite-viewer';
 import { inject, signal } from '@angular/core';
 import { MenuControllerService } from '../../../core/services/menu/menu-controller.service';
-import { BaseScene } from '../../../core/scenes/index';
+import { BaseScene } from '../../../core/scenes/base/base.scene';
 import { Scenes } from '../../../shared/enums/scenes';
 import type { DungeonGenerationResult } from '../../../shared/types/dungeon-generation';
 import { AssetService } from '../../../core/services/asset.service';
@@ -5998,7 +5996,7 @@ export class DungeonScene extends BaseScene {
             },
             routeHome: async () => {
                 if (!current()) return;
-                const target = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);
+                const target = await this.ensureScene(Scenes.Plot);
                 if (current()) this.transitionToKey(target);
             },
         });
@@ -6043,9 +6041,9 @@ export class DungeonScene extends BaseScene {
         this.run.endRun();
         this.cleanupTurnSystem();
         this.dungeonTurnStore.endDungeon();
-        if (home) void this.transitionTo(Scenes.Plot, PlotScene);
+        if (home) void this.transitionTo(Scenes.Plot);
         else if (this.tutorialChildFound) this.changeScene();
-        else void this.transitionTo(Scenes.BeachIntro, BeachIntroScene);
+        else void this.transitionTo(Scenes.BeachIntro);
     }
 
     /** The tutorial's plot (`HomeDeedsService.grantTutorialPlot`): true once the home is owned. */

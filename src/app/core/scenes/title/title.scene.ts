@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { inject } from '@angular/core';
-import { BaseScene } from '../index';
+import { BaseScene } from '../base/base.scene';
 import { Scenes } from '../../../shared/enums/scenes';
 import { TranslationService } from '@singularity/ngx-utils';
 import { MusicService } from '../../services/music/music.service';

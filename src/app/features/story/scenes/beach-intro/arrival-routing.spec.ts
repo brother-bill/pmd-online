@@ -45,7 +45,7 @@ function menu(opts: SaveOpts & { quizDone: boolean; atHome?: boolean }) {
         userService: { hasPokemon: () => false },
         storyState: storyState(opts),
         homeArrival: { coldStartAtHome: vi.fn(async () => opts.atHome ?? false) },
-        addInjectableSceneIfNotExists: vi.fn(async (key: string) => key),
+        ensureScene: vi.fn(async (key: string) => key),
         transitionToKey: vi.fn(),
     });
     return scene as {
@@ -124,12 +124,12 @@ describe('the end of the first quiz', () => {
     it('goes to the beach once the Partner is picked', async () => {
         const scene = quiz({});
         await call(scene, PersonalityQuizScene.prototype, 'changeScene');
-        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.BeachIntro, expect.any(Function));
+        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.BeachIntro);
     });
 
     it('goes to the square when there is no Partner to find the hero', async () => {
         const scene = quiz({ partner: false });
         await call(scene, PersonalityQuizScene.prototype, 'changeScene');
-        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, expect.any(Function));
+        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld);
     });
 });

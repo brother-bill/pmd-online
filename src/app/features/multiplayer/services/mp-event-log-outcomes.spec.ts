@@ -1,9 +1,7 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { FloorSyncService } from './floor-sync.service';
 import { MpEventLogService } from './mp-event-log.service';
 
 /**
@@ -111,7 +109,6 @@ describe('MpEventLogService — connectivity outcomes', () => {
     let log: MpEventLogService;
     let Observed: typeof RTCPeerConnection;
     let reports: MockInstance<CrashReportService['captureDegradation']>;
-    const hostId = signal<string | null>(null);
 
     /** Every report with this message, as its tags. */
     const sent = (message: string): Record<string, string>[] =>
@@ -135,20 +132,13 @@ describe('MpEventLogService — connectivity outcomes', () => {
         return pc;
     };
 
-    const setHost = (id: string | null): void => {
-        hostId.set(id);
-        TestBed.tick();
-    };
+    /** What floor sync reports when its host changes (`FloorSyncService`'s effect). */
+    const setHost = (id: string | null): void => log.noteFloor(id, null, false);
 
     beforeEach(() => {
         vi.useFakeTimers({ now: 1_000_000 });
         FakePeerConnection.built = [];
-        hostId.set(null);
-        TestBed.configureTestingModule({
-            providers: [
-                { provide: FloorSyncService, useValue: { hostId, desync: signal(null), recovering: signal(false) } },
-            ],
-        });
+        TestBed.configureTestingModule({});
         log = TestBed.inject(MpEventLogService);
         Observed = log.peerConnectionClass(FakePeerConnection as unknown as typeof RTCPeerConnection)!;
         reports = vi.spyOn(TestBed.inject(CrashReportService), 'captureDegradation').mockImplementation(() => undefined);

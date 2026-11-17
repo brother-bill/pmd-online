@@ -2,6 +2,7 @@ import type { ItemResolution } from '../../dungeon/lib/turn-system/item-use-hand
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { Signal } from '@angular/core';
 import { PartySessionService } from './party-session.service';
+import { MpEventLogService } from './mp-event-log.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FloorEventJournal } from '../lib/floor-event-journal';
 import { FloorHost } from '../lib/floor-host';
@@ -176,6 +177,7 @@ export type FloorAdoption = 'cold-join' | 'handover' | 'resync';
 @Injectable({ providedIn: 'root' })
 export class FloorSyncService {
     private readonly session = inject(PartySessionService);
+    private readonly eventLog = inject(MpEventLogService);
 
     constructor() {
         // Scene shutdown normally stops the floor. Injector teardown must
@@ -270,6 +272,16 @@ export class FloorSyncService {
      * party UI and the event log can follow it (doc 51 tickets 8 and 9);
      * `currentHostId()` still answers from the applied state.
      */
+    /**
+     * Tell the multiplayer log where floor sync stands, after any write to
+     * the host, the desync reason or the recovering flag: the log puts host
+     * changes, desyncs and recoveries in order with the rooms' own traffic
+     * (`MpEventLogService.noteFloor`, which records only a change).
+     */
+    private reportFloor(): void {
+        this.eventLog.noteFloor(this._hostId(), this._desync(), this._recovering());
+    }
+
     private readonly _hostId = signal<string | null>(null);
     readonly hostId: Signal<string | null> = this._hostId.asReadonly();
     /** Transient pause: scene ticks still run, but player input stays closed. */
@@ -366,6 +378,7 @@ export class FloorSyncService {
         if (this._desync()) return;
         console.error(`[FloorSync] Multiplayer desync: ${reason}`);
         this._desync.set(reason);
+        this.reportFloor();
         this.lastDesyncReason = reason;
         this.endResync(false);
         this.clearRecovery();
@@ -382,6 +395,7 @@ export class FloorSyncService {
         this.recoveryTimer = null;
         this.recovery = null;
         this._recovering.set(false);
+        this.reportFloor();
     }
 
     private recoverHistory(throughSeq: number, hostId?: string): void {
@@ -398,6 +412,7 @@ export class FloorSyncService {
         this.recovery = { hostId: hostId ?? this.state.hostId, requestId: 0,
             afterSeq: this.state.seq, waiting: true };
         this._recovering.set(true);
+        this.reportFloor();
         this.refreshRoundSignals();
         this.onReplayPending?.();
         this.onRecoveryChanged?.(true);
@@ -695,6 +710,7 @@ export class FloorSyncService {
         this.clearRecovery();
         this.clearHandover();
         this._desync.set(null);
+        this.reportFloor();
         if (this.host) {
             this.onRoundRebased?.(this.state.round);
             this.refreshRoundSignals();
@@ -1668,6 +1684,7 @@ export class FloorSyncService {
         this.worldTickPending = false;
         this.pendingWorldReports = [];
         this._desync.set(null);
+        this.reportFloor();
         this.lastDesyncReason = null;
         this.lastUnstuck = null;
         this.endResync(false);
@@ -3529,6 +3546,7 @@ export class FloorSyncService {
     /** The one writer of `hostId`: whoever holds a FloorHost, else the state's host. */
     private publishHost(): void {
         this._hostId.set(this.host ? this.session.selfId : (this.state?.hostId ?? null));
+        this.reportFloor();
     }
 
     /** Host drop (doc 10 §4): next lowest peer resumes from the last seq. */

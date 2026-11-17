@@ -54,7 +54,8 @@ import { readDistrictMap } from '../../town/scenes/district/district-map';
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from '../../town/scenes/district/district-map';
 import type { DistrictPropSet } from '../../town/scenes/district/district-props';
 import { mountMapDecorations } from '../../town/scenes/district/district-props';
-import { BASE_FRAME, DISTRICT_DEPTHS } from '../../town/scenes/district/district-plumbing';
+import { DISTRICT_DEPTHS } from '../../town/scenes/district/district-plumbing';
+import { BASE_FRAME } from '../../town/scenes/district/district-painting-frame';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { MountedAnimLayer } from '../../town/scenes/district/district-anim-layer';
 import { mountAnimLayer } from '../../town/scenes/district/district-anim-layer';
@@ -114,7 +115,7 @@ import {
 } from '../../../shared/components/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
 import type { CampSlug } from '../config/camps.config';
-import type { ZoneSceneData } from '../../town/scenes/zone/zone.scene';
+import type { ZoneSceneData } from '../../town/scenes/zone/zone-scene-data';
 import type { HomeVisitResult } from '../ui/dialog/home-visit-dialog/home-visit-dialog.component';
 import type { HomeResidentSnap } from '../lib/home-snapshot';
 import { SheetLoaderService } from '../../dungeon/lib/sheets/sheet-loader.service';
@@ -3691,7 +3692,7 @@ export class PlotScene extends DistrictScene {
         await this.fadeOut(300);
         if (!this.scene.isActive()) return false;
         const data: ZoneSceneData = { slug, camp: true, from: 'plot' };
-        await this.transitionToLazy(Scenes.Zone, () => import('../../town/scenes/zone/zone.scene').then(m => m.ZoneScene), data);
+        await this.transitionToLazy(Scenes.Zone, data);
         return true;
     }
 
@@ -3982,8 +3983,7 @@ export class PlotScene extends DistrictScene {
             await this.handoffInterior(
                 () => this.fadeOut(BALANCE.homeRoomFadeMs),
                 () => { this.restaging = true; },
-                () => this.transitionToLazy(Scenes.HomeRoom,
-                    () => import('./home-room.scene').then(m => m.HomeRoomScene)),
+                () => this.transitionToLazy(Scenes.HomeRoom),
             );
         } catch (error) {
             // `handoffInterior` has already given back the walker and the light.
@@ -4144,7 +4144,7 @@ export class PlotScene extends DistrictScene {
         await this.handoffInterior(
             () => this.fadeOut(BALANCE.homeRoomFadeMs),
             () => { this.restaging = true; },
-            () => this.transitionTo(Scenes.Plot, PlotScene, { from: 'room' }),
+            () => this.transitionTo(Scenes.Plot, { from: 'room' }),
         );
     }
 

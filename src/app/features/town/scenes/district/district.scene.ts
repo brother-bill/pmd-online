@@ -7,7 +7,7 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { GROUND_TIMBER } from './district-ground-surfaces';
 import { loadGroundSurfaceTimber } from './district-ground-surfaces-renderer';
-import { readGroundSurfaces } from './district-ground-surfaces';
+import { readGroundSurfaces } from './district-map';
 import { DistrictAmbience, readAmbiencePixels } from './ambience/district-ambience';
 import type { DistrictAmbienceOptions } from './ambience/district-ambience';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
@@ -126,7 +126,6 @@ import { worldToTile } from '../../../dungeon/config/dungeon.config';
 import {
     DISTRICT_DEPTHS,
     SHADOW_DEPTH_GAP,
-    addPaintingFrame,
     addWorldText,
     districtPropDepth,
     fadeCameraToBlack,
@@ -137,6 +136,7 @@ import {
     obstacleShapes,
     sortMonByFeet,
 } from './district-plumbing';
+import { addPaintingFrame } from './district-painting-frame';
 import { refreshWorldTextZoom, gameOf } from '../../../../shared/lib/canvas-text/canvas-text';
 import { makeWorldTextReadable } from '../../../../shared/lib/canvas-text/screen-text-size';
 import { letterboxFitZoom, mountLetterboxBackdrop } from './district-letterbox';
@@ -936,9 +936,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             if (!recovered) return failed();
             if (this.scene.key !== Scenes.Plot && await this.save.getStoryFlag('tutorial-skip-home-pending')) {
                 if (!owned()) return false;
-                const { PlotScene } = await import('../../../home/scenes/plot.scene');
-                if (!owned()) return false;
-                const key = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);
+                const key = await this.ensureScene(Scenes.Plot);
                 if (owned()) this.transitionToKey(key, {});
                 return false;
             }

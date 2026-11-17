@@ -27,6 +27,8 @@ import { provideCrashReporting } from './core/services/crash-report/crash-report
 import { CONNECTION_STATUS_URL } from './shared/config/connection.config';
 import { provideInputGlyphDevice } from './core/services/input/input-glyph-device';
 import { providePmdAuth } from './core/services/auth/pmd-auth.providers';
+import { provideTestApiLoader } from './shell/test-api-loader';
+import { provideGameScenes } from './shell/game-scenes';
 
 export const appConfig: ApplicationConfig = {
     providers: [
@@ -78,6 +80,10 @@ export const appConfig: ApplicationConfig = {
         providePmdSoundFx(),
         // Input glyphs follow the device the player actually used, touch included.
         provideInputGlyphDevice(),
+        // Every scene a handoff can name, by key (`SceneCatalog`).
+        provideGameScenes(),
+        // The developer gate loads the test API through this; the import is the shell's.
+        provideTestApiLoader(),
         // Fired, not awaited: the promise is deliberately NOT returned, so
         // bootstrap never waits on the build stamp for the LABEL. It reads
         // 'dev' until the file lands, or forever if it does not. (The

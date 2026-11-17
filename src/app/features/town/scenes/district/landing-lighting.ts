@@ -4,7 +4,8 @@ import type { DistrictAnimLayer } from './district-map';
 import { mountAnimLayer } from './district-anim-layer';
 import type { MountedAnimLayer } from './district-anim-layer';
 import { districtArtVisit, registerDistrictArt } from './district-lighting';
-import { addPaintingFrame, DISTRICT_DEPTHS } from './district-plumbing';
+import { DISTRICT_DEPTHS } from './district-plumbing';
+import { addPaintingFrame } from './district-painting-frame';
 import { PIER_DECK, pierPlankFrame } from './landing-stations';
 import { BALANCE } from '../../../../shared/config/balance.config';
 

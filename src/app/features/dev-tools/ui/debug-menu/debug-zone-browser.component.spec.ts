@@ -10,8 +10,6 @@ import { HOME_ZONE_IDS } from '../../../../shared/config/terrain-registry';
 import { Scenes } from '../../../../shared/enums/scenes';
 // Enter and Back import these lazily; loading them while the file is
 // collected keeps their cold load out of a test's 5 s budget.
-import { ZoneScene } from '../../../town/scenes/zone/zone.scene';
-import { HubWorldScene } from '../../../town/scenes/hub-world/hub-world.scene';
 import {
     DebugZoneBrowserComponent,
     ZONE_BROWSER_ROWS,
@@ -199,7 +197,7 @@ describe('zone browser travel', () => {
             fixture.detectChanges();
             expect(el.querySelector('.zb-status')?.textContent).toContain('entered magnetic-quarry');
         });
-        expect(transitionTo).toHaveBeenCalledWith(Scenes.Zone, ZoneScene, { slug: MAPPED });
+        expect(transitionTo).toHaveBeenCalledWith(Scenes.Zone, { slug: MAPPED });
     });
 
     it('Enter stays disabled for a zone with no map', async () => {
@@ -220,6 +218,6 @@ describe('zone browser travel', () => {
             fixture.detectChanges();
             expect(el.querySelector('.zb-status')?.textContent).toContain('back to the square');
         });
-        expect(transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, HubWorldScene, { from: 'zone' });
+        expect(transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, { from: 'zone' });
     });
 });

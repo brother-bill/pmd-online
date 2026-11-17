@@ -1,6 +1,8 @@
 import { BLUEPRINTS, getBlueprint } from '../../config/restaurant/blueprints';
-import type { KitchenLayout, LayoutErrorCode } from './kitchen-layout';
-import { LAYOUT_ERROR_KEYS, layoutHash, layoutOf, validateLayout } from './kitchen-layout';
+import type { KitchenLayout } from './kitchen-layout';
+import type { LayoutErrorCode } from './kitchen-layout-validator';
+import { layoutHash, layoutOf } from './kitchen-layout';
+import { LAYOUT_ERROR_KEYS, validateLayout } from './kitchen-layout-validator';
 import { compileKitchenGrid } from './kitchen-grid';
 
 /**

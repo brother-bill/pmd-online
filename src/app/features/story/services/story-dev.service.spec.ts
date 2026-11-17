@@ -14,7 +14,6 @@ import { DebugToolsService } from '../../dev-tools/services/debug-tools.service'
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { HomeDeedsService } from '../../home/services/home-deeds.service';
-import { MAP_PREVIEW_SCENE_LOADER } from '../../dev-tools/services/map-preview.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { ProgressionService } from './progression.service';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -275,7 +274,6 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
                     }),
                 },
             },
-            { provide: MAP_PREVIEW_SCENE_LOADER, useValue: async () => class {} },
         ],
     });
     const service = TestBed.inject(StoryDevService);
@@ -430,7 +428,7 @@ describe('StoryDevService — Play travels where the point plays', () => {
         const result = await settle(service.jumpTo(pointIndex('act1.vignette-bell'), { travel: true }));
 
         expect(result).toBeNull();
-        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, expect.anything(), {});
+        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, {});
         expect(scene.scene.restart).not.toHaveBeenCalled();
     });
 

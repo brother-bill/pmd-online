@@ -59,7 +59,6 @@ import { JIRACHI_WEEK_LENGTH, jirachiDayBeat, previousGameDay } from '../lib/jir
 import type { JirachiWeekState } from '../lib/jirachi-week';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
-import { MAP_PREVIEW_SCENE_LOADER } from '../../dev-tools/services/map-preview.service';
 import { MapPreviewStateService } from '../../dev-tools/services/map-preview-state.service';
 import type { MapPreviewSceneKey } from '../../dev-tools/config/map-preview-registry';
 import { StoryDevStateService } from './story-dev-state.service';
@@ -135,7 +134,7 @@ interface ApplyOptions {
 interface LiveScene {
     scene: { key: string; isActive?: () => boolean; restart(data?: object): void };
     game?: { loop?: { sleep(): void; wake(): void } };
-    transitionTo(key: Scenes, SceneClass: new (...args: never[]) => unknown, data?: object): Promise<void>;
+    transitionTo(key: Scenes, data?: object): Promise<void>;
     player?: { inputLocked?: boolean };
     cutsceneActive?: boolean;
     openStation?: (key: string) => Promise<void>;
@@ -228,7 +227,6 @@ export class StoryDevService {
     private readonly trans = inject(TranslationService);
     private readonly ledger = inject(UnlockLedgerStore);
     private readonly turnStore = inject(DungeonTurnStore);
-    private readonly loadScene = inject(MAP_PREVIEW_SCENE_LOADER);
     /** The director, resolved lazily: only the Week controls read it. */
     private readonly injector = inject(Injector);
 
@@ -800,7 +798,7 @@ export class StoryDevService {
             if (current.rebuildDebugScene) {
                 if (!(await this.within(current.rebuildDebugScene()))) return false;
             } else current.scene.restart({});
-        } else await current.transitionTo(key as Scenes, await this.loadScene(key), {});
+        } else await current.transitionTo(key as Scenes, {});
         return this.waitFor(() => this.currentScene()?.scene.key === key);
     }
 

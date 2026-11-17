@@ -5,7 +5,8 @@ import type { MountedAnimLayer } from './district-anim-layer';
 import type { PixelBuffer, WaterMaskSpec } from './district-water-mask';
 import { extractWaterMask } from './district-water-mask';
 import { waterShimmerFrame } from './district-water-shimmer';
-import { DISTRICT_DEPTHS, addPaintingFrame } from './district-plumbing';
+import { DISTRICT_DEPTHS } from './district-plumbing';
+import { addPaintingFrame } from './district-painting-frame';
 import { BALANCE } from '../../../../shared/config/balance.config';
 
 /** Water derived from the painting: glints change brightness, never position. */

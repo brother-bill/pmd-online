@@ -28,13 +28,7 @@ import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-moti
 import { inject } from '@angular/core';
 import { hashString } from '@singularity/pmd-contracts';
 import { CampResidents, type CampResidentReport } from './camp-residents';
-
-/**
- * `camp: true` is a Friend Area visit (doc 65): the zone's painting with the
- * player's own Pokémon living in it, and the road out leading back to the
- * plot's sign rather than the square.
- */
-export interface ZoneSceneData { slug: string; from?: string; camp?: boolean }
+import type { ZoneSceneData } from './zone-scene-data';
 
 /** The walk-up key of a camp resident; not an interactable (no `npc:` kind). */
 const RESIDENT_KEY = 'camp-resident:';
@@ -250,8 +244,7 @@ export class ZoneScene extends DistrictScene {
     /** Back to the plot's sign — constructing it first if this visit never came through it. */
     protected override departTo(exit: DistrictExit): Promise<void> | void {
         if (!this.camp) return super.departTo(exit);
-        return this.transitionToLazy(Scenes.Plot,
-            () => import('../../../home/scenes/plot.scene').then(m => m.PlotScene), { from: 'camp' });
+        return this.transitionToLazy(Scenes.Plot, { from: 'camp' });
     }
 
     /** Native sheet/page adapters expose their sprite to the lighting bridge. */

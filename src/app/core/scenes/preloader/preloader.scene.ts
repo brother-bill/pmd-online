@@ -6,7 +6,6 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { ConnectionHealthService, LibGamepadButton } from '@singularity/ngx-ui';
 import { Scenes } from '../../../shared/enums/scenes';
 import { queueUiSfx } from '../../../shared/config/ui-sfx.config';
-import type { IntroScene, MainMenuScene, TitleScene } from '../index';
 import { AssetService } from '../../services/asset.service';
 import { AudioGraphService } from '../../services/audio-graph/audio-graph.service';
 import { MusicService } from '../../services/music/music.service';
@@ -138,9 +137,10 @@ export class PreloaderScene extends Scene {
     );
 
     constructor(
-        private intro: IntroScene,
-        private title: TitleScene,
-        private mainMenu: MainMenuScene,
+        // The three front-door scenes, built by the game host; this one only registers them.
+        private intro: Phaser.Scene,
+        private title: Phaser.Scene,
+        private mainMenu: Phaser.Scene,
     ) {
         super(Scenes.Preloader);
     }

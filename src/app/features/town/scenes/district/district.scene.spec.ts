@@ -26,13 +26,13 @@ import {
     DISTRICT_DEPTHS,
     SHADOW_DEPTH_GAP,
     WALKER_FEET_DY,
-    addPaintingFrame,
     districtActorDepth,
     districtPropDepth,
     monDepth,
     sortMonByFeet,
     installDistrictViewportFit,
 } from './district-plumbing';
+import { addPaintingFrame } from './district-painting-frame';
 import {
     SWAP_BODY_PX,
     keeperSwapTargets,

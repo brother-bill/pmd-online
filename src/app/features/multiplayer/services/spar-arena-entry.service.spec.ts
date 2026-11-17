@@ -136,7 +136,7 @@ describe('spar lobby to arena', () => {
         TestBed.tick();
         expect(s.dojo.pendingStart()).toBeNull();
         expect(s.dialogs.closeAll).toHaveBeenCalledOnce();
-        expect(s.transition).toHaveBeenCalledExactlyOnceWith(Scenes.Dungeon, DungeonScene);
+        expect(s.transition).toHaveBeenCalledExactlyOnceWith(Scenes.Dungeon);
         expect(s.run.runSeed()).toBe(123);
         expect(s.run.isDojo()).toBe(true);
         expect(s.run.dojoBout()).toBeNull();

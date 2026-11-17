@@ -14,6 +14,7 @@ import { resetGameplayRng, setGameplayRng } from '../../dungeon/lib/rng';
 import type { FloorEvent, FloorEventBody, IntentEnvelope } from '../lib/protocol';
 import { FloorSyncService } from './floor-sync.service';
 import { PartySessionService } from './party-session.service';
+import { SILENT_MP_EVENT_LOG } from '../../../../testing/mp-event-log.fake';
 
 /**
  * Doc 51 §1: "when I use a move, it seems to lag behind about half a second"
@@ -66,7 +67,7 @@ function floorClient(selfId: string) {
         { peerId: other, floor: 1, location: 'dungeon', hp: 20, maxHp: 20 },
     ]);
     const sync = Injector.create({
-        providers: [FloorSyncService, { provide: PartySessionService, useValue: session }],
+        providers: [FloorSyncService, SILENT_MP_EVENT_LOG, { provide: PartySessionService, useValue: session }],
     }).get(FloorSyncService);
     sync.startFloor(1);
     sync.seedExpectedPeers([

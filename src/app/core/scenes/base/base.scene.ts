@@ -9,6 +9,8 @@ import { LoggerService } from '../../services/logger/logger.service';
 import { DebugToolsService } from '../../../features/dev-tools/services/debug-tools.service';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { SceneLoadingService } from '../../services/scene/scene-loading.service';
+import { SceneCatalog } from '../scene-catalog';
+import type { SceneClass } from '../scene-catalog';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { loadingTitleFor, OWN_ENTRANCE } from '../../../shared/config/loading-titles';
 import { EventBus } from '../../../shared/events';
@@ -40,6 +42,8 @@ export class BaseScene extends Scene {
      * `Injector.create`, which has no root scope; the game always has one.
      */
     protected readonly sceneLoading = inject(SceneLoadingService, { optional: true });
+    /** Scene key → class, for every handoff (`transitionTo`). */
+    private readonly sceneCatalog = inject(SceneCatalog);
     /**
      * This scene lifts the curtain itself rather than when `onCreate`
      * settles: the dungeon, whose create resolves before its first floor is
@@ -363,24 +367,41 @@ export class BaseScene extends Scene {
      * registered so it can be returned to). `data` reaches the target's
      * onInit/onCreate (Phaser transition data) — e.g. `{ from: 'plot' }`
      * so the hub can pick the matching spawn point.
+     *
+     * The target is named by KEY and its class comes from the scene catalog
+     * (`SceneCatalog`, filled by the app shell), so a scene never imports
+     * the scene it leaves for.
      */
-    transitionTo<T extends Phaser.Scene>(
-        key: Scenes,
-        SceneClass: new (...args: any[]) => T,
-        data?: object,
-    ): Promise<void> {
+    transitionTo(key: Scenes, data?: object): Promise<void> {
         const visit = new SceneLoadVisit(this);
         const transition = async () => {
             try {
                 visit.check();
-                const target = await visit.wait(this.addInjectableSceneIfNotExists(key, SceneClass));
+                const resolved = this.sceneCatalog.resolve(key);
+                const SceneClass = resolved instanceof Promise ? await visit.wait(resolved) : resolved;
                 visit.check();
-                this.transitionToKey(target, data);
+                await this.handOff(visit, key, SceneClass, data);
             } catch (error) {
                 if (!(error instanceof SceneLoadCancelled)) throw error;
             } finally { visit.close(); }
         };
         return this.trackDebugLifecycle(transition(), false, 'transition');
+    }
+
+    /**
+     * Make sure the scene for `key` is registered with Phaser, loading its
+     * class from the catalog if this is its first use. Resolves to the key,
+     * for a caller that has its own checks to run before `transitionToKey`.
+     */
+    protected async ensureScene(key: Scenes): Promise<string> {
+        return this.addInjectableSceneIfNotExists(key, await this.sceneCatalog.resolve(key));
+    }
+
+    /** Register `SceneClass` under `key` if it is new, then transition to it. */
+    private async handOff(visit: SceneLoadVisit, key: Scenes, SceneClass: SceneClass, data?: object): Promise<void> {
+        const target = await visit.wait(this.addInjectableSceneIfNotExists(key, SceneClass));
+        visit.check();
+        this.transitionToKey(target, data);
     }
 
     /**
@@ -390,11 +411,7 @@ export class BaseScene extends Scene {
      * once, and Retry fetches it again from here: this scene is still the
      * live one, because the handoff never happened.
      */
-    transitionToLazy<T extends Phaser.Scene>(
-        key: Scenes,
-        load: () => Promise<new (...args: any[]) => T>,
-        data?: object,
-    ): Promise<void> {
+    transitionToLazy(key: Scenes, data?: object): Promise<void> {
         const title = loadingTitleFor(key, data);
         const loading = this.sceneLoading;
         const curtain = loading?.begin(key, {
@@ -402,7 +419,7 @@ export class BaseScene extends Scene {
             holdMs: title ? BALANCE.sceneLoading.placeTitleHoldMs : 0,
             // A door: the room fades out under the curtain (concept A).
             cover: true,
-            retry: () => void this.transitionToLazy(key, load, data)
+            retry: () => void this.transitionToLazy(key, data)
                 .catch(this.crashReports.reportRejection('scene/lazy-retry')),
             exit: () => this.leaveFromCurtain(),
         });
@@ -411,7 +428,7 @@ export class BaseScene extends Scene {
             try {
                 // The chunk downloads while the curtain fades on.
                 const [SceneClass] = await Promise.all([
-                    visit.wait(load()).catch((error: unknown) => {
+                    visit.wait(Promise.resolve().then(() => this.sceneCatalog.resolve(key))).catch((error: unknown) => {
                         if (!(error instanceof SceneLoadCancelled)) loading?.fail(key);
                         throw error;
                     }),
@@ -421,7 +438,7 @@ export class BaseScene extends Scene {
                 // Main menu from the stalled card, or another handoff, took
                 // the curtain while the chunk was on its way: this one is off.
                 if (loading && loading.curtain()?.visit !== curtain) return;
-                await this.transitionTo(key, SceneClass, data);
+                await this.handOff(visit, key, SceneClass, data);
             } catch (error) {
                 if (!(error instanceof SceneLoadCancelled)) throw error;
             } finally { visit.close(); }
@@ -617,7 +634,7 @@ export class BaseScene extends Scene {
         };
     }
 
-    protected addInjectableSceneIfNotExists<T extends Phaser.Scene>(
+    private addInjectableSceneIfNotExists<T extends Phaser.Scene>(
         key: Scenes,
         SceneClass: new (...args: any[]) => T,
         ...args: any[]

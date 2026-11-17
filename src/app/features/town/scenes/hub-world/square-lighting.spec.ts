@@ -9,7 +9,8 @@ import { lightingCache } from '../../../../shared/lib/lighting/lighting-textures
 import type { TownLightingService } from '../../services/town-lighting.service';
 import { belowTextureKey } from '../district/district-descriptor';
 import { DistrictLighting } from '../district/district-lighting';
-import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS, addPaintingFrame } from '../district/district-plumbing';
+import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from '../district/district-plumbing';
+import { addPaintingFrame } from '../district/district-painting-frame';
 import {
     OPEN_AIR_SQUARE_STATIONS, SQUARE_BUILDINGS, SQUARE_LIGHTING, SQUARE_WINDOW_SEEDS, SquareGuildLight,
 } from './square-lighting';

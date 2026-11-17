@@ -391,7 +391,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         // Home without the child: back to the beach for the plea, never the
         // square, which first comes up with the rescue found.
         expect((scene as unknown as { changeScene: () => void }).changeScene).not.toHaveBeenCalled();
-        expect((scene as unknown as { transitionTo: () => void }).transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro, expect.any(Function));
+        expect((scene as unknown as { transitionTo: () => void }).transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro);
     });
 
     it('sounds an ally’s Pickup once a floor entry, and never a Pokémon trap eating the floor', async () => {
@@ -437,7 +437,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         expect(returnLootToBag).toHaveBeenCalledOnce();
         expect(earnMoney).toHaveBeenCalledExactlyOnceWith(20, expect.any(Function));
         expect((scene as unknown as { run: { endRun: () => void } }).run.endRun).toHaveBeenCalledOnce();
-        expect((scene as unknown as { transitionTo: () => void }).transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro, expect.any(Function));
+        expect((scene as unknown as { transitionTo: () => void }).transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro);
     });
 
     function foundReturn(grantTutorialPlot: () => Promise<void>, tier: number | undefined) {
@@ -469,7 +469,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         // Granted while the run still owns the save, before it ends.
         expect(view.homeDeeds.grantTutorialPlot.mock.invocationCallOrder[0])
             .toBeLessThan(vi.mocked(view.run.endRun).mock.invocationCallOrder[0]);
-        expect(view.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.Plot, expect.any(Function));
+        expect(view.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.Plot);
         expect(view.changeScene).not.toHaveBeenCalled();
     });
 

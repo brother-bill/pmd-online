@@ -14,6 +14,7 @@ import { Injector, runInInjectionContext } from '@angular/core';
 import { BaseScene, type SceneFrameEvent } from './base.scene';
 import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
+import { SceneCatalog } from '../scene-catalog';
 import { LoggerService } from '../../services/logger/logger.service';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { AppEvents, EventBus } from '../../../shared/events';
@@ -67,6 +68,7 @@ function createScene(): TestScene {
         providers: [
             { provide: SceneService, useValue: { setCurrentScene: () => {} } },
             { provide: InjectableService, useValue: {} },
+            { provide: SceneCatalog, useValue: new SceneCatalog() },
             { provide: LoggerService, useValue: { info: () => {} } },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
         ],
@@ -153,7 +155,7 @@ describe('BaseScene onBus cleanup', () => {
 });
 
 /**
- * A scene is reused across visits (`addInjectableSceneIfNotExists`, and
+ * A scene is reused across visits (`ensureScene`, and
  * transitions with `remove: false`), so a frame listener a visit adds has to
  * go when that visit does, or the next visit runs it twice (audit PMD-03).
  * These give the scene a real emitter, since the subject is what is left on it.

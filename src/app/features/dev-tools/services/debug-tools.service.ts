@@ -22,7 +22,6 @@ import {
     writeDevToolToggles,
 } from './dev-tool-toggles';
 import { spriteLoadMeter } from '../../dungeon/lib/dungeon-player/sprite-load-meter';
-import { trackTestApiChunkLoad } from './test-api-chunk-loads';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
@@ -80,22 +79,22 @@ export interface LoadableTestApi extends TestApiHookSink {
 /**
  * Fetches the test API's chunk and resolves its service (audit PMD-06).
  *
- * The ONE reference to `test-api.service.ts` outside its own folder, and a
- * dynamic `import()`, so the ~4,800-line file is a lazy chunk that only a dev
- * build, the e2e build or an admin under the flag ever downloads.
- * `test-api-chunk.spec.ts` holds that. It resolves the service's TOKEN, not
- * an instance: the chunk lands a moment later, and only the caller knows
- * whether its injector is still alive by then. A token so a spec can count
- * loads.
+ * The app shell provides it (`shell/test-api-loader.ts`): that file holds the
+ * one `import()` of `test-api.service.ts`, so the ~4,800-line file is a lazy
+ * chunk that only a dev build, the e2e build or an admin under the flag ever
+ * downloads, and so this gate does not import what it gates (the test API
+ * reads this service). It resolves the service's TOKEN, not an instance: the
+ * chunk lands a moment later, and only the caller knows whether its injector
+ * is still alive by then. A token so a spec can count loads.
+ *
+ * Unprovided, a load is refused rather than skipped: a build that left the
+ * loader out must say so.
  */
 export const TEST_API_LOADER = new InjectionToken<() => Promise<ProviderToken<LoadableTestApi>>>(
     'TEST_API_LOADER',
     {
         providedIn: 'root',
-        // Tracked so the unit suite can await a load a spec started
-        // (`test-api-chunk-loads.ts` says why); the app never waits on it.
-        factory: () => () =>
-            trackTestApiChunkLoad(import('../../../core/services/test-api/test-api.service').then(module => module.TestApiService)),
+        factory: () => () => Promise.reject(new Error('TEST_API_LOADER is not provided (shell/test-api-loader.ts)')),
     },
 );
 

@@ -5,6 +5,7 @@ import { PartySessionService } from '../../multiplayer/services/party-session.se
 import type { FloorEvent, FloorEventBody } from '../../multiplayer/lib/protocol';
 import { AppEvents, EventBus } from '../../../shared/events';
 import { DungeonScene } from './dungeon.scene';
+import { SILENT_MP_EVENT_LOG } from '../../../../testing/mp-event-log.fake';
 
 const HOST = 'aaa-host';
 const OWNER = 'mmm-owner';
@@ -24,7 +25,7 @@ function client(selfId: string) {
         onFloorEvent: undefined as ((event: FloorEvent, from: string) => void) | undefined,
     };
     const sync = Injector.create({ providers: [
-        FloorSyncService, { provide: PartySessionService, useValue: session },
+        FloorSyncService, SILENT_MP_EVENT_LOG, { provide: PartySessionService, useValue: session },
     ] }).get(FloorSyncService);
     sync.startFloor(1);
     sync.seedExpectedPeers([HOST, OWNER, OBSERVER].map((peerId, x) => ({

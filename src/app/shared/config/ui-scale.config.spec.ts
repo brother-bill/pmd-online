@@ -688,7 +688,7 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         // clamps (2026-09-21), and eight more surfaces until 2026-11-01,
         // because these checks used to name two siblings instead of reading
         // the mount points. Now a new sibling fails here until it magnifies.
-        const MOUNTS = ['src/app/core/components/phaser-game/phaser-game.component.html', 'src/app/app.component.html'];
+        const MOUNTS = ['src/app/shell/phaser-game/phaser-game.component.html', 'src/app/app.component.html'];
 
         /**
          * Siblings that are knowingly not magnified by this app, each with the
@@ -1695,7 +1695,7 @@ describe('UI magnification — the formulas behind the retired browser probes', 
         // proportional-rendering.spec's first catch: `max-width: 1920px` on
         // the canvas pinned it while the HUD (sized from the container) kept
         // growing, 640-1920px apart at 1440p/4K.
-        const game = read('src/app/core/components/phaser-game/phaser-game.component.scss');
+        const game = read('src/app/shell/phaser-game/phaser-game.component.scss');
         const canvas = /#game-container canvas\s*\{([^}]*)\}/.exec(game);
         expect(canvas, '#game-container canvas rule').not.toBeNull();
         expect(canvas![1]).toMatch(/width:\s*100%;/);
@@ -1978,7 +1978,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
         // A sibling of the chat widget, never inside the HUD overlay, whose
         // host is a stacking context at --pmd-z-hud: in there no z-index
         // could lift it over the chat log.
-        expect(read('src/app/core/components/phaser-game/phaser-game.component.html')).toContain('<app-debug-menu>');
+        expect(read('src/app/shell/phaser-game/phaser-game.component.html')).toContain('<app-debug-menu>');
         expect(read('src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.html')).not.toContain('app-debug-menu');
     });
 

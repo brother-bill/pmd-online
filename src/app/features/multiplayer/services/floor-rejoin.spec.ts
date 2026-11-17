@@ -13,6 +13,7 @@ import type {
 } from '../lib/protocol';
 import { FloorSyncService } from './floor-sync.service';
 import { PartySessionService } from './party-session.service';
+import { SILENT_MP_EVENT_LOG } from '../../../../testing/mp-event-log.fake';
 
 /**
  * Rejoining a floor the party is already on, and surviving the host leaving
@@ -438,7 +439,7 @@ class FakeWire {
         const session = new WiredSession(selfId, this);
         this.sessions.set(selfId, session);
         const injector = Injector.create({
-            providers: [FloorSyncService, { provide: PartySessionService, useValue: session }],
+            providers: [FloorSyncService, SILENT_MP_EVENT_LOG, { provide: PartySessionService, useValue: session }],
         });
         return { session, sync: injector.get(FloorSyncService) };
     }
