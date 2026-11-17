@@ -17,7 +17,7 @@ import { resolveHomeInteract } from '../lib/home-interact';
 import { WATERING_CAN_ID } from '../../../shared/config/item-registry';
 import { emptyGardenRecord, rollGarden } from '../lib/garden';
 import type { FlowerState, PmdGardenRecord } from '../lib/garden';
-import type { RoomLayout } from '../lib/placement';
+import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 // Persist by value, like a real reload; no shared references can hide a lost write.
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;

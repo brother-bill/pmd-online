@@ -5,7 +5,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../services/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
-import { TownLightingService } from '../../services/town-lighting.service';
+import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { sceneHasTownClock } from '../../../../shared/config/scene-registry';
 import { boxesOverlap, clearanceBoxes, onRenderedFrame } from '../../../../shared/lib/canvas-text/hud-clearance';
 import { lightingPhaseAtTime } from '../../../../shared/lib/lighting/lighting-clock';

@@ -13,7 +13,7 @@ import { FRIEND_PLOT_SIGNS } from '../../config/friend-plots';
 import { CAMP_SCENERY_KINDS, MODEL_REGISTRY, type SceneryKind } from '../../../../shared/config/model-registry';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../lib/furniture-draw';
-import { EXTERIOR_ID } from '../../lib/placement';
+import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
 import { readGrayPng } from '../../../../../testing/gray-png';

@@ -4,7 +4,6 @@ import {
     Component,
     DestroyRef,
     ElementRef,
-    Injector,
     afterRenderEffect,
     computed,
     effect,
@@ -18,12 +17,12 @@ import { LibGameButtonDirective, LibGamepadService, LibGamepadButton, LibKeyActi
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
-import { JournalService } from '../../../../core/services/journal/journal.service';
+import { JournalService } from '../../../wiki/services/journal/journal.service';
 import { HubMenuService } from '../../services/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
-import { AudioSettingsDialogComponent } from '../../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { AudioSettingsDialogComponent } from '../../../settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { DebugToolsService } from '../../../dev-tools/services/debug-tools.service';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { openStatusPanel } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
@@ -599,7 +598,8 @@ export class HubMenuComponent {
     protected readonly devTools = inject(DebugToolsService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
-    private readonly injector = inject(Injector);
+    private readonly worldConfig = inject(WorldConfigService);
+    private readonly partySession = inject(PartySessionService);
     /**
      * Enter and Space confirm the CURSOR row, which is a value here rather
      * than DOM focus, so the menu answers them itself, by the button rule a
@@ -625,13 +625,10 @@ export class HubMenuComponent {
 
     /**
      * Zosma's row: a world is configured and the beta gate has not shut it.
-     * The session is only looked up when a world is configured, so a build
-     * without one (every build until launch, and this component's specs)
-     * never constructs it from here.
      */
     protected readonly zosmaShown = computed(() => {
-        if (!this.injector.get(WorldConfigService).configured()) return false;
-        return zosmaShown(true, this.injector.get(PartySessionService).worldState());
+        if (!this.worldConfig.configured()) return false;
+        return zosmaShown(true, this.partySession.worldState());
     });
     protected readonly mainRows = computed<readonly MainRow[]>(() =>
         MAIN_ROWS.filter(

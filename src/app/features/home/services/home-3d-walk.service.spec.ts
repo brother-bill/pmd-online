@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { home3dWalkFollowX } from '../config/home-3d-walk.config';
-import type { RoomLayout } from '../lib/placement';
+import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';
 import { Home3dWalkService } from './home-3d-walk.service';

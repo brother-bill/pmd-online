@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMPS } from '../../../../shared/config/terrain-registry';
-import { ZONE_REGISTRY } from '../../config/zone-registry';
+import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { HUB_DESCRIPTOR } from '../hub-world/square-stations';
 import { REGION_MAPS } from '../region/region-maps';

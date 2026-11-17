@@ -29,8 +29,8 @@ import {
     unlockedWildRows,
 } from './garden';
 import type { FlowerState, GardenEvent, PmdGardenRecord } from './garden';
-import { slotCap } from './placement';
-import type { PlacedItem, RoomLayout } from './placement';
+import { slotCap } from '../../../shared/lib/home-layout/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
  * The garden's rules (design doc 31 §2.1, ticket D4).

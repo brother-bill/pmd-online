@@ -6,7 +6,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CELL_PX } from '../../lib/furniture-draw';
 import type { FlowerState } from '../../lib/garden';
-import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../lib/placement';
+import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
 import { Camp3dGarden, camp3dDampMarks } from './camp-3d-garden';
 

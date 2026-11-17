@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { Cell, PlacedItem } from '../../lib/placement';
+import type { Cell, PlacedItem } from '../../../../shared/lib/home-layout/placement';
 import { snapPlacementCoord, type PlacementMode } from '../../lib/placement-pose';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 import { home3dBoxPixels } from './home-3d-box';

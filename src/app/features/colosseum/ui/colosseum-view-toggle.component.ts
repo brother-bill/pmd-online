@@ -9,7 +9,7 @@ import { InputBindingsService } from '../../../core/services/input/input-binding
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { COLOSSEUM_VIEW_ACTIONS, INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
-import { keyName, padButtonName } from '../../../shared/components/dialog/controls-dialog/controls-labels';
+import { keyName, padButtonName } from '../../../shared/lib/controls-labels/controls-labels';
 
 /**
  * The arena's 2D/3D toggle (prototype, 2026-10-27), in the HUD's top bar: a

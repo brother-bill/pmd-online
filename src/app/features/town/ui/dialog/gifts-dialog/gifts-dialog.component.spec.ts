@@ -1,0 +1,327 @@
+import { ApplicationRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { Subject } from 'rxjs';
+import { signal } from '@angular/core';
+import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { GIFT_LIMITS, type PlayerGift } from '@singularity/pmd-contracts';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { GiftService } from '../../../../../core/services/grant/gift.service';
+import type {
+    GiftAcceptOutcome,
+    GiftDeclineOutcome,
+    GiftReplyOutcome,
+    MailboxState,
+} from '../../../../../core/services/grant/gift.service';
+import { StoryStateService } from '../../../../story/services/story-state.service';
+import { GiftsDialogComponent, openGiftsDialog, type GiftsDialogData } from './gifts-dialog.component';
+
+/**
+ * The gifts dialog (#2662): each gift as a card — who, what it knows, the
+ * admin's note — with Accept (final) and Decline (pending only), the outcome
+ * said under the card it answers, and first focus on the title so an unread
+ * press takes no final action. A message-only gift (#3380) is a card from
+ * the developer with "Got it", and one that asked for a reply grows a
+ * labelled reply box once accepted. What accept, decline and reply DO is
+ * `gift.service.spec.ts`.
+ */
+
+const gift = (overrides: Partial<PlayerGift> = {}): PlayerGift => ({
+    id: '2b0f3c1e-8d4a-4f6b-9c2d-1e3f5a7b9c0d',
+    status: 'pending',
+    pokemon: { species: 'Eevee', dexNo: 133, shiny: true, gender: 'F', level: 12, moves: ['Quick Attack', 'Bite'] },
+    message: 'For helping out at the café.',
+    replyMode: 'none',
+    reply: null,
+    createdAt: '2026-10-17T09:00:00.000Z',
+    declinedAt: null,
+    ...overrides,
+});
+
+const note = (overrides: Partial<PlayerGift> = {}): PlayerGift =>
+    gift({ pokemon: null, message: 'Thanks for playtesting!\nWhat should we build next?', replyMode: 'freeText', ...overrides });
+
+function settle(): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+async function setup(data: GiftsDialogData, mailbox: { state?: MailboxState; gifts?: PlayerGift[] } = {}) {
+    const close = vi.fn();
+    const gifts = signal<readonly PlayerGift[]>(mailbox.gifts ?? []);
+    const service = {
+        gifts,
+        refresh: vi.fn(async () => mailbox.state ?? 'ready'),
+        recoverAccepts: vi.fn(async () => []),
+        accept: vi.fn<(id: string) => Promise<GiftAcceptOutcome>>(),
+        decline: vi.fn<(id: string) => Promise<GiftDeclineOutcome>>(),
+        reply: vi.fn<(id: string, text: string) => Promise<GiftReplyOutcome>>(),
+    };
+    await TestBed.configureTestingModule({
+        imports: [GiftsDialogComponent],
+        providers: [
+            { provide: DIALOG_DATA, useValue: data },
+            { provide: DialogRef, useValue: { close } },
+            { provide: GiftService, useValue: service },
+            { provide: StoryStateService, useValue: { speciesName: (species: string) => species } },
+            {
+                provide: TranslationService,
+                useValue: {
+                    instant: (key: string, params?: Record<string, unknown>) =>
+                        params ? `${key} ${JSON.stringify(params)}` : key,
+                },
+            },
+            { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => false } },
+            { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+            {
+                provide: LibGamepadService,
+                useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => new Subject() },
+            },
+        ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(GiftsDialogComponent);
+    fixture.detectChanges();
+    // The mailbox's read is the component's own promise, which a zoneless
+    // fixture does not wait for.
+    await settle();
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const button = (selector: string) => root.querySelector<HTMLButtonElement>(selector);
+    const press = async (selector: string) => {
+        button(selector)!.click();
+        await settle();
+        fixture.detectChanges();
+    };
+    return { fixture, root, close, service, button, press };
+}
+
+describe('GiftsDialogComponent', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('shows an arrival as a card: name, coat, level, moves and the note', async () => {
+        const { root, button } = await setup({ mode: 'arrival', gifts: [gift()] });
+        expect(root.querySelector('h2')?.textContent).toContain('story.gift.title.arrival');
+        const name = root.querySelector('.name')!;
+        expect(name.textContent).toContain('Eevee');
+        expect(name.textContent).toContain('★');
+        expect(name.textContent).toContain('♀');
+        expect(name.getAttribute('aria-label')).toBe(
+            'Eevee, story.gift.shinyAria, story.gift.femaleAria, story.gift.level {"level":12}',
+        );
+        expect(root.textContent).toContain('story.gift.moves {"moves":"Quick Attack, Bite"}');
+        expect(root.textContent).toContain('story.gift.note {"message":"For helping out at the café."}');
+        expect(root.textContent).toContain('story.gift.finalNote');
+        expect(button('button.accept')).not.toBeNull();
+        expect(button('button.decline')).not.toBeNull();
+    });
+
+    it('has no Close of its own (that is the frame X) and nothing claims first focus', async () => {
+        const { root } = await setup({ mode: 'arrival', gifts: [gift()] });
+        expect(root.querySelector('.frame-foot button')).toBeNull();
+        expect(root.querySelector('[cdkFocusInitial]')).toBeNull();
+    });
+
+    it('opens on its title, never on a final action, and an unread press takes nothing', async () => {
+        const accept = vi.fn<(id: string) => Promise<GiftAcceptOutcome>>();
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: GiftService, useValue: { gifts: signal([]), refresh: vi.fn(), recoverAccepts: vi.fn(async () => []), accept } },
+                { provide: StoryStateService, useValue: { speciesName: (species: string) => species } },
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+                {
+                    provide: LibGamepadService,
+                    useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => new Subject() },
+                },
+            ],
+        });
+        const dialogs = TestBed.inject(DialogService);
+        openGiftsDialog(dialogs, { mode: 'arrival', gifts: [gift()] });
+        try {
+            await TestBed.inject(ApplicationRef).whenStable();
+            const focused = document.activeElement as HTMLElement;
+            expect(focused.matches('app-gifts-dialog h2.title')).toBe(true);
+            focused.click();
+            focused.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            await settle();
+            expect(accept).not.toHaveBeenCalled();
+            expect(document.querySelector('app-gifts-dialog button.accept')).not.toBeNull();
+        } finally {
+            dialogs.closeAll();
+        }
+    });
+
+    it('says the arrival under its card once accepted, and offers nothing more', async () => {
+        const { fixture, root, service, button } = await setup({ mode: 'arrival', gifts: [gift()] });
+        service.accept.mockResolvedValue({ ok: true, entry: {} as never, gift: gift({ status: 'accepted' }) });
+        button('button.accept')!.click();
+        await settle();
+        fixture.detectChanges();
+
+        expect(service.accept).toHaveBeenCalledWith(gift().id);
+        expect(root.querySelector('.result')?.textContent).toContain('story.gift.accepted {"name":"Eevee"}');
+        expect(button('button.accept')).toBeNull();
+        // It never asked for a reply.
+        expect(root.querySelector('textarea')).toBeNull();
+    });
+
+    it('keeps the buttons when a refusal leaves the gift in the mailbox', async () => {
+        const { fixture, root, service, button } = await setup({ mode: 'arrival', gifts: [gift()] });
+        service.accept.mockResolvedValue({ ok: false, reason: 'roster-full' });
+        button('button.accept')!.click();
+        await settle();
+        fixture.detectChanges();
+
+        expect(root.querySelector('.result')?.textContent).toContain('story.gift.refusal.rosterFull');
+        expect(button('button.accept')).not.toBeNull();
+    });
+
+    it('turns a declined card into one that can still be accepted', async () => {
+        const { fixture, root, service, button } = await setup({ mode: 'arrival', gifts: [gift()] });
+        service.decline.mockResolvedValue({ ok: true, gift: gift({ status: 'declined', declinedAt: '2026-10-17T12:00:00.000Z' }) });
+        button('button.decline')!.click();
+        await settle();
+        fixture.detectChanges();
+
+        expect(root.querySelector('.result')?.textContent).toContain('story.gift.declined');
+        expect(button('button.accept')).not.toBeNull();
+        expect(button('button.decline')).toBeNull();
+    });
+
+    it('reads the mailbox as it opens: declined gifts carry a chip and only Accept', async () => {
+        const declined = gift({ status: 'declined', declinedAt: '2026-10-17T12:00:00.000Z' });
+        const { root, service, button } = await setup({ mode: 'mailbox' }, { gifts: [declined] });
+        expect(service.recoverAccepts).toHaveBeenCalled();
+        expect(service.refresh).toHaveBeenCalled();
+        expect(root.querySelector('h2')?.textContent).toContain('story.gift.title.mailbox');
+        expect(root.querySelector('.chip')?.textContent).toContain('story.gift.declinedChip');
+        expect(button('button.accept')).not.toBeNull();
+        expect(button('button.decline')).toBeNull();
+    });
+
+    it('says an empty mailbox, and an unreachable one with a retry', async () => {
+        const empty = await setup({ mode: 'mailbox' });
+        expect(empty.root.textContent).toContain('story.gift.empty');
+        TestBed.resetTestingModule();
+
+        const down = await setup({ mode: 'mailbox' }, { state: 'offline' });
+        expect(down.root.textContent).toContain('story.gift.offline');
+        expect(down.button('button.retry')).not.toBeNull();
+    });
+
+    describe('a message-only gift (#3380)', () => {
+        const typeReply = (root: HTMLElement, text: string) => {
+            const box = root.querySelector('textarea')!;
+            box.value = text;
+            box.dispatchEvent(new Event('input'));
+        };
+
+        it('is a message card from the developer: no Pokémon, no roster note, and Got it', async () => {
+            const { root, button } = await setup({ mode: 'arrival', gifts: [note()] });
+            expect(root.querySelector('.gift')!.classList).toContain('letter');
+            expect(root.querySelector('.name')?.textContent).toContain('story.gift.letter.from');
+            expect(root.querySelector('.letter-body')?.textContent).toBe('Thanks for playtesting!\nWhat should we build next?');
+            expect(root.querySelector('.level')).toBeNull();
+            expect(root.querySelector('.shiny')).toBeNull();
+            expect(root.textContent).not.toContain('story.gift.moves');
+            expect(root.textContent).not.toContain('story.gift.finalNote');
+            expect(button('button.accept')!.textContent!.trim()).toBe('story.gift.letter.gotIt');
+            expect(button('button.accept')!.getAttribute('aria-label')).toBe('story.gift.letter.gotItAria');
+            expect(button('button.decline')).toBeNull();
+            // Unanswered, the reply box waits for the accept.
+            expect(root.querySelector('textarea')).toBeNull();
+        });
+
+        it('says thanks once accepted, then offers a labelled reply box', async () => {
+            const { fixture, root, service, press } = await setup({ mode: 'arrival', gifts: [note()] });
+            service.accept.mockResolvedValue({ ok: true, entry: null, gift: note({ status: 'accepted' }) });
+            await press('button.accept');
+
+            expect(root.querySelector('.result')?.textContent).toContain('story.gift.letter.read');
+            const box = root.querySelector('textarea')!;
+            const label = root.querySelector<HTMLLabelElement>('label.reply-label')!;
+            expect(label.textContent).toContain('story.gift.reply.label');
+            expect(label.htmlFor).toBe(box.id);
+            expect(box.getAttribute('maxlength')).toBe(String(GIFT_LIMITS.replyMax));
+            const described = box.getAttribute('aria-describedby')!.split(' ');
+            expect(described.map(id => root.querySelector(`[id="${id}"]`))).not.toContain(null);
+            expect(root.querySelector(`[id="${described[0]}"]`)!.textContent).toContain(`story.gift.reply.description {"max":${GIFT_LIMITS.replyMax}}`);
+
+            typeReply(root, 'More dungeons!');
+            fixture.detectChanges();
+            expect(root.querySelector('.reply-count')?.textContent).toContain(
+                `story.gift.reply.remaining {"count":${GIFT_LIMITS.replyMax - 'More dungeons!'.length}}`,
+            );
+        });
+
+        it('sends the reply, disabled while it goes, then reads it back with focus on the confirmation', async () => {
+            const accepted = note({ status: 'accepted' });
+            const { fixture, root, service, button, press } = await setup({ mode: 'arrival', gifts: [note()] });
+            service.accept.mockResolvedValue({ ok: true, entry: null, gift: accepted });
+            await press('button.accept');
+
+            let answer!: (outcome: GiftReplyOutcome) => void;
+            service.reply.mockReturnValue(new Promise(resolve => (answer = resolve)));
+            typeReply(root, 'More dungeons!');
+            button('button.submit-reply')!.click();
+            fixture.detectChanges();
+            expect(service.reply).toHaveBeenCalledWith(gift().id, 'More dungeons!');
+            expect(button('button.submit-reply')!.disabled).toBe(true);
+            expect(root.textContent).toContain('story.gift.reply.sending');
+
+            answer({ ok: true, gift: note({ status: 'accepted', reply: { text: 'More dungeons!', submittedAt: '2026-10-17T13:00:00.000Z' } }) });
+            await settle();
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            expect(root.querySelector('textarea')).toBeNull();
+            expect(button('button.submit-reply')).toBeNull();
+            const sent = root.querySelector<HTMLElement>('.reply-sent')!;
+            expect(sent.textContent).toContain('story.gift.reply.sent');
+            expect(document.activeElement).toBe(sent);
+            expect(root.querySelector('.reply-read .reply-text')?.textContent).toBe('More dungeons!');
+        });
+
+        it('announces a refusal in a live region and keeps the box', async () => {
+            const { fixture, root, service, button, press } = await setup({ mode: 'arrival', gifts: [note()] });
+            service.accept.mockResolvedValue({ ok: true, entry: null, gift: note({ status: 'accepted' }) });
+            await press('button.accept');
+            service.reply.mockResolvedValue({ ok: false, reason: 'reply-rate-limited' });
+            typeReply(root, 'Hi!');
+            await press('button.submit-reply');
+            await fixture.whenStable();
+
+            const error = root.querySelector('.reply-error')!;
+            expect(error.getAttribute('role')).toBe('alert');
+            expect(error.textContent).toContain('story.gift.refusal.replyRateLimited');
+            const box = root.querySelector('textarea')!;
+            expect(box.getAttribute('aria-invalid')).toBe('true');
+            expect(box.getAttribute('aria-describedby')).toContain(error.id);
+            expect(box.value).toBe('Hi!');
+            expect(button('button.submit-reply')!.disabled).toBe(false);
+            expect(document.activeElement).toBe(box);
+        });
+
+        it('reads back a reply written before, with no box', async () => {
+            const replied = note({ reply: { text: 'Loved the café!', submittedAt: '2026-10-17T13:00:00.000Z' } });
+            const { fixture, root, service, press } = await setup({ mode: 'arrival', gifts: [replied] });
+            expect(root.querySelector('.reply-read .reply-text')?.textContent).toBe('Loved the café!');
+            service.accept.mockResolvedValue({ ok: true, entry: null, gift: { ...replied, status: 'accepted' } });
+            await press('button.accept');
+            fixture.detectChanges();
+            expect(root.querySelector('textarea')).toBeNull();
+            expect(root.querySelector('.reply-sent')).toBeNull();
+            expect(root.querySelector('.reply-read .reply-text')?.textContent).toBe('Loved the café!');
+        });
+
+        it('opens the reply box under an accepted Pokémon gift that asked for one', async () => {
+            const asks = gift({ replyMode: 'freeText' });
+            const { root, service, press } = await setup({ mode: 'arrival', gifts: [asks] });
+            expect(root.textContent).toContain('story.gift.finalNote');
+            service.accept.mockResolvedValue({ ok: true, entry: {} as never, gift: { ...asks, status: 'accepted' } });
+            await press('button.accept');
+            expect(root.querySelector('.result')?.textContent).toContain('story.gift.accepted {"name":"Eevee"}');
+            expect(root.querySelector('textarea')).not.toBeNull();
+        });
+    });
+});

@@ -41,7 +41,7 @@ import {
     measureStoryBoxCovers,
     topmost,
 } from '../lib/cutscene/scene-covers';
-import { readStoryInsets } from '../../../shared/components/overlays/touch-controls/touch-deck-band';
+import { readStoryInsets } from '../ui/touch-controls/touch-deck-band';
 import { dungeonPropDepth } from '../lib/dungeon-depth';
 import type { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
 import { PMDAnimationDriver } from '../lib/dungeon-player/pmd-animation-driver';

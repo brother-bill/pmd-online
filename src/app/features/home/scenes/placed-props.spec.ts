@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { drawPlacedItem } from './placed-props';
 import type { PlacedPropOptions } from './placed-props';
-import type { PlacedItem } from '../lib/placement';
+import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 describe('bed floor and front composition', () => {

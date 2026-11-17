@@ -942,7 +942,7 @@ import { terrainObstacles } from '../../../../testing/home-zone-maps';
 import { getHouse } from '../config/house-registry';
 import { yardOrigin } from './base-ground';
 import { houseColliderBoxes, plotPropColliders, yardPieceBox } from './plot-prop-colliders';
-import type { PlacedItem, RoomLayout } from '../lib/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 describe('the outdoor plot stands its props up as solid on a pilot camp', () => {
     function propFixture(opts: { terrain?: TerrainId; roomScene?: boolean; drawn?: boolean; placed?: PlacedItem[]; dressing?: PlacedItem[] } = {}) {

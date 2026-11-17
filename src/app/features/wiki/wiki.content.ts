@@ -1219,8 +1219,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/features/town/ui/hub-menu/hub-menu.component.ts',
             'src/app/shared/config/scene-registry.ts',
-            'src/app/shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component.ts',
-            'src/app/shared/components/dialog/controls-dialog/controls-dialog.component.ts',
+            'src/app/features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component.ts',
+            'src/app/features/settings/ui/dialog/controls-dialog/controls-dialog.component.ts',
             'src/app/core/services/input/page-owner.service.ts',
             'docs/design/59-menus-and-entry-points.md',
         ],
@@ -1933,7 +1933,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'dojo', title: 'The dojo',
         summary: 'Practice against authored teams and take part in friendly sparring.',
-        sources: ['src/app/features/town/config/dojo.config.ts', 'src/app/features/multiplayer/services/dojo-session.service.ts'],
+        sources: ['src/app/shared/config/dojo/dojo.config.ts', 'src/app/features/multiplayer/services/dojo-session.service.ts'],
         topics: [
             { title: 'The belt ladder', paragraphs: [
                 'Solo bouts award a belt on the first clear and unlock the next challenge. The ladder runs from Marowak through the Bidoof gang, Magnemite patrol, Kecleon dispute, Team Rascal, Team Alakazam, and a final Marowak bout.',

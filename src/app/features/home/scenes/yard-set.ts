@@ -6,7 +6,7 @@ import {
     propDepth,
     type RoomOrigin,
 } from '../lib/furniture-draw';
-import type { PlacedItem, RoomLayout } from '../lib/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { drawPlacedItem, type ShadowArt } from './placed-props';
 
 /**

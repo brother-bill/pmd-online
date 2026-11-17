@@ -26,11 +26,20 @@ in `core/` and `shared/`: together they are the platform.
 A feature may import the platform. The platform does not import a feature
 (`pmd/no-feature-import`, eslint-rules/no-feature-import.mjs; specs are
 exempt). When the rule landed, 87 platform files held 351 such imports;
-85 are left in 39 files. They are counted in `eslint-suppressions.json`,
+14 are left in 6 files. They are counted in `eslint-suppressions.json`,
 which only shrinks, so a new one fails lint and a removed one must be pruned
 (`pnpm exec eslint . --prune-suppressions`, with the lint script's
-`NODE_OPTIONS`). What is left is mostly a type a platform file reads from a
-feature (the save and database services, the item and terrain registries).
+`NODE_OPTIONS`). What is left: record types the database service reads, the
+terrain registry's town descriptors, two dungeon types, the transfer
+arrival's moveset and the base scene's debug gate.
+
+Between features the direction is `FEATURE_ORDER`
+(`pmd/feature-order`, eslint-rules/feature-order.mjs; specs are exempt): a
+feature imports the features listed before it. The order was read off the
+import counts, each pair placed so the smaller side is the back edge. The
+back edges that predate the rule are counted the same way. The largest
+groups are what home, story and restaurant read from town (the district
+scene base above all) and what multiplayer reads from dungeon.
 
 To remove one: move the piece several features share down into `core/` or
 `shared/`, or have the feature hand itself to the platform (a registry, an

@@ -1,6 +1,6 @@
 import { reconcileRooms } from '../lib/layout-reconcile';
-import { growHomeRooms } from '../lib/home-growth';
-import { Injectable, Injector, computed, inject, signal } from '@angular/core';
+import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
 import type { FriendPlot } from '@singularity/pmd-contracts';
 import { DailyCycleService } from '../../town/services/daily-cycle.service';
@@ -46,14 +46,14 @@ import {
     slotCap,
     surfaceHostAt,
     validatePlacement,
-} from '../lib/placement';
+} from '../../../shared/lib/home-layout/placement';
 import type {
     Cell,
     FootprintBox,
     PlacedItem,
     PlacementResult,
     RoomLayout,
-} from '../lib/placement';
+} from '../../../shared/lib/home-layout/placement';
 
 /**
  * The home placement editor's state (design doc 22 §5.4, T2b).
@@ -144,7 +144,7 @@ type UndoStep =
     | { kind: 'swatch'; roomId: string; section: 'wall' | 'floor'; previous?: SwatchRef };
 
 /** Re-exported for the T2b call sites; the rule lives in `placement`. */
-export { exteriorSize } from '../lib/placement';
+export { exteriorSize } from '../../../shared/lib/home-layout/placement';
 
 /**
  * A deed being decorated, or the last one that was: the server's copy of the
@@ -174,15 +174,8 @@ export class HomeEditorStore {
     private readonly visits = inject(HomeVisitStore);
     private readonly recovery = inject(FurnitureTransferRecovery);
     private readonly loans = inject(PlotLoansService);
-    /**
-     * The network half of plot mode, resolved on first use: only a plot
-     * editor ever talks to the plot routes, and the home editor (and every
-     * spec of it) has no reason to construct an auth client.
-     */
-    private readonly injector = inject(Injector);
-    private plots(): FriendPlotsService {
-        return this.injector.get(FriendPlotsService);
-    }
+    /** The network half of plot mode: only a plot editor talks to the plot routes. */
+    private readonly plots = inject(FriendPlotsService);
 
     // ─── state ───
 
@@ -1320,7 +1313,7 @@ export class HomeEditorStore {
         }
         this._saving.set(true);
         try {
-            const plots = this.plots();
+            const plots = this.plots;
             const read = await plots.plots(target.host);
             // A re-sent snapshot may have re-issued the same deed meanwhile;
             // only a different deed (or none) means the player moved on.
@@ -1537,7 +1530,7 @@ export class HomeEditorStore {
         if (!plot) return false;
         const { target } = plot;
         let sent: PlacedItem[] | null = null;
-        const result = await this.plots().saveLayout(
+        const result = await this.plots.saveLayout(
             target.host,
             target.slot,
             { placed: plot.room.placed.map(toWire), version: plot.version },

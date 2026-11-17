@@ -4,7 +4,7 @@ import { DungeonRunService } from './dungeon-run.service';
 import { RestaurantRecordsService } from '../../restaurant/services/restaurant-records.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
-import { DOJO_BOUTS } from '../../town/config/dojo.config';
+import { DOJO_BOUTS } from '../../../shared/config/dojo/dojo.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { normalizeRuleset } from '../../multiplayer/lib/dojo-ruleset';
 

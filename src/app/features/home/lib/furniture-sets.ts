@@ -1,6 +1,6 @@
 import { FURNITURE_SETS, type FurnitureSetDef } from '../config/furniture-sets.config';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
-import type { RoomLayout } from './placement';
+import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
  * Which furniture sets a room has, and how far along each one is (design doc

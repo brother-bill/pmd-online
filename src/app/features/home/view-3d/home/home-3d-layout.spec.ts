@@ -8,10 +8,10 @@ import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_STYLES } from '../../config/home-style.config';
-import { furniture3dKind } from '../../lib/furniture-3d-kind';
+import { furniture3dKind } from '../../../../shared/lib/home-layout/furniture-3d-kind';
 import { CELL_PX, propDrawBox } from '../../lib/furniture-draw';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../lib/placement';
+import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { yardGroundCut } from '../../lib/yard-ground';
 import { home3dFurnitureArt, home3dTurnaroundArt, home3dSurfaceArt, type Home3dSheetLookup, type Home3dArt } from './home-3d-art';
 import {

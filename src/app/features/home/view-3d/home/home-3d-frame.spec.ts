@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
-import { EXTERIOR_ID, type RoomLayout } from '../../lib/placement';
+import { EXTERIOR_ID, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { home3dFrameDistance, home3dVisibleHalfWidth } from './home-3d-frame';
 import { home3dShell, type Home3dShell } from './home-3d-layout';

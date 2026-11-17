@@ -1,4 +1,4 @@
-import { growHomeRooms } from '../../../features/home/lib/home-growth';
+import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { ArrivedAs, Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
@@ -21,7 +21,7 @@ import type {
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import type { PrizeSource, UnlockRunRef } from '@singularity/pmd-contracts';
-import { FurnitureTransferJournal } from '../../../features/home/services/furniture-transfer.journal';
+import { FurnitureTransferJournal } from '../../../shared/lib/save-repair/furniture-transfer.journal';
 import { isPlaced, movedInstance, ownedCopies } from '../../../shared/lib/save-repair/transfer-recovery';
 import { decideDeedRepair, readDeedReceipt } from '../../../shared/lib/save-repair/deed-recovery';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/save-repair/blob-capabilities';
@@ -62,7 +62,7 @@ import {
     type StoragePool,
     type StorageUsage,
 } from '../../../shared/lib/items/storage-pools';
-import { rankForRp, tiersCrossed } from '../../../features/dungeon/lib/progression';
+import { rankForRp, tiersCrossed } from '../../../shared/lib/rank/rank-engine';
 import { RANK_TIERS, type RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import {
@@ -73,8 +73,8 @@ import {
     housingFor,
     planCampLedger,
     type HousingContext,
-} from '../../../features/home/lib/camps/camp-housing';
-import type { CampSlug } from '../../../features/home/config/camps.config';
+} from '../../../shared/lib/camp-housing/camp-housing';
+import type { CampSlug } from '../../../shared/lib/camp-housing/camps.config';
 import {
     canTransitionMission,
     normaliseMissionDocs,

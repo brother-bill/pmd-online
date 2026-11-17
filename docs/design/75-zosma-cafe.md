@@ -810,7 +810,7 @@ the ticket and proven in CI.
 | File | Change |
 |---|---|
 | `src/app/shared/config/balance.config.ts` | `cafeMeal` (§4.4) |
-| **new** `src/app/features/restaurant/config/cafe-meals.config.ts` (+ `.spec.ts`) | Dish → buff and belly bonus for the 13; the spec fails a `RECIPES` id with no row |
+| **new** `src/app/shared/config/cafe/cafe-meals.config.ts` (+ `.spec.ts`) | Dish → buff and belly bonus for the 13; the spec fails a `RECIPES` id with no row |
 | `src/app/features/restaurant/lib/economy/restaurant-records.ts` (+ `.spec.ts`) | `meal: { dish, day }`, `zosmaWage: { day, earned }` read defensively |
 | `src/app/features/restaurant/services/restaurant-records.service.ts` (+ spec) | `eatMeal(dish)` (replaces), `takeMeal()` (Well rested's shape, valid `validGameDays`), `creditWage()` up to the cap |
 | `src/app/features/restaurant/services/zosma-cafe.service.ts` | On my order's `served`: `SaveService.spendMoney(price)` then `eatMeal`; on a `served` that lists me as crew: `creditWage()` (writes nobody awaits end in `.catch(crashReports.reportRejection(...))`) |

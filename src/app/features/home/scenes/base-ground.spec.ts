@@ -15,8 +15,8 @@ import {
     validatePlacement,
     yardDoorCell,
     yardRadius,
-} from '../lib/placement';
-import type { PlacedItem, RoomLayout } from '../lib/placement';
+} from '../../../shared/lib/home-layout/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { ColliderSpec, DistrictObject } from '../../town/scenes/district/district-map';
 import {
     blockedYardCells,

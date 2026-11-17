@@ -1,4 +1,4 @@
-import { growHomeRooms } from '../lib/home-growth';
+import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { Injectable, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MODEL_HOMES } from '../config/model-homes';
@@ -10,12 +10,12 @@ import {
     sanitizeHomeSnapshot,
 } from '../lib/home-snapshot';
 import type { HomeSnapshot, HomeVisibility } from '../lib/home-snapshot';
-import { EXTERIOR_ID, exteriorSize, roomsForTier, tentRoom } from '../lib/placement';
+import { EXTERIOR_ID, exteriorSize, roomsForTier, tentRoom } from '../../../shared/lib/home-layout/placement';
 import { sanitizeBaseTerrain } from '../../../shared/config/terrain-registry';
 import { homeStructureFor, sanitizeHouseId } from '../config/house-registry';
 import { starterHomeTheme } from '../config/starter-home.config';
 import type { StarterHomeTheme } from '../config/starter-home.config';
-import type { RoomLayout } from '../lib/placement';
+import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';

@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { buildInteriorSet } from '../../../home/scenes/interior-set';
 import { HOME_STYLES } from '../../../home/config/home-style.config';
-import { EXTERIOR_ID } from '../../../home/lib/placement';
+import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { yardGroundSupportTiles } from '../../../home/lib/yard-ground';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestEventEmitter } from '../../../../../testing/phaser.mock';

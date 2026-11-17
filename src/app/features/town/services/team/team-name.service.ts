@@ -1,4 +1,4 @@
-import { Injectable, Injector, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { HomeService } from '../../../home/services/home.service';
@@ -39,7 +39,7 @@ import type { TeamNameCheck } from '../../../../shared/lib/team/team-name';
 export class TeamNameService {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
-    private readonly injector = inject(Injector);
+    private readonly home = inject(HomeService);
 
     /** The team's name as saved. */
     async current(): Promise<string> {
@@ -70,7 +70,7 @@ export class TeamNameService {
             result: null,
         }));
         this.sync.markDirty();
-        this.injector.get(HomeService).markDirty();
+        this.home.markDirty();
         return check;
     }
 

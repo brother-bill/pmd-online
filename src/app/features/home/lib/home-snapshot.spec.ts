@@ -20,7 +20,7 @@ import {
     sanitizePlaced,
 } from './home-snapshot';
 import type { HomeSnapshot } from './home-snapshot';
-import { EXTERIOR_ID, roomDoor, unreachableCells } from './placement';
+import { EXTERIOR_ID, roomDoor, unreachableCells } from '../../../shared/lib/home-layout/placement';
 import { resolveRoomEffects } from './room-effects';
 
 /**

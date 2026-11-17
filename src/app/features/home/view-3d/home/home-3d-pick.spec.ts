@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
-import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../lib/placement';
+import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';

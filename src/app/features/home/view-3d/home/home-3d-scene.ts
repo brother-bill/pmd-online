@@ -4,7 +4,7 @@ import { HOME_3D, type Home3dQuality } from '../../../../shared/config/home-3d.c
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { home3dActors, type Home3dActor } from './home-3d-actors';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
-import type { Cell, RoomLayout } from '../../lib/placement';
+import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { PlacementMode } from '../../lib/placement-pose';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';

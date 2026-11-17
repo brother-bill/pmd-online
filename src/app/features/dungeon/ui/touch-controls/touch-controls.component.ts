@@ -1,0 +1,779 @@
+import { DOCUMENT } from '@angular/common';
+import type { ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { IssueReportInputService } from '../../../settings/services/issue-report/issue-report-input.service';
+import { TranslationService } from '@singularity/ngx-utils';
+import {
+    canvasTouchesClaimed,
+    setVirtualButton as setPadButton,
+    setVirtualPadEnabled,
+    setVirtualStick as setPadStick,
+} from '../../../../shared/lib/input/virtual-pad';
+import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
+import type { DeckRect, TouchDeckControls } from './touch-deck-band';
+import { dockRoom, publishDockRoom, publishStoryInsets, storyBandInsets } from './touch-deck-band';
+
+/**
+ * On-screen touch controls that impersonate a standard-mapping gamepad, so
+ * every existing input consumer works unchanged. Each press/stick move is
+ * written to BOTH input worlds (doc 10):
+ *  - virtual-pad.ts → polled by Phaser gameplay via activeGamepad()
+ *  - LibGamepadService.setVirtual* → event stream for menus/dialogs/HUD
+ *
+ * The stick additionally synthesizes d-pad presses (with hysteresis) into
+ * the UI world only, so flicking it scrolls menus — hardware sticks don't
+ * do that, but on touch there's no separate d-pad to fall back to.
+ *
+ * Layout is pure CSS: portrait = an opaque deck in normal flow below the
+ * canvas (phaser-game.component.scss gives it the remaining height);
+ * landscape = translucent fixed overlays in the canvas corners.
+ * Mount it only on touch devices (TouchDeviceService).
+ *
+ * While it is mounted it measures its own controls and publishes the band a
+ * bottom-docked panel may use without covering any of them
+ * (`touch-deck-band.ts`): the story box sits there, in the empty middle of
+ * the portrait deck and between the landscape corners.
+ *
+ * Magnification (ui-scale.config.ts, the overlay's siblings): the LABELS
+ * read `--ui-magnification`, so the player's text size reaches them as it
+ * reaches every other surface. The controls themselves do not: a button, the
+ * stick and their gaps are sized for a thumb, a physical length like the
+ * safe-area insets they sit inside, so they stay real px and viewport
+ * clamps. Each label's authored size is today's phone size over the phone's
+ * ~1.25 magnification, and it still fits its button at the 2x setting
+ * there.
+ */
+@Component({
+    selector: 'app-touch-controls',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <!-- touchstart preventDefault: Safari ignores pointerdown's
+             preventDefault for compatibility mouse events — without this,
+             every tap ALSO fires mousedown/click ~300ms later, stealing
+             focus to these buttons (breaking the dialog A-confirm) and
+             double-firing on DOM menus. Chrome honors pointerdown alone. -->
+        <div
+            #deck
+            class="deck"
+            (contextmenu)="$event.preventDefault()"
+            (touchstart)="$event.preventDefault()">
+            <div class="top-row">
+            <button
+                type="button"
+                class="pill shoulder-l"
+                [attr.aria-label]="aria.l"
+                [class.pressed]="held().has(BTN.LT)"
+                (pointerdown)="press($event, BTN.LT)"
+                (pointerup)="release($event, BTN.LT)"
+                (pointercancel)="release($event, BTN.LT)"
+                (lostpointercapture)="release($event, BTN.LT)"
+            >
+                L
+            </button>
+            <!-- Select left, Start right, as on a real controller (owner
+                 2026-11-06): ! is the pad's SELECT (the issue report,
+                 input-bindings.config.ts). DOM order is the visual order
+                 in portrait, so Tab walks L, !, START, R. -->
+            <button
+                type="button"
+                class="pill report"
+                [attr.aria-label]="reportLabel()"
+                [title]="reportLabel()"
+                (touchstart)="$event.stopPropagation()"
+                (click)="reports.open()"
+            ><span aria-hidden="true">!</span></button>
+            <button
+                type="button"
+                class="pill start"
+                [attr.aria-label]="aria.start"
+                [class.pressed]="held().has(BTN.START)"
+                (pointerdown)="press($event, BTN.START)"
+                (pointerup)="release($event, BTN.START)"
+                (pointercancel)="release($event, BTN.START)"
+                (lostpointercapture)="release($event, BTN.START)"
+            >
+                START
+            </button>
+            <button
+                type="button"
+                class="pill shoulder-r"
+                [attr.aria-label]="aria.r"
+                [class.pressed]="held().has(BTN.RT)"
+                (pointerdown)="press($event, BTN.RT)"
+                (pointerup)="release($event, BTN.RT)"
+                (pointercancel)="release($event, BTN.RT)"
+                (lostpointercapture)="release($event, BTN.RT)"
+            >
+                R
+            </button>
+            </div>
+
+            <div class="main-row">
+            <!-- Floating stick (owner playtest 2026-10-21): a touch anywhere
+                 in this zone plants the base under the finger, so a swipe
+                 from wherever the thumb lands is the direction, not a tap
+                 on an exact spot. Pointer handling lives on window (see
+                 onPointerDown) because in landscape the zone also claims
+                 the bare canvas around the resting base. A picture of the
+                 stick, not a slider: it is a pointer surface, and walking
+                 has its own keyboard and pad routes. -->
+            <div #stickZone class="stick-zone">
+                <div
+                    #stickBase
+                    class="stick-base"
+                    role="img"
+                    [attr.aria-label]="aria.move"
+                    [class.planted]="planted() !== null"
+                    [style.left.px]="planted()?.left ?? null"
+                    [style.top.px]="planted()?.top ?? null"
+                >
+                    <div
+                        class="stick-knob"
+                        [class.engaged]="stickEngaged()"
+                        [style.transform]="'translate(' + knob().x + 'px,' + knob().y + 'px)'"
+                    ></div>
+                </div>
+            </div>
+
+            <div #diamond class="diamond">
+                @for (btn of faceButtons; track btn.index) {
+                    <button
+                        type="button"
+                        class="face"
+                        [class]="'face face-' + btn.key"
+                        [style.grid-area]="btn.key"
+                        [attr.aria-label]="btn.aria"
+                        [class.pressed]="held().has(btn.index)"
+                        (pointerdown)="press($event, btn.index)"
+                        (pointerup)="release($event, btn.index)"
+                        (pointercancel)="release($event, btn.index)"
+                        (lostpointercapture)="release($event, btn.index)"
+                    >
+                        {{ btn.label }}
+                    </button>
+                }
+            </div>
+            </div>
+        </div>
+    `,
+    styles: [
+        `
+            :host {
+                display: block;
+                touch-action: none;
+                user-select: none;
+                -webkit-user-select: none;
+                -webkit-touch-callout: none;
+            }
+
+            .deck {
+                height: 100%;
+            }
+
+            button,
+            .stick-zone,
+            .stick-base {
+                touch-action: none;
+            }
+
+            /* The containing block the base rests in and is planted in */
+            .stick-zone {
+                position: relative;
+            }
+
+            button {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                border: 2px solid rgba(255, 255, 255, 0.35);
+                background: rgba(20, 20, 28, 0.75);
+                color: rgba(255, 255, 255, 0.85);
+                font-weight: 700;
+                padding: 0;
+            }
+
+            button:active {
+                background: rgba(90, 90, 110, 0.85);
+                border-color: rgba(255, 255, 255, 0.7);
+            }
+
+            /* 44px: the touch-target floor, in both orientations */
+            .pill {
+                border-radius: 999px;
+                height: 44px;
+                min-width: 72px;
+                font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
+                letter-spacing: 0.08em;
+            }
+
+            .report { min-width: 44px; }
+
+            .face {
+                border-radius: 50%;
+                width: var(--face-size, 60px);
+                height: var(--face-size, 60px);
+                font-size: max(16px, calc(16px * var(--ui-magnification, 3)));
+            }
+
+            .face-a { border-color: rgba(110, 220, 130, 0.6); }
+            .face-b { border-color: rgba(235, 110, 110, 0.6); }
+            .face-x { border-color: rgba(110, 160, 235, 0.6); }
+            .face-y { border-color: rgba(235, 210, 110, 0.6); }
+
+            /* Nintendo layout: A on the right, B on the bottom */
+            .diamond {
+                display: grid;
+                grid-template-areas:
+                    '. y .'
+                    'x . a'
+                    '. b .';
+                gap: 2px;
+            }
+
+            .stick-base {
+                position: absolute;
+                width: var(--stick-size, 140px);
+                height: var(--stick-size, 140px);
+                border-radius: 50%;
+                border: 2px solid rgba(255, 255, 255, 0.3);
+                background: radial-gradient(
+                    circle,
+                    rgba(40, 40, 52, 0.7) 0%,
+                    rgba(20, 20, 28, 0.75) 100%
+                );
+            }
+
+            .stick-knob {
+                position: absolute;
+                inset: 0;
+                margin: auto;
+                width: 42%;
+                height: 42%;
+                border-radius: 50%;
+                background: rgba(180, 180, 200, 0.8);
+                border: 2px solid rgba(255, 255, 255, 0.5);
+                pointer-events: none;
+            }
+
+            .stick-knob.engaged {
+                background: rgba(220, 220, 240, 0.95);
+            }
+
+            /* Planted under a finger: it no longer takes touches itself, so
+               a base that overhangs L or a face button never blocks them */
+            .stick-base.planted {
+                pointer-events: none;
+            }
+
+            /* ── Portrait: opaque deck below the canvas ─────────────────── */
+            @media (orientation: portrait) {
+                .deck {
+                    display: flex;
+                    flex-direction: column;
+                    padding: 10px 16px calc(32px + env(safe-area-inset-bottom));
+                    background: #16161c;
+                }
+
+                /* Two independent rows so a narrow phone never couples the
+                   shoulder row's width to the stick+diamond row's width
+                   (a shared grid min-content overflowed at 412px) */
+                /* The band --pmd-touch-shoulder-h reserves. The chat log
+                   docks under the canvas with position: fixed and would
+                   otherwise land on these four buttons — read that token's
+                   comment before changing this height. */
+                .top-row {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    min-height: var(--pmd-touch-shoulder-h, 64px);
+                }
+
+                .start { min-width: 72px; }
+
+                /* Clusters anchor to the bottom of the deck, where thumbs rest.
+                   --pmd-touch-dock-reserve is the HUD dock's band under the
+                   shoulder row: 0 while the deck has the whole screen under
+                   the canvas, and set by phaser-game.component.scss when a
+                   scene shrinks the deck to its controls (the portrait fill),
+                   so the dock never lands on the face buttons. */
+                .main-row {
+                    flex: 1;
+                    min-height: 0;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: flex-end;
+                    padding-top: calc(12px + var(--pmd-touch-dock-reserve, 0px));
+                }
+
+                /* The whole left of the stick row is the stick's zone; the
+                   base rests in its bottom-left corner */
+                .stick-zone {
+                    --stick-size: clamp(110px, 34vw, 170px);
+                    flex: 1 1 auto;
+                    align-self: stretch;
+                    min-width: var(--stick-size);
+                    min-height: var(--stick-size);
+                    margin-right: 12px;
+                }
+
+                .stick-base:not(.planted) {
+                    left: 0;
+                    bottom: 0;
+                }
+                .diamond { --face-size: clamp(48px, 15vw, 72px); }
+            }
+
+            /* ── Landscape: translucent overlays over the canvas ────────── */
+            @media (orientation: landscape) {
+                .deck {
+                    position: fixed;
+                    inset: 0;
+                    pointer-events: none;
+                    z-index: var(--pmd-z-touch-deck);
+                }
+
+                /* rows only exist for portrait flow — flatten them here so
+                   every control positions against the viewport */
+                .top-row,
+                .main-row {
+                    display: contents;
+                }
+
+                /*
+                 * The canvas fills the whole landscape screen, so these sit
+                 * over live game. Every control is drawn ONE way (hub audit
+                 * 2026-11-06: at opacity 0.22 L, START, the stick and the
+                 * diamond were nearly invisible while ! was solid): the same
+                 * see-through fill, so the scene still shows through, and a
+                 * PAIRED outline, a light ring with a dark halo outside it.
+                 * No scene can sink both: where the light ring falls under
+                 * 3:1 against what is behind it (a bright scene), the dark
+                 * halo is past 3:1, and the other way round
+                 * (touch-controls.component.spec.ts sweeps it, WCAG 1.4.11).
+                 * No element opacity anywhere, since that would thin the
+                 * outline with the fill. Held down, the fill goes solid.
+                 */
+                button,
+                .stick-base {
+                    pointer-events: auto;
+                    background: rgba(20, 20, 28, 0.45);
+                    border-color: rgba(255, 255, 255, 0.92);
+                    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.9);
+                    color: #fff;
+                    text-shadow: 0 1px 2px #000;
+                }
+
+                /* The face colours, solid. B and X are lighter than the
+                   portrait deck's: a ring has to be light enough that its
+                   own 3:1 band meets the halo's (relative luminance past
+                   ~0.45), or a mid-dark scene sinks both. */
+                .face-a { border-color: rgb(110, 220, 130); }
+                .face-b { border-color: rgb(255, 150, 150); }
+                .face-x { border-color: rgb(140, 185, 255); }
+                .face-y { border-color: rgb(235, 210, 110); }
+
+                button:active,
+                button.pressed,
+                .stick-base.planted {
+                    background: rgb(60, 60, 78);
+                    border-color: #fff;
+                }
+
+                /* One 24px edge gap + hardware inset per side; every fixed
+                   control derives from these (change the gap in ONE place) */
+                .stick-zone,
+                .diamond,
+                .shoulder-l,
+                .shoulder-r {
+                    position: fixed;
+                    --edge-l: calc(24px + env(safe-area-inset-left));
+                    --edge-r: calc(24px + env(safe-area-inset-right));
+                    --edge-b: calc(24px + env(safe-area-inset-bottom));
+                }
+
+                /* The bottom-left of the screen, short of the ! pill left of
+                   the centred START (its left edge is 50vw - 94px; 8px
+                   clear). The zone itself takes no touches here — it sits over
+                   live game and any DOM UI drawn on it — so onPointerDown
+                   claims a touch in this box only when it lands on the bare
+                   canvas (or on the resting base). L sits inside it and
+                   keeps its own touches. */
+                .stick-zone {
+                    left: 0;
+                    bottom: 0;
+                    width: min(40vw, calc(50vw - 102px));
+                    height: 70vh;
+                    pointer-events: none;
+                    --stick-size: clamp(110px, 22vh, 150px);
+                }
+
+                .stick-base:not(.planted) {
+                    left: var(--edge-l);
+                    bottom: var(--edge-b);
+                }
+
+                .diamond {
+                    right: var(--edge-r);
+                    bottom: var(--edge-b);
+                    --face-size: clamp(48px, 10vh, 64px);
+                }
+
+                .shoulder-l {
+                    left: var(--edge-l);
+                    bottom: calc(var(--edge-b) + clamp(110px, 22vh, 150px) + 18px);
+                }
+
+                .shoulder-r {
+                    right: var(--edge-r);
+                    bottom: calc(var(--edge-b) + 3 * clamp(48px, 10vh, 64px) + 22px);
+                }
+
+                /* Select left, Start right: ! ends 8px short of START's
+                   left edge (START is 84px wide, centred) */
+                .report {
+                    position: fixed;
+                    right: calc(50% + 50px);
+                    bottom: calc(8px + env(safe-area-inset-bottom));
+                }
+
+                .start {
+                    position: fixed;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    bottom: calc(8px + env(safe-area-inset-bottom));
+                    min-width: 84px;
+                    font-size: max(10px, calc(10px * var(--ui-magnification, 3)));
+                }
+            }
+        `,
+    ],
+})
+export class TouchControlsComponent {
+    protected readonly reports = inject(IssueReportInputService);
+    private readonly gamepad = inject(LibGamepadService);
+    private readonly trans = inject(TranslationService);
+    private readonly destroyRef = inject(DestroyRef);
+
+    protected readonly BTN = LibGamepadButton;
+    protected reportLabel(): string { return this.trans.instant('story.issueReport.open'); }
+
+    protected readonly aria = {
+        move: this.trans.instant('touch_controls.move'),
+        l: this.trans.instant('touch_controls.l'),
+        r: this.trans.instant('touch_controls.r'),
+        start: this.trans.instant('touch_controls.start'),
+    };
+
+    /** Xbox-style diamond: Y top, X left, B right, A bottom (matches HUD hints). */
+    protected readonly faceButtons = [
+        { index: LibGamepadButton.Y, key: 'y', label: 'Y', aria: this.trans.instant('touch_controls.y') },
+        { index: LibGamepadButton.X, key: 'x', label: 'X', aria: this.trans.instant('touch_controls.x') },
+        { index: LibGamepadButton.B, key: 'b', label: 'B', aria: this.trans.instant('touch_controls.b') },
+        { index: LibGamepadButton.A, key: 'a', label: 'A', aria: this.trans.instant('touch_controls.a') },
+    ] as const;
+
+    /** Knob offset in px from the base center. */
+    protected readonly knob = signal({ x: 0, y: 0 });
+    protected readonly stickEngaged = signal(false);
+    /** Where the base is planted (its top-left in the zone), or null at rest. */
+    protected readonly planted = signal<{ left: number; top: number } | null>(null);
+
+    private readonly stickZone = viewChild.required<ElementRef<HTMLElement>>('stickZone');
+    private readonly stickBase = viewChild.required<ElementRef<HTMLElement>>('stickBase');
+    private readonly deck = viewChild.required<ElementRef<HTMLElement>>('deck');
+    private readonly diamond = viewChild.required<ElementRef<HTMLElement>>('diamond');
+
+    private readonly documentRef = inject(DOCUMENT);
+    private readonly hudDock = inject(HudDockService);
+    /** The controls as last measured; null before the first layout. */
+    private readonly controls = signal<TouchDeckControls | null>(null);
+
+    private stickPointer: number | null = null;
+    /** The planted base's center and radius in client px, fixed for the drag. */
+    private stickCenter = { x: 0, y: 0, radius: 1 };
+    /** Touch identifiers that began on the canvas inside the zone (see onTouch). */
+    private readonly stickTouches = new Set<number>();
+    private menuDpad: number | null = null;
+    private readonly heldButtons = new Set<number>();
+    /**
+     * The buttons held down, for the pressed look. It follows what the
+     * virtual pad holds rather than `:active` alone, which a touch whose
+     * touchstart the deck cancels is not guaranteed to set.
+     */
+    protected readonly held = signal<ReadonlySet<number>>(new Set());
+
+    constructor() {
+        setVirtualPadEnabled(true);
+        // Capture phase on window: the first listener to see the event, so a
+        // touch the stick claims never reaches Phaser or a three.js canvas
+        // underneath (they listen on the canvas and on window, bubbling).
+        const options = { capture: true, passive: false } as const;
+        const pointer: [string, (event: PointerEvent) => void][] = [
+            ['pointerdown', this.onPointerDown],
+            ['pointermove', this.onPointerMove],
+            ['pointerup', this.onPointerEnd],
+            ['pointercancel', this.onPointerEnd],
+        ];
+        for (const [type, listener] of pointer) window.addEventListener(type, listener as EventListener, options);
+        const touch = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
+        for (const type of touch) window.addEventListener(type, this.onTouch as EventListener, options);
+        this.watchLayout();
+        this.destroyRef.onDestroy(() => {
+            for (const [type, listener] of pointer) window.removeEventListener(type, listener as EventListener, options);
+            for (const type of touch) window.removeEventListener(type, this.onTouch as EventListener, options);
+            for (const button of [...this.heldButtons]) this.setButton(button, false);
+            this.updateStick(0, 0);
+            setVirtualPadEnabled(false);
+        });
+    }
+
+    /**
+     * Measure the controls whenever the deck's layout can have moved: its
+     * own size (the canvas strip above it changing aspect, a rotation) and
+     * the window's. The band follows from those and the HUD dock's rect, and
+     * goes onto `:root` for the story box's wrapper (styles.scss).
+     */
+    private watchLayout(): void {
+        const root = this.documentRef.documentElement;
+        // The dock moving (a chat line arriving) re-publishes through here.
+        effect(() => this.publishBand());
+        afterNextRender(() => {
+            const view = this.documentRef.defaultView;
+            const measure = (): void => this.measureControls();
+            const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+            observer?.observe(this.deck().nativeElement);
+            observer?.observe(this.diamond().nativeElement);
+            view?.addEventListener('resize', measure);
+            measure();
+            this.destroyRef.onDestroy(() => {
+                observer?.disconnect();
+                view?.removeEventListener('resize', measure);
+            });
+        });
+        this.destroyRef.onDestroy(() => {
+            publishStoryInsets(root, null);
+            publishDockRoom(root, null);
+        });
+    }
+
+    private measureControls(): void {
+        const deck = this.deck().nativeElement;
+        const rect = (el: Element | null): DeckRect | null => {
+            const r = el?.getBoundingClientRect();
+            return r && r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null;
+        };
+        // A planted base is wherever the finger landed; the band is laid out
+        // around where it rests, so a drag keeps the last resting rect.
+        const stick = this.planted() ? (this.controls()?.stick ?? null) : rect(this.stickBase().nativeElement);
+        const root = this.documentRef.documentElement;
+        const viewport = { width: root.clientWidth, height: root.clientHeight };
+        this.controls.set({
+            // The stylesheet's (orientation: portrait): height >= width.
+            orientation: viewport.height >= viewport.width ? 'portrait' : 'landscape',
+            viewport,
+            shoulderL: rect(deck.querySelector('.shoulder-l')),
+            report: rect(deck.querySelector('.report')),
+            start: rect(deck.querySelector('.start')),
+            shoulderR: rect(deck.querySelector('.shoulder-r')),
+            stick,
+            faces: rect(this.diamond().nativeElement),
+        });
+        // At once, not on the effect's next run: a rotation with a story
+        // box open would otherwise lay the box out against the old
+        // orientation's band for a frame or more, and the frame's height
+        // easing then holds that wrong height before settling.
+        this.publishBand();
+    }
+
+    private publishBand(): void {
+        const deck = this.controls();
+        const dock = this.hudDock.bounds();
+        const root = this.documentRef.documentElement;
+        publishStoryInsets(root, deck ? storyBandInsets(deck, [dock]) : null);
+        // Only the dock's TOP edge is read, so the chat panel growing to
+        // this cap cannot feed back into it.
+        publishDockRoom(root, deck ? dockRoom(deck, dock) : null);
+    }
+
+    protected press(event: PointerEvent, button: number): void {
+        // preventDefault also suppresses the synthetic mouse/click events a
+        // touch would otherwise generate (no double-firing on DOM menus)
+        event.preventDefault();
+        capturePointer(event);
+        this.setButton(button, true);
+    }
+
+    protected release(event: PointerEvent, button: number): void {
+        this.setButton(button, false);
+    }
+
+    /**
+     * A touch the stick claims plants the base centered under it, so the
+     * knob starts at rest and only the swipe that follows is a direction.
+     * One stick finger at a time; every other finger is left alone, so the
+     * face and shoulder buttons keep working mid-drag.
+     */
+    private readonly onPointerDown = (event: PointerEvent): void => {
+        if (this.stickPointer !== null || event.button > 0) return;
+        if (!this.claims(event.target, event.clientX, event.clientY)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const zone = this.stickZone().nativeElement.getBoundingClientRect();
+        const size = this.stickBase().nativeElement.offsetWidth;
+        const radius = Math.max(1, size / 2);
+        this.stickPointer = event.pointerId;
+        this.stickCenter = { x: event.clientX, y: event.clientY, radius };
+        this.planted.set({ left: event.clientX - zone.left - radius, top: event.clientY - zone.top - radius });
+        this.stickEngaged.set(true);
+        this.knob.set({ x: 0, y: 0 });
+        this.updateStick(0, 0);
+    };
+
+    private readonly onPointerMove = (event: PointerEvent): void => {
+        if (event.pointerId !== this.stickPointer) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.trackStick(event.clientX, event.clientY);
+    };
+
+    private readonly onPointerEnd = (event: PointerEvent): void => {
+        if (event.pointerId !== this.stickPointer) return;
+        event.stopPropagation();
+        this.stickPointer = null;
+        this.stickEngaged.set(false);
+        this.planted.set(null);
+        this.knob.set({ x: 0, y: 0 });
+        this.updateStick(0, 0);
+    };
+
+    /**
+     * Phaser reads touch events, not pointer events, so the pointerdown the
+     * stick swallowed does not stop it: these are the same finger's touch
+     * events, held back from the canvas for as long as it is the stick's.
+     * Only a canvas start can need it — the portrait zone is DOM no game
+     * listens on, and the deck already stops its compatibility mouse events.
+     */
+    private readonly onTouch = (event: TouchEvent): void => {
+        const touches = Array.from(event.changedTouches ?? []);
+        if (event.type === 'touchstart') {
+            for (const touch of touches) {
+                if (touch.target instanceof HTMLCanvasElement && this.claims(touch.target, touch.clientX, touch.clientY)) {
+                    this.stickTouches.add(touch.identifier);
+                }
+            }
+        }
+        const owned = touches.length > 0 && touches.every(touch => this.stickTouches.has(touch.identifier));
+        if (event.type === 'touchend' || event.type === 'touchcancel') {
+            for (const touch of touches) this.stickTouches.delete(touch.identifier);
+        }
+        if (owned) event.stopPropagation();
+    };
+
+    /**
+     * The zone's claim: anything inside the zone element (the portrait
+     * deck's left, or the resting base in landscape), or the bare game
+     * canvas inside the zone's box. A DOM control drawn over the canvas
+     * there — a dialog, a HUD button, L — is the target instead, and keeps
+     * its touch; so does the canvas while a scene claims its own taps
+     * (`claimCanvasTouches`: tap to start, the home editor, the chop board).
+     */
+    private claims(target: EventTarget | null, x: number, y: number): boolean {
+        const zone = this.stickZone().nativeElement;
+        if (target instanceof Node && zone.contains(target)) return true;
+        if (!(target instanceof HTMLCanvasElement) || canvasTouchesClaimed()) return false;
+        const box = zone.getBoundingClientRect();
+        return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+    }
+
+    private trackStick(clientX: number, clientY: number): void {
+        const { x: cx, y: cy, radius } = this.stickCenter;
+        let x = (clientX - cx) / radius;
+        let y = (clientY - cy) / radius;
+        const magnitude = Math.hypot(x, y);
+        if (magnitude > 1) {
+            x /= magnitude;
+            y /= magnitude;
+        }
+        // Full-radius travel: the knob's CENTER rides out to the base's rim
+        // (knob overhangs the rim by its own radius at full tilt), instead of
+        // stopping short where its edge met the rim — bigger visual throw
+        this.knob.set({ x: x * radius, y: y * radius });
+        this.updateStick(...applyStickDeadZone(x, y));
+    }
+
+    /** Every button goes to both input worlds — gameplay polls, UI subscribes. */
+    private setButton(button: number, pressed: boolean): void {
+        if (pressed) this.heldButtons.add(button);
+        else this.heldButtons.delete(button);
+        this.held.set(new Set(this.heldButtons));
+        setPadButton(button, pressed);
+        this.gamepad.setVirtualButton(button, pressed);
+    }
+
+    private updateStick(x: number, y: number): void {
+        setPadStick(x, y); // gameplay movement (analog in hub, 8-way snap in dungeon)
+        this.gamepad.setVirtualStick(x, y); // move-wheel spoke flicks
+        this.syncMenuDpad(x, y); // menu navigation
+    }
+
+    /**
+     * Dominant-axis 4-way d-pad synthesis with hysteresis (press at 0.5,
+     * release at 0.35 so the boundary doesn't chatter). UI world only —
+     * gameplay already reads the analog axes, feeding it d-pad presses too
+     * would be redundant.
+     */
+    private syncMenuDpad(x: number, y: number): void {
+        const PRESS = 0.5;
+        const RELEASE = 0.35;
+        const magnitude = Math.hypot(x, y);
+
+        let next = this.menuDpad;
+        if (magnitude < RELEASE) {
+            next = null;
+        } else if (magnitude >= PRESS) {
+            next =
+                Math.abs(x) >= Math.abs(y)
+                    ? x > 0
+                        ? LibGamepadButton.DPAD_RIGHT
+                        : LibGamepadButton.DPAD_LEFT
+                    : y > 0
+                      ? LibGamepadButton.DPAD_DOWN
+                      : LibGamepadButton.DPAD_UP;
+        }
+
+        if (next === this.menuDpad) return;
+        if (this.menuDpad !== null) this.gamepad.setVirtualButton(this.menuDpad, false);
+        if (next !== null) this.gamepad.setVirtualButton(next, true);
+        this.menuDpad = next;
+    }
+}
+
+/** Fraction of the radius a finger can wander from where it landed and still read as no input. */
+export const STICK_DEAD_ZONE = 0.15;
+
+/**
+ * Radial dead zone, rescaled so the output still runs 0 → 1 past it: a
+ * tap, or a thumb settling after it lands, never moves the player, and the
+ * first step past the edge is a small one rather than a jump to 15%.
+ */
+export function applyStickDeadZone(x: number, y: number): [number, number] {
+    const magnitude = Math.hypot(x, y);
+    if (magnitude <= STICK_DEAD_ZONE) return [0, 0];
+    const scale = Math.min(1, (magnitude - STICK_DEAD_ZONE) / (1 - STICK_DEAD_ZONE)) / magnitude;
+    return [x * scale, y * scale];
+}
+
+/**
+ * setPointerCapture throws NotFoundError when the pointer is already gone
+ * (ultra-short taps, synthetic/e2e events). Capture is an enhancement —
+ * losing it only means a drag that leaves the element stops tracking.
+ */
+function capturePointer(event: PointerEvent): void {
+    try {
+        (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    } catch {
+        /* keep the press */
+    }
+}

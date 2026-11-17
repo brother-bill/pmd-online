@@ -24,7 +24,7 @@ import {
     speciesComplete,
 } from '../lib/garden';
 import type { GardenEvent, PmdGardenRecord } from '../lib/garden';
-import type { RoomLayout } from '../lib/placement';
+import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { resetGardenRoom } from '../lib/garden-debug';
 import { freshSeed } from '../../../shared/lib/util/rng';
 import { isRecord } from '../../../shared/lib/util/is-record';

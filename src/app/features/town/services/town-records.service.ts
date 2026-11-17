@@ -32,8 +32,8 @@ import type { PmdGardenRecord } from '../../home/lib/garden';
 import { pickupStamps } from '../../home/lib/camp-pickups';
 import type { PickupStamps } from '../../home/lib/camp-pickups';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { DOJO_BELTS } from '../config/dojo.config';
-import type { DojoBout } from '../config/dojo.config';
+import { DOJO_BELTS } from '../../../shared/config/dojo/dojo.config';
+import type { DojoBout } from '../../../shared/config/dojo/dojo.config';
 
 /** What one bout's tickets actually came to, after the daily cap. */
 export interface DojoTicketCredit {

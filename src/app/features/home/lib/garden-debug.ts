@@ -3,7 +3,7 @@ import { FLOWER_STAGE_LADDER } from '../../../shared/config/flower-genetics';
 import type { FlowerColour, FlowerStage } from '../../../shared/config/flower-genetics';
 import { asCrop, asFlower, dryDays } from './garden';
 import type { FlowerState, GardenEvent } from './garden';
-import type { PlacedItem, RoomLayout } from './placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
  * The garden as the F3 menu's Garden panel reads it (owner request

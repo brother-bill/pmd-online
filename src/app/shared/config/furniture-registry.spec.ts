@@ -27,7 +27,7 @@ import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.jso
 import PROJECTION_AUDIT from '../../../../docs/art/furniture-projection-audit.json';
 import OBJECTS_MANIFEST from '../../../testing/fixtures/objects-manifest.json';
 import { artSize, propDrawBox, shadowBox, turnedFrame } from '../../features/home/lib/furniture-draw';
-import { furniture3dKind } from '../../features/home/lib/furniture-3d-kind';
+import { furniture3dKind } from '../lib/home-layout/furniture-3d-kind';
 import { JUDGED_SIDE_FACE, isBoxCandidate } from '../../features/home/lib/projection-audit';
 import { FRONT_REDRAWS, landedArt, shippedFrontRedraw } from '../../../testing/front-redraw';
 

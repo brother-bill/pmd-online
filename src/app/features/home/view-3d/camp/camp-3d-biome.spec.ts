@@ -10,7 +10,7 @@ import { CAMP_BIOMES, campBiome } from '../../config/camp-biome.config';
 import { campSceneryFor } from '../../config/camp-scenery.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../lib/furniture-draw';
-import { EXTERIOR_ID } from '../../lib/placement';
+import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { readGrayPng } from '../../../../../testing/gray-png';
 import { terrainMapJson, terrainObstacles } from '../../../../../testing/home-zone-maps';
 import { campSolidBoxes, reachGrid } from '../../../../../testing/station-reach';

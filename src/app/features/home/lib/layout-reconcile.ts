@@ -1,7 +1,7 @@
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import { EXTERIOR_ID, validatePlacement } from './placement';
-import type { PlacedItem, RoomLayout } from './placement';
+import { EXTERIOR_ID, validatePlacement } from '../../../shared/lib/home-layout/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { headingPose } from './placement-pose';
 
 export interface ReconciledRooms {

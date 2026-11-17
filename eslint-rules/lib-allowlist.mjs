@@ -104,7 +104,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Rows are libGameBtn (2026-10-28); left is the aria-hidden pointer backdrop\'s (click) close, which Escape / B mirror. Goes with the ground menu\'s backdrop.',
         },
-        'src/app/shared/components/overlays/touch-controls/touch-controls.component.ts': {
+        'src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts': {
             count: 5,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ROW from '../../../../../testing/fixtures/zone-test-row.json';
 import MAP from '../../../../../testing/fixtures/zone-test-map.json';
-import type { ZoneRegistryEntry } from '../../config/zone-registry';
+import type { ZoneRegistryEntry } from '../../../../shared/config/zones/zone-registry';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { FOREST_BGM, SPRING_BGM } from '../../../../shared/config/music-registry';
 import { locationKeyFor, presenceForScene } from '../../../../shared/config/scene-registry';

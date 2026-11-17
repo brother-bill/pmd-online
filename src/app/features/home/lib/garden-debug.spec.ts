@@ -5,7 +5,7 @@ import { WEEDS_FURNITURE_ID } from '../../../shared/config/flower-genetics';
 import { rollGarden } from './garden';
 import type { FlowerState } from './garden';
 import { gardenReadout, gardenRollLines, resetGardenRoom, rungsToBloom } from './garden-debug';
-import type { PlacedItem, RoomLayout } from './placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
  * The F3 Garden panel's readout (owner request 2026-11-04). The rows have to

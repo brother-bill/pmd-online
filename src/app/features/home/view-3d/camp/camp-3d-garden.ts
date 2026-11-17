@@ -6,7 +6,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { CELL_PX } from '../../lib/furniture-draw';
 import { flowerLook } from '../../lib/garden';
-import { footprintSize, type RoomLayout } from '../../lib/placement';
+import { footprintSize, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { Home3dDefLookup } from '../home/home-3d-layout';
 import type { CampHeightfield } from './camp-heightfield';
 

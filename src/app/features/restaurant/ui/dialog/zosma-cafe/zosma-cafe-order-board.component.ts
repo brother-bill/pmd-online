@@ -18,7 +18,7 @@ import type { CafeOrder } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { getDish } from '../../../config/recipes.config';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { CAFE_MEAL_KEYS, cafeMealBuff } from '../../../config/cafe-meals.config';
+import { CAFE_MEAL_KEYS, cafeMealBuff } from '../../../../../shared/config/cafe/cafe-meals.config';
 import { cafeMealBellyBonus } from '../../../lib/economy/cafe-meal';
 import type { CafeMealOutcome } from '../../../services/zosma-cafe-meal.service';
 import { isOpenOrder } from '../../../lib/kitchen/zosma-cafe';

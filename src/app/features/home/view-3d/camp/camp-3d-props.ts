@@ -14,7 +14,7 @@ import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-
 import { CELL_PX } from '../../lib/furniture-draw';
 import { camp3dHouseModelIds, camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { flowerLook, type FlowerLook } from '../../lib/garden';
-import { footprintSize, poseHeading, type PlacedItem, type RoomLayout } from '../../lib/placement';
+import { footprintSize, poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { headingYaw } from '../../../../shared/lib/three/grid-world';
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';

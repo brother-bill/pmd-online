@@ -14,7 +14,7 @@ import { FloorSyncService } from '../../../services/floor-sync.service';
 import { MpEventLogService } from '../../../services/mp-event-log.service';
 import type { FloorRoundDiagnostics } from '../../../lib/connection-diagnostics';
 import type { MpLogEntry } from '../../../../../shared/lib/net/mp-event-log';
-import { IssueReportDialogComponent } from '../../../../../shared/components/dialog/issue-report-dialog/issue-report-dialog.component';
+import { IssueReportDialogComponent } from '../../../../settings/ui/dialog/issue-report-dialog/issue-report-dialog.component';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import {
     UNKNOWN_LINK,

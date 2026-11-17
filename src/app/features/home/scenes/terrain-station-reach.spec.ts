@@ -11,7 +11,7 @@ import { TERRAINS } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { getHouse } from '../config/house-registry';
 import { CELL_PX } from '../lib/furniture-draw';
-import { exteriorSize } from '../lib/placement';
+import { exteriorSize } from '../../../shared/lib/home-layout/placement';
 import { blockedYardCells, yardOrigin } from './base-ground';
 
 /**

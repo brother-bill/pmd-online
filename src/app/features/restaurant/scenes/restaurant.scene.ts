@@ -70,7 +70,7 @@ import type { PeerPresence } from '../../multiplayer/services/party-session.serv
 import type { RestaurantStart } from '../services/restaurant-lobby';
 import { checkpointEntriesOf, unlocksOfRecord } from '../services/restaurant-lobby';
 import { RestaurantLobbyDialogComponent } from '../ui/restaurant-lobby/restaurant-lobby-dialog.component';
-import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { AudioSettingsDialogComponent } from '../../settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { RestaurantTitleComponent } from '../ui/title/restaurant-title.component';
 import { titleDataOf } from '../ui/title/restaurant-title.model';
 import type {
@@ -97,7 +97,7 @@ import { RestaurantSessionService } from '../services/restaurant-session.service
 import { framesFlow } from '../services/restaurant-session';
 import { RestaurantLobbyService } from '../services/restaurant-lobby.service';
 import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
-import { TownLightingService } from '../../town/services/town-lighting.service';
+import { TownLightingService } from '../../../core/services/scene-lighting/town-lighting.service';
 import { lightingPhaseAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { CafeAmbience } from './ambience/cafe-ambience';
 import type { CafeRoomMode } from './ambience/cafe-ambience';

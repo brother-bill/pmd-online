@@ -3,7 +3,7 @@ import { prefersReducedMotion, setReducedMotionOverride } from '../../../../shar
 import { EventEmitter } from 'node:events';
 import type { Scene } from 'phaser';
 import { mountPagedZoneAnimation, validZoneAtlas, zoneFrameAt } from './zone-paged-animation';
-import type { ZonePagedFrames } from './zone-contract';
+import type { ZonePagedFrames } from '../../../../shared/config/zones/zone-contract';
 
 const originalCreateUrl = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
 const originalRevokeUrl = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');

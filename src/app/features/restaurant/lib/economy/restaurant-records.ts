@@ -8,7 +8,7 @@ import { sanitizeRewardFields } from './restaurant-rewards';
 import type { CafeNameRefusal } from '../kitchen/cafe-sign';
 import { cafeNameOf, checkCafeName } from '../kitchen/cafe-sign';
 import { isRecord } from '../../../../shared/lib/util/is-record';
-import { cafeMealBuff } from '../../config/cafe-meals.config';
+import { cafeMealBuff } from '../../../../shared/config/cafe/cafe-meals.config';
 import { cafeMealHolds } from './cafe-meal';
 import { RESTAURANT_RECORD_TRACKS } from '../../../../shared/config/music-registry';
 import { CAFE_COSMETICS } from '../../config/restaurant-quests.config';

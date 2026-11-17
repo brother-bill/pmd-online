@@ -10,7 +10,7 @@ import FRAMES from '../../../../../testing/fixtures/sprite-frame-sizes.json';
 import { mapReach, reachGrid, type ObstacleFixture } from '../../../../../testing/station-reach';
 import { rosterBodies, type SpriteFrameSizes } from '../../../../../testing/sprite-frames';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { ZONE_REGISTRY } from '../../config/zone-registry';
+import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import type { ZoneAmbienceDependencies, ZoneAmbienceSpec, ZoneWaterRegion } from '../../lib/zones/zone-ambience-contract';
 import { parseZoneAmbienceSpec } from '../../lib/zones/zone-ambience-contract';

@@ -114,7 +114,7 @@ import {
     type TerrainPickerData,
 } from '../ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
-import type { CampSlug } from '../config/camps.config';
+import type { CampSlug } from '../../../shared/lib/camp-housing/camps.config';
 import type { ZoneSceneData } from '../../town/scenes/zone/zone-scene-data';
 import type { HomeVisitResult } from '../ui/dialog/home-visit-dialog/home-visit-dialog.component';
 import type { HomeResidentSnap } from '../lib/home-snapshot';
@@ -163,8 +163,8 @@ import {
     slotCap,
     tentRoom,
     yardDoorCell,
-} from '../lib/placement';
-import type { PlacedItem, RoomLayout } from '../lib/placement';
+} from '../../../shared/lib/home-layout/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import {
     HOME_INTERACT,
     VISITOR_REFUSAL_KEY,
