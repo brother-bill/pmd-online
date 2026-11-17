@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { FloorRoundDiagnostics } from '../../../multiplayer/lib/connection-diagnostics';
 import type { EntityAction } from './entity-types';
-import type { EngineRoundDiagnostics } from './turn-engine';
+import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
 import { runUnstuck, type UnstuckTargets } from './unstuck';
 
 /**

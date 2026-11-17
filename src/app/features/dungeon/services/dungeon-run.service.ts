@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { LOG_SIDES, type LogLine, type LogParamValue } from '../../../shared/lib/log-line/log-line';
-import type { TurnMessage } from '../lib/turn-system/entity-types';
+import type { TurnMessage } from '../../../shared/types/turn-message';
 import type { DojoStartPayload, RunStartPayload } from '../../multiplayer/lib/protocol';
 import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo/dojo.config';
 import type { Mission } from '@singularity/pmd-contracts';

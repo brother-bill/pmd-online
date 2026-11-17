@@ -153,7 +153,7 @@ import {
 } from '../../../town/scenes/hub-world/act3-square-cutscenes';
 import { ACT3_SOUL_DEW_CAST, ACT3_SOUL_DEW_LINES, SOUL_DEW_BEAT } from '../../../town/scenes/district/act3-soul-dew-cutscene';
 import type { JirachiLine } from '../../../town/scenes/hub-world/jirachi-week-cutscene';
-import type { StoryStep } from '../../../story/lib/story-dev/story-timeline';
+import type { StoryStep } from '../story-dev/story-timeline';
 
 // ─── the shape ───
 

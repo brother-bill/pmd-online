@@ -227,7 +227,7 @@ const GENERATED = new Set(['AGENTS.md']);
  */
 const PROSE_SOURCES = new Set([
     'src/app/features/wiki/wiki.content.ts',
-    'src/app/features/story/lib/story-dev/story-dev-catalog.ts',
+    'src/app/features/dev-tools/lib/story-dev/story-dev-catalog.ts',
     'src/app/features/dev-tools/lib/story-script/story-script-catalog.ts',
 ]);
 

@@ -17,7 +17,7 @@ import { LibGameButtonDirective, LibGamepadService, LibGamepadButton, LibKeyActi
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
-import { JournalService } from '../../../wiki/services/journal/journal.service';
+import { HANDBOOK } from '../../../../core/services/handbook/handbook';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -591,7 +591,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
 export class HubMenuComponent {
     private readonly save = inject(SaveService);
     private readonly hubMenu = inject(HubMenuService);
-    private readonly journal = inject(JournalService);
+    private readonly journal = inject(HANDBOOK);
     protected readonly tutorialSkip = inject(TutorialSkipState);
     private readonly sceneService = inject(SceneService);
     private readonly dialogService = inject(DialogService);

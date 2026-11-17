@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { STORY_DEV_REFUSALS, StoryDevService } from '../../../story/services/story-dev.service';
+import { STORY_DEV_REFUSALS, StoryDevService } from '../../services/story-dev/story-dev.service';
 import { openStoryDevPanel } from '../../services/open-story-dev-panel';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../../shared/enums/scenes';

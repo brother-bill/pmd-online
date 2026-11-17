@@ -9,7 +9,7 @@ import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HubMenuComponent } from './hub-menu.component';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { JournalService } from '../../../wiki/services/journal/journal.service';
+import { HANDBOOK } from '../../../../core/services/handbook/handbook';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -94,7 +94,7 @@ function harness(options: {
             getParty: async () => PARTY,
         } },
         { provide: TutorialSkipState, useValue: options.tutorialSkip ?? { eligible: () => false, busy: () => false, request: vi.fn(async () => undefined) } },
-        { provide: JournalService, useValue: { openJournal: options.openJournal ?? vi.fn(async () => undefined) } },
+        { provide: HANDBOOK, useValue: { openJournal: options.openJournal ?? vi.fn(async () => undefined) } },
         { provide: HubMenuService, useValue: {
             setOpen: vi.fn(), sceneAllows: () => true, ...options.hubMenu,
         } },

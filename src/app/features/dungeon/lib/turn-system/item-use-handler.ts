@@ -41,6 +41,7 @@ import type { PeerItemFlight, PeerSelfEffect, ReplicatedHit } from '../../../mul
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { who } from './log-ref';
+import type { ItemResolution } from '../../../multiplayer/lib/item-resolution';
 
 
 /**
@@ -132,12 +133,6 @@ const usedItem = (user: DungeonEntity, item: string): LogLine =>
 export function hostResolvesItem(def: ItemDef): boolean {
     return def.effect.kind === 'heal-hp' || def.effect.kind === 'apply-status' ||
         (def.effect.kind === 'room-effect' && def.effect.effect in ROOM_STATUS);
-}
-
-export interface ItemResolution {
-    hits: ReplicatedHit[];
-    self: PeerSelfEffect;
-    log: LogLine[];
 }
 
 /**

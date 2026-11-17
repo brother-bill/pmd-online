@@ -39,7 +39,7 @@ import { QUICK_CHAT_GROUPS, quickChatKey } from '../../config/quick-chat.config'
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ChatTranscript, type TranscriptLine } from '../../lib/chat/chat-transcript';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
-import type { TurnMessage } from '../../../dungeon/lib/turn-system/entity-types';
+import type { TurnMessage } from '../../../../shared/types/turn-message';
 import { CHAT_SELF, worldCarriesChatKind } from '../../lib/chat/chat-protocol';
 import type { ChatEntry } from '../../lib/chat/chat-protocol';
 import { domOwnsKey } from '../../../../shared/lib/input/scope-phaser-keyboard';

@@ -1,7 +1,7 @@
 import { MapPreviewStateService } from '../../core/services/dev-state/map-preview-state.service';
 import { WorldMapService } from '../../features/town/services/world-map.service';
 import { StoryDevStateService } from '../../core/services/dev-state/story-dev-state.service';
-import { StoryDevService } from '../../features/story/services/story-dev.service';
+import { StoryDevService } from '../../features/dev-tools/services/story-dev/story-dev.service';
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import { liveWalker, type SceneWalker } from './live-walker';
 import type { WaterProposalOptions } from '../../features/town/scenes/district/ambience/authoring/water-proposal';
@@ -25,7 +25,8 @@ import type { Mission, PmdSaveBlob } from '@singularity/pmd-contracts';
 // which breaks jsdom unit suites that (transitively) import AppComponent.
 import { DungeonTurnStore } from '../../features/dungeon/lib/turn-system/dungeon-turn.store';
 import type { WeatherType } from '../../features/dungeon/lib/turn-system/dungeon-turn.store';
-import type { EntityAction, TurnMessage } from '../../features/dungeon/lib/turn-system/entity-types';
+import type { EntityAction } from '../../features/dungeon/lib/turn-system/entity-types';
+import type { TurnMessage } from '../../shared/types/turn-message';
 import type { StatusType } from '../../shared/types/status';
 import { translateLine } from '../../shared/lib/log-line/log-line';
 import type { EventBus as EventBusType } from '../../shared/events/event-bus';

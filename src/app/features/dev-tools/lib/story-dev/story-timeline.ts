@@ -34,8 +34,8 @@
  */
 import type { Gate, GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import { emptyGateSnapshot, evaluateGate } from '../../../../shared/lib/progression-gate/gate';
-import type { StoryBeatDef, StoryCampaign } from '../campaign';
-import { dueBeats, isBeatExcluded, isCampaignActive, isCampaignComplete } from '../campaign';
+import type { StoryBeatDef, StoryCampaign } from '../../../story/lib/campaign';
+import { dueBeats, isBeatExcluded, isCampaignActive, isCampaignComplete } from '../../../story/lib/campaign';
 
 /** The slice of a `DungeonDef` the line needs. */
 export interface TimelineDungeon {

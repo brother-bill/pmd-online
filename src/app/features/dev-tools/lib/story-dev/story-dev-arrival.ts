@@ -14,8 +14,8 @@
  * Developer-only, so English inline. Pure: no Angular.
  */
 import type { GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
-import type { StoryBeatDef, StoryCampaign } from '../campaign';
-import { beatPushMoments, dueBeats, isCampaignActive } from '../campaign';
+import type { StoryBeatDef, StoryCampaign } from '../../../story/lib/campaign';
+import { beatPushMoments, dueBeats, isCampaignActive } from '../../../story/lib/campaign';
 import type { StoryStep } from './story-timeline';
 
 export interface ArrivalExpectation {

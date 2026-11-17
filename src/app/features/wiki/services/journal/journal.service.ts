@@ -1,6 +1,8 @@
 import { DestroyRef, Injectable, InjectionToken, Injector, effect, inject } from '@angular/core';
+import type { Provider } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
+import { HANDBOOK } from '../../../../core/services/handbook/handbook';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 
@@ -80,4 +82,9 @@ export class JournalService {
             await firstValueFrom(ref.closed);
         } finally { release(); }
     }
+}
+
+/** The handbook is this service. Provided once, in `app.config.ts`. */
+export function provideHandbook(): Provider {
+    return { provide: HANDBOOK, useExisting: JournalService };
 }

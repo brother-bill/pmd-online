@@ -23,7 +23,7 @@ import {
     scriptRows,
 } from './story-script-catalog';
 import type { ScriptEntry, ScriptScene } from './story-script-catalog';
-import type { StoryStep } from '../../../story/lib/story-dev/story-timeline';
+import type { StoryStep } from '../story-dev/story-timeline';
 
 const scenes: ScriptScene[] = STORY_SCRIPT.flatMap(section => [...section.scenes]);
 

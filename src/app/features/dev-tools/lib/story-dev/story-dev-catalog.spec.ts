@@ -1,6 +1,6 @@
 import EN from '../../../../../../public/i18n/en.json';
-import { BUILT_IN_STORY_CAMPAIGNS } from '../campaigns';
-import { STORY_QUESTS } from '../../config/story-quests';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../../../story/lib/campaigns';
+import { STORY_QUESTS } from '../../../story/config/story-quests';
 import {
     DIALOG_NAMESPACES,
     STORY_BEAT_DEV_INFO,

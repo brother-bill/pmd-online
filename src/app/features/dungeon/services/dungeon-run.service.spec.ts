@@ -11,7 +11,7 @@ import {
 import { TUTORIAL_DUNGEON_ID } from '../../story/config/tutorial.config';
 import { RASCAL_CHASE_ID } from '../../story/config/story-runs.config';
 import { firstClearLevelCap } from '../lib/progression/first-clear-cap';
-import type { TurnMessage } from '../lib/turn-system/entity-types';
+import type { TurnMessage } from '../../../shared/types/turn-message';
 import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from '../../multiplayer/services/party-session.service';

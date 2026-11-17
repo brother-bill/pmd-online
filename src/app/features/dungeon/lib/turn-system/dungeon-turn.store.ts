@@ -7,7 +7,8 @@ import { signalStore, withState, withComputed, withMethods, patchState } from '@
 import { DEFAULT_ALLY_TACTIC, type AllyTactic } from './ally-tactics';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import type { DarknessLevel } from '../../../../shared/config/dungeon-registry';
-import type { TurnPhase, DungeonEntitySnapshot, TurnMessage, DamageTrace } from './entity-types';
+import type { TurnPhase, DungeonEntitySnapshot, DamageTrace } from './entity-types';
+import type { TurnMessage } from '../../../../shared/types/turn-message';
 import { addStacked, slotsUsed, stackCapFor } from '../../../../shared/lib/items/item-stacking';
 import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { DungeonRunService } from '../../services/dungeon-run.service';

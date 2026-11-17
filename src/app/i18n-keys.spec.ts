@@ -73,7 +73,7 @@ import { PERSONA_LINE_SUFFIXES, YARD_PERSONAS } from './shared/config/yard-perso
 import { ALLY_TACTICS } from './features/dungeon/lib/turn-system/ally-tactics';
 import type { StatusType } from './shared/types/status';
 import type { LeaderSwitchRefusal } from './features/dungeon/lib/turn-system/leader-switch';
-import type { EngineRoundDiagnostics } from './features/dungeon/lib/turn-system/turn-engine';
+import type { EngineRoundDiagnostics } from './shared/types/engine-round-diagnostics';
 import { HOME_VISIBILITIES } from './shared/lib/home-snapshot/home-snapshot';
 import { EXTERIOR_ID, type PlacementReason } from './shared/lib/home-layout/placement';
 import type { StationKind } from './features/restaurant/lib/kitchen/kitchen-grid';

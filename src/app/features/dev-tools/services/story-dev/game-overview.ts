@@ -13,30 +13,30 @@
  * Developer-only, so English inline. Pure over its input: the service hands
  * in the translator and the story line.
  */
-import type { Gate, GateSnapshot } from '../../../shared/lib/progression-gate/gate';
-import { emptyGateSnapshot, evaluateGate } from '../../../shared/lib/progression-gate/gate';
-import type { StoryCampaign } from '../lib/campaign';
-import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
-import { STORY_QUESTS } from '../config/story-quests';
-import { REGIONS, THREADS, allPlacements } from '../../../shared/config/regions/regions.config';
-import { ZONE_ACCESS } from '../../../shared/config/town/zone-access.config';
-import { TOWNSFOLK_BY_SPECIES, TOWNSFOLK_ROWS } from '../../../shared/config/town/townsfolk.config';
-import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from '../../../shared/config/town/daily-visitor';
-import { RPS_OPPONENTS } from '../../../shared/config/town/rps-opponents';
-import { YARD_PERSONAS } from '../../../shared/config/yard-personas';
-import { DOJO_BOUTS } from '../../../shared/config/dojo/dojo.config';
-import { YARD_GAMES } from '../../../shared/lib/minigames/yard-games';
-import { PIT_NAME } from '../../../shared/config/pit-config';
-import { MAP_PREVIEW_ENTRIES, MAP_PREVIEW_GROUPS, MAP_PREVIEW_GROUP_LABELS } from '../../../shared/config/maps/map-preview-registry';
-import type { MapPreviewSceneKey } from '../../../shared/config/maps/map-preview-registry';
-import { Scenes } from '../../../shared/enums/scenes';
-import { NORTH_STATIONS } from '../../town/scenes/district/guild-grounds-stations';
-import { SOUTH_STATIONS } from '../../town/scenes/district/landing-stations';
-import { SQUARE_STATIONS } from '../../town/scenes/hub-world/square-stations';
-import type { DistrictStationDef } from '../../../core/scenes/district-kit/district-stations';
-import { prettyId } from '../lib/story-dev/story-dev-catalog';
-import type { DialogGroup, StoryPointRow } from '../lib/story-dev/story-dev-catalog';
-import { gateBeats, unwrittenGateBeats, writtenBeatIds } from '../lib/story-dev/story-timeline';
+import type { Gate, GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
+import { emptyGateSnapshot, evaluateGate } from '../../../../shared/lib/progression-gate/gate';
+import type { StoryCampaign } from '../../../story/lib/campaign';
+import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
+import { STORY_QUESTS } from '../../../story/config/story-quests';
+import { REGIONS, THREADS, allPlacements } from '../../../../shared/config/regions/regions.config';
+import { ZONE_ACCESS } from '../../../../shared/config/town/zone-access.config';
+import { TOWNSFOLK_BY_SPECIES, TOWNSFOLK_ROWS } from '../../../../shared/config/town/townsfolk.config';
+import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from '../../../../shared/config/town/daily-visitor';
+import { RPS_OPPONENTS } from '../../../../shared/config/town/rps-opponents';
+import { YARD_PERSONAS } from '../../../../shared/config/yard-personas';
+import { DOJO_BOUTS } from '../../../../shared/config/dojo/dojo.config';
+import { YARD_GAMES } from '../../../../shared/lib/minigames/yard-games';
+import { PIT_NAME } from '../../../../shared/config/pit-config';
+import { MAP_PREVIEW_ENTRIES, MAP_PREVIEW_GROUPS, MAP_PREVIEW_GROUP_LABELS } from '../../../../shared/config/maps/map-preview-registry';
+import type { MapPreviewSceneKey } from '../../../../shared/config/maps/map-preview-registry';
+import { Scenes } from '../../../../shared/enums/scenes';
+import { NORTH_STATIONS } from '../../../town/scenes/district/guild-grounds-stations';
+import { SOUTH_STATIONS } from '../../../town/scenes/district/landing-stations';
+import { SQUARE_STATIONS } from '../../../town/scenes/hub-world/square-stations';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
+import { prettyId } from '../../lib/story-dev/story-dev-catalog';
+import type { DialogGroup, StoryPointRow } from '../../lib/story-dev/story-dev-catalog';
+import { gateBeats, unwrittenGateBeats, writtenBeatIds } from '../../lib/story-dev/story-timeline';
 
 /** What a row's button does. */
 export type OverviewAction =

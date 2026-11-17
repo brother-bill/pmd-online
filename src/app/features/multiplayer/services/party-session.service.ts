@@ -153,7 +153,7 @@ import { RosterIdentityService } from '../../../core/services/save/roster-identi
 import type { KitchenMessage } from '../../restaurant/services/kitchen-transport';
 import { parseKitchenMessage } from '../../restaurant/services/kitchen-transport';
 import { KITCHEN_ACTIONS } from '../../restaurant/lib/kitchen/kitchen-protocol';
-import { rankForRp } from '../../dungeon/lib/progression';
+import { rankForRp } from '../../../shared/lib/rank/rank-engine';
 import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../../shared/lib/grid/heading';
 import { createRosterStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import {

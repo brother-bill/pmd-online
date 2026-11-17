@@ -369,7 +369,7 @@
       "count": 2
     }
   },
-  "src/app/features/story/services/game-overview.ts": {
+  "src/app/features/dev-tools/services/story-dev/game-overview.ts": {
     "pmd/feature-order": {
       "count": 10
     }
@@ -389,7 +389,7 @@
       "count": 1
     }
   },
-  "src/app/features/story/services/story-dev.service.ts": {
+  "src/app/features/dev-tools/services/story-dev/story-dev.service.ts": {
     "pmd/feature-order": {
       "count": 9
     }

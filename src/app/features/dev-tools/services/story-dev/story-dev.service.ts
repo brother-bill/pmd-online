@@ -2,66 +2,66 @@ import { Injectable, inject, signal } from '@angular/core';
 import { buildGameOverview } from './game-overview';
 import type { OverviewSection } from './game-overview';
 import { TranslationService } from '@singularity/ngx-utils';
-import { RANK_TIERS } from '../../../shared/config/rank.config';
-import { DUNGEON_REGISTRY, getDungeonById, recommendedLevel } from '../../../shared/config/dungeon-registry';
-import { BOSS_ENCOUNTERS, GUARDIAN_TEMPLATE, GUARDIAN_TEMPLATE_SHORT, bossFirstMetFlag } from '../../dungeon/config/boss-encounters.config';
-import { STORY_QUESTS, getStoryQuest, storyQuestToMission } from '../config/story-quests';
-import type { StoryQuestDef } from '../config/story-quests';
-import { TOWN_FEATURES } from '../../../shared/config/town/town-features';
-import { BALANCE } from '../../../shared/config/balance.config';
-import { Scenes } from '../../../shared/enums/scenes';
-import { EventBus } from '../../../shared/events/event-bus';
-import { AppEvents } from '../../../shared/events/event-types';
-import { evaluateUnlocks } from '../lib/progression/unlock';
-import { xpForLevel } from '../../../shared/lib/xp-engine/xp-engine';
-import { rankForRp } from '../../../shared/lib/rank/rank-engine';
-import { emptyGateSnapshot } from '../../../shared/lib/progression-gate/gate';
-import type { GateSnapshot } from '../../../shared/lib/progression-gate/gate';
-import { TEAM_NAMED_FLAG } from '../../../shared/lib/team/team-name';
-import { storyCampaigns } from '../lib/campaign-registry';
-import '../lib/campaigns';
-import { DungeonTurnStore } from '../../dungeon/lib/turn-system/dungeon-turn.store';
+import { RANK_TIERS } from '../../../../shared/config/rank.config';
+import { DUNGEON_REGISTRY, getDungeonById, recommendedLevel } from '../../../../shared/config/dungeon-registry';
+import { BOSS_ENCOUNTERS, GUARDIAN_TEMPLATE, GUARDIAN_TEMPLATE_SHORT, bossFirstMetFlag } from '../../../dungeon/config/boss-encounters.config';
+import { STORY_QUESTS, getStoryQuest, storyQuestToMission } from '../../../story/config/story-quests';
+import type { StoryQuestDef } from '../../../story/config/story-quests';
+import { TOWN_FEATURES } from '../../../../shared/config/town/town-features';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { Scenes } from '../../../../shared/enums/scenes';
+import { EventBus } from '../../../../shared/events/event-bus';
+import { AppEvents } from '../../../../shared/events/event-types';
+import { evaluateUnlocks } from '../../../story/lib/progression/unlock';
+import { xpForLevel } from '../../../../shared/lib/xp-engine/xp-engine';
+import { rankForRp } from '../../../../shared/lib/rank/rank-engine';
+import { emptyGateSnapshot } from '../../../../shared/lib/progression-gate/gate';
+import type { GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
+import { TEAM_NAMED_FLAG } from '../../../../shared/lib/team/team-name';
+import { storyCampaigns } from '../../../story/lib/campaign-registry';
+import '../../../story/lib/campaigns';
+import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
 import {
     STORY_BEAT_DEV_INFO,
     buildDialogCatalog,
     questChain,
     storyBeatEffects,
     storyPointRows,
-} from '../lib/story-dev/story-dev-catalog';
-import type { DialogGroup, StoryPointRow } from '../lib/story-dev/story-dev-catalog';
-import { arrivalExpectation } from '../lib/story-dev/story-dev-arrival';
-import type { ArrivalExpectation } from '../lib/story-dev/story-dev-arrival';
-import { describeStoryDevDiff, diffStoryDevRecords } from '../lib/story-dev/story-dev-diff';
-import type { StoryDevDiff, StoryDevRecord } from '../lib/story-dev/story-dev-diff';
-import { buildStoryTimeline, clearPathTo, stateAfterAll, stateBefore } from '../lib/story-dev/story-timeline';
+} from '../../lib/story-dev/story-dev-catalog';
+import type { DialogGroup, StoryPointRow } from '../../lib/story-dev/story-dev-catalog';
+import { arrivalExpectation } from '../../lib/story-dev/story-dev-arrival';
+import type { ArrivalExpectation } from '../../lib/story-dev/story-dev-arrival';
+import { describeStoryDevDiff, diffStoryDevRecords } from '../../lib/story-dev/story-dev-diff';
+import type { StoryDevDiff, StoryDevRecord } from '../../lib/story-dev/story-dev-diff';
+import { buildStoryTimeline, clearPathTo, stateAfterAll, stateBefore } from '../../lib/story-dev/story-timeline';
 import type {
     StoryPointState,
     StoryStep,
     StoryTimeline,
     StoryTimelineInput,
-} from '../lib/story-dev/story-timeline';
-import { StoryTextDialogComponent } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
-import type { StoryTextData } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
-import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
-import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
-import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { SaveService } from '../../../core/services/save/save.service';
-import { SyncService } from '../../../core/services/sync/sync.service';
-import { DatabaseService } from '../../../core/services/database/database.service';
-import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
-import { ProgressService } from '../../../core/services/progress/progress.service';
-import { ProgressionService } from './progression.service';
-import { FeatureGateService } from '../../town/services/feature-gate.service';
-import { HomeDeedsService } from '../../home/services/home-deeds.service';
-import { StoryStateService } from './story-state.service';
-import { StoryDirectorService } from './story-director.service';
-import { JIRACHI_WEEK_LENGTH, jirachiDayBeat, previousGameDay } from '../lib/jirachi-week';
-import type { JirachiWeekState } from '../lib/jirachi-week';
-import { SceneService } from '../../../core/services/scene/scene.service';
-import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
-import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
-import type { MapPreviewSceneKey } from '../../../shared/config/maps/map-preview-registry';
-import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
+} from '../../lib/story-dev/story-timeline';
+import { StoryTextDialogComponent } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryTextData } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { SyncService } from '../../../../core/services/sync/sync.service';
+import { DatabaseService } from '../../../../core/services/database/database.service';
+import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
+import { ProgressService } from '../../../../core/services/progress/progress.service';
+import { ProgressionService } from '../../../story/services/progression.service';
+import { FeatureGateService } from '../../../town/services/feature-gate.service';
+import { HomeDeedsService } from '../../../home/services/home-deeds.service';
+import { StoryStateService } from '../../../story/services/story-state.service';
+import { StoryDirectorService } from '../../../story/services/story-director.service';
+import { JIRACHI_WEEK_LENGTH, jirachiDayBeat, previousGameDay } from '../../../story/lib/jirachi-week';
+import type { JirachiWeekState } from '../../../story/lib/jirachi-week';
+import { SceneService } from '../../../../core/services/scene/scene.service';
+import { UnlockLedgerStore } from '../../../../core/services/unlock-ledger/unlock-ledger.store';
+import { MapPreviewStateService } from '../../../../core/services/dev-state/map-preview-state.service';
+import type { MapPreviewSceneKey } from '../../../../shared/config/maps/map-preview-registry';
+import { StoryDevStateService } from '../../../../core/services/dev-state/story-dev-state.service';
 
 /** Why an action was refused, as the panel says it. */
 export type StoryDevRefusal =

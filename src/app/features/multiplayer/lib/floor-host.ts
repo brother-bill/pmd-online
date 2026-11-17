@@ -1,4 +1,4 @@
-import type { ItemResolution } from '../../dungeon/lib/turn-system/item-use-handler';
+import type { ItemResolution } from './item-resolution';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { KECLEON_SHOPKEEPER_ID } from '../../../shared/config/shops/kecleon-shop.config';
 import { chebyshev, deltaToDir } from '../../../shared/lib/grid/grid-util';

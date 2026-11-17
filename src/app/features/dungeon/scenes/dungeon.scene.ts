@@ -49,7 +49,7 @@ import { DungeonStateManager } from '../lib/dungeon-state';
 import { enableDungeonYSort } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../story/services/story-say.service';
-import { JournalService } from '../../wiki/services/journal/journal.service';
+import { HANDBOOK } from '../../../core/services/handbook/handbook';
 import { DialogDungeonGeneratorComponent } from '../ui/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
 import { openSpriteViewer } from '../../dev-tools/services/open-sprite-viewer';
 import { inject, signal } from '@angular/core';
@@ -492,7 +492,7 @@ export class DungeonScene extends BaseScene {
     private readonly dialogService = inject(DialogService);
     private readonly storySay = inject(StorySayService);
     private readonly tutorialSkip = inject(TutorialSkipControlsService);
-    private readonly journal = inject(JournalService);
+    private readonly journal = inject(HANDBOOK);
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly dungeonLoader = inject(DungeonLoaderService);
 

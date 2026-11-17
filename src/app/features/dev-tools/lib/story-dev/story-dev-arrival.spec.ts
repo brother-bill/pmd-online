@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defineCampaign } from '../campaign';
+import { defineCampaign } from '../../../story/lib/campaign';
 import { emptyGateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import type { GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import { buildStoryTimeline, stateBefore, stepId } from './story-timeline';

@@ -17,7 +17,7 @@ import { LibGameButtonDirective, LibGameScrollStripComponent, LibGamepadService 
 import { ColosseumRunService } from '../services/colosseum-run.service';
 import { ColosseumHudStore, type ColosseumPanel } from '../services/colosseum-hud.store';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { JournalService } from '../../wiki/services/journal/journal.service';
+import { HANDBOOK } from '../../../core/services/handbook/handbook';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { COLOSSEUM_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../../shared/config/input-bindings.config';
@@ -720,7 +720,7 @@ export class ColosseumHudComponent {
     private readonly gamepad = inject(LibGamepadService);
     private readonly bindings = inject(InputBindingsService);
     private readonly device = inject(InputDeviceService);
-    private readonly journal = inject(JournalService);
+    private readonly journal = inject(HANDBOOK);
     protected readonly t = colosseumT(this.trans);
 
     protected readonly speeds = [1, 2, 3] as const;

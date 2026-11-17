@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
-import { parseCoverage } from '../lib/story-dev/story-dev-catalog';
-import type { CoverageMark, CoverageState } from '../lib/story-dev/story-dev-catalog';
+import { parseCoverage } from '../../lib/story-dev/story-dev-catalog';
+import type { CoverageMark, CoverageState } from '../../lib/story-dev/story-dev-catalog';
 
 /** Where the story browser keeps its reviewed ticks and notes (this browser only). */
 export const STORY_DEV_COVERAGE_KEY = 'pmd.storyDev.coverage.v1';

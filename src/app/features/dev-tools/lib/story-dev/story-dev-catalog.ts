@@ -19,7 +19,7 @@
  *
  * Developer-only, so English inline (no i18n keys). Pure: no Angular.
  */
-import type { StoryCampaign } from '../campaign';
+import type { StoryCampaign } from '../../../story/lib/campaign';
 import type { StoryBeatEffects, StoryStep, TimelineDungeon } from './story-timeline';
 
 export interface StoryBeatDevInfo {

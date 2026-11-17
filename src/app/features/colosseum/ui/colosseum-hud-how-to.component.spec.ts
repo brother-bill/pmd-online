@@ -8,7 +8,8 @@ import { ColosseumHudStore, type ColosseumHudActions, type ColosseumWatch } from
 import { ColosseumRunService } from '../services/colosseum-run.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
-import { JOURNAL_DIALOG_LOADER, JournalService } from '../../wiki/services/journal/journal.service';
+import { HANDBOOK } from '../../../core/services/handbook/handbook';
+import { JOURNAL_DIALOG_LOADER, provideHandbook } from '../../wiki/services/journal/journal.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { ColosseumHudComponent } from './colosseum-hud.component';
 
@@ -80,7 +81,7 @@ describe('ColosseumHudComponent — How to play', () => {
     it('opens the Colosseum section, pauses the bout without stealing focus, and hands focus back', async () => {
         let finish = (): void => undefined;
         const openJournal = vi.fn(() => new Promise<void>(resolve => (finish = resolve)));
-        const { fixture, asked, root } = mount([{ provide: JournalService, useValue: { openJournal } }]);
+        const { fixture, asked, root } = mount([{ provide: HANDBOOK, useValue: { openJournal } }]);
         expect(howTo(root).textContent?.trim()).toBe('How to play');
         expect(howTo(root).classList).toContain('lib-game-btn');
 
@@ -110,7 +111,7 @@ describe('ColosseumHudComponent — How to play', () => {
 
     it('between bouts it opens the manual and pauses nothing', async () => {
         const openJournal = vi.fn(() => Promise.resolve());
-        const { fixture, store, asked, root } = mount([{ provide: JournalService, useValue: { openJournal } }]);
+        const { fixture, store, asked, root } = mount([{ provide: HANDBOOK, useValue: { openJournal } }]);
         store.setStage('placing');
         fixture.detectChanges();
         howTo(root).click();
@@ -123,6 +124,7 @@ describe('ColosseumHudComponent — How to play', () => {
         const owner = { scene: { key: 'Colosseum' }, events: { on: () => undefined, off: () => undefined } };
         const { fixture, store, root } = mount([
             { provide: SceneService, useValue: { getCurrentScene: () => owner, currentScene: signal(owner) } },
+            provideHandbook(),
             { provide: JOURNAL_DIALOG_LOADER, useValue: () => Promise.resolve({ JournalDialogComponent: FakeJournalComponent }) },
         ]);
         const dialogs = TestBed.inject(DialogService);

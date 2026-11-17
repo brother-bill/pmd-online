@@ -155,6 +155,7 @@ import type { LocalThrowCue } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { who } from './log-ref';
+import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
 
 /**
  * The two log keys this file says most often (doc 30 §1.7). Named so a
@@ -266,19 +267,6 @@ export interface TurnPacingReport {
     stallsByLabel: Partial<Record<AnimationAwaitLabel, number>>;
     /** The bound itself, so callers don't restate it. */
     boundMs: number;
-}
-
-/** Where a turn engine's world-round ledger stands (`TurnEngine.roundDiagnostics`). */
-export interface EngineRoundDiagnostics {
-    /** `idle`: built, not yet running (floor reveal, cinematic). */
-    state: 'idle' | 'running' | 'halted';
-    lastProcessedRound: number;
-    /** The round whose world tick is playing out now, if any. */
-    activeRound: number | null;
-    /** Completed rounds queued behind it. */
-    pendingRounds: number[];
-    /** Why the engine stopped taking rounds (`suspendRounds`), or null. */
-    roundGap: string | null;
 }
 
 /**

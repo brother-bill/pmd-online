@@ -1,15 +1,15 @@
-import EN from '../../../../../public/i18n/en.json';
-import { BUILT_IN_STORY_CAMPAIGNS } from '../lib/campaigns';
-import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
-import { evaluateUnlocks } from '../lib/progression/unlock';
-import { evaluateGate } from '../../../shared/lib/progression-gate/gate';
-import { NORTH_STATIONS } from '../../town/scenes/district/guild-grounds-stations';
-import { SOUTH_STATIONS } from '../../town/scenes/district/landing-stations';
-import { STORY_QUESTS } from '../config/story-quests';
-import { MAP_PREVIEW_ENTRIES } from '../../../shared/config/maps/map-preview-registry';
-import { Scenes } from '../../../shared/enums/scenes';
-import { buildDialogCatalog, storyBeatEffects, storyPointRows } from '../lib/story-dev/story-dev-catalog';
-import { buildStoryTimeline } from '../lib/story-dev/story-timeline';
+import EN from '../../../../../../public/i18n/en.json';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../../../story/lib/campaigns';
+import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
+import { evaluateUnlocks } from '../../../story/lib/progression/unlock';
+import { evaluateGate } from '../../../../shared/lib/progression-gate/gate';
+import { NORTH_STATIONS } from '../../../town/scenes/district/guild-grounds-stations';
+import { SOUTH_STATIONS } from '../../../town/scenes/district/landing-stations';
+import { STORY_QUESTS } from '../../../story/config/story-quests';
+import { MAP_PREVIEW_ENTRIES } from '../../../../shared/config/maps/map-preview-registry';
+import { Scenes } from '../../../../shared/enums/scenes';
+import { buildDialogCatalog, storyBeatEffects, storyPointRows } from '../../lib/story-dev/story-dev-catalog';
+import { buildStoryTimeline } from '../../lib/story-dev/story-timeline';
 import { GAME_MODES, MINIGAME_STATIONS, allGates, buildGameOverview, everythingSnapshot } from './game-overview';
 import type { OverviewSection } from './game-overview';
 

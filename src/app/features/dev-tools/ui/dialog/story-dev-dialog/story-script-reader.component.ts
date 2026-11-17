@@ -4,7 +4,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { STORY_SCRIPT, pointForScene, scriptRows } from '../../../lib/story-script/story-script-catalog';
 import type { ScriptRow, ScriptSection, ScriptSpeaker } from '../../../lib/story-script/story-script-catalog';
-import type { StoryStep } from '../../../../story/lib/story-dev/story-timeline';
+import type { StoryStep } from '../../../lib/story-dev/story-timeline';
 
 /** One row as the reader shows it: the speaker resolved, the text resolved or the raw key. */
 interface ReaderRow {

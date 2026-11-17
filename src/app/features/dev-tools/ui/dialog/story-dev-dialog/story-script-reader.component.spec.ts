@@ -5,7 +5,7 @@ import { enNode } from '../../../../../../testing/en-pack';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { STORY_SCRIPT } from '../../../lib/story-script/story-script-catalog';
 import type { ScriptSection } from '../../../lib/story-script/story-script-catalog';
-import type { StoryStep } from '../../../../story/lib/story-dev/story-timeline';
+import type { StoryStep } from '../../../lib/story-dev/story-timeline';
 import { StoryScriptReaderComponent } from './story-script-reader.component';
 
 /**
