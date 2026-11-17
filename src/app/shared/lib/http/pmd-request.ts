@@ -18,6 +18,9 @@ import { pmdApiFetch, type PmdApiSession } from './pmd-api';
  * Reads that the Post and the Guild Register share go through
  * `PmdReadService`, which is built on this, for its dedupe, cache and shared
  * 429 backoff.
+ *
+ * A NEW call does not come here: it is the generated `Pmd*Service` through
+ * `pmdCall` (`pmd-call.ts`), which gives these same results.
  */
 
 /**
@@ -103,8 +106,12 @@ export interface PmdRequestRefused {
     status: number | null;
     /** The answer's JSON body (api-time's `{ code, reason }`), null when there was none or it was not JSON. */
     body: unknown;
-    /** The answer's headers, null when there was no answer. */
-    headers: Headers | null;
+    /**
+     * The answer's headers, null when there was no answer. Only `get` is
+     * promised: `pmdRequest` hands over fetch's `Headers`, `pmdCall`
+     * HttpClient's `HttpHeaders`.
+     */
+    headers: { get(name: string): string | null } | null;
     /** `Retry-After` as sent, for `retryAfterDelayMs`; null when absent. */
     retryAfter: string | null;
     /** A `malformed` answer's schema error (zod's issues), for the console. */

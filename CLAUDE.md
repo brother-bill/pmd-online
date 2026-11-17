@@ -727,6 +727,24 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   channel's payload goes through a `parse*` validator in
   `features/multiplayer/lib/parse.ts` before it touches state; a new channel
   without one is a bug.
+- api-time calls: a NEW one is the generated `Pmd*Service` from
+  `@singularity/contracts/angular` through `pmdCall`
+  (`shared/lib/http/pmd-call.ts`), never a hand-built `pmdRequest` or
+  `pmdApiFetch`. `pmdCall(ctx => this.save.pmdGetSave({ slot }, 'response',
+  false, { context: ctx }), { schema, timeoutMs, session: this.auth })`
+  gives `pmdRequest`'s `PmdRequestResult` and `PmdRefusal`s, never throws,
+  bounds the send, renewal and retry with `timeoutMs`, cancels the XHR on
+  `signal`, and does the 401 renewal itself (only with `session`), so the
+  context always carries `SKIP_SESSION_REFRESH`. A read the Post and the
+  register share is `PmdReadService.read(path, send, parse)`, keyed on the
+  path it requests. `pmd-request.adoption.spec.ts` holds the files still on
+  the old two to CEILINGS that only come down (no edit needed to shrink).
+  Every spec's TestBed starts with an HttpClient on the testing backend and
+  the generated client on `/api` (`src/testing/test-providers.ts`, the
+  builder's `providersFile` and `test:dir`'s TestModule), so a service on a
+  generated client builds for real and never hears an answer unless the
+  spec gives one with `src/testing/pmd-api-testing.ts` (`answerPmdApi`,
+  `failPmdApiOffline`, `answerPmdApiUnreadable`).
 - Account session: ngx-auth's COOKIE session (owner 2026-11-10, LIB-05;
   doc 09 §3). `PmdAuthService` is the game's view of it (`isSignedIn`,
   `user`, `sessionReady`, `accountVersion`), started by `providePmdAuth()`;

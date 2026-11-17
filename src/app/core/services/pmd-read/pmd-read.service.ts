@@ -2,7 +2,8 @@ import { Injectable, inject, signal } from '@angular/core';
 import { MARKET } from '../../../shared/config/balance.config';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../auth/pmd-auth.service';
-import { parsedBy, pmdRequest, type PmdRequestRefused } from '../../../shared/lib/http/pmd-request';
+import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import { parsedBy, pmdRequest, type PmdRequestRefused, type PmdRequestResult } from '../../../shared/lib/http/pmd-request';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
 export interface PmdReadResult<T> {
@@ -54,8 +55,28 @@ export class PmdReadService {
         return `${this.auth.accountVersion}:${this.auth.user()?.id ?? ''}`;
     }
 
-    async read<T>(path: string, parse: (body: unknown) => T | null): Promise<PmdReadResult<T>> {
+    /**
+     * A shared read, by its path (`pmdRequest`) or through the generated
+     * client (`pmdCall`).
+     *
+     * In the call form `key` is the path the call requests, query included,
+     * exactly as the path form would name it: the dedupe, the cache and
+     * `invalidate()`'s prefixes all go by it, so the two forms of one read
+     * share an entry. The path form goes once every reader has moved.
+     */
+    read<T>(path: string, parse: (body: unknown) => T | null): Promise<PmdReadResult<T>>;
+    read<T>(key: string, send: PmdCallSend, parse: (body: unknown) => T | null): Promise<PmdReadResult<T>>;
+    async read<T>(
+        path: string,
+        sendOrParse: PmdCallSend | ((body: unknown) => T | null),
+        callParse?: (body: unknown) => T | null,
+    ): Promise<PmdReadResult<T>> {
         try {
+            const parse = callParse ?? (sendOrParse as (body: unknown) => T | null);
+            const options = { schema: parsedBy(parse), timeoutMs: MARKET.requestTimeoutMs, session: this.auth };
+            const request = callParse
+                ? () => pmdCall(sendOrParse as PmdCallSend, options)
+                : () => pmdRequest({ path, ...options });
             const account = this.currentAccount();
             if (this.account !== account) {
                 this.entries.clear();
@@ -83,7 +104,7 @@ export class PmdReadService {
             if (now < entry.freshUntil) {
                 return { data: entry.data as T, source: 'server' };
             }
-            const pending = this.fetchRead(path, account, parse, entry);
+            const pending = this.fetchRead(path, account, request, entry);
             entry.pending = pending;
             try {
                 return await pending;
@@ -120,18 +141,13 @@ export class PmdReadService {
     private async fetchRead<T>(
         path: string,
         account: string,
-        parse: (body: unknown) => T | null,
+        request: () => Promise<PmdRequestResult<T>>,
         entry: ReadEntry,
     ): Promise<PmdReadResult<T>> {
         const current = () => this.account === account && this.entries.get(path) === entry;
         /** Set once the server answers with a status that is not ok. */
         let refusedStatus: number | undefined;
-        const answer = await pmdRequest({
-            path,
-            schema: parsedBy(parse),
-            timeoutMs: MARKET.requestTimeoutMs,
-            session: this.auth,
-        });
+        const answer = await request();
         if (answer.ok) {
             const data = answer.data;
             if (!current()) return { data: null, source: 'local' };

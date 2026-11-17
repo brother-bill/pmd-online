@@ -4,6 +4,10 @@
 // plain vitest and so has to bring its own. `ng test` never loads this file:
 // it is listed in `vitest.dir.config.ts`, not in `angular.json`.
 //
+// The default providers are the builder's too: `angular.json`'s
+// `providersFile` names `test-providers.ts`, and the TestModule here gives
+// the same array.
+//
 // The one addition is the compiler. `ng test` compiles every component ahead
 // of time; `test:dir` hands the decorators to Angular's JIT compiler at first
 // use, which has to be loaded before any of them runs.
@@ -12,6 +16,7 @@ import { NgModule } from '@angular/core';
 import { getTestBed, ɵgetCleanupHook as getCleanupHook } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { afterEach, beforeEach, vi } from 'vitest';
+import TEST_PROVIDERS from './test-providers';
 
 beforeEach(getCleanupHook(false));
 afterEach(getCleanupHook(true));
@@ -23,7 +28,7 @@ const TESTBED_SETUP = Symbol.for('@angular/cli/testbed-setup');
 if (!g[TESTBED_SETUP]) {
     g[TESTBED_SETUP] = true;
 
-    @NgModule({ providers: [] })
+    @NgModule({ providers: [...TEST_PROVIDERS] })
     class TestModule {}
 
     getTestBed().initTestEnvironment([BrowserTestingModule, TestModule], platformBrowserTesting(), {

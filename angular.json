@@ -115,6 +115,7 @@
                     "builder": "@angular/build:unit-test",
                     "options": {
                         "runnerConfig": "vitest.config.ts",
+                        "providersFile": "src/testing/test-providers.ts",
                         "setupFiles": [
                             "src/testing/phaser.setup.ts",
                             "src/testing/trystero.setup.ts",
