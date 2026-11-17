@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Injector, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -124,7 +124,7 @@ export class AccountSettingsSectionComponent {
     protected readonly auth = inject(PmdAuthService);
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
-    private readonly injector = inject(Injector);
+    private readonly aliases = inject(PlayerAliasService);
 
     protected readonly signedIn = computed(() => this.auth.isSignedIn());
 
@@ -203,8 +203,7 @@ export class AccountSettingsSectionComponent {
         this.auth.signOut();
         // As the sign-in dialog's own Sign out: the next account on this
         // device is another player, and a stale pseudonym would be the wrong
-        // name on the right email. Fetched on the press, so a Settings that
-        // never signs out never builds the alias service.
-        this.injector.get(PlayerAliasService).reset();
+        // name on the right email.
+        this.aliases.reset();
     }
 }

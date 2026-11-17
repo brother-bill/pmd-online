@@ -4,7 +4,6 @@ import {
     Component,
     DestroyRef,
     ElementRef,
-    Injector,
     afterRenderEffect,
     computed,
     effect,
@@ -599,7 +598,8 @@ export class HubMenuComponent {
     protected readonly devTools = inject(DebugToolsService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
-    private readonly injector = inject(Injector);
+    private readonly worldConfig = inject(WorldConfigService);
+    private readonly partySession = inject(PartySessionService);
     /**
      * Enter and Space confirm the CURSOR row, which is a value here rather
      * than DOM focus, so the menu answers them itself, by the button rule a
@@ -625,13 +625,10 @@ export class HubMenuComponent {
 
     /**
      * Zosma's row: a world is configured and the beta gate has not shut it.
-     * The session is only looked up when a world is configured, so a build
-     * without one (every build until launch, and this component's specs)
-     * never constructs it from here.
      */
     protected readonly zosmaShown = computed(() => {
-        if (!this.injector.get(WorldConfigService).configured()) return false;
-        return zosmaShown(true, this.injector.get(PartySessionService).worldState());
+        if (!this.worldConfig.configured()) return false;
+        return zosmaShown(true, this.partySession.worldState());
     });
     protected readonly mainRows = computed<readonly MainRow[]>(() =>
         MAIN_ROWS.filter(
