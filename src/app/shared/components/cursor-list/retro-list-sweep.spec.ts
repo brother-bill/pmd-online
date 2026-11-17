@@ -57,7 +57,6 @@ interface Surface {
     keepsProse?: boolean;
 }
 
-const DIALOGS = 'src/app/shared/components/dialog';
 
 const SURFACES: readonly Surface[] = [
     // The two that shipped before this sweep (§6, §6b). The register has
@@ -66,7 +65,7 @@ const SURFACES: readonly Surface[] = [
     // The gate: the prototype (`dungeon-select-dialog`, §6) was retired with
     // the world map's own list (doc 69, 2026-11-03); Set Out Exploring is it.
     { name: 'set-out-dialog', file: 'src/app/features/dungeon/ui/dialog/set-out-dialog/set-out-dialog.component.ts', windows: true },
-    { name: 'team-management-dialog', file: `${DIALOGS}/team-management-dialog/team-management-dialog.component.ts`, windows: true },
+    { name: 'team-management-dialog', file: 'src/app/features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component.ts', windows: true },
     // The sweep (§7b), in the order it was committed.
     { name: 'storage-dialog', file: 'src/app/features/town/ui/dialog/storage-dialog/storage-dialog.component.ts', windows: true },
     { name: 'kecleon-shop-dialog', file: 'src/app/features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component.ts', windows: true },
@@ -82,7 +81,7 @@ const SURFACES: readonly Surface[] = [
     // "finishing the migration" by converting the combat log fails loudly.
     { name: 'chat-widget', file: 'src/app/features/multiplayer/ui/chat/chat-widget.component.ts', windows: false },
     { name: 'story-text-dialog', file: 'src/app/features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts', windows: false },
-    { name: 'team-log-dialog', file: `${DIALOGS}/team-log-dialog/team-log-dialog.component.ts`, windows: false },
+    { name: 'team-log-dialog', file: 'src/app/features/story/ui/dialog/team-log-dialog/team-log-dialog.component.ts', windows: false },
 ];
 
 function source(surface: Surface): string {

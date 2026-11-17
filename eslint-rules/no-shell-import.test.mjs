@@ -16,7 +16,7 @@ const tester = new RuleTester({
 });
 
 const reported = { messageId: 'shellImport' };
-const core = 'src/app/shell/phaser-game/phaser-game.component.ts';
+const core = ['src/app', 'core/services/scene/scene.service.ts'].join('/');
 const shared = 'src/app/shared/lib/items/bag.ts';
 const feature = 'src/app/features/town/scenes/hub-world/hub-world.scene.ts';
 
