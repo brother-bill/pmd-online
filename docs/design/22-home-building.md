@@ -82,7 +82,7 @@ past the map on the right and bottom. The camera is bounded to the background
 image (`hub-world.scene.ts:1545`). Collision is object-layer only
 (reads the `obstacles` layer; **renamed since — the hub was rebased onto the
 shared district helpers, so this is `collidersFrom()` in
-`features/town/scenes/district/district-map.ts` plus `buildColliders()` in
+`core/scenes/district-kit/district-map.ts` plus `buildColliders()` in
 `district-plumbing.ts`, not a `createColliders` method on the hub scene**);
 the west edge is open ground
 except for two rectangles beside the Luminous Spring station at (60, 340).
@@ -97,7 +97,7 @@ rectangle object named `plot` spanning the walkable strip at x ∈ [0, 12] for
 the road's height (authored around y ∈ [380, 440] — below the spring, above
 the storage path). Reading it follows the shared anchor pass — **shipped as
 `anchorPointsFrom()` / `exitRectsFrom()` in
-`features/town/scenes/district/district-map.ts` (`district-map.ts:452` reads the
+`core/scenes/district-kit/district-map.ts` (`district-map.ts:452` reads the
 `Exits` layer for every district), not `applyStationAnchors` on the hub
 scene**: object layer by name, rects by name.
 **Hardcoded fallback** when the layer is absent, exactly as stations fall back
@@ -242,7 +242,7 @@ superset: every offered id must still be a `friend-area` row of the zone
 registry.
 
 **Where a home is registered.** One row (`{ id, water, spawn, width, height }`)
-in its batch's module under `features/home/config/home-zones/`. `HOME_ZONE_IDS`, the
+in its batch's module under `shared/config/home-zone-rows/`. `HOME_ZONE_IDS`, the
 terrain table and `PLOT_LIGHTING`'s home rows are derived from those rows, and
 the per-zone spec tables read maps and fixtures by slug
 (`src/testing/home-zone-maps.ts`). A batch also commits its map, its obstacle

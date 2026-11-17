@@ -4,14 +4,14 @@ import { campSolidBoxes, reachGrid } from '../../../../testing/station-reach';
 import { faults, fmt, onGround, stageRun } from '../../../../testing/stage-walk-audit';
 import type { StageRunParts } from '../../../../testing/stage-walk-audit';
 import { TERRAINS } from '../../../shared/config/terrain-registry';
-import { CELL_PX } from '../lib/furniture-draw';
+import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { stageGround } from '../../dungeon/lib/cutscene/stage-ground';
 import type { StagePoint } from '../../dungeon/lib/cutscene/cutscene-stage';
 import { playHomeArrival } from '../../story/lib/home-arrival-cutscene';
 import { StoryScript } from '../../story/lib/story-script';
-import { arrivalPoint } from '../../town/scenes/district/district-descriptor';
-import { readDistrictMap } from '../../town/scenes/district/district-map';
-import type { MapPoint } from '../../town/scenes/district/district-map';
+import { arrivalPoint } from '../../../core/scenes/district-kit/district-descriptor';
+import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
+import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 import { playTutorialThanks } from './tutorial-thanks-cutscene';
 
 /**

@@ -9,7 +9,7 @@ import { TRADE_ACTIONS } from '../lib/trade-protocol';
 import type { TradeMessage } from '../lib/trade-protocol';
 import { connectTimeMs, joinFailureCategory } from '../lib/connection-diagnostics';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
-import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, isDevMode, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, isDevMode, signal, untracked, type Provider } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { environment } from '../../../../environments/environment';
 import { distinctUntilChanged, map } from 'rxjs';
@@ -82,27 +82,36 @@ export const RELAY_SOCKETS = new InjectionToken<() => Record<string, { readyStat
  * `JOIN_ROOM`: given `'auto'` or a world id, a connecting `WorldRoom`. A spec
  * provides a factory that hands `WorldRoom` a fake socket and plays the relay.
  *
- * The default resolves its services only when called, so injecting this
- * token costs a party-only session (and every party spec) nothing. It
- * throws when no world is configured (`WorldConfigService.url()` is empty).
+ * The app provides the real one (`provideWorldRoom()` in `app.config.ts`).
+ * Without it there is no world to open, and asking for one throws.
  */
 export const WORLD_ROOM = new InjectionToken<(world: string) => WorldRoom>('zosma world room', {
     providedIn: 'root',
-    factory: () => {
-        const injector = inject(Injector);
-        return world => {
-            const url = injector.get(WorldConfigService).url();
-            if (!url) throw new Error('WORLD_ROOM: no world is configured');
-            const tickets = injector.get(WorldTicketService);
-            return new WorldRoom({
-                url,
-                getTicket: () => tickets.ticket(),
-                build: injector.get(BuildVersionService).version(),
-                world,
-            });
-        };
+    factory: () => () => {
+        throw new Error('WORLD_ROOM: no world room is provided');
     },
 });
+
+/**
+ * Zosma world rooms over the relay. Provided once, in `app.config.ts`. The
+ * room it returns throws when no world is configured
+ * (`WorldConfigService.url()` is empty).
+ */
+export function provideWorldRoom(): Provider {
+    return {
+        provide: WORLD_ROOM,
+        useFactory: () => {
+            const config = inject(WorldConfigService);
+            const tickets = inject(WorldTicketService);
+            const build = inject(BuildVersionService);
+            return (world: string) => {
+                const url = config.url();
+                if (!url) throw new Error('WORLD_ROOM: no world is configured');
+                return new WorldRoom({ url, getTicket: () => tickets.ticket(), build: build.version(), world });
+            };
+        },
+    };
+}
 
 /**
  * Where the world side of the session stands (doc 50 §7.1 `worldState`).
@@ -213,7 +222,7 @@ import { worldCarriesChatKind } from '../lib/chat/chat-protocol';
 import type { DungeonMissionOffer } from '../../dungeon/lib/missions/run-missions';
 import { everyMemberCleared } from '../../dungeon/lib/progression/first-clear-cap';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
-import { MissionPlanAnswerService } from './mission-plan-answer';
+import { MISSION_PLAN_ANSWERS } from './mission-plan-answer';
 import { leaveLegacyCutscene, localCutsceneForLegacyPeer } from '../lib/cutscene-barrier';
 import type { SharedCutsceneSignal, SharedCutsceneState } from '../lib/cutscene-barrier';
 import type { HomeSnapshot } from '../../home/lib/home-snapshot';
@@ -690,8 +699,9 @@ export class PartySessionService {
     private readonly openWorldRoom = inject(WORLD_ROOM);
     /** The run: told when a party appears or empties, read for the dungeon we are away in. */
     private readonly run = inject(DungeonRunService);
-    /** For the one read a world needs from the run (the away id), resolved when it is needed. */
-    private readonly injector = inject(Injector);
+    /** Answers a teammate asking which missions this save can take (doc 55). */
+    private readonly missionPlans = inject(MISSION_PLAN_ANSWERS);
+    private readonly crashReports = inject(CrashReportService);
     /** The multiplayer event log (doc 51 §5): both rooms record into it. */
     private readonly eventLog = inject(MpEventLogService);
     /** api-time's TURN credentials (doc 52 §2.4); null means STUN-only. */
@@ -1339,8 +1349,7 @@ export class PartySessionService {
             // Answered here, not by a scene (doc 55 ticket 4): a member in a
             // district, the café or a home answers exactly as one in the
             // square, because a silence caps the whole party (§5.1).
-            void this.injector
-                .get(MissionPlanAnswerService)
+            void this.missionPlans
                 .answer(request.dungeonId)
                 .then(({ missions, cleared }) => {
                     if (!isCurrentRoom()) return;
@@ -1350,8 +1359,7 @@ export class PartySessionService {
                     );
                 })
                 .catch(error =>
-                    this.injector
-                        .get(CrashReportService)
+                    this.crashReports
                         .reportRejection('PartySessionService.missionPlanAnswer')(error),
                 );
         };

@@ -1,4 +1,5 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal, type Provider } from '@angular/core';
+import { RUN_MEAL } from '../../dungeon/services/run-provisions';
 import { gameDayKey } from '@singularity/pmd-contracts';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
@@ -7,25 +8,8 @@ import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { getTownFeature } from '../../town/config/town-features';
 import type { KitchenState } from '../lib/kitchen/kitchen-machine';
 import type { RestaurantCheckpoint } from '../lib/kitchen/kitchen-run';
-import {
-    bankDay,
-    bankTotal,
-    creditWage,
-    eatMeal,
-    takeMeal,
-    keepRunCheckpoint,
-    payRun,
-    payStaleBanks,
-    healRestaurantRecord,
-    renameCafe,
-    restaurantRecordForDay,
-    restaurantRecordOf,
-    settleDay,
-    setZosmaPreset,
-    unlockEverything,
-    type PmdRestaurantRecord,
-    type RestaurantPayout,
-} from '../lib/economy/restaurant-records';
+import { bankDay, bankTotal, creditWage, eatMeal, takeMeal, keepRunCheckpoint, payRun, payStaleBanks, healRestaurantRecord, renameCafe, restaurantRecordForDay, restaurantRecordOf, settleDay, setZosmaPreset, unlockEverything, type RestaurantPayout } from '../lib/economy/restaurant-records';
+import type { PmdRestaurantRecord } from '../lib/economy/restaurant-records';
 import {
     claimQuest,
     questDayFacts,
@@ -553,4 +537,9 @@ export class RestaurantRecordsService {
         this._record.set(record);
         await this.story.markBeat(getTownFeature('restaurant').beat);
     }
+}
+
+/** A run's café meal is the one this record holds. Provided once, in `app.config.ts`. */
+export function provideRunMeal(): Provider {
+    return { provide: RUN_MEAL, useExisting: RestaurantRecordsService };
 }

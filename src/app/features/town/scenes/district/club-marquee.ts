@@ -4,8 +4,8 @@ import { lightingEase } from '../../../../shared/lib/lighting/lighting-clock';
 import { composeLightingTint } from '../../../../shared/lib/lighting/town-lighting';
 import { guildFacadeTint } from './guild-grounds-lighting';
 import type Phaser from 'phaser';
-import type { MapPoint } from './district-map';
-import { DISTRICT_LIGHTING_DEPTHS, WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
+import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
+import { DISTRICT_LIGHTING_DEPTHS, WALKER_FEET_DY, districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import {
     breathSwell,
     coneTriangle,

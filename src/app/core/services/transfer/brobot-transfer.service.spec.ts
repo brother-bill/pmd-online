@@ -22,6 +22,7 @@ import {
     refusalKey,
 } from './brobot-transfer.service';
 import { TransferNoticeService } from './transfer-notice.service';
+import { provideArrivalMoves } from '../../../features/dungeon/services/arrival-moves.provider';
 
 /**
  * Travelling Pokémon, the client half (doc 46). What has to hold:
@@ -188,6 +189,8 @@ describe('BrobotTransferService (doc 46)', () => {
                     calls.push(sent(request));
                     return answers.shift() ?? 'offline';
                 }),
+                // The moveset rule the app provides: the dungeon's.
+                provideArrivalMoves(),
                 SaveService,
                 { provide: DatabaseService, useValue: db.service },
                 { provide: SyncService, useValue: sync },

@@ -9,6 +9,7 @@ import type { SessionStatus } from '@singularity/ngx-auth';
 import { LAST_USER_HINT_KEY, PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { Scenes } from '../../../shared/enums/scenes';
+import { startPmdAuth } from '../../../core/services/auth/pmd-auth.providers';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
 function held<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(done => { resolve = done; }); return { promise, resolve }; }
@@ -79,7 +80,7 @@ it('retires Play on actual PmdAuth background current-user401 without a version 
     ] });
     const f = fixture(), pending = held<boolean>(); f.recover.mockReturnValue(pending.promise);
     const auth = TestBed.inject(PmdAuthService);
-    auth.start();
+    TestBed.runInInjectionContext(startPmdAuth);
     expect(auth.isSignedIn()).toBe(true);
     f.scene.recoveryAuth = auth;
     const work = f.play(); await Promise.resolve();

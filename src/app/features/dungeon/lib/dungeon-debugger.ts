@@ -1,5 +1,5 @@
 import type { Scene } from 'phaser';
-import { DungeonConfig } from '../config/dungeon.config';
+import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import type { LoggerService } from '../../../core/services/logger/logger.service';
 import type { DevToolToggle } from '../../dev-tools/services/dev-tool-toggles';
 

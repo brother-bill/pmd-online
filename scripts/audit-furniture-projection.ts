@@ -69,8 +69,8 @@ import { join } from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { FURNITURE_REGISTRY, allowedRotations } from '../src/app/shared/config/furniture-registry.ts';
 import type { FurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
-import { composeBoxView, composeFloorTop, floorTopExtension } from '../src/app/features/home/lib/box-views.ts';
-import { CELL_PX, floorTopDrawBox, propDrawBox } from '../src/app/features/home/lib/furniture-draw.ts';
+import { composeBoxView, composeFloorTop, floorTopExtension } from '../src/app/shared/lib/home-draw/box-views.ts';
+import { CELL_PX, floorTopDrawBox, propDrawBox } from '../src/app/shared/lib/home-draw/furniture-draw.ts';
 import { furniture3dKind } from '../src/app/shared/lib/home-layout/furniture-3d-kind.ts';
 import type { Furniture3dKind } from '../src/app/shared/lib/home-layout/furniture-3d-kind.ts';
 import {

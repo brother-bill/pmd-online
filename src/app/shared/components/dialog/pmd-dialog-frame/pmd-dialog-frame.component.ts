@@ -3,7 +3,6 @@ import {
     Component,
     DestroyRef,
     ElementRef,
-    Injector,
     afterNextRender,
     computed,
     effect,
@@ -12,11 +11,11 @@ import {
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogLists } from '../../cursor-list/pmd-dialog-lists';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
+import { UI_TEXT } from '../../../../core/services/i18n/ui-text';
 import { PmdDialogFrameName, PmdDialogScrollDirective } from './pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smoother';
@@ -777,7 +776,7 @@ export class PmdDialogFrameComponent {
     private readonly dialogRef = inject<DialogRef<unknown> | null>(DialogRef, {
         optional: true,
     });
-    private readonly injector = inject(Injector);
+    private readonly text = inject(UI_TEXT);
 
     /**
      * `config` is read defensively: most dialog specs stand a DialogRef in
@@ -787,12 +786,9 @@ export class PmdDialogFrameComponent {
         () => !!this.dialogRef && this.closable() && !this.dialogRef.config?.disableClose,
     );
 
-    /**
-     * Resolved only when the X renders, so a bare frame (the home editor's
-     * palette, a layout spec) needs no translation provider.
-     */
+    /** The X's name (`UI_TEXT`: the key itself where no pack is provided). */
     protected closeLabel(): string {
-        return this.injector.get(TranslationService).instant('dialog_frame.close') as string;
+        return this.text('dialog_frame.close');
     }
 
     /** `DialogRef.close()` ignores `disableClose`, so the X asks first. */

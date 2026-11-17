@@ -1,4 +1,4 @@
-import { TutorialSkipControlsService } from '../../../story/services/tutorial-skip-controls.service';
+import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -592,7 +592,7 @@ export class HubMenuComponent {
     private readonly save = inject(SaveService);
     private readonly hubMenu = inject(HubMenuService);
     private readonly journal = inject(JournalService);
-    protected readonly tutorialSkip = inject(TutorialSkipControlsService);
+    protected readonly tutorialSkip = inject(TutorialSkipState);
     private readonly sceneService = inject(SceneService);
     private readonly dialogService = inject(DialogService);
     protected readonly devTools = inject(DebugToolsService);

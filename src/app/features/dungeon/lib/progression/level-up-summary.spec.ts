@@ -1,11 +1,6 @@
 import { createEntityStats } from '../turn-system/entity-stats-factory';
-import {
-    LEVEL_UP_STAT_KEYS,
-    applyLevelUpsWithSummary,
-    levelStatsOf,
-    queueLevelUp,
-    statDelta,
-} from './level-up-summary';
+import { applyLevelUpsWithSummary, levelStatsOf, queueLevelUp, statDelta } from './level-up-summary';
+import { LEVEL_UP_STAT_KEYS } from '../../../../shared/types/level-up';
 
 const body = (id: string, species: string, level: number) => ({
     id,

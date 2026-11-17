@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { DistrictScene } from '../district/district.scene';
 import type { DistrictPoi } from '../district/district-poi';
-import { DISTRICT_DEPTHS } from '../district/district-plumbing';
+import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';

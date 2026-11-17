@@ -130,6 +130,7 @@ import type { DatabaseService } from '../../../../../core/services/database/data
 import { makeDb } from '../../../../../../testing/fake-save-db';
 import { TestEventEmitter } from '../../../../../../testing/phaser.mock';
 import type { StoryTextData } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { startPmdAuth } from '../../../../../core/services/auth/pmd-auth.providers';
 
 function boardOwner(realAuth?: PmdAuthService) {
     const { service: rawDb, collections } = makeDb();
@@ -351,7 +352,7 @@ it.each(['signOut', 'pending-GIS', 'server-revocation', 'same-account-validation
     };
     TestBed.configureTestingModule({ providers: [...provideFakeAuthSession(server)] });
     const auth = TestBed.inject(PmdAuthService);
-    auth.start();
+    TestBed.runInInjectionContext(startPmdAuth);
     const h = await readBoard({ realAuth: auth });
     const reading = h.board.readCancellation();
     try {

@@ -13,6 +13,7 @@ import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing
 import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
 import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { SyncService } from './sync.service';
+import { startPmdAuth } from '../auth/pmd-auth.providers';
 
 /**
  * Cloud-save reconciliation over the REAL cookie session: ngx-auth's
@@ -96,7 +97,7 @@ describe('SyncService over the cookie session — a reconcile before every first
         // The app's order: the initializer starts the session, then the root
         // component builds SyncService, before the restore has answered.
         const auth = TestBed.inject(PmdAuthService);
-        auth.start();
+        TestBed.runInInjectionContext(startPmdAuth);
         const sync = TestBed.inject(SyncService);
         return { auth, sync, store: TestBed.inject(SessionStore) };
     }

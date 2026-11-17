@@ -7,7 +7,7 @@ import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { TERRAINS } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
-import { CELL_PX } from '../lib/furniture-draw';
+import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { exteriorSize } from '../../../shared/lib/home-layout/placement';
 import { yardOrigin } from './base-ground';
 import { FRIEND_PLOT_SIGNS, FRIEND_PLOT_SLOTS, friendPlotKey } from '../config/friend-plots';

@@ -1,4 +1,4 @@
-import type { MapPoint, MapRect } from '../district/district-map';
+import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 
 /**
  * Walking onto the dungeon gate opens it (owner 2026-10-21): "when you walk

@@ -1,5 +1,5 @@
-import { TerrainType } from '../dungeon-mystery';
-import type { Tile } from '../dungeon-mystery';
+import { TerrainType } from '../../../../shared/lib/floor-generator';
+import type { Tile } from '../../../../shared/lib/floor-generator';
 
 /**
  * Floor-progression guarantee (the "stairs behind water" bug): the stairs

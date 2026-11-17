@@ -13,7 +13,8 @@ import { ZosmaCafeMealService } from '../../../services/zosma-cafe-meal.service'
 import { ZosmaCafePromptsService } from '../../../services/zosma-cafe-prompts.service';
 import { ZosmaCafeService } from '../../../services/zosma-cafe.service';
 import { ZosmaCafeKitchenService } from '../../../services/zosma-cafe-kitchen.service';
-import { emptyRestaurantRecord, type PmdRestaurantRecord } from '../../../lib/economy/restaurant-records';
+import { emptyRestaurantRecord } from '../../../lib/economy/restaurant-records';
+import type { PmdRestaurantRecord } from '../../../lib/economy/restaurant-records';
 import { enText } from '../../../../../../testing/en-pack';
 import { fakeCafeState } from '../../../../../../testing/fake-world-socket';
 import { fakeZosmaCafe, type FakeZosmaCafe } from '../../../../../../testing/fake-zosma-cafe';

@@ -7,9 +7,9 @@ import { rosterBodies, type SpriteFrameSizes } from '../../../../testing/sprite-
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { HOUSES, getHouse } from '../config/house-registry';
-import { CELL_PX } from '../lib/furniture-draw';
+import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { EXTERIOR_ID, exteriorSize, validatePlacement, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
-import { readDistrictMap, type MapPoint, type MapRect } from '../../town/scenes/district/district-map';
+import { readDistrictMap, type MapPoint, type MapRect } from '../../../core/scenes/district-kit/district-map';
 import { blockedYardCells, houseArtBox, houseSolidBox, yardOrigin } from './base-ground';
 
 // Only the lower TOP terrace of the main stump is ground. Neither ladder is

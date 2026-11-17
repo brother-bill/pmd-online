@@ -1,6 +1,6 @@
 import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
 import type { FriendPlot } from '@singularity/pmd-contracts';
-import type { MapPoint } from '../../town/scenes/district/district-map';
+import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { sanitizePlaced } from '../lib/home-snapshot';

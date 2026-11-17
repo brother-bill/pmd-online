@@ -7,8 +7,8 @@ import { walkerBodyBox } from '../../../../shared/class/walker-body';
 import type { ObstacleFixture } from '../../../../../testing/station-reach';
 import { deltaToDir, dirToDelta } from '../../../../shared/lib/grid/grid-util';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
-import { readDistrictMap } from './district-map';
-import type { DistrictObject, TiledMapJson } from './district-map';
+import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
+import type { DistrictObject, TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
 import { ambientNpcPlacements, facingFor } from './district-props';
 import { SOUTH_STATIONS } from './landing-stations';
 

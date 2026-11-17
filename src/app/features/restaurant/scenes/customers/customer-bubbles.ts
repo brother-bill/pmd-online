@@ -5,7 +5,7 @@ import type { SpeechBubble } from '../../../../shared/lib/canvas-text/speech-bub
 import type { BubbleAnchorSprite } from '../../../multiplayer/lib/chat/bubble-anchor';
 import { overheadStackFor, type OverheadStack } from '../../../multiplayer/lib/chat/overhead-stack';
 import type { AssetService } from '../../../../core/services/asset.service';
-import { DISTRICT_DEPTHS } from '../../../town/scenes/district/district-plumbing';
+import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 import { KITCHEN_TEXT_PX } from '../kitchen-text';
 
 /**

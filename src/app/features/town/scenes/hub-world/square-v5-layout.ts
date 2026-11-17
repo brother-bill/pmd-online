@@ -7,9 +7,9 @@ import type { RosterGround } from './square-roster';
 import type { SquareV4Contract } from './square-v4-contract';
 import { v4Descriptor, v4JirachiStone } from './square-v4-layout';
 import type { SquareV5Contract, SquareV5Object, SquareV5Plant, SquareV5Window } from './square-v5-contract';
-import type { DistrictDescriptor } from '../district/district-descriptor';
-import { ACTOR_TIE_BREAK, DISTRICT_DEPTHS, districtPropDepth } from '../district/district-plumbing';
-import type { MapPoint, MapRect } from '../district/district-map';
+import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
+import { ACTOR_TIE_BREAK, DISTRICT_DEPTHS, districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
+import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { LightSource } from '../../../../shared/lib/lighting/light-map';
 

@@ -1,10 +1,10 @@
 import type { Scene } from 'phaser';
-import { DungeonConfig } from '../../config/dungeon.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { DungeonTileset } from './dungeon-tileset';
 import { DungeonDataManager } from './dungeon-data-manager';
 import { DmaType, DungeonTileSelector } from './dungeon-tile-selector';
-import type { Tile } from '../dungeon-mystery';
-import { TerrainType } from '../dungeon-mystery';
+import type { Tile } from '../../../../shared/lib/floor-generator';
+import { TerrainType } from '../../../../shared/lib/floor-generator';
 
 export class SimpleDungeonRenderer {
     private dataManager: DungeonDataManager;

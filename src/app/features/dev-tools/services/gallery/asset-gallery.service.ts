@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { ITEM_REGISTRY } from '../../../../shared/config/item-registry';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
-import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import {
     GALLERY_SHEET_CATEGORY,
     GalleryVerdictStore,
@@ -29,7 +29,7 @@ import type {
 } from '../../../../shared/lib/gallery/placeholder-art';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import { SWATCH_LIST } from '../../../../shared/config/swatch-registry';
-import { SHADOW_SHEET } from '../../../home/lib/furniture-draw';
+import { SHADOW_SHEET } from '../../../../shared/lib/home-draw/furniture-draw';
 import { heroHouseSheets, starterTentSheets } from '../../../home/config/house-registry';
 import { homeStyleSheets } from '../../../home/config/home-style.config';
 

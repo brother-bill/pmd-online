@@ -1,4 +1,4 @@
-import { TerrainType } from '../dungeon-mystery';
+import { TerrainType } from '../../../../shared/lib/floor-generator';
 import { isReachableOnFoot } from '../dungeon-generator/floor-reachability';
 import { buildMemoryRoom } from './memory-room';
 

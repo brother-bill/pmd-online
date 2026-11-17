@@ -1,4 +1,4 @@
-import { boxView, floorTopExtension } from './box-views';
+import { boxView, floorTopExtension } from '../../../shared/lib/home-draw/box-views';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import type { RgbaImage } from '../../../shared/lib/wardrobe/wardrobe-art';
 

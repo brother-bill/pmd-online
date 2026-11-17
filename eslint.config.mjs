@@ -4,6 +4,7 @@ import noGlobalPhaser from './eslint-rules/no-global-phaser.mjs';
 import noFeatureImport from './eslint-rules/no-feature-import.mjs';
 import noShellImport from './eslint-rules/no-shell-import.mjs';
 import featureOrder from './eslint-rules/feature-order.mjs';
+import noInjectorGet from './eslint-rules/no-injector-get.mjs';
 import noRawFrameListener from './eslint-rules/no-raw-frame-listener.mjs';
 import interactionStyles, { plainTextParser } from './eslint-rules/no-component-interaction-styles.mjs';
 import focusableHasRing from './eslint-rules/focusable-has-ring.mjs';
@@ -17,6 +18,7 @@ const pmd = {
         'no-feature-import': noFeatureImport,
         'no-shell-import': noShellImport,
         'feature-order': featureOrder,
+        'no-injector-get': noInjectorGet,
         'no-raw-frame-listener': noRawFrameListener,
         'no-component-interaction-styles': interactionStyles,
         'focusable-has-ring': focusableHasRing,
@@ -45,7 +47,7 @@ config.push({
         // against a built app rather than under the app's TS project.
         'scripts/**/*.cjs',
         // Exclude dungeon-mystery library fork from linting
-        'src/app/features/dungeon/lib/dungeon-mystery/**',
+        'src/app/shared/lib/floor-generator/**',
         // Playwright output (gitignored). A persistent CI workspace or a local
         // e2e run leaves minified trace-viewer bundles here, and linting them
         // produced 1,096 no-undef errors that held a pointer bump (2026-09-27).
@@ -173,6 +175,15 @@ overridden.push({
     files: ['src/app/features/**/*.ts'],
     ignores: ['**/*.spec.ts'],
     rules: { 'pmd/feature-order': 'error' },
+});
+
+// A class declares what it depends on with inject(); a lookup through the
+// injector hides it (eslint-rules/no-injector-get.mjs). The few legitimate
+// lookups carry a disable comment that says why.
+overridden.push({
+    files: ['src/app/core/**/*.ts', 'src/app/shared/**/*.ts', 'src/app/features/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: { 'pmd/no-injector-get': 'error' },
 });
 
 export default overridden;

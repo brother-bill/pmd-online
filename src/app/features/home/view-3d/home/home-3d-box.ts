@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { boxBack } from '../../lib/box-views';
+import { boxBack } from '../../../../shared/lib/home-draw/box-views';
 import { turnOnPlan } from '../../../../shared/lib/three/grid-world';
 import type { RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { home3dBoxFaces, HOME_3D_WORLD_PER_PX, type Home3dBox } from './home-3d-layout';

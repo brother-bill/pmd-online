@@ -31,7 +31,7 @@ import {
     districtActorDepth,
     districtPropDepth,
     WALKER_FEET_DY,
-} from '../district/district-plumbing';
+} from '../../../../core/scenes/district-kit/district-plumbing';
 
 export interface HubAmbientProp {
     /** `objects/manifest.json` key — must be an ANIMATED strip. */

@@ -4,7 +4,7 @@ import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phas
 import { HUB_STATION_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { PokemonSpriteManager } from '../../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
 import { DistrictScene } from './district.scene';
-import { DistrictLightingVisit } from './district-lighting';
+import { DistrictLightingVisit } from '../../../../core/scenes/district-kit/district-lighting';
 import type { DistrictStationDef } from './district-stations';
 
 /**

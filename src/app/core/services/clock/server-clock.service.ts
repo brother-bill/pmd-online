@@ -94,7 +94,18 @@ export class ServerClock {
     private rolloverTimer: ReturnType<typeof setTimeout> | undefined;
     private readonly listeners = new Set<() => void>();
 
-    constructor() {
+    private keeping = false;
+    private readonly destroyRef = inject(DestroyRef);
+
+    /**
+     * Start keeping time: re-read the day when the tab returns, resync on an
+     * interval, and wake at the day's rollover. Idempotent. The app calls it
+     * once at boot (`provideGameClock()`); a clock that was only built reads
+     * the time and arms nothing.
+     */
+    start(): void {
+        if (this.keeping) return;
+        this.keeping = true;
         const onReturn = () => {
             // A timer is throttled in a hidden tab and stopped in a sleeping
             // one, so the day is re-read before (and whether or not) a sync.
@@ -109,7 +120,7 @@ export class ServerClock {
         const periodic = setInterval(() => this.maybeResync(), DAILY.clockResyncIntervalMs);
         this.armRollover();
 
-        inject(DestroyRef).onDestroy(() => {
+        this.destroyRef.onDestroy(() => {
             document.removeEventListener('visibilitychange', onVisibility);
             window.removeEventListener('focus', onReturn);
             clearInterval(periodic);
@@ -273,6 +284,7 @@ export class ServerClock {
     }
 
     private armRollover(): void {
+        if (!this.keeping) return;
         clearTimeout(this.rolloverTimer);
         const now = this.now();
         const delay = nextGameDayRollover(now).getTime() - now.getTime();

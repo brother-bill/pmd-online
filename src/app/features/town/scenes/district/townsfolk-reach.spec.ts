@@ -8,13 +8,13 @@ import type { MapReach, ObstacleFixture, PromptTarget } from '../../../../../tes
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import { townsfolkFor } from '../../config/townsfolk.config';
 import type { TownsfolkMap } from '../../config/townsfolk.config';
-import { readDistrictMap } from './district-map';
-import type { DistrictObject, TiledMapJson } from './district-map';
+import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
+import type { DistrictObject, TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
 import { ambientNpcInteractable, ambientNpcPlacements } from './district-props';
 import { sitterInteractable } from './district-interactables';
 import type { DistrictInteractable } from './district-interactables';
 import { stationSitterPoint } from './district-stations';
-import type { DistrictDescriptor } from './district-descriptor';
+import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictStationDef } from './district-stations';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
 import { PIER_DECK, SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';

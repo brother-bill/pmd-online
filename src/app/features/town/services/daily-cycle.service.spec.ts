@@ -74,6 +74,8 @@ describe('DailyCycleService (doc 21 §4, game day #1453)', () => {
                 },
             ],
         });
+        // The clock as the app runs it: started, so the day rolls on its timer.
+        TestBed.inject(ServerClock).start();
         daily = TestBed.inject(DailyCycleService);
     }
 

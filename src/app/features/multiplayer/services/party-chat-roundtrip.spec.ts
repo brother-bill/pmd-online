@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
+import { provideMissionPlanAnswers } from './mission-plan-answer';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -153,6 +154,8 @@ describe('party chat round trip', () => {
         guestSilent = false;
         TestBed.configureTestingModule({
             providers: [
+                // As the app wires it: answers come from this save.
+                provideMissionPlanAnswers(),
                 {
                     provide: SaveService,
                     useValue: {

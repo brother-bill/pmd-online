@@ -1,4 +1,4 @@
-import { districtPropDepth, SHADOW_DEPTH_GAP } from '../../../town/scenes/district/district-plumbing';
+import { districtPropDepth, SHADOW_DEPTH_GAP } from '../../../../core/scenes/district-kit/district-plumbing';
 import { ROOM_CELL_PX } from '../restaurant-map';
 
 /**

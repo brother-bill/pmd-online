@@ -29,15 +29,9 @@ import type {
     ScoreTally,
 } from './kitchen-machine';
 import { cookMenu } from './kitchen-machine';
-import type {
-    DayResult,
-    DayToday,
-    Puddle,
-    RadioState,
-    RestaurantCheckpoint,
-    RunState,
-    RunStatus,
-} from './kitchen-run';
+import type { DayToday, Puddle, RadioState, RunState, RunStatus } from './kitchen-run';
+import type { DayResult } from './kitchen-run';
+import type { RestaurantCheckpoint } from './kitchen-run';
 import { runIdOf, UPGRADE_IDS, upgradeMax } from './kitchen-run';
 import { cafeNameOf } from './cafe-sign';
 import type {

@@ -9,14 +9,14 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { HOUSES } from '../config/house-registry';
 import type { HouseDef, HouseId } from '../config/house-registry';
-import { CORE } from '../config/home-zones/core';
+import { CORE } from '../../../shared/config/home-zone-rows/core';
 import { HOME_ZONE_IDS } from '../../../shared/config/terrain-registry';
-import { CELL_PX } from '../lib/furniture-draw';
+import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { EXTERIOR_ID, exteriorSize, validatePlacement } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
-import { safeGroundSurfaces, supportedGroundColliders } from '../../town/scenes/district/district-ground-surfaces';
-import { readDistrictMap } from '../../town/scenes/district/district-map';
-import type { MapPoint, MapRect } from '../../town/scenes/district/district-map';
+import { safeGroundSurfaces, supportedGroundColliders } from '../../../core/scenes/district-kit/district-ground-surfaces';
+import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
+import type { MapPoint, MapRect } from '../../../core/scenes/district-kit/district-map';
 import { blockedYardCells, houseArtBox, houseSolidBox, yardOrigin } from './base-ground';
 
 /**

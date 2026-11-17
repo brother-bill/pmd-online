@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { isOutdoorRoom } from '../lib/yard-ground';
+import { isOutdoorRoom } from '../../../shared/lib/home-draw/yard-ground';
 import { FullViewHost } from '../../../core/services/full-view/full-view-host';
 import { HOME_3D_DEVICE } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';

@@ -1,4 +1,4 @@
-import { GROUND_TIMBER_TEXTURE, groundTimberReady } from '../../town/scenes/district/district-ground-surfaces-renderer';
+import { GROUND_TIMBER_TEXTURE, groundTimberReady } from '../../../core/scenes/district-kit/district-ground-surfaces-renderer';
 import { describe, beforeEach, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 // Real Phaser cannot be imported under jsdom (`phaser.mock.ts`), and
@@ -7,7 +7,7 @@ vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import { AssetService } from '../../../core/services/asset.service';
-import { SheetLoaderService } from '../../dungeon/lib/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-loader.service';
 import {
     ensureSheetStrip,
     sheetStripHandle,
@@ -21,7 +21,7 @@ import {
 import OBJECTS_MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import { CELL_PX, WALL_FACE_PX, propDepth } from '../lib/furniture-draw';
+import { CELL_PX, WALL_FACE_PX, propDepth } from '../../../shared/lib/home-draw/furniture-draw';
 import { roomDoor } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-registry';
@@ -30,7 +30,7 @@ import { HOME_STYLES, homeStyleTrim } from '../config/home-style.config';
 import type { HomeStyleDef } from '../config/home-style.config';
 import { houseForTier } from '../config/house-registry';
 import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
-import { yardGroundCut } from '../lib/yard-ground';
+import { yardGroundCut } from '../../../shared/lib/home-draw/yard-ground';
 import { buildInteriorSet, INTERIOR_DEPTHS, yardPaneHouseDepth, type YardGroundArt } from './interior-set';
 
 /**

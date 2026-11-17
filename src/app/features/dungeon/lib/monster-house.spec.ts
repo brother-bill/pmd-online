@@ -24,7 +24,7 @@ const { BALANCE } = await import('../../../shared/config/balance.config');
 import type { DropInSprite, DropInTweenConfig } from './monster-house-drop';
 import type { DungeonEntity, TurnEngineContext } from './turn-system/entity-types';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
-import type { Tile } from './dungeon-mystery';
+import type { Tile } from '../../../shared/lib/floor-generator';
 import { pushLog } from '../../../../testing/log-text';
 
 /** Open floor; tiles inside `house` carry the generator's monster-house flag. */

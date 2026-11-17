@@ -1,6 +1,6 @@
 import { buildDojoArena, dojoArenaSize } from './dojo-arena-builder';
-import { TerrainType } from '../dungeon-mystery';
-import type { Tile } from '../dungeon-mystery';
+import { TerrainType } from '../../../../shared/lib/floor-generator';
+import type { Tile } from '../../../../shared/lib/floor-generator';
 import { DOJO_RULESETS } from '../../../../shared/config/dojo/dojo.config';
 import { isReachableOnFoot } from '../dungeon-generator/floor-reachability';
 

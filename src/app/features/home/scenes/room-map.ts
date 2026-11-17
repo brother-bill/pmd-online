@@ -1,12 +1,12 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PLOT_BGM } from '../../../shared/config/music-registry';
 import { Scenes } from '../../../shared/enums/scenes';
-import { CELL_PX, WALL_FACE_PX, cellToWorld } from '../lib/furniture-draw';
-import type { RoomOrigin } from '../lib/furniture-draw';
+import { CELL_PX, WALL_FACE_PX, cellToWorld } from '../../../shared/lib/home-draw/furniture-draw';
+import type { RoomOrigin } from '../../../shared/lib/home-draw/furniture-draw';
 import { cellKey, reachableFrom, roomBlocked, roomDoor } from '../../../shared/lib/home-layout/placement';
 import type { Cell, RoomLayout } from '../../../shared/lib/home-layout/placement';
-import type { DistrictDescriptor } from '../../town/scenes/district/district-descriptor';
-import type { ColliderSpec, TiledMapJson } from '../../town/scenes/district/district-map';
+import type { DistrictDescriptor } from '../../../core/scenes/district-kit/district-descriptor';
+import type { ColliderSpec, TiledMapJson } from '../../../core/scenes/district-kit/district-map';
 
 /**
  * Where cell (0,0) of the room sits in the room scene's world (ticket #1583).

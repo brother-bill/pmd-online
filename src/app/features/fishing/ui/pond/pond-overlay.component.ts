@@ -31,10 +31,8 @@ import {
 import { PondOverlayService } from '../../services/pond-overlay.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TownRecordsService } from '../../../town/services/town-records.service';
-import {
-    emptyFishingRecord,
-    type PmdFishingRecord,
-} from '../../lib/fishing-records';
+import { emptyFishingRecord } from '../../lib/fishing-records';
+import type { PmdFishingRecord } from '../../../../shared/types/records/fishing';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../shared/components/scrollbar/pmd-scroll-shell.component';

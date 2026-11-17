@@ -3,6 +3,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import type { CampPickupNode } from '../config/camp-pickups.config';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { dayKeyAdd, daysBetweenKeys, laterDayKey } from './garden';
+import type { PickupStamps } from '../../../shared/types/records/pickups';
 
 /**
  * Ground pickups' regrowth (ticket #3303, step 6) — a PURE module, in the
@@ -28,12 +29,6 @@ import { dayKeyAdd, daysBetweenKeys, laterDayKey } from './garden';
  * so the stored value is read through `pickupStamps`, which keeps only what
  * parses.
  */
-
-/** Node id → the garden day key it was last taken on. One terrain's stamps. */
-export type PickupStamps = Readonly<Record<string, string>>;
-
-/** `home.pickups` as stored: terrain id → that terrain's stamps. */
-export type PmdPickupsRecord = Readonly<Record<string, PickupStamps>>;
 
 /** A stamp is a real calendar day, or it is no stamp at all. */
 function validDay(key: unknown): key is string {

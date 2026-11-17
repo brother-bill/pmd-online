@@ -3,14 +3,14 @@ import type { HeroHouseId, HouseDef, HouseId, StarterTentId } from '../config/ho
 import { STARTER_HOME_THEMES } from '../config/starter-home.config';
 import { isHomeZone } from '../../../shared/config/terrain-registry';
 import type { HomeZoneId, TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
-import { HOME_ZONE_ROWS } from '../config/home-zones';
-import type { HomeZoneRow } from '../config/home-zones';
+import { HOME_ZONE_ROWS } from '../../../shared/config/home-zone-rows';
+import type { HomeZoneRow } from '../../../shared/config/home-zone-rows';
 import { ZONE_REGISTRY } from '../../../shared/config/zones/zone-registry';
 import { houseNightFrame } from '../lib/house-visual';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
 import type { LightingProfile, LightingSprite, LightingTarget, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
-import type { DistrictDescriptor } from '../../town/scenes/district/district-descriptor';
-import { DISTRICT_LIGHTING_DEPTHS } from '../../town/scenes/district/district-plumbing';
+import type { DistrictDescriptor } from '../../../core/scenes/district-kit/district-descriptor';
+import { DISTRICT_LIGHTING_DEPTHS } from '../../../core/scenes/district-kit/district-plumbing';
 
 interface TerrainLighting extends LightingProfile {
     readonly width: number;

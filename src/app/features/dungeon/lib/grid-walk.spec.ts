@@ -7,7 +7,8 @@ import {
     maxCatchUpStepPx,
     maxStepDurationMs,
 } from './grid-walk';
-import { DungeonConfig, tileToWorld } from '../config/dungeon.config';
+import { tileToWorld } from '../config/dungeon.config';
+import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EnemyEntity } from './turn-system/enemy-entity';
 import { createEntityStats } from './turn-system/entity-stats-factory';

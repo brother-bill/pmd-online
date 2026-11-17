@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { InteractivityChecker } from '@angular/cdk/a11y';
 import { TranslationService } from '@singularity/ngx-utils';
+import { UI_TEXT } from '../../../../core/services/i18n/ui-text';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { enInstant, enText } from '../../../../../testing/en-pack';
 import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
@@ -137,7 +138,10 @@ function inlineTemplates(source: string, file: string): string[] {
     return [...source.matchAll(/template:\s*`([\s\S]*?)`/g)].map(m => m[1]);
 }
 
-const translation = { provide: TranslationService, useValue: { instant: enInstant } };
+const translation = [
+    { provide: TranslationService, useValue: { instant: enInstant } },
+    { provide: UI_TEXT, useValue: enInstant },
+];
 
 function closeButton(root: ParentNode = document): HTMLButtonElement | null {
     return root.querySelector<HTMLButtonElement>('[data-pmd-frame-close]');

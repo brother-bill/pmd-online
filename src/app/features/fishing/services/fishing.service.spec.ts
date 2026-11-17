@@ -6,10 +6,8 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { FISHING_JUNK } from '../config/fishing.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import type { FishingCatch } from '../lib/fishing-roll';
-import {
-    emptyFishingRecord,
-    type PmdFishingRecord,
-} from '../lib/fishing-records';
+import { emptyFishingRecord } from '../lib/fishing-records';
+import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
 import { FishingService } from './fishing.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';

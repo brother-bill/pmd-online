@@ -5,7 +5,7 @@ import {
     CELL_PX,
     propDepth,
     type RoomOrigin,
-} from '../lib/furniture-draw';
+} from '../../../shared/lib/home-draw/furniture-draw';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { drawPlacedItem, type ShadowArt } from './placed-props';
 

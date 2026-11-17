@@ -122,8 +122,16 @@ test(`${JOURNEY}: the Ground picker offers the seven camps and saves one, which 
             return sum / (canvas.width * canvas.height);
         }, png.toString('base64'));
     };
+    // The day baseline is a SETTLED reading: two samples in a row that agree.
+    // The first frame after the override can still be the arrival's last
+    // dark frame, and a baseline taken from it fails the night comparison
+    // for a reason that has nothing to do with the lighting.
     let day = 0;
-    await expect.poll(async () => day = await luminance(12)).toBeGreaterThan(0);
+    await expect.poll(async () => {
+        const previous = day;
+        day = await luminance(12);
+        return day > 0 && Math.abs(day - previous) < 1;
+    }, 'the day painting settles').toBe(true);
     await test.info().attach(`${zone} day`, { body: await page.screenshot(), contentType: 'image/png' });
     await expect.poll(() => luminance(0), 'the mounted camp painting visibly darkens at night').toBeLessThan(day * 0.8);
     await test.info().attach(`${zone} night`, { body: await page.screenshot(), contentType: 'image/png' });

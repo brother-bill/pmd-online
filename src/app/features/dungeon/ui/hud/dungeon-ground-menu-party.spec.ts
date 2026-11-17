@@ -15,7 +15,7 @@ import { DungeonActionService } from '../../services/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
-import { PartySessionService } from '../../../multiplayer/services/party-session.service';
+import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
 import { StatusPanelDialogComponent } from '../dialog/status-panel-dialog/status-panel-dialog.component';
 import { PartyStatusDialogComponent } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { enNode } from '../../../../../testing/en-pack';
@@ -78,7 +78,7 @@ function render(opts: { peers?: { peerId: string; name: string; species: string 
             { provide: DungeonActionService, useValue: { submitAction: vi.fn() } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: dialogs },
-            { provide: PartySessionService, useValue: session },
+            { provide: PARTY_ROSTER, useValue: session },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: TranslationService, useValue: translations },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },

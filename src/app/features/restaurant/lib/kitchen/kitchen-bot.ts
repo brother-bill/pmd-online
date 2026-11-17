@@ -7,7 +7,8 @@ import type { KitchenSetup, KitchenState } from './kitchen-machine';
 import { chefCell, chefMoveSpeed, griddleDish, gridOf, initKitchen, isCooked, stepKitchen, vesselBand, vesselTimer } from './kitchen-machine';
 import type { KitchenDir, KitchenIntent, TickInput } from './kitchen-protocol';
 import { cookTicks } from './kitchen-recipes';
-import type { CheckpointMeta, RestaurantCheckpoint } from './kitchen-run';
+import type { CheckpointMeta } from './kitchen-run';
+import type { RestaurantCheckpoint } from './kitchen-run';
 import { checkpointOf } from './kitchen-run';
 
 /**

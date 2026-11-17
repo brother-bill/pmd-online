@@ -8,8 +8,8 @@ import {
     GenerationStepLevel,
     HiddenStairsType,
     MissionDestinationInfo,
-} from '../dungeon-mystery';
-import type { FloorProperties } from '../dungeon-mystery';
+} from '../../../../shared/lib/floor-generator';
+import type { FloorProperties } from '../../../../shared/lib/floor-generator';
 import type {
     DungeonGenerationConfig,
     DungeonGenerationResult,

@@ -10,9 +10,9 @@ import type { CutsceneStage, StagePoint } from '../../../dungeon/lib/cutscene/cu
 import { stageGround } from '../../../dungeon/lib/cutscene/stage-ground';
 import type { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
 import { StoryScript } from '../../../story/lib/story-script';
-import { arrivalPoint } from '../district/district-descriptor';
-import { readDistrictMap } from '../district/district-map';
-import type { ColliderSpec, MapPoint } from '../district/district-map';
+import { arrivalPoint } from '../../../../core/scenes/district-kit/district-descriptor';
+import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
+import type { ColliderSpec, MapPoint } from '../../../../core/scenes/district-kit/district-map';
 import { SQUARE_LAYOUT, squareV5Layout } from './square-layout';
 import type { SquareLayout } from './square-layout';
 import { v4TiledMap } from './square-v4-layout';

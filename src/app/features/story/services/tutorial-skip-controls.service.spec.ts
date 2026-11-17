@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import Phaser from 'phaser';
 import { TranslationService } from '@singularity/ngx-utils';
-import { TutorialSkipControlsService, TutorialSkipTerminal, type TutorialSkipRegistration } from './tutorial-skip-controls.service';
+import { TutorialSkipControlsService, TutorialSkipState, TutorialSkipTerminal, type TutorialSkipRegistration } from './tutorial-skip-controls.service';
 import { TutorialSkipService } from './tutorial-skip.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
@@ -39,10 +39,12 @@ function setup() {
 afterEach(() => TestBed.resetTestingModule());
 
 describe('owned tutorial skip controls', () => {
-    it('injects into ordinary menus without instantiating save/auth/dialog producers', () => {
+    it('gives ordinary menus a state that holds no save/auth/dialog producer', async () => {
         TestBed.configureTestingModule({});
-        const controls = TestBed.inject(TutorialSkipControlsService);
-        expect(controls.eligible()).toBe(false); expect(controls.busy()).toBe(false);
+        const state = TestBed.inject(TutorialSkipState);
+        expect(state.eligible()).toBe(false); expect(state.busy()).toBe(false);
+        // With no tutorial registered, asking is a no-op rather than a lookup.
+        await expect(state.request()).resolves.toBeUndefined();
     });
     it('uses the real confirm contract with cancel default and does nothing on cancellation', async () => {
         const h = setup(); h.service.register(h.owner); h.service.openMenu();

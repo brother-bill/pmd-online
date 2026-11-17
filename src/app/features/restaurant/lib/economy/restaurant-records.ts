@@ -12,6 +12,10 @@ import { cafeMealBuff } from '../../../../shared/config/cafe/cafe-meals.config';
 import { cafeMealHolds } from './cafe-meal';
 import { RESTAURANT_RECORD_TRACKS } from '../../../../shared/config/music-registry';
 import { CAFE_COSMETICS } from '../../config/restaurant-quests.config';
+import type { RestaurantBank, RestaurantRecordOf } from '../../../../shared/types/records/restaurant';
+
+/** The café's record (doc 34): what the save stores, with this café's run checkpoints. */
+export type PmdRestaurantRecord = RestaurantRecordOf<RestaurantCheckpoint>;
 
 /**
  * Spinda's Café's own save record (doc 45 §7.3, as §16.6 extends it) — and
@@ -38,74 +42,6 @@ import { CAFE_COSMETICS } from '../../config/restaurant-quests.config';
 
 const R = BALANCE.restaurant;
 const RUN = R.run;
-
-/** One banked day of a run (§16.4): the share the day earned you, paid at the run's end. */
-export interface RestaurantBankDay {
-    day: number;
-    share: number;
-}
-
-/** A run's bank on this player's save — one per run id, until the run pays. */
-export interface RestaurantBank {
-    runId: string;
-    days: RestaurantBankDay[];
-    /** Game day key the bank was opened on — the 7-day stale rule reads it. */
-    since: string;
-}
-
-export interface PmdRestaurantRecord {
-    /** This record's own version. */
-    v: 1;
-    /** Stars earned, all time → café level. Every service counts, including as a guest (§1.5). */
-    xp: number;
-    /** Dishes unlocked beyond the café level's tiers (prizes). */
-    dishes: string[];
-    /** Layouts unlocked beyond the café level's (prizes). */
-    blueprints: string[];
-    /** Per layout: the best DAY (§16.6). */
-    best: Record<string, { score: number; stars: number }>;
-    bestRun?: { days: number; takings: number; at: string };
-    /** Pay-once keys — a one-day service's id, or `runId:day` — newest last, bounded. */
-    paidServices: string[];
-    /** Game day key `pokeToday` counts for. */
-    dayKey?: string;
-    /** Café Poké minted today — D5's budget (replaces D2's service count). */
-    pokeToday?: number;
-    /** Spinda's tutorial shift played (§5.3) — the café's own copy of the beat. */
-    tutorialDone?: boolean;
-    /**
-     * The name on this player's café sign (R18) — the one a run they host
-     * carries. Absent = Spinda's own; never stored empty. `cafe-sign.ts` is the rule.
-     */
-    cafeName?: string;
-    /**
-     * This player's Zosma café preset (#4189, doc 75 §2.4): the menu and the
-     * theme sent when they take a public café as its head chef. The NAME is
-     * `cafeName`, so a player has one café name. Read defensively; a menu a
-     * service could not cook falls back to the Open Kitchen's at use.
-     */
-    zosmaMenu?: string[];
-    zosmaTheme?: string;
-    /**
-     * The Zosma café meal this player last ate (#4189, doc 75 §4.3): the
-     * dish and the game day it was served. ONE stamp, the food-buff slot: a
-     * new meal replaces it, and the next expedition's first floor spends it
-     * (`takeMeal`) while it is under `BALANCE.cafeMeal.validGameDays` old.
-     */
-    meal?: { dish: string; day: string };
-    /** The Zosma café wage earned on game day `day` (§2.6), up to `BALANCE.cafeMeal.wageDailyCap`. */
-    zosmaWage?: { day: string; earned: number };
-    // ── the run (§13.4) ──
-    /** Newest first, at most `checkpointsKept`. */
-    runs?: RestaurantCheckpoint[];
-    bank?: RestaurantBank[];
-    runsCompleted?: number;
-    // ── rewards (§16.4) — R14 and R16 fill these; they ride the record from v1 ──
-    quests?: { dayKey: string; progress: Record<string, number>; claimed: string[] };
-    milestones?: string[];
-    records?: string[];
-    cosmetics?: { owned: string[]; awning?: string; cloth?: string; sign?: string };
-}
 
 export function emptyRestaurantRecord(): PmdRestaurantRecord {
     return { v: 1, xp: 0, dishes: [], blueprints: [], best: {}, paidServices: [] };

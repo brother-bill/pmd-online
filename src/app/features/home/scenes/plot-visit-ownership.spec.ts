@@ -2,6 +2,7 @@ import { Injector } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
 import { PlotScene } from './plot.scene';
 import { HomeVisitStore } from '../services/home-visit.store';
+import { FriendPlotsService } from '../services/friend-plots.service';
 import type { VisitTarget } from '../services/home-visit.store';
 import { HomeService } from '../services/home.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
@@ -58,6 +59,7 @@ function visitStore() {
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: HomeService, useValue: { buildMine: async () => null, fetchHome: async () => null } },
+            { provide: FriendPlotsService, useValue: { mineChanged: () => 0, viewerId: () => null, plots: async () => ({ ok: false }) } },
             { provide: HomeVisitStore, useClass: HomeVisitStore, deps: [] },
         ],
     });

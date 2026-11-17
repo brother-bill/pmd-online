@@ -1,14 +1,8 @@
 import { MILESTONES } from '../../config/restaurant-quests.config';
 import type { KitchenState } from '../kitchen/kitchen-machine';
 import type { DayResult } from '../kitchen/kitchen-run';
-import {
-    bankDay,
-    emptyRestaurantRecord,
-    payRun,
-    restaurantRecordOf,
-    settleDay,
-    type PmdRestaurantRecord,
-} from './restaurant-records';
+import { bankDay, emptyRestaurantRecord, payRun, restaurantRecordOf, settleDay } from './restaurant-records';
+import type { PmdRestaurantRecord } from './restaurant-records';
 import {
     addCafeCosmetic,
     awardMilestones,

@@ -4,7 +4,7 @@ import type { TutorialSkipSettlement } from '../../../core/services/database/dat
 import { buildMemoryRoom, type MemoryRoom } from '../lib/tutorial/memory-room';
 import { TutorialMemoryRoom } from './tutorial-memory-room';
 import type { BossArenaBackdrop } from '../lib/boss/boss-arena-backdrop';
-import type { Tile } from '../lib/dungeon-mystery';
+import type { Tile } from '../../../shared/lib/floor-generator';
 import { TUTORIAL_FLOOR, TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../story/config/tutorial.config';
 import {
     planTutorialFloor,
@@ -40,7 +40,7 @@ import {
     floorHasHiddenStairs,
 } from '../lib/dungeon-generator/dungeon-generator';
 import { DungeonDebugger } from '../lib/dungeon-debugger';
-import { DungeonConfig } from '../config/dungeon.config';
+import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
 import { DungeonObjectManager } from '../lib/dungeon-object-manager/dungeon-object-manager';
@@ -67,7 +67,7 @@ import { DungeonLoaderService } from '../lib/dungeon-renderer/dungeon-loader.ser
 import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
 import { ParticleLoaderService } from '../lib/particle/particle-loader.service';
 import { playParticleEvent } from '../lib/particle/play-particle-event';
-import { SheetLoaderService } from '../lib/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-loader.service';
 import { provideBadgeSheets } from '../lib/badges/badge-sheets';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { hudBarFollowOffsetY } from '../../../shared/lib/rendering/hud-bar-framing';

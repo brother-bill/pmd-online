@@ -3,7 +3,7 @@ import { parseColour } from '../../lib/ambient/ambient-anims';
 import type { LampLightDef } from '../../../../shared/lib/lighting/lamp-lights';
 import { isRecord } from '../../../../shared/lib/util/is-record';
 import type { Direction8 } from '../../../../shared/types/grid';
-import type { MapPoint } from '../district/district-map';
+import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
 import { parseSquareV4Contract } from './square-v4-contract';
 import type { SquareV4Contract } from './square-v4-contract';
 

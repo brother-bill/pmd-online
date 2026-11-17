@@ -6,12 +6,12 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { worldTextRaster } from '../../../../shared/lib/canvas-text/canvas-text';
 import { readableWorldTextSize } from '../../../../shared/lib/canvas-text/screen-text-size';
 import { HUB_DESCRIPTOR } from '../hub-world/square-stations';
-import type { DistrictDescriptor } from './district-descriptor';
-import { letterboxFitZoom } from './district-letterbox';
-import { districtFitZoom } from './district-plumbing';
+import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
+import { letterboxFitZoom } from '../../../../core/scenes/district-kit/district-letterbox';
+import { districtFitZoom } from '../../../../core/scenes/district-kit/district-plumbing';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { SOUTH_DESCRIPTOR } from './landing-stations';
-import { ZONE_ZOOM } from '../zone/zone-descriptor';
+import { ZONE_ZOOM } from '../../../../core/scenes/district-kit/zone-descriptor';
 import { BEACH_STAGE } from '../../../story/scenes/beach-intro/beach-stage';
 
 /**

@@ -14,8 +14,8 @@ import type {
     PromptTarget,
     Walk,
 } from '../../../../../testing/station-reach';
-import { edgeFacing } from './district-map';
-import type { ColliderSpec } from './district-map';
+import { edgeFacing } from '../../../../core/scenes/district-kit/district-map';
+import type { ColliderSpec } from '../../../../core/scenes/district-kit/district-map';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
 import { SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
 

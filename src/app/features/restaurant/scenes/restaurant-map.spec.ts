@@ -6,7 +6,7 @@ import { initKitchen } from '../lib/kitchen/kitchen-machine';
 import { compileKitchenGrid, isChefWay } from '../lib/kitchen/kitchen-grid';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readDistrictMap } from '../../town/scenes/district/district-map';
+import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
 import {
     LOBBY_ANCHORS,
     ROOM_CELL_PX,

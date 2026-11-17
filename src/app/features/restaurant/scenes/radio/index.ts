@@ -11,7 +11,7 @@ import type { KitchenGrid } from '../../lib/kitchen/kitchen-grid';
 import { chefCell, gridOf } from '../../lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
 import type { PlayOptions } from '../../../../core/services/music/music.service';
-import { DISTRICT_DEPTHS, districtActorDepth } from '../../../town/scenes/district/district-plumbing';
+import { DISTRICT_DEPTHS, districtActorDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import type { KitchenLayer, KitchenLayerContext } from '../kitchen-layers';
 import { ROOM_CELL_PX } from '../restaurant-map';
 import { CAFE_ATLAS } from '../../config/restaurant/cafe-furniture';

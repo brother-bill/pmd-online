@@ -5,7 +5,7 @@ vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 
-import { FloorLayout, HiddenStairsType, TerrainType, Tile } from '../dungeon-mystery';
+import { FloorLayout, HiddenStairsType, TerrainType, Tile } from '../../../../shared/lib/floor-generator';
 import { DungeonGenerator } from '../dungeon-generator/dungeon-generator';
 import { carveGroundPath, isReachableOnFoot } from '../dungeon-generator/floor-reachability';
 import type { GridPoint } from '../dungeon-generator/floor-reachability';

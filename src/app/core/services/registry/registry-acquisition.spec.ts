@@ -15,6 +15,7 @@ import { SaveService } from '../save/save.service';
 import { DatabaseService } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { ServerClock } from '../clock/server-clock.service';
+import { provideGameClock } from '../clock/game-clock';
 import { FakeCollection } from '../database/database.testing';
 import { DEVICE_KEY_BACKEND, MemoryDeviceKeyBackend } from './device-key.store';
 import type { PmdProfile, PmdRosterEntry, PmdTownRecords } from '../database/database.service';
@@ -188,6 +189,7 @@ function setup(roster: PmdRosterEntry[] = [], opts: { signedIn?: boolean } = {})
     TestBed.configureTestingModule({
         providers: [
             { provide: REGISTRY_ATTESTATION_PUBLIC_KEY, useValue: '' },
+            provideGameClock(),
             { provide: DEVICE_KEY_BACKEND, useValue: new MemoryDeviceKeyBackend() },
             { provide: DatabaseService, useValue: database },
             { provide: PmdAuthService, useValue: auth },
