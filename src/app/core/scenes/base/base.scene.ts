@@ -21,7 +21,7 @@ import type { EventMap } from '../../../shared/events';
 import {
     formatSpriteLoadReport,
     spriteLoadMeter,
-} from '../../../features/dungeon/lib/dungeon-player/sprite-load-meter';
+} from '../../../shared/lib/sprites/sprite-load-meter';
 
 /** The scene's per-frame events: Phaser's `Scenes.Events.PRE_UPDATE`, `UPDATE`, `POST_UPDATE`. */
 export type SceneFrameEvent = 'preupdate' | 'update' | 'postupdate';

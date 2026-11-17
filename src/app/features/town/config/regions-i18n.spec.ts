@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { REGIONS, THREADS } from './regions.config';
+import { REGIONS, THREADS } from '../../../shared/config/regions/regions.config';
 
 /**
  * Every string the dungeon gate can put on screen for a region or a lateral

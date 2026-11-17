@@ -1,5 +1,5 @@
 import { REGION_ICON_IDS } from '../../../shared/components/region-icon/region-icon.types';
-import { REGIONS, THREADS } from './regions.config';
+import { REGIONS, THREADS } from '../../../shared/config/regions/regions.config';
 import { computeUiScaleVars } from '../../../shared/config/ui-scale.config';
 import {
     WORLD_MAP,

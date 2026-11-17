@@ -11,7 +11,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import type { MinimapReveal } from '../../../../shared/config/item-registry';
 import { minimapRevealsFor } from '../../../../shared/config/item-registry';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { chebyshev } from '../../lib/grid-util';
+import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import type { DownedTeammate, MinimapStair, MinimapTrap } from '../../lib/turn-system';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { DungeonMinimapComponent, ExploredGrid, MARKER_COLOURS, WALL_FILL } from './dungeon-minimap.component';

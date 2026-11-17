@@ -51,7 +51,7 @@ import { JIRACHI_WEEK_LINES } from '../../../town/scenes/hub-world/jirachi-week-
 import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../../town/scenes/hub-world/act2-square-cutscenes';
 import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../../town/scenes/district/act2-landing-cutscenes';
 import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../../town/scenes/district/act2-cafe-cutscene';
-import type { SceneCastMember, SceneLine } from '../../../../core/scenes/base/story-staging';
+import type { SceneCastMember, SceneLine } from '../../scenes/story-staging';
 import {
     AZELF_FIRST,
     AZELF_REVISIT,

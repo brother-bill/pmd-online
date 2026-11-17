@@ -25,7 +25,7 @@ import type {
     InputActionGroupId,
     InputRoute,
 } from '../../../config/input-bindings.config';
-import { CAMP_3D_TERRAINS } from '../../../../features/home/config/camp-3d-pilot.config';
+import { CAMP_3D_TERRAINS } from '../../../config/camp-3d-pilot.config';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import {
     ACTION_LABEL_KEYS,

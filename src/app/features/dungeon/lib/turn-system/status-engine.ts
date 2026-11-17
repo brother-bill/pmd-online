@@ -3,7 +3,7 @@ import type { TypeName } from '@pkmn/data';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { gameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { isAdjacent } from '../grid-util';
+import { isAdjacent } from '../../../../shared/lib/grid/grid-util';
 import {
     abilityBlocksStatus,
     abilityBoostsSpeedOnCringe,
@@ -13,7 +13,9 @@ import {
 } from './ability-engine';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
 import { isOppositeGender } from './gender';
-import type { DungeonEntity, EntityStatus, GridPosition, StatusType } from './entity-types';
+import type { DungeonEntity, EntityStatus } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
+import type { GridPosition } from '../../../../shared/types/grid';
 import {
     raiseTravelSpeedBase,
     tickTravelSpeedChanges,

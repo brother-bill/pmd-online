@@ -133,7 +133,7 @@ only whether the 3D view is up. `offered` is true when ALL of these hold:
 
 1. a source is attached (an outdoor plot is standing);
 2. the camp is in the pilot: `CAMP_3D_TERRAINS` in
-   `features/home/config/camp-3d-pilot.config.ts`, read through the
+   `shared/config/camp-3d-pilot.config.ts`, read through the
    `CAMP_3D_PILOT_TERRAINS` token so a spec can move a camp in or out;
 3. the device can draw it: `HOME_3D_DEVICE()` is null (asked once per
    attach, since the check makes a trial WebGL context);

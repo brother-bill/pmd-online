@@ -7,7 +7,7 @@
  * tiles from the arena alone.
  */
 
-import type { GridPosition } from '../turn-system/entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 import type { BossArena } from './boss-arena-builder';
 
 /**

@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 import { EventEmitter } from 'node:events';
 import type { Scene } from 'phaser';
-import type { PokemonManifest } from '../app/features/dungeon/lib/dungeon-player/pokemon-sprite-manager';
+import type { PokemonManifest } from '../app/shared/types/sprite-manifest';
 
 /**
  * A Phaser `Scene` test double for the sprite/animation stack.

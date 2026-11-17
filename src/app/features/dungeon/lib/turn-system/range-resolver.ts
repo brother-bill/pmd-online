@@ -1,8 +1,9 @@
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import type { PMDMoveRange, PMDMoveTarget } from '../../../../shared/lib/pokemon-data';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
-import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
-import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../grid-util';
+import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
+import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { isEnemy } from './entity-queries';
 
 const ROOM_FLOOD_CAP = 100;

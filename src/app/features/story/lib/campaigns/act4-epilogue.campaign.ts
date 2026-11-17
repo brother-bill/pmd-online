@@ -17,7 +17,7 @@
  * at dusk are told over black or in the square (no sets yet, doc 71 §15
  * item 20).
  */
-import type { Gate } from '../progression/gate';
+import type { Gate } from '../../../../shared/lib/progression-gate/gate';
 import { defineCampaign } from '../campaign';
 import { PARTY_POST_RETURN_BEAT } from '../party-post-keeper';
 

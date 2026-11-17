@@ -613,7 +613,7 @@ document's version is the FIRST branch and turns on for free when it lands:
 ## Definition of done
 
 _Ticked items landed 2026-09-21 (M-B + the unlock half of M-D). The table
-itself is `features/town/config/regions.config.ts`; the evaluator is
+itself is `shared/config/regions/regions.config.ts`; the evaluator is
 `features/story/lib/progression/unlock.ts` over the existing `gate.ts`; the service is
 `features/story/services/progression.service.ts`._
 

@@ -1,7 +1,7 @@
 import { tileToWorld } from '../../config/dungeon.config';
-import { deltaToDir } from '../grid-util';
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
-import type { GridPosition } from '../turn-system/entity-types';
+import { deltaToDir } from '../../../../shared/lib/grid/grid-util';
+import type { Direction8 } from '../../../../shared/types/grid';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * Beam geometry (design doc 30 §3.3), kept pure so it can be asserted

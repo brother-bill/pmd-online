@@ -1,5 +1,5 @@
 import { Tile, TerrainType } from '../dungeon-mystery';
-import type { GridPosition } from '../turn-system/entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { chance, floorSeedFrom, seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { isReachableOnFoot } from '../dungeon-generator/floor-reachability';

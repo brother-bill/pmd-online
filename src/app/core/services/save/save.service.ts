@@ -22,9 +22,9 @@ import { PendingGrantStore } from '../grant/pending-grant.store';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import type { PrizeSource, UnlockRunRef } from '@singularity/pmd-contracts';
 import { FurnitureTransferJournal } from '../../../features/home/services/furniture-transfer.journal';
-import { isPlaced, movedInstance, ownedCopies } from '../../../features/home/lib/transfer-recovery';
-import { decideDeedRepair, readDeedReceipt } from '../../../features/home/lib/deed-recovery';
-import { BLOB_CARRIES_BANK_MONEY } from '../../../features/town/lib/market/blob-capabilities';
+import { isPlaced, movedInstance, ownedCopies } from '../../../shared/lib/save-repair/transfer-recovery';
+import { decideDeedRepair, readDeedReceipt } from '../../../shared/lib/save-repair/deed-recovery';
+import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/save-repair/blob-capabilities';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import {
     buildRosterSelector,
@@ -78,8 +78,8 @@ import type { CampSlug } from '../../../features/home/config/camps.config';
 import {
     canTransitionMission,
     normaliseMissionDocs,
-} from '../../../features/dungeon/lib/missions/mission-status';
-import { expiredBoardJobs } from '../../../features/dungeon/lib/missions/board-claim-window';
+} from '../../../shared/lib/mission-ledger/mission-status';
+import { expiredBoardJobs } from '../../../shared/lib/mission-ledger/board-claim-window';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { RosterIdentityService } from './roster-identity.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';

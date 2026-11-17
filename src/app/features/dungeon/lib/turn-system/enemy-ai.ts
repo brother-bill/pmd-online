@@ -1,17 +1,13 @@
 import { movementCornersClear, movementWallBlocker } from './movement-corners';
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import { getPMDMove, calcPMDTypeEffectiveness, moveDamageRule, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../../shared/config/balance.config';
 import { chance, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
-import { chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../grid-util';
+import { chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
-import type {
-    DungeonEntity,
-    EntityAction,
-    GridPosition,
-    StatusType,
-    TurnEngineContext,
-} from './entity-types';
+import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
+import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import { RangeResolver } from './range-resolver';
 import {

@@ -5,7 +5,7 @@ import { isEnemy } from './entity-queries';
 import { randInt } from '../../../../shared/lib/util/rng';
 import { signalStore, withState, withComputed, withMethods, patchState } from '@ngrx/signals';
 import { DEFAULT_ALLY_TACTIC, type AllyTactic } from './ally-tactics';
-import { chebyshev } from '../grid-util';
+import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import type { DarknessLevel } from '../../../../shared/config/dungeon-registry';
 import type { TurnPhase, DungeonEntitySnapshot, TurnMessage, DamageTrace } from './entity-types';
 import { addStacked, slotsUsed, stackCapFor } from '../../../../shared/lib/items/item-stacking';

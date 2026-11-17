@@ -1,11 +1,12 @@
 import type Phaser from 'phaser';
 import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
-import type { Direction8, IntendedSpritePolicy } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { IntendedSpritePolicy } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import type { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
 import {
     peerSpriteIdentity,
     peerSpriteVariant,
-} from '../../../dungeon/lib/dungeon-player/sprite-variant';
+} from '../../../../shared/lib/sprites/sprite-variant';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { peerFacing } from '../../../multiplayer/lib/presence-pose';
 import { HUB_NPC_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';

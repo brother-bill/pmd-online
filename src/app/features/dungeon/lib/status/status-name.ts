@@ -1,4 +1,4 @@
-import type { StatusType } from '../turn-system/entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 import type { Translate } from '../../../../shared/lib/log-line/log-line';
 import { STATUS_META } from '../turn-system/status-engine';
 

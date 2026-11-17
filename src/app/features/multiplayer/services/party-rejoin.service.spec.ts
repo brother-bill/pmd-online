@@ -8,7 +8,7 @@ import { PartySessionService, RELAY_SOCKETS } from './party-session.service';
 import type { PresenceLocation } from './party-session.service';
 import { MpEventLogService } from './mp-event-log.service';
 import { RELAY_RECONNECT } from './relay-reconnect';
-import { forgetParty, recallParty, rememberParty } from './remembered-party';
+import { forgetParty, recallParty, rememberParty } from '../../../shared/lib/net/remembered-party';
 import { TurnCredentialsService } from './turn-credentials.service';
 
 const SELF = 'aaa-self';

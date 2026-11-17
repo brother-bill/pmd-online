@@ -21,9 +21,9 @@
  * because the old info card had to move off the chat pill.
  */
 import type { RegionIconId } from '../../../shared/components/region-icon/region-icon.types';
-import type { Gate } from '../../story/lib/progression/gate';
-import type { RegionDef } from './regions.config';
-import { REGIONS, placementFor } from './regions.config';
+import type { Gate } from '../../../shared/lib/progression-gate/gate';
+import type { RegionDef } from '../../../shared/config/regions/regions.config';
+import { REGIONS, placementFor } from '../../../shared/config/regions/regions.config';
 
 export type WorldMapNodeKind = 'region' | 'pit' | 'raid';
 

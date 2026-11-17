@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { HOME_3D } from '../../config/home-3d.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import type { Home3dShell } from './home-3d-layout';
 
 /**

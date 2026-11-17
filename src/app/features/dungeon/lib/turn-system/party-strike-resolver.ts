@@ -1,6 +1,6 @@
 import { hashString } from '@singularity/pmd-contracts';
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
-import { DIRECTION_OFFSETS } from '../grid-util';
+import type { Direction8 } from '../../../../shared/types/grid';
+import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { chance, mixSeed, withSeededRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { PeerSelfEffect, ResolvedStrike } from '../../../multiplayer/lib/protocol';

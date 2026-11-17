@@ -17,7 +17,7 @@ import {
     weatherPoolFor,
 } from './dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../features/dungeon/config/dungeon-spawn-tables.generated';
-import { THREADS } from '../../features/town/config/regions.config';
+import { THREADS } from './regions/regions.config';
 import { STORY_QUESTS } from '../../features/story/config/story-quests';
 
 describe('dungeon registry', () => {

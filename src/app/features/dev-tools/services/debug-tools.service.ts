@@ -12,7 +12,7 @@ import {
     untracked,
 } from '@angular/core';
 import { environment } from '../../../../environments/environment';
-import { devFlag } from '../lib/debug-query';
+import { devFlag } from '../../../shared/lib/util/debug-query';
 import { setMpLogConsole } from '../../multiplayer/lib/mp-debug';
 import {
     type DevToolToggle,
@@ -21,7 +21,7 @@ import {
     readDevToolToggles,
     writeDevToolToggles,
 } from './dev-tool-toggles';
-import { spriteLoadMeter } from '../../dungeon/lib/dungeon-player/sprite-load-meter';
+import { spriteLoadMeter } from '../../../shared/lib/sprites/sprite-load-meter';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';

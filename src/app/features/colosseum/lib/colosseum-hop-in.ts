@@ -1,10 +1,11 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { chebyshev, deltaToDir, DIRECTION_OFFSETS, DIR_ORDER } from '../../dungeon/lib/grid-util';
-import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { chebyshev, deltaToDir, DIRECTION_OFFSETS, DIR_ORDER } from '../../../shared/lib/grid/grid-util';
+import type { Direction8 } from '../../../shared/types/grid';
 import { mixSeed } from '../../../shared/lib/util/rng';
 import { RangeResolver } from '../../dungeon/lib/turn-system/range-resolver';
-import type { DungeonEntity, EntityAction, GridPosition, TurnEngineContext } from '../../dungeon/lib/turn-system/entity-types';
+import type { DungeonEntity, EntityAction, TurnEngineContext } from '../../dungeon/lib/turn-system/entity-types';
+import type { GridPosition } from '../../../shared/types/grid';
 import { getPMDMove } from '../../../shared/lib/pokemon-data';
 import type { ColosseumSide, ConsumableUse } from './colosseum-types';
 

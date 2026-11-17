@@ -36,7 +36,7 @@
  * built later keeps the id declared here.
  */
 import { Scenes } from '../../../../shared/enums/scenes';
-import type { Gate } from '../progression/gate';
+import type { Gate } from '../../../../shared/lib/progression-gate/gate';
 import { defineCampaign } from '../campaign';
 import type { StoryBeatDef, StoryClockGate, StoryMovementDef } from '../campaign';
 import { JIRACHI_WEEK_LENGTH, jirachiDayBeat } from '../jirachi-week';

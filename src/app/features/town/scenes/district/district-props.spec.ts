@@ -10,7 +10,7 @@ import { ambientNpcPlacements, facingFor, mountMapDecorations, objectSheetFor } 
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
 import { SOUTH_STATIONS } from './landing-stations';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { chebyshev } from '../../../dungeon/lib/grid-util';
+import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { mapReach } from '../../../../../testing/station-reach';
 import { ANIMATED_OBJECTS } from '../../../../shared/config/animated-objects.config';
 import { CLUB_MARQUEE, marqueeLayout, standsBehindMarquee } from './club-marquee';

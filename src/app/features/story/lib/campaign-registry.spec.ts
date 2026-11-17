@@ -9,8 +9,8 @@ import {
     unregisterStoryCampaign,
 } from './campaign-registry';
 import { defineCampaign, isCampaignActive, isCampaignComplete } from './campaign';
-import { emptyGateSnapshot } from './progression/gate';
-import type { GateSnapshot } from './progression/gate';
+import { emptyGateSnapshot } from '../../../shared/lib/progression-gate/gate';
+import type { GateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import {
     ACT1_CAMPAIGN,
     BUILT_IN_STORY_CAMPAIGNS,

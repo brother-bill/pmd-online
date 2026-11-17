@@ -1,7 +1,7 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { getEmoteDef } from '../../config/emote-registry';
 import { findQuickChatGroup } from '../../config/quick-chat.config';
-import { filterChatText } from './chat-filter';
+import { filterChatText } from '../../../../shared/lib/chat-filter/chat-filter';
 import {
     CHAT_SELF,
     compareChatEntries,

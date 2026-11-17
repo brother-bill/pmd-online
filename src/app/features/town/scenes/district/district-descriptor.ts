@@ -6,7 +6,7 @@ import type { LightingProfile } from '../../../../shared/lib/lighting/lighting.t
 import type { Scenes } from '../../../../shared/enums/scenes';
 import type { ColumnEvent } from '../../../../shared/config/column-vfx.config';
 import type { PresenceLocation } from '../../../../shared/config/scene-registry';
-import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './district-map';
 import { readDistrictMap } from './district-map';
 import { buildColliders } from './district-plumbing';

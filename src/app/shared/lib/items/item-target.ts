@@ -2,7 +2,7 @@ import { BALANCE } from '../../config/balance.config';
 import type { ItemDef, ItemEffect } from '../../config/item-registry';
 import { logLine, type LogLine } from '../log-line/log-line';
 import { statLabel } from '../log-line/stat-label';
-import { chebyshev } from '../../../features/dungeon/lib/grid-util';
+import { chebyshev } from '../grid/grid-util';
 
 /**
  * Who a bag item is used ON (owner, 2026-09-21).

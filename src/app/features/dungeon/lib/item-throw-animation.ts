@@ -2,8 +2,8 @@ import type { Scene } from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { tileToWorld } from '../config/dungeon.config';
 import { getItemDef } from '../../../shared/config/item-registry';
-import type { Direction8 } from './dungeon-player/pmd-animation-driver';
-import type { GridPosition } from './turn-system/entity-types';
+import type { Direction8 } from '../../../shared/types/grid';
+import type { GridPosition } from '../../../shared/types/grid';
 
 export interface ItemThrowVisual {
     itemKey: string;

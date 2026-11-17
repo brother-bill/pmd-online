@@ -19,7 +19,7 @@
  */
 
 import type { EngineRoundDiagnostics } from '../../dungeon/lib/turn-system/turn-engine';
-import type { MpLogEntry } from './mp-event-log';
+import type { MpLogEntry } from '../../../shared/lib/net/mp-event-log';
 
 export type CandidateType = 'host' | 'srflx' | 'prflx' | 'relay';
 

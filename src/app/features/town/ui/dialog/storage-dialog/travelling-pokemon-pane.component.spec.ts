@@ -14,11 +14,11 @@ import type {
     MinecraftListState,
     MinecraftOutcome,
 } from '../../../../../core/services/transfer/minecraft-transfer.service';
-import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import type {
     PortraitManifest,
     PortraitVariant,
-} from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
+} from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { TravellingPokemonPaneComponent } from './travelling-pokemon-pane.component';
 import { TRAVELLING_FILTER_KEY } from './travelling-rows';
 

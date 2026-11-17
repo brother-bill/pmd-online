@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { getItemDef } from '../../../shared/config/item-registry';
 import type { CutsceneAnimationDecl } from '../../dungeon/lib/cutscene/cutscene-stage';
-import { PortraitLoaderService } from '../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data';
 import {
     playRewardScene,

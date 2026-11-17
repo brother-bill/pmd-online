@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { AppEvents } from '../app/shared/events/event-types';
 import { EventBus } from '../app/shared/events/event-bus';
 import { gameplayRng, seedGameplayRng } from '../app/shared/lib/util/rng';
-import { spriteLoadMeter } from '../app/features/dungeon/lib/dungeon-player/sprite-load-meter';
+import { spriteLoadMeter } from '../app/shared/lib/sprites/sprite-load-meter';
 import { setVirtualButton, setVirtualPadEnabled, virtualGamepad } from '../app/shared/lib/input/virtual-pad';
 import { prefersReducedMotion, setReducedMotionOverride, systemPrefersReducedMotion } from '../app/shared/lib/motion/reduced-motion';
-import { evaluateGate, emptyGateSnapshot } from '../app/features/story/lib/progression/gate';
-import type { Gate } from '../app/features/story/lib/progression/gate';
+import { evaluateGate, emptyGateSnapshot } from '../app/shared/lib/progression-gate/gate';
+import type { Gate } from '../app/shared/lib/progression-gate/gate';
 import { defineCampaign } from '../app/features/story/lib/campaign';
 import {
     registerStoryCampaign,

@@ -2,7 +2,7 @@ import type {
     FloorRoundDiagnostics,
     PartyConnectionDiagnostics,
 } from '../../../lib/connection-diagnostics';
-import type { MpLogEntry } from '../../../lib/mp-event-log';
+import type { MpLogEntry } from '../../../../../shared/lib/net/mp-event-log';
 import { REPORT_RECENT_EVENTS, formatConnectionReport } from './party-connection-report';
 import { enText } from '../../../../../../testing/en-pack';
 

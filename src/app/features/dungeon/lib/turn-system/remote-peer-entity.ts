@@ -1,11 +1,6 @@
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
-import type {
-    DungeonEntity,
-    EntityAction,
-    EntityStats,
-    EntityStatus,
-    GridPosition,
-} from './entity-types';
+import type { Direction8 } from '../../../../shared/types/grid';
+import type { DungeonEntity, EntityAction, EntityStats, EntityStatus } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 import { createEntityStats } from './entity-stats-factory';
 import { megaFormeByName } from '../../../../shared/lib/pokemon-data';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data/pmd-types';

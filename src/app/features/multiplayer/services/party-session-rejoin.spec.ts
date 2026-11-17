@@ -4,7 +4,7 @@ import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import type { PartyWhereabouts } from '../lib/protocol';
-import { recallParty, rememberParty, touchParty } from './remembered-party';
+import { recallParty, rememberParty, touchParty } from '../../../shared/lib/net/remembered-party';
 
 interface Action {
     send: ReturnType<typeof vi.fn>;

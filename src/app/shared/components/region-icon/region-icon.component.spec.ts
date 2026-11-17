@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import { REGIONS } from '../../../features/town/config/regions.config';
+import { REGIONS } from '../../config/regions/regions.config';
 import { setReducedMotionOverride } from '../../lib/motion/reduced-motion';
 import { enText } from '../../../../testing/en-pack';
 import { REGION_ICON_ART } from './region-icon.art';

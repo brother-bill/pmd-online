@@ -11,7 +11,7 @@ import {
 } from '../../../../shared/config/column-vfx.config';
 import { BEAM_HOLD_MS } from '../../config/beam-vfx.config';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
-import type { GridPosition } from '../turn-system/entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /** The `AppEvents.PLAY_BEAM` payload, named so handlers can spell it. */
 export type PlayBeamEvent = EventMap[typeof AppEvents.PLAY_BEAM];

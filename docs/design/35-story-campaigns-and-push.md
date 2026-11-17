@@ -262,7 +262,7 @@ the dependency that was previously buried in five `if` conditions, written once.
 
 ### §6.1 No new gate kind
 
-A campaign's availability is a `Gate` from `features/story/lib/progression/gate.ts`,
+A campaign's availability is a `Gate` from `shared/lib/progression-gate/gate.ts`,
 evaluated by the existing `evaluateGate` against the existing `GateSnapshot`. A
 "campaign X is finished" gate is expressed as `{ kind: 'beat', beat: <X's
 completionBeat> }`, which works because **every campaign declares a completion

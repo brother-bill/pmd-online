@@ -1,6 +1,6 @@
 import { ZONE_ACCESS } from './zone-access.config';
 import { ZONE_REGISTRY } from './zone-registry';
-import { emptyGateSnapshot, evaluateGate } from '../../story/lib/progression/gate';
+import { emptyGateSnapshot, evaluateGate } from '../../../shared/lib/progression-gate/gate';
 
 describe('ZONE_ACCESS', () => {
     it('covers named Rescue Team zones and leaves unnamed Explorers exports closed', () => {

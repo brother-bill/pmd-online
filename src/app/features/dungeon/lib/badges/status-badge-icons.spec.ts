@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import MANIFEST from '../../../../../testing/fixtures/icon-manifest.json';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data';
 import { STATUS_META } from '../turn-system/status-engine';
-import type { StatusType } from '../turn-system/entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 import {
     AGGRO_MARKER_ICONS,
     STAT_ARROW_COLOR,

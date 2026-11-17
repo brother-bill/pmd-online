@@ -1,7 +1,7 @@
 import type { PMDMoveRange } from '../lib/pokemon-data';
 import type { FlowerColour, FlowerSpecies, FlowerSpeciesDef } from './flower-genetics';
 import type { ThemeTag } from './dungeon-registry';
-import type { ReceiveBudgetTable } from '../../features/multiplayer/lib/receive-budget';
+import type { ReceiveBudgetTable } from '../lib/net/receive-budget';
 
 // ─── the five tables ───
 //
@@ -1307,7 +1307,7 @@ export const BALANCE = {
     /**
      * Daily ceiling on tickets EARNED (doc 25 §5), and nothing else. One
      * ledger, one cap: everything that costs a ticket spends the balance
-     * these wins produce (features/restaurant/lib/economy/dojo-tickets.ts), so neither
+     * these wins produce (shared/lib/records/dojo-tickets.ts), so neither
      * the mazes nor sparring can be farmed past it by alternating with the
      * other. 12 is six fights at dojoTicketsPerWin — change them together or
      * the arithmetic above stops being true.

@@ -13,7 +13,7 @@ import { enInstant } from '../../../../../testing/en-pack';
 import { DungeonStatusPanelComponent } from './dungeon-status-panel.component';
 import { hudMeterTone } from './leader-panel/hud-meter.component';
 import { expProgress } from './leader-panel/exp-progress';
-import { PortraitLoaderService } from '../../lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 
 /**
  * The leader block (doc 69 §3 [G], ticket H2; a row of the party panel since
