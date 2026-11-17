@@ -1,4 +1,4 @@
-import { InjectionToken, type Provider } from '@angular/core';
+import { InjectionToken, inject, makeEnvironmentProviders, provideAppInitializer, type EnvironmentProviders } from '@angular/core';
 import { gameDayKey } from '@singularity/pmd-contracts';
 
 import { ServerClock } from './server-clock.service';
@@ -36,7 +36,13 @@ export const GAME_CLOCK = new InjectionToken<GameClock>('GAME_CLOCK', {
     factory: () => DEVICE_CLOCK,
 });
 
-/** The game runs on the server's clock. Provided once, in `app.config.ts`. */
-export function provideGameClock(): Provider {
-    return { provide: GAME_CLOCK, useExisting: ServerClock };
+/**
+ * The game runs on the server's clock, and the clock starts keeping time at
+ * boot. Provided once, in `app.config.ts`.
+ */
+export function provideGameClock(): EnvironmentProviders {
+    return makeEnvironmentProviders([
+        { provide: GAME_CLOCK, useExisting: ServerClock },
+        provideAppInitializer(() => inject(ServerClock).start()),
+    ]);
 }
