@@ -36,8 +36,6 @@ const CEILINGS: Readonly<Record<string, Ceiling>> = {
     'features/dungeon/services/raid-schedule.service.ts': { pmdRequest: 1 },
     'features/dungeon/services/rescue-thanks.service.ts': { pmdApiFetch: 1 },
     'features/dungeon/services/rescue.service.ts': { pmdRequest: 2 },
-    'features/home/services/friend-plots.service.ts': { pmdApiFetch: 1 },
-    'features/home/services/home.service.ts': { pmdApiFetch: 4 },
     'features/multiplayer/services/friends.service.ts': { pmdApiFetch: 1 },
     'features/multiplayer/services/install-id.service.ts': { pmdApiFetch: 1 },
     'features/multiplayer/services/population.service.ts': { pmdApiFetch: 1 },
