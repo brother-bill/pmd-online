@@ -22,14 +22,14 @@ import OBJECTS_MANIFEST from '../../../../testing/fixtures/objects-manifest.json
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { CELL_PX, WALL_FACE_PX, propDepth } from '../lib/furniture-draw';
-import { roomDoor } from '../lib/placement';
-import type { PlacedItem, RoomLayout } from '../lib/placement';
+import { roomDoor } from '../../../shared/lib/home-layout/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { HOME_STYLES, homeStyleTrim } from '../config/home-style.config';
 import type { HomeStyleDef } from '../config/home-style.config';
 import { houseForTier } from '../config/house-registry';
-import { EXTERIOR_ID } from '../lib/placement';
+import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import { yardGroundCut } from '../lib/yard-ground';
 import { buildInteriorSet, INTERIOR_DEPTHS, yardPaneHouseDepth, type YardGroundArt } from './interior-set';
 

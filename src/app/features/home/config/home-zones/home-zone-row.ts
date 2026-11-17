@@ -1,5 +1,5 @@
 import type { MapPoint } from '../../../town/scenes/district/district-map';
-import type { ZoneSlug } from '../../../town/config/zone-registry';
+import type { ZoneSlug } from '../../../../shared/config/zones/zone-registry';
 
 /**
  * What a home zone states for itself — the ONE row a batch adds to offer a

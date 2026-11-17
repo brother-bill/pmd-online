@@ -27,8 +27,8 @@ import {
     worldToCell,
     type RoomOrigin,
 } from '../lib/furniture-draw';
-import { roomDoor, surfaceHostAt } from '../lib/placement';
-import type { PlacedItem, RoomLayout } from '../lib/placement';
+import { roomDoor, surfaceHostAt } from '../../../shared/lib/home-layout/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { resolveRoomEffects } from '../lib/room-effects';
 import {
     isOutdoorRoom,

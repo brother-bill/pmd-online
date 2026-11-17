@@ -1,0 +1,334 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { IssueReportInputService } from '../../../settings/services/issue-report/issue-report-input.service';
+import { claimCanvasTouches, virtualGamepad } from '../../../../shared/lib/input/virtual-pad';
+import { applyStickDeadZone, STICK_DEAD_ZONE, TouchControlsComponent } from './touch-controls.component';
+
+/** The zone's box in client px; jsdom has no layout, so it is stubbed. */
+const ZONE = { left: 0, top: 300, width: 200, height: 300 };
+const STICK = 100; // base size → radius 50
+
+describe('TouchControlsComponent floating stick', () => {
+    let fixture: ComponentFixture<TouchControlsComponent>;
+    let root: HTMLElement;
+    let zone: HTMLElement;
+    let base: HTMLElement;
+    let canvas: HTMLCanvasElement;
+    let virtualButtons: Map<number, boolean>;
+
+    beforeEach(() => {
+        virtualButtons = new Map();
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: IssueReportInputService, useValue: { open: () => true } },
+                {
+                    provide: LibGamepadService,
+                    useValue: {
+                        setVirtualButton: (b: number, p: boolean) => virtualButtons.set(b, p),
+                        setVirtualStick: () => undefined,
+                    },
+                },
+            ],
+        });
+        fixture = TestBed.createComponent(TouchControlsComponent);
+        fixture.detectChanges();
+        root = fixture.nativeElement as HTMLElement;
+        document.body.append(root);
+        zone = root.querySelector<HTMLElement>('.stick-zone')!;
+        base = root.querySelector<HTMLElement>('.stick-base')!;
+        vi.spyOn(zone, 'getBoundingClientRect').mockReturnValue(
+            new DOMRect(ZONE.left, ZONE.top, ZONE.width, ZONE.height),
+        );
+        vi.spyOn(base, 'offsetWidth', 'get').mockReturnValue(STICK);
+        canvas = document.createElement('canvas');
+        document.body.append(canvas);
+    });
+
+    afterEach(() => {
+        fixture.destroy();
+        canvas.remove();
+        root.remove();
+    });
+
+    const axes = () => {
+        const [x, y] = virtualGamepad()!.axes;
+        return { x, y };
+    };
+
+    function pointer(type: string, target: EventTarget, x: number, y: number, pointerId = 1): PointerEvent {
+        const event = new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId });
+        target.dispatchEvent(event);
+        fixture.detectChanges();
+        return event;
+    }
+
+    it('plants the base centered under the first touch anywhere in the zone, at rest', () => {
+        const down = pointer('pointerdown', zone, 120, 420);
+        expect(down.defaultPrevented).toBe(true);
+        expect(base.classList.contains('planted')).toBe(true);
+        // top-left = touch - zone origin - radius
+        expect(base.style.left).toBe('70px');
+        expect(base.style.top).toBe('70px');
+        expect(axes()).toEqual({ x: 0, y: 0 });
+    });
+
+    it('steers by the swipe from where the finger landed, not by where it is on the zone', () => {
+        pointer('pointerdown', zone, 120, 420);
+        pointer('pointermove', zone, 170, 420); // full radius right
+        expect(axes().x).toBeCloseTo(1);
+        expect(axes().y).toBeCloseTo(0);
+        expect(virtualButtons.get(LibGamepadButton.DPAD_RIGHT)).toBe(true);
+        pointer('pointermove', document.body, 120, 300); // far up, clamped to the rim
+        expect(axes().x).toBeCloseTo(0);
+        expect(axes().y).toBeCloseTo(-1);
+    });
+
+    it('ignores a wobble inside the dead zone so a tap never moves', () => {
+        pointer('pointerdown', zone, 120, 420);
+        pointer('pointermove', zone, 120 + 50 * STICK_DEAD_ZONE * 0.9, 420);
+        expect(axes()).toEqual({ x: 0, y: 0 });
+        pointer('pointerup', zone, 120 + 50 * STICK_DEAD_ZONE * 0.9, 420);
+        expect(virtualButtons.get(LibGamepadButton.DPAD_RIGHT)).not.toBe(true);
+    });
+
+    it('returns the base to its resting spot and zeroes the stick on release', () => {
+        pointer('pointerdown', zone, 120, 420);
+        pointer('pointermove', zone, 170, 420);
+        pointer('pointerup', zone, 170, 420);
+        expect(base.classList.contains('planted')).toBe(false);
+        expect(base.style.left).toBe('');
+        expect(axes()).toEqual({ x: 0, y: 0 });
+        expect(virtualButtons.get(LibGamepadButton.DPAD_RIGHT)).toBe(false);
+    });
+
+    it('lets a second finger press buttons while the stick is held, and ignores a second stick finger', () => {
+        pointer('pointerdown', zone, 120, 420, 1);
+        pointer('pointermove', zone, 170, 420, 1);
+        const a = root.querySelector<HTMLButtonElement>('button.face-a')!;
+        pointer('pointerdown', a, 500, 500, 2);
+        expect(virtualGamepad()!.buttons[LibGamepadButton.A].pressed).toBe(true);
+        pointer('pointerdown', zone, 40, 340, 3); // another finger in the zone
+        expect(base.style.left).toBe('70px'); // still planted where finger 1 landed
+        pointer('pointermove', zone, 40, 340, 3);
+        expect(axes().x).toBeCloseTo(1);
+        pointer('pointerup', a, 500, 500, 2);
+        expect(virtualGamepad()!.buttons[LibGamepadButton.A].pressed).toBe(false);
+        expect(axes().x).toBeCloseTo(1);
+    });
+
+    it('claims the bare canvas inside the zone box and keeps it from the game', () => {
+        const down = pointer('pointerdown', canvas, 100, 500);
+        expect(down.defaultPrevented).toBe(true);
+        expect(base.classList.contains('planted')).toBe(true);
+        pointer('pointerup', canvas, 100, 500);
+
+        const gameSaw: string[] = [];
+        canvas.addEventListener('touchstart', () => gameSaw.push('start'));
+        const touch = { identifier: 7, target: canvas, clientX: 100, clientY: 500 };
+        const start = new Event('touchstart', { bubbles: true, cancelable: true });
+        Object.defineProperty(start, 'changedTouches', { value: [touch] });
+        canvas.dispatchEvent(start);
+        expect(gameSaw).toEqual([]);
+    });
+
+    it('leaves the canvas outside the zone box, and DOM UI inside it, to their owners', () => {
+        pointer('pointerdown', canvas, 600, 500); // right of the zone
+        expect(base.classList.contains('planted')).toBe(false);
+        const dialogButton = document.createElement('button');
+        document.body.append(dialogButton);
+        const down = pointer('pointerdown', dialogButton, 100, 500);
+        expect(down.defaultPrevented).toBe(false);
+        expect(base.classList.contains('planted')).toBe(false);
+        dialogButton.remove();
+
+        const gameSaw: string[] = [];
+        canvas.addEventListener('touchstart', () => gameSaw.push('start'));
+        const start = new Event('touchstart', { bubbles: true, cancelable: true });
+        Object.defineProperty(start, 'changedTouches', {
+            value: [{ identifier: 8, target: canvas, clientX: 600, clientY: 500 }],
+        });
+        canvas.dispatchEvent(start);
+        expect(gameSaw).toEqual(['start']);
+    });
+
+    it('leaves the canvas to a scene that claims its own taps, but the resting base still steers', () => {
+        let editing = true;
+        const release = claimCanvasTouches(() => editing);
+        try {
+            const down = pointer('pointerdown', canvas, 100, 500);
+            expect(down.defaultPrevented).toBe(false);
+            expect(base.classList.contains('planted')).toBe(false);
+            pointer('pointerdown', base, 60, 540);
+            expect(base.classList.contains('planted')).toBe(true);
+            pointer('pointerup', base, 60, 540);
+            editing = false;
+            pointer('pointerdown', canvas, 100, 500);
+            expect(base.classList.contains('planted')).toBe(true);
+            pointer('pointerup', canvas, 100, 500);
+        } finally {
+            release();
+        }
+    });
+
+    it('puts Select (!) left of Start, as on a real controller, in reading and Tab order', () => {
+        const row = [...root.querySelectorAll<HTMLButtonElement>('.top-row button')];
+        expect(row.map(button => button.textContent?.trim())).toEqual(['L', '!', 'START', 'R']);
+        const start = root.querySelector<HTMLButtonElement>('button.start')!;
+        start.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 4 }));
+        expect(virtualGamepad()!.buttons[LibGamepadButton.START].pressed).toBe(true);
+        start.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 4 }));
+        expect(virtualGamepad()!.buttons[LibGamepadButton.START].pressed).toBe(false);
+    });
+
+    it('draws a held button pressed, and lets go of the look on release', () => {
+        const a = root.querySelector<HTMLButtonElement>('button.face-a')!;
+        const l = root.querySelector<HTMLButtonElement>('button.shoulder-l')!;
+        pointer('pointerdown', a, 500, 500, 2);
+        pointer('pointerdown', l, 40, 200, 3);
+        expect(a.classList.contains('pressed')).toBe(true);
+        expect(l.classList.contains('pressed')).toBe(true);
+        expect(a.classList.contains('face-a'), 'the [class] binding keeps its own classes').toBe(true);
+        pointer('pointerup', a, 500, 500, 2);
+        expect(a.classList.contains('pressed')).toBe(false);
+        expect(l.classList.contains('pressed')).toBe(true);
+        pointer('pointercancel', l, 40, 200, 3);
+        expect(l.classList.contains('pressed')).toBe(false);
+    });
+
+    it('rescales past the dead zone so the output still spans 0..1', () => {
+        expect(applyStickDeadZone(0.1, 0)).toEqual([0, 0]);
+        expect(applyStickDeadZone(1, 0)[0]).toBeCloseTo(1);
+        const [x, y] = applyStickDeadZone(0, -(STICK_DEAD_ZONE + (1 - STICK_DEAD_ZONE) / 2));
+        expect(x).toBeCloseTo(0);
+        expect(y).toBeCloseTo(-0.5);
+    });
+});
+
+/*
+ * The landscape deck over live game (hub audit 2026-11-06: L, START, the
+ * stick and the diamond drawn at opacity 0.22 and nearly invisible, while !
+ * was solid). One look for every control, read from the component's own
+ * styles: jsdom applies no media queries, so the CSS is the subject.
+ */
+describe('TouchControlsComponent landscape look', () => {
+    // Specs are bundled for the browser but execute in Node (vitest/jsdom),
+    // so reach `process` via globalThis (the note ui-scale.config.spec.ts carries).
+    const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+    const source = readFileSync(
+        join(appRoot, 'src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts'),
+        'utf8',
+    );
+    const css = source.slice(source.indexOf('styles: [')).replace(/\/\*[\s\S]*?\*\//g, '');
+    const landscape = css.slice(css.indexOf('@media (orientation: landscape)'));
+    const rule = (selector: string) => {
+        const start = landscape.indexOf(`${selector} {`);
+        expect(start, `${selector} in landscape`).toBeGreaterThan(-1);
+        return landscape.slice(start, landscape.indexOf('}', start));
+    };
+
+    type Rgba = [number, number, number, number];
+    const rgba = (value: string): Rgba => {
+        const parts = /rgba?\(([^)]+)\)/.exec(value)![1].split(',').map(Number);
+        return [parts[0], parts[1], parts[2], parts[3] ?? 1];
+    };
+    const over = ([r, g, b, a]: Rgba, bg: number[]) => [r, g, b].map((c, i) => c * a + bg[i] * (1 - a));
+    const luminance = (rgb: number[]) => {
+        const [r, g, b] = rgb.map(c => {
+            const s = c / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: number[], b: number[]) => {
+        const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+    };
+    /** Scenes to hold the outline against: every grey, and a coarse sweep of colour. */
+    const scenes: number[][] = [];
+    for (let v = 0; v <= 255; v += 5) scenes.push([v, v, v]);
+    for (let r = 0; r <= 255; r += 51) for (let g = 0; g <= 255; g += 51) for (let b = 0; b <= 255; b += 51) scenes.push([r, g, b]);
+
+    it('thins no control with element opacity, ! included', () => {
+        expect(landscape).not.toMatch(/(?<![-\w])opacity:/);
+    });
+
+    it('gives every control the same see-through fill, solid while held', () => {
+        const rest = rule('button,\n                .stick-base');
+        const fill = rgba(/background:\s*(rgba\([^)]+\))/.exec(rest)![1]);
+        expect(fill[3]).toBeGreaterThan(0);
+        expect(fill[3]).toBeLessThan(1);
+        const held = rule('button:active,\n                button.pressed,\n                .stick-base.planted');
+        expect(rgba(/background:\s*(rgba?\([^)]+\))/.exec(held)![1])[3]).toBe(1);
+    });
+
+    it('keeps one half of each paired outline at 3:1 or better against any scene (1.4.11)', () => {
+        const rest = rule('button,\n                .stick-base');
+        const halo = rgba(/box-shadow:\s*0 0 0 \d+px (rgba\([^)]+\))/.exec(rest)![1]);
+        const rings: [string, Rgba][] = [['white', rgba(/border-color:\s*(rgba\([^)]+\))/.exec(rest)![1])]];
+        for (const key of ['a', 'b', 'x', 'y']) {
+            rings.push([key, rgba(/border-color:\s*(rgba?\([^)]+\))/.exec(rule(`.face-${key}`))![1])]);
+        }
+        for (const [name, ring] of rings) {
+            for (const scene of scenes) {
+                const best = Math.max(contrast(over(ring, scene), scene), contrast(over(halo, scene), scene));
+                expect(best, `${name} ring over rgb(${scene.join(',')})`).toBeGreaterThanOrEqual(3);
+            }
+        }
+    });
+});
+
+/**
+ * The band the deck leaves the story box (touch-deck-band.ts). jsdom lays
+ * nothing out, so the controls' rects are stubbed with the 390x844 deck
+ * measured in Chromium; the arithmetic is touch-deck-band.spec.ts's, and
+ * this is the component measuring, publishing on :root and cleaning up.
+ */
+describe('TouchControlsComponent story band', () => {
+    const RECTS: Record<string, [number, number, number, number]> = {
+        '.shoulder-l': [16, 200, 72, 44],
+        '.report': [121, 200, 44, 44],
+        '.start': [197, 200, 72, 44],
+        '.shoulder-r': [302, 200, 72, 44],
+        '.stick-base': [16, 679, 133, 133],
+        '.diamond': [194, 632, 180, 180],
+    };
+
+    function create(): ComponentFixture<TouchControlsComponent> {
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: IssueReportInputService, useValue: { open: () => true } },
+                { provide: LibGamepadService, useValue: { setVirtualButton: () => undefined, setVirtualStick: () => undefined } },
+            ],
+        });
+        return TestBed.createComponent(TouchControlsComponent);
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('publishes the band between the shoulder row and the thumbs on :root, and clears it on destroy', async () => {
+        const html = document.documentElement;
+        vi.spyOn(html, 'clientWidth', 'get').mockReturnValue(390);
+        vi.spyOn(html, 'clientHeight', 'get').mockReturnValue(844);
+        const fixture = create();
+        const host = fixture.nativeElement as HTMLElement;
+        for (const [selector, [x, y, width, height]] of Object.entries(RECTS)) {
+            vi.spyOn(host.querySelector(selector)!, 'getBoundingClientRect').mockReturnValue(new DOMRect(x, y, width, height));
+        }
+        fixture.detectChanges();
+        await fixture.whenStable();
+        window.dispatchEvent(new Event('resize'));
+        TestBed.tick();
+        expect(html.style.getPropertyValue('--pmd-story-inset-top')).toBe('252px');
+        expect(html.style.getPropertyValue('--pmd-story-inset-bottom')).toBe(`${844 - 632}px`);
+        expect(html.style.getPropertyValue('--pmd-story-inset-left')).toBe('0px');
+        fixture.destroy();
+        expect(html.style.getPropertyValue('--pmd-story-inset-top')).toBe('');
+        expect(html.style.getPropertyValue('--pmd-story-inset-bottom')).toBe('');
+    });
+});

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SQUARE_WINDOW_SEEDS } from '../../../features/town/scenes/hub-world/square-lighting';
 import { HUB_AMBIENT_PROPS } from '../../../features/town/scenes/hub-world/hub-ambient-props';
 import { DistrictLighting } from '../../../features/town/scenes/district/district-lighting';
-import type { TownLightingService } from '../../../features/town/services/town-lighting.service';
+import type { TownLightingService } from '../../../core/services/scene-lighting/town-lighting.service';
 import { LightingSpriteFixture, sceneFixture, textureFixture } from './lighting-test-fixtures';
 import { syncLightingDraw } from './town-lighting';
 import { windowMask } from './window-mask';

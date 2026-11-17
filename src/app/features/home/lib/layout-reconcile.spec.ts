@@ -2,8 +2,8 @@ import * as registry from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { ObjectFrameType } from '../../../shared/types/dungeon-object-types';
 import { reconcileRooms } from './layout-reconcile';
-import { EXTERIOR_ID, slotCap } from './placement';
-import type { PlacedItem, RoomLayout } from './placement';
+import { EXTERIOR_ID, slotCap } from '../../../shared/lib/home-layout/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 const stubId = (id: string): string => `reconcile-test-${id}`;
 

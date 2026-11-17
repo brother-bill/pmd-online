@@ -32,7 +32,7 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { STORY_PORTRAIT } from '../../../story/ui/dialog/story-text-dialog/story-portrait-placement';
 import { UI_PHONE_STORY_BOX_FRACTION } from '../../../../shared/config/ui-scale.config';
-import type { StoryInsets } from '../../../../shared/components/overlays/touch-controls/touch-deck-band';
+import type { StoryInsets } from '../../ui/touch-controls/touch-deck-band';
 
 /** A page rect, CSS px — `DOMRect`'s shape. */
 export interface CssRect {

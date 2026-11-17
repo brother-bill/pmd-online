@@ -6,7 +6,7 @@ import { DistrictLighting, DistrictLightingVisit, cloneLightingTileLayer, raster
 import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from './district-plumbing';
 import { LightingSpriteFixture, canvasFixture, sceneFixture, textureFixture } from '../../../../shared/lib/lighting/lighting-test-fixtures';
 import { lightingCache } from '../../../../shared/lib/lighting/lighting-textures';
-import type { TownLightingService } from '../../services/town-lighting.service';
+import type { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { PMDAnimationDriver, setPokemonBaseTint } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import type { PokemonSpriteManager } from '../../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
 import { newYorkTime } from '../../../../../testing/civil-time';

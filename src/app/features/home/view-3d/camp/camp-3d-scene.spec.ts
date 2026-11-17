@@ -9,7 +9,7 @@ import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/fu
 import { HOME_TIER_COUNT } from '../../../../shared/config/home.config';
 import { GRAPHICS_PRESET_ORDER, graphicsForQuality, graphicsPreset, type GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { plantedFlower } from '../../lib/garden';
-import { EXTERIOR_ID, exteriorSize, type PlacedItem, type RoomLayout } from '../../lib/placement';
+import { EXTERIOR_ID, exteriorSize, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
 import { CAMP_SCENERY_KINDS, MODEL_REGISTRY, sceneryModelId, type ModelRow } from '../../../../shared/config/model-registry';

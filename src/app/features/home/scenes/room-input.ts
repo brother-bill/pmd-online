@@ -1,5 +1,5 @@
 import { worldToCell } from '../lib/furniture-draw';
-import type { Cell } from '../lib/placement';
+import type { Cell } from '../../../shared/lib/home-layout/placement';
 
 /** Only decoration uses the cursor; room gameplay uses the shared walker. */
 export function roomInteractionCell(walker: Cell | undefined, origin: Cell, cursor: Cell): Cell {

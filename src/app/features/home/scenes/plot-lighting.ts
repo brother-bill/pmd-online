@@ -5,7 +5,7 @@ import { isHomeZone } from '../../../shared/config/terrain-registry';
 import type { HomeZoneId, TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
 import { HOME_ZONE_ROWS } from '../config/home-zones';
 import type { HomeZoneRow } from '../config/home-zones';
-import { ZONE_REGISTRY } from '../../town/config/zone-registry';
+import { ZONE_REGISTRY } from '../../../shared/config/zones/zone-registry';
 import { houseNightFrame } from '../lib/house-visual';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
 import type { LightingProfile, LightingSprite, LightingTarget, WindowSeed } from '../../../shared/lib/lighting/lighting.types';

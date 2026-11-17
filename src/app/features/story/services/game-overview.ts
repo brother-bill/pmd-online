@@ -24,7 +24,7 @@ import { TOWNSFOLK_BY_SPECIES, TOWNSFOLK_ROWS } from '../../town/config/townsfol
 import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from '../../town/config/daily-visitor';
 import { RPS_OPPONENTS } from '../../town/config/rps-opponents';
 import { YARD_PERSONAS } from '../../../shared/config/yard-personas';
-import { DOJO_BOUTS } from '../../town/config/dojo.config';
+import { DOJO_BOUTS } from '../../../shared/config/dojo/dojo.config';
 import { YARD_GAMES } from '../../../shared/lib/minigames/yard-games';
 import { PIT_NAME } from '../../../shared/config/pit-config';
 import { MAP_PREVIEW_ENTRIES, MAP_PREVIEW_GROUPS, MAP_PREVIEW_GROUP_LABELS } from '../../dev-tools/config/map-preview-registry';

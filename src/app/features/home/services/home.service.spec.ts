@@ -7,7 +7,7 @@ import { CAMP_IDS, HOME_ZONE_IDS, nearestCamp } from '../../../shared/config/ter
 import { sanitizeHomeSnapshot } from '../lib/home-snapshot';
 import { MODEL_HOMES } from '../config/model-homes';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { tentRoom } from '../lib/placement';
+import { tentRoom } from '../../../shared/lib/home-layout/placement';
 import { HomeService } from './home.service';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';

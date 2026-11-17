@@ -1,5 +1,5 @@
 import { Scenes } from '../enums/scenes';
-import { isPresentable, ZONE_REGISTRY } from '../../features/town/config/zone-registry';
+import { isPresentable, ZONE_REGISTRY } from './zones/zone-registry';
 import type { LoadingTitle } from '../../core/services/scene/scene-loading.service';
 import { REGION_ICON_IDS, type RegionIconId } from '../components/region-icon/region-icon.types';
 import { DUNGEON_REGISTRY } from './dungeon-registry';

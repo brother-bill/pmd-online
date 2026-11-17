@@ -13,7 +13,7 @@ import {
     type ModelRow,
 } from '../../../shared/config/model-registry';
 import { asCrop, type FlowerLook } from './garden';
-import type { PlacedItem } from './placement';
+import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 
 /** A furniture row by id: the registry's, or a spec's own (`Home3dDefLookup`'s shape). */
 export type CampFurnitureLookup = (furnitureId: string) => FurnitureDef | undefined;

@@ -6,7 +6,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { clampHomeTier } from '../../../shared/config/home.config';
 import { furnitureSetsIn } from '../lib/furniture-sets';
 import { resolveRoomEffects } from '../lib/room-effects';
-import type { RoomLayout } from '../lib/placement';
+import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { FurnitureSetId } from '../config/furniture-sets.config';
 import type { RoomMood } from '../../../shared/config/room-effects.config';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';

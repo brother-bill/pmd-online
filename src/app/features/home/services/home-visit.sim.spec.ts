@@ -1,4 +1,4 @@
-import { growHomeRooms } from '../lib/home-growth';
+import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { Injector, signal } from '@angular/core';
 import type { FriendPlot } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -11,7 +11,7 @@ import { PartySessionService } from '../../multiplayer/services/party-session.se
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from '../../story/services/story-state.service';
-import { tentRoom } from '../lib/placement';
+import { tentRoom } from '../../../shared/lib/home-layout/placement';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import type { HomeSnapshot } from '../lib/home-snapshot';
 import { FriendPlotsService } from './friend-plots.service';

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { graphicsPreset, GRAPHICS_PRESET_ORDER } from '../../../../shared/lib/graphics/graphics-settings';
-import { EXTERIOR_ID } from '../../lib/placement';
+import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { orbitPosition } from '../../../../shared/lib/three/orbit-placement';
 import { readGrayPng } from '../../../../../testing/gray-png';
 import { armInterval, clearArm, insideAnyBound, insideBound, type FoliageBound } from './camp-3d-camera-clear';

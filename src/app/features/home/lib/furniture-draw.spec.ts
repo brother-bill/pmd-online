@@ -21,8 +21,8 @@ import {
     worldToTile,
     turnedFrame,
 } from './furniture-draw';
-import { footprintSize } from './placement';
-import type { PlacedItem } from './placement';
+import { footprintSize } from '../../../shared/lib/home-layout/placement';
+import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 
 /**
  * Feet-anchoring (design doc 31 §2.3, ticket D2).

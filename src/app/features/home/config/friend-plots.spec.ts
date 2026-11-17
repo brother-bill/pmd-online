@@ -1,5 +1,5 @@
 import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
-import { EXTERIOR_ID } from '../lib/placement';
+import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import {
     FRIEND_PLOT_LOT,
     FRIEND_PLOT_SLOTS,

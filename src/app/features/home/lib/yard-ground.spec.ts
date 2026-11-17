@@ -4,7 +4,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { HOME_STYLE_LIST, roomSurfaces } from '../config/home-style.config';
 import type { SwatchRef } from '../../../shared/config/swatch-registry';
 import { CELL_PX } from './furniture-draw';
-import { EXTERIOR_ID } from './placement';
+import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import { isOutdoorRoom, yardGroundCut, yardMarginBands, yardPaneRect } from './yard-ground';
 
 /**

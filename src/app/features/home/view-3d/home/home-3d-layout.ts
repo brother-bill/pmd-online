@@ -1,6 +1,6 @@
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../../../shared/config/furniture-registry';
-import { furniture3dKind } from '../../lib/furniture-3d-kind';
+import { furniture3dKind } from '../../../../shared/lib/home-layout/furniture-3d-kind';
 import {
     CELL_PX,
     WALL_FACE_PX,
@@ -19,7 +19,7 @@ import {
     type Cell,
     type PlacedItem,
     type RoomLayout,
-} from '../../lib/placement';
+} from '../../../../shared/lib/home-layout/placement';
 import { gridToWorld, headingYaw, turnOnPlan, worldToGrid, type WorldGrid } from '../../../../shared/lib/three/grid-world';
 import {
     isOutdoorRoom,

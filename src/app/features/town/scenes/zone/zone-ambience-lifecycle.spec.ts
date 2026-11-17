@@ -1,8 +1,8 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setReducedMotionOverride, prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
-import type { ZoneRegistryEntry } from '../../config/zone-registry';
-import { ZONE_REGISTRY } from '../../config/zone-registry';
+import type { ZoneRegistryEntry } from '../../../../shared/config/zones/zone-registry';
+import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import ROW from '../../../../../testing/fixtures/zone-test-row.json';
 import { ZoneScene } from './zone.scene';
 import { zoneDescriptor } from './zone-descriptor';

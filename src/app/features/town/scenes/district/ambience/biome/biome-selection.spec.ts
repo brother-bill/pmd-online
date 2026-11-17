@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ZONE_REGISTRY } from '../../../../config/zone-registry';
-import type { ZoneTag } from '../../../../lib/zones/zone-contract';
+import { ZONE_REGISTRY } from '../../../../../../shared/config/zones/zone-registry';
+import type { ZoneTag } from '../../../../../../shared/config/zones/zone-contract';
 import { BIOME_GROUPS, selectBiome } from './biome-selection';
 
 const row = { source: 'rescue-team' as const, slug: 'test', tags: [] as ZoneTag[] };

@@ -12,7 +12,7 @@ import { clamp } from '../../../../shared/lib/util/clamp';
  * The home editor's interaction model — a cursor over the real room, a
  * docked palette, one `dispatch(action)` that every keyboard, pad and touch
  * route ends in — but not its placement code: home furniture has footprints
- * (`features/home/lib/placement.ts`) and this is a one-glyph-per-cell kitchen
+ * (`shared/lib/home-layout/placement.ts`) and this is a one-glyph-per-cell kitchen
  * in the blueprint's own legend. Nothing here is Phaser or Angular, so the
  * spec drives the exact code the panel and the scene layer call.
  *

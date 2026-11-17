@@ -1,6 +1,6 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { Scenes } from '../../../../shared/enums/scenes';
-import type { ZoneRegistryEntry } from '../../config/zone-registry';
+import type { ZoneRegistryEntry } from '../../../../shared/config/zones/zone-registry';
 import {
     CANYON_BGM, CAVESTOP_BGM, CLIFF_BGM, FOREST_BGM,
     GARDEN_BGM, SNOW_BGM, SPRING_BGM,

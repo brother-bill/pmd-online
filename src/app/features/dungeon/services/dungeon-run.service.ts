@@ -2,7 +2,7 @@ import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { LOG_SIDES, type LogLine, type LogParamValue } from '../../../shared/lib/log-line/log-line';
 import type { TurnMessage } from '../lib/turn-system/entity-types';
 import type { DojoStartPayload, RunStartPayload } from '../../multiplayer/lib/protocol';
-import type { DojoRuleset as ArenaRuleset } from '../../town/config/dojo.config';
+import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo/dojo.config';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonMissionPlan } from '../lib/missions/run-missions';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
@@ -47,7 +47,7 @@ import {
     DOJO_KIT,
     getDojoRuleset,
     type DojoBout,
-} from '../../town/config/dojo.config';
+} from '../../../shared/config/dojo/dojo.config';
 import { tutorialDungeonDef } from '../../story/config/tutorial.config';
 import { isStoryRunId, storyRun } from '../../story/config/story-runs.config';
 import { storyMissionTally, type PartyStoryWord, type StoryMissionTally } from '../../story/lib/party-story';

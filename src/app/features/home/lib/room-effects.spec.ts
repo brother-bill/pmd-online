@@ -10,7 +10,7 @@ import {
 } from '../../../shared/config/room-effects.config';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
 import { getFurnitureSet } from '../config/furniture-sets.config';
-import type { PlacedItem, RoomLayout } from './placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { resolveRoomEffects, roomEffectSources, sameRoomEffects } from './room-effects';
 
 /**

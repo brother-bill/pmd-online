@@ -7,7 +7,7 @@ import { GROUND_TIMBER, groundSurfaceTiles, groundSupportTiles, subtractGroundRe
 import { readGroundSurfaces } from './district-map';
 import { HOUSES } from '../../../home/config/house-registry';
 import { blockedYardCells, yardOrigin } from '../../../home/scenes/base-ground';
-import { EXTERIOR_ID, exteriorSize, slotCap, validatePlacement, type PlacedItem, type RoomLayout } from '../../../home/lib/placement';
+import { EXTERIOR_ID, exteriorSize, slotCap, validatePlacement, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 
 const object = (x = 152, y = 184, width = 128, height = 144): TiledObjectLike => ({
     x, y, width, height, properties: [

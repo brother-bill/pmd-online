@@ -7,7 +7,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../core/services/database/database.testing';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
-import { DOJO_BOUTS, DOJO_KIT } from '../../town/config/dojo.config';
+import { DOJO_BOUTS, DOJO_KIT } from '../../../shared/config/dojo/dojo.config';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { normalizeRuleset } from '../../multiplayer/lib/dojo-ruleset';
 import type { DojoItems } from '../../multiplayer/lib/dojo-ruleset';

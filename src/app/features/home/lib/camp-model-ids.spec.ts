@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { EXTERIOR_ID, type PlacedItem } from './placement';
+import { EXTERIOR_ID, type PlacedItem } from '../../../shared/lib/home-layout/placement';
 import { plantedFlower } from './garden';
 import { HERO_HOUSE_CODES } from '../config/house-registry';
 import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';

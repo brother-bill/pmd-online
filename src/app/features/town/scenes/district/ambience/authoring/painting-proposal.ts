@@ -1,5 +1,5 @@
 import type { Scene, GameObjects } from 'phaser';
-import type { ZoneRegistryEntry } from '../../../../config/zone-registry';
+import type { ZoneRegistryEntry } from '../../../../../../shared/config/zones/zone-registry';
 import { BALANCE } from '../../../../../../shared/config/balance.config';
 import { PMD_INFO, PMD_GOLD } from '../../../../../../shared/config/ui-colours.config';
 import type { ZoneAmbiencePolygon } from '../../../../lib/zones/zone-ambience-contract';

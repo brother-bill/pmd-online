@@ -1,4 +1,4 @@
-import { TownLightingService } from '../../services/town-lighting.service';
+import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import {
     ACT2_CAFE_DEX_NOS,
     CAFE_STATION,
@@ -70,8 +70,8 @@ import type {
     LevelSyncBriefRow,
     LevelSyncData,
 } from '../../../dungeon/ui/dialog/level-sync-dialog/level-sync-dialog.component';
-import { getDojoBout, getDojoRuleset } from '../../config/dojo.config';
-import type { DojoBout } from '../../config/dojo.config';
+import { getDojoBout, getDojoRuleset } from '../../../../shared/config/dojo/dojo.config';
+import type { DojoBout } from '../../../../shared/config/dojo/dojo.config';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
 import { previewLevelSync } from '../../../dungeon/lib/dojo/level-sync';
 import {

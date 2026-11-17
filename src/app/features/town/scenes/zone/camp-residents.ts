@@ -32,7 +32,7 @@ import {
 import { DISTRICT_DEPTHS, sortMonByFeet } from '../district/district-plumbing';
 import { liveDisplayHeight, sleeperLetter } from '../hub-world/square-sleeper';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
-import { CAMP_CHATTER_LINES } from '../../../home/config/camps.config';
+import { CAMP_CHATTER_LINES } from '../../../../shared/lib/camp-housing/camps.config';
 
 /**
  * A Friend Area's residents (doc 65 §5): the Pokémon that live there,

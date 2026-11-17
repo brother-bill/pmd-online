@@ -23,9 +23,9 @@ import { CROPS, cropOf } from '../../../shared/config/crops.config';
 import type { CropId } from '../../../shared/config/crops.config';
 import { chance, pick } from '../../../shared/lib/util/rng';
 import { chebyshev } from '../../../shared/lib/grid/grid-util';
-import { EXTERIOR_ID, cellKey, footprintCells, isWallCell, roomBlocked, slotCap } from './placement';
+import { EXTERIOR_ID, cellKey, footprintCells, isWallCell, roomBlocked, slotCap } from '../../../shared/lib/home-layout/placement';
 import { formatDayKey } from '../../../shared/lib/time/day-key';
-import type { Cell, PlacedItem, RoomLayout } from './placement';
+import type { Cell, PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
  * The garden: genes, stages, watering and the day roll (design doc 31 §2.1,

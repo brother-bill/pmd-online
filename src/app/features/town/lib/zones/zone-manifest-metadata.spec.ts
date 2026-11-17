@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseZoneManifest, type ZoneManifest } from './zone-manifest';
-import { registryEntryFor } from './zone-contract';
+import { parseZoneManifest, type ZoneManifest } from '../../../../shared/config/zones/zone-manifest';
+import { registryEntryFor } from '../../../../shared/config/zones/zone-contract';
 
 /**
  * The zone manifest's reader and the registry row it converts to: what the

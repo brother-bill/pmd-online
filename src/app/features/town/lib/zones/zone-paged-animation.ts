@@ -1,6 +1,6 @@
 import type { GameObjects, Scene } from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { ZonePagedFrames } from './zone-contract';
+import type { ZonePagedFrames } from '../../../../shared/config/zones/zone-contract';
 
 let owner = 0;
 export interface PagedZoneLayer { sprite: GameObjects.Sprite; destroy(): void; setReducedMotion(reduced: boolean): void }

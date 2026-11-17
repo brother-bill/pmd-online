@@ -23,8 +23,8 @@ import {
     surfaceSlotsOf,
     unreachableCells,
     validatePlacement,
-} from './placement';
-import type { Cell, PlacedItem, PlacementContext, PlacementResult, RoomLayout } from './placement';
+} from '../../../shared/lib/home-layout/placement';
+import type { Cell, PlacedItem, PlacementContext, PlacementResult, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
  * Doc 73 §5 H1: "every integer layout must behave exactly as today".

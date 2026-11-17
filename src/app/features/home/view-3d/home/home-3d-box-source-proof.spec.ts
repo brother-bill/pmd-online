@@ -6,7 +6,7 @@ import untrimmed from '../../../../../testing/fixtures/held-furniture-renderer-p
 import cropped from '../../../../../testing/fixtures/held-furniture-renderer-proof/dining-cropped-rejected.json';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../../shared/config/furniture-registry';
-import type { PlacedItem, RoomLayout } from '../../lib/placement';
+import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { auditRow, measureSilhouette } from '../../lib/projection-audit';
 import type { RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { home3dBoxFaces, home3dPiece, HOME_3D_WORLD_PER_PX } from './home-3d-layout';

@@ -1,5 +1,5 @@
 import type { Gate } from '../../../shared/lib/progression-gate/gate';
-import type { ZoneSlug } from './zone-registry';
+import type { ZoneSlug } from '../../../shared/config/zones/zone-registry';
 
 /**
  * The world map has no story/rank prerequisite: HubWorldScene's

@@ -21,7 +21,7 @@ import {
 } from '../lib/furniture-draw';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { flowerLook } from '../lib/garden';
-import type { PlacedItem } from '../lib/placement';
+import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import { registerDistrictArt } from '../../town/scenes/district/district-lighting';
 
 /**

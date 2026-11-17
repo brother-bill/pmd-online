@@ -9,7 +9,7 @@ import { mapReach } from '../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../testing/station-reach';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getHouse } from '../config/house-registry';
-import { exteriorSize } from '../lib/placement';
+import { exteriorSize } from '../../../shared/lib/home-layout/placement';
 import { readDistrictMap } from '../../town/scenes/district/district-map';
 import type { TiledMapJson } from '../../town/scenes/district/district-map';
 import { blockedYardCells, houseSolidBox, yardOrigin } from './base-ground';

@@ -49,7 +49,7 @@ import { DungeonStateManager } from '../lib/dungeon-state';
 import { enableDungeonYSort } from '../lib/dungeon-depth';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../story/services/story-say.service';
-import { JournalService } from '../../../core/services/journal/journal.service';
+import { JournalService } from '../../wiki/services/journal/journal.service';
 import { DialogDungeonGeneratorComponent } from '../ui/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
 import { openSpriteViewer } from '../../dev-tools/services/open-sprite-viewer';
 import { inject, signal } from '@angular/core';
@@ -282,8 +282,8 @@ import type { FloorAdoption, ReplicatedTrap } from '../../multiplayer/services/f
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { PIT_ENTRY_LEVEL, PIT_ID } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
-import { DOJO_TRAP_POOL, dojoHeadCount } from '../../town/config/dojo.config';
-import type { DojoBout } from '../../town/config/dojo.config';
+import { DOJO_TRAP_POOL, dojoHeadCount } from '../../../shared/config/dojo/dojo.config';
+import type { DojoBout } from '../../../shared/config/dojo/dojo.config';
 import { buildDojoArena } from '../lib/dojo/dojo-arena-builder';
 import type { DojoArena } from '../lib/dojo/dojo-arena-builder';
 import { buildSecretRoom } from '../lib/secret-room/secret-room-builder';
@@ -328,7 +328,7 @@ import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { cafeMealEffect, parkedCafeMeal } from '../../restaurant/lib/economy/cafe-meal';
-import { CAFE_MEAL_KEYS } from '../../restaurant/config/cafe-meals.config';
+import { CAFE_MEAL_KEYS } from '../../../shared/config/cafe/cafe-meals.config';
 import { emotePortraitIcon } from '../../multiplayer/lib/emote/emote-portrait';
 import {
     KECLEON_SPECIES,

@@ -77,12 +77,12 @@ import { cafeCosmeticsFor, cafeStyle, getCafeCosmetic } from '../../../restauran
 import { cafeLevel, unlockedDishes } from '../../../restaurant/lib/economy/restaurant-records';
 import { cosmeticKey, slotKey } from '../../../restaurant/ui/summary/restaurant-summary.model';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { TownLightingService } from '../../../town/services/town-lighting.service';
+import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { openStoryDevPanel } from '../../../story/services/open-story-dev-panel';
 import type { StoryDevTab } from '../../../story/services/story-dev-panel-data';
 import { spriteLoadMeter } from '../../../../shared/lib/sprites/sprite-load-meter';
 import { SpriteViewerEntryComponent } from '../dialog/sprite-viewer-dialog/sprite-viewer-entry.component';
-import { SaveSlotsDevRowComponent } from '../../../../shared/components/dialog/audio-settings-dialog/save-slots-dev-row.component';
+import { SaveSlotsDevRowComponent } from '../../../settings/ui/dialog/audio-settings-dialog/save-slots-dev-row.component';
 
 /**
  * The Dev tools hub (owner 2026-11-14: "combine dev/debug flags so its more

@@ -5,7 +5,7 @@ import { TownRecordsService } from '../../../features/town/services/town-records
 import { FakeCollection } from '../database/database.testing';
 import type { PmdProfile, PmdTownRecords } from '../database/database.service';
 import type { QueuedRegistration } from '../../../shared/lib/registry/registry-types';
-import { getDojoBout } from '../../../features/town/config/dojo.config';
+import { getDojoBout } from '../../../shared/config/dojo/dojo.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 /**

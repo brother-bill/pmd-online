@@ -1,8 +1,8 @@
 import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
 import type { FriendPlot } from '@singularity/pmd-contracts';
 import type { MapPoint } from '../../town/scenes/district/district-map';
-import { EXTERIOR_ID } from '../lib/placement';
-import type { PlacedItem, RoomLayout } from '../lib/placement';
+import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { sanitizePlaced } from '../lib/home-snapshot';
 import { houseForTier } from './house-registry';
 import type { HouseDef } from './house-registry';

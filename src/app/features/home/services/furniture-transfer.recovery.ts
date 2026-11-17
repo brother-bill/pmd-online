@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { LoggerService } from '../../../core/services/logger/logger.service';
 import { SaveService } from '../../../core/services/save/save.service';
-import { FurnitureTransferJournal } from './furniture-transfer.journal';
+import { FurnitureTransferJournal } from '../../../shared/lib/save-repair/furniture-transfer.journal';
 import { decideTransferRepair, isPlaced } from '../../../shared/lib/save-repair/transfer-recovery';
 import type {
     PmdFurnitureTransfer,

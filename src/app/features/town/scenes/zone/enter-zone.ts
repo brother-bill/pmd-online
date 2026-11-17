@@ -1,6 +1,6 @@
 import { isDevMode } from '@angular/core';
 import { environment } from '../../../../../environments/environment';
-import { ZONE_REGISTRY } from '../../config/zone-registry';
+import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { Scenes } from '../../../../shared/enums/scenes';
 import type { BaseScene } from '../../../../core/scenes/base/base.scene';
 import { zoneMapAvailable } from './zone-content';

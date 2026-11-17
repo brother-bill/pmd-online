@@ -6,8 +6,8 @@ import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import type { HouseDef } from '../config/house-registry';
 import { WALKER_BODY_PX, walkerBodyBox } from '../../../shared/class/walker-body';
 import { CELL_PX } from '../lib/furniture-draw';
-import { boxesOverlap, footprintBox, footprintSize } from '../lib/placement';
-import type { PlacedItem } from '../lib/placement';
+import { boxesOverlap, footprintBox, footprintSize } from '../../../shared/lib/home-layout/placement';
+import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import type { ColliderSpec, MapPoint, MapRect } from '../../town/scenes/district/district-map';
 import { houseSolidBox } from './base-ground';
 

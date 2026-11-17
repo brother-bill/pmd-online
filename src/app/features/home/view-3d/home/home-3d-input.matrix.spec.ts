@@ -21,7 +21,7 @@ import {
     findBindingConflict,
 } from '../../../../shared/config/input-bindings.config';
 import { Home3dOverlayComponent } from '../../ui/home-3d/home-3d-overlay.component';
-import type { Cell } from '../../lib/placement';
+import type { Cell } from '../../../../shared/lib/home-layout/placement';
 import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
 import { FakeEditorPad, FakeHomeSave } from '../../../../../testing/home-editor-fakes';
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';

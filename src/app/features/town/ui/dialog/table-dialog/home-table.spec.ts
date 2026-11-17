@@ -13,7 +13,7 @@ import { getFurnitureDef } from '../../../../../shared/config/furniture-registry
 import { YARD_GAMES } from '../../../../../shared/lib/minigames/yard-games';
 import { personasFor } from '../../../../../shared/config/yard-personas';
 import { homeTableOpening, resolveHomeInteract } from '../../../../home/lib/home-interact';
-import type { PlacedItem } from '../../../../home/lib/placement';
+import type { PlacedItem } from '../../../../../shared/lib/home-layout/placement';
 
 /**
  * A placed prize table opens the Play Yard's OWN lobby (doc 26 §5, #474).

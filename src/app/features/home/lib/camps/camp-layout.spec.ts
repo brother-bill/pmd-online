@@ -7,10 +7,10 @@ import BODIES from '../../../../../testing/fixtures/sprite-bodies.json';
 import FRAMES from '../../../../../testing/fixtures/sprite-frame-sizes.json';
 import type { SpriteFrameSizes } from '../../../../../testing/sprite-frames';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { CAMP_SLUGS, type CampSlug } from '../../config/camps.config';
+import { CAMP_SLUGS, type CampSlug } from '../../../../shared/lib/camp-housing/camps.config';
 import { allPokemonList } from '../../../../shared/config/pokemon.config';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
-import { campSwims, habitatOf } from './camp-housing';
+import { campSwims, habitatOf } from '../../../../shared/lib/camp-housing/camp-housing';
 import {
     CAMP_BUBBLE,
     CAMP_CLEARANCE,

@@ -1,9 +1,9 @@
-import { turnaroundFrame } from './furniture-3d-kind';
+import { turnaroundFrame } from '../../../shared/lib/home-layout/furniture-3d-kind';
 import { boxView } from './box-views';
 import { rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import { quarterTurnAnchor } from './placement';
-import type { PlacedItem } from './placement';
+import { quarterTurnAnchor } from '../../../shared/lib/home-layout/placement';
+import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 
 /**
  * Where a placed piece's picture goes (design doc 31 §2.3, ticket D2) — a

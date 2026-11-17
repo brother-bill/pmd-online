@@ -1,4 +1,4 @@
-import { CAMP_SLUGS } from '../../../../home/config/camps.config';
+import { CAMP_SLUGS } from '../../../../../shared/lib/camp-housing/camps.config';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';

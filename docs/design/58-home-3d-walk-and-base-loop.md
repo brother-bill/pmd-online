@@ -343,7 +343,7 @@ From the row's own sheet and its `propDrawBox`:
 ### 2.4 The rule, and the field — Decided
 
 `furniture3dKind(def): Furniture3dKind` in a new, pure
-`features/home/lib/furniture-3d-kind.ts`:
+`shared/lib/home-layout/furniture-3d-kind.ts`:
 
 ```ts
 export type Furniture3dKind = 'floor-decal' | 'wall-decal' | 'card' | 'box' | 'turnaround';
@@ -724,7 +724,7 @@ Read from `git log` and the code on 2026-10-12. The PR numbers are pmd-online's;
 | H58-C1 | #733 | The chest opens `StorageDialogComponent` with `scope: 'home'` (`plot.scene.ts`, the `'chest'` verb) |
 | H58-W1 | #734 | `PhaserLoopPark` (`shared/lib/rendering/phaser-park.ts`) can keep the loop on `Game.headlessStep` |
 | H58-W2 | #740 | `roomFrame()` (`features/home/scenes/room-frame.ts`) publishes the per-frame `Home3dRoomFrame` |
-| H58-F1a | #735 | `view3d`, `boxTop` and `turnaround` on `FurnitureDef`; `furniture3dKind` (`features/home/lib/furniture-3d-kind.ts`); the audit's `kind3d` |
+| H58-F1a | #735 | `view3d`, `boxTop` and `turnaround` on `FurnitureDef`; `furniture3dKind` (`shared/lib/home-layout/furniture-3d-kind.ts`); the audit's `kind3d` |
 | H58-F1b | #742 | Cuts measured from the pixels (`src/testing/fixtures/furniture-box-cuts.json`): 19 of the 44 candidates; the rest stay cards, with reasons in `BOX_CUT_REJECTED` (`features/home/lib/projection-audit.ts`). §8 item 10 has the detail |
 | H58-F2 | #743, #750 | The box renderer (`features/home/view-3d/home/home-3d-box.ts`) |
 | H58-A1, F3 | #757 | The Driftwood pilot (`Turn8_driftwood_table`) and turnaround strips picked by rotation |

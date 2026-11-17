@@ -1,4 +1,4 @@
-import { Injectable, Injector, inject, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { buildGameOverview } from './game-overview';
 import type { OverviewSection } from './game-overview';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -228,7 +228,7 @@ export class StoryDevService {
     private readonly ledger = inject(UnlockLedgerStore);
     private readonly turnStore = inject(DungeonTurnStore);
     /** The director, resolved lazily: only the Week controls read it. */
-    private readonly injector = inject(Injector);
+    private readonly director = inject(StoryDirectorService);
 
     private readonly _busy = signal(false);
     private readonly _progress = signal<StoryDevProgress | null>(null);
@@ -938,7 +938,7 @@ export class StoryDevService {
 
     /** The Week as the save has it: day played, next day, and why it waits. */
     jirachiWeek(): Promise<JirachiWeekState | null> {
-        return this.injector.get(StoryDirectorService).jirachiWeek();
+        return this.director.jirachiWeek();
     }
 
     /**
@@ -950,7 +950,7 @@ export class StoryDevService {
      */
     async forceJirachiDay(day: number, opts: { travel: boolean }): Promise<StoryDevRefusal | null> {
         if (!Number.isInteger(day) || day < 1 || day > JIRACHI_WEEK_LENGTH) return 'no-point';
-        const director = this.injector.get(StoryDirectorService);
+        const director = this.director;
         const refused = await this.recorded(`Jirachi's Week set to day ${day}`, async () => {
             const yesterday = previousGameDay(director.clockReading().today);
             await this.storyState.markBeat('act1.complete');
@@ -979,7 +979,7 @@ export class StoryDevService {
     async unlockNextJirachiDay(): Promise<StoryDevRefusal | null> {
         const week = await this.jirachiWeek();
         if (!week || week.played === 0 || week.finished) return 'no-point';
-        const director = this.injector.get(StoryDirectorService);
+        const director = this.director;
         const yesterday = previousGameDay(director.clockReading().today);
         return this.recorded(`Jirachi day ${week.next} unlocked today`, () =>
             this.storyState.setClockDay(jirachiDayBeat(week.played), yesterday, { overwrite: true }),

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
-import type { RoomLayout } from '../../../lib/placement';
+import type { RoomLayout } from '../../../../../shared/lib/home-layout/placement';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface HomeRoomsData {

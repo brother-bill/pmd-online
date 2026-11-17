@@ -1,5 +1,5 @@
 import { zoneDescriptor } from '../../features/town/scenes/zone/zone-descriptor';
-import { ZONE_REGISTRY, type ZoneSlug, type ZoneTag } from '../../features/town/config/zone-registry';
+import { ZONE_REGISTRY, type ZoneSlug, type ZoneTag } from './zones/zone-registry';
 import { HOME_ZONE_ROWS } from '../../features/home/config/home-zones';
 import type { DistrictDescriptor } from '../../features/town/scenes/district/district-descriptor';
 import type { MapPoint } from '../../features/town/scenes/district/district-map';

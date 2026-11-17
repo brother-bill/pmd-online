@@ -11,7 +11,7 @@ import {
     mapPreviewRoute,
 } from './map-preview-registry';
 import { CAMPS, HOME_ZONE_IDS } from '../../../shared/config/terrain-registry';
-import { ZONE_REGISTRY } from '../../town/config/zone-registry';
+import { ZONE_REGISTRY } from '../../../shared/config/zones/zone-registry';
 
 /**
  * The developer map browser's inventory (owner, 2026-10-22). These are the

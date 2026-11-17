@@ -97,7 +97,7 @@ ladder.
 ### 2.1 The ladder
 
 Opponents are the doc 20 cast, because the cast already has sprites, lines
-and grudges. Data lives in `features/town/config/dojo.config.ts`:
+and grudges. Data lives in `shared/config/dojo/dojo.config.ts`:
 
 ```ts
 export interface DojoTeamMember {
@@ -359,7 +359,7 @@ server. From the code as of this document:
 ### 4.2 Rulesets
 
 ```ts
-// features/town/config/dojo.config.ts
+// shared/config/dojo/dojo.config.ts
 export interface DojoRuleset {
   id: string;                                  // 'basics' | 'no-items' | 'traps' | 'terrain' | 'hazards' | 'grandmaster' | custom
   mode: '1v1' | '2v2' | 'ffa';
@@ -835,7 +835,7 @@ thread; the dojo only inherits the belt.
 
 ### T5a — The Marowak Dojo: station, solo mazes, and the fair arena
 
-**touches:** `src/app/features/town/config/dojo.config.ts`,
+**touches:** `src/app/shared/config/dojo/dojo.config.ts`,
 `src/app/shared/config/balance.config.ts`,
 `src/app/features/dungeon/lib/dojo/**`,
 `src/app/features/dungeon/services/**`,

@@ -1,4 +1,4 @@
-import { turnaroundFrame } from '../../lib/furniture-3d-kind';
+import { turnaroundFrame } from '../../../../shared/lib/home-layout/furniture-3d-kind';
 import { CELL_PX, WALL_FACE_PX } from '../../lib/furniture-draw';
 import type { SheetEntry } from '../../../../shared/lib/rendering/sheet-manifest';
 import { atlasSwatch, isSheetSwatch, type SwatchRef, type SwatchSection } from '../../../../shared/config/swatch-registry';

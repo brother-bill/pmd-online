@@ -15,14 +15,14 @@ import {
 } from '../../services/home-3d-overlay.service';
 import { HomeEditorStore } from '../../services/home-editor.store';
 import { SceneService } from '../../../../core/services/scene/scene.service';
-import { TownLightingService } from '../../../town/services/town-lighting.service';
+import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { FRIEND_PLOT_LOT, PLOT_SIGN_ART, friendLotRoom, showHouseFor } from '../../config/friend-plots';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { CELL_PX } from '../../lib/furniture-draw';
-import { yardDoorCell, type RoomLayout } from '../../lib/placement';
+import { yardDoorCell, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { ThreeQualitySettingService } from '../../../../shared/lib/three/three-quality.service';
 import { fakeDialogService } from '../../../../../testing/fakes/dialog';
 import { enTranslation } from '../../../../../testing/fakes/translation';

@@ -1,4 +1,4 @@
-import { CAMP_SLUGS } from '../../../features/home/config/camps.config';
+import { CAMP_SLUGS } from '../../lib/camp-housing/camps.config';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { ApplicationRef, signal } from '@angular/core';
@@ -22,9 +22,9 @@ import { PortraitLoaderService } from '../../lib/portraits/portrait-loader.servi
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { applyRosterQuery } from '../../lib/roster/roster-query';
 import { scopePhaserKeyboardCapture } from '../../lib/input/scope-phaser-keyboard';
-import { AudioSettingsDialogComponent } from './audio-settings-dialog/audio-settings-dialog.component';
-import { SaveSlotsService } from '../../../core/services/save-slots/save-slots.service';
-import { saveSlotsStub } from '../../../core/services/save-slots/save-slots.testing';
+import { AudioSettingsDialogComponent } from '../../../features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { SaveSlotsService } from '../../../features/settings/services/save-slots.service';
+import { saveSlotsStub } from '../../../features/settings/services/save-slots.testing';
 import { TeamManagementDialogComponent } from '../../../features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 
 /**

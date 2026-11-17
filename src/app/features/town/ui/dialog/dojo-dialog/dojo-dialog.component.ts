@@ -15,8 +15,8 @@ import {
     DOJO_RULESETS,
     dojoBoutUnlocked,
     getDojoRuleset,
-} from '../../../config/dojo.config';
-import type { DojoBout } from '../../../config/dojo.config';
+} from '../../../../../shared/config/dojo/dojo.config';
+import type { DojoBout } from '../../../../../shared/config/dojo/dojo.config';
 import { TownRecordsService } from '../../../services/town-records.service';
 import type { PmdDojoRecord } from '../../../../../shared/lib/records/dojo-tickets';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';

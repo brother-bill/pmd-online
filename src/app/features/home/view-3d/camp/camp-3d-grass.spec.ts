@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { setGameplayRng } from '../../../../shared/lib/util/rng';
-import { EXTERIOR_ID } from '../../lib/placement';
+import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { GRAPHICS_PRESET_ORDER, graphicsForQuality, graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
 import { CampGrass, campGrassShown, grassGround, scatterCampGrass } from './camp-3d-grass';

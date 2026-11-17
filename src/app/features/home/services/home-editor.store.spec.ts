@@ -8,7 +8,7 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { EXTERIOR_ID, exteriorSize, roomDoor } from '../lib/placement';
+import { EXTERIOR_ID, exteriorSize, roomDoor } from '../../../shared/lib/home-layout/placement';
 import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';
 
 /**

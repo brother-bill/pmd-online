@@ -12,7 +12,7 @@ import { TableSessionService } from './table-session.service';
 import { FakeServerClock } from '../../../../testing/fake-server-clock';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { homeTableOpening } from '../../home/lib/home-interact';
-import type { PlacedItem } from '../../home/lib/placement';
+import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import {
     RESTAURANT_GAME_ID,
     RESTAURANT_TABLE_DEF,

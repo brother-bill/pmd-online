@@ -27,7 +27,7 @@ import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../dungeon/config/d
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { DIR_ORDER, DIRECTION_OFFSETS } from '../../../shared/lib/grid/grid-util';
 import type { Direction8 } from '../../../shared/types/grid';
-import { keyName, padButtonName } from '../../../shared/components/dialog/controls-dialog/controls-labels';
+import { keyName, padButtonName } from '../../../shared/lib/controls-labels/controls-labels';
 import { MovePreviewDirective } from '../../../shared/components/move-details/move-preview.directive';
 import type { MovePreviewSide } from '../../../shared/components/move-details/move-preview.controller';
 import { colosseumT } from './colosseum-hud.model';

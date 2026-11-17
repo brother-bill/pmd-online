@@ -3,7 +3,7 @@ import type { Home3dYardHouse } from '../services/home-3d-overlay.service';
 import { HOME_3D } from '../../../shared/config/home-3d.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { CELL_PX } from '../lib/furniture-draw';
-import type { RoomLayout } from '../lib/placement';
+import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { yardOrigin } from './base-ground';
 import { ROOM_ORIGIN } from './room-map';
 
