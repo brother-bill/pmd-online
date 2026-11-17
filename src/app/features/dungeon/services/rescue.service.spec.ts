@@ -1,4 +1,7 @@
+import { HttpHeaderResponse } from '@angular/common/http';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { answerPmdApi, failPmdApiOffline, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { RescueService } from './rescue.service';
 import {
@@ -59,84 +62,86 @@ describe('rescue mission mapping (doc 05 §4)', () => {
 
 describe('rescue transport boundary', () => {
     let service: RescueService;
+    let http: HttpTestingController;
     const renew = vi.fn();
     let signedIn = true;
-    const request = vi.fn();
+    const BOARD = '/api/pmd/rescues';
+    const COMPLETE = '/api/pmd/rescues/42/complete';
     beforeEach(() => {
         TestBed.configureTestingModule({ providers: [{ provide: PmdAuthService, useValue: { isSignedIn: () => signedIn, renewSession: renew } }] });
         signedIn = true;
         renew.mockReset();
         renew.mockResolvedValue(false);
-        request.mockReset();
-        vi.stubGlobal('fetch', request);
+        http = TestBed.inject(HttpTestingController);
         service = TestBed.inject(RescueService);
     });
-    afterEach(() => vi.unstubAllGlobals());
-    const response = (body: unknown, ok = true) => ({ ok, json: async () => body });
+    afterEach(() => {
+        vi.useRealTimers();
+        http.verify();
+    });
+    /** One answer to one request, the way a test of a single call reads. */
+    const answered = async <T>(work: Promise<T>, method: 'GET' | 'POST', url: string, answer: PmdApiAnswer = {}) => {
+        answerPmdApi(http, method, url, answer);
+        return work;
+    };
+    const offline = async <T>(work: Promise<T>, method: 'GET' | 'POST', url: string) => {
+        failPmdApiOffline(http, method, url);
+        return work;
+    };
 
     it('bounds a shared session-renewal wait without sending a late rescue request', async () => {
         vi.useFakeTimers();
         let release!: (renewed: boolean) => void;
         renew.mockImplementationOnce(() => new Promise<boolean>(resolve => { release = resolve; }));
-        request.mockResolvedValue({ ok: false, status: 401, json: async () => ({}) });
         let settled: unknown;
         const completion = service.complete(42).then(result => { settled = result; return result; });
+        answerPmdApi(http, 'POST', COMPLETE, { status: 401, body: {} });
         try {
             await vi.advanceTimersByTimeAsync(5999);
             expect(settled).toBeUndefined();
             await vi.advanceTimersByTimeAsync(1);
             expect(settled).toEqual({ kind: 'unavailable' });
-            expect(request).toHaveBeenCalledOnce();
+            expect(renew).toHaveBeenCalledOnce();
         } finally {
             release(true); await completion; vi.useRealTimers();
         }
         await new Promise(resolve => setTimeout(resolve, 0));
-        // A late renewal may retry, but only under the aborted signal, which sends nothing.
-        for (const [, init] of request.mock.calls.slice(1) as [string, RequestInit][]) expect(init.signal?.aborted).toBe(true);
+        // A late renewal sends no retry: the call it would resume has been dropped.
+        http.expectNone(COMPLETE);
         expect(settled).toEqual({ kind: 'unavailable' });
     });
 
-    it.each(['fetch', 'body'])('aborts a stalled completion %s and returns unavailable within six seconds', async stage => {
+    // `body`: the headers arrived and the body never did.
+    it.each(['request', 'body'])('cancels a stalled completion %s and returns unavailable within six seconds', async stage => {
         vi.useFakeTimers();
-        let release!: () => void;
-        let signal: AbortSignal | undefined;
         let settled: unknown;
-        request.mockImplementation(async (_url: string, init: RequestInit) => {
-            signal = init.signal ?? undefined;
-            const stall = () => new Promise<unknown>((resolve, reject) => {
-                release = () => resolve(job({ status: 'rescued' }));
-                signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
-            });
-            if (stage === 'fetch') await stall();
-            return { ok: true, json: stage === 'body' ? stall : async () => job({ status: 'rescued' }) };
-        });
         const completion = service.complete(42).then(result => { settled = result; return result; });
+        const request = http.expectOne({ method: 'POST', url: COMPLETE });
+        if (stage === 'body') request.event(new HttpHeaderResponse({ status: 200, statusText: 'OK', url: COMPLETE }));
         try {
             await vi.advanceTimersByTimeAsync(5999);
             expect(settled).toBeUndefined();
+            expect(request.cancelled).toBe(false);
             await vi.advanceTimersByTimeAsync(1);
             expect(settled).toEqual({ kind: 'unavailable' });
-            expect(signal?.aborted).toBe(true);
+            expect(request.cancelled).toBe(true);
         } finally {
-            release(); await completion; vi.useRealTimers();
+            await completion; vi.useRealTimers();
         }
         expect(settled).toEqual({ kind: 'unavailable' });
     });
 
     it('bounds a board read too: a stalled list is empty at six seconds, not a hang', async () => {
         vi.useFakeTimers();
-        try {
-            request.mockImplementation(() => new Promise(() => undefined));
-            let settled: unknown;
-            const read = service.listOpen().then(jobs => { settled = jobs; });
-            await vi.advanceTimersByTimeAsync(5999);
-            expect(settled).toBeUndefined();
-            await vi.advanceTimersByTimeAsync(1);
-            await read;
-            expect(settled).toEqual([]);
-        } finally {
-            vi.useRealTimers();
-        }
+        let settled: unknown;
+        const read = service.listOpen().then(jobs => { settled = jobs; });
+        const request = http.expectOne({ method: 'GET', url: BOARD });
+        await vi.advanceTimersByTimeAsync(5999);
+        expect(settled).toBeUndefined();
+        await vi.advanceTimersByTimeAsync(1);
+        await read;
+        expect(settled).toEqual([]);
+        expect(request.cancelled).toBe(true);
     });
 
     it('does not accept a late completion response for a replacement session', async () => {
@@ -144,54 +149,48 @@ describe('rescue transport boundary', () => {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({ providers: [{ provide: PmdAuthService,
             useValue: { isSignedIn: () => true, renewSession: renew, get accountVersion() { return account; } } }] });
+        http = TestBed.inject(HttpTestingController);
         service = TestBed.inject(RescueService);
-        let release!: (body: unknown) => void;
-        request.mockResolvedValue({ ok: true, json: () => new Promise(resolve => { release = resolve; }) });
         const completion = service.complete(42);
         await new Promise(resolve => setTimeout(resolve, 0));
-        account++; release(job({ status: 'rescued' }));
-        expect(await completion).toEqual({ kind: 'unavailable' });
+        account++;
+        expect(await answered(completion, 'POST', COMPLETE, { body: job({ status: 'rescued' }) })).toEqual({ kind: 'unavailable' });
     });
 
     it('posts a whitelisted body without a stale attached reward', async () => {
-        request.mockResolvedValue(response(job()));
         const staleCaller = { ...job(), rewardItemId: 'joy_seed' };
-        expect(await service.post(staleCaller)).toEqual({ kind: 'posted', job: job() });
-        const [url, init] = request.mock.calls[0] as [string, RequestInit];
-        expect(url).toMatch(/\/pmd\/rescues$/);
-        expect(init.method).toBe('POST');
-        expect(JSON.parse(init.body as string)).toEqual({ dungeonId: 'miracle-sea', dungeonIndex: 32,
+        const posting = service.post(staleCaller);
+        const request = answerPmdApi(http, 'POST', BOARD, { body: job() });
+        expect(await posting).toEqual({ kind: 'posted', job: job() });
+        expect(request.request.body).toEqual({ dungeonId: 'miracle-sea', dungeonIndex: 32,
             floor: 3, seed: '123456789', teamName: 'Team Poképals', leaderSpecies: 'Pikachu' });
     });
     it('keeps the existing authenticated POST cancellation route', async () => {
-        request.mockResolvedValue(response(job({ status: 'cancelled' })));
-        expect((await service.cancel(42))?.status).toBe('cancelled');
-        expect(request).toHaveBeenCalledWith(expect.stringMatching(/\/pmd\/rescues\/42\/cancel$/),
-            expect.objectContaining({ method: 'POST', credentials: 'include' }));
-        const init = request.mock.calls[0][1] as RequestInit;
-        expect(new Headers(init.headers).has('Authorization')).toBe(false);
+        const cancelling = service.cancel(42);
+        const request = answerPmdApi(http, 'POST', '/api/pmd/rescues/42/cancel', { body: job({ status: 'cancelled' }) });
+        expect((await cancelling)?.status).toBe('cancelled');
+        expect(request.request.withCredentials).toBe(true);
+        expect(request.request.headers.has('Authorization')).toBe(false);
     });
     it('parses old absent and new nullable claim fields', async () => {
-        request.mockResolvedValue(response({ jobs: [job(), job({ claimedAt: null, claimExpiresAt: null, claimedByName: null, postedByMe: false })] }));
-        expect(await service.listMine()).toEqual([job(), job({ claimedAt: null, claimExpiresAt: null, claimedByName: null, postedByMe: false })]);
+        const jobs = [job(), job({ claimedAt: null, claimExpiresAt: null, claimedByName: null, postedByMe: false })];
+        expect(await answered(service.listMine(), 'GET', '/api/pmd/rescues/mine', { body: { jobs } })).toEqual(jobs);
     });
     it.each(['code', 'message'])('reads exact Nest refusal from %s only', async field => {
         for (const code of ['rescue-withdrawn', 'claim-expired', 'rescue-too-soon']) {
-            request.mockResolvedValue(response({ [field]: code }, false));
-            expect(await service.complete(42)).toEqual({ kind: 'refused', code });
+            expect(await answered(service.complete(42), 'POST', COMPLETE, { status: 400, body: { [field]: code } }))
+                .toEqual({ kind: 'refused', code });
         }
-        request.mockResolvedValue(response({ error: 'claim-expired', message: 'something else' }, false));
-        expect(await service.complete(42)).toEqual({ kind: 'unavailable' });
+        expect(await answered(service.complete(42), 'POST', COMPLETE, { status: 400, body: { error: 'claim-expired', message: 'something else' } }))
+            .toEqual({ kind: 'unavailable' });
     });
     it('requires a rescued acknowledgment, including idempotent replays', async () => {
-        request.mockResolvedValue(response(job({ status: 'rescued' })));
-        expect(await service.complete(42)).toEqual({ kind: 'success', job: job({ status: 'rescued' }) });
-        request.mockResolvedValue(response(job({ status: 'claimed' })));
-        expect(await service.complete(42)).toEqual({ kind: 'unavailable' });
-        request.mockRejectedValue(new Error('offline'));
-        expect(await service.complete(42)).toEqual({ kind: 'unavailable' });
+        expect(await answered(service.complete(42), 'POST', COMPLETE, { body: job({ status: 'rescued' }) }))
+            .toEqual({ kind: 'success', job: job({ status: 'rescued' }) });
+        expect(await answered(service.complete(42), 'POST', COMPLETE, { body: job({ status: 'claimed' }) })).toEqual({ kind: 'unavailable' });
+        expect(await offline(service.complete(42), 'POST', COMPLETE)).toEqual({ kind: 'unavailable' });
     });
-    it('never fetches signed out and keeps degraded reads empty', async () => {
+    it('never sends signed out and keeps degraded reads empty', async () => {
         signedIn = false;
         expect(await service.complete(42)).toEqual({ kind: 'unavailable' });
         expect(await service.listMine()).toEqual([]);
@@ -199,59 +198,46 @@ describe('rescue transport boundary', () => {
         expect(await service.post(job())).toEqual({ kind: 'unavailable' });
         expect(await service.claimOutcome(42)).toEqual({ kind: 'unavailable' });
         expect(await service.lapsedClaimState(42)).toBe('unreachable');
-        expect(request).not.toHaveBeenCalled();
+        expect(http.match(() => true)).toEqual([]);
     });
 
     // api-time #552 (APISEC-11): a poster with 3 live calls or 10 in a day.
     it('tells the SOS post limit (409 rescue-post-limit) from a board that is down', async () => {
-        const refusal = (status: number, body: unknown) => ({ ok: false, status, json: async () => body });
-        request.mockResolvedValue(refusal(409, { code: 'rescue-post-limit', message: 'you already have 3 rescue calls open' }));
-        expect(await service.post(job())).toEqual({ kind: 'post-limit' });
-        request.mockResolvedValue(refusal(409, { statusCode: 409, message: 'rescue-post-limit' }));
-        expect(await service.post(job())).toEqual({ kind: 'post-limit' });
-        request.mockResolvedValue(refusal(429, { message: 'ThrottlerException: Too Many Requests' }));
-        expect(await service.post(job())).toEqual({ kind: 'unavailable' });
-        request.mockResolvedValue({ ok: false, status: 502, json: async () => { throw new SyntaxError('html'); } });
-        expect(await service.post(job())).toEqual({ kind: 'unavailable' });
-        request.mockResolvedValue(response({ not: 'a job' }));
-        expect(await service.post(job())).toEqual({ kind: 'unavailable' });
-        request.mockRejectedValue(new Error('offline'));
-        expect(await service.post(job())).toEqual({ kind: 'unavailable' });
+        const post = (answer: PmdApiAnswer) => answered(service.post(job()), 'POST', BOARD, answer);
+        expect(await post({ status: 409, body: { code: 'rescue-post-limit', message: 'you already have 3 rescue calls open' } }))
+            .toEqual({ kind: 'post-limit' });
+        expect(await post({ status: 409, body: { statusCode: 409, message: 'rescue-post-limit' } })).toEqual({ kind: 'post-limit' });
+        expect(await post({ status: 429, body: { message: 'ThrottlerException: Too Many Requests' } })).toEqual({ kind: 'unavailable' });
+        expect(await post({ status: 502, body: '<html>bad gateway</html>' })).toEqual({ kind: 'unavailable' });
+        expect(await post({ body: { not: 'a job' } })).toEqual({ kind: 'unavailable' });
+        expect(await offline(service.post(job()), 'POST', BOARD)).toEqual({ kind: 'unavailable' });
     });
 
     it("reads a claim's refusal as final and a throttle or fault as worth retrying", async () => {
-        const answer = (status: number) => ({ ok: false, status, json: async () => ({ statusCode: status, message: 'no' }) });
-        request.mockResolvedValue(response(job({ status: 'claimed' })));
-        expect(await service.claimOutcome(42)).toEqual({ kind: 'claimed', job: job({ status: 'claimed' }) });
-        expect(await service.claim(42)).toEqual(job({ status: 'claimed' }));
-        expect(request).toHaveBeenCalledWith(expect.stringMatching(/\/pmd\/rescues\/42\/claim$/), expect.objectContaining({ method: 'POST' }));
+        const CLAIM = '/api/pmd/rescues/42/claim';
+        const refusal = (status: number): PmdApiAnswer => ({ status, body: { statusCode: status, message: 'no' } });
+        const claimed = { body: job({ status: 'claimed' }) };
+        expect(await answered(service.claimOutcome(42), 'POST', CLAIM, claimed)).toEqual({ kind: 'claimed', job: job({ status: 'claimed' }) });
+        expect(await answered(service.claim(42), 'POST', CLAIM, claimed)).toEqual(job({ status: 'claimed' }));
         for (const status of [400, 403, 404]) {
-            request.mockResolvedValue(answer(status));
-            expect(await service.claimOutcome(42)).toEqual({ kind: 'gone' });
-            expect(await service.claim(42)).toBeNull();
+            expect(await answered(service.claimOutcome(42), 'POST', CLAIM, refusal(status))).toEqual({ kind: 'gone' });
+            expect(await answered(service.claim(42), 'POST', CLAIM, refusal(status))).toBeNull();
         }
         for (const status of [401, 429, 500, 503]) {
-            request.mockResolvedValue(answer(status));
-            expect(await service.claimOutcome(42)).toEqual({ kind: 'unavailable' });
+            expect(await answered(service.claimOutcome(42), 'POST', CLAIM, refusal(status))).toEqual({ kind: 'unavailable' });
         }
-        request.mockRejectedValue(new Error('offline'));
-        expect(await service.claimOutcome(42)).toEqual({ kind: 'unavailable' });
+        expect(await offline(service.claimOutcome(42), 'POST', CLAIM)).toEqual({ kind: 'unavailable' });
     });
 
     it('finds a lapsed claim still open on the board, and proves it gone only from a short page', async () => {
-        const board = (jobs: RescueJob[]) => response({ jobs });
-        request.mockResolvedValue(board([job({ id: 7 }), job({ id: 42 })]));
-        expect(await service.lapsedClaimState(42)).toBe('claimable');
-        request.mockResolvedValue(board([job({ id: 7 })]));
-        expect(await service.lapsedClaimState(42)).toBe('gone');
+        const board = (jobs: RescueJob[]) => answered(service.lapsedClaimState(42), 'GET', BOARD, { body: { jobs } });
+        expect(await board([job({ id: 7 }), job({ id: 42 })])).toBe('claimable');
+        expect(await board([job({ id: 7 })])).toBe('gone');
         // The server answers its 50 newest open jobs: one missing from a full
         // page may be further down, so the claim decides.
-        request.mockResolvedValue(board(Array.from({ length: 50 }, (_, i) => job({ id: 100 + i }))));
-        expect(await service.lapsedClaimState(42)).toBe('claimable');
-        request.mockResolvedValue(response(null, false));
-        expect(await service.lapsedClaimState(42)).toBe('unreachable');
-        request.mockRejectedValue(new Error('offline'));
-        expect(await service.lapsedClaimState(42)).toBe('unreachable');
+        expect(await board(Array.from({ length: 50 }, (_, i) => job({ id: 100 + i })))).toBe('claimable');
+        expect(await answered(service.lapsedClaimState(42), 'GET', BOARD, { status: 500 })).toBe('unreachable');
+        expect(await offline(service.lapsedClaimState(42), 'GET', BOARD)).toBe('unreachable');
     });
     it('retains legacy attached reward conversion', () => {
         expect(rescueJobToMission(job({ rewardItemId: 'joy_seed' })).reward.bonusItem).toBe('joy_seed');

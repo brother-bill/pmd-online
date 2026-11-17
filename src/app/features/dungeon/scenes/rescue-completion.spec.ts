@@ -1,5 +1,6 @@
 import { of } from 'rxjs';
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { DungeonScene } from './dungeon.scene';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
@@ -255,14 +256,12 @@ describe('real rescue marker acknowledgment boundary', () => {
             db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn() },
             cleanupTurnSystem: vi.fn(), changeScene: vi.fn(), dialogService: { open },
         });
-        let signal: AbortSignal | null | undefined;
-        vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
-            signal = init.signal;
-            signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
-        })));
+        const http = TestBed.inject(HttpTestingController);
         vi.useFakeTimers();
         try {
             invoke(h.scene, 'settleMissionCompletion', mission.id);
+            // Sent, and never answered.
+            const request = http.expectOne({ method: 'POST', url: '/api/pmd/rescues/42/complete' });
             let returned = false;
             const returning = (invoke(h.scene, 'returnToHub') as Promise<void>).then(() => { returned = true; });
             await vi.advanceTimersByTimeAsync(5999);
@@ -271,14 +270,15 @@ describe('real rescue marker acknowledgment boundary', () => {
             await vi.advanceTimersByTimeAsync(1);
             expect(returned).toBe(true);
             await returning;
-            expect(signal?.aborted).toBe(true);
+            expect(request.cancelled).toBe(true);
             expect(returnLootToBag).toHaveBeenCalledExactlyOnceWith([{ itemId: 'oran_berry', qty: 2, stickyQty: 0 }], 'run:123');
             expect(earnMoney).toHaveBeenCalledWith(55);
             expect(h.completeMission).not.toHaveBeenCalled();
             expect(h.entry.doc.status).toBe('accepted');
             const results = (open.mock.calls[0] as unknown as [unknown, { data: ExpeditionResultsData }])[1].data;
             expect(results.rescuesCompleted).toBe(0);
-        } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+            http.verify();
+        } finally { vi.useRealTimers(); }
     });
 
     it('keeps the offline code rescue path immediately completed without a server', () => {

@@ -31,8 +31,6 @@ const CEILINGS: Readonly<Record<string, Ceiling>> = {
     'core/services/transfer/minecraft-transfer.service.ts': { pmdRequest: 1 },
     'core/services/unlock-ledger/unlock-ledger.service.ts': { pmdApiFetch: 1 },
     'features/dev-tools/services/debug-tools.service.ts': { pmdApiFetch: 1 },
-    'features/dungeon/services/rescue-thanks.service.ts': { pmdApiFetch: 1 },
-    'features/dungeon/services/rescue.service.ts': { pmdRequest: 2 },
     // Stays: the heartbeat's POST carries `keepalive`, which HttpClient's XHR
     // backend cannot send.
     'features/multiplayer/services/presence-heartbeat.service.ts': { pmdApiFetch: 1 },
