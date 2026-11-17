@@ -164,6 +164,7 @@ export class DebugToolsService {
     private readonly testApiBuild = inject(TEST_API_BUILD);
     private readonly loadTestApiChunk = inject(TEST_API_LOADER);
     private readonly testApiHooks = inject(TestApiHooks);
+    private readonly crashReports = inject(CrashReportService);
     private readonly injector = inject(Injector);
     /** The injector went down (an app or a spec torn down) while a load was in flight. */
     private destroyed = false;
@@ -307,7 +308,7 @@ export class DebugToolsService {
             // for again the next time the gate re-opens.
             if (this.testApiLoad === load) this.testApiLoad = null;
             if (this.destroyed) return;
-            this.injector.get(CrashReportService).reportRejection('debug-tools/test-api')(error);
+            this.crashReports.reportRejection('debug-tools/test-api')(error);
         });
     }
 

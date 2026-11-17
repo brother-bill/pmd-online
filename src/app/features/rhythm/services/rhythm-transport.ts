@@ -271,8 +271,8 @@ export function createRhythmTransport(rooms: () => RhythmRooms, isMuted: (name: 
  * `PartySessionService` is resolved LAZILY, on the first call that needs it:
  * `RhythmService` is injected by every spec that plays a solo run, and those
  * must not have to stand up the whole party service to do it. The mute list
- * is read the same way, and only when a stranger is in the room:
- * `ChatService` injects the party service, so an eager read would be a cycle.
+ * is read the same way, and only when a stranger is in the room, for the
+ * same reason: `ChatService` brings the party service with it.
  */
 export const RHYTHM_TRANSPORT = new InjectionToken<RhythmTransport>('RHYTHM_TRANSPORT', {
     providedIn: 'root',

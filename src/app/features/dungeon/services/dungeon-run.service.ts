@@ -305,6 +305,7 @@ export class DungeonRunService {
     private readonly _sparring = signal<DojoStartPayload | null>(null);
     readonly sparring = this._sparring.asReadonly();
     private _resume: RunResume | null = null;
+    private readonly crashReports = inject(CrashReportService);
     /** Reached lazily: specs that only start runs never open the save. */
     private readonly injector = inject(Injector);
 
@@ -764,7 +765,7 @@ export class DungeonRunService {
             .get(RestaurantRecordsService)
             .takeMeal()
             .catch((error: unknown) => {
-                this.injector.get(CrashReportService).reportRejection('dungeon-run/cafe-meal')(error);
+                this.crashReports.reportRejection('dungeon-run/cafe-meal')(error);
                 return null;
             });
         // The run this take was for has ended, or another has started
@@ -793,7 +794,7 @@ export class DungeonRunService {
             .get(TownRecordsService)
             .takeRested()
             .catch((error: unknown) => {
-                this.injector.get(CrashReportService).reportRejection('dungeon-run/rested')(error);
+                this.crashReports.reportRejection('dungeon-run/rested')(error);
                 return false;
             });
         // The run this take was for has ended, or another has started

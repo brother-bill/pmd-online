@@ -1,4 +1,4 @@
-import { Injectable, Injector, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import type { GrantResult } from '../../../core/services/grant/item-grant.service';
 import { TownRecordsService } from '../../town/services/town-records.service';
@@ -62,7 +62,7 @@ interface PickupView {
 
 @Injectable({ providedIn: 'root' })
 export class CampPickupsService {
-    private readonly injector = inject(Injector);
+    private readonly itemGrants = inject(ItemGrantService);
     private readonly records = inject(TownRecordsService);
     private readonly garden = inject(GardenService);
     private readonly terrains = inject(HomeTerrainService);
@@ -128,7 +128,7 @@ export class CampPickupsService {
             return { ok: false, reason: 'regrowing', ...(back ? { regrowsOn: back } : {}) };
         }
 
-        const grant = await this.injector.get(ItemGrantService).grant({
+        const grant = await this.itemGrants.grant({
             id: `pickup:${terrain}:${node.id}:${dayKey}`,
             itemId: node.itemId,
             qty: node.qty,
