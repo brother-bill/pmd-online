@@ -1,8 +1,11 @@
+import type { HttpRequest } from '@angular/common/http';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { RescueThanks, RescueThanksGift } from '@singularity/pmd-contracts';
 import { enInstant } from '../../../../testing/en-pack';
+import { servePmdApi, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import type { PmdProfile } from '../../../core/services/database/database.service';
@@ -112,15 +115,18 @@ class FakeServer {
 
     constructor(private readonly save: FakeSave) {}
 
-    readonly fetch = async (url: string, init: RequestInit) => {
-        const path = url.replace(/^.*\/api/, '');
-        const method = init.method ?? 'GET';
+    /** Answers one request the generated client sent (`servePmdApi`). */
+    readonly answer = (request: HttpRequest<unknown>): PmdApiAnswer | 'offline' => {
+        const path = request.urlWithParams.replace(/^.*\/api/, '');
+        const method = request.method;
         this.calls.push(`${method} ${path}`);
-        const body = init.body ? JSON.parse(String(init.body)) : undefined;
+        const body = request.body as { gift: RescueThanksGift; requestId: string } | null;
         let match: RegExpMatchArray | null;
+        if (method === 'POST' && body?.requestId) this.lastRequestId = body.requestId;
         if (method === 'POST' && (match = path.match(/^\/pmd\/rescues\/(\d+)\/thanks$/))) {
             this.bagAtSend.push(this.save.qty('oran_berry'));
-            if (this.sendAnswer === 'offline') throw new TypeError('Failed to fetch');
+            if (this.sendAnswer === 'offline') return 'offline';
+            if (!body) return answer(400, { code: 'bad-gift' });
             if (this.sendAnswer !== 'accept') return answer(this.sendAnswer === 'bad-gift' ? 400 : 409, { code: this.sendAnswer, message: 'no' });
             const sent = { jobId: Number(match[1]), gift: body.gift, requestId: body.requestId };
             this.sends.push(sent);
@@ -152,8 +158,8 @@ class FakeServer {
     lastRequestId = '';
 }
 
-function answer(status: number, body: unknown) {
-    return { ok: status >= 200 && status < 300, status, json: async () => body };
+function answer(status: number, body: unknown): PmdApiAnswer {
+    return { status, body };
 }
 
 describe('RescueThanksService', () => {
@@ -161,6 +167,9 @@ describe('RescueThanksService', () => {
     let grants: FakeGrants;
     let server: FakeServer;
     let service: RescueThanksService;
+    let http: HttpTestingController;
+    /** `work`, with the fake server answering every request it makes. */
+    const served = <T>(work: Promise<T>) => servePmdApi(http, server.answer, work);
     const markDirty = vi.fn();
     const play = vi.fn(async () => ({ granted: true, accepted: [] }));
     const open = vi.fn();
@@ -174,13 +183,6 @@ describe('RescueThanksService', () => {
         markDirty.mockReset();
         play.mockClear();
         open.mockReset();
-        vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
-            if (init.method === 'POST' && init.body) {
-                const parsed = JSON.parse(String(init.body)) as { requestId?: string };
-                if (parsed.requestId) server.lastRequestId = parsed.requestId;
-            }
-            return server.fetch(url, init);
-        }));
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -197,15 +199,16 @@ describe('RescueThanksService', () => {
             ],
         });
         service = TestBed.inject(RescueThanksService);
+        http = TestBed.inject(HttpTestingController);
     });
 
-    afterEach(() => vi.unstubAllGlobals());
+    afterEach(() => http.verify());
 
     describe('sending (the rescued player)', () => {
         it('sends a picked item and takes it from the bag only after the server accepted it', async () => {
             save.put('oran_berry', 2);
 
-            const outcome = await service.send(7, { kind: 'item', itemId: 'oran_berry' });
+            const outcome = await served(service.send(7, { kind: 'item', itemId: 'oran_berry' }));
 
             expect(outcome).toEqual({ kind: 'sent', gift: { kind: 'item', itemId: 'oran_berry' } });
             expect(server.sends).toEqual([{ jobId: 7, gift: { kind: 'item', itemId: 'oran_berry' }, requestId: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
@@ -219,15 +222,15 @@ describe('RescueThanksService', () => {
         });
 
         it('sends Poké up to the cap, debiting the purse in the same write as the journal', async () => {
-            expect(await service.send(7, { kind: 'poke', amount: 200 })).toEqual({ kind: 'sent', gift: { kind: 'poke', amount: 200 } });
+            expect(await served(service.send(7, { kind: 'poke', amount: 200 }))).toEqual({ kind: 'sent', gift: { kind: 'poke', amount: 200 } });
             expect(save.profile.money).toBe(300);
             expect(Object.values(save.journal())[0]).toMatchObject({ phase: 'debited' });
 
             // Over the cap, or more than the purse holds: refused before any request
             save.profile.money = 5_000;
-            expect(await service.send(8, { kind: 'poke', amount: 1_001 })).toEqual({ kind: 'not-owned' });
+            expect(await served(service.send(8, { kind: 'poke', amount: 1_001 }))).toEqual({ kind: 'not-owned' });
             save.profile.money = 10;
-            expect(await service.send(9, { kind: 'poke', amount: 11 })).toEqual({ kind: 'not-owned' });
+            expect(await served(service.send(9, { kind: 'poke', amount: 11 }))).toEqual({ kind: 'not-owned' });
             expect(server.sends).toHaveLength(1);
         });
 
@@ -236,7 +239,7 @@ describe('RescueThanksService', () => {
             server.sendAnswer = 'already-thanked';
             server.receipt = 'other';
 
-            expect(await service.send(7, { kind: 'item', itemId: 'oran_berry' })).toEqual({ kind: 'refused', code: 'already-thanked' });
+            expect(await served(service.send(7, { kind: 'item', itemId: 'oran_berry' }))).toEqual({ kind: 'refused', code: 'already-thanked' });
             expect(save.qty('oran_berry')).toBe(1);
             expect(save.journal()).toEqual({});
         });
@@ -246,7 +249,7 @@ describe('RescueThanksService', () => {
             server.sendAnswer = 'already-thanked';
             server.receipt = 'ours';
 
-            expect(await service.send(7, { kind: 'item', itemId: 'oran_berry' })).toMatchObject({ kind: 'sent' });
+            expect(await served(service.send(7, { kind: 'item', itemId: 'oran_berry' }))).toMatchObject({ kind: 'sent' });
             expect(save.qty('oran_berry')).toBe(0);
         });
 
@@ -254,7 +257,7 @@ describe('RescueThanksService', () => {
             save.put('oran_berry', 1);
             server.sendAnswer = 'bad-gift';
 
-            expect(await service.send(7, { kind: 'item', itemId: 'oran_berry' })).toEqual({ kind: 'refused', code: 'bad-gift' });
+            expect(await served(service.send(7, { kind: 'item', itemId: 'oran_berry' }))).toEqual({ kind: 'refused', code: 'bad-gift' });
             expect(save.qty('oran_berry')).toBe(1);
             expect(save.journal()).toEqual({});
         });
@@ -263,19 +266,19 @@ describe('RescueThanksService', () => {
             save.put('oran_berry', 1);
             server.sendAnswer = 'offline';
 
-            expect(await service.send(7, { kind: 'item', itemId: 'oran_berry' })).toEqual({ kind: 'unavailable' });
+            expect(await served(service.send(7, { kind: 'item', itemId: 'oran_berry' }))).toEqual({ kind: 'unavailable' });
             expect(save.qty('oran_berry')).toBe(1);
             const [intent] = Object.values(save.journal());
             expect(intent).toMatchObject({ direction: 'send', phase: 'intent' });
             // No second gift over one the server may hold
-            expect(await service.send(7, { kind: 'poke', amount: 10 })).toEqual({ kind: 'unavailable' });
+            expect(await served(service.send(7, { kind: 'poke', amount: 10 }))).toEqual({ kind: 'unavailable' });
             expect(server.calls.filter(call => call.startsWith('POST'))).toHaveLength(1);
 
             // Next town visit: the server never got it, so the same gift goes
             // again under the same requestId, and only then leaves the bag.
             const requestId = server.lastRequestId;
             server.sendAnswer = 'accept';
-            await service.recoverSends();
+            await served(service.recoverSends());
             expect(server.sends).toEqual([{ jobId: 7, gift: { kind: 'item', itemId: 'oran_berry' }, requestId }]);
             expect(save.qty('oran_berry')).toBe(0);
             expect(Object.values(save.journal())[0]).toMatchObject({ phase: 'debited' });
@@ -283,11 +286,11 @@ describe('RescueThanksService', () => {
 
         it('recovers a send whose answer was lost from the receipt, without sending again', async () => {
             server.sendAnswer = 'offline';
-            await service.send(7, { kind: 'poke', amount: 40 });
+            await served(service.send(7, { kind: 'poke', amount: 40 }));
             expect(save.profile.money).toBe(500);
 
             server.receipt = 'ours';
-            await service.recoverSends();
+            await served(service.recoverSends());
             expect(server.calls.filter(call => call.startsWith('POST'))).toHaveLength(1);
             expect(save.profile.money).toBe(460);
         });
@@ -296,12 +299,12 @@ describe('RescueThanksService', () => {
             save.put('oran_berry', 3);
             save.failRemovals = 1;
 
-            await service.send(7, { kind: 'item', itemId: 'oran_berry' });
+            await served(service.send(7, { kind: 'item', itemId: 'oran_berry' }));
             expect(save.qty('oran_berry')).toBe(3);
             expect(Object.values(save.journal())[0]).toMatchObject({ phase: 'debiting' });
 
-            await service.recoverSends();
-            await service.recoverSends();
+            await served(service.recoverSends());
+            await served(service.recoverSends());
             expect(save.qty('oran_berry')).toBe(2);
             expect(Object.values(save.journal())[0]).toMatchObject({ phase: 'debited' });
         });
@@ -311,23 +314,23 @@ describe('RescueThanksService', () => {
             save.put('apple_red', 1, 1); // stuck: not spendable
             open.mockReturnValue({ closed: of('skipped') });
 
-            await service.offer(7, 'Brave Charizard #4821');
+            await served(service.offer(7, 'Brave Charizard #4821'));
             const data = open.mock.calls[0][1].data as RescueRewardData;
             expect(data.rescuerName).toBe('Brave Charizard #4821');
             expect(data.options).toEqual([{ itemId: 'oran_berry', name: 'Oran Berry', count: 2 }]);
             expect(data).toMatchObject({ money: 500, pokeCap: 1_000 });
 
-            await data.send({ kind: 'poke', amount: 1 });
+            await served(data.send({ kind: 'poke', amount: 1 }));
             open.mockClear();
-            expect(await service.offer(7, null)).toBe('skipped');
+            expect(await served(service.offer(7, null))).toBe('skipped');
             expect(open).not.toHaveBeenCalled();
         });
 
         it('does nothing signed out', async () => {
             signedIn = false;
-            expect(await service.offer(7, null)).toBe('skipped');
-            await service.recoverSends();
-            expect(await service.receivePending()).toEqual([]);
+            expect(await served(service.offer(7, null))).toBe('skipped');
+            await served(service.recoverSends());
+            expect(await served(service.receivePending())).toEqual([]);
             expect(open).not.toHaveBeenCalled();
             expect(server.calls).toEqual([]);
         });
@@ -346,7 +349,7 @@ describe('RescueThanksService', () => {
         it('adds each pending thank-you on sync, collects it, and announces it', async () => {
             server.pending = [thanks(1, { kind: 'item', itemId: 'oran_berry' }), thanks(2, { kind: 'poke', amount: 75 })];
 
-            const received = await service.receivePending();
+            const received = await served(service.receivePending());
 
             expect(received.map(entry => entry.thanksId)).toEqual([1, 2]);
             expect(save.qty('oran_berry')).toBe(1);
@@ -374,38 +377,38 @@ describe('RescueThanksService', () => {
             server.pending = [thanks(1, { kind: 'item', itemId: 'oran_berry' }), thanks(2, { kind: 'poke', amount: 75 })];
             server.collectFailures = 2;
 
-            expect(await service.receivePending()).toEqual([]);
+            expect(await served(service.receivePending())).toEqual([]);
             expect(save.qty('oran_berry')).toBe(1);
             expect(save.profile.money).toBe(575);
             expect(save.journal()['receive:1'].phase).toBe('applied');
 
             // The server still lists both; the next pass only collects them
-            const retried = await service.receivePending();
+            const retried = await served(service.receivePending());
             expect(retried.map(entry => entry.thanksId)).toEqual([1, 2]);
             expect(save.qty('oran_berry')).toBe(1);
             expect(save.profile.money).toBe(575);
             expect(grants.calls).toEqual(['rescue-thanks:1']);
 
             // …and once collected, a third pass has nothing to do
-            expect(await service.receivePending()).toEqual([]);
+            expect(await served(service.receivePending())).toEqual([]);
             expect(save.profile.money).toBe(575);
         });
 
         it('collects an applied gift the server stopped listing, and leaves a journal it cannot read alone', async () => {
             server.pending = [thanks(3, { kind: 'poke', amount: 10 })];
             server.collectFailures = 1;
-            await service.receivePending();
+            await served(service.receivePending());
             // The server collected it after all (the answer was lost), so the
             // pending list no longer names it: the journal's applied entry is
             // what gets it collected here, and the replay adds nothing.
             server.collected.add(3);
-            expect((await service.receivePending()).map(entry => entry.thanksId)).toEqual([3]);
+            expect((await served(service.receivePending())).map(entry => entry.thanksId)).toEqual([3]);
             expect(save.profile.money).toBe(510);
 
             save.profile.rescueThanksJournal = { garbage: { direction: 'sideways' } } as never;
             server.collected.clear();
             server.pending = [thanks(4, { kind: 'poke', amount: 10 })];
-            expect(await service.receivePending()).toEqual([]);
+            expect(await served(service.receivePending())).toEqual([]);
             expect(save.profile.money).toBe(510);
         });
     });

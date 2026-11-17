@@ -1,3 +1,4 @@
+import type { HttpRequest } from '@angular/common/http';
 import type { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 
 /**
@@ -28,7 +29,7 @@ export function answerPmdApi(
     { status = 200, body = null, headers }: PmdApiAnswer = {},
 ): TestRequest {
     const request = http.expectOne({ method, url });
-    request.flush(body as Parameters<TestRequest['flush']>[0], { status, statusText: statusText(status), headers });
+    flushAnswer(request, { status, body, headers });
     return request;
 }
 
@@ -37,6 +38,36 @@ export function failPmdApiOffline(http: HttpTestingController, method: PmdApiMet
     const request = http.expectOne({ method, url });
     request.error(new ProgressEvent('error'), { status: 0, statusText: '' });
     return request;
+}
+
+/** What a stand-in server says to one request: an answer, or no answer at all (`'offline'`). */
+export type PmdApiServer = (request: HttpRequest<unknown>) => PmdApiAnswer | 'offline';
+
+/**
+ * Runs `work` with `server` answering every request it makes, for a service
+ * whose calls follow one another through awaits (a send, then a receipt
+ * read, then a collect) and whose spec keeps the server's state in a fake.
+ * Each request is answered as it is found, in the order sent, and the loop
+ * waits a macrotask between rounds, so it wants real timers. Resolves to what
+ * `work` resolves to.
+ */
+export async function servePmdApi<T>(http: HttpTestingController, server: PmdApiServer, work: Promise<T>): Promise<T> {
+    let settled = false;
+    const done = work.finally(() => {
+        settled = true;
+    });
+    // Rejections are the caller's, through `done`.
+    done.catch(() => undefined);
+    while (!settled) {
+        for (const request of http.match(() => true)) {
+            if (request.cancelled) continue;
+            const answer = server(request.request);
+            if (answer === 'offline') request.error(new ProgressEvent('error'), { status: 0, statusText: '' });
+            else flushAnswer(request, answer);
+        }
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+    }
+    return done;
 }
 
 /**
@@ -55,6 +86,10 @@ export function answerPmdApiUnreadable(
     const request = http.expectOne({ method, url });
     request.error({ error: new SyntaxError('Unexpected token'), text } as unknown as ProgressEvent, { status, statusText: 'OK' });
     return request;
+}
+
+function flushAnswer(request: TestRequest, { status = 200, body = null, headers }: PmdApiAnswer): void {
+    request.flush(body as Parameters<TestRequest['flush']>[0], { status, statusText: statusText(status), headers });
 }
 
 function statusText(status: number): string {
