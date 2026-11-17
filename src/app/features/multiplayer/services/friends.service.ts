@@ -1,11 +1,14 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { PmdFriendsService } from '@singularity/contracts/angular';
 import {
     FRIEND_ERROR_CODES, FriendsResponseSchema, FriendRequestsResponseSchema,
     type Friend, type FriendRequest, type FriendErrorCode,
 } from '@singularity/pmd-contracts';
+import { FRIENDS } from '../../../shared/config/balance.config';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import type { PmdRequestRefused, PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
 
 interface Owner { version: number; userId: number | null; signedIn: boolean }
 export type FriendsOutcomeCode = FriendErrorCode | 'success' | 'signed-out' | 'offline' | 'invalid-response' | 'unavailable';
@@ -31,6 +34,7 @@ interface FriendsState {
 @Injectable({ providedIn: 'root' })
 export class FriendsService {
     private readonly auth = inject(PmdAuthService);
+    private readonly api = inject(PmdFriendsService);
     private readonly state = signal<FriendsState>(this.empty(this.owner()));
     private readonly visible = computed(() => {
         const state = this.state();
@@ -82,17 +86,21 @@ export class FriendsService {
         this.state.update(state => ({ ...state, outcome: null }));
         return notice;
     }
-    /** `/pmd/friends${path}` with the cookie session. */
-    private request(path: string, init: RequestInit = {}): Promise<Response> {
-        return pmdApiFetch(`/pmd/friends${path}`, init, this.auth);
+    /** One `/pmd/friends*` operation of the generated client, with the cookie session. */
+    private call<T>(send: PmdCallSend, schema?: PmdResponseSchema<T>): Promise<PmdRequestResult<T>> {
+        return pmdCall(send, { schema, timeoutMs: FRIENDS.requestTimeoutMs, session: this.auth });
     }
-    private async refusal(response: Response): Promise<FriendsOutcome> {
-        if (response.status === 429) {
+    private refusal(answer: PmdRequestRefused): FriendsOutcome {
+        // No answer at all: a network error, or none within the timeout.
+        if (answer.status === null) return this.notice('offline');
+        // A 2xx this build cannot read.
+        if (answer.refusal === 'malformed') return this.notice('invalid-response');
+        if (answer.status === 429) {
             // No guessed cooldown: without a valid header the next explicit attempt may retry.
-            const retryAt = Date.now() + retryAfterDelayMs(response.headers.get('Retry-After'), 0);
+            const retryAt = Date.now() + retryAfterDelayMs(answer.retryAfter, 0);
             return this.notice('rate-limited', retryAt);
         }
-        const body: unknown = await response.json().catch(() => null);
+        const body = answer.body;
         if (body && typeof body === 'object') {
             const code = 'code' in body ? body.code : 'message' in body ? body.message : null;
             const known = FRIEND_ERROR_CODES.find(value => value === code);
@@ -114,47 +122,44 @@ export class FriendsService {
                 this.state.update(state => ({ ...state, failure: this.notice('offline') }));
                 return;
             }
-            const responses = await Promise.all([this.request(''), this.request('/requests')]);
+            const answers = await Promise.all([
+                this.call(context => this.api.pmdListFriends('response', false, { context }), FriendsResponseSchema),
+                this.call(context => this.api.pmdListFriendRequests('response', false, { context }), FriendRequestsResponseSchema),
+            ]);
             if (!active()) return;
-            const failed = responses.find(response => !response.ok);
-            if (failed) {
-                const failure = await this.refusal(failed);
-                if (active()) this.state.update(state => ({ ...state, failure, retryAt: failure.retryAt ?? state.retryAt }));
-                return;
-            }
-            const [friendBody, requestBody]: unknown[] = await Promise.all(responses.map(response => response.json().catch(() => undefined)));
-            if (!active()) return;
-            const friends = FriendsResponseSchema.safeParse(friendBody);
-            const requests = FriendRequestsResponseSchema.safeParse(requestBody);
-            if (!friends.success || !requests.success) {
-                this.state.update(state => ({ ...state, failure: this.notice('invalid-response') }));
+            const [friends, requests] = answers;
+            if (!friends.ok || !requests.ok) {
+                // Either list unanswered is offline, then a refusal before a body that does not read.
+                const refused = answers.filter((answer): answer is PmdRequestRefused => !answer.ok);
+                const failure = this.refusal(refused.find(answer => answer.status === null)
+                    ?? refused.find(answer => answer.refusal !== 'malformed') ?? refused[0]);
+                this.state.update(state => ({ ...state, failure, retryAt: failure.retryAt ?? state.retryAt }));
                 return;
             }
             this.state.update(state => ({ ...state, friends: friends.data.friends, ...requests.data, failure: null }));
-        } catch {
-            if (active()) this.state.update(state => ({ ...state, failure: this.notice('offline') }));
         } finally {
             if (active()) this.state.update(state => ({ ...state, loading: false }));
         }
     }
 
     send(toUserId: number): Promise<FriendsActionResult> {
-        return this.act(`player:${toUserId}`, '/requests', 'POST', { toUserId });
+        return this.act(`player:${toUserId}`, context =>
+            this.api.pmdSendFriendRequest({ pmdSendFriendRequest: { toUserId } }, 'response', false, { context }));
     }
     accept(id: number): Promise<FriendsActionResult> {
-        return this.act(this.requestTarget(id), `/requests/${id}/accept`, 'POST');
+        return this.act(this.requestTarget(id), context => this.api.pmdAcceptFriendRequest({ id }, 'response', false, { context }));
     }
     decline(id: number): Promise<FriendsActionResult> {
-        return this.act(this.requestTarget(id), `/requests/${id}/decline`, 'POST');
+        return this.act(this.requestTarget(id), context => this.api.pmdDeclineFriendRequest({ id }, 'response', false, { context }));
     }
     remove(userId: number): Promise<FriendsActionResult> {
-        return this.act(`player:${userId}`, `/${userId}`, 'DELETE');
+        return this.act(`player:${userId}`, context => this.api.pmdRemoveFriend({ userId }, 'response', false, { context }));
     }
     private requestTarget(id: number): string {
         const request = this.incoming()?.find(request => request.id === id);
         return request ? `player:${request.from.userId}` : `request:${id}`;
     }
-    private act(target: string, path: string, method: string, body?: { toUserId: number }): Promise<FriendsActionResult> {
+    private act(target: string, send: PmdCallSend): Promise<FriendsActionResult> {
         const owner = this.syncOwner();
         const existing = this.actions.get(target);
         if (existing) return existing;
@@ -165,7 +170,7 @@ export class FriendsService {
             return Promise.resolve(outcome);
         }
         this.state.update(state => ({ ...state, busy: [...state.busy, target] }));
-        const promise = this.mutate(owner, path, method, body).finally(() => {
+        const promise = this.mutate(owner, send).finally(() => {
             // An old account's finally cannot release the same target in a new account.
             if (this.current(owner) && this.actions.get(target) === promise) {
                 this.actions.delete(target);
@@ -175,23 +180,16 @@ export class FriendsService {
         this.actions.set(target, promise);
         return promise;
     }
-    private async mutate(owner: Owner, path: string, method: string, body?: { toUserId: number }): Promise<FriendsActionResult> {
+    private async mutate(owner: Owner, send: PmdCallSend): Promise<FriendsActionResult> {
         let outcome: FriendsOutcome;
-        try {
-            if (!this.current(owner)) return { code: 'stale' };
-            if (!this.auth.isSignedIn()) outcome = this.notice('offline');
-            else {
-                const response = await this.request(path, { method,
-                    headers: body ? { 'Content-Type': 'application/json' } : {},
-                    ...(body ? { body: JSON.stringify(body) } : {}),
-                });
-                if (!this.current(owner)) return { code: 'stale' };
-                // Every canonical mutation returns 204 with no JSON body.
-                outcome = response.status === 204 ? this.notice('success') : response.ok
-                    ? this.notice('invalid-response') : await this.refusal(response);
-            }
-        } catch { outcome = this.notice('offline'); }
         if (!this.current(owner)) return { code: 'stale' };
+        if (!this.auth.isSignedIn()) outcome = this.notice('offline');
+        else {
+            const answer = await this.call(send);
+            if (!this.current(owner)) return { code: 'stale' };
+            // Every canonical mutation returns 204 with no JSON body.
+            outcome = answer.ok ? this.notice(answer.status === 204 ? 'success' : 'invalid-response') : this.refusal(answer);
+        }
         this.state.update(state => ({ ...state, outcome, retryAt: outcome.retryAt ?? state.retryAt }));
         if (outcome.code === 'success') await this.refresh();
         return this.current(owner) ? outcome : { code: 'stale' };

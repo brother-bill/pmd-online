@@ -26,19 +26,12 @@ const CEILINGS: Readonly<Record<string, Ceiling>> = {
     'core/services/clock/server-clock.service.ts': { pmdApiFetch: 1 },
     'core/services/minecraft-link/minecraft-link.store.ts': { pmdRequest: 1 },
     'core/services/pmd-read/pmd-read.service.ts': { pmdRequest: 1 },
-    'core/services/registry/registry.service.ts': { pmdApiFetch: 2 },
     'core/services/transfer/brobot-transfer.service.ts': { pmdRequest: 1 },
     'core/services/transfer/minecraft-transfer.service.ts': { pmdRequest: 1 },
     'features/dev-tools/services/debug-tools.service.ts': { pmdApiFetch: 1 },
-    'features/dungeon/services/raid-schedule.service.ts': { pmdRequest: 1 },
-    'features/dungeon/services/rescue-thanks.service.ts': { pmdApiFetch: 1 },
-    'features/dungeon/services/rescue.service.ts': { pmdRequest: 2 },
-    'features/multiplayer/services/friends.service.ts': { pmdApiFetch: 1 },
-    'features/multiplayer/services/install-id.service.ts': { pmdApiFetch: 1 },
-    'features/multiplayer/services/population.service.ts': { pmdApiFetch: 1 },
+    // Stays: the heartbeat's POST carries `keepalive`, which HttpClient's XHR
+    // backend cannot send.
     'features/multiplayer/services/presence-heartbeat.service.ts': { pmdApiFetch: 1 },
-    'features/multiplayer/services/turn-credentials.service.ts': { pmdRequest: 1 },
-    'features/multiplayer/services/world-ticket.service.ts': { pmdRequest: 1 },
 };
 
 // Split so this file does not count itself.

@@ -25,6 +25,7 @@ import {
     failPmdRequestOffline,
     sentPmdApi,
     startPmdApiServer,
+    type PmdApiAnswer,
     type PmdApiResponder,
 } from '../../../../../../testing/pmd-api-testing';
 
@@ -104,10 +105,12 @@ describe('home-visit dialog accessible name', () => {
 });
 
 /**
- * The Friends tab (doc 19 §4) against the REAL FriendsService over a stubbed
- * fetch: the canonical lists, the canonical routes, real 204s. My deeds is
- * the real FriendPlotsService, through the generated client: a small
- * api-time answers `/pmd/plots` and `/pmd/homes/…/plots` (`startPmdApiServer`).
+ * The Friends tab (doc 19 §4) against the REAL FriendsService and the REAL
+ * FriendPlotsService (My deeds), both through the generated client: a small
+ * api-time answers `/pmd/friends*` (the canonical lists, the canonical
+ * routes, real 204s), `/pmd/plots` and `/pmd/homes/…/plots`
+ * (`startPmdApiServer`). A test that holds a request stops it and answers
+ * that one by hand (`sentPmdApi`).
  */
 describe('home-visit dialog Friends tab', () => {
     const base = `${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd/friends`;
@@ -121,23 +124,35 @@ describe('home-visit dialog Friends tab', () => {
     let user: ReturnType<typeof signal<{ id: number } | null>>;
     let signedIn: ReturnType<typeof signal<boolean>>;
     let lists: { friends: unknown[]; incoming: unknown[]; outgoing: unknown[] };
-    let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
     let directory: unknown[];
     let peers: ReturnType<typeof signal<unknown[]>>;
     let visit: ReturnType<typeof signal<unknown>>;
     let closed: unknown[];
     let deeds: unknown[];
     let http: HttpTestingController;
-    /** Every friend-plot request, in order (HttpClient's, as it went over the wire). */
-    let plotRequests: HttpRequest<unknown>[];
-    let stopPlots: (() => void) | null;
-    /** api-time for the plot routes: real 204s for a write, my deed list for a read. */
-    const plotsApi: PmdApiResponder = request => {
+    /** Every request api-time answered, in order (HttpClient's, as it went over the wire). */
+    let requests: HttpRequest<unknown>[];
+    let stopApi: (() => void) | null;
+    /** How api-time answers the two friend list reads: the lists as they stand, or the network error. */
+    let friendReads: 'lists' | 'offline';
+    /** api-time's answers to the next friends mutations, in order; a real 204 once none is left. */
+    let mutationAnswers: PmdApiAnswer[];
+    /** api-time for the friends routes: the canonical lists for a read, `mutationAnswers` for a write. */
+    const friendsApi: PmdApiResponder = request => {
+        if (request.method !== 'GET') return mutationAnswers.shift() ?? { status: 204 };
+        if (friendReads === 'offline') return 'offline';
+        return request.url.endsWith('/requests')
+            ? { body: { incoming: lists.incoming, outgoing: lists.outgoing } }
+            : { body: { friends: lists.friends } };
+    };
+    /** …and for the plot routes: real 204s for a write, my deed list for a read. */
+    const api: PmdApiResponder = request => {
+        if (request.url.startsWith(base)) return friendsApi(request);
         if (request.method !== 'GET') return { status: 204 };
         if (request.url.endsWith('/pmd/plots/mine')) return { body: { deeds, refunds: [] } };
         throw new Error(`unexpected ${request.method} ${request.url}`);
     };
-    const servePlots = () => { stopPlots = startPmdApiServer(http, plotsApi, plotRequests).stop; };
+    const serveApi = () => { stopApi = startPmdApiServer(http, api, requests).stop; };
 
     async function settle(): Promise<void> {
         for (let i = 0; i < 8; i++) {
@@ -157,8 +172,13 @@ describe('home-visit dialog Friends tab', () => {
     const cards = () => qa('.rows .card');
     const actionButtons = () => qa('.row-actions button');
     const notice = () => q('.notice[role="status"]')!.textContent!.trim();
-    const deletes = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE');
-    const plotDeletes = () => plotRequests.filter(request => request.method === 'DELETE');
+    const isFriends = (request: HttpRequest<unknown>) => request.url.startsWith(base);
+    /** The friends DELETEs sent, by URL. */
+    const deletes = () => requests.filter(request => isFriends(request) && request.method === 'DELETE').map(request => request.urlWithParams);
+    const plotDeletes = () => requests.filter(request => !isFriends(request) && request.method === 'DELETE');
+    /** The friends mutation sent as `method url`, if one was. */
+    const sentTo = (method: string, url: string) =>
+        requests.find(request => request.method === method && request.urlWithParams === url);
 
     async function friendsTab(): Promise<void> {
         tab('friends').click();
@@ -180,14 +200,9 @@ describe('home-visit dialog Friends tab', () => {
         peers = signal([]);
         visit = signal(null);
         deeds = [];
-        plotRequests = [];
-        fetchMock = vi.fn<typeof fetch>(async (url, init) => {
-            if (init?.method) return new Response(null, { status: 204 });
-            return String(url).endsWith('/requests')
-                ? Response.json({ incoming: lists.incoming, outgoing: lists.outgoing })
-                : Response.json({ friends: lists.friends });
-        });
-        vi.stubGlobal('fetch', fetchMock);
+        requests = [];
+        friendReads = 'lists';
+        mutationAnswers = [];
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -219,16 +234,15 @@ describe('home-visit dialog Friends tab', () => {
             ],
         });
         http = TestBed.inject(HttpTestingController);
-        servePlots();
+        serveApi();
     });
 
     afterEach(() => {
         TestBed.inject(DialogService).closeAll();
         pad.complete();
-        stopPlots?.();
-        stopPlots = null;
+        stopApi?.();
+        stopApi = null;
         http.verify();
-        vi.unstubAllGlobals();
         vi.restoreAllMocks();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         TestBed.resetTestingModule();
@@ -314,7 +328,7 @@ describe('home-visit dialog Friends tab', () => {
             }));
             answer.resolve(true);
             await settle();
-            expect(plotRequests.map(request => ({
+            expect(requests.map(request => ({
                 url: request.urlWithParams, method: request.method, body: request.serializeBody(),
             }))).toContainEqual({
                 url: `${plotsBase}/homes/7/plots/0/layout`, method: 'PUT', body: JSON.stringify({ placed: [], baseVersion: 4 }),
@@ -389,7 +403,7 @@ describe('home-visit dialog Friends tab', () => {
         lists = { ...lists, incoming: [], friends: [...lists.friends, { ...card(2), since: '2026-10-15' }] };
         accept.click();
         await settle();
-        expect(fetchMock).toHaveBeenCalledWith(`${base}/requests/41/accept`, expect.objectContaining({ method: 'POST' }));
+        expect(sentTo('POST', `${base}/requests/41/accept`)).toBeDefined();
         expect(notice()).toBe('story.friends.outcome.success');
         expect(cards().map(node => node.querySelector('.card-name')!.textContent!.trim())).toEqual(['Team 328', 'Team 2', 'Team 3']);
     });
@@ -403,7 +417,7 @@ describe('home-visit dialog Friends tab', () => {
         lists = { ...lists, incoming: [] };
         actionButtons()[1].click();
         await settle();
-        expect(fetchMock).toHaveBeenCalledWith(`${base}/requests/41/decline`, expect.objectContaining({ method: 'POST' }));
+        expect(sentTo('POST', `${base}/requests/41/decline`)).toBeDefined();
         expect(cards()).toHaveLength(2);
     });
 
@@ -456,7 +470,7 @@ describe('home-visit dialog Friends tab', () => {
             lists = { ...lists, friends: [] };
             answer.resolve(true);
             await settle();
-            expect(deletes().map(([url]) => url)).toEqual([`${base}/328`]);
+            expect(deletes()).toEqual([`${base}/328`]);
             expect(notice()).toBe('story.friends.outcome.success');
             expect(cards().map(node => node.querySelector('.card-name')!.textContent!.trim())).toEqual(['Team 2', 'Team 3']);
             expect(q('.rows')!.contains(document.activeElement)).toBe(true);
@@ -485,11 +499,13 @@ describe('home-visit dialog Friends tab', () => {
         });
 
         it('an account switch while the DELETE is in flight announces nothing and moves no focus', async () => {
-            let release!: (response: Response) => void;
             (await removeButton()).click();
             await settle();
-            fetchMock.mockImplementationOnce(() => new Promise<Response>(done => { release = done; }));
+            // The DELETE is held: nothing answers it until the account has changed.
+            stopApi?.();
             answer.resolve(true);
+            const held = await sentPmdApi(http, 'DELETE', `${base}/328`);
+            requests.push(held.request);
             await settle();
             expect(deletes()).toHaveLength(1);
             version.update(value => value + 1);
@@ -498,7 +514,8 @@ describe('home-visit dialog Friends tab', () => {
             document.body.append(elsewhere);
             onTestFinished(() => elsewhere.remove());
             elsewhere.focus();
-            release(Response.json({ code: 'not-friends' }, { status: 409 }));
+            answerPmdRequest(held, { status: 409, body: { code: 'not-friends' } });
+            serveApi();
             await settle();
             expect(notice()).toBe('');
             expect(document.activeElement).toBe(elsewhere);
@@ -525,7 +542,7 @@ describe('home-visit dialog Friends tab', () => {
         it('a failed DELETE keeps the friend and a usable Remove, and says why', async () => {
             (await removeButton()).click();
             await settle();
-            fetchMock.mockResolvedValueOnce(Response.json({ code: 'not-friends' }, { status: 409 }));
+            mutationAnswers.push({ status: 409, body: { code: 'not-friends' } });
             answer.resolve(true);
             await settle();
             expect(notice()).toBe('story.friends.outcome.not-friends');
@@ -558,28 +575,26 @@ describe('home-visit dialog Friends tab', () => {
         user.set({ id: 1 });
         version.update(value => value + 1);
         // Every pending read fails together: the friend lists AND the deeds.
-        const releases: (() => void)[] = [];
-        fetchMock.mockImplementation(() => new Promise<Response>((_, fail) => { releases.push(() => fail(new Error('offline'))); }));
-        // The deed list is held too: nothing answers it until it fails.
-        stopPlots?.();
+        // Nothing answers them until they fail.
+        stopApi?.();
         open();
         await settle();
         await friendsTab();
-        const heldDeeds = await sentPmdApi(http, 'GET', '/api/pmd/plots/mine');
+        const held = [
+            await sentPmdApi(http, 'GET', base),
+            await sentPmdApi(http, 'GET', `${base}/requests`),
+            await sentPmdApi(http, 'GET', '/api/pmd/plots/mine'),
+        ];
         expect(q('.row.empty')!.textContent!.trim()).toBe('story.home.visit.friends.loading');
         expect(q('.deeds .quiet')!.textContent!.trim()).toBe('story.home.plots.deeds.loading');
-        releases.forEach(release => release());
-        failPmdRequestOffline(heldDeeds);
-        servePlots();
+        held.forEach(failPmdRequestOffline);
+        serveApi();
         await settle();
         expect(q('.row.empty')!.textContent!.trim()).toBe('story.friends.outcome.offline');
         expect(q('.deeds .quiet')!.textContent!.trim()).toBe('story.home.plots.outcome.offline');
         expect(q('.deeds-retry')).toBeTruthy();
 
         lists = { friends: [], incoming: [], outgoing: [] };
-        fetchMock.mockImplementation(async url => String(url).endsWith('/requests')
-            ? Response.json({ incoming: [], outgoing: [] })
-            : Response.json({ friends: [] }));
         q('.retry')!.click();
         await settle();
         expect(q('.row.empty')!.textContent!.trim()).toBe('story.home.visit.friends.none');
@@ -591,7 +606,7 @@ describe('home-visit dialog Friends tab', () => {
         open();
         await settle();
         await friendsTab();
-        fetchMock.mockRejectedValue(new Error('offline'));
+        friendReads = 'offline';
         await TestBed.inject(FriendsService).refresh();
         await settle();
         expect(cards()).toHaveLength(3);
@@ -627,9 +642,7 @@ describe('home-visit dialog Friends tab', () => {
         expect(await actionsFor(2)).toEqual(['story.friends.action.add-name|Team 9']);
         actionButtons()[0].click();
         await settle();
-        expect(fetchMock).toHaveBeenCalledWith(`${base}/requests`, expect.objectContaining({
-            method: 'POST', body: JSON.stringify({ toUserId: 9 }),
-        }));
+        expect(sentTo('POST', `${base}/requests`)?.body).toEqual({ toUserId: 9 });
         expect(notice()).toBe('story.friends.outcome.success');
 
         tab('model').click();

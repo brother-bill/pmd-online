@@ -14,6 +14,8 @@ import type {
     RescueThanksReceipt,
 } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
+import { PmdRescueService } from '@singularity/contracts/angular';
+import type { PmdRescueThanksGift } from '@singularity/contracts/angular';
 import { getItemDef } from '../../../shared/config/item-registry';
 import {
     checkedEntry,
@@ -43,7 +45,9 @@ import { ItemGrantService } from '../../../core/services/grant/item-grant.servic
 import { SaveService } from '../../../core/services/save/save.service';
 import { RewardSceneService } from '../../story/services/reward-scene.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import type { PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
+import { RESCUE_REQUEST_TIMEOUT_MS } from './rescue.service';
 
 /** The refusals the thank-you endpoint can answer with. */
 export type RescueThanksRefusal = 'already-thanked' | 'bad-gift' | 'not-rescued' | 'not-your-job';
@@ -63,11 +67,6 @@ export type RescueThanksSendOutcome =
     | { kind: 'not-owned' };
 
 const REFUSALS: readonly RescueThanksRefusal[] = ['already-thanked', 'bad-gift', 'not-rescued', 'not-your-job'];
-
-interface ApiAnswer {
-    ok: boolean;
-    body: unknown;
-}
 
 /** A journal change, plus a purse change that has to land in the same write. */
 interface JournalWrite<T> {
@@ -114,6 +113,7 @@ export class RescueThanksService {
     private readonly dialogs = inject(DialogService);
     private readonly rewardScene = inject(RewardSceneService);
     private readonly trans = inject(TranslationService);
+    private readonly rescues = inject(PmdRescueService);
 
     // ─── the rescued player's side ───
 
@@ -221,18 +221,25 @@ export class RescueThanksService {
     }
 
     private async post(entry: SendEntry, active: () => boolean): Promise<RescueThanksSendOutcome> {
-        const answer = await this.call(`/pmd/rescues/${entry.jobId}/thanks`, 'POST', {
-            gift: entry.gift,
+        const request = {
+            // The generated union spells `kind` as an enum; the wire value is the same string.
+            gift: entry.gift as PmdRescueThanksGift,
             requestId: entry.requestId,
-        });
+        };
+        const answer = await this.call(
+            context => this.rescues.pmdSendRescueThanks(
+                { id: entry.jobId, pmdSendRescueThanksRequest: request }, 'response', false, { context },
+            ),
+            RescueThanksReceiptSchema,
+        );
         if (!answer || !active()) return { kind: 'unavailable' };
+        // An answer that is not our receipt proves nothing either way: keep
+        // the intent and let the receipt read settle it next visit.
         if (answer.ok) {
-            const receipt = RescueThanksReceiptSchema.safeParse(answer.body).data;
-            // An answer that is not our receipt proves nothing either way:
-            // keep the intent and let the receipt read settle it next visit.
-            if (receipt?.requestId !== entry.requestId) return { kind: 'unavailable' };
-            return this.accept(entry, receipt.thanksId, active);
+            if (answer.data.requestId !== entry.requestId) return { kind: 'unavailable' };
+            return this.accept(entry, answer.data.thanksId, active);
         }
+        if (answer.refusal === 'malformed') return { kind: 'unavailable' };
         const code = refusalOf(answer.body);
         if (!code) return { kind: 'unavailable' };
         if (code === 'already-thanked') {
@@ -247,10 +254,11 @@ export class RescueThanksService {
 
     /** The sender receipt: null when the job has none, undefined when unknown. */
     private async receipt(jobId: number): Promise<RescueThanksReceipt | null | undefined> {
-        const answer = await this.call(`/pmd/rescues/${jobId}/thanks`, 'GET');
-        if (!answer?.ok) return undefined;
-        const parsed = RescueThanksReceiptResponseSchema.safeParse(answer.body);
-        return parsed.success ? parsed.data.receipt : undefined;
+        const answer = await this.call(
+            context => this.rescues.pmdGetRescueThanksReceipt({ id: jobId }, 'response', false, { context }),
+            RescueThanksReceiptResponseSchema,
+        );
+        return answer?.ok ? answer.data.receipt : undefined;
     }
 
     private async accept(entry: SendEntry, thanksId: number, active: () => boolean): Promise<RescueThanksSendOutcome> {
@@ -352,8 +360,11 @@ export class RescueThanksService {
     async receivePending(): Promise<ReceiveEntry[]> {
         if (!this.auth.isSignedIn()) return [];
         const active = this.owner();
-        const answer = await this.call('/pmd/rescues/thanks/pending', 'GET');
-        const pending = answer?.ok ? PendingRescueThanksResponseSchema.safeParse(answer.body).data?.thanks ?? [] : [];
+        const answer = await this.call(
+            context => this.rescues.pmdListPendingRescueThanks('response', false, { context }),
+            PendingRescueThanksResponseSchema,
+        );
+        const pending = answer?.ok ? answer.data.thanks : [];
         for (const thanks of pending) {
             if (!active()) return [];
             await this.apply(thanks, active);
@@ -414,7 +425,7 @@ export class RescueThanksService {
         if (!active()) return;
         if (destination === 'declined') {
             // Left behind at a make-room panel: handed over all the same
-            await this.call(`/pmd/rescues/thanks/${thanks.id}/collect`, 'POST');
+            await this.collectCall(thanks.id);
             return;
         }
         // No room yet: still owed by the grant ledger, and collected once it lands
@@ -432,8 +443,7 @@ export class RescueThanksService {
     }
 
     private async collect(entry: ReceiveEntry, active: () => boolean): Promise<ReceiveEntry | null> {
-        const answer = await this.call(`/pmd/rescues/thanks/${entry.thanksId}/collect`, 'POST');
-        if (!answer?.ok || !active()) return null;
+        if (!(await this.collectCall(entry.thanksId)) || !active()) return null;
         const key = receiveKey(entry.thanksId);
         return this.writeJournal<ReceiveEntry | null>(active, journal => {
             const current = journal[key];
@@ -473,24 +483,26 @@ export class RescueThanksService {
         });
     }
 
-    private async call(path: string, method: 'GET' | 'POST', body?: unknown): Promise<ApiAnswer | null> {
-        try {
-            if (!this.auth.isSignedIn()) return null;
-            const res = await pmdApiFetch(path, {
-                method,
-                headers: { 'Content-Type': 'application/json' },
-                body: body === undefined ? undefined : JSON.stringify(body),
-            }, this.auth);
-            let parsed: unknown = null;
-            try {
-                parsed = await res.json();
-            } catch {
-                /* an empty or non-JSON body */
-            }
-            return { ok: res.ok, body: parsed };
-        } catch {
-            return null;
-        }
+    /**
+     * One authenticated call through the generated client (`pmdCall`), with
+     * the rescue calls' bound. Null when signed out: nothing is sent.
+     */
+    private async call<T>(send: PmdCallSend, schema?: PmdResponseSchema<T>): Promise<PmdRequestResult<T> | null> {
+        if (!this.auth.isSignedIn()) return null;
+        return pmdCall(send, { schema, timeoutMs: RESCUE_REQUEST_TIMEOUT_MS, session: this.auth });
+    }
+
+    /**
+     * Collect one thank-you: true when the server took it. Any 2xx counts,
+     * a body this build cannot read included, since the collect itself
+     * landed; anything else is collected again on a later pass.
+     */
+    private async collectCall(thanksId: number): Promise<boolean> {
+        const answer = await this.call(
+            context => this.rescues.pmdCollectRescueThanks({ id: thanksId }, 'response', false, { context }),
+        );
+        const status = answer?.status ?? null;
+        return status !== null && status >= 200 && status < 300;
     }
 
     private giftLabel(gift: RescueThanksGift): string {
