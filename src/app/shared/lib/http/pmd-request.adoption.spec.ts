@@ -24,7 +24,6 @@ interface Ceiling {
 const CEILINGS: Readonly<Record<string, Ceiling>> = {
     // Follow-up: the clock measures the round trip around the fetch itself.
     'core/services/clock/server-clock.service.ts': { pmdApiFetch: 1 },
-    'core/services/grant/gift.service.ts': { pmdRequest: 1 },
     'core/services/minecraft-link/minecraft-link.store.ts': { pmdRequest: 1 },
     'core/services/pmd-read/pmd-read.service.ts': { pmdRequest: 1 },
     'core/services/registry/registry.service.ts': { pmdApiFetch: 2 },

@@ -1,7 +1,9 @@
+import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { GIFT_ERRORS, GIFT_LIMITS, pmdXpForLevel } from '@singularity/pmd-contracts';
 import type { AcceptGiftResponse, PlayerGift, RegisteredPokemon } from '@singularity/pmd-contracts';
 import { makeDb } from '../../../../testing/fake-save-db';
+import { answerPmdApi, failPmdApiOffline, type PmdApiMethod } from '../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { DatabaseService } from '../database/database.service';
@@ -26,7 +28,10 @@ import { GiftService } from './gift.service';
  *  - each pending gift is offered once a session.
  *
  * Real SaveService over the in-memory collections, so "the roster entry"
- * means the row a save would actually hold; `fetch` is the only fake wire.
+ * means the row a save would actually hold; Angular's testing backend
+ * (`pmd-api-testing.ts`) is the only fake wire, and `http.verify()` after
+ * each test fails a request nobody answered — so a test that answers nothing
+ * also says nothing was sent.
  */
 
 const GIFT_ID = '2b0f3c1e-8d4a-4f6b-9c2d-1e3f5a7b9c0d';
@@ -82,32 +87,16 @@ const accepted = (overrides: Partial<AcceptGiftResponse> = {}): AcceptGiftRespon
     ...overrides,
 });
 
-interface Call {
-    url: string;
-    method: string;
-    /** The request body, only when one was sent. */
-    body?: string;
-    contentType?: string;
-}
-
-function json(status: number, body: unknown): Response {
-    return new Response(JSON.stringify(body), {
-        status,
-        headers: { 'Content-Type': 'application/json' },
-    });
-}
-
-const offline = () => {
-    throw new TypeError('Failed to fetch');
-};
+const MAILBOX = '/api/pmd/gifts';
+const ACCEPT = `/api/pmd/gifts/${GIFT_ID}/accept`;
+const DECLINE = `/api/pmd/gifts/${GIFT_ID}/decline`;
+const REPLY = `/api/pmd/gifts/${GIFT_ID}/reply`;
 
 describe('GiftService (#2662)', () => {
     let db: ReturnType<typeof makeDb>;
     let service: GiftService;
     let save: SaveService;
-    let calls: Call[];
-    /** The next answers, in order; a function that throws is "offline". */
-    let answers: (() => Response)[];
+    let http: HttpTestingController;
     let signedIn: boolean;
     let settled: boolean;
     let accountVersion: number;
@@ -118,28 +107,10 @@ describe('GiftService (#2662)', () => {
 
     beforeEach(() => {
         db = makeDb();
-        calls = [];
-        answers = [];
         signedIn = true;
         settled = true;
         accountVersion = 1;
         sync.markDirty.mockClear();
-
-        vi.spyOn(globalThis, 'fetch').mockImplementation(((input: RequestInfo | URL, init?: RequestInit) => {
-            const call: Call = { url: String(input), method: init?.method ?? 'GET' };
-            if (typeof init?.body === 'string') {
-                call.body = init.body;
-                call.contentType = (init.headers as Record<string, string> | undefined)?.['Content-Type'];
-            }
-            calls.push(call);
-            const next = answers.shift();
-            if (!next) return Promise.reject(new TypeError('no route'));
-            try {
-                return Promise.resolve(next());
-            } catch (error) {
-                return Promise.reject(error);
-            }
-        }) as typeof fetch);
 
         TestBed.configureTestingModule({
             providers: [
@@ -163,45 +134,65 @@ describe('GiftService (#2662)', () => {
         });
         service = TestBed.inject(GiftService);
         save = TestBed.inject(SaveService);
+        http = TestBed.inject(HttpTestingController);
     });
 
     afterEach(() => {
+        http.verify();
         vi.restoreAllMocks();
     });
+
+    /**
+     * api-time answers `method url` once the service has sent it: each answer
+     * waits for its request, since the service sends only after the session
+     * and the save have said yes. Fails when that request never comes.
+     */
+    const answer = (method: PmdApiMethod, url: string, status: number, body: unknown) =>
+        vi.waitFor(() => answerPmdApi(http, method, url, { status, body }), { interval: 1 });
+    /** `method url` never reaches api-time. */
+    const offline = (method: PmdApiMethod, url: string) => vi.waitFor(() => failPmdApiOffline(http, method, url), { interval: 1 });
+    /** Nothing has been sent to api-time, and nothing is waiting for an answer. */
+    const nothingSent = () => expect(http.match(() => true)).toEqual([]);
 
     describe('the mailbox', () => {
         it('lists pending and declined gifts, oldest first', async () => {
             const later = gift({ id: OTHER_ID, status: 'declined', createdAt: '2026-10-17T11:00:00.000Z', declinedAt: '2026-10-17T11:05:00.000Z' });
-            answers.push(() => json(200, { gifts: [later, gift()] }));
+            const state = service.refresh();
+            const request = await answer('GET', MAILBOX, 200, { gifts: [later, gift()] });
 
-            expect(await service.refresh()).toBe('ready');
-            expect(calls[0]).toEqual({ url: '/api/pmd/gifts', method: 'GET' });
+            expect(await state).toBe('ready');
+            expect(request.request.body).toBeNull();
             expect(service.gifts().map(g => g.id)).toEqual([GIFT_ID, OTHER_ID]);
         });
 
         it('never touches the network signed out', async () => {
             signedIn = false;
             expect(await service.refresh()).toBe('signed-out');
-            expect(calls).toHaveLength(0);
+            nothingSent();
         });
 
         it('says offline, or unavailable, rather than throwing', async () => {
-            answers.push(offline);
-            expect(await service.refresh()).toBe('offline');
-            answers.push(() => json(502, {}));
-            expect(await service.refresh()).toBe('unavailable');
-            answers.push(() => json(200, { gifts: 'nope' }));
-            expect(await service.refresh()).toBe('unavailable');
+            let state = service.refresh();
+            await offline('GET', MAILBOX);
+            expect(await state).toBe('offline');
+            state = service.refresh();
+            await answer('GET', MAILBOX, 502, {});
+            expect(await state).toBe('unavailable');
+            state = service.refresh();
+            await answer('GET', MAILBOX, 200, { gifts: 'nope' });
+            expect(await state).toBe('unavailable');
         });
     });
 
     describe('accept', () => {
         it('adds the Pokémon as a sealed gift entry in storage, after the 200', async () => {
-            answers.push(() => json(200, accepted()));
-            const outcome = await service.accept(GIFT_ID);
+            const pending = service.accept(GIFT_ID);
+            const request = await answer('POST', ACCEPT, 200, accepted());
+            const outcome = await pending;
 
             expect(outcome.ok).toBe(true);
-            expect(calls[0]).toEqual({ url: `/api/pmd/gifts/${GIFT_ID}/accept`, method: 'POST' });
+            // No body: the gift id is the whole request.
+            expect(request.request.body).toBeNull();
             const [entry] = await save.getRoster();
             expect(entry).toMatchObject({
                 id: REGISTER_ID,
@@ -226,82 +217,91 @@ describe('GiftService (#2662)', () => {
         it('waits for the save to settle — a restore offer on screen refuses it', async () => {
             settled = false;
             expect(await service.accept(GIFT_ID)).toEqual({ ok: false, reason: 'save-unsettled' });
-            expect(calls).toHaveLength(0);
+            nothingSent();
         });
 
         it('refuses a full roster before asking the server', async () => {
             vi.spyOn(save, 'canAddToRoster').mockResolvedValue(false);
             expect(await service.accept(GIFT_ID)).toEqual({ ok: false, reason: 'roster-full' });
-            expect(calls).toHaveLength(0);
+            nothingSent();
         });
 
         it('takes a withdrawn gift out of the mailbox and says so', async () => {
-            answers.push(() => json(200, { gifts: [gift()] }));
-            await service.refresh();
-            answers.push(() => json(409, { statusCode: 409, code: GIFT_ERRORS.withdrawn, message: GIFT_ERRORS.withdrawn }));
+            const read = service.refresh();
+            await answer('GET', MAILBOX, 200, { gifts: [gift()] });
+            await read;
+            const pending = service.accept(GIFT_ID);
+            await answer('POST', ACCEPT, 409, { statusCode: 409, code: GIFT_ERRORS.withdrawn, message: GIFT_ERRORS.withdrawn });
 
-            expect(await service.accept(GIFT_ID)).toEqual({ ok: false, reason: 'withdrawn' });
+            expect(await pending).toEqual({ ok: false, reason: 'withdrawn' });
             expect(service.gifts()).toEqual([]);
             expect(await save.getRoster()).toEqual([]);
             expect(readAcceptLedger()).toEqual([]);
         });
 
         it('keeps an unanswered accept and places it once on the replay', async () => {
-            answers.push(offline);
-            expect(await service.accept(GIFT_ID)).toEqual({ ok: false, reason: 'offline' });
+            const pending = service.accept(GIFT_ID);
+            await offline('POST', ACCEPT);
+            expect(await pending).toEqual({ ok: false, reason: 'offline' });
             expect(readAcceptLedger()).toEqual([{ giftId: GIFT_ID, userId: 7 }]);
 
-            answers.push(() => json(200, accepted({ alreadyAccepted: true })));
-            const placed = await service.recoverAccepts();
+            // The replay asks for the same gift's accept a second time.
+            const replay = service.recoverAccepts();
+            await answer('POST', ACCEPT, 200, accepted({ alreadyAccepted: true }));
+            const placed = await replay;
 
             expect(placed.map(entry => entry.id)).toEqual([REGISTER_ID]);
-            expect(calls.map(call => call.url)).toEqual([
-                `/api/pmd/gifts/${GIFT_ID}/accept`,
-                `/api/pmd/gifts/${GIFT_ID}/accept`,
-            ]);
             expect(readAcceptLedger()).toEqual([]);
 
             // A second replay of the same row adds nothing.
             recordAccept(GIFT_ID, 7);
-            answers.push(() => json(200, accepted({ alreadyAccepted: true })));
-            await service.recoverAccepts();
+            const again = service.recoverAccepts();
+            await answer('POST', ACCEPT, 200, accepted({ alreadyAccepted: true }));
+            await again;
             expect(await save.getRoster()).toHaveLength(1);
         });
 
         it('does not replay another account’s accept', async () => {
             localStorage.setItem(GIFT_ACCEPT_LEDGER_KEY, JSON.stringify([{ giftId: GIFT_ID, userId: 99 }]));
             expect(await service.recoverAccepts()).toEqual([]);
-            expect(calls).toHaveLength(0);
+            nothingSent();
         });
 
         it('does not place a Pokémon into a save whose account changed mid-accept', async () => {
-            answers.push(() => {
+            const pending = service.accept(GIFT_ID);
+            // The account moves while the accept is out, before its answer.
+            await vi.waitFor(() => {
+                const [request] = http.match({ method: 'POST', url: ACCEPT });
+                if (!request) throw new Error('no accept sent yet');
                 accountVersion = 2;
-                return json(200, accepted());
-            });
-            expect(await service.accept(GIFT_ID)).toEqual({ ok: false, reason: 'signed-out' });
+                request.flush(accepted(), { status: 200, statusText: 'OK' });
+            }, { interval: 1 });
+            expect(await pending).toEqual({ ok: false, reason: 'signed-out' });
             expect(await save.getRoster()).toEqual([]);
             // Still owed to the account it was accepted under.
             expect(readAcceptLedger()).toEqual([{ giftId: GIFT_ID, userId: 7 }]);
         });
 
         it('joins a second press onto the first', async () => {
-            answers.push(() => json(200, accepted()));
-            const [a, b] = await Promise.all([service.accept(GIFT_ID), service.accept(GIFT_ID)]);
+            const both = Promise.all([service.accept(GIFT_ID), service.accept(GIFT_ID)]);
+            // Exactly one accept is sent: `answer` fails on two.
+            await answer('POST', ACCEPT, 200, accepted());
+            const [a, b] = await both;
             expect(a).toBe(b);
-            expect(calls).toHaveLength(1);
         });
     });
 
     describe('a message-only gift (#3380)', () => {
         it('accepts with nothing placed, and no roster cap asked', async () => {
-            answers.push(() => json(200, { gifts: [note()] }));
-            await service.refresh();
+            const read = service.refresh();
+            await answer('GET', MAILBOX, 200, { gifts: [note()] });
+            await read;
             const cap = vi.spyOn(save, 'canAddToRoster').mockResolvedValue(false);
-            const read = note({ status: 'accepted' });
-            answers.push(() => json(200, { gift: read, pokemon: null, alreadyAccepted: false }));
+            const acceptedNote = note({ status: 'accepted' });
+            const pending = service.accept(GIFT_ID);
+            await answer('POST', ACCEPT, 200, { gift: acceptedNote, pokemon: null, alreadyAccepted: false });
 
-            expect(await service.accept(GIFT_ID)).toEqual({ ok: true, entry: null, gift: read });
+            expect(await pending).toEqual({ ok: true, entry: null, gift: acceptedNote });
             expect(cap).not.toHaveBeenCalled();
             expect(await save.getRoster()).toEqual([]);
             expect(service.gifts()).toEqual([]);
@@ -311,26 +311,25 @@ describe('GiftService (#2662)', () => {
 
         it('replays an unanswered accept without placing anything', async () => {
             recordAccept(GIFT_ID, 7);
-            answers.push(() => json(200, { gift: note({ status: 'accepted' }), pokemon: null, alreadyAccepted: true }));
-            expect(await service.recoverAccepts()).toEqual([]);
+            const replay = service.recoverAccepts();
+            await answer('POST', ACCEPT, 200, { gift: note({ status: 'accepted' }), pokemon: null, alreadyAccepted: true });
+            expect(await replay).toEqual([]);
             expect(readAcceptLedger()).toEqual([]);
         });
     });
 
     describe('reply', () => {
         it('sends the trimmed text as JSON and keeps the answer', async () => {
-            answers.push(() => json(200, { gifts: [note()] }));
-            await service.refresh();
+            const read = service.refresh();
+            await answer('GET', MAILBOX, 200, { gifts: [note()] });
+            await read;
             const replied = note({ reply: { text: 'More dungeons, please!', submittedAt: '2026-10-17T13:00:00.000Z' } });
-            answers.push(() => json(200, { gift: replied }));
+            const pending = service.reply(GIFT_ID, '  More dungeons, please!  ');
+            const request = await answer('POST', REPLY, 200, { gift: replied });
 
-            expect(await service.reply(GIFT_ID, '  More dungeons, please!  ')).toEqual({ ok: true, gift: replied });
-            expect(calls[1]).toEqual({
-                url: `/api/pmd/gifts/${GIFT_ID}/reply`,
-                method: 'POST',
-                body: JSON.stringify({ text: 'More dungeons, please!' }),
-                contentType: 'application/json',
-            });
+            expect(await pending).toEqual({ ok: true, gift: replied });
+            expect(request.request.body).toEqual({ text: 'More dungeons, please!' });
+            expect(request.request.headers.get('Content-Type')).toBe('application/json');
             expect(service.gifts()).toEqual([replied]);
         });
 
@@ -338,48 +337,57 @@ describe('GiftService (#2662)', () => {
             expect(await service.reply(GIFT_ID, '   ')).toEqual({ ok: false, reason: 'reply-invalid' });
             expect(await service.reply(GIFT_ID, 'x'.repeat(GIFT_LIMITS.replyMax + 1))).toEqual({ ok: false, reason: 'reply-invalid' });
             expect(await service.reply(GIFT_ID, 'nice <b>game</b>')).toEqual({ ok: false, reason: 'reply-invalid' });
-            expect(calls).toHaveLength(0);
+            nothingSent();
         });
 
         it('reads the reply codes, and keeps the gift', async () => {
-            answers.push(() => json(200, { gifts: [note()] }));
-            await service.refresh();
-            answers.push(() => json(409, { code: GIFT_ERRORS.alreadyReplied }));
-            expect(await service.reply(GIFT_ID, 'Hi!')).toEqual({ ok: false, reason: 'already-replied' });
-            answers.push(() => json(429, { statusCode: 429, message: GIFT_ERRORS.replyRateLimited }));
-            expect(await service.reply(GIFT_ID, 'Hi!')).toEqual({ ok: false, reason: 'reply-rate-limited' });
-            answers.push(() => json(400, { code: GIFT_ERRORS.replyNotRequested }));
-            expect(await service.reply(GIFT_ID, 'Hi!')).toEqual({ ok: false, reason: 'reply-not-requested' });
-            answers.push(offline);
-            expect(await service.reply(GIFT_ID, 'Hi!')).toEqual({ ok: false, reason: 'offline' });
+            const read = service.refresh();
+            await answer('GET', MAILBOX, 200, { gifts: [note()] });
+            await read;
+            let pending = service.reply(GIFT_ID, 'Hi!');
+            await answer('POST', REPLY, 409, { code: GIFT_ERRORS.alreadyReplied });
+            expect(await pending).toEqual({ ok: false, reason: 'already-replied' });
+            pending = service.reply(GIFT_ID, 'Hi!');
+            await answer('POST', REPLY, 429, { statusCode: 429, message: GIFT_ERRORS.replyRateLimited });
+            expect(await pending).toEqual({ ok: false, reason: 'reply-rate-limited' });
+            pending = service.reply(GIFT_ID, 'Hi!');
+            await answer('POST', REPLY, 400, { code: GIFT_ERRORS.replyNotRequested });
+            expect(await pending).toEqual({ ok: false, reason: 'reply-not-requested' });
+            pending = service.reply(GIFT_ID, 'Hi!');
+            await offline('POST', REPLY);
+            expect(await pending).toEqual({ ok: false, reason: 'offline' });
             expect(service.gifts()).toHaveLength(1);
         });
 
         it('says signed-out without touching the network', async () => {
             signedIn = false;
             expect(await service.reply(GIFT_ID, 'Hi!')).toEqual({ ok: false, reason: 'signed-out' });
-            expect(calls).toHaveLength(0);
+            nothingSent();
         });
     });
 
     describe('decline', () => {
         it('keeps the gift in the mailbox as declined', async () => {
-            answers.push(() => json(200, { gifts: [gift()] }));
-            await service.refresh();
+            const read = service.refresh();
+            await answer('GET', MAILBOX, 200, { gifts: [gift()] });
+            await read;
             const declined = gift({ status: 'declined', declinedAt: '2026-10-17T12:00:00.000Z' });
-            answers.push(() => json(200, { gift: declined }));
+            const pending = service.decline(GIFT_ID);
+            const request = await answer('POST', DECLINE, 200, { gift: declined });
 
-            expect(await service.decline(GIFT_ID)).toEqual({ ok: true, gift: declined });
-            expect(calls[1]).toEqual({ url: `/api/pmd/gifts/${GIFT_ID}/decline`, method: 'POST' });
+            expect(await pending).toEqual({ ok: true, gift: declined });
+            expect(request.request.body).toBeNull();
             expect(service.gifts()).toEqual([declined]);
         });
 
         it('drops a gift that was already accepted elsewhere', async () => {
-            answers.push(() => json(200, { gifts: [gift()] }));
-            await service.refresh();
-            answers.push(() => json(409, { code: GIFT_ERRORS.alreadyAccepted }));
+            const read = service.refresh();
+            await answer('GET', MAILBOX, 200, { gifts: [gift()] });
+            await read;
+            const pending = service.decline(GIFT_ID);
+            await answer('POST', DECLINE, 409, { code: GIFT_ERRORS.alreadyAccepted });
 
-            expect(await service.decline(GIFT_ID)).toEqual({ ok: false, reason: 'already-accepted' });
+            expect(await pending).toEqual({ ok: false, reason: 'already-accepted' });
             expect(service.gifts()).toEqual([]);
         });
     });
@@ -387,22 +395,24 @@ describe('GiftService (#2662)', () => {
     describe('on load', () => {
         it('offers each pending gift once a session, and never a declined one', async () => {
             const declined = gift({ id: OTHER_ID, status: 'declined', declinedAt: '2026-10-17T11:00:00.000Z' });
-            answers.push(() => json(200, { gifts: [gift(), declined] }));
-            expect((await service.takeArrivals()).map(g => g.id)).toEqual([GIFT_ID]);
+            let arrivals = service.takeArrivals();
+            await answer('GET', MAILBOX, 200, { gifts: [gift(), declined] });
+            expect((await arrivals).map(g => g.id)).toEqual([GIFT_ID]);
 
-            answers.push(() => json(200, { gifts: [gift(), declined] }));
-            expect(await service.takeArrivals()).toEqual([]);
+            arrivals = service.takeArrivals();
+            await answer('GET', MAILBOX, 200, { gifts: [gift(), declined] });
+            expect(await arrivals).toEqual([]);
         });
 
         it('offers nothing while the save is unsettled', async () => {
             settled = false;
             expect(await service.takeArrivals()).toEqual([]);
-            expect(calls).toHaveLength(0);
+            nothingSent();
         });
 
         it('announces waiting gifts on the notice banner, and the hub takes it down', async () => {
-            answers.push(() => json(200, { gifts: [gift(), gift({ id: OTHER_ID })] }));
             service.checkOnBoot();
+            await answer('GET', MAILBOX, 200, { gifts: [gift(), gift({ id: OTHER_ID })] });
             const notices = TestBed.inject(TransferNoticeService);
             await vi.waitFor(() => expect(notices.notice()).toEqual({ key: 'story.gift.notice.arrivedMany', params: { count: 2 } }));
 
@@ -419,40 +429,40 @@ describe('GiftService (#2662)', () => {
     });
     describe("the main menu's prompt", () => {
         it('reads the mailbox once a session and says a gift is waiting', async () => {
-            answers.push(() => json(200, { gifts: [gift(), note({ id: OTHER_ID })] }));
             service.promptOnMenu();
+            // The one read is a GET of the mailbox: `answer` fails on any other.
+            await answer('GET', MAILBOX, 200, { gifts: [gift(), note({ id: OTHER_ID })] });
             await vi.waitFor(() => expect(service.menuPromptKind()).toBe('gift'));
-            expect(calls).toEqual([{ url: '/api/pmd/gifts', method: 'GET' }]);
             expect(service.menuPrompt()?.map(g => g.id)).toEqual([GIFT_ID, OTHER_ID]);
 
             // Back on the menu later in the session: no second read.
             service.promptOnMenu();
             await Promise.resolve();
-            expect(calls).toHaveLength(1);
+            nothingSent();
         });
 
         it('says a message is waiting when every pending gift is a message', async () => {
-            answers.push(() => json(200, { gifts: [note()] }));
             service.promptOnMenu();
+            await answer('GET', MAILBOX, 200, { gifts: [note()] });
             await vi.waitFor(() => expect(service.menuPromptKind()).toBe('message'));
         });
 
         it('says nothing for a declined gift', async () => {
             const declined = gift({ status: 'declined', declinedAt: '2026-10-17T11:00:00.000Z' });
-            answers.push(() => json(200, { gifts: [declined] }));
             service.promptOnMenu();
+            await answer('GET', MAILBOX, 200, { gifts: [declined] });
             await vi.waitFor(() => expect(service.state()).toBe('ready'));
             expect(service.menuPrompt()).toBeNull();
         });
 
         it('a failed read is silent and is the session’s one', async () => {
-            answers.push(offline);
             service.promptOnMenu();
+            await offline('GET', MAILBOX);
             await vi.waitFor(() => expect(service.state()).toBe('offline'));
             expect(service.menuPrompt()).toBeNull();
             service.promptOnMenu();
             await Promise.resolve();
-            expect(calls).toHaveLength(1);
+            nothingSent();
         });
 
         it('reads nothing signed out, and reads once signed in', async () => {
@@ -460,65 +470,67 @@ describe('GiftService (#2662)', () => {
             service.promptOnMenu();
             await Promise.resolve();
             await Promise.resolve();
-            expect(calls).toHaveLength(0);
+            nothingSent();
 
             signedIn = true;
-            answers.push(() => json(200, { gifts: [gift()] }));
             service.promptOnMenu();
+            await answer('GET', MAILBOX, 200, { gifts: [gift()] });
             await vi.waitFor(() => expect(service.menuPromptKind()).toBe('gift'));
         });
 
         it('dismissed: gone for the session, the gift still pending, and the square does not offer it again', async () => {
-            answers.push(() => json(200, { gifts: [gift()] }));
             service.promptOnMenu();
+            await answer('GET', MAILBOX, 200, { gifts: [gift()] });
             await vi.waitFor(() => expect(service.menuPrompt()).not.toBeNull());
 
             service.dismissMenuPrompt();
             expect(service.menuPrompt()).toBeNull();
             expect(service.gifts().map(g => [g.id, g.status])).toEqual([[GIFT_ID, 'pending']]);
-            expect(calls.filter(call => call.method === 'POST')).toEqual([]);
+            expect(http.match(request => request.method === 'POST')).toEqual([]);
 
-            answers.push(() => json(200, { gifts: [gift()] }));
-            expect(await service.takeArrivals()).toEqual([]);
+            const arrivals = service.takeArrivals();
+            await answer('GET', MAILBOX, 200, { gifts: [gift()] });
+            expect(await arrivals).toEqual([]);
             service.promptOnMenu();
             expect(service.menuPrompt()).toBeNull();
         });
 
         it('opened: hands the gifts over once and marks them offered', async () => {
-            answers.push(() => json(200, { gifts: [gift()] }));
             service.promptOnMenu();
+            await answer('GET', MAILBOX, 200, { gifts: [gift()] });
             await vi.waitFor(() => expect(service.menuPrompt()).not.toBeNull());
 
             expect(service.takeMenuPrompt().map(g => g.id)).toEqual([GIFT_ID]);
             expect(service.menuPrompt()).toBeNull();
             expect(service.takeMenuPrompt()).toEqual([]);
 
-            answers.push(() => json(200, { gifts: [gift()] }));
-            expect(await service.takeArrivals()).toEqual([]);
+            const arrivals = service.takeArrivals();
+            await answer('GET', MAILBOX, 200, { gifts: [gift()] });
+            expect(await arrivals).toEqual([]);
         });
 
         it('retires when the square offers its gifts first', async () => {
-            answers.push(() => json(200, { gifts: [gift()] }));
             service.promptOnMenu();
+            await answer('GET', MAILBOX, 200, { gifts: [gift()] });
             await vi.waitFor(() => expect(service.menuPrompt()).not.toBeNull());
 
-            answers.push(() => json(200, { gifts: [gift()] }));
-            expect((await service.takeArrivals()).map(g => g.id)).toEqual([GIFT_ID]);
+            const arrivals = service.takeArrivals();
+            await answer('GET', MAILBOX, 200, { gifts: [gift()] });
+            expect((await arrivals).map(g => g.id)).toEqual([GIFT_ID]);
             expect(service.menuPrompt()).toBeNull();
         });
 
         it('speaks instead of the boot banner, never beside it', async () => {
             const notices = TestBed.inject(TransferNoticeService);
             notices.show('story.gift.notice.arrived');
-            answers.push(() => json(200, { gifts: [gift()] }));
             service.promptOnMenu();
+            await answer('GET', MAILBOX, 200, { gifts: [gift()] });
             await vi.waitFor(() => expect(service.menuPrompt()).not.toBeNull());
             expect(notices.notice()).toBeNull();
 
             // The boot read landing after it raises nothing either.
-            answers.push(() => json(200, { gifts: [gift()] }));
             service.checkOnBoot();
-            await vi.waitFor(() => expect(calls).toHaveLength(2));
+            await answer('GET', MAILBOX, 200, { gifts: [gift()] });
             await vi.waitFor(() => expect(service.state()).toBe('ready'));
             expect(notices.notice()).toBeNull();
         });
