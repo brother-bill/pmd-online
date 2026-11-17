@@ -1,8 +1,9 @@
 import { DestroyRef, Injectable, Injector, effect, inject, signal, untracked } from '@angular/core';
+import { PmdPopulationService } from '@singularity/contracts/angular';
 import type { InstallRequest } from '@singularity/pmd-contracts';
 import { take } from 'rxjs';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdCall } from '../../../shared/lib/http/pmd-call';
 import { uuidV4 } from '../lib/presence/uuid-v4';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
@@ -21,7 +22,7 @@ const INSTALL_ROW = 'main';
  *   save that predates this), a random id is written to the save database's
  *   `pmdInstall` row. Local-only, and `resetSave` keeps it (see
  *   `pmdInstallSchema`).
- * - **Sent once.** `POST /api/pmd/installs { installId }`, and `sentAt` is
+ * - **Sent once.** `POST /api/pmd/installs { installId }` (`pmdRegisterInstall`), and `sentAt` is
  *   written only when api-time has answered 2xx. A first boot offline sends
  *   on the next boot instead; once sent, no boot sends it again.
  * - **Linked on sign-in.** Whenever a session is signed in (an interactive
@@ -36,6 +37,7 @@ export class InstallIdService {
     private readonly db = inject(DatabaseService);
     private readonly save = inject(SaveService);
     private readonly auth = inject(PmdAuthService);
+    private readonly api = inject(PmdPopulationService);
     private readonly crashReports = inject(CrashReportService);
     private readonly injector = inject(Injector);
     private readonly destroyRef = inject(DestroyRef);
@@ -121,19 +123,17 @@ export class InstallIdService {
         if (doc && !doc.toJSON().sentAt) await doc.incrementalPatch({ sentAt: new Date().toISOString() });
     }
 
-    /** True when api-time took it. `signedIn`: the link, which renews a lapsed session once on a 401. */
+    /**
+     * True when api-time took it: any 2xx, whatever its body. `signedIn`: the
+     * link, which renews a lapsed session once on a 401.
+     */
     private async post(installId: string, signedIn: boolean): Promise<boolean> {
         const body: InstallRequest = { installId };
-        try {
-            const res = await pmdApiFetch('/pmd/installs', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body),
-                signal: AbortSignal.timeout(BALANCE.presence.requestTimeoutMs),
-            }, signedIn ? this.auth : undefined);
-            return res.ok;
-        } catch {
-            return false;
-        }
+        const answer = await pmdCall(
+            context => this.api.pmdRegisterInstall({ pmdInstallRequest: body }, 'response', false, { context }),
+            { timeoutMs: BALANCE.presence.requestTimeoutMs, session: signedIn ? this.auth : undefined },
+        );
+        // `malformed` without a schema is a 2xx HttpClient could not read: taken all the same.
+        return answer.ok || answer.refusal === 'malformed';
     }
 }

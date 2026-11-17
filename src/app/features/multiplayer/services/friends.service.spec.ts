@@ -1,27 +1,29 @@
+import { HttpTestingController, type TestRequest } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FRIEND_ERROR_CODES, type FriendErrorCode } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
+import { answerPmdApi, failPmdApiOffline, type PmdApiAnswer, type PmdApiMethod } from '../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
-import { FriendsService } from './friends.service';
+import { FriendsService, type FriendsActionResult } from './friends.service';
 
-function held<T>() {
-    let resolve!: (value: T) => void;
-    let reject!: (reason: unknown) => void;
-    const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
-    return { promise, resolve, reject };
-}
 const card = (userId: number) => ({ userId, teamName: 'Team', alias: 'Brave Pikachu #1234', aliasAvatar: 'Pikachu', leaderSpecies: null, rankTier: 1 });
 const friend = { ...card(2), since: '2026-10-14' };
 const request = { id: 7, from: card(2), to: card(1), createdAt: '2026-10-14' };
-const base = `${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd/friends`;
+const LIST = '/api/pmd/friends';
+const REQUESTS = `${LIST}/requests`;
+const NO_CONTENT: PmdApiAnswer = { status: 204 };
+
+/** A request held open, answered later by hand: the network error a browser reports. */
+function unreachable(held: TestRequest): void {
+    held.error(new ProgressEvent('error'), { status: 0, statusText: '' });
+}
 
 describe('FriendsService canonical account API', () => {
     let service: FriendsService;
+    let http: HttpTestingController;
     let version: ReturnType<typeof signal<number>>;
     let user: ReturnType<typeof signal<{ id: number; email: string } | null>>;
     let signedIn: ReturnType<typeof signal<boolean>>;
-    let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
     let friends: unknown;
     let requests: unknown;
 
@@ -31,17 +33,13 @@ describe('FriendsService canonical account API', () => {
         signedIn = signal(true);
         friends = { friends: [] };
         requests = { incoming: [], outgoing: [] };
-        fetchMock = vi.fn(async (url, init) => {
-            if (init?.method) return new Response(null, { status: 204 });
-            return Response.json(String(url).endsWith('/requests') ? requests : friends);
-        });
-        vi.stubGlobal('fetch', fetchMock);
         TestBed.configureTestingModule({ providers: [{ provide: PmdAuthService, useValue: {
             user, isSignedIn: signedIn, get accountVersion() { return version(); }, renewSession: async () => false,
         } }] });
+        http = TestBed.inject(HttpTestingController);
         service = TestBed.inject(FriendsService);
     });
-    afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+    afterEach(() => { http.verify(); vi.useRealTimers(); });
 
     function switchAccount(id: number | null) {
         version.update(value => value + 1);
@@ -49,23 +47,43 @@ describe('FriendsService canonical account API', () => {
         signedIn.set(id !== null);
     }
 
+    /** Both canonical list reads, answered with `friends` and `requests` as they stand. */
+    function answerLists(): TestRequest[] {
+        return [answerPmdApi(http, 'GET', LIST, { body: friends }), answerPmdApi(http, 'GET', REQUESTS, { body: requests })];
+    }
+    /** The same, once a mutation's answer has sent them. */
+    async function answerListsWhenSent(): Promise<TestRequest[]> {
+        const list = await vi.waitFor(() => answerPmdApi(http, 'GET', LIST, { body: friends }), { interval: 1 });
+        return [list, answerPmdApi(http, 'GET', REQUESTS, { body: requests })];
+    }
+    async function refreshed(): Promise<void> {
+        const done = service.refresh();
+        answerLists();
+        await done;
+    }
+    /** The one mutation out answered with a 204, and the two lists that success reloads. */
+    async function succeeded(action: Promise<FriendsActionResult>, method: PmdApiMethod, url: string): Promise<FriendsActionResult> {
+        answerPmdApi(http, method, url, NO_CONTENT);
+        await answerListsWhenSent();
+        return action;
+    }
+
     it.each([
-        ['send', '/requests', 'POST', '{"toUserId":2}'],
-        ['accept', '/requests/2/accept', 'POST', undefined],
-        ['decline', '/requests/2/decline', 'POST', undefined],
-        ['remove', '/2', 'DELETE', undefined],
-    ] as const)('uses a real empty 204 for %s and reloads both canonical lists', async (action, path, method, body) => {
-        const response = new Response(null, { status: 204 });
-        const json = vi.spyOn(response, 'json');
-        fetchMock.mockResolvedValueOnce(response);
-        expect((await service[action](2)).code).toBe('success');
-        expect(json).not.toHaveBeenCalled();
-        expect(fetchMock).toHaveBeenNthCalledWith(1, base + path, {
-            method, headers: body ? { 'Content-Type': 'application/json' } : {},
-            ...(body ? { body } : {}), credentials: 'include',
-        });
-        expect(fetchMock).toHaveBeenNthCalledWith(2, base, { credentials: 'include' });
-        expect(fetchMock).toHaveBeenNthCalledWith(3, base + '/requests', { credentials: 'include' });
+        ['send', 'POST', '/requests', { toUserId: 2 }],
+        ['accept', 'POST', '/requests/2/accept', null],
+        ['decline', 'POST', '/requests/2/decline', null],
+        ['remove', 'DELETE', '/2', null],
+    ] as const)('uses a real empty 204 for %s and reloads both canonical lists', async (action, method, path, body) => {
+        const done = service[action](2);
+        // The 204 carries no body, and none is read.
+        const { request: sent } = answerPmdApi(http, method, LIST + path, NO_CONTENT);
+        http.expectNone({ method: 'GET', url: LIST });
+        const lists = await answerListsWhenSent();
+        expect((await done).code).toBe('success');
+        expect(sent.body).toEqual(body);
+        expect(sent.headers.get('Content-Type')).toBe(body ? 'application/json' : null);
+        expect(sent.withCredentials).toBe(true);
+        expect(lists.map(({ request: read }) => [read.urlWithParams, read.withCredentials])).toEqual([[LIST, true], [REQUESTS, true]]);
         expect(service.friends()).toEqual([]);
         expect(service.unknown()).toBe(false);
         expect(service.consumeOutcome()?.key).toBe('story.friends.outcome.success');
@@ -74,11 +92,11 @@ describe('FriendsService canonical account API', () => {
 
     it('parses canonical player cards and refreshes a reverse request into mutual friendship', async () => {
         requests = { incoming: [request], outgoing: [] };
-        await service.refresh();
+        await refreshed();
         expect(service.incoming()).toEqual([request]);
         friends = { friends: [friend] };
         requests = { incoming: [], outgoing: [] };
-        await service.send(2);
+        await succeeded(service.send(2), 'POST', REQUESTS);
         expect(service.friends()).toEqual([friend]);
         expect(service.incoming()).toEqual([]);
         expect(service.outgoing()).toEqual([]);
@@ -87,7 +105,7 @@ describe('FriendsService canonical account API', () => {
     it.each(['friends', 'requests'])('rejects schema-invalid %s without calling it an empty list', async kind => {
         if (kind === 'friends') friends = { friends: [{ ...friend, userId: '2' }] };
         else requests = { incoming: [{ ...request, from: { ...card(2), rankTier: 0 } }], outgoing: [] };
-        await service.refresh();
+        await refreshed();
         expect(service.failure()?.code).toBe('invalid-response');
         expect(service.friends()).toBeNull();
         expect(service.unknown()).toBe(true);
@@ -95,124 +113,125 @@ describe('FriendsService canonical account API', () => {
 
     it('retains verified lists on transport failure and recovers to a successful empty list', async () => {
         friends = { friends: [friend] };
-        await service.refresh();
-        fetchMock.mockRejectedValueOnce(new TypeError('offline'));
-        await service.refresh();
+        await refreshed();
+        const offline = service.refresh();
+        failPmdApiOffline(http, 'GET', LIST);
+        answerPmdApi(http, 'GET', REQUESTS, { body: requests });
+        await offline;
         expect(service.offline()).toBe(true);
         expect(service.friends()).toEqual([friend]);
         friends = { friends: [] };
-        await service.refresh();
+        await refreshed();
         expect(service.failure()).toBeNull();
         expect(service.friends()).toEqual([]);
     });
 
     it('treats an unreachable api-time as offline while the account survives', async () => {
-        fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
-        await service.refresh();
+        const refresh = service.refresh();
+        failPmdApiOffline(http, 'GET', LIST);
+        failPmdApiOffline(http, 'GET', REQUESTS);
+        await refresh;
         expect(service.offline()).toBe(true);
         expect(service.unknown()).toBe(true);
-        expect((await service.send(2)).code).toBe('offline');
+        const sent = service.send(2);
+        failPmdApiOffline(http, 'POST', REQUESTS);
+        expect((await sent).code).toBe('offline');
     });
 
     it.each(['send', 'accept', 'remove'] as const)('coalesces concurrent duplicate %s while allowing another target', async action => {
-        const pending = held<Response>();
-        fetchMock.mockReturnValueOnce(pending.promise);
         const first = service[action](2);
         const second = service[action](2);
         expect(first).toBe(second);
-        await service[action](3);
-        expect(fetchMock.mock.calls.filter(([, init]) => init?.method)).toHaveLength(2);
-        pending.resolve(new Response(null, { status: 204 }));
+        const other = service[action](3);
+        // Oldest first: the one for 2, held, and the one for 3.
+        const mutations = http.match(sent => sent.method !== 'GET');
+        expect(mutations).toHaveLength(2);
+        const [held, answered] = mutations;
+        answered.flush(null, { status: 204, statusText: 'No Content' });
+        await answerListsWhenSent();
+        await other;
+        held.flush(null, { status: 204, statusText: 'No Content' });
+        await answerListsWhenSent();
         await first;
         expect(service.busy()).toEqual([]);
     });
 
     it('coalesces send and accept for the same known player', async () => {
         requests = { incoming: [request], outgoing: [] };
-        await service.refresh();
-        const pending = held<Response>();
-        fetchMock.mockReturnValueOnce(pending.promise);
+        await refreshed();
         const send = service.send(2);
         expect(service.accept(7)).toBe(send);
-        pending.resolve(new Response(null, { status: 204 }));
-        await send;
+        await succeeded(send, 'POST', REQUESTS);
     });
 
     it.each(['resolve', 'reject'] as const)('ignores a held old-account list %s and its finally', async finish => {
-        const pending = held<Response>();
-        fetchMock.mockReturnValueOnce(pending.promise);
         const old = service.refresh();
-        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+        const oldList = http.expectOne({ method: 'GET', url: LIST });
+        answerPmdApi(http, 'GET', REQUESTS, { body: requests });
         switchAccount(3);
         expect(service.friends()).toBeNull();
-        const newer = held<Response>();
-        fetchMock.mockReturnValueOnce(newer.promise);
         const current = service.refresh();
-        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
-        if (finish === 'resolve') pending.resolve(Response.json({ friends: [friend] }));
-        else pending.reject(new TypeError('offline'));
+        const newList = http.expectOne({ method: 'GET', url: LIST });
+        answerPmdApi(http, 'GET', REQUESTS, { body: requests });
+        if (finish === 'resolve') oldList.flush({ friends: [friend] });
+        else unreachable(oldList);
         await old;
         expect(service.loading()).toBe(true);
         expect(service.failure()).toBeNull();
-        newer.resolve(Response.json({ friends: [] }));
+        newList.flush({ friends: [] });
         await current;
         expect(service.loading()).toBe(false);
     });
 
     it.each(['success', 'refusal', 'transport'] as const)('ignores old action %s and cannot release a newer busy lock', async finish => {
-        const pending = held<Response>();
-        fetchMock.mockReturnValueOnce(pending.promise);
         const old = service.send(2);
-        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        const oldSend = http.expectOne({ method: 'POST', url: REQUESTS });
         switchAccount(3);
-        const newer = held<Response>();
-        fetchMock.mockReturnValueOnce(newer.promise);
         const current = service.send(2);
-        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-        if (finish === 'transport') pending.reject(new TypeError('offline'));
-        else pending.resolve(finish === 'success' ? new Response(null, { status: 204 }) : Response.json({ message: 'player-gone' }, { status: 404 }));
+        const newSend = http.expectOne({ method: 'POST', url: REQUESTS });
+        if (finish === 'transport') unreachable(oldSend);
+        else if (finish === 'success') oldSend.flush(null, { status: 204, statusText: 'No Content' });
+        else oldSend.flush({ message: 'player-gone' }, { status: 404, statusText: 'Not Found' });
         expect((await old).code).toBe('stale');
         expect(service.send(2)).toBe(current);
         expect(service.busy()).toEqual(['player:2']);
         expect(service.outcome()).toBeNull();
-        newer.resolve(new Response(null, { status: 204 }));
+        newSend.flush(null, { status: 204, statusText: 'No Content' });
+        await answerListsWhenSent();
         await current;
         expect(service.busy()).toEqual([]);
     });
 
     it('clears private cache immediately on signout and ignores late replies', async () => {
         friends = { friends: [friend] };
-        await service.refresh();
-        const pending = held<Response>();
-        fetchMock.mockReturnValueOnce(pending.promise);
+        await refreshed();
         const action = service.remove(2);
-        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+        const held = http.expectOne({ method: 'DELETE', url: `${LIST}/2` });
         switchAccount(null);
         expect(service.friends()).toBeNull();
         expect(service.outcome()).toBeNull();
         expect(service.busy()).toEqual([]);
-        pending.resolve(new Response(null, { status: 204 }));
+        held.flush(null, { status: 204, statusText: 'No Content' });
         expect((await action).code).toBe('stale');
         expect((await service.send(2)).code).toBe('signed-out');
     });
 
     it('invalidates an accepted new session even for the same principal', async () => {
         friends = { friends: [friend] };
-        await service.refresh();
+        await refreshed();
         version.update(value => value + 1);
         expect(service.friends()).toBeNull();
         expect(service.unknown()).toBe(true);
     });
 
     it('a renewal of the same account preserves a current mutation', async () => {
-        const pending = held<Response>();
-        fetchMock.mockReturnValueOnce(pending.promise);
         const action = service.send(2);
-        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        const held = http.expectOne({ method: 'POST', url: REQUESTS });
         user.set({ id: 1, email: 'private@example.test' });
-        pending.resolve(new Response(null, { status: 204 }));
+        held.flush(null, { status: 204, statusText: 'No Content' });
+        const [list] = await answerListsWhenSent();
         expect((await action).code).toBe('success');
-        expect(fetchMock).toHaveBeenNthCalledWith(2, base, { credentials: 'include' });
+        expect(list.request.withCredentials).toBe(true);
     });
 
     const statuses: Record<FriendErrorCode, number> = {
@@ -221,22 +240,24 @@ describe('FriendsService canonical account API', () => {
         'pending-outgoing-limit': 409, 'not-friends': 404, 'rate-limited': 429,
     };
     it.each(FRIEND_ERROR_CODES)('maps canonical refusal %s', async code => {
-        fetchMock.mockResolvedValueOnce(Response.json({ message: code }, { status: statuses[code] }));
-        expect((await service.send(2)).code).toBe(code);
+        const sent = service.send(2);
+        answerPmdApi(http, 'POST', REQUESTS, { status: statuses[code], body: { message: code } });
+        expect((await sent).code).toBe(code);
         expect(service.consumeOutcome()?.code).toBe(code);
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        // A refusal reloads nothing: `verify` fails any list read.
     });
 
     it.each(['2', 'Wed, 14 Oct 2026 00:00:02 GMT'])('honors Retry-After %s and allows recovery', async header => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-10-14T00:00:00Z'));
-        fetchMock.mockResolvedValueOnce(Response.json({ code: 'rate-limited' }, { status: 429, headers: { 'Retry-After': header } }));
-        expect((await service.send(2)).code).toBe('rate-limited');
+        const limited = service.send(2);
+        answerPmdApi(http, 'POST', REQUESTS, { status: 429, body: { code: 'rate-limited' }, headers: { 'Retry-After': header } });
+        expect((await limited).code).toBe('rate-limited');
         expect(service.retryAt()).toBe(Date.now() + 2000);
         expect((await service.remove(3)).code).toBe('rate-limited');
         await service.refresh();
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        http.expectNone(() => true);
         vi.advanceTimersByTime(2000);
-        expect((await service.send(2)).code).toBe('success');
+        expect((await succeeded(service.send(2), 'POST', REQUESTS)).code).toBe('success');
     });
 });

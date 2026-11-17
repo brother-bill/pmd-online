@@ -1,4 +1,6 @@
 import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, isDevMode, signal } from '@angular/core';
+import type { HttpContext } from '@angular/common/http';
+import { PmdRegisterService } from '@singularity/contracts/angular';
 import {
     ACQUISITION_CATALOG_VERSION,
     ACQUISITION_ERRORS,
@@ -63,7 +65,7 @@ import {
 } from '../database/database.service';
 import { SavePushedEvents } from '../sync/save-pushed';
 import { DeviceKeyStore, type DeviceKey } from './device-key.store';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
 import { environment } from '../../../../environments/environment';
 
 interface AttestationOwner {
@@ -419,15 +421,25 @@ export class RegistryService {
 
     // ─── transport ───
 
+    /** The generated client for every register route (`@singularity/contracts/angular`). */
+    private readonly api = inject(PmdRegisterService);
+
+    /** The generated client's options for one call on `context`. */
+    private static on(context: HttpContext): { context: HttpContext } {
+        return { context };
+    }
+
     /**
      * Signed-in, best-effort WRITE. Unlike a read this reports what the server
      * said, because the queue's decision — keep, drop, or stop sending
      * altogether — cannot be made from `null`.
+     *
+     * `path` is the route `send` POSTs to. It names the call's failure line
+     * (`setFailure`), so the Register page's keys are what they always were.
      */
     private async write<T>(
         path: string,
-        body?: unknown,
-        idempotencyKey?: string,
+        send: PmdCallSend,
         opts: { readRefusal?: boolean } = {},
     ): Promise<WriteResult<T>> {
         // A 429 the server has not yet forgiven applies to every write, not
@@ -447,55 +459,47 @@ export class RegistryService {
             this.pacing.left--;
             this.pacing.spent++;
         }
-        try {
-            if (!this.auth.isSignedIn()) return { data: null };
-            const res = await pmdApiFetch(path, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    // Preserve the legacy queue key; server idempotency is
-                    // by acquisition context for mints and row id for releases.
-                    ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
-                },
-                body: body === undefined ? undefined : JSON.stringify(body),
-            }, this.auth);
-            if (res.status === 429) {
+        if (!this.auth.isSignedIn()) return { data: null };
+        const answer = await pmdCall(send, { timeoutMs: REGISTRY.requestTimeoutMs, session: this.auth });
+        if (!answer.ok) {
+            // No answer (offline, timed out), or a 2xx whose body is not
+            // JSON: the register could not be heard. No status, so the
+            // queue keeps the write.
+            if (answer.status === null || answer.refusal === 'malformed') {
+                this.setFailure(path, { key: 'story.register.sync.unavailable' });
+                return { data: null };
+            }
+            if (answer.status === 429) {
                 // Drop this path's older `http_error`: `failure()` reports the
                 // first entry, and a stale code would outrank the sentence
                 // that explains why nothing is being sent right now.
                 this.setFailure(path, null);
-                this.backOffWrites(res);
+                this.backOffWrites(answer.retryAfter);
                 return { data: null, status: 429 };
             }
-            if (!res.ok) {
-                this.setFailure(path, {
-                    key: 'story.register.sync.http_error',
-                    status: res.status,
-                });
-                if (!opts.readRefusal) return { data: null, status: res.status };
-                const refusal: unknown = await res.json().catch(() => null);
-                return { data: null, status: res.status, refusal };
-            }
-            const result = (await res.json()) as T;
-            if (result === null) {
-                this.setFailure(path, { key: 'story.register.sync.invalid_response' });
-                return { data: null, status: res.status };
-            }
-            // Both sides of this merge wanted something here and neither
-            // replaces the other: the surfaced failure makes a 404 visible
-            // instead of a silent console line, and the invalidation is what
-            // stops the read cache serving a stale answer after a write.
-            // Only the register's OWN reads — see REGISTRY_READ_PATHS.
-            this.reads.invalidate(REGISTRY_READ_PATHS);
-            this.setFailure(path, null);
-            // The bucket is refilling, so forget the doubling. Not `_retryAt`:
-            // a success can arrive from a path the limiter never counted.
-            this.writeBackoffMs = REGISTRY.writeBackoffMs;
-            return { data: result, status: res.status };
-        } catch {
-            this.setFailure(path, { key: 'story.register.sync.unavailable' });
-            return { data: null };
+            this.setFailure(path, {
+                key: 'story.register.sync.http_error',
+                status: answer.status,
+            });
+            if (!opts.readRefusal) return { data: null, status: answer.status };
+            return { data: null, status: answer.status, refusal: answer.body };
         }
+        const result = answer.data as T | null;
+        if (result === null) {
+            this.setFailure(path, { key: 'story.register.sync.invalid_response' });
+            return { data: null, status: answer.status };
+        }
+        // Both sides of this merge wanted something here and neither
+        // replaces the other: the surfaced failure makes a 404 visible
+        // instead of a silent console line, and the invalidation is what
+        // stops the read cache serving a stale answer after a write.
+        // Only the register's OWN reads — see REGISTRY_READ_PATHS.
+        this.reads.invalidate(REGISTRY_READ_PATHS);
+        this.setFailure(path, null);
+        // The bucket is refilling, so forget the doubling. Not `_retryAt`:
+        // a success can arrive from a path the limiter never counted.
+        this.writeBackoffMs = REGISTRY.writeBackoffMs;
+        return { data: result, status: answer.status };
     }
 
     /**
@@ -503,9 +507,9 @@ export class RegistryService {
      * already does — and stop the drain in progress, because every remaining
      * write in it would be answered by the same refusal.
      */
-    private backOffWrites(res: Response): void {
+    private backOffWrites(retryAfter: string | null): void {
         const now = Date.now();
-        const wait = retryAfterDelayMs(res.headers.get('Retry-After'), this.writeBackoffMs, now);
+        const wait = retryAfterDelayMs(retryAfter, this.writeBackoffMs, now);
         this._retryAt.update(current => Math.max(current, now + wait));
         this.writeBackoffMs = Math.min(this.writeBackoffMs * 2, REGISTRY.writeMaxBackoffMs);
         this.setFailure('rate-limit', { key: 'story.register.sync.rate_limited', status: 429 });
@@ -590,13 +594,22 @@ export class RegistryService {
         // queued it.
         const slot = activeSaveSlot();
         const slotField = slot === DEFAULT_SAVE_SLOT ? {} : { slot };
-        const body =
+        // No Idempotency-Key: api-time takes none on these three routes and
+        // deduplicates by the acquisition itself (nature, slot, week). The
+        // queue's key stays local, naming the entry to dequeue.
+        const send: PmdCallSend =
             origin === 'quiz'
-                ? { nature, species, ...slotField }
+                ? ctx => this.api.pmdMintStarter(
+                    { pmdMintStarterRequest: { nature: nature!, species, ...slotField } },
+                    'response', false, RegistryService.on(ctx))
                 : origin === 'partner'
-                ? { species, ...slotField }
-                : { weekKey };
-        const res = await this.write<unknown>(path, body, queued.idempotencyKey);
+                ? ctx => this.api.pmdMintPartner(
+                    { pmdMintPartnerRequest: { species, ...slotField } },
+                    'response', false, RegistryService.on(ctx))
+                : ctx => this.api.pmdClaimRaid(
+                    { pmdClaimRaidRequest: { weekKey: weekKey! } },
+                    'response', false, RegistryService.on(ctx));
+        const res = await this.write<unknown>(path, send);
         if (res.data === null) {
             const verdict = this.verdictFor(res);
             if (verdict === 'drop') {
@@ -723,15 +736,21 @@ export class RegistryService {
         }
         const partyRunId =
             ask.partyRunId && ask.partyRunId.length <= 64 ? { partyRunId: ask.partyRunId } : {};
-        const res = await this.acquisitionWrite(
-            `${ACQUISITION_PATH}/runs`,
-            {
-                protocolVersion: ACQUISITION_PROTOCOL_VERSION,
-                catalogVersion: ACQUISITION_CATALOG_VERSION,
-                dungeonId: ask.dungeonId,
-                ...partyRunId,
-            },
-            ask.requestKey,
+        const res = await this.acquisitionWrite(`${ACQUISITION_PATH}/runs`, ctx =>
+            this.api.pmdOpenAcquisitionRun(
+                {
+                    idempotencyKey: ask.requestKey,
+                    pmdOpenAcquisitionRunRequest: {
+                        protocolVersion: ACQUISITION_PROTOCOL_VERSION,
+                        catalogVersion: ACQUISITION_CATALOG_VERSION,
+                        dungeonId: ask.dungeonId,
+                        ...partyRunId,
+                    },
+                },
+                'response',
+                false,
+                RegistryService.on(ctx),
+            ),
         );
         if ('miss' in res) return res.miss;
         const parsed = AcquisitionRunGrantSchema.safeParse(res.data);
@@ -768,15 +787,22 @@ export class RegistryService {
         });
         if (!eligibility.eligible) return { ok: false, reason: 'ineligible', code: eligibility.code };
         const path = `${ACQUISITION_PATH}/runs/${encodeURIComponent(ask.run.runKey)}/slots`;
-        const answer = this.acquisitionWrite(
-            path,
-            {
-                protocolVersion: ACQUISITION_PROTOCOL_VERSION,
-                catalogVersion: ACQUISITION_CATALOG_VERSION,
-                floor: ask.floor,
-                species: ask.species,
-            },
-            ask.requestKey,
+        const answer = this.acquisitionWrite(path, ctx =>
+            this.api.pmdReserveAcquisitionSlot(
+                {
+                    runKey: ask.run.runKey,
+                    idempotencyKey: ask.requestKey,
+                    pmdReserveAcquisitionSlotRequest: {
+                        protocolVersion: ACQUISITION_PROTOCOL_VERSION,
+                        catalogVersion: ACQUISITION_CATALOG_VERSION,
+                        floor: ask.floor,
+                        species: ask.species,
+                    },
+                },
+                'response',
+                false,
+                RegistryService.on(ctx),
+            ),
         ).then((res): AcquisitionAnswer<AcquisitionSlotGrant> => {
             if ('miss' in res) return res.miss;
             const parsed = AcquisitionSlotGrantSchema.safeParse(res.data);
@@ -806,7 +832,7 @@ export class RegistryService {
      * The player said yes to a granted offer (§3.1.9 steps 6 and 7), in the
      * order that fails closed:
      *
-     * 1. the redemption is queued, with its Idempotency-Key, BEFORE anything
+     * 1. the redemption is queued, under its queue key, BEFORE anything
      *    else — a crash after this leaves a queue entry with no roster entry,
      *    which the drain retires unposted;
      * 2. the roster entry is written FROM the grant: under `acquisitionKey`,
@@ -899,14 +925,22 @@ export class RegistryService {
     ): Promise<{ verdict: WriteVerdict; sealed?: PmdRosterEntry }> {
         const grant = queued.body;
         const path = `${ACQUISITION_PATH}/redeem`;
+        // Keys only, and no Idempotency-Key: api-time declares none here,
+        // the two keys are its own. The queue's key stays local.
         const res = await this.write<unknown>(
             path,
-            {
-                protocolVersion: ACQUISITION_PROTOCOL_VERSION,
-                slotKey: grant.slotKey,
-                acquisitionKey: grant.acquisitionKey,
-            },
-            queued.idempotencyKey,
+            ctx => this.api.pmdRedeemAcquisition(
+                {
+                    pmdRedeemAcquisitionRequest: {
+                        protocolVersion: ACQUISITION_PROTOCOL_VERSION,
+                        slotKey: grant.slotKey,
+                        acquisitionKey: grant.acquisitionKey,
+                    },
+                },
+                'response',
+                false,
+                RegistryService.on(ctx),
+            ),
             { readRefusal: true },
         );
         if (res.data === null) {
@@ -964,13 +998,12 @@ export class RegistryService {
      */
     private async acquisitionWrite(
         path: string,
-        body: unknown,
-        idempotencyKey: string,
+        send: PmdCallSend,
     ): Promise<{ data: unknown } | { miss: AcquisitionAnswer<never> }> {
         if (!this.auth.isSignedIn()) {
             return { miss: { ok: false, reason: 'signed-out', code: null } };
         }
-        const res = await this.write<unknown>(path, body, idempotencyKey, { readRefusal: true });
+        const res = await this.write<unknown>(path, send, { readRefusal: true });
         this.setFailure(path, null);
         if (res.data !== null) return { data: res.data };
         const answered = res.status !== undefined && !res.halted && res.status < 500 && res.status !== 429;
@@ -1015,10 +1048,12 @@ export class RegistryService {
         const refusedPaths: string[] = [];
         let refusedStatus: number | undefined;
         // Legacy queue entries contain batches. Each server release is
-        // idempotent by row id, so replaying a partially completed batch is safe.
+        // idempotent by row id, so replaying a partially completed batch is
+        // safe, and it takes no Idempotency-Key: the queue's stays local.
         for (const id of queued.body.ids) {
             const path = `/pmd/registry/${encodeURIComponent(id)}/release`;
-            const res = await this.write<unknown>(path, undefined, queued.idempotencyKey);
+            const res = await this.write<unknown>(path, ctx =>
+                this.api.pmdReleasePokemon({ id }, 'response', false, RegistryService.on(ctx)));
             if (res.data === null) {
                 // A row this account cannot release is not a reason to hold the
                 // REST of the batch hostage — nor to keep asking about it.
@@ -1384,31 +1419,38 @@ export class RegistryService {
      * throttled like the GET it replaces rather than out of the write bucket.
      */
     private async postAttestation(key: DeviceKey, owned: () => boolean): Promise<unknown> {
-        try {
-            if (!this.auth.isSignedIn() || !owned()) return null;
-            const res = await pmdApiFetch(ATTESTATION_PATH, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ holderKey: key.publicKey }),
-            }, this.auth);
-            if (!owned()) return null;
-            if (res.status === 429) {
-                this.nextAttestationFetchAt = Date.now() +
-                    retryAfterDelayMs(res.headers.get('Retry-After'), REGISTRY.attestationRetryMs);
-            }
-            // Reported like any refusal, a 404 included — that is a backend
-            // without the route (doc 62 §10.6 lane 2), and it leaves us with
-            // no attestation rather than falling back to the holder-less GET.
-            if (!res.ok) {
-                this.setFailure(ATTESTATION_PATH, { key: 'story.register.sync.http_error', status: res.status });
-                return null;
-            }
+        if (!this.auth.isSignedIn() || !owned()) return null;
+        const answer = await pmdCall(
+            ctx => this.api.pmdCreateHolderAttestation(
+                { pmdAttestationRequest: { holderKey: key.publicKey } },
+                'response',
+                false,
+                RegistryService.on(ctx),
+            ),
+            { timeoutMs: REGISTRY.requestTimeoutMs, session: this.auth },
+        );
+        if (!owned()) return null;
+        if (answer.ok) {
             this.setFailure(ATTESTATION_PATH, null);
-            return (await res.json()) as unknown;
-        } catch {
-            // Offline: the cache, if any, carries on. Silent, as reads are.
+            return answer.data;
+        }
+        // Offline or timed out: the cache, if any, carries on. Silent, as
+        // reads are. A 2xx that is not JSON is the route answering, with
+        // nothing we can verify.
+        if (answer.status === null) return null;
+        if (answer.refusal === 'malformed') {
+            this.setFailure(ATTESTATION_PATH, null);
             return null;
         }
+        if (answer.status === 429) {
+            this.nextAttestationFetchAt = Date.now() +
+                retryAfterDelayMs(answer.retryAfter, REGISTRY.attestationRetryMs);
+        }
+        // Reported like any refusal, a 404 included — that is a backend
+        // without the route (doc 62 §10.6 lane 2), and it leaves us with
+        // no attestation rather than falling back to the holder-less GET.
+        this.setFailure(ATTESTATION_PATH, { key: 'story.register.sync.http_error', status: answer.status });
+        return null;
     }
 
     /**

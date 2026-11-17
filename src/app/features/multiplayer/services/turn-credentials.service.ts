@@ -1,9 +1,10 @@
 import { DestroyRef, Injectable, inject } from '@angular/core';
+import { PmdWorldService } from '@singularity/contracts/angular';
 import { TURN_UNCONFIGURED_CODE, TurnCredentialsSchema, type TurnCredentials } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { MpEventLogService, type MpTurnFetchOutcome } from './mp-event-log.service';
-import { pmdRequest } from '../../../shared/lib/http/pmd-request';
+import { pmdCall } from '../../../shared/lib/http/pmd-call';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
 /** One set, and the local clock it is judged by (never the server's `expiresAt`). */
@@ -17,7 +18,8 @@ interface CachedSet {
 
 /**
  * api-time's short-lived TURN credentials (doc 52 §2.4): `GET
- * /pmd/turn-credentials` with the player's cookie session, answered with the
+ * /pmd/turn-credentials` (`pmdGetTurnCredentials`) with the player's cookie
+ * session, answered with the
  * `TurnCredentials` contract. The party room hands them to Trystero as its
  * `turnConfig`, so a pair that no direct route connects (two phones on
  * cellular, doc 52 §1) can still meet through the relay.
@@ -44,6 +46,7 @@ interface CachedSet {
 @Injectable({ providedIn: 'root' })
 export class TurnCredentialsService {
     private readonly auth = inject(PmdAuthService);
+    private readonly api = inject(PmdWorldService);
     private readonly eventLog = inject(MpEventLogService);
 
     private cached: CachedSet | null = null;
@@ -151,8 +154,7 @@ export class TurnCredentialsService {
             // An auth service that could not be asked: STUN-only too.
             return fail('error');
         }
-        const answer = await pmdRequest({
-            path: '/pmd/turn-credentials',
+        const answer = await pmdCall(context => this.api.pmdGetTurnCredentials('response', false, { context }), {
             schema: TurnCredentialsSchema,
             timeoutMs: BALANCE.turnCredentialsFetchTimeoutMs,
             session: this.auth,

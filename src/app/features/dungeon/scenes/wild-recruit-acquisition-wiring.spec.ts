@@ -10,6 +10,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EnvironmentInjector, createEnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import type { HttpRequest } from '@angular/common/http';
+import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-api-testing';
 import { DungeonScene } from './dungeon.scene';
 import { RegistryService, REGISTRY_ATTESTATION_PUBLIC_KEY } from '../../../core/services/registry/registry.service';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -43,9 +45,10 @@ import { campOwnedFlag, habitatOf } from '../../home/lib/camps/camp-housing';
  * Each player is an ACCOUNT: its own save, its own session, its own
  * `RegistryService`, in its own injector. The session is cookies, which
  * the spec cannot see on a request, so each account's work runs inside its
- * own "browser" (`cookieJar`, an AsyncLocalStorage the fake `fetch` reads):
- * a request sent with `credentials: 'include'` carries the session of the
- * account whose work sent it, and one without carries none. The fake server
+ * own "browser" (`cookieJar`, an AsyncLocalStorage the fake api-time reads
+ * behind HttpClient, `answerPmdApiAsSent`): a request sent `withCredentials`
+ * carries the session of the account whose work sent it, and one without
+ * carries none. The fake server
  * keys every run, slot and redemption on the session that asked, as
  * api-time does, so a
  * party run (§3.1.10) is two of them side by side on one server, with the
@@ -70,13 +73,10 @@ interface Call {
     body: Record<string, unknown>;
 }
 
-const reply = (status: number, value: unknown) =>
-    ({
-        ok: status < 400,
-        status,
-        json: async () => value,
-        headers: { get: () => null },
-    }) as unknown as Response;
+const reply = (status: number, value: unknown): PmdApiReply => ({ status, body: value });
+
+/** The fake api-time of the case running now, behind every account's HttpClient. */
+let server: ((request: HttpRequest<unknown>) => Promise<PmdApiReply>) | null = null;
 
 const tokenFor = (account: number) => `session-${account}`;
 
@@ -108,16 +108,16 @@ function fakeServer() {
     const now = () => new Date().toISOString();
     const refuse = (status: number, code: string) => reply(status, { statusCode: status, message: code });
 
-    const fetchImpl = async (url: string, init?: RequestInit): Promise<Response> => {
+    const handle = async (request: HttpRequest<unknown>): Promise<PmdApiReply> => {
         // No request carries a credential of its own; the cookies go only
-        // with `credentials: 'include'`.
-        if (new Headers(init?.headers).has('Authorization')) throw new Error(`Authorization header on ${String(url)}`);
-        const account = init?.credentials === 'include' ? (cookieJar.getStore()?.() ?? null) : null;
+        // with `withCredentials`.
+        if (request.headers.has('Authorization')) throw new Error(`Authorization header on ${request.url}`);
+        const account = request.withCredentials ? (cookieJar.getStore()?.() ?? null) : null;
         const token = account === null ? null : tokenFor(account);
         const offline = [...state.offline].some(account => tokenFor(account) === token);
-        if (!state.online || offline) throw new TypeError('Failed to fetch');
-        const path = String(url).replace(/^.*?\/pmd\//, '/pmd/');
-        const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+        if (!state.online || offline) return 'offline';
+        const path = request.url.replace(/^.*?\/pmd\//, '/pmd/');
+        const body = (request.body ?? {}) as Record<string, unknown>;
         calls.push({ path, token, body });
         if (!token) return refuse(401, 'unauthorized');
 
@@ -137,7 +137,7 @@ function fakeServer() {
         }
         const slot = /^\/pmd\/registry\/acquisition\/runs\/([^/]+)\/slots$/.exec(path);
         if (slot) {
-            if (state.slotHangs) return new Promise<Response>(() => undefined);
+            if (state.slotHangs) return new Promise<PmdApiReply>(() => undefined);
             if (state.slotRefusal) return refuse(409, state.slotRefusal);
             const runKey = decodeURIComponent(slot[1]);
             // Check 2: the run is THIS account's. Check 8: three a run.
@@ -191,7 +191,7 @@ function fakeServer() {
         }
         return reply(404, {});
     };
-    vi.stubGlobal('fetch', vi.fn(fetchImpl));
+    server = handle;
     const on = (suffix: string, account?: number) =>
         calls.filter(c => c.path.endsWith(suffix) && (account === undefined || c.token === tokenFor(account)));
     return {
@@ -438,14 +438,17 @@ function spreadLocalIds(): void {
 
 beforeEach(() => {
     TestBed.configureTestingModule({
-        providers: [{ provide: REGISTRY_ATTESTATION_PUBLIC_KEY, useValue: '' }],
+        providers: [
+            { provide: REGISTRY_ATTESTATION_PUBLIC_KEY, useValue: '' },
+            answerPmdApiAsSent(request => (server ? server(request) : reply(404, {}))),
+        ],
     });
 });
 
 afterEach(() => {
     for (const injector of accounts.splice(0)) injector.destroy();
+    server = null;
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
     TestBed.resetTestingModule();
 });
 

@@ -1,7 +1,9 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, inject, signal, untracked } from '@angular/core';
+import { PmdPopulationService } from '@singularity/contracts/angular';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdCall } from '../../../shared/lib/http/pmd-call';
+import { parsedBy } from '../../../shared/lib/http/pmd-request';
 import { HeartbeatScheduler } from '../lib/presence/heartbeat-scheduler';
 import { parsePopulation } from '../../../shared/lib/population/population';
 import type { Population } from '../../../shared/lib/population/population';
@@ -19,14 +21,16 @@ import type { Population } from '../../../shared/lib/population/population';
  * grace). Nothing is read while nothing shows it, and a second watcher
  * reads at once only while there is no count yet.
  *
- * A public route: no token, so a guest and a signed-in player ask the same
- * question. A failed or malformed read keeps the last good count rather
- * than blanking the counts on one dropped request; there being none yet is
- * `null`, and the counts are then not drawn at all.
+ * A public route (`pmdGetPopulation`): no session renewal, so a guest and a
+ * signed-in player ask the same question. A failed or malformed read keeps
+ * the last good count rather than blanking the counts on one dropped
+ * request; there being none yet is `null`, and the counts are then not drawn
+ * at all.
  */
 @Injectable({ providedIn: 'root' })
 export class PopulationService {
     private readonly document = inject(DOCUMENT);
+    private readonly api = inject(PmdPopulationService);
 
     private readonly current = signal<Population | null>(null);
     /** The last good count, or null before the first one. */
@@ -71,17 +75,12 @@ export class PopulationService {
     private async read(): Promise<void> {
         if (this.inFlight) return;
         this.inFlight = true;
-        try {
-            const res = await pmdApiFetch('/pmd/population', {
-                signal: AbortSignal.timeout(BALANCE.presence.requestTimeoutMs),
-            });
-            if (!res.ok) return;
-            const population = parsePopulation(await res.json());
-            if (population) this.current.set(population);
-        } catch {
-            /* offline, or api-time is down: the last count stands */
-        } finally {
-            this.inFlight = false;
-        }
+        // Offline, api-time down or a body this build cannot read: the last count stands.
+        const answer = await pmdCall(context => this.api.pmdGetPopulation('response', false, { context }), {
+            schema: parsedBy(parsePopulation),
+            timeoutMs: BALANCE.presence.requestTimeoutMs,
+        });
+        this.inFlight = false;
+        if (answer.ok) this.current.set(answer.data);
     }
 }

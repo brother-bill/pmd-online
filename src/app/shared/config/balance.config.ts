@@ -5463,6 +5463,15 @@ export const GIFTS = {
 } as const;
 
 /**
+ * The friends list (doc 19 §4): one timeout for the two list reads and the
+ * four answers (send, accept, decline, remove). Each is one api-time hop, so
+ * the Post's 6s, like a gift. One that runs out reads as offline.
+ */
+export const FRIENDS = {
+    requestTimeoutMs: 6_000,
+} as const;
+
+/**
  * Minecraft account link (Options → Minecraft): how this client paces the
  * `/minecraft/account-link` routes. The code's five-minute life, the
  * one-time disclosure and the rate buckets are api-time's; only the client's
@@ -5520,6 +5529,16 @@ export const REGISTRY = {
      * cooldown the request fires on every single walk into the square.
      */
     attestationRetryMs: 900_000,
+    /**
+     * Give up on one register request (a mint, a release, a run or slot ask,
+     * a redemption, the attestation POST) this fast. Before the generated
+     * client none was bounded but by the browser. A request that runs out
+     * reads as no answer: a queued write stays queued, and every one of these
+     * routes is idempotent, so a write that landed after all is answered with
+     * the same row on the replay. A slot ask still gives up at its own, much
+     * shorter offer deadline (`BALANCE.acquisitionSlotWaitMs`).
+     */
+    requestTimeoutMs: 8_000,
 } as const;
 
 /**
