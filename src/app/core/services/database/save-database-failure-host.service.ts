@@ -1,5 +1,5 @@
+import { UI_TEXT } from '../i18n/ui-text';
 import { Injectable, Injector, effect, inject } from '@angular/core';
-import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../dialog/dialog.service';
 import { DatabaseService } from './database.service';
 import { SaveDatabaseClosedService } from './save-database-closed';
@@ -34,6 +34,7 @@ export class SaveDatabaseFailureHostService {
     private readonly db = inject(DatabaseService);
     private readonly dialogs = inject(DialogService);
     private readonly injector = inject(Injector);
+    private readonly text = inject(UI_TEXT);
     private readonly closedSave = inject(SaveDatabaseClosedService);
     private readonly reloadPage = inject(PAGE_RELOAD);
 
@@ -65,10 +66,7 @@ export class SaveDatabaseFailureHostService {
 
     private async askToReload(closedAt: number): Promise<void> {
         const time = new Date(closedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-        // Read here rather than injected: the open-failure path above needs no
-        // translations, and is the one a broken boot depends on.
-        const translate = this.injector.get(TranslateService);
-        const t = (key: string, params?: Record<string, string>) => String(translate.instant(key, params));
+        const t = this.text;
         // `confirm` opens with `disableClose`, and a notice has no second
         // answer, so Reload is the one way out. Closed any other way (a
         // scene handoff's `closeAll`), it opens again.

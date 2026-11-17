@@ -29,6 +29,7 @@ import { provideInputGlyphDevice } from './core/services/input/input-glyph-devic
 import { providePmdAuth } from './core/services/auth/pmd-auth.providers';
 import { provideTestApiLoader } from './shell/test-api-loader';
 import { provideGameScenes } from './shell/game-scenes';
+import { provideUiText } from './core/services/i18n/ui-text';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
 import { provideRunRest } from './features/town/services/town-records.service';
@@ -90,6 +91,8 @@ export const appConfig: ApplicationConfig = {
         provideGameClock(),
         // Menus list the live party's members (`PARTY_ROSTER`).
         providePartyRoster(),
+        // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).
+        provideUiText(),
         // What a run takes from town: the café meal and a night's sleep (`RUN_MEAL`, `RUN_REST`).
         provideRunMeal(),
         provideRunRest(),
