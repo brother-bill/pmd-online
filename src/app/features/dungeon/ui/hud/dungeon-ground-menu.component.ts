@@ -8,7 +8,6 @@ import {
     effect,
     ElementRef,
     inject,
-    Injector,
     signal,
     untracked,
     viewChild,
@@ -67,7 +66,7 @@ import { DungeonRunService } from '../../services/dungeon-run.service';
 import { AudioSettingsDialogComponent } from '../../../settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { openStatusPanel } from '../dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
-import { PartySessionService } from '../../../multiplayer/services/party-session.service';
+import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
 import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
 import {
     LINK_BOX_ITEM_ID,
@@ -435,15 +434,8 @@ export class DungeonGroundMenuComponent {
      */
     private readonly activation = new LibKeyActivation();
     private readonly runService = inject(DungeonRunService);
-    private readonly injector = inject(Injector);
-    /**
-     * The party session, asked for only when the Party page lists online
-     * teammates: resolving it eagerly would build the whole session stack
-     * for every menu open, and the menu has no other use for it.
-     */
-    private get session(): PartySessionService {
-        return this.injector.get(PartySessionService);
-    }
+    /** Who is online, for the Party page. */
+    private readonly session = inject(PARTY_ROSTER);
     /**
      * One translator for the whole menu. The sticky-item copy
      * (`story.bag.sticky.*`) and the party orders (`story.party.*`) are both

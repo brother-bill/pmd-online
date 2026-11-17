@@ -4,6 +4,7 @@ import { ChatService } from '../../multiplayer/services/chat.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import {
     RHYTHM_TRANSPORT,
+    provideRhythmParty,
     createRhythmTransport,
     type RhythmRooms,
     type RhythmTransport,
@@ -306,25 +307,28 @@ describe('RHYTHM_TRANSPORT — the party room and the world’s Stadium floor as
     describe('the token', () => {
         afterEach(() => TestBed.resetTestingModule());
 
-        it('reads the party service and the mute list lazily, the mute list only for a stranger', () => {
+        it('plays over the rooms and mute list the app provides, the mute list only for a stranger', () => {
             const rooms = new FakeRooms();
             const isMuted = vi.fn(() => false);
-            const chatFactory = vi.fn(() => ({ isMuted }));
-            const partyFactory = vi.fn(() => rooms);
             TestBed.configureTestingModule({
                 providers: [
-                    { provide: PartySessionService, useFactory: partyFactory },
-                    { provide: ChatService, useFactory: chatFactory },
+                    { provide: PartySessionService, useValue: rooms },
+                    { provide: ChatService, useValue: { isMuted } },
+                    provideRhythmParty(),
                 ],
             });
             const transport: RhythmTransport = TestBed.inject(RHYTHM_TRANSPORT);
-            expect(partyFactory).not.toHaveBeenCalled();
             rooms.mates = [{ ...CAT }];
             expect(transport.peers()).toEqual(['p-cat']);
-            expect(chatFactory).not.toHaveBeenCalled();
+            expect(isMuted).not.toHaveBeenCalled();
             rooms.world = { self: 'w-me', club: new Map([EVE]) };
             expect(sorted(transport.peers())).toEqual(['p-cat', 'w-eve']);
             expect(isMuted).toHaveBeenCalledWith(EVE[1]);
+        });
+
+        it('is a solo run when the app provides no rooms', () => {
+            TestBed.configureTestingModule({});
+            expect(TestBed.inject(RHYTHM_TRANSPORT).peers()).toEqual([]);
         });
     });
 });

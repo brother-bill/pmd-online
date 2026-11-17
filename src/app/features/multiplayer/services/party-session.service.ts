@@ -9,7 +9,7 @@ import { TRADE_ACTIONS } from '../lib/trade-protocol';
 import type { TradeMessage } from '../lib/trade-protocol';
 import { connectTimeMs, joinFailureCategory } from '../lib/connection-diagnostics';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
-import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, isDevMode, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, isDevMode, signal, untracked, type Provider } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { environment } from '../../../../environments/environment';
 import { distinctUntilChanged, map } from 'rxjs';
@@ -82,27 +82,36 @@ export const RELAY_SOCKETS = new InjectionToken<() => Record<string, { readyStat
  * `JOIN_ROOM`: given `'auto'` or a world id, a connecting `WorldRoom`. A spec
  * provides a factory that hands `WorldRoom` a fake socket and plays the relay.
  *
- * The default resolves its services only when called, so injecting this
- * token costs a party-only session (and every party spec) nothing. It
- * throws when no world is configured (`WorldConfigService.url()` is empty).
+ * The app provides the real one (`provideWorldRoom()` in `app.config.ts`).
+ * Without it there is no world to open, and asking for one throws.
  */
 export const WORLD_ROOM = new InjectionToken<(world: string) => WorldRoom>('zosma world room', {
     providedIn: 'root',
-    factory: () => {
-        const injector = inject(Injector);
-        return world => {
-            const url = injector.get(WorldConfigService).url();
-            if (!url) throw new Error('WORLD_ROOM: no world is configured');
-            const tickets = injector.get(WorldTicketService);
-            return new WorldRoom({
-                url,
-                getTicket: () => tickets.ticket(),
-                build: injector.get(BuildVersionService).version(),
-                world,
-            });
-        };
+    factory: () => () => {
+        throw new Error('WORLD_ROOM: no world room is provided');
     },
 });
+
+/**
+ * Zosma world rooms over the relay. Provided once, in `app.config.ts`. The
+ * room it returns throws when no world is configured
+ * (`WorldConfigService.url()` is empty).
+ */
+export function provideWorldRoom(): Provider {
+    return {
+        provide: WORLD_ROOM,
+        useFactory: () => {
+            const config = inject(WorldConfigService);
+            const tickets = inject(WorldTicketService);
+            const build = inject(BuildVersionService);
+            return (world: string) => {
+                const url = config.url();
+                if (!url) throw new Error('WORLD_ROOM: no world is configured');
+                return new WorldRoom({ url, getTicket: () => tickets.ticket(), build: build.version(), world });
+            };
+        },
+    };
+}
 
 /**
  * Where the world side of the session stands (doc 50 §7.1 `worldState`).

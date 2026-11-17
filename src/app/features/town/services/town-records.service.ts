@@ -1,4 +1,5 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, type Provider } from '@angular/core';
+import { RUN_REST } from '../../dungeon/services/run-provisions';
 import { gameDayKey, healGameDayStamp, parseDayKey } from '@singularity/pmd-contracts';
 import { SaveService } from '../../../core/services/save/save.service';
 import type { PmdTownRecords } from '../../../core/services/database/database.service';
@@ -521,4 +522,9 @@ function homeSleepWrite(
 ): Partial<PmdTownRecords> {
     if (!sleptDay || current.home?.sleptDay === sleptDay) return {};
     return { home: { ...(current.home ?? {}), sleptDay } };
+}
+
+/** A run's night of sleep is the one this record holds. Provided once, in `app.config.ts`. */
+export function provideRunRest(): Provider {
+    return { provide: RUN_REST, useExisting: TownRecordsService };
 }
