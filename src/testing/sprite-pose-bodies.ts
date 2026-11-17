@@ -9,7 +9,7 @@
  * counter's keeper, who never does (`createStationKeeper`).
  */
 
-import type { MapRect } from '../app/features/town/scenes/district/district-map';
+import type { MapRect } from '../app/core/scenes/district-kit/district-map';
 
 /** Px from the draw point: either side, above and below. */
 export interface PoseBody {

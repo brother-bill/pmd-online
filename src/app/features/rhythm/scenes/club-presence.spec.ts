@@ -16,7 +16,7 @@ import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { accessoryDepth } from '../../dungeon/lib/dungeon-player/pokemon-accessory-rig';
 import { sortClubActor, wardrobePresence } from './club-stage';
 import { PeerGhostLayer } from '../../town/scenes/district/peer-ghosts';
-import { SHADOW_DEPTH_GAP } from '../../town/scenes/district/district-plumbing';
+import { SHADOW_DEPTH_GAP } from '../../../core/scenes/district-kit/district-plumbing';
 import type { GhostSprite, PeerGhostOptions } from '../../town/scenes/district/peer-ghosts';
 import type { GhostLabelView } from '../../town/scenes/district/town-peers';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';

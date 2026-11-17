@@ -9,10 +9,10 @@ import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint, type FurnitureDe
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_STYLES } from '../../config/home-style.config';
 import { furniture3dKind } from '../../../../shared/lib/home-layout/furniture-3d-kind';
-import { CELL_PX, propDrawBox } from '../../lib/furniture-draw';
+import { CELL_PX, propDrawBox } from '../../../../shared/lib/home-draw/furniture-draw';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
-import { yardGroundCut } from '../../lib/yard-ground';
+import { yardGroundCut } from '../../../../shared/lib/home-draw/yard-ground';
 import { home3dFurnitureArt, home3dTurnaroundArt, home3dSurfaceArt, type Home3dSheetLookup, type Home3dArt } from './home-3d-art';
 import {
     HOME_3D_WORLD_PER_PX,

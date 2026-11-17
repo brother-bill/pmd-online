@@ -70,7 +70,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Where it is",
                                     "value": [
                                         {
-                                            "text": "src/app/features/dungeon/lib/dungeon-mystery/"
+                                            "text": "src/app/shared/lib/floor-generator/"
                                         }
                                     ]
                                 },

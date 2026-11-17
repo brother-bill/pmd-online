@@ -29,7 +29,7 @@ import {
     floorGenerationProps,
     floorHasHiddenStairs,
 } from '../app/features/dungeon/lib/dungeon-generator/dungeon-generator';
-import type { Tile } from '../app/features/dungeon/lib/dungeon-mystery';
+import type { Tile } from '../app/shared/lib/floor-generator';
 import { DungeonStateManager } from '../app/features/dungeon/lib/dungeon-state';
 import { floorSeedFrom, gameplayRng, gameplaySeedForFloor, seedGameplayRng } from '../app/shared/lib/util/rng';
 import { BALANCE } from '../app/shared/config/balance.config';

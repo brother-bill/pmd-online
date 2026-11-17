@@ -64,7 +64,8 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
 import { getEmoteDef } from '../../../../multiplayer/config/emote-registry';
 import { EmoteService } from '../../../../multiplayer/services/emote.service';
-import type { ShopKind, ShopStockEntry, WaresCategory } from '../../../config/shop.config';
+import type { ShopStockEntry, WaresCategory } from '../../../config/shop.config';
+import type { ShopKind } from '../../../../../shared/types/records/shop-sales';
 import { isPlaceholderFurniture } from '../../../../../shared/config/furniture-registry';
 import { CraftingService } from '../../../services/crafting.service';
 import { isFurniturePlaced, ownedCopies } from '../../../../../shared/lib/save-repair/transfer-recovery';

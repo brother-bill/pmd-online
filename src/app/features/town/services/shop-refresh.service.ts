@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { ShopKind } from '../config/shop.config';
+import type { ShopKind } from '../../../shared/types/records/shop-sales';
 
 interface ShopRefreshRecord {
     dateUtc: string;

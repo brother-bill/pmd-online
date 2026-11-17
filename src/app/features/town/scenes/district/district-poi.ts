@@ -1,13 +1,13 @@
 import type Phaser from 'phaser';
 import type { Direction8 } from '../../../../shared/types/grid';
-import type { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
+import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { TALK_TO_KEY, interactableKey } from './district-interactables';
 import type {
     DistrictInteractable,
     InteractableLabel,
     InteractableResponse,
 } from './district-interactables';
-import type { DistrictObject, MapPoint, MapRect } from './district-map';
+import type { DistrictObject, MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 import { mountMapDecorations, objectSheetFor } from './district-props';
 import type { DistrictPropSet } from './district-props';
 

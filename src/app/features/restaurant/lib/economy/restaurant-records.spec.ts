@@ -23,7 +23,8 @@ import { RESTAURANT_RECORD_TRACKS } from '../../../../shared/config/music-regist
 import { CAFE_COSMETICS } from '../../config/restaurant-quests.config';
 import { UPGRADE_IDS, upgradeRow } from '../kitchen/kitchen-run';
 import { ownsCafeCosmetic } from './restaurant-rewards';
-import type { PmdRestaurantRecord, RestaurantDayOutcome } from './restaurant-records';
+import type { RestaurantDayOutcome } from './restaurant-records';
+import type { PmdRestaurantRecord } from './restaurant-records';
 
 const R = BALANCE.restaurant;
 const DAY = '2026-09-23';

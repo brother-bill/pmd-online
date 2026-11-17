@@ -5,17 +5,17 @@ import { TutorialSkipService } from '../../../story/services/tutorial-skip.servi
 import { StoryTextDialogComponent } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
-import { GROUND_TIMBER } from './district-ground-surfaces';
-import { loadGroundSurfaceTimber } from './district-ground-surfaces-renderer';
-import { readGroundSurfaces } from './district-map';
-import { DistrictAmbience, readAmbiencePixels } from './ambience/district-ambience';
-import type { DistrictAmbienceOptions } from './ambience/district-ambience';
+import { GROUND_TIMBER } from '../../../../core/scenes/district-kit/district-ground-surfaces';
+import { loadGroundSurfaceTimber } from '../../../../core/scenes/district-kit/district-ground-surfaces-renderer';
+import { readGroundSurfaces } from '../../../../core/scenes/district-kit/district-map';
+import { DistrictAmbience, readAmbiencePixels } from '../../../../core/scenes/district-kit/ambience/district-ambience';
+import type { DistrictAmbienceOptions } from '../../../../core/scenes/district-kit/ambience/district-ambience';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
-import type { DistrictWorldArt } from './district-descriptor';
+import type { DistrictWorldArt } from '../../../../core/scenes/district-kit/district-descriptor';
 import {
     districtTextureLedger, districtTexturePrefixes, formatTextureSweep, sweepDistrictTextures, textureRows,
 } from '../../../../shared/lib/rendering/district-texture-budget';
-import { DistrictLighting, DistrictLightingVisit } from './district-lighting';
+import { DistrictLighting, DistrictLightingVisit } from '../../../../core/scenes/district-kit/district-lighting';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import type { LightingFrame, LightingProfile, LightingTarget, LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
@@ -71,9 +71,9 @@ import type {
     StoryLine,
     StoryTextResult,
 } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './district-map';
-import { nearestWithin, promptPosition } from './district-map';
-import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from './district-descriptor';
+import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
+import { nearestWithin, promptPosition } from '../../../../core/scenes/district-kit/district-map';
+import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from '../../../../core/scenes/district-kit/district-descriptor';
 import { DistrictExitMarkers } from './district-exit-markers';
 import type { ExitSign } from './district-exit-signs';
 import { EXIT_ARROWS, exitDirectionKey, exitNameOfPromptKey, exitPromptKey, exitPromptPoint, exitSigns } from './district-exit-signs';
@@ -86,7 +86,7 @@ import {
     belowTextureKey,
     districtCacheKey,
     mountDistrictMap,
-} from './district-descriptor';
+} from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictStationDef } from './district-stations';
 import { FORGOTTEN_TINT, stationSitterPoint } from './district-stations';
 import type { DistrictInteractable, InteractableHost } from './district-interactables';
@@ -100,7 +100,7 @@ import {
 import { mountDistrictPois } from './district-poi';
 import type { DistrictPoi, PlacedPoiNpc } from './district-poi';
 import type { DistrictPropSet } from './district-props';
-import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { ChatBubbleManager } from '../../../multiplayer/lib/chat/chat-bubbles';
 import type { EmoteStage } from '../../../multiplayer/lib/chat/emote-stage';
@@ -135,11 +135,11 @@ import {
     monDepth,
     obstacleShapes,
     sortMonByFeet,
-} from './district-plumbing';
-import { addPaintingFrame } from './district-painting-frame';
+} from '../../../../core/scenes/district-kit/district-plumbing';
+import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-painting-frame';
 import { refreshWorldTextZoom, gameOf } from '../../../../shared/lib/canvas-text/canvas-text';
 import { makeWorldTextReadable } from '../../../../shared/lib/canvas-text/screen-text-size';
-import { letterboxFitZoom, mountLetterboxBackdrop } from './district-letterbox';
+import { letterboxFitZoom, mountLetterboxBackdrop } from '../../../../core/scenes/district-kit/district-letterbox';
 import { installDistrictPhysics } from './district-physics';
 import { PeerGhostLayer } from './peer-ghosts';
 import { townGhostLabel, visibleTownPeers } from './town-peers';

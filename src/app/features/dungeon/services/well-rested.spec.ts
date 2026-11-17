@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { Mock } from 'vitest';
 import { DungeonRunService } from './dungeon-run.service';
-import { TownRecordsService } from '../../town/services/town-records.service';
+import { RUN_REST } from './run-provisions';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import { DOJO_BOUTS } from '../../../shared/config/dojo/dojo.config';
@@ -28,7 +28,7 @@ describe('Well rested on a run (doc 58 §4.2, item 5)', () => {
         reported = vi.fn();
         TestBed.configureTestingModule({
             providers: [
-                { provide: TownRecordsService, useValue: { takeRested } },
+                { provide: RUN_REST, useValue: { takeRested } },
                 { provide: CrashReportService, useValue: { reportRejection: () => reported } },
             ],
         });

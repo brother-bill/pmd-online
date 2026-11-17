@@ -1,9 +1,9 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { AUTH_CONFIG, authInterceptor, provideSessionEndpoints } from '@singularity/ngx-auth';
-import { PMD_AUTH_CONFIG } from '../../../../../core/services/auth/pmd-auth.providers';
+import { PMD_AUTH_CONFIG, pmdSessionEndpoints, startPmdAuth } from '../../../../../core/services/auth/pmd-auth.providers';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { readFileSync } from 'node:fs';
-import { ApplicationRef, Component, inject, signal } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -58,6 +58,7 @@ function configureSettings(
                 return key.startsWith('story.settings.interface.') ? strings[key.split('.').at(-1)!] : key;
             }, getCurrentLang: () => activeLanguage } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+            { provide: BrobotTransferService, useValue: { startTwitchLink: vi.fn() } },
             { provide: LibGamepadService, useValue: {
                 registerAction, unregisterAction: vi.fn(), buttonEvents: () => events,
             } },
@@ -798,13 +799,13 @@ describe('Settings private sign-in methods', () => {
         TestBed.configureTestingModule({ providers: [
             provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
             { provide: AUTH_CONFIG, useValue: PMD_AUTH_CONFIG },
-            provideSessionEndpoints(() => inject(PmdAuthService).sessionEndpoints()),
+            provideSessionEndpoints(pmdSessionEndpoints),
         ] });
         TestBed.overrideProvider(PmdAuthService, { useFactory: () => new PmdAuthService() });
         const oldAccount = { id: 7, email: 'old@example.com', identities: [google, twitch] };
         const actual = TestBed.inject(PmdAuthService);
         const http = TestBed.inject(HttpTestingController);
-        actual.start();
+        TestBed.runInInjectionContext(startPmdAuth);
         http.expectOne('/api/auth/current-user').flush(oldAccount);
         await actual.sessionReady;
         dialogs = TestBed.inject(DialogService);

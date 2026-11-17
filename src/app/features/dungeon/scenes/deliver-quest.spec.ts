@@ -9,7 +9,7 @@ vi.mock('phaser', async () =>
 
 import { TestBed } from '@angular/core/testing';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
-import { Tile, TerrainType } from '../lib/dungeon-mystery';
+import { Tile, TerrainType } from '../../../shared/lib/floor-generator';
 import { getStoryQuest, storyQuestToMission, STORY_QUESTS } from '../../story/config/story-quests';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { DungeonStateManager } from '../lib/dungeon-state';

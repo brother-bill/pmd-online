@@ -9,11 +9,11 @@ import TURTLE from '../../../../../../public/zone-ambience/turtleshell-pond.json
 import { TestEventEmitter } from '../../../../../testing/phaser.mock';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { decodePng } from '../../../../shared/lib/wardrobe/wardrobe-art';
-import { parseZoneAmbienceSpec, type ZoneAmbienceDependencies } from '../../lib/zones/zone-ambience-contract';
-import { isWaterPixel } from '../district/district-water-mask';
-import { rasterWaterRegions } from '../district/ambience/water/water-regions';
-import { bakeWaterFrame } from '../district/ambience/water/water-frame';
-import { WaterRenderer, ZoneAmbienceBudget } from '../district/ambience/water/water-renderer';
+import { parseZoneAmbienceSpec, type ZoneAmbienceDependencies } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
+import { isWaterPixel } from '../../../../core/scenes/district-kit/district-water-mask';
+import { rasterWaterRegions } from '../../../../core/scenes/district-kit/ambience/water/water-regions';
+import { bakeWaterFrame } from '../../../../core/scenes/district-kit/ambience/water/water-frame';
+import { WaterRenderer, ZoneAmbienceBudget } from '../../../../core/scenes/district-kit/ambience/water/water-renderer';
 
 const ZONES = [
     { slug: 'peanut-swamp', sidecar: PEANUT, width: 528, height: 336, regions: 7,

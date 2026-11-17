@@ -3,7 +3,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { overheadStackFor } from '../../../multiplayer/lib/chat/overhead-stack';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { stillFrameName } from '../sheets/animated-prop';
-import type { SheetLoaderService } from '../sheets/sheet-loader.service';
+import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import type { EntityStatus } from '../turn-system/entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import { STATUS_META } from '../turn-system/status-engine';

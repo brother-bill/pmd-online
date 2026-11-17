@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, InjectionToken, inject, type Provider } from '@angular/core';
 import type { Mission } from '@singularity/pmd-contracts';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -61,4 +61,25 @@ export class MissionPlanAnswerService {
         }
         return this.progress.isCleared(dungeonId);
     }
+}
+
+/**
+ * What the party session answers a teammate's mission-plan request with.
+ * The session carries the question; it does not read the save. The app says
+ * the answer is this save's (`provideMissionPlanAnswers()` in
+ * `app.config.ts`). Without that the answer is no missions and not cleared,
+ * which is all a session spec needs.
+ */
+export interface MissionPlanAnswers {
+    answer(dungeonId: string): Promise<MissionPlanAnswer>;
+}
+
+export const MISSION_PLAN_ANSWERS = new InjectionToken<MissionPlanAnswers>('MISSION_PLAN_ANSWERS', {
+    providedIn: 'root',
+    factory: () => ({ answer: () => Promise.resolve({ missions: [], cleared: false }) }),
+});
+
+/** Mission-plan answers come from this save. Provided once, in `app.config.ts`. */
+export function provideMissionPlanAnswers(): Provider {
+    return { provide: MISSION_PLAN_ANSWERS, useExisting: MissionPlanAnswerService };
 }

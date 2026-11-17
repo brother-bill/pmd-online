@@ -15,7 +15,7 @@ Three quest surfaces, one shared runtime:
 2. **Story questlines** — hand-authored, per-dungeon arcs with unique rewards.
 3. **Player-rescue jobs** — rescue another player's collapsed team (the classic PMD rescue system, made real via the server).
 
-The PIGO port already understands missions: `features/dungeon/lib/dungeon-mystery/enums.ts`
+The PIGO port already understands missions: `shared/lib/floor-generator/enums.ts`
 defines `MissionType` (rescue/escort/find-item/deliver/arrest-outlaw/challenge…)
 and `MissionDestinationInfo` feeds the generator (special floor handling,
 guaranteed spawns). This plan builds the gameplay layer on top of that

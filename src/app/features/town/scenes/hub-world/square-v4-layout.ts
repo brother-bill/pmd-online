@@ -5,8 +5,8 @@ import type { HubAmbientProp } from './hub-ambient-props';
 import { anchoredPresence } from './square-presence';
 import type { PresenceAnchor, SquarePresenceMap } from './square-presence';
 import type { SquareV4Contract } from './square-v4-contract';
-import type { DistrictDescriptor } from '../district/district-descriptor';
-import type { MapPoint, MapRect, TiledMapJson } from '../district/district-map';
+import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
+import type { MapPoint, MapRect, TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
 import type { DistrictStationDef } from '../district/district-stations';
 
 /**

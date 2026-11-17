@@ -8,8 +8,8 @@ import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { HUB_DESCRIPTOR } from '../hub-world/square-stations';
 import { REGION_MAPS } from '../region/region-maps';
-import { zoneDescriptor } from '../zone/zone-descriptor';
-import type { DistrictDescriptor, DistrictExit } from './district-descriptor';
+import { zoneDescriptor } from '../../../../core/scenes/district-kit/zone-descriptor';
+import type { DistrictDescriptor, DistrictExit } from '../../../../core/scenes/district-kit/district-descriptor';
 import {
     EXIT_ARROWS,
     exitChevronTips,
@@ -23,8 +23,8 @@ import {
     isExitPromptKey,
 } from './district-exit-signs';
 import type { ExitSign } from './district-exit-signs';
-import { readDistrictMap } from './district-map';
-import type { MapRect, TiledMapJson } from './district-map';
+import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
+import type { MapRect, TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { SOUTH_DESCRIPTOR } from './landing-stations';
 

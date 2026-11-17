@@ -12,6 +12,7 @@ import { SyncService } from '../sync/sync.service';
 import { TransferNoticeService } from '../transfer/transfer-notice.service';
 import { GIFT_ACCEPT_LEDGER_KEY, readAcceptLedger, recordAccept } from './gift-rules';
 import { GiftService } from './gift.service';
+import { provideArrivalMoves } from '../../../features/dungeon/services/arrival-moves.provider';
 
 /**
  * Player gifts, the client half (#2662). What has to hold:
@@ -114,6 +115,8 @@ describe('GiftService (#2662)', () => {
 
         TestBed.configureTestingModule({
             providers: [
+                // The moveset rule the app provides: the dungeon's.
+                provideArrivalMoves(),
                 SaveService,
                 { provide: DatabaseService, useValue: db.service },
                 { provide: SyncService, useValue: sync },

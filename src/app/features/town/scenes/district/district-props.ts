@@ -1,9 +1,9 @@
-import { districtArtVisit, registerDistrictArt } from './district-lighting';
+import { districtArtVisit, registerDistrictArt } from '../../../../core/scenes/district-kit/district-lighting';
 import type { LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
 import type Phaser from 'phaser';
-import type { DistrictObject, MapPoint } from './district-map';
-import { DISTRICT_DEPTHS, districtPropDepth, sortMonByFeet } from './district-plumbing';
-import type { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
+import type { DistrictObject, MapPoint } from '../../../../core/scenes/district-kit/district-map';
+import { DISTRICT_DEPTHS, districtPropDepth, sortMonByFeet } from '../../../../core/scenes/district-kit/district-plumbing';
+import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import {
     animatedPropHandle,
     ensureAnimatedProp,

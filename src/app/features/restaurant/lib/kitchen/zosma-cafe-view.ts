@@ -2,7 +2,8 @@ import { CAFE_DEFAULT_SETTINGS, type CafeSettings } from '@singularity/pmd-contr
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DEFAULT_BLUEPRINT_ID, getBlueprint } from '../../config/restaurant/blueprints';
 import { ZOSMA_CAFE_DEFAULT_THEME, ZOSMA_CAFE_THEMES, zosmaThemePieces } from '../../config/zosma-cafe.config';
-import { unlockedDishes, type PmdRestaurantRecord } from '../economy/restaurant-records';
+import { unlockedDishes } from '../economy/restaurant-records';
+import type { PmdRestaurantRecord } from '../economy/restaurant-records';
 import { ownsCafeCosmetic } from '../economy/restaurant-rewards';
 import { cafeSettingsProblem, cafeWaitPlace, type CafeState } from './zosma-cafe';
 

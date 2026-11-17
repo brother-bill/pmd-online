@@ -1,4 +1,4 @@
-import { boxViewKey, floorTopExtension } from '../lib/box-views';
+import { boxViewKey, floorTopExtension } from '../../../shared/lib/home-draw/box-views';
 import { ensureBoxViewTextures, ensureFloorTopTexture } from './box-view-textures';
 import Phaser from 'phaser';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
@@ -18,11 +18,11 @@ import {
     turnaroundStripFrames,
     turnaroundRegionName,
     type RoomOrigin,
-} from '../lib/furniture-draw';
+} from '../../../shared/lib/home-draw/furniture-draw';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { flowerLook } from '../lib/garden';
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
-import { registerDistrictArt } from '../../town/scenes/district/district-lighting';
+import { registerDistrictArt } from '../../../core/scenes/district-kit/district-lighting';
 
 /**
  * Draw ONE placed piece (design doc 31 §2.3, ticket D2).

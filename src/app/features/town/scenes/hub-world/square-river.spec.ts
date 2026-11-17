@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import SQUARE from '../../../../../../public/maps/square.json';
-import { belowTextureKey } from '../district/district-descriptor';
-import { readDistrictMap } from '../district/district-map';
-import type { MapRect, TiledMapJson } from '../district/district-map';
-import { isWaterPixel } from '../district/district-water-mask';
+import { belowTextureKey } from '../../../../core/scenes/district-kit/district-descriptor';
+import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
+import type { MapRect, TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
+import { isWaterPixel } from '../../../../core/scenes/district-kit/district-water-mask';
 import { HUB_DESCRIPTOR, SQUARE_RIVER } from './square-stations';
 
 /**

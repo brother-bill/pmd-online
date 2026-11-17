@@ -1,4 +1,4 @@
-import type { MapPoint } from './district-map';
+import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
 import { WALKER_BODY_PX } from '../../../../shared/class/walker-body';
 
 /**

@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { Scenes } from '../../shared/enums/scenes';
 import type { LightingFrame } from '../../shared/lib/lighting/lighting.types';
-import type { ZoneAmbienceDiagnostics } from '../../features/town/lib/zones/zone-ambience-contract';
+import type { ZoneAmbienceDiagnostics } from '../../shared/lib/zone-ambience/zone-ambience-contract';
 
 export interface ZoneWaterLayerObservation {
     region: string;

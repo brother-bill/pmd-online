@@ -48,14 +48,20 @@ interface Registration {
     disposed?: boolean;
 }
 
-/** UI state is deliberately light: ordinary menus need no save/auth graph. */
+/**
+ * What a menu shows of the skip: whether it is on offer, working, open or
+ * failed, and the action its button presses. It holds no service, so an
+ * ordinary menu (and its spec) that injects it builds no save or auth graph.
+ * `TutorialSkipControlsService` writes it; the scene that owns a tutorial
+ * registers there.
+ */
 @Injectable({ providedIn: 'root' })
-export class TutorialSkipControlsService {
-    private readonly injector = inject(Injector);
+export class TutorialSkipState {
     private readonly available = signal(false);
     private readonly working = signal(false);
     private readonly menu = signal(false);
     private readonly failure = signal(false);
+    private performer: (() => Promise<void>) | null = null;
     readonly eligible = this.available.asReadonly();
     readonly busy = this.working.asReadonly();
     readonly menuOpen = this.menu.asReadonly();
@@ -63,11 +69,51 @@ export class TutorialSkipControlsService {
     readonly action: TutorialSkipAction = { eligible: this.eligible, busy: this.busy,
         request: () => this.request(), openMenu: () => this.openMenu(), menuOpen: this.menuOpen, closeMenu: () => this.closeMenu() };
     readonly visible = computed(() => this.eligible() || this.busy());
+
+    openMenu(): void { if (this.eligible() && !this.busy()) this.menu.set(true); }
+    closeMenu(): void { this.menu.set(false); }
+    /** Ask for the skip; nothing happens while no tutorial is registered. */
+    request(): Promise<void> { return this.performer ? this.performer() : Promise.resolve(); }
+
+    /** For `TutorialSkipControlsService`: the one writer of this state. */
+    readonly write = {
+        available: (value: boolean) => this.available.set(value),
+        working: (value: boolean) => this.working.set(value),
+        menu: (value: boolean) => this.menu.set(value),
+        failure: (value: boolean) => this.failure.set(value),
+        performer: (perform: (() => Promise<void>) | null) => { this.performer = perform; },
+    };
+}
+
+/** Runs a registered tutorial's skip: the warning, the admission, the settlement. */
+@Injectable({ providedIn: 'root' })
+export class TutorialSkipControlsService {
+    private readonly injector = inject(Injector);
+    private readonly auth = inject(PmdAuthService);
+    private readonly db = inject(DatabaseService);
+    private readonly skip = inject(TutorialSkipService);
+    private readonly translations = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
+    private readonly state = inject(TutorialSkipState);
+    private readonly available = this.state.write.available;
+    private readonly working = this.state.write.working;
+    private readonly menu = this.state.write.menu;
+    private readonly failure = this.state.write.failure;
+    readonly eligible = this.state.eligible;
+    readonly busy = this.state.busy;
+    readonly menuOpen = this.state.menuOpen;
+    readonly failed = this.state.failed;
+    readonly action = this.state.action;
+    readonly visible = this.state.visible;
+
+    constructor() {
+        this.state.write.performer(() => this.request());
+    }
     private current?: Registration;
 
     register(owner: TutorialSkipRegistration): () => void {
         this.current?.dispose();
-        const auth = this.injector.get(PmdAuthService), db = this.injector.get(DatabaseService);
+        const auth = this.auth, db = this.db;
         const account = auth.accountVersion, signedIn = auth.isSignedIn(), generation = db.saveGeneration;
         const lifecycle: { watch?: EffectRef } = {};
         const record: Registration = {
@@ -83,15 +129,15 @@ export class TutorialSkipControlsService {
                 lifecycle.watch?.destroy(); owner.scene.events.off('update', refresh);
                 owner.scene.events.off('shutdown', record.dispose); owner.scene.events.off('destroy', record.dispose);
                 record.warning?.close(false);
-                if (this.current === record) { this.current = undefined; this.available.set(false); this.working.set(false); this.menu.set(false); this.failure.set(false); }
+                if (this.current === record) { this.current = undefined; this.available(false); this.working(false); this.menu(false); this.failure(false); }
             },
         };
         const refresh = () => {
             if (this.current !== record) return;
             if (!record.active()) { record.dispose(); return; }
-            this.available.set(owner.eligible() || ((record.admitted || record.admitting) && record.failed));
+            this.available(owner.eligible() || ((record.admitted || record.admitting) && record.failed));
         };
-        this.current = record; this.failure.set(false); refresh();
+        this.current = record; this.failure(false); refresh();
         if (this.current !== record) return record.dispose;
         owner.scene.events.on('update', refresh);
         owner.scene.events.once('shutdown', record.dispose); owner.scene.events.once('destroy', record.dispose);
@@ -99,8 +145,8 @@ export class TutorialSkipControlsService {
         return record.dispose;
     }
 
-    openMenu(): void { if (this.eligible() && !this.busy()) this.menu.set(true); }
-    closeMenu(): void { this.menu.set(false); }
+    openMenu(): void { this.state.openMenu(); }
+    closeMenu(): void { this.state.closeMenu(); }
 
     request(): Promise<void> {
         const record = this.current;
@@ -109,21 +155,21 @@ export class TutorialSkipControlsService {
         if (!this.eligible()) return Promise.resolve();
         const work = this.perform(record).finally(() => {
             if (record.request === work) record.request = undefined;
-            if (this.current === record) this.working.set(false);
+            if (this.current === record) this.working(false);
         });
         record.request = work; return work;
     }
 
     private async perform(record: Registration): Promise<void> {
-        this.menu.set(false); this.working.set(true); this.failure.set(false);
-        const core = this.injector.get(TutorialSkipService);
+        this.menu(false); this.working(true); this.failure(false);
+        const core = this.skip;
         const focus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         try {
             if (!record.admitted) {
                 if (!record.admitting) {
-                    const trans = this.injector.get(TranslationService);
+                    const trans = this.translations;
                     const material = (itemId: string) => TUTORIAL_REWARD.materials.find(row => row.itemId === itemId)?.qty ?? 0;
-                    record.warning = this.injector.get(DialogService).open<ConfirmDialogComponent, ConfirmData, boolean>(ConfirmDialogComponent, {
+                    record.warning = this.dialogs.open<ConfirmDialogComponent, ConfirmData, boolean>(ConfirmDialogComponent, {
                         role: 'alertdialog', disableClose: false, restoreFocus: false,
                         data: { title: trans.instant('story.tutorial.skip.title'),
                             body: trans.instant('story.tutorial.skip.warning', { money: TUTORIAL_REWARD.money, rp: TUTORIAL_REWARD.rp,
@@ -158,7 +204,7 @@ export class TutorialSkipControlsService {
         } catch {
             if (!record.admitted && !record.admitting) record.owner.restore();
             record.failed = true;
-            if (this.current === record && record.active()) { this.failure.set(true); this.available.set(true); }
+            if (this.current === record && record.active()) { this.failure(true); this.available(true); }
         } finally {
             if (this.current === record && record.active() && focus?.isConnected) focus.focus({ preventScroll: true });
         }

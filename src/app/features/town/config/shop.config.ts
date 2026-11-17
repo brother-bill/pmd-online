@@ -12,6 +12,7 @@ import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory, waresAccessories } from
 import type { AccessoryDefinition } from '../../../shared/lib/sprites/accessory-pose';
 import { ACCESSORY_SLOTS } from '../../../shared/lib/sprites/accessory-pose';
 import { shuffleInPlace } from '../../../shared/lib/util/rng';
+import type { ShopKind } from '../../../shared/types/records/shop-sales';
 
 /**
  * Kecleon shop economy (design doc 08 §3). Prices and shop weights for the
@@ -187,16 +188,6 @@ const MAX_STOCK = 10;
 /** The TM counter (purple Kecleon) carries fewer, pricier entries. */
 const TM_MIN_STOCK = 4;
 const TM_MAX_STOCK = 6;
-
-/**
- * The shop brothers split the counter like the original game: green
- * Kecleon sells consumables/held items, purple Kecleon sells TMs.
- *
- * 'wares' (doc 22 §5.2) is the fourth counter — the cousin, who has
- * opinions about that — and sells home furniture. Its swatch catalogue is
- * NOT part of the daily roll; see `unlockedSwatches`.
- */
-export type ShopKind = 'items' | 'tms' | 'megas' | 'wares';
 
 /**
  * The day's shop stock, seeded by hash(dateUtc + 'shop') so every player

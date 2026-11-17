@@ -4,7 +4,7 @@ import { CLUB_MARQUEE, ClubMarquee, chaseStep, clubLightStrength, marqueeLayout 
 import type { MarqueeHost } from './club-marquee';
 import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { DISTRICT_LIGHTING_DEPTHS } from './district-plumbing';
+import { DISTRICT_LIGHTING_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 
 vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
 

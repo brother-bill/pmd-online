@@ -1,11 +1,11 @@
 import type Phaser from 'phaser';
 import type { AssetService } from '../../../../core/services/asset.service';
-import type { DistrictAnimLayer } from './district-map';
-import { mountAnimLayer } from './district-anim-layer';
-import type { MountedAnimLayer } from './district-anim-layer';
-import { districtArtVisit, registerDistrictArt } from './district-lighting';
-import { DISTRICT_DEPTHS } from './district-plumbing';
-import { addPaintingFrame } from './district-painting-frame';
+import type { DistrictAnimLayer } from '../../../../core/scenes/district-kit/district-map';
+import { mountAnimLayer } from '../../../../core/scenes/district-kit/district-anim-layer';
+import type { MountedAnimLayer } from '../../../../core/scenes/district-kit/district-anim-layer';
+import { districtArtVisit, registerDistrictArt } from '../../../../core/scenes/district-kit/district-lighting';
+import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
+import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-painting-frame';
 import { PIER_DECK, pierPlankFrame } from './landing-stations';
 import { BALANCE } from '../../../../shared/config/balance.config';
 

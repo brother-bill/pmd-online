@@ -1,13 +1,11 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, type Provider } from '@angular/core';
+import { RUN_REST } from '../../dungeon/services/run-provisions';
 import { gameDayKey, healGameDayStamp, parseDayKey } from '@singularity/pmd-contracts';
 import { SaveService } from '../../../core/services/save/save.service';
 import type { PmdTownRecords } from '../../../core/services/database/database.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import {
-    emptyFishingRecord,
-    fishingRecordForDay,
-    type PmdFishingRecord,
-} from '../../fishing/lib/fishing-records';
+import { emptyFishingRecord, fishingRecordForDay } from '../../fishing/lib/fishing-records';
+import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
 import {
     dojoRecordForDay,
     dojoTicketsFor,
@@ -28,9 +26,9 @@ import {
     type PmdDailyRecord,
 } from '../../../shared/lib/records/daily-records';
 import { daysBetweenKeys, emptyGardenRecord } from '../../home/lib/garden';
-import type { PmdGardenRecord } from '../../home/lib/garden';
+import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import { pickupStamps } from '../../home/lib/camp-pickups';
-import type { PickupStamps } from '../../home/lib/camp-pickups';
+import type { PickupStamps } from '../../../shared/types/records/pickups';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DOJO_BELTS } from '../../../shared/config/dojo/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo/dojo.config';
@@ -521,4 +519,9 @@ function homeSleepWrite(
 ): Partial<PmdTownRecords> {
     if (!sleptDay || current.home?.sleptDay === sleptDay) return {};
     return { home: { ...(current.home ?? {}), sleptDay } };
+}
+
+/** A run's night of sleep is the one this record holds. Provided once, in `app.config.ts`. */
+export function provideRunRest(): Provider {
+    return { provide: RUN_REST, useExisting: TownRecordsService };
 }

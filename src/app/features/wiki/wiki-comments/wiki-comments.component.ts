@@ -774,6 +774,7 @@ export class WikiCommentsComponent {
         // and asking a destroyed injector for a service throws NG0205 into
         // nothing that can catch it.
         if (this.destroyRef.destroyed) return;
+        // eslint-disable-next-line pmd/no-injector-get -- the class exists only once its import() resolved
         this.injector.get(DialogService).open(SignInDialogComponent, undefined, { scaled: false });
     }
 

@@ -1,4 +1,4 @@
-import { Injectable, Injector, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { LOG_SIDES, type LogLine, type LogParamValue } from '../../../shared/lib/log-line/log-line';
 import type { TurnMessage } from '../lib/turn-system/entity-types';
 import type { DojoStartPayload, RunStartPayload } from '../../multiplayer/lib/protocol';
@@ -52,8 +52,7 @@ import { tutorialDungeonDef } from '../../story/config/tutorial.config';
 import { isStoryRunId, storyRun } from '../../story/config/story-runs.config';
 import { storyMissionTally, type PartyStoryWord, type StoryMissionTally } from '../../story/lib/party-story';
 import type { StoryRunDef } from '../../story/config/story-runs.config';
-import { TownRecordsService } from '../../town/services/town-records.service';
-import { RestaurantRecordsService } from '../../restaurant/services/restaurant-records.service';
+import { RUN_MEAL, RUN_REST } from './run-provisions';
 import {
     cafeMealFloorsLeft,
     cafeMealLastFloor,
@@ -306,8 +305,9 @@ export class DungeonRunService {
     readonly sparring = this._sparring.asReadonly();
     private _resume: RunResume | null = null;
     private readonly crashReports = inject(CrashReportService);
-    /** Reached lazily: specs that only start runs never open the save. */
-    private readonly injector = inject(Injector);
+    /** What the run takes from town (`RUN_MEAL`, `RUN_REST`). */
+    private readonly meal = inject(RUN_MEAL);
+    private readonly rest = inject(RUN_REST);
 
     /**
      * Well rested (doc 58 §4.2, item 5) for THIS run: the max-belly bonus,
@@ -761,8 +761,7 @@ export class DungeonRunService {
         if (!this._mealArmed) return this.cafeMealOn(floor);
         this._mealArmed = false;
         const run = this._restedRun;
-        const dish = await this.injector
-            .get(RestaurantRecordsService)
+        const dish = await this.meal
             .takeMeal()
             .catch((error: unknown) => {
                 this.crashReports.reportRejection('dungeon-run/cafe-meal')(error);
@@ -790,8 +789,7 @@ export class DungeonRunService {
         if (!this._restedArmed) return this._restedBellyBonus;
         this._restedArmed = false;
         const run = this._restedRun;
-        const rested = await this.injector
-            .get(TownRecordsService)
+        const rested = await this.rest
             .takeRested()
             .catch((error: unknown) => {
                 this.crashReports.reportRejection('dungeon-run/rested')(error);

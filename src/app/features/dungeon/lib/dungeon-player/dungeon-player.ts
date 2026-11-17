@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { Scene } from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS, tileToWorld } from '../../config/dungeon.config';
-import { DungeonConfig } from '../../config/dungeon.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import type { Subscription } from 'rxjs';
 import { Subject, merge, take, tap } from 'rxjs';

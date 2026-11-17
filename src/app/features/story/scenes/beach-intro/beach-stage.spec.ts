@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BEACH_STAGE, PLACEHOLDER_BANDS, beachCoverRect, paintPlaceholderBeach } from './beach-stage';
 import { centredWorldView, offViewPoint } from '../../../dungeon/lib/cutscene/off-view';
 import { GAME_HEIGHT, gameWidthForViewport } from '../../../../core/components/phaser-game/game-aspect';
-import { extractWaterMask, isWaterPixel } from '../../../town/scenes/district/district-water-mask';
-import { waterShimmerFrame } from '../../../town/scenes/district/district-water-shimmer';
+import { extractWaterMask, isWaterPixel } from '../../../../core/scenes/district-kit/district-water-mask';
+import { waterShimmerFrame } from '../../../../core/scenes/district-kit/district-water-shimmer';
 import { BALANCE } from '../../../../shared/config/balance.config';
 
 /**

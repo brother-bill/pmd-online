@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getHouse } from '../config/house-registry';
-import { CELL_PX } from '../lib/furniture-draw';
+import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import {
     boundHomeSnapshot,
     homeSnapshotBytes,
@@ -17,7 +17,7 @@ import {
     yardRadius,
 } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
-import type { ColliderSpec, DistrictObject } from '../../town/scenes/district/district-map';
+import type { ColliderSpec, DistrictObject } from '../../../core/scenes/district-kit/district-map';
 import {
     blockedYardCells,
     footprintYardCells,
@@ -29,7 +29,7 @@ import {
 } from './base-ground';
 import { reconcileRooms } from '../lib/layout-reconcile';
 import { yardStructureDepth, yardWalkerDepth } from './yard-set';
-import { DISTRICT_DEPTHS } from '../../town/scenes/district/district-plumbing';
+import { DISTRICT_DEPTHS } from '../../../core/scenes/district-kit/district-plumbing';
 
 /**
  * The ground a base owns, and what rides to a visitor (doc 33 §3, W5a).

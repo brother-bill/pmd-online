@@ -1,19 +1,5 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
-
-export const DungeonConfig = {
-    TILE: {
-        //px
-        TILE_SIZE: 24,
-        PATCHED: {
-            FLOOR_MAX_X: 136,
-            FLOOR_MAX_Y: 78,
-        },
-        ORIGINAL: {
-            FLOOR_MAX_X: 56,
-            FLOOR_MAX_Y: 32,
-        },
-    },
-} as const;
+import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 
 /** Tile index → world px at the tile CENTER (sprites anchor mid-tile). */
 export function tileToWorld(t: number): number {
@@ -33,9 +19,3 @@ export function worldToTile(w: number): number {
  */
 export const FACE_IN_PLACE_KEYS = ['Z', 'C', 'R'] as const;
 export const FACE_IN_PLACE_BUTTON = LibGamepadButton.Y;
-
-// Use this instead of separate config files
-export const PatchDungeonGeneration = false;
-export const DungeonTileConfig = PatchDungeonGeneration
-    ? DungeonConfig.TILE.PATCHED
-    : DungeonConfig.TILE.ORIGINAL;

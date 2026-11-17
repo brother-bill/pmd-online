@@ -3654,7 +3654,7 @@ export const BALANCE = {
      * The yard pane — the editor's yard, drawn in the room scene and the 3D
      * view (owner playtest 2026-10-07: "is the yard supposed to have the
      * same tiling as the room?"). It is outdoors: the camp's own painting
-     * under the grid (`features/home/lib/yard-ground.ts`), no wall, no trim,
+     * under the grid (`shared/lib/home-draw/yard-ground.ts`), no wall, no trim,
      * and the town's day/night lighting instead of a style's ambient.
      *
      *  - `marginPx`: how much of the camp is drawn round the grid, each

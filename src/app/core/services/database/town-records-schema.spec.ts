@@ -1,6 +1,6 @@
 import { pmdTownRecordsSchema } from './database.schema';
 import type { PmdHomeRecord, PmdTownRecords } from './database.service';
-import type { PmdFishingRecord } from '../../../features/fishing/lib/fishing-records';
+import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdDojoRecord } from '../../../shared/lib/records/dojo-tickets';
 import type { PmdDailyRecord } from '../../../shared/lib/records/daily-records';

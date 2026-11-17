@@ -11,7 +11,7 @@ import {
     MajorGenerationType,
     MinorGenerationType,
     TerrainType,
-} from '../../../lib/dungeon-mystery';
+} from '../../../../../shared/lib/floor-generator';
 import { AppEvents, EventBus } from '../../../../../shared/events';
 import { BehaviorSubject } from 'rxjs';
 import type { DungeonGenerationResult, GenerationStep } from '../../../../../shared/types/dungeon-generation';

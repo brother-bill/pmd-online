@@ -64,6 +64,7 @@ export class AuthFlowHostService {
         if (SIGNED_IN_RESULTS.has(result) && this.auth.flowResult() === result && this.auth.isSignedIn() && !this.auth.onSignedIn) {
             // Closing the dialog while the session was confirmed must not skip save reconciliation.
             const { SyncService } = await import('../sync/sync.service');
+            // eslint-disable-next-line pmd/no-injector-get -- the class exists only once its import() resolved
             await this.injector.get(SyncService).resolveOnLogin();
         }
     }

@@ -16,7 +16,8 @@ import {
     type QuestClaim,
     type QuestDayFacts,
 } from './restaurant-quests';
-import { emptyRestaurantRecord, restaurantRecordOf, type PmdRestaurantRecord } from './restaurant-records';
+import { emptyRestaurantRecord, restaurantRecordOf } from './restaurant-records';
+import type { PmdRestaurantRecord } from './restaurant-records';
 
 /** The game day both the board and the budget are keyed on (#1453). */
 const DAY = '2026-09-23';

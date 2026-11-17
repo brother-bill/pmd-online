@@ -2,7 +2,7 @@ import type { Home3dActorFrame, Home3dRoomFrame } from '../../services/home-3d-o
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
-import { CELL_PX } from '../../lib/furniture-draw';
+import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 

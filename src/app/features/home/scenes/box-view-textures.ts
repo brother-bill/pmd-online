@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import { boxViewKey, composeBoxView, composeFloorTop } from '../lib/box-views';
+import { boxViewKey, composeBoxView, composeFloorTop } from '../../../shared/lib/home-draw/box-views';
 
 /** Compose once the base picture is loaded; each scene's registry owns its cache. */
 export function ensureBoxViewTextures(scene: Phaser.Scene, def: FurnitureDef, baseKey: string): void {

@@ -1,17 +1,17 @@
-import { DistrictAmbience, readAmbiencePixels } from '../../../town/scenes/district/ambience/district-ambience';
+import { DistrictAmbience, readAmbiencePixels } from '../../../../core/scenes/district-kit/ambience/district-ambience';
 import { BOSS_ARENA_AMBIENCE } from '../../config/boss-arena-ambience.config';
-import { nativeCoverZoneAmbiencePresentation } from '../../../town/lib/zones/zone-ambience-presentation';
+import { nativeCoverZoneAmbiencePresentation } from '../../../../shared/lib/zone-ambience/zone-ambience-presentation';
 import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';
-import type { SheetLoaderService } from '../sheets/sheet-loader.service';
+import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import type { GameObjects, Scene } from 'phaser';
 import { mountPagedZoneAnimation } from '../../../town/lib/zones/zone-paged-animation';
 import { liveZoneAnimation } from '../../../town/lib/zones/live-zone-animation';
 import type { LiveZoneAnimation } from '../../../town/lib/zones/live-zone-animation';
 import { onReducedMotionChange } from '../../../../shared/lib/motion/reduced-motion';
 import { BOSS_ARENAS } from '../../config/boss-arenas.config';
-import { DungeonConfig } from '../../config/dungeon.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { ZONE_REGISTRY, type ZoneRegistryEntry } from '../../../../shared/config/zones/zone-registry';
-import { TerrainType } from '../dungeon-mystery';
+import { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { BossArena } from './boss-arena-builder';
 
 export interface BossArenaBackdropObjectObservation {

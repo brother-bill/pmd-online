@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { belowTextureKey } from '../district/district-descriptor';
-import type { DistrictDescriptor } from '../district/district-descriptor';
+import { belowTextureKey } from '../../../../core/scenes/district-kit/district-descriptor';
+import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { HubWorldScene } from './hub-world.scene';
 import { SQUARE_LAYOUT, squareV5Layout } from './square-layout';

@@ -5,12 +5,12 @@ import { LibSoundFxService } from '@singularity/ngx-ui';
 import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from '../../town/scenes/district/district.scene';
 import type { DistrictStationDef } from '../../town/scenes/district/district-stations';
-import type { DistrictDescriptor } from '../../town/scenes/district/district-descriptor';
-import { districtCacheKey } from '../../town/scenes/district/district-descriptor';
-import type { MapPoint } from '../../town/scenes/district/district-map';
+import type { DistrictDescriptor } from '../../../core/scenes/district-kit/district-descriptor';
+import { districtCacheKey } from '../../../core/scenes/district-kit/district-descriptor';
+import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 import { TableProp } from '../../town/scenes/hub-world/table-prop';
 import { INTERIOR_DEPTHS } from '../../home/scenes/interior-set';
-import { districtPropDepth } from '../../town/scenes/district/district-plumbing';
+import { districtPropDepth } from '../../../core/scenes/district-kit/district-plumbing';
 import { queueKitchenSfx } from '../config/kitchen-sfx.config';
 import {
     CAFE_ATLAS,
@@ -42,9 +42,11 @@ import {
     type CafeDevRefusal,
 } from '../../dev-tools/services/cafe-dev-actions';
 import { checkpointOf } from '../lib/kitchen/kitchen-run';
-import type { CheckpointMeta, RestaurantCheckpoint } from '../lib/kitchen/kitchen-run';
+import type { CheckpointMeta } from '../lib/kitchen/kitchen-run';
+import type { RestaurantCheckpoint } from '../lib/kitchen/kitchen-run';
 import { cafeLevel, unlockedDishes } from '../lib/economy/restaurant-records';
-import type { PmdRestaurantRecord, RestaurantPayout } from '../lib/economy/restaurant-records';
+import type { RestaurantPayout } from '../lib/economy/restaurant-records';
+import type { PmdRestaurantRecord } from '../lib/economy/restaurant-records';
 import { cafeStyle } from '../lib/economy/restaurant-rewards';
 import type { CafeCosmeticDef } from '../config/restaurant-quests.config';
 import { SpindaShopComponent } from '../ui/spinda-shop/spinda-shop.component';

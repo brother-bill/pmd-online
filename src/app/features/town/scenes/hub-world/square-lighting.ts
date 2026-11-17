@@ -3,7 +3,7 @@ import type { CutsceneStage } from '../../../dungeon/lib/cutscene/cutscene-stage
 import type {
     BuildingShadow, GroundPool, LightingProfile, LightingRegistration, LightingSprite, Point, WindowSeed,
 } from '../../../../shared/lib/lighting/lighting.types';
-import { DISTRICT_LIGHTING_DEPTHS } from '../district/district-plumbing';
+import { DISTRICT_LIGHTING_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 import type { SquareStationKey } from './square-stations';
 
 /** Pixel-selection palette from town-r3/core.js windowBlobs/litCanvas. This is

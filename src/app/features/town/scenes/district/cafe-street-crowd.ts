@@ -11,8 +11,8 @@ import { customerSpecies } from '../../../restaurant/lib/kitchen/kitchen-machine
 import type { LightingPhase } from '../../../../shared/lib/lighting/lighting-clock';
 import { CafeStreet, strollerAt, streetLane } from './cafe-street';
 import type { StreetStroller } from './cafe-street';
-import type { MapPoint } from './district-map';
-import { sortMonByFeet } from './district-plumbing';
+import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
+import { sortMonByFeet } from '../../../../core/scenes/district-kit/district-plumbing';
 
 export interface CafeStreetCrowdDeps {
     scene: Phaser.Scene;

@@ -2,7 +2,7 @@ import { enableProdMode, isDevMode } from '@angular/core';
 import type Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
-import type { ZoneAmbienceDiagnostics } from '../../features/town/lib/zones/zone-ambience-contract';
+import type { ZoneAmbienceDiagnostics } from '../../shared/lib/zone-ambience/zone-ambience-contract';
 import { TestApiService } from './test-api.service';
 import { liveZoneWaterTextures, observeZoneWater, type ZoneWaterObservation } from './zone-water-observation';
 

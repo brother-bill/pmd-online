@@ -26,20 +26,18 @@ in `core/` and `shared/`: together they are the platform.
 A feature may import the platform. The platform does not import a feature
 (`pmd/no-feature-import`, eslint-rules/no-feature-import.mjs; specs are
 exempt). When the rule landed, 87 platform files held 351 such imports;
-14 are left in 6 files. They are counted in `eslint-suppressions.json`,
-which only shrinks, so a new one fails lint and a removed one must be pruned
-(`pnpm exec eslint . --prune-suppressions`, with the lint script's
-`NODE_OPTIONS`). What is left: record types the database service reads, the
-terrain registry's town descriptors, two dungeon types, the transfer
-arrival's moveset and the base scene's debug gate.
+none is left, and the rule has no suppression.
 
 Between features the direction is `FEATURE_ORDER`
 (`pmd/feature-order`, eslint-rules/feature-order.mjs; specs are exempt): a
 feature imports the features listed before it. The order was read off the
 import counts, each pair placed so the smaller side is the back edge. The
-back edges that predate the rule are counted the same way. The largest
-groups are what home, story and restaurant read from town (the district
-scene base above all) and what multiplayer reads from dungeon.
+back edges that predate the rule (198 in 70 files) are counted in
+`eslint-suppressions.json`, which only shrinks: a new one fails lint and a
+removed one must be pruned (`pnpm exec eslint . --prune-suppressions`, with
+the lint script's `NODE_OPTIONS`). The largest groups are what features
+read from town's records and feature gates and what multiplayer reads from
+dungeon.
 
 To remove one: move the piece several features share down into `core/` or
 `shared/`, or have the feature hand itself to the platform (a registry, an
@@ -70,8 +68,63 @@ never by a lazy `injector.get()` or an `import()` used to dodge the loop:
   (`readGroundSurfaces` into `district-map.ts`).
 
 The same script counts the files caught in a cycle once type-only imports
-count (271, nearly all one knot through the dungeon's types) and lets that
-number only fall.
+count (271 at first, 117 now, nearly all one knot through the dungeon's
+types) and lets that number only fall.
+
+## Dependencies are declared
+
+A class says what it depends on with `inject()`, in a field. A lookup
+through the injector inside a method (`this.injector.get(X)`) hides the
+dependency: the class builds without X, and whether X exists is found out
+when the method runs. `pmd/no-injector-get`
+(eslint-rules/no-injector-get.mjs) reports it under `core/`, `shared/` and
+`features/`.
+
+The lookups there were existed for two reasons, and each has a plainer
+answer.
+
+**A light class that must build without a heavy one** (a menu that lists
+who is online, a run that reads a meal the café stores, the platform asking
+for something a feature owns). Give it a seam:
+
+```ts
+export interface PartyRoster { isActive(): boolean; peers(): readonly Peer[] }
+
+export const PARTY_ROSTER = new InjectionToken<PartyRoster>('PARTY_ROSTER', {
+    providedIn: 'root',
+    factory: () => ({ isActive: () => false, peers: () => [] }),   // safe to use
+});
+
+export function providePartyRoster(): Provider {                    // the real one
+    return { provide: PARTY_ROSTER, useExisting: PartySessionService };
+}
+```
+
+The consumer injects the token. `app.config.ts` calls `provideX()`. A spec
+gets the default for free, or provides a fake for the token. The seams so
+far: `GAME_CLOCK`, `PARTY_ROSTER`, `WORLD_ROOM`, `RHYTHM_ROOMS`,
+`RHYTHM_MUTED`, `RUN_MEAL`, `RUN_REST`, `MISSION_PLAN_ANSWERS`, `UI_TEXT`,
+`COLLIDER_MARKERS`, `ARRIVAL_MOVES`. Where no default is safe (a moveset
+that would be saved, a world room), the default throws.
+
+A missing `provideX()` would run the game on the default without failing,
+so `shell/app-seams.spec.ts` checks that `app.config.ts` calls every
+provider function the app defines.
+
+**Two services that need each other.** The one place that knows both hands
+one to the other: `providePmdAuth()` builds the session store from the auth
+service's endpoints and then passes the store to `PmdAuthService.start()`.
+Or the state both read becomes a class with no services in it
+(`TutorialSkipState`, written by the service that performs the skip and
+read by the menus).
+
+Four lookups remain, each with a disable comment that says which case it
+is: a class that exists only after its `import()` resolved (two), a child
+injector the file created itself, and a token handed in as a value.
+
+A service whose job needs a timer, a listener or a request arms them in
+`start()`, called by its provider at boot, so that injecting it somewhere
+does not arm them there too (`ServerClock`).
 
 Not ruled yet: one feature importing another's internals. Town, home and
 the dungeon import each other heavily (plots are districts, the square

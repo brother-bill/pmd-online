@@ -1,8 +1,8 @@
-import type { DistrictDescriptor } from './district-descriptor';
+import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictStationDef } from './district-stations';
-import type { MapRect } from './district-map';
+import type { MapRect } from '../../../../core/scenes/district-kit/district-map';
 import type { LightingProfile, WindowSeed } from '../../../../shared/lib/lighting/lighting.types';
-import { DISTRICT_LIGHTING_DEPTHS } from './district-plumbing';
+import { DISTRICT_LIGHTING_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { SOUTH_BGM } from '../../../../shared/config/music-registry';
 

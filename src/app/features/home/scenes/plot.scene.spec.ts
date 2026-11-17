@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlotScene } from './plot.scene';
-import { readDistrictMap } from '../../town/scenes/district/district-map';
-import { GROUND_TIMBER } from '../../town/scenes/district/district-ground-surfaces';
+import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
+import { GROUND_TIMBER } from '../../../core/scenes/district-kit/district-ground-surfaces';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
 describe('PlotScene consumes only this visit mounted supports', () => {
@@ -24,8 +24,8 @@ describe('PlotScene consumes only this visit mounted supports', () => {
 // ─── native home admission (Safari today) ───
 import { Subject } from 'rxjs';
 import SAFARI from '../../../../../public/maps/zone-safari.json';
-import { mountDistrictMap, type MountedDistrictMap } from '../../town/scenes/district/district-descriptor';
-import type { TiledMapJson } from '../../town/scenes/district/district-map';
+import { mountDistrictMap, type MountedDistrictMap } from '../../../core/scenes/district-kit/district-descriptor';
+import type { TiledMapJson } from '../../../core/scenes/district-kit/district-map';
 import { terrainFor, type TerrainId } from '../../../shared/config/terrain-registry';
 import { Scenes } from '../../../shared/enums/scenes';
 

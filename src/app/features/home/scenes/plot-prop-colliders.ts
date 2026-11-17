@@ -5,10 +5,10 @@ import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import type { HouseDef } from '../config/house-registry';
 import { WALKER_BODY_PX, walkerBodyBox } from '../../../shared/class/walker-body';
-import { CELL_PX } from '../lib/furniture-draw';
+import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { boxesOverlap, footprintBox, footprintSize } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
-import type { ColliderSpec, MapPoint, MapRect } from '../../town/scenes/district/district-map';
+import type { ColliderSpec, MapPoint, MapRect } from '../../../core/scenes/district-kit/district-map';
 import { houseSolidBox } from './base-ground';
 
 /**

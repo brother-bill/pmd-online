@@ -11,7 +11,7 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { pickupModelId } from '../../../../shared/config/model-registry';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
-import { CELL_PX } from '../../lib/furniture-draw';
+import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { camp3dHouseModelIds, camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { flowerLook, type FlowerLook } from '../../lib/garden';
 import { footprintSize, poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';

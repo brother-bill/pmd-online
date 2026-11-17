@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { DungeonConfig } from '../config/dungeon.config';
+import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import type { Direction8 } from '../../../shared/types/grid';
 import { chebyshev, deltaToDir } from '../../../shared/lib/grid/grid-util';
 import { clampStepDurationMs, walkDurationMs } from './grid-walk';

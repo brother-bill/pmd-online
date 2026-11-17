@@ -14,7 +14,7 @@ import type {
     RegisteredPokemon,
 } from '@singularity/pmd-contracts';
 import { TRANSFER } from '../../../shared/config/balance.config';
-import { arrivalMoves } from '../../../shared/lib/transfer/arrival-moves';
+import { ARRIVAL_MOVES } from './arrival-moves.token';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import { pmdRequest, type PmdRequestOptions, type PmdRequestResult } from '../../../shared/lib/http/pmd-request';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -119,6 +119,7 @@ export function minecraftSendBlock(
 @Injectable({ providedIn: 'root' })
 export class MinecraftTransferService {
     private readonly auth = inject(PmdAuthService);
+    private readonly arrivalMoves = inject(ARRIVAL_MOVES);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
 
@@ -232,7 +233,7 @@ export class MinecraftTransferService {
         origin: RosterOrigin,
     ): Promise<PmdRosterEntry> {
         const level = row.mirror?.level ?? traveller.pmdLevel;
-        const moves = await arrivalMoves(row.species, level, row.mirror?.moves ?? []);
+        const moves = await this.arrivalMoves(row.species, level, row.mirror?.moves ?? []);
         const entry = await this.save.addToRoster(row.species, level, {
             id: row.id,
             origin,

@@ -4,7 +4,7 @@ import { Home3dRoom, type Home3dYardArt } from './home-3d-room';
 import type { Home3dArt } from './home-3d-art';
 import { HOME_3D_WORLD_PER_PX, home3dShell, home3dYardShell } from './home-3d-layout';
 import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
-import { GROUND_TIMBER, yardGroundSupportTiles } from '../../lib/yard-ground';
+import { GROUND_TIMBER, yardGroundSupportTiles } from '../../../../shared/lib/home-draw/yard-ground';
 
 const layout = { id: EXTERIOR_ID, w: 9, h: 9, placed: [] };
 const cut = { region: { x: 144, y: 184, w: 144, h: 144 }, at: { x: 0, y: 0 } };

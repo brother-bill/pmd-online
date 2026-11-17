@@ -3,7 +3,7 @@ import type { StageActor, StagePoint } from '../../../dungeon/lib/cutscene/cutsc
 import type { StoryLine, StoryTextResult } from '../../ui/dialog/story-text-dialog/story-text-dialog.component';
 import { StoryScript } from '../../lib/story-script';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { DungeonConfig } from '../../../dungeon/config/dungeon.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { tutorialCast } from '../../config/tutorial.config';
 import { TUTORIAL_LINES } from '../../config/tutorial-lines';
 import { BEACH_STAGE } from './beach-stage';

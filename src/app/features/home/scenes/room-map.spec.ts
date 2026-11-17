@@ -9,7 +9,7 @@ import {
     atRoomDoor,
     roomDescriptor,
 } from './room-map';
-import { CELL_PX, WALL_FACE_PX, cellToWorld, worldToCell } from '../lib/furniture-draw';
+import { CELL_PX, WALL_FACE_PX, cellToWorld, worldToCell } from '../../../shared/lib/home-draw/furniture-draw';
 import { roomBlocked, roomDoor, tentRoom } from '../../../shared/lib/home-layout/placement';
 import type { RoomLayout, PlacedItem } from '../../../shared/lib/home-layout/placement';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';

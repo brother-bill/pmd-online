@@ -1,4 +1,4 @@
-import type { Tile } from './dungeon-mystery';
+import type { Tile } from '../../../shared/lib/floor-generator';
 import { POKE_MONEY_ITEM_ID, FLOOR_LOOT_POOL, getItemDef } from '../../../shared/config/item-registry';
 import { gameplayRng } from '../../../shared/lib/util/rng';
 import { BALANCE } from '../../../shared/config/balance.config';

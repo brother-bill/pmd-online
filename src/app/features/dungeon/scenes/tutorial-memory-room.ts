@@ -1,6 +1,7 @@
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import type { Scene, Tweens } from 'phaser';
-import { tileToWorld, DungeonConfig } from '../config/dungeon.config';
+import { tileToWorld } from '../config/dungeon.config';
+import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { TUTORIAL_LINES } from '../../story/config/tutorial-lines';
 import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';

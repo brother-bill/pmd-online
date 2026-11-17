@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { DungeonConfig } from '../../config/dungeon.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { DarknessLayer, DARKNESS_DEPTH, type DarknessLayerDeps } from './darkness-layer';
 import { visibleTiles, type VisibilityState } from './visible-tiles';
 

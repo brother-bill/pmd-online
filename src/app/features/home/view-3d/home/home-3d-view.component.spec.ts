@@ -13,7 +13,7 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
-import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { ThreeQualitySettingService } from '../../../../shared/lib/three/three-quality.service';

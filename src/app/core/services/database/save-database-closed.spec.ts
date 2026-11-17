@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { provideUiText } from '../i18n/ui-text';
 import { createRxDatabase, type RxCollection, type RxDatabase, type RxStorage } from 'rxdb';
 import { DialogService } from '../dialog/dialog.service';
 import { DatabaseService } from './database.service';
@@ -44,6 +45,7 @@ describe('save database closed under the tab', () => {
             providers: [
                 { provide: DatabaseService, useValue: { openFailure: signal<SaveDatabaseOpenError | null>(null) } },
                 { provide: DialogService, useValue: { open: vi.fn(), confirm } },
+                provideUiText(),
                 { provide: TranslateService, useValue: { instant: (key: string, params?: { time?: string }) => (params?.time ? `${key} ${params.time}` : key) } },
                 { provide: PAGE_RELOAD, useValue: reload },
             ],

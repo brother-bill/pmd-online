@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, isDevMode, signal } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, isDevMode, signal } from '@angular/core';
 import type { HttpContext } from '@angular/common/http';
 import { PmdRegisterService } from '@singularity/contracts/angular';
 import {
@@ -25,7 +25,7 @@ import {
 import { BALANCE, REGISTRY } from '../../../shared/config/balance.config';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../auth/pmd-auth.service';
-import { ServerClock } from '../clock/server-clock.service';
+import { GAME_CLOCK } from '../clock/game-clock';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import { SaveService } from '../save/save.service';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
@@ -230,15 +230,7 @@ export class RegistryService {
     private readonly save = inject(SaveService);
     private readonly unlockLedger = inject(UnlockLedgerStore);
     private readonly storyDev = inject(StoryDevStateService);
-    /**
-     * Resolved on first use, not at construction: the clock arms its
-     * day-rollover timer when it is built, and only a queued redemption ever
-     * needs it. Every other user of this service never pays for that timer.
-     */
-    private readonly injector = inject(Injector);
-    private get clock(): ServerClock {
-        return this.injector.get(ServerClock);
-    }
+    private readonly clock = inject(GAME_CLOCK);
 
     /** Last verified attestation, or null when signed out/offline/expired. */
     private readonly _attestation = signal<SignedAttestation | null>(null);

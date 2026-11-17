@@ -5,10 +5,10 @@ import { EXIT_MARKER_ART, EXIT_MARKER_TEXTURES } from '../../config/exit-marker-
 import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
 import type { LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
-import { registerDistrictArt } from './district-lighting';
+import { registerDistrictArt } from '../../../../core/scenes/district-kit/district-lighting';
 import type { ExitDirection, ExitSign } from './district-exit-signs';
 import { exitChevronTips } from './district-exit-signs';
-import { DISTRICT_DEPTHS } from './district-plumbing';
+import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 
 /** `PMD_GOLD` as a number, for Graphics. */
 const GOLD = Number.parseInt(PMD_GOLD.slice(1), 16);

@@ -5,8 +5,8 @@ import type { Direction8 } from '../../../shared/types/grid';
 import type { PokemonLoaderService } from '../../dungeon/lib/dungeon-player/pokemon-loader.service';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { ChefState, KitchenState } from '../lib/kitchen/kitchen-machine';
-import type { MapPoint } from '../../town/scenes/district/district-map';
-import { sortMonByFeet } from '../../town/scenes/district/district-plumbing';
+import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
+import { sortMonByFeet } from '../../../core/scenes/district-kit/district-plumbing';
 import { facingFor } from './kitchen-move-input';
 import { unitsToWorld } from './restaurant-map';
 

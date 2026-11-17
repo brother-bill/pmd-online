@@ -1,10 +1,10 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { HouseDef } from '../config/house-registry';
-import { CELL_PX } from '../lib/furniture-draw';
+import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { cellKey, exteriorSize, footprintCells, validatePlacement, yardDoorCell } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
-import type { ColliderSpec, DistrictObject, MapPoint } from '../../town/scenes/district/district-map';
+import type { ColliderSpec, DistrictObject, MapPoint } from '../../../core/scenes/district-kit/district-map';
 
 /**
  * The ground a base actually owns (design doc 33 §3, W5a) — a PURE module.

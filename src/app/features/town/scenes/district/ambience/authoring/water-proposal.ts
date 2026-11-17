@@ -1,7 +1,7 @@
-import { extractWaterMask } from '../../district-water-mask';
-import type { PixelBuffer, WaterMaskSpec } from '../../district-water-mask';
-import { parseZoneAmbienceSpec } from '../../../../lib/zones/zone-ambience-contract';
-import type { ZoneAmbiencePoint as Point, ZoneAmbienceSpec, ZoneWaterRegion } from '../../../../lib/zones/zone-ambience-contract';
+import { extractWaterMask } from '../../../../../../core/scenes/district-kit/district-water-mask';
+import type { PixelBuffer, WaterMaskSpec } from '../../../../../../core/scenes/district-kit/district-water-mask';
+import { parseZoneAmbienceSpec } from '../../../../../../shared/lib/zone-ambience/zone-ambience-contract';
+import type { ZoneAmbiencePoint as Point, ZoneAmbienceSpec, ZoneWaterRegion } from '../../../../../../shared/lib/zone-ambience/zone-ambience-contract';
 
 export interface WaterProposalOptions {
     mask: WaterMaskSpec;

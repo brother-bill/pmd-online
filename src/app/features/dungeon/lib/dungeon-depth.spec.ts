@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Scene } from 'phaser';
-import { DungeonConfig, tileToWorld } from '../config/dungeon.config';
+import { tileToWorld } from '../config/dungeon.config';
+import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { EFFECT_DEPTH_OVER, EFFECT_DEPTH_UNDER } from './particle/particle-loader.service';
 import {
     DUNGEON_ACTOR_DEPTH,

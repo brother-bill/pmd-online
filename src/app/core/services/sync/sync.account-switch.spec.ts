@@ -16,6 +16,7 @@ import { PARKED_SAVE_KEY_PREFIX, readParkedSave, readPendingRestore, readSaveOwn
 import { CLOUD_SAVE_UNREADABLE_NOTICE } from './cloud-save-unreadable';
 import { RECONCILE_LEASE_KEY } from './reconcile-lease';
 import { OTHER_ACCOUNT_NOTICE, SyncService, UNPARKED_NOTICE } from './sync.service';
+import { startPmdAuth } from '../auth/pmd-auth.providers';
 
 /**
  * Whose save goes to whose cloud, over the REAL cookie session (ngx-auth's
@@ -133,7 +134,7 @@ describe('SyncService: the local save belongs to an account', () => {
             ],
         });
         const auth = TestBed.inject(PmdAuthService);
-        auth.start();
+        TestBed.runInInjectionContext(startPmdAuth);
         const sync = TestBed.inject(SyncService);
         return { auth, sync };
     }

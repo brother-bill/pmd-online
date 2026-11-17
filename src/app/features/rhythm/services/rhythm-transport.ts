@@ -1,4 +1,4 @@
-import { InjectionToken, Injector, inject } from '@angular/core';
+import { InjectionToken, inject, type Provider } from '@angular/core';
 
 import type { RhythmMessage } from '../../multiplayer/lib/rhythm-protocol';
 import { ChatService } from '../../multiplayer/services/chat.service';
@@ -264,25 +264,56 @@ export function createRhythmTransport(rooms: () => RhythmRooms, isMuted: (name: 
     };
 }
 
+/** A run with nobody else in it: no party, no world, nothing to send to. */
+function soloRooms(): RhythmRooms {
+    return {
+        selfId: 'solo',
+        hasCompany: () => false,
+        isActive: () => false,
+        inWorld: () => false,
+        worldSelfId: () => null,
+        peers: () => [],
+        worldRhythmPeers: () => null,
+        worldPeerName: () => null,
+        sendRhythm: () => undefined,
+        sendWorldRhythm: () => undefined,
+    };
+}
+
 /**
- * The party room and the world's Stadium floor as one transport — see
+ * The rooms a shared run plays over, and whose hits it hides. The app says
+ * they are the party session's and the chat's mute list
+ * (`provideRhythmParty()` in `app.config.ts`); without that a run is solo,
+ * which is what a spec that plays one wants.
+ */
+export const RHYTHM_ROOMS = new InjectionToken<RhythmRooms>('RHYTHM_ROOMS', { providedIn: 'root', factory: soloRooms });
+export const RHYTHM_MUTED = new InjectionToken<(name: string) => boolean>('RHYTHM_MUTED', {
+    providedIn: 'root',
+    factory: () => () => false,
+});
+
+/**
+ * The party room and the world's Stadium floor as one transport: see
  * `createRhythmTransport`.
- *
- * `PartySessionService` is resolved LAZILY, on the first call that needs it:
- * `RhythmService` is injected by every spec that plays a solo run, and those
- * must not have to stand up the whole party service to do it. The mute list
- * is read the same way, and only when a stranger is in the room, for the
- * same reason: `ChatService` brings the party service with it.
  */
 export const RHYTHM_TRANSPORT = new InjectionToken<RhythmTransport>('RHYTHM_TRANSPORT', {
     providedIn: 'root',
     factory: () => {
-        const injector = inject(Injector);
-        let party: PartySessionService | null = null;
-        let chat: ChatService | null = null;
-        return createRhythmTransport(
-            () => (party ??= injector.get(PartySessionService)),
-            name => (chat ??= injector.get(ChatService)).isMuted(name),
-        );
+        const rooms = inject(RHYTHM_ROOMS);
+        return createRhythmTransport(() => rooms, inject(RHYTHM_MUTED));
     },
 });
+
+/** Shared runs play over the live party and the world. Provided once, in `app.config.ts`. */
+export function provideRhythmParty(): Provider[] {
+    return [
+        { provide: RHYTHM_ROOMS, useExisting: PartySessionService },
+        {
+            provide: RHYTHM_MUTED,
+            useFactory: () => {
+                const chat = inject(ChatService);
+                return (name: string) => chat.isMuted(name);
+            },
+        },
+    ];
+}
