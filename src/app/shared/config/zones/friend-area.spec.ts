@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { QUIZ_CONFIG } from '../../../story/scenes/personality-quiz/game-config';
-import { PARTNER_CANDIDATES } from '../../../story/config/partner-registry';
-import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../../config/friend-areas.config';
-import { ZONE_REGISTRY } from '../../config/zone-registry.generated';
-import { pmdGenerations } from '../../../../shared/lib/pokemon-data/pmd-generations';
-import { getPMDSpecies } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
+import { QUIZ_CONFIG } from '../../../features/story/scenes/personality-quiz/game-config';
+import { PARTNER_CANDIDATES } from '../../../features/story/config/partner-registry';
+import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from './friend-areas.config';
+import { ZONE_REGISTRY } from './zone-registry.generated';
+import { pmdGenerations } from '../../lib/pokemon-data/pmd-generations';
+import { getPMDSpecies } from '../../lib/pokemon-data/pmd-species-adapter';
 import { friendAreaFor } from './friend-area';
 
 describe('friendAreaFor', () => {

@@ -1,4 +1,4 @@
-import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../../town/config/friend-areas.config';
+import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../../../shared/config/zones/friend-areas.config';
 import { nearestCamp } from '../../../shared/config/terrain-registry';
 import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
 import { pmdGenerations } from '../../../shared/lib/pokemon-data/pmd-generations';

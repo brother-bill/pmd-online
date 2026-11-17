@@ -1810,7 +1810,7 @@ cursor, put it down (A), rotate (R / Y), cancel (B / Esc). New pieces bought
 in the shop wait in the palette until placed. R11 reuses the component's
 patterns (cursor-list, legend line, live-region echo, `REPEATING_ACTIONS`)
 rather than the component, because home placement is footprint furniture
-(`features/home/lib/placement.ts`) and this is a one-glyph-per-cell kitchen.
+(`shared/lib/home-layout/placement.ts`) and this is a one-glyph-per-cell kitchen.
 
 **What moves and what does not.**
 

@@ -1,9 +1,9 @@
 import { growHomeRooms } from './home-growth';
 import { roomDoor, roomBlocked, unreachableCells, validatePlacement } from './placement';
 import type { RoomLayout } from './placement';
-import { roomColliders, roomMap, safeRoomCell } from '../scenes/room-map';
-import { yardOrigin } from '../scenes/base-ground';
-import { CELL_PX } from './furniture-draw';
+import { roomColliders, roomMap, safeRoomCell } from '../../../features/home/scenes/room-map';
+import { yardOrigin } from '../../../features/home/scenes/base-ground';
+import { CELL_PX } from '../../../features/home/lib/furniture-draw';
 
 const cabin = {
     id: 'main', w: 8, h: 6,

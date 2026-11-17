@@ -12,10 +12,10 @@ import { sanitizeSwatchRef } from '../../../shared/config/swatch-registry';
 import type { SwatchRef } from '../../../shared/config/swatch-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { sanitizeFlowerState } from './garden';
-import { EXTERIOR_ID } from './placement';
+import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import { headingPose, placementCoord } from './placement-pose';
 import { DEFAULT_TEAM_NAME, TEAM_NAME_MAX_LENGTH } from '../../../shared/lib/team/team-name';
-import type { PlacedItem, RoomLayout } from './placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
  * The home snapshot — what a VISITOR is shown (design doc 22 §6, T2c).

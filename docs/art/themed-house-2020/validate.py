@@ -132,7 +132,7 @@ partners = re.findall(r"^    '([^']+)',", text('src/app/features/story/config/pa
 assert [p['species'] for p in inventory['partners']] == partners
 assert len(set(partners)) == 30
 spec_mapping = dict(re.findall(r"^            (\w+): '([^']+)',", text('src/app/features/home/config/starter-home.config.spec.ts'), re.M))
-friends = text('src/app/features/town/config/friend-areas.config.ts')
+friends = text('src/app/shared/config/zones/friend-areas.config.ts')
 rt = dict(re.findall(r"^    (\w+): '([^']+)',", friends.split('export const TYPE_FALLBACK_ZONE')[0], re.M))
 fallback = {k.strip("'"): v for k, v in re.findall(r"^    (\w+|'\?\?\?'): '([^']+)',", friends.split('export const TYPE_FALLBACK_ZONE')[1], re.M)}
 terrain = text('src/app/shared/config/terrain-registry.ts')
@@ -149,7 +149,7 @@ assert {f['type']: f['zone'] for f in inventory['primary_type_fallbacks']} == fa
 for f in inventory['primary_type_fallbacks']:
     assert f['authored_home'] == (f['zone'] in zones)
     assert f['result'] == (f['zone'] if f['authored_home'] else None)
-all_zones = re.findall(r"slug: '([^']+)'", text('src/app/features/town/config/zone-registry.generated.ts'))
+all_zones = re.findall(r"slug: '([^']+)'", text('src/app/shared/config/zones/zone-registry.generated.ts'))
 assert inventory['other_registered_zones']['ids'] == [z for z in all_zones if z not in zones]
 camps = re.findall(r"\| '([^']+)'", terrain.split('export type CampId =')[1].split(';')[0])
 assert set(camps) == {c['id'] for c in inventory['legacy_camps']}

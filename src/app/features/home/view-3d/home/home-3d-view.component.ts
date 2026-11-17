@@ -41,7 +41,7 @@ import { keyName } from '../../../settings/ui/dialog/controls-dialog/controls-la
 import { HOME_STYLES, homeStyleTrim, roomSurfaces } from '../../config/home-style.config';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
 import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
-import { footprintSize, type Cell, type PlacedItem, type RoomLayout } from '../../lib/placement';
+import { footprintSize, type Cell, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { isOutdoorRoom } from '../../lib/yard-ground';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas-text/ink-bounds';

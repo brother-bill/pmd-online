@@ -2,8 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { HomeResidentsService } from './home-residents.service';
-import { CAMP_SLUGS, campPrice, type CampSlug } from '../config/camps.config';
-import { housingContext, housingFor, unaskedHomeless } from '../lib/camps/camp-housing';
+import { CAMP_SLUGS, campPrice, type CampSlug } from '../../../shared/lib/camp-housing/camps.config';
+import { housingContext, housingFor, unaskedHomeless } from '../../../shared/lib/camp-housing/camp-housing';
 import { newestRecruitFirst } from '../../../shared/lib/roster/recruit-order';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 

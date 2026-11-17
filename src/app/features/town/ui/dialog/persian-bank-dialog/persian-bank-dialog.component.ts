@@ -1,5 +1,5 @@
 import { HomeService } from '../../../../home/services/home.service';
-import { roomsForTier, exteriorSize } from '../../../../home/lib/placement';
+import { roomsForTier, exteriorSize } from '../../../../../shared/lib/home-layout/placement';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';

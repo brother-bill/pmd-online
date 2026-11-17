@@ -1,4 +1,4 @@
-import { CAMP_SLUGS } from '../../../features/home/config/camps.config';
+import { CAMP_SLUGS } from '../../lib/camp-housing/camps.config';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { ApplicationRef, signal } from '@angular/core';

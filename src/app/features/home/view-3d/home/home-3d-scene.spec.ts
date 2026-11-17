@@ -12,7 +12,7 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { HOME_3D_WALK, home3dWalkFollowX } from '../../config/home-3d-walk.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../lib/placement';
+import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
 import { yardGroundCut } from '../../lib/yard-ground';
 import type { Home3dArt, Home3dImageArt } from './home-3d-art';

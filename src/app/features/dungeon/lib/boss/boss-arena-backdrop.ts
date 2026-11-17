@@ -10,7 +10,7 @@ import type { LiveZoneAnimation } from '../../../town/lib/zones/live-zone-animat
 import { onReducedMotionChange } from '../../../../shared/lib/motion/reduced-motion';
 import { BOSS_ARENAS } from '../../config/boss-arenas.config';
 import { DungeonConfig } from '../../config/dungeon.config';
-import { ZONE_REGISTRY, type ZoneRegistryEntry } from '../../../town/config/zone-registry';
+import { ZONE_REGISTRY, type ZoneRegistryEntry } from '../../../../shared/config/zones/zone-registry';
 import { TerrainType } from '../dungeon-mystery';
 import type { BossArena } from './boss-arena-builder';
 

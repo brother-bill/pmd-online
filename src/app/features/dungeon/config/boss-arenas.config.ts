@@ -1,4 +1,4 @@
-import type { ZoneSlug } from '../../town/config/zone-registry';
+import type { ZoneSlug } from '../../../shared/config/zones/zone-registry';
 
 /** Dungeon ids → imported paintings; variants share their parent's arena. */
 export const BOSS_ARENAS: Readonly<Record<string, ZoneSlug | undefined>> = {

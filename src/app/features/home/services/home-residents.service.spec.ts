@@ -9,7 +9,7 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { FURNITURE_SETS } from '../config/furniture-sets.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';
-import type { RoomLayout } from '../lib/placement';
+import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import en from '../../../../../public/i18n/en.json';
 import es from '../../../../../public/i18n/es.json';
 import ja from '../../../../../public/i18n/ja.json';

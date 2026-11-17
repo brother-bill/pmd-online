@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
-import { EXTERIOR_ID } from '../../lib/placement';
+import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
 import { CampFoliage, keptAtShare, type ImpostorRenderer } from './camp-3d-foliage';
 import { foliageUniforms } from './camp-3d-materials';

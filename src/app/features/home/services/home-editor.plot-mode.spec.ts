@@ -6,7 +6,7 @@ import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
 import { FakeHomeSave } from '../../../../testing/home-editor-fakes';
 import { startPmdApiServer, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { FRIEND_PLOT_LOT } from '../config/friend-plots';
-import { EXTERIOR_ID } from '../lib/placement';
+import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import type { PlotEditTarget } from '../lib/plot-edit-gate';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';

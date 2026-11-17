@@ -5,7 +5,7 @@ import { AssetService } from '../../../../core/services/asset.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { readDistrictMap } from '../../../town/scenes/district/district-map';
 import type { TiledMapJson } from '../../../town/scenes/district/district-map';
-import { ZONE_REGISTRY } from '../../../town/config/zone-registry';
+import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { HOME_ZONE_IDS } from '../../../../shared/config/terrain-registry';
 import { Scenes } from '../../../../shared/enums/scenes';
 // Enter and Back import these lazily; loading them while the file is

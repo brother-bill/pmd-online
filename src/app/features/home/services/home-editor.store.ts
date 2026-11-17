@@ -1,5 +1,5 @@
 import { reconcileRooms } from '../lib/layout-reconcile';
-import { growHomeRooms } from '../lib/home-growth';
+import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
 import type { FriendPlot } from '@singularity/pmd-contracts';
@@ -46,14 +46,14 @@ import {
     slotCap,
     surfaceHostAt,
     validatePlacement,
-} from '../lib/placement';
+} from '../../../shared/lib/home-layout/placement';
 import type {
     Cell,
     FootprintBox,
     PlacedItem,
     PlacementResult,
     RoomLayout,
-} from '../lib/placement';
+} from '../../../shared/lib/home-layout/placement';
 
 /**
  * The home placement editor's state (design doc 22 §5.4, T2b).
@@ -144,7 +144,7 @@ type UndoStep =
     | { kind: 'swatch'; roomId: string; section: 'wall' | 'floor'; previous?: SwatchRef };
 
 /** Re-exported for the T2b call sites; the rule lives in `placement`. */
-export { exteriorSize } from '../lib/placement';
+export { exteriorSize } from '../../../shared/lib/home-layout/placement';
 
 /**
  * A deed being decorated, or the last one that was: the server's copy of the

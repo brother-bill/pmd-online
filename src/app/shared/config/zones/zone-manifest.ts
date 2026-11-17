@@ -1,6 +1,6 @@
 import { ZONE_SOURCES, ZONE_TAGS } from './zone-contract';
 import type { ZoneSource, ZoneTag, ZoneFrames, ZoneSourceAlias, ZonePagedFrames } from './zone-contract';
-import { isRecord } from '../../../../shared/lib/util/is-record';
+import { isRecord } from '../../lib/util/is-record';
 
 /**
  * `feature/zone/manifest.json` — Rescue Team zone paintings and native

@@ -38,15 +38,15 @@
       "sha256": "de6fa0a0a5bd0c892fc544f414e4cdcdb38bf234bcdb86f9baabe03491c03fe7"
     },
     {
-      "path": "src/app/features/town/config/friend-areas.config.ts",
+      "path": "src/app/shared/config/zones/friend-areas.config.ts",
       "sha256": "da62c7f9745cbc306c6b5fc15b8250e516948e688cf19597738bb5f727140be6"
     },
     {
-      "path": "src/app/features/town/config/zone-registry.ts",
+      "path": "src/app/shared/config/zones/zone-registry.ts",
       "sha256": "91efda76beb69adb728d83c50a1462c6653436930d9e42ce536a06161167a3c3"
     },
     {
-      "path": "src/app/features/town/config/zone-registry.generated.ts",
+      "path": "src/app/shared/config/zones/zone-registry.generated.ts",
       "sha256": "7473af2986a0864510a475a2794094e8ca8002e249639f1883c817e121459e59"
     },
     {

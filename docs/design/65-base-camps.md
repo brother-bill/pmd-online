@@ -20,7 +20,7 @@ free Change of Ground (doc 22's 2026-11-05 note).
 ## 1. Habitats
 
 Every species lives in exactly one Friend Area: `habitatOf(species)` in
-`features/home/lib/camps/camp-housing.ts`, which is `friendAreaFor()` (doc 33 §3):
+`shared/lib/camp-housing/camp-housing.ts`, which is `friendAreaFor()` (doc 33 §3):
 
 1. the Rescue Team row for the species (`RT_FRIEND_AREA_BY_SPECIES`, all 386
    originals plus the Unown forms, from the game's own table);
@@ -35,7 +35,7 @@ two tables ever disagree.
 ## 2. Prices
 
 `BALANCE.camps.price`, by tier (`CAMP_PRICE_TIER` in
-`features/home/config/camps.config.ts`):
+`shared/lib/camp-housing/camps.config.ts`):
 
 | Tier | Price | Camps |
 |---|---|---|
@@ -222,8 +222,8 @@ says who can now come along.
 
 | Piece | Where |
 |---|---|
-| Prices, tiers, camps without a map | `features/home/config/camps.config.ts`, `BALANCE.camps` |
-| Housing, the ledger pass, the plea order | `features/home/lib/camps/camp-housing.ts` |
+| Prices, tiers, camps without a map | `shared/lib/camp-housing/camps.config.ts`, `BALANCE.camps` |
+| Housing, the ledger pass, the plea order | `shared/lib/camp-housing/camp-housing.ts` |
 | Resident layout and strolls | `features/home/lib/camps/camp-layout.ts` |
 | Gate, purchase, ledger | `SaveService` (`campHousing`, `buyCamp`, `ensureCampLedger`) |
 | Camps by resident | `features/home/services/camps.service.ts` |

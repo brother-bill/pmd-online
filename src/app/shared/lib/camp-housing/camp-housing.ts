@@ -1,8 +1,8 @@
-import { isCampSlug } from '../../config/camps.config';
-import type { CampSlug } from '../../config/camps.config';
-import { friendAreaFor } from '../../../town/lib/zone/friend-area';
-import { pmdGenerations } from '../../../../shared/lib/pokemon-data/pmd-generations';
-import { newestRecruitFirst } from '../../../../shared/lib/roster/recruit-order';
+import { isCampSlug } from './camps.config';
+import type { CampSlug } from './camps.config';
+import { friendAreaFor } from '../../config/zones/friend-area';
+import { pmdGenerations } from '../pokemon-data/pmd-generations';
+import { newestRecruitFirst } from '../roster/recruit-order';
 
 /**
  * Who has a home (doc 65). Pure: no storage, no Angular, no Phaser — the save

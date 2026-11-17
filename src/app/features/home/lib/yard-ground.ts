@@ -1,6 +1,6 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CELL_PX } from './furniture-draw';
-import { EXTERIOR_ID, type RoomLayout } from './placement';
+import { EXTERIOR_ID, type RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
  * The yard's ground — a PURE module, shared by the 2D room scene and the 3D

@@ -1,4 +1,4 @@
-import type { ZoneRegistryEntry, ZoneTag } from '../../../../lib/zones/zone-contract';
+import type { ZoneRegistryEntry, ZoneTag } from '../../../../../../shared/config/zones/zone-contract';
 import type { ZoneAmbienceBiome } from '../../../../lib/zones/zone-ambience-contract';
 
 export type BiomeEffect = ZoneAmbienceBiome | 'sea';

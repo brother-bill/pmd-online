@@ -9,7 +9,7 @@ import type { ResolvedHouseVisual } from '../lib/house-visual';
 import { CAMPS, HOME_ZONE_IDS, TERRAINS, isHomeZone, nearestCamp, terrainFor } from '../../../shared/config/terrain-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
-import { ZONE_REGISTRY } from '../../town/config/zone-registry';
+import { ZONE_REGISTRY } from '../../../shared/config/zones/zone-registry';
 import { lightingCache } from '../../../shared/lib/lighting/lighting-textures';
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { canvasFixture, LightingSpriteFixture, sceneFixture, textureFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';

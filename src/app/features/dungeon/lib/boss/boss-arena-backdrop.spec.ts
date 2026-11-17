@@ -3,7 +3,7 @@ import type { GameObjects, Scene } from 'phaser';
 import { EventEmitter } from 'node:events';
 import { BossArenaBackdrop, bossArenaRoom } from './boss-arena-backdrop';
 import { buildBossArena } from './boss-arena-builder';
-import { ZONE_REGISTRY } from '../../../town/config/zone-registry';
+import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { BOSS_ARENAS } from '../../config/boss-arenas.config';
 import { getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { tileToWorld } from '../../config/dungeon.config';

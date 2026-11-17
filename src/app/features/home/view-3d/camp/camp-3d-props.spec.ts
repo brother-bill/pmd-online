@@ -8,7 +8,7 @@ import { PLOT_SIGN_ART } from '../../config/friend-plots';
 import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { CELL_PX } from '../../lib/furniture-draw';
 import { flowerLook, plantedFlower, type FlowerState } from '../../lib/garden';
-import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../lib/placement';
+import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
 import { campTestField, FLAT_VALUE, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
 import type { Home3dArt, Home3dSheetLookup } from '../home/home-3d-art';

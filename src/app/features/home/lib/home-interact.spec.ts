@@ -15,10 +15,10 @@ import {
 } from './home-interact';
 import { CAMP_PICKUP_KEYS } from '../config/camp-pickups.config';
 import { CRAFT_STATIONS } from '../../../shared/config/craft-recipes.config';
-import { EXTERIOR_ID } from './placement';
+import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import { YARD_GAME_IDS } from '../../../shared/lib/minigames/yard-games';
 import { MAX_ID_CHARS, parseTableHello } from '../../multiplayer/lib/parse';
-import type { PlacedItem, RoomLayout } from './placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
  * The walk-up verbs (design doc 31 §2.3, ticket D2).

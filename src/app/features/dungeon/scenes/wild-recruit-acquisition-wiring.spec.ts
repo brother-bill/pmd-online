@@ -24,7 +24,7 @@ import {
     MemoryDeviceKeyBackend,
 } from '../../../core/services/registry/device-key.store';
 import { PendingGrantStore } from '../../../core/services/grant/pending-grant.store';
-import { FurnitureTransferJournal } from '../../home/services/furniture-transfer.journal';
+import { FurnitureTransferJournal } from '../../../shared/lib/save-repair/furniture-transfer.journal';
 import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
 import { PmdReadService } from '../../../core/services/pmd-read/pmd-read.service';
@@ -32,7 +32,7 @@ import type { PmdProfile, PmdRosterEntry, PmdTownRecords } from '../../../core/s
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import type { CapRunKind } from '../lib/progression';
 import { enNode } from '../../../../testing/en-pack';
-import { campOwnedFlag, habitatOf } from '../../home/lib/camps/camp-housing';
+import { campOwnedFlag, habitatOf } from '../../../shared/lib/camp-housing/camp-housing';
 
 /**
  * The recruit slot's call site (doc 28 §3.1.9, ticket 7): `offerWildRecruit`

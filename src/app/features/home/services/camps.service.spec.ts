@@ -5,8 +5,8 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { FakeCollection } from '../../../core/services/database/database.testing';
-import { campOwnedFlag } from '../lib/camps/camp-housing';
-import { campPrice } from '../config/camps.config';
+import { campOwnedFlag } from '../../../shared/lib/camp-housing/camp-housing';
+import { campPrice } from '../../../shared/lib/camp-housing/camps.config';
 import type { PmdProfile, PmdRosterEntry } from '../../../core/services/database/database.service';
 
 const entry = (overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({

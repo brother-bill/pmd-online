@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pmdGenerations } from '../../../shared/lib/pokemon-data/pmd-generations';
+import { pmdGenerations } from '../../lib/pokemon-data/pmd-generations';
 import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from './friend-areas.config';
 import { ZONE_REGISTRY } from './zone-registry.generated';
 

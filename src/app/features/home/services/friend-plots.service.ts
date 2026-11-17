@@ -15,7 +15,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { PlotLoansService } from './plot-loans.service';
-import type { RoomLayout } from '../lib/placement';
+import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { PlotEditTarget } from '../lib/plot-edit-gate';
 import type { LotCamp } from '../scenes/lot-camp-view';
 import { PmdHomeService } from '@singularity/contracts/angular';

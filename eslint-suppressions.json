@@ -17,11 +17,6 @@
       "count": 2
     }
   },
-  "src/app/core/services/save/save.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 5
-    }
-  },
   "src/app/features/colosseum/scenes/colosseum.scene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -102,26 +97,6 @@
       "count": 2
     }
   },
-  "src/app/features/settings/services/issue-report/issue-report.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 5
-    }
-  },
-  "src/app/features/settings/services/save-slots.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
-    }
-  },
-  "src/app/features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
-    }
-  },
-  "src/app/features/settings/ui/dialog/controls-dialog/controls-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
   "src/app/features/story/scenes/beach-intro/beach-plea-cutscene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -147,24 +122,9 @@
       "count": 1
     }
   },
-  "src/app/features/town/ui/dialog/gifts-dialog/gifts-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/features/wiki/ui/dialog/journal-dialog/journal-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/config/loading-titles.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
   "src/app/shared/config/terrain-registry.ts": {
     "pmd/no-feature-import": {
-      "count": 5
+      "count": 4
     }
   },
   "src/app/shared/events/event-types.ts": {

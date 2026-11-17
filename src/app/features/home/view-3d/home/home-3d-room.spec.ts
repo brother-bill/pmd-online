@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Home3dRoom, type Home3dYardArt } from './home-3d-room';
 import type { Home3dArt } from './home-3d-art';
 import { HOME_3D_WORLD_PER_PX, home3dShell, home3dYardShell } from './home-3d-layout';
-import { EXTERIOR_ID } from '../../lib/placement';
+import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { GROUND_TIMBER, yardGroundSupportTiles } from '../../lib/yard-ground';
 
 const layout = { id: EXTERIOR_ID, w: 9, h: 9, placed: [] };

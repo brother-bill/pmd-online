@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import type { PlacedItem, RoomLayout } from '../../lib/placement';
+import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { HOME_3D_MODEL_GRADE, home3dModelKey, home3dModelSpots, home3dStandModel } from './home-3d-models';
 import { home3dPiece, home3dPieces, home3dShell, type Home3dBox } from './home-3d-layout';
 import { Home3dRoom, home3dTurnKey, type Home3dModelSource } from './home-3d-room';

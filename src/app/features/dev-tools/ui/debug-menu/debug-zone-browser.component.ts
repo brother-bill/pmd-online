@@ -17,10 +17,10 @@ import { readDistrictMap } from '../../../town/scenes/district/district-map';
 import type { ColliderSpec, DistrictMapData, MapRect, TiledMapJson } from '../../../town/scenes/district/district-map';
 import { enterZone, returnToSquare } from '../../../town/scenes/zone/enter-zone';
 import { zoneMapAvailable } from '../../../town/scenes/zone/zone-content';
-import { ZONE_REGISTRY } from '../../../town/config/zone-registry';
+import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { HOME_ZONE_IDS } from '../../../../shared/config/terrain-registry';
-import { ZONE_KINDS } from '../../../town/lib/zones/zone-manifest';
-import type { ZoneKind } from '../../../town/lib/zones/zone-manifest';
+import { ZONE_KINDS } from '../../../../shared/config/zones/zone-manifest';
+import type { ZoneKind } from '../../../../shared/config/zones/zone-manifest';
 
 export interface ZoneBrowserRow {
     slug: string;

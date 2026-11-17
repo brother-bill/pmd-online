@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PlotFrame } from '../services/camp-3d-walk.service';
 import type { Home3dYardHouse } from '../services/home-3d-overlay.service';
 import { CELL_PX } from '../lib/furniture-draw';
-import { type RoomLayout, yardDoorCell } from '../lib/placement';
+import { type RoomLayout, yardDoorCell } from '../../../shared/lib/home-layout/placement';
 import { lotCampFacts, lotCampFrame, lotCampOrigin, lotSignPoint, type LotCamp } from './lot-camp-view';
 import { ROOM_ORIGIN } from './room-map';
 

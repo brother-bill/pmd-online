@@ -1,4 +1,4 @@
-import type { FurnitureDef } from '../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../config/furniture-registry';
 
 /**
  * What the home's 3D view draws a furniture row as (design doc 58 §2.4).

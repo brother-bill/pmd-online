@@ -3,8 +3,8 @@ import { PLOT_BGM } from '../../../shared/config/music-registry';
 import { Scenes } from '../../../shared/enums/scenes';
 import { CELL_PX, WALL_FACE_PX, cellToWorld } from '../lib/furniture-draw';
 import type { RoomOrigin } from '../lib/furniture-draw';
-import { cellKey, reachableFrom, roomBlocked, roomDoor } from '../lib/placement';
-import type { Cell, RoomLayout } from '../lib/placement';
+import { cellKey, reachableFrom, roomBlocked, roomDoor } from '../../../shared/lib/home-layout/placement';
+import type { Cell, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { DistrictDescriptor } from '../../town/scenes/district/district-descriptor';
 import type { ColliderSpec, TiledMapJson } from '../../town/scenes/district/district-map';
 

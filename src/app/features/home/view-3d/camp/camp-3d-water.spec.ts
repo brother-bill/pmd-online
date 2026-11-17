@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { SKY_GRADIENT_GLSL, WATER_NORMAL_GLSL, WATER_RIPPLES_GLSL, WATER_WAVES_GLSL } from '../../../../shared/lib/three/water-shaders';
-import { EXTERIOR_ID } from '../../lib/placement';
+import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
 import { CampLook } from './camp-3d-look';
 import { foliageUniforms } from './camp-3d-materials';

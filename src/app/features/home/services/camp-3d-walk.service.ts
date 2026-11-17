@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, signa
 
 import { CAMP_3D_TERRAINS, isCamp3dTerrain } from '../../../shared/config/camp-3d-pilot.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
-import type { PlacedItem, RoomLayout } from '../lib/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { onPhaserSimulated } from '../../../shared/lib/rendering/phaser-park';
 import { FullViewHost } from '../../../core/services/full-view/full-view-host';
 import { CampRendererPreferenceService } from './camp-renderer-preference.service';

@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
 import { homeCraftingOpening, resolveHomeInteract } from '../lib/home-interact';
-import { EXTERIOR_ID, type RoomLayout } from '../lib/placement';
+import { EXTERIOR_ID, type RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { PlotScene } from './plot.scene';
 import { HomeRoomScene } from './home-room.scene';
 import { DistrictScene } from '../../town/scenes/district/district.scene';

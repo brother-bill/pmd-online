@@ -13,8 +13,8 @@ import { houseForTier } from '../config/house-registry';
 import type { HouseDef } from '../config/house-registry';
 import { terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
-import { EXTERIOR_ID, tentRoom } from '../lib/placement';
-import type { RoomLayout } from '../lib/placement';
+import { EXTERIOR_ID, tentRoom } from '../../../shared/lib/home-layout/placement';
+import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
 /**

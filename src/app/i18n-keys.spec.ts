@@ -31,7 +31,7 @@ import {
 import type { SparBlockReason } from './features/multiplayer/services/dojo-session.service';
 import type { HudStage } from './features/restaurant/ui/hud/restaurant-hud.model';
 import { BOARD_NOTICES } from './features/town/config/board-notices';
-import { CAMP_CHATTER_LINES, CAMP_TALK_LINES } from './features/home/config/camps.config';
+import { CAMP_CHATTER_LINES, CAMP_TALK_LINES } from './shared/lib/camp-housing/camps.config';
 import type { FriendAreasMode } from './features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
 import { CRAFT_STATIONS } from './shared/config/craft-recipes.config';
 import { RECIPES } from './features/restaurant/config/recipes.config';
@@ -75,7 +75,7 @@ import type { StatusType } from './shared/types/status';
 import type { LeaderSwitchRefusal } from './features/dungeon/lib/turn-system/leader-switch';
 import type { EngineRoundDiagnostics } from './features/dungeon/lib/turn-system/turn-engine';
 import { HOME_VISIBILITIES } from './features/home/lib/home-snapshot';
-import { EXTERIOR_ID, type PlacementReason } from './features/home/lib/placement';
+import { EXTERIOR_ID, type PlacementReason } from './shared/lib/home-layout/placement';
 import type { StationKind } from './features/restaurant/lib/kitchen/kitchen-grid';
 import { UPGRADE_IDS } from './features/restaurant/lib/kitchen/kitchen-run';
 import type { RhythmJudgement } from './features/rhythm/lib/rhythm-scoring';

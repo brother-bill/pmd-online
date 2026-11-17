@@ -9,7 +9,7 @@ import { campPickupsFor } from '../../config/camp-pickups.config';
 import { campSceneryFor, SCENERY_FOOTPRINT } from '../../config/camp-scenery.config';
 import { FRIEND_PLOT_SIGNS } from '../../config/friend-plots';
 import type { TerrainId } from '../../../../shared/config/terrain-registry';
-import { EXTERIOR_ID } from '../../lib/placement';
+import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { readGrayPng } from '../../../../../testing/gray-png';
 import { terrainMapJson, terrainObstacles } from '../../../../../testing/home-zone-maps';
 import { campSolidBoxes, reachGrid } from '../../../../../testing/station-reach';

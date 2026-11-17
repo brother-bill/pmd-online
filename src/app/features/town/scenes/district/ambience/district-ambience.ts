@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { SheetLoaderService } from '../../../../dungeon/lib/sheets/sheet-loader.service';
-import type { ZoneRegistryEntry } from '../../../lib/zones/zone-contract';
+import type { ZoneRegistryEntry } from '../../../../../shared/config/zones/zone-contract';
 import type { ZoneAmbienceDependencies, ZoneAmbienceDiagnostics, ZoneAmbienceRenderer, ZonePaintingDimensions } from '../../../lib/zones/zone-ambience-contract';
 import { parseZoneAmbienceSpec } from '../../../lib/zones/zone-ambience-contract';
 import type { ZoneAmbiencePresentation } from '../../../lib/zones/zone-ambience-presentation';

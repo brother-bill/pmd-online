@@ -5,8 +5,8 @@ import { CRAFT_STATIONS } from '../../../shared/config/craft-recipes.config';
 import type { CraftStationId } from '../../../shared/config/craft-recipes.config';
 import { MAX_ID_CHARS } from '../../multiplayer/lib/parse';
 import { asCrop, CROP_RIPE_STAGE } from './garden';
-import { cellKey, footprintBox, footprintCells } from './placement';
-import type { Cell, PlacedItem, RoomLayout } from './placement';
+import { cellKey, footprintBox, footprintCells } from '../../../shared/lib/home-layout/placement';
+import type { Cell, PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
  * The walk-up verbs (design doc 31 §2.3, ticket D2) — a PURE module.

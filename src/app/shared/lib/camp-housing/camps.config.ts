@@ -1,5 +1,5 @@
-import { BALANCE } from '../../../shared/config/balance.config';
-import type { ZoneSlug } from '../../town/config/zone-registry.generated';
+import { BALANCE } from '../../config/balance.config';
+import type { ZoneSlug } from '../../config/zones/zone-registry.generated';
 
 /**
  * Friend Areas as base camps (doc 65, owner 2026-10-26).
@@ -11,7 +11,7 @@ import type { ZoneSlug } from '../../town/config/zone-registry.generated';
  * adventures until they have a place to live)."
  *
  * Which camp a species lives in is NOT decided here. That is
- * `friendAreaFor()` (`features/town/lib/zone/friend-area.ts`) over the Rescue Team
+ * `friendAreaFor()` (`shared/config/zones/friend-area.ts`) over the Rescue Team
  * table in `friend-areas.config.ts`: the 386 originals by hand, every later
  * species through its evolution line and then its primary type. This file
  * only says what each of those 57 habitats costs.

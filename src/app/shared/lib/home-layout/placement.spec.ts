@@ -1,5 +1,5 @@
-import { BALANCE } from '../../../shared/config/balance.config';
-import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { BALANCE } from '../../config/balance.config';
+import { getFurnitureDef } from '../../config/furniture-registry';
 import {
     EXTERIOR_ID,
     blockedCells,

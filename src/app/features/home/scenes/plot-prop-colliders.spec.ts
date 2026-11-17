@@ -17,8 +17,8 @@ import { terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { CELL_PX } from '../lib/furniture-draw';
 import { HOME_TIER_COUNT } from '../../../shared/config/home.config';
-import { cellKey, exteriorSize, yardDoorCell } from '../lib/placement';
-import type { PlacedItem } from '../lib/placement';
+import { cellKey, exteriorSize, yardDoorCell } from '../../../shared/lib/home-layout/placement';
+import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import type { MapPoint, MapRect } from '../../town/scenes/district/district-map';
 import { blockedYardCells, houseSolidBox, yardOrigin } from './base-ground';
 import {

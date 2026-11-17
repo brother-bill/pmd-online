@@ -1,9 +1,9 @@
 import { isPresentable, ZONE_REGISTRY, type ZoneFrames, type ZoneRegistryEntry } from './zone-registry';
 import { ZONE_REGISTRY as GENERATED_REGISTRY } from './zone-registry.generated';
 import MANIFEST from '../../../../testing/fixtures/zone-manifest.json';
-import { parseZoneManifest } from '../lib/zones/zone-manifest';
-import { registryEntryFor } from '../lib/zones/zone-contract';
-import { ZONE_ACCESS } from './zone-access.config';
+import { parseZoneManifest } from './zone-manifest';
+import { registryEntryFor } from './zone-contract';
+import { ZONE_ACCESS } from '../../../features/town/config/zone-access.config';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 

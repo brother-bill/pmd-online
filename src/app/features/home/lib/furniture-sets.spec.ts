@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FURNITURE_SETS, getFurnitureSet } from '../config/furniture-sets.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { furnitureSetsIn, setEffects } from './furniture-sets';
-import type { PlacedItem, RoomLayout } from './placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
  * A room's furniture sets, derived from its placements (doc 58 §4.2.1).

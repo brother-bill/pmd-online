@@ -1,9 +1,9 @@
-import { BALANCE } from '../../../shared/config/balance.config';
-import { clampHomeTier } from '../../../shared/config/home.config';
-import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
-import type { FurnitureDef, FurnitureLayer } from '../../../shared/config/furniture-registry';
-import type { SwatchRef } from '../../../shared/config/swatch-registry';
-import { headingToQuarterTurn, normalizeHeading } from '../../../shared/lib/grid/heading';
+import { BALANCE } from '../../config/balance.config';
+import { clampHomeTier } from '../../config/home.config';
+import { getFurnitureDef, rotatedFootprint } from '../../config/furniture-registry';
+import type { FurnitureDef, FurnitureLayer } from '../../config/furniture-registry';
+import type { SwatchRef } from '../../config/swatch-registry';
+import { headingToQuarterTurn, normalizeHeading } from '../grid/heading';
 import { furniture3dKind } from './furniture-3d-kind';
 
 /**

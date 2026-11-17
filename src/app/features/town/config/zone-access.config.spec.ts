@@ -1,5 +1,5 @@
 import { ZONE_ACCESS } from './zone-access.config';
-import { ZONE_REGISTRY } from './zone-registry';
+import { ZONE_REGISTRY } from '../../../shared/config/zones/zone-registry';
 import { emptyGateSnapshot, evaluateGate } from '../../../shared/lib/progression-gate/gate';
 
 describe('ZONE_ACCESS', () => {

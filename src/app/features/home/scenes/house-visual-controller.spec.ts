@@ -9,7 +9,7 @@ import { sheetFrameName } from '../../../shared/lib/rendering/sheet-manifest';
 import type { SheetEntry } from '../../../shared/lib/rendering/sheet-manifest';
 import { houseSheetUsable } from '../lib/house-visual';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
-import { EXTERIOR_ID } from '../lib/placement';
+import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { canvasFixture, LightingSpriteFixture, sceneFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
 import { lightingCache } from '../../../shared/lib/lighting/lighting-textures';

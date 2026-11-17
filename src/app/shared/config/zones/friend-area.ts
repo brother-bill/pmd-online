@@ -1,8 +1,8 @@
 import type { Specie } from '@pkmn/data';
-import type { ZoneSlug } from '../../config/zone-registry.generated';
-import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../../config/friend-areas.config';
-import { pmdGenerations } from '../../../../shared/lib/pokemon-data/pmd-generations';
-import { getPMDSpecies } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
+import type { ZoneSlug } from './zone-registry.generated';
+import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from './friend-areas.config';
+import { pmdGenerations } from '../../lib/pokemon-data/pmd-generations';
+import { getPMDSpecies } from '../../lib/pokemon-data/pmd-species-adapter';
 
 /**
  * A species' home: its original RT assignment, then its evolution ancestors,

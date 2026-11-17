@@ -1,4 +1,4 @@
-import { ZONE_REGISTRY } from '../config/zone-registry';
+import { ZONE_REGISTRY } from '../../../shared/config/zones/zone-registry';
 import { TestBed } from '@angular/core/testing';
 import { ZoneAccessService } from './zone-access.service';
 import { SaveService } from '../../../core/services/save/save.service';

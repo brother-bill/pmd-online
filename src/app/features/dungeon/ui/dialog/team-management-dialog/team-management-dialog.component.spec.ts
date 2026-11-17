@@ -1,5 +1,5 @@
-import { CAMP_SLUGS, campNameKey } from '../../../../home/config/camps.config';
-import { habitatOf } from '../../../../home/lib/camps/camp-housing';
+import { CAMP_SLUGS, campNameKey } from '../../../../../shared/lib/camp-housing/camps.config';
+import { habitatOf } from '../../../../../shared/lib/camp-housing/camp-housing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';

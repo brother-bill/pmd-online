@@ -7,7 +7,7 @@ import { HomeService } from '../services/home.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { getModelHome } from '../config/model-homes';
 import { terrainFor } from '../../../shared/config/terrain-registry';
-import { EXTERIOR_ID } from '../lib/placement';
+import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import { SceneLoadCancelled } from '../../../core/scenes/base/scene-load-visit';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 

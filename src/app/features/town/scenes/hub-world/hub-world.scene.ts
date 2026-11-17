@@ -247,8 +247,8 @@ import type { SceneChatBody } from '../../../multiplayer/lib/chat/scene-chat-lay
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { TeamNameService } from '../../services/team/team-name.service';
 import { CampsService } from '../../../home/services/camps.service';
-import { campNameKey, campPrice } from '../../../home/config/camps.config';
-import { habitatOf } from '../../../home/lib/camps/camp-housing';
+import { campNameKey, campPrice } from '../../../../shared/lib/camp-housing/camps.config';
+import { habitatOf } from '../../../../shared/lib/camp-housing/camp-housing';
 import { WorldMapArtService } from '../../services/world-map-art.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';

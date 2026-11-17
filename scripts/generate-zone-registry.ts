@@ -1,8 +1,8 @@
 /** Generate the canonical source-independent table and freeze its input manifest. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseZoneManifest } from '../src/app/features/town/lib/zones/zone-manifest';
-import { registryEntryFor } from '../src/app/features/town/lib/zones/zone-contract';
+import { parseZoneManifest } from '../src/app/shared/config/zones/zone-manifest';
+import { registryEntryFor } from '../src/app/shared/config/zones/zone-contract';
 
 const check = process.argv.includes('--check');
 const from = process.argv.slice(2).find(arg => arg !== '--check');
@@ -41,7 +41,7 @@ ${rows}
 export type ZoneSlug = (typeof ZONE_REGISTRY)[number]['slug'];
 `;
 const outputs = [
-    [join(import.meta.dirname, '../src/app/features/town/config/zone-registry.generated.ts'), generated],
+    [join(import.meta.dirname, '../src/app/shared/config/zones/zone-registry.generated.ts'), generated],
     [join(import.meta.dirname, '../src/testing/fixtures/zone-manifest.json'), `${JSON.stringify(raw, null, 4)}\n`],
 ] as const;
 for (const [path, contents] of outputs) {

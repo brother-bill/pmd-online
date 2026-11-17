@@ -2,7 +2,7 @@ import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { swatchEffects } from '../../../shared/config/swatch-registry';
 import { ROOM_EFFECT_FIELDS, type RoomEffects } from '../../../shared/config/room-effects.config';
 import { setEffects } from './furniture-sets';
-import type { PlacedItem, RoomLayout } from './placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
  * What a room DOES, resolved from what is in it (design doc 31 §2.2, D3).

@@ -22,7 +22,7 @@ import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { CELL_PX } from '../../lib/furniture-draw';
-import { yardDoorCell, type RoomLayout } from '../../lib/placement';
+import { yardDoorCell, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { ThreeQualitySettingService } from '../../../../shared/lib/three/three-quality.service';
 import { fakeDialogService } from '../../../../../testing/fakes/dialog';
 import { enTranslation } from '../../../../../testing/fakes/translation';

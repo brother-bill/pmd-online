@@ -76,7 +76,7 @@ import { RpsDialogComponent } from '../../features/town/ui/dialog/rps-dialog/rps
 import { HomeVisitDialogComponent } from '../../features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component';
 import { FriendAreasDialogComponent, type FriendAreasMode } from '../../features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
 import { CampsService } from '../../features/home/services/camps.service';
-import { isCampSlug } from '../../features/home/config/camps.config';
+import { isCampSlug } from '../../shared/lib/camp-housing/camps.config';
 import type { RosterOrigin } from '../../core/services/database/database.service';
 import { StoryTextDialogComponent } from '../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';

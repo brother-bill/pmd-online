@@ -8,7 +8,7 @@ import {
     INPUT_ACTIONS,
     type InputAction,
 } from '../../../../shared/config/input-bindings.config';
-import type { Cell, RoomLayout } from '../../lib/placement';
+import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import type { Home3dPick } from './home-3d-pick';
 import type { Home3dStageCamera } from './home-3d-stage-camera';

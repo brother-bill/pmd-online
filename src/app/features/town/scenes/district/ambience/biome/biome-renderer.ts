@@ -3,7 +3,7 @@ import { PMD_INFO } from '../../../../../../shared/config/ui-colours.config';
 import { BALANCE } from '../../../../../../shared/config/balance.config';
 import type { SheetLoaderService } from '../../../../../dungeon/lib/sheets/sheet-loader.service';
 import { sheetTextureKey } from '../../../../../../shared/lib/rendering/sheet-manifest';
-import type { ZoneRegistryEntry } from '../../../../lib/zones/zone-contract';
+import type { ZoneRegistryEntry } from '../../../../../../shared/config/zones/zone-contract';
 import type { ZoneAmbienceDependencies, ZoneAmbienceDiagnostics, ZoneAmbienceRenderer, ZoneAmbienceSpec } from '../../../../lib/zones/zone-ambience-contract';
 import { parseZoneAmbienceSpec } from '../../../../lib/zones/zone-ambience-contract';
 import type { ZoneAmbiencePresentation } from '../../../../lib/zones/zone-ambience-presentation';

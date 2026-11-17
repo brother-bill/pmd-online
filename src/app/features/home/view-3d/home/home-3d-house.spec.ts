@@ -9,7 +9,7 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { getHouse } from '../../config/house-registry';
 import type { SheetEntry } from '../../../../shared/lib/rendering/sheet-manifest';
 import { resolveHouseVisual, type ResolvedHouseVisual } from '../../lib/house-visual';
-import { EXTERIOR_ID, type RoomLayout } from '../../lib/placement';
+import { EXTERIOR_ID, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
 import {
