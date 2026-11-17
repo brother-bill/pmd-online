@@ -18,7 +18,10 @@ import { PlotLoansService } from './plot-loans.service';
 import type { RoomLayout } from '../lib/placement';
 import type { PlotEditTarget } from '../lib/plot-edit-gate';
 import type { LotCamp } from '../scenes/lot-camp-view';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { PmdHomeService } from '@singularity/contracts/angular';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import type { PmdRequestRefused, PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
 
 /**
  * Friend plots (design doc 22 §6.4, ticket #2018): the three slots beside a
@@ -134,6 +137,7 @@ export class FriendPlotsService {
     private readonly sync = inject(SyncService);
     private readonly crashReports = inject(CrashReportService);
     private readonly loans = inject(PlotLoansService);
+    private readonly api = inject(PmdHomeService);
 
     private readonly state = signal<DeedsState>(this.empty(this.owner()));
     private readonly visible = computed(() => {
@@ -186,12 +190,15 @@ export class FriendPlotsService {
         try {
             const signedIn = owner.signedIn && this.auth.isSignedIn();
             if (host === 'mine' && !signedIn) return { ok: false, outcome: this.notice('offline') };
-            const response = await this.request(`/homes/${host}/plots`, {}, signedIn);
-            if (!response.ok) return { ok: false, outcome: await this.refusal(response) };
-            const parsed = FriendPlotsResponseSchema.safeParse(await response.json().catch(() => undefined));
-            if (!parsed.success) return { ok: false, outcome: this.notice('invalid-response') };
-            const plots = [...parsed.data.plots].sort((a, b) => a.slot - b.slot);
-            return { ok: true, plots, viewer: parsed.data.viewer };
+            const answer = await this.call(
+                context => (host === 'mine'
+                    ? this.api.pmdListMyHomePlots('response', false, { context })
+                    : this.api.pmdListHomePlots({ userId: host }, 'response', false, { context })),
+                { schema: FriendPlotsResponseSchema, signedIn },
+            );
+            if (!answer.ok) return { ok: false, outcome: this.refusal(answer) };
+            const plots = [...answer.data.plots].sort((a, b) => a.slot - b.slot);
+            return { ok: true, plots, viewer: answer.data.viewer };
         } catch {
             return { ok: false, outcome: this.notice('offline') };
         }
@@ -212,24 +219,22 @@ export class FriendPlotsService {
                 this.state.update(state => ({ ...state, failure: this.notice('offline') }));
                 return;
             }
-            const response = await this.request('/plots/mine', {});
+            const answer = await this.call(
+                context => this.api.pmdListMyDeeds('response', false, { context }),
+                { schema: MyDeedsResponseSchema },
+            );
             if (!active()) return;
-            if (!response.ok) {
-                const failure = await this.refusal(response);
-                if (active()) this.state.update(state => ({ ...state, failure }));
+            if (!answer.ok) {
+                const failure = this.refusal(answer);
+                this.state.update(state => ({ ...state, failure }));
                 return;
             }
-            const parsed = MyDeedsResponseSchema.safeParse(await response.json().catch(() => undefined));
-            if (!active()) return;
-            if (!parsed.success) {
-                this.state.update(state => ({ ...state, failure: this.notice('invalid-response') }));
-                return;
-            }
-            this.state.update(state => ({ ...state, deeds: parsed.data.deeds, failure: null }));
+            const { deeds, refunds } = answer.data;
+            this.state.update(state => ({ ...state, deeds, failure: null }));
             // The loan follows the server's list, offline copy included: a
             // pack-up, eviction or give-up returns its pieces right here.
-            this.loans.record(owner.userId, parsed.data.deeds);
-            if (parsed.data.refunds.length) await this.settleRefunds(owner, parsed.data.refunds);
+            this.loans.record(owner.userId, deeds);
+            if (refunds.length) await this.settleRefunds(owner, refunds);
         } catch {
             if (active()) this.state.update(state => ({ ...state, failure: this.notice('offline') }));
         } finally {
@@ -252,9 +257,9 @@ export class FriendPlotsService {
                 if (credited === 'credited') this.sync.markDirty();
                 if (!this.auth.isSignedIn() || !this.current(owner)) return;
                 // A failed ack is retried by the next refresh, and the
-                // ledger makes that retry a no-op for the balance.
-                await this.request(`/plots/refunds/${refund.id}/ack`, { method: 'POST' })
-                    .catch(() => undefined);
+                // ledger makes that retry a no-op for the balance. pmdCall
+                // never rejects, so a failure here is just an answer to drop.
+                await this.call(context => this.api.pmdAckPlotRefund({ id: refund.id }, 'response', false, { context }));
             }
         }).catch(this.crashReports.reportRejection('FriendPlotsService.settleRefunds'));
         this.refunds = pass;
@@ -273,8 +278,12 @@ export class FriendPlotsService {
         const price = FRIEND_PLOT_CONFIG.deedPrice;
         const profile = await this.save.getProfile();
         if (profile.money < price) return this.notice('not-enough-poke');
-        return this.act(FriendPlotsService.target(host, slot), `/homes/${host}/plots/${slot}/deed`, 'POST', {
-            headers: { 'Idempotency-Key': crypto.randomUUID() },
+        // One key per purchase, so a retry of this request is the same
+        // purchase on the server, and a second buy is a second one.
+        const idempotencyKey = crypto.randomUUID();
+        const send: PmdCallSend = context =>
+            this.api.pmdBuyPlotDeed({ userId: host, slot, idempotencyKey }, 'response', false, { context });
+        return this.act(FriendPlotsService.target(host, slot), send, {
             onSuccess: async () => {
                 // The server has the deed; the price is now owed. A balance
                 // spent elsewhere meanwhile is the one case that cannot pay
@@ -290,7 +299,10 @@ export class FriendPlotsService {
 
     /** Give my deed back. Never refunded (doc 22 §6.4). */
     giveUp(host: number, slot: number): Promise<FriendPlotsActionResult> {
-        return this.act(FriendPlotsService.target(host, slot), `/homes/${host}/plots/${slot}/deed`, 'DELETE');
+        return this.act(
+            FriendPlotsService.target(host, slot),
+            context => this.api.pmdSurrenderPlotDeed({ userId: host, slot }, 'response', false, { context }),
+        );
     }
 
     /**
@@ -324,11 +336,16 @@ export class FriendPlotsService {
         let current: PlotLayoutBase & { mayDecorate?: boolean } = base;
         let reapplied = false;
         const target = FriendPlotsService.target(host, slot);
-        const path = `/homes/${host}/plots/${slot}/layout`;
         for (let attempt = 0; ; attempt++) {
             const next = apply(current.placed);
             if (next === null) return this.layoutConflict(current, reapplied);
-            const outcome = await this.act(target, path, 'PUT', { body: { placed: next, baseVersion: current.version } });
+            const body = { placed: next, baseVersion: current.version };
+            const outcome = await this.act(target, context => this.api.pmdPutPlotLayout(
+                { userId: host, slot, pmdPutFriendPlotLayoutRequest: body },
+                'response',
+                false,
+                { context },
+            ));
             if (outcome.code === 'success') {
                 const deed = this.deeds()?.find(row => row.host.userId === host && row.slot === slot);
                 return {
@@ -364,25 +381,30 @@ export class FriendPlotsService {
 
     /** Host only: grant or revoke "May decorate" on one of my slots. */
     async setPermission(slot: number, mayDecorate: boolean): Promise<FriendPlotsActionResult> {
-        const result = await this.act(FriendPlotsService.target('mine', slot), `/homes/mine/plots/${slot}/permission`, 'PUT', {
-            body: { mayDecorate },
-        });
+        const result = await this.act(FriendPlotsService.target('mine', slot), context => this.api.pmdSetMyPlotPermission(
+            { slot, pmdSetPlotPermissionRequest: { mayDecorate } },
+            'response',
+            false,
+            { context },
+        ));
         if (result.code === 'success') this.mineChanged.update(n => n + 1);
         return result;
     }
 
     /** Host only: evict a deed holder. The server refunds them the price. */
     async evict(slot: number): Promise<FriendPlotsActionResult> {
-        const result = await this.act(FriendPlotsService.target('mine', slot), `/homes/mine/plots/${slot}`, 'DELETE');
+        const result = await this.act(
+            FriendPlotsService.target('mine', slot),
+            context => this.api.pmdEvictFromMyPlot({ slot }, 'response', false, { context }),
+        );
         if (result.code === 'success') this.mineChanged.update(n => n + 1);
         return result;
     }
 
     private act(
         target: string,
-        path: string,
-        method: string,
-        options: { body?: unknown; headers?: Record<string, string>; onSuccess?: () => Promise<void> } = {},
+        send: PmdCallSend,
+        options: { onSuccess?: () => Promise<void> } = {},
     ): Promise<FriendPlotsActionResult> {
         const owner = this.syncOwner();
         const existing = this.actions.get(target);
@@ -390,7 +412,7 @@ export class FriendPlotsService {
         if (!owner.signedIn || owner.userId === null) return Promise.resolve(this.notice('signed-out'));
         if (Date.now() < this.retryAt) return Promise.resolve(this.notice('rate-limited', this.retryAt));
         this.busy.update(busy => [...busy, target]);
-        const promise = this.mutate(owner, path, method, options).finally(() => {
+        const promise = this.mutate(owner, send, options).finally(() => {
             if (this.actions.get(target) === promise) this.actions.delete(target);
             this.busy.update(busy => busy.filter(value => value !== target));
         });
@@ -400,30 +422,19 @@ export class FriendPlotsService {
 
     private async mutate(
         owner: Owner,
-        path: string,
-        method: string,
-        options: { body?: unknown; headers?: Record<string, string>; onSuccess?: () => Promise<void> },
+        send: PmdCallSend,
+        options: { onSuccess?: () => Promise<void> },
     ): Promise<FriendPlotsActionResult> {
         let outcome: FriendPlotsOutcome;
-        try {
+        if (!this.current(owner)) return { code: 'stale' };
+        if (!this.auth.isSignedIn()) outcome = this.notice('offline');
+        else {
+            const answer = await this.call(send);
             if (!this.current(owner)) return { code: 'stale' };
-            if (!this.auth.isSignedIn()) outcome = this.notice('offline');
-            else {
-                const response = await this.request(path, {
-                    method,
-                    headers: {
-                        ...options.headers,
-                        ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
-                    },
-                    ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-                });
-                if (!this.current(owner)) return { code: 'stale' };
-                // Every plot mutation answers 204 with no body.
-                outcome = response.status === 204 ? this.notice('success') : response.ok
-                    ? this.notice('invalid-response') : await this.refusal(response);
-            }
-        } catch {
-            outcome = this.notice('offline');
+            // Every plot mutation answers 204 with no body.
+            outcome = answer.ok
+                ? this.notice(answer.status === 204 ? 'success' : 'invalid-response')
+                : this.refusal(answer);
         }
         if (!this.current(owner)) return { code: 'stale' };
         if (outcome.retryAt) this.retryAt = outcome.retryAt;
@@ -436,21 +447,33 @@ export class FriendPlotsService {
 
     // ─── plumbing ───
 
-    /** `/pmd${path}` with the cookie session; `signedIn` false asks as a guest (no renewal on a 401). */
-    private request(path: string, init: RequestInit, signedIn = true): Promise<Response> {
-        return pmdApiFetch(`/pmd${path}`, init, signedIn ? this.auth : undefined);
+    /**
+     * One `PmdHomeService` call with the cookie session; `signedIn` false asks
+     * as a guest (no session, so no renewal on a 401). Never rejects.
+     */
+    private call<T = unknown>(
+        send: PmdCallSend,
+        { schema, signedIn = true }: { schema?: PmdResponseSchema<T>; signedIn?: boolean } = {},
+    ): Promise<PmdRequestResult<T>> {
+        return pmdCall(send, { schema, timeoutMs: BALANCE.homeApiTimeoutMs, session: signedIn ? this.auth : undefined });
     }
 
     private notice(code: FriendPlotsOutcomeCode, retryAt?: number): FriendPlotsOutcome {
         return { code, key: `story.home.plots.outcome.${code}`, ...(retryAt === undefined ? {} : { retryAt }) };
     }
 
-    /** Nest puts the error code in `message`; anything else is "unavailable". */
-    private async refusal(response: Response): Promise<FriendPlotsOutcome> {
-        if (response.status === 429) {
-            return this.notice('rate-limited', Date.now() + retryAfterDelayMs(response.headers.get('Retry-After'), 0));
+    /**
+     * Why a call did not deliver. No answer at all is offline; a 2xx this
+     * build cannot read is an invalid response. Nest puts the error code in
+     * `message`; any other answer is "unavailable".
+     */
+    private refusal(answer: PmdRequestRefused): FriendPlotsOutcome {
+        if (answer.status === null) return this.notice('offline');
+        if (answer.refusal === 'malformed') return this.notice('invalid-response');
+        if (answer.status === 429) {
+            return this.notice('rate-limited', Date.now() + retryAfterDelayMs(answer.retryAfter, 0));
         }
-        const body: unknown = await response.json().catch(() => null);
+        const body = answer.body;
         if (body && typeof body === 'object') {
             const code = 'code' in body ? body.code : 'message' in body ? body.message : null;
             const known = FRIEND_PLOT_ERROR_CODES.find(value => value === code);

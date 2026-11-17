@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HttpRequest } from '@angular/common/http';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { Withdrawal } from '@singularity/pmd-contracts';
 import { VaultWithdrawalService } from './vault-withdrawal.service';
@@ -9,6 +11,7 @@ import { DatabaseService } from '../../../core/services/database/database.servic
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { MARKET } from '../../../shared/config/balance.config';
 import { makeDb } from '../../../../testing/fake-save-db';
+import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-api-testing';
 
 /**
  * Phase two of the Trade Post withdrawal (doc 24 §5, §3.5): the client's half
@@ -20,7 +23,9 @@ import { makeDb } from '../../../../testing/fake-save-db';
  * Run against the REAL MarketService (so the key reuse is the real
  * `request()`'s) and the REAL SaveService over an in-memory DB (so "applied
  * once" is the real `collectedIds` guard), with only `fetch` and the sync
- * gate stubbed. What has to hold:
+ * gate stubbed. api-time is the generated client's HttpClient over the
+ * testing backend, each request answered as it is sent
+ * (`answerPmdApiAsSent`). What has to hold:
  *
  *  1. the goods are in the save BEFORE the ack leaves;
  *  2. a withdrawal whose ack was lost is acked on the next visit WITHOUT
@@ -41,28 +46,29 @@ const claimed = (id: number, qty = 2): Withdrawal => ({
     ackedAt: null,
 });
 
-function json(body: unknown, status = 200): Response {
-    return { ok: status < 400, status, json: async () => body } as unknown as Response;
+function json(body: unknown, status = 200): PmdApiReply {
+    return { status, body };
 }
+
+/** The network failing, as a browser reports it. */
+const OFFLINE: PmdApiReply = 'offline';
 
 describe('VaultWithdrawalService (doc 24 §5 phase two)', () => {
     let service: VaultWithdrawalService;
     let save: SaveService;
-    let fetchMock: ReturnType<typeof vi.fn>;
+    /** Every request api-time was sent, in order. */
+    let sent: HttpRequest<unknown>[];
     let token: string | null;
     let settled: boolean;
     let markDirty: ReturnType<typeof vi.fn>;
     /** What the Post's recovery list answers. */
     let pending: Withdrawal[];
     /** How each ack answers, in order; the last entry repeats. */
-    let ackAnswers: (() => Promise<Response>)[];
+    let ackAnswers: (() => Promise<PmdApiReply>)[];
 
-    const acks = () =>
-        fetchMock.mock.calls.filter(([url, init]) => /\/ack$/.test(String(url)) && init?.method === 'POST');
-    const lists = () =>
-        fetchMock.mock.calls.filter(([url, init]) => API.test(String(url)) && init?.method === 'GET');
-    const keyOf = (call: unknown[]) =>
-        ((call[1] as RequestInit).headers as Record<string, string>)['Idempotency-Key'];
+    const acks = () => sent.filter(request => /\/ack$/.test(request.url) && request.method === 'POST');
+    const lists = () => sent.filter(request => API.test(request.url) && request.method === 'GET');
+    const keyOf = (request: HttpRequest<unknown>) => request.headers.get('Idempotency-Key');
     const bagQty = async () =>
         (await save.getBag()).find(entry => entry.itemId === 'reviver_seed')?.qty ?? 0;
 
@@ -73,20 +79,22 @@ describe('VaultWithdrawalService (doc 24 §5 phase two)', () => {
         ackAnswers = [async () => json({ ok: true })];
         markDirty = vi.fn();
         let ackCount = 0;
-        fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-            if (/\/ack$/.test(url)) {
+        sent = [];
+        const reply = (request: HttpRequest<unknown>): Promise<PmdApiReply> | PmdApiReply => {
+            sent.push(request);
+            if (/\/ack$/.test(request.url)) {
                 return ackAnswers[Math.min(ackCount++, ackAnswers.length - 1)]();
             }
-            if (API.test(url) && init?.method === 'GET') return json({ rows: pending });
-            throw new Error(`unexpected request ${init?.method} ${url}`);
-        });
-        vi.stubGlobal('fetch', fetchMock);
+            if (API.test(request.url) && request.method === 'GET') return json({ rows: pending });
+            throw new Error(`unexpected request ${request.method} ${request.urlWithParams}`);
+        };
 
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
                 VaultWithdrawalService,
                 MarketService,
+                answerPmdApiAsSent(reply),
                 SaveService,
                 { provide: DatabaseService, useValue: makeDb().service },
                 {
@@ -111,7 +119,7 @@ describe('VaultWithdrawalService (doc 24 §5 phase two)', () => {
 
     afterEach(() => {
         vi.useRealTimers();
-        vi.unstubAllGlobals();
+        TestBed.inject(HttpTestingController).verify();
         vi.restoreAllMocks();
     });
 
@@ -132,7 +140,7 @@ describe('VaultWithdrawalService (doc 24 §5 phase two)', () => {
             expect(delivery.ack).toEqual({ acked: true });
             expect(bagWhenAcked).toBe(2);
             expect(dirtyWhenAcked).toBe(true);
-            expect(String(acks()[0][0])).toMatch(/\/pmd\/vault\/withdrawals\/88\/ack$/);
+            expect(acks()[0].url).toMatch(/\/pmd\/vault\/withdrawals\/88\/ack$/);
             expect(keyOf(acks()[0])).toBeTruthy();
         });
 
@@ -164,7 +172,7 @@ describe('VaultWithdrawalService (doc 24 §5 phase two)', () => {
         it('retries an unanswered ack under the SAME key, then succeeds', async () => {
             vi.useFakeTimers();
             ackAnswers = [
-                async () => Promise.reject(new Error('offline')),
+                async () => OFFLINE,
                 async () => json({ statusCode: 503 }, 503),
                 async () => json({ ok: true }),
             ];
@@ -179,7 +187,7 @@ describe('VaultWithdrawalService (doc 24 §5 phase two)', () => {
 
         it(`gives up after ${MARKET.ackAttempts} tries and leaves the rest to recovery`, async () => {
             vi.useFakeTimers();
-            ackAnswers = [async () => Promise.reject(new Error('offline'))];
+            ackAnswers = [async () => OFFLINE];
             const delivering = service.deliver(claimed(92));
             await vi.runAllTimersAsync();
             const delivery = await delivering;
@@ -193,7 +201,7 @@ describe('VaultWithdrawalService (doc 24 §5 phase two)', () => {
     describe('recovery on the next visit', () => {
         it('acks a withdrawal whose ack was lost, WITHOUT applying it again', async () => {
             vi.useFakeTimers();
-            ackAnswers = [async () => Promise.reject(new Error('tab lost the network'))];
+            ackAnswers = [async () => OFFLINE];
             const first = service.deliver(claimed(93));
             await vi.runAllTimersAsync();
             await first;
@@ -242,7 +250,7 @@ describe('VaultWithdrawalService (doc 24 §5 phase two)', () => {
             settled = false;
             pending = [claimed(98)];
             expect(await service.recover()).toEqual([]);
-            expect(fetchMock).not.toHaveBeenCalled();
+            expect(sent).toEqual([]);
             expect(await bagQty()).toBe(0);
         });
 
@@ -250,7 +258,7 @@ describe('VaultWithdrawalService (doc 24 §5 phase two)', () => {
             token = null;
             pending = [claimed(99)];
             expect(await service.recover()).toEqual([]);
-            expect(fetchMock).not.toHaveBeenCalled();
+            expect(sent).toEqual([]);
         });
 
         it(`delivers at most ${MARKET.recoveryPerPass} per pass — acks spend the write budget`, async () => {

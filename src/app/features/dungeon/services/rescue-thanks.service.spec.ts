@@ -169,7 +169,7 @@ describe('RescueThanksService', () => {
     let service: RescueThanksService;
     let http: HttpTestingController;
     /** `work`, with the fake server answering every request it makes. */
-    const served = <T>(work: Promise<T>) => servePmdApi(http, server.answer, work);
+    const served = <T>(work: Promise<T>) => servePmdApi(http, work, server.answer);
     const markDirty = vi.fn();
     const play = vi.fn(async () => ({ granted: true, accepted: [] }));
     const open = vi.fn();
