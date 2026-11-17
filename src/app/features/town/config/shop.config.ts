@@ -9,8 +9,8 @@ import { CRAFT_RECIPES, CRAFT_STATIONS, getCraftRecipe } from '../../../shared/c
 import type { CraftRecipeDef } from '../../../shared/config/craft-recipes.config';
 import type { FurnitureCategory } from '../../../shared/config/furniture-registry';
 import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory, waresAccessories } from '../../../shared/config/accessories.config';
-import type { AccessoryDefinition } from '../../dungeon/lib/dungeon-player/accessory-pose';
-import { ACCESSORY_SLOTS } from '../../dungeon/lib/dungeon-player/accessory-pose';
+import type { AccessoryDefinition } from '../../../shared/lib/sprites/accessory-pose';
+import { ACCESSORY_SLOTS } from '../../../shared/lib/sprites/accessory-pose';
 import { shuffleInPlace } from '../../../shared/lib/util/rng';
 
 /**

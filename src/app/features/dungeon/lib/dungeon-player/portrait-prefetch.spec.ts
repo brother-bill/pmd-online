@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { AssetService } from '../../../../core/services/asset.service';
-import type { PortraitManifest } from './portrait-loader.service';
-import { PortraitLoaderService } from './portrait-loader.service';
+import type { PortraitManifest } from '../../../../shared/lib/portraits/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 
 /**
  * The other half of "nothing here may blink" (see

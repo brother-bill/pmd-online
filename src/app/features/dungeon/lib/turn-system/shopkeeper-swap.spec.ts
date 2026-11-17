@@ -13,7 +13,8 @@ import { RemotePeerEntity } from './remote-peer-entity';
 import { isCalmShopkeeper } from './entity-queries';
 import { KECLEON_SHOPKEEPER_ID } from '../../config/kecleon-shop.config';
 import { EnemyAI } from './enemy-ai';
-import type { DungeonEntity, EntityAction, GridPosition } from './entity-types';
+import type { DungeonEntity, EntityAction } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * Walking into the Kecleon shopkeeper (owner 2026-10-05: "Sometimes they

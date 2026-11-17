@@ -6,9 +6,9 @@ import { AssetService } from '../../../../../core/services/asset.service';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../../../shared/enums/scenes';
 import { AppEvents, EventBus } from '../../../../../shared/events';
-import type { Direction8 } from '../../../../dungeon/lib/dungeon-player/pmd-animation-driver';
-import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
-import type { PortraitVariant } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import type { Direction8 } from '../../../../../shared/types/grid';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
+import type { PortraitVariant } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { DungeonLoaderService } from '../../../../dungeon/lib/dungeon-renderer/dungeon-loader.service';
 import { DEV_DUNGEON_TILESETS } from '../../../lib/sprite-viewer/dev-tilesets';
 

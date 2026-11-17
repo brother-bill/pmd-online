@@ -4,7 +4,7 @@ import { isReachableOnFoot } from '../dungeon-generator/floor-reachability';
 import type { GridPoint } from '../dungeon-generator/floor-reachability';
 import { hash32, mixSeed } from '../../../../shared/lib/util/rng';
 import { DungeonPathfinder } from '../turn-system/dungeon-pathfinder';
-import { ALLY_SPAWN_OFFSETS, CARDINAL_FIRST_OFFSETS, chebyshev } from '../grid-util';
+import { ALLY_SPAWN_OFFSETS, CARDINAL_FIRST_OFFSETS, chebyshev } from '../../../../shared/lib/grid/grid-util';
 
 const CARDINAL_STEPS = CARDINAL_FIRST_OFFSETS.slice(0, 4);
 /** Party slots 1-2 (doc 03 §4): the allies who spawn around the leader. */

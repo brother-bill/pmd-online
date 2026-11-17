@@ -3,7 +3,7 @@ import { ACT3_EPILOGUE_CAMPAIGN } from './act3-epilogue.campaign';
 import { BUILT_IN_STORY_CAMPAIGNS } from './index';
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import { STORY_RUNS } from '../../config/story-runs.config';
-import { evaluateGate, emptyGateSnapshot } from '../progression/gate';
+import { evaluateGate, emptyGateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import {
     clockAllows,
     isBeatBuilt,

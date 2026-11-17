@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PokemonManifest } from '../../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
-import { PMD_DIRECTIONS } from '../../../dungeon/lib/grid-util';
+import type { PokemonManifest } from '../../../../shared/types/sprite-manifest';
+import { PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import {
     checkSheetSize,
     filterSpecies,

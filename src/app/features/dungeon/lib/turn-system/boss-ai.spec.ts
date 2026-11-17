@@ -3,7 +3,8 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { setGameplayRng, resetGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * Boss approach-vs-snipe AI (doc 03 §1, 2026-07-15): a legendary that can

@@ -37,8 +37,8 @@ import {
     canSpendDojoTickets,
     emptyDojoRecord,
     ticketsEarnableToday,
-} from '../../restaurant/lib/economy/dojo-tickets';
-import type { PmdDojoRecord } from '../../restaurant/lib/economy/dojo-tickets';
+} from '../../../shared/lib/records/dojo-tickets';
+import type { PmdDojoRecord } from '../../../shared/lib/records/dojo-tickets';
 
 /** Why the lobby will not start a match yet — each maps to a keyed line. */
 export type SparBlockReason =

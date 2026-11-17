@@ -1,7 +1,7 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { chebyshev } from '../grid-util';
+import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { DungeonPathfinder } from '../turn-system/dungeon-pathfinder';
-import type { GridPosition } from '../turn-system/entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 import { isVisible, type VisibleArea } from './visible-tiles';
 
 /**

@@ -35,7 +35,7 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { HOME_3D_WALK } from '../../config/home-3d-walk.config';
-import { HOME_3D } from '../../config/home-3d.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_3D_CAMERA_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/components/dialog/controls-dialog/controls-labels';
 import { HOME_STYLES, homeStyleTrim, roomSurfaces } from '../../config/home-style.config';

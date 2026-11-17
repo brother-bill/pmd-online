@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 import { ANIMATION_FALLBACKS, FISHING_ANIMATION_FALLBACKS } from '../../config/sprite-animation-sets';
-import type { OffsetData } from '../../../features/dungeon/lib/dungeon-player/accessory-pose';
-import type { AnimationMetadata, PokemonManifest } from '../../../features/dungeon/lib/dungeon-player/pokemon-sprite-manager';
-import { pickSpriteVariant } from '../../../features/dungeon/lib/dungeon-player/sprite-variant';
+import type { OffsetData } from '../sprites/accessory-pose';
+import type { AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
+import { pickSpriteVariant } from '../sprites/sprite-variant';
 import { feetFromLowestOpaqueRow, feetFromShadow, type RgbaBlock } from './pmd-billboard-math';
 
 /**

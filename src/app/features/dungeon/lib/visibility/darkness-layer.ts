@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonConfig, tileToWorld } from '../../config/dungeon.config';
-import type { GridPosition } from '../turn-system/entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 import type { VisibleArea } from './visible-tiles';
 
 /**

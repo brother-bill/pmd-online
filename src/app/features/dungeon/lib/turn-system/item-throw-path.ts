@@ -1,9 +1,10 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { isThrowOnlyItem } from '../../../../shared/config/item-registry';
 import type { ItemDef } from '../../../../shared/config/item-registry';
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
-import { chebyshev, DIRECTION_OFFSETS } from '../grid-util';
-import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
+import type { Direction8 } from '../../../../shared/types/grid';
+import { chebyshev, DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
+import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 type ThrowContext = Pick<TurnEngineContext, 'isWalkable' | 'getEntityAt' | 'getAllEnemies'>;
 

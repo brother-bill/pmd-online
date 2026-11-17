@@ -6,7 +6,7 @@ import { terrainObstacles } from '../../../../testing/home-zone-maps';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { PLOT_PROP_COLLIDER_TERRAINS } from '../config/camp-3d-pilot.config';
+import { PLOT_PROP_COLLIDER_TERRAINS } from '../../../shared/config/camp-3d-pilot.config';
 import { TERRAINS } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { getHouse } from '../config/house-registry';

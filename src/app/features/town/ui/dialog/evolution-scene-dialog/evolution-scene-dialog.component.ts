@@ -18,7 +18,7 @@ import { InputDeviceService } from '../../../../../core/services/input/input-dev
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { loadSpriteStill, type SpriteStill } from '../../../../dungeon/lib/dungeon-player/sprite-still';
-import type { SpriteVariant } from '../../../../dungeon/lib/dungeon-player/sprite-variant';
+import type { SpriteVariant } from '../../../../../shared/lib/sprites/sprite-variant';
 import {
     evolutionPulseSwaps,
     evolutionTimeline,

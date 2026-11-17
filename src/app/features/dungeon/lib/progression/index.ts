@@ -45,8 +45,8 @@ export {
     firstClearRp,
     bossDropItem,
     tiersCrossed,
-} from './rank-engine';
-export type { RankProgress } from './rank-engine';
+} from '../../../../shared/lib/rank/rank-engine';
+export type { RankProgress } from '../../../../shared/lib/rank/rank-engine';
 export { evolutionOptionsFor, LUMINOUS_RIBBON_ID } from './evolution';
 export type { EvolutionOption } from './evolution';
 export type { RecruitModifiers, PMDRecruitData } from './recruitment';

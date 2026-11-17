@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { CAMP_3D_TERRAINS, isCamp3dTerrain } from '../config/camp-3d-pilot.config';
+import { CAMP_3D_TERRAINS, isCamp3dTerrain } from '../../../shared/config/camp-3d-pilot.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import type { PlacedItem, RoomLayout } from '../lib/placement';
 import { onPhaserSimulated } from '../../../shared/lib/rendering/phaser-park';

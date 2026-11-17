@@ -24,8 +24,8 @@
  * placements. No Angular.
  */
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
-import { placementFor } from '../../../town/config/regions.config';
-import type { Gate } from '../progression/gate';
+import { placementFor } from '../../../../shared/config/regions/regions.config';
+import type { Gate } from '../../../../shared/lib/progression-gate/gate';
 import type { StoryCampaign } from '../campaign';
 import { ACT1_CAMPAIGN } from './act1.campaign';
 import { ACT2_CAMPAIGN } from './act2.campaign';

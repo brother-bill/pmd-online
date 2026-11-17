@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { applyCombatSheet } from './remote-peer-entity';
 import { resolvePartyStrike, type PartyStrikeIntent } from './party-strike-resolver';
 import { seedGameplayRng } from '../../../../shared/lib/util/rng';
-import type { GridPosition } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 import {
     FLOOR_SEED,
     SHEET,

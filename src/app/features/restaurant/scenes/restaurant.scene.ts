@@ -106,8 +106,8 @@ import { KitchenView } from './kitchen-view';
 import {
     peerSpriteVariant,
     spriteVariantFor,
-} from '../../dungeon/lib/dungeon-player/sprite-variant';
-import type { SpriteVariant } from '../../dungeon/lib/dungeon-player/sprite-variant';
+} from '../../../shared/lib/sprites/sprite-variant';
+import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { KitchenLayer, KitchenLayerContext } from './kitchen-layers';
 import type { KitchenGrid } from '../lib/kitchen/kitchen-grid';
 import { drawStationArt } from './stations/station-art';

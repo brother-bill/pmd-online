@@ -1,4 +1,4 @@
-import { normalizeHeading } from '../../../features/dungeon/lib/heading';
+import { normalizeHeading } from '../grid/heading';
 
 /**
  * A room laid out as a grid, in 3D (doc 48 §"Room"). Three-free, so the

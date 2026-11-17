@@ -14,8 +14,8 @@ import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { locationLabelFor, locationRegionIcon } from '../../../lib/location-label';
 import { RegionIconComponent } from '../../../../../shared/components/region-icon/region-icon.component';
 import { STATUS_META } from '../../../../dungeon/lib/turn-system/status-engine';
-import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../../dungeon/lib/dungeon-player/species-portrait';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
+import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
 import {
     buildPartyStatusRows,
     type PartyStatusRow,

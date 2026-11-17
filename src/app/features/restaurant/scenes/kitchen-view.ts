@@ -1,9 +1,9 @@
 import type Phaser from 'phaser';
 import { HUB_PLAYER_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { PMDAnimationDriver } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
-import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../shared/types/grid';
 import type { PokemonLoaderService } from '../../dungeon/lib/dungeon-player/pokemon-loader.service';
-import type { SpriteVariant } from '../../dungeon/lib/dungeon-player/sprite-variant';
+import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { ChefState, KitchenState } from '../lib/kitchen/kitchen-machine';
 import type { MapPoint } from '../../town/scenes/district/district-map';
 import { sortMonByFeet } from '../../town/scenes/district/district-plumbing';

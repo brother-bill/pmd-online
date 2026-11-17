@@ -25,7 +25,8 @@ import type { Mission, PmdSaveBlob } from '@singularity/pmd-contracts';
 // which breaks jsdom unit suites that (transitively) import AppComponent.
 import { DungeonTurnStore } from '../../features/dungeon/lib/turn-system/dungeon-turn.store';
 import type { WeatherType } from '../../features/dungeon/lib/turn-system/dungeon-turn.store';
-import type { EntityAction, StatusType, TurnMessage } from '../../features/dungeon/lib/turn-system/entity-types';
+import type { EntityAction, TurnMessage } from '../../features/dungeon/lib/turn-system/entity-types';
+import type { StatusType } from '../../shared/types/status';
 import { translateLine } from '../../shared/lib/log-line/log-line';
 import type { EventBus as EventBusType } from '../../shared/events/event-bus';
 import type { AppEvents as AppEventsType } from '../../shared/events/event-types';
@@ -52,7 +53,7 @@ import { AudioSettingsService } from '../../core/services/audio-settings/audio-s
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { districtTextureLedger, textureBudgetReport } from '../../shared/lib/rendering/district-texture-budget';
 import { frontDoorResidentBytes } from '../../core/boot/front-door-textures';
-import { spriteLoadMeter } from '../../features/dungeon/lib/dungeon-player/sprite-load-meter';
+import { spriteLoadMeter } from '../../shared/lib/sprites/sprite-load-meter';
 import { ACCESSORIES } from '../../shared/config/accessories.config';
 import { BALANCE } from '../../shared/config/balance.config';
 import { AppearanceService } from '../../core/services/appearance/appearance.service';
@@ -3469,7 +3470,7 @@ export class TestApiService implements TestApiHookSink {
                 const wiki = await import('../../features/wiki/wiki.content');
                 const { DUNGEON_REGISTRY } = await import('../../shared/config/dungeon-registry');
                 const { allPokemonList } = await import('../../shared/config/pokemon.config');
-                const { REGIONS } = await import('../../features/town/config/regions.config');
+                const { REGIONS } = await import('../../shared/config/regions/regions.config');
                 return {
                     dungeons: DUNGEON_REGISTRY.length,
                     regions: REGIONS.length,

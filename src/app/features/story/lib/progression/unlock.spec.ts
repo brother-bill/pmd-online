@@ -1,7 +1,7 @@
-import { emptyGateSnapshot } from './gate';
-import type { Gate, GateSnapshot } from './gate';
+import { emptyGateSnapshot } from '../../../../shared/lib/progression-gate/gate';
+import type { Gate, GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import { emptyUnlockState, evaluateUnlocks, lockReason } from './unlock';
-import { REGIONS } from '../../../town/config/regions.config';
+import { REGIONS } from '../../../../shared/config/regions/regions.config';
 
 function snapshot(patch: Partial<GateSnapshot> = {}): GateSnapshot {
     return { ...emptyGateSnapshot(), ...patch };

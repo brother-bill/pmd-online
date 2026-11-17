@@ -20,7 +20,7 @@
  * stone. Pure: no Angular, no Phaser.
  */
 import type { StoryCampaign, StorySnapshot } from './campaign';
-import { evaluateGate } from './progression/gate';
+import { evaluateGate } from '../../../shared/lib/progression-gate/gate';
 import { clockAllows, isBeatBuilt, isCampaignActive } from './campaign';
 
 export const JIRACHI_WEEK_LENGTH = 7;

@@ -9,7 +9,7 @@ import { FloorLayout, HiddenStairsType, TerrainType, Tile } from '../dungeon-mys
 import { DungeonGenerator } from '../dungeon-generator/dungeon-generator';
 import { carveGroundPath, isReachableOnFoot } from '../dungeon-generator/floor-reachability';
 import type { GridPoint } from '../dungeon-generator/floor-reachability';
-import { chebyshev } from '../grid-util';
+import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { floorSeedFrom, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { DungeonStateManager } from '../dungeon-state';
 import { DungeonPathfinder } from '../turn-system/dungeon-pathfinder';

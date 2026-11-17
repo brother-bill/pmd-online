@@ -3,7 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { vi } from 'vitest';
 import { enInstant } from '../../../../testing/en-pack';
 import type { StoryLine } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
-import { PortraitLoaderService } from '../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import type { RewardSceneSpec, RewardSceneStaging } from '../lib/reward-scene';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import { StorySayService } from './story-say.service';

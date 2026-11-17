@@ -6,9 +6,9 @@ import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-tex
 import { reconcilePeerStatusRigs } from '../lib/badges/peer-status-rigs';
 import type { StatusBadgeRig } from '../lib/badges/status-badge-rig';
 import { PMDAnimationDriver } from '../lib/dungeon-player/pmd-animation-driver';
-import type { Direction8 } from '../lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../shared/types/grid';
 import type { PokemonLoaderService } from '../lib/dungeon-player/pokemon-loader.service';
-import { peerSpriteIdentity, peerSpriteVariant } from '../lib/dungeon-player/sprite-variant';
+import { peerSpriteIdentity, peerSpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { GhostStepQueue } from '../lib/ghost-step-queue';
 import type { ParticleLoaderService } from '../lib/particle/particle-loader.service';
 import type { PlayerEntityAdapter } from '../lib/turn-system';

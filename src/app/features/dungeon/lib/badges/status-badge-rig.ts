@@ -4,7 +4,8 @@ import { overheadStackFor } from '../../../multiplayer/lib/chat/overhead-stack';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { stillFrameName } from '../sheets/animated-prop';
 import type { SheetLoaderService } from '../sheets/sheet-loader.service';
-import type { EntityStatus, StatusType } from '../turn-system/entity-types';
+import type { EntityStatus } from '../turn-system/entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 import { STATUS_META } from '../turn-system/status-engine';
 import { badgeSheets } from './badge-sheets';
 import {

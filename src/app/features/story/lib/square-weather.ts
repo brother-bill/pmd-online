@@ -9,7 +9,7 @@
  */
 import type { StoryCampaign, StorySnapshot } from './campaign';
 import { isCampaignActive } from './campaign';
-import { evaluateGate } from './progression/gate';
+import { evaluateGate } from '../../../shared/lib/progression-gate/gate';
 import { ACT2_M3_OPENS } from './campaigns/act2.campaign';
 import { gameDaysBetween } from './jirachi-week';
 

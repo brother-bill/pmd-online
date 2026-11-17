@@ -31,14 +31,14 @@ import type {
     MinecraftSendBlock,
 } from '../../../../../core/services/transfer/minecraft-transfer.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
-import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { SpeciesArtNoteComponent } from '../../../../../shared/components/species-art-note/species-art-note.component';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
-import { speciesArtKey } from '../../../../dungeon/lib/dungeon-player/species-portrait';
+import { speciesArtKey } from '../../../../../shared/lib/portraits/species-portrait';
 import { arrivedAsLine } from '../../../../../shared/components/species-art-note/arrived-as-line';
 import {
     TRAVELLING_FILTERS,

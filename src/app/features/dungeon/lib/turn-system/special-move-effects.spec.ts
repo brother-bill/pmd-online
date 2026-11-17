@@ -17,7 +17,8 @@ import {
     hiddenPowerFor,
     naturalGiftFor,
 } from '../../../../shared/lib/pokemon-data';
-import type { DungeonEntity, EntityAction, GridPosition, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 import { pushLog } from '../../../../../testing/log-text';
 
 /**

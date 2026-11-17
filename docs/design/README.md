@@ -269,7 +269,7 @@ Runs after the M0–M9 line above; each is shippable and single-ticket sized.
   **◐ Mostly built** (checked 2026-10-13). RPS is Loudred's hand game with
   tells (#51, 2026-09-11; `features/town/config/rps-opponents.ts`, `rps-dialog`).
   The free daily coin flip shipped (#47) and was replaced by the Daily Dig on
-  2026-09-20 (`features/restaurant/lib/economy/daily-records.ts`); a paid heads-or-tails
+  2026-09-20 (`shared/lib/records/daily-records.ts`); a paid heads-or-tails
   lives at the casino (doc 34). Doc 21 §7's pity counter was not built.
 - **M-I — Ambient chatter** ✅ (`features/town/config/hub-chatter.ts`, 35 chatter entries; `standing` is read but never written, checked 2026-11-03) (M) → doc 20 §5
 - **M-J — Threads on the web** (L, content) → doc 20, doc 21 §2.3
@@ -364,7 +364,7 @@ M6–M7 make it *deep*; M8 makes it *multiplayer*.
 
 ## Open questions (deferred, not blocking)
 
-1. ~~**Sprite coverage audit**~~ — **answered.** `features/dev-tools/config/sprite-coverage.ts` is a generated set refreshed by `pnpm sync:sprite-coverage`, `hasSprite()` keeps sprite-less species out of wild pools, and `pnpm validate:content` warns which main-quest bosses are affected. The decision taken (2026-07-04) was to render them as the Substitute "?" with real stats rather than swap the dungeon out; five bosses are in that state (893, 896, 1001, 1002, 1014 — 980/1025 covered).
+1. ~~**Sprite coverage audit**~~ — **answered.** `shared/config/sprite-coverage.ts` is a generated set refreshed by `pnpm sync:sprite-coverage`, `hasSprite()` keeps sprite-less species out of wild pools, and `pnpm validate:content` warns which main-quest bosses are affected. The decision taken (2026-07-04) was to render them as the Substitute "?" with real stats rather than swap the dungeon out; five bosses are in that state (893, 896, 1001, 1002, 1014 — 980/1025 covered).
 2. ~~**Evolution**~~ — **answered and shipped.** [Doc 12](12-evolution.md); the Luminous Spring station is in the square, `progression/evolution.ts` evaluates level/item/ribbon conditions off dex data, and the evolution items are in the doc 06 registry.
 3. **PvP / friend systems** — designed 2026-09-09 in docs 19 and 25 (sparring is party-scoped and unranked; friends are codes over the account layer).
    > Owner decision (2026-09-28): the player card / friend code (doc 19 §4) is **parked** — not now, stability first.

@@ -405,7 +405,7 @@ each seen card with probability `BALANCE.yardMemoryForget[persona]`.
 ### 4.4 Personas
 
 ```ts
-// features/town/config/yard-personas.ts
+// shared/config/yard-personas.ts
 export interface YardPersona {
   id: 'munchlax' | 'alakazam' | 'persian' | 'kecleon' | 'chansey';
   npcId: string;                 // dex id for the seat's sprite/portrait

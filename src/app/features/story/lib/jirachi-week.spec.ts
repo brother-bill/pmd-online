@@ -1,5 +1,5 @@
 import { ACT2_CAMPAIGN } from './campaigns/act2.campaign';
-import { emptyGateSnapshot } from './progression/gate';
+import { emptyGateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import type { StorySnapshot } from './campaign';
 import { playableBeats } from './campaign';
 import {

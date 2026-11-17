@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { DungeonScene } from './dungeon.scene';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { RemotePeerEntity } from '../lib/turn-system/remote-peer-entity';
-import type { DungeonEntity, GridPosition } from '../lib/turn-system/entity-types';
+import type { DungeonEntity } from '../lib/turn-system/entity-types';
+import type { GridPosition } from '../../../shared/types/grid';
 import { logLine } from '../../../shared/lib/log-line/log-line';
 
 /**

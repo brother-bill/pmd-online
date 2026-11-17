@@ -1,17 +1,8 @@
 import type { Subscription } from 'rxjs';
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import type { DungeonPlayer } from '../dungeon-player/dungeon-player';
-import type {
-    ConfusionRedirect,
-    DungeonEntity,
-    EntityAction,
-    EntityStats,
-    EntityStatus,
-    GridPosition,
-    ShownStatStages,
-    SwingGate,
-    TurnEngineContext,
-} from './entity-types';
+import type { ConfusionRedirect, DungeonEntity, EntityAction, EntityStats, EntityStatus, ShownStatStages, SwingGate, TurnEngineContext } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 import type { EntityGrid } from './entity-grid';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';

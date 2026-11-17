@@ -2,7 +2,7 @@ import EN from '../../../../../public/i18n/en.json';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../lib/campaigns';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { evaluateUnlocks } from '../lib/progression/unlock';
-import { evaluateGate } from '../lib/progression/gate';
+import { evaluateGate } from '../../../shared/lib/progression-gate/gate';
 import { NORTH_STATIONS } from '../../town/scenes/district/guild-grounds-stations';
 import { SOUTH_STATIONS } from '../../town/scenes/district/landing-stations';
 import { STORY_QUESTS } from '../config/story-quests';

@@ -1,5 +1,5 @@
 import { buildSecretRoom, type SecretRoom } from '../secret-room/secret-room-builder';
-import type { GridPosition } from '../turn-system/entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 export interface MemoryRoom extends SecretRoom {
     childAt: GridPosition;

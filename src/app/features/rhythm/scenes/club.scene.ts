@@ -42,7 +42,7 @@ import {
     controlsCardLines,
 } from './club-controls-card';
 import { HubWorldPlayer } from '../../town/lib/walker/HubWorldPlayer';
-import { spriteVariantFor } from '../../dungeon/lib/dungeon-player/sprite-variant';
+import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
 import { PMDAnimationDriver } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import { PokemonLoaderService } from '../../dungeon/lib/dungeon-player/pokemon-loader.service';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
@@ -74,7 +74,7 @@ import { HubMenuService } from '../../town/services/hub-menu.service';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { RaidScheduleService } from '../../dungeon/services/raid-schedule.service';
 import { runDisplayName } from '../../story/config/run-display-name';
-import { dir8ToHeading } from '../../dungeon/lib/heading';
+import { dir8ToHeading } from '../../../shared/lib/grid/heading';
 import { townPose } from '../../multiplayer/lib/presence-pose';
 import type { RunStartPayload } from '../../multiplayer/lib/protocol';
 import { TownRunFollow, claimRunStartSlot } from '../../town/scenes/district/town-run-follow';

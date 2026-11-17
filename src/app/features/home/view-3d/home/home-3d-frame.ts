@@ -1,4 +1,4 @@
-import { HOME_3D } from '../../config/home-3d.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import type { Home3dShell } from './home-3d-layout';
 
 /** What the stage camera frames a room from: its pitches, and the framed area's shape. */

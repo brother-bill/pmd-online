@@ -1,19 +1,6 @@
-export type {
-    GridPosition,
-    TurnPhase,
-    EntityActionType,
-    EntityAction,
-    EntityStats,
-    DungeonEntity,
-    TurnEngineContext,
-    DungeonEntitySnapshot,
-    MoveSlotSnapshot,
-    TurnMessage,
-    StatusType,
-    EntityStatus,
-    DamageTrace,
-    SwingGate,
-} from './entity-types';
+export type { TurnPhase, EntityActionType, EntityAction, EntityStats, DungeonEntity, TurnEngineContext, DungeonEntitySnapshot, MoveSlotSnapshot, TurnMessage, EntityStatus, DamageTrace, SwingGate } from './entity-types';
+export type { StatusType } from '../../../../shared/types/status';
+export type { GridPosition } from '../../../../shared/types/grid';
 export { REPLICATED_ENEMY_ID_PREFIXES, isReplicatedEnemyId } from './entity-types';
 export type { LogLine, LogParams, AddMessage, LogEntityRef, LogSide, LogTone } from '../../../../shared/lib/log-line/log-line';
 export { logLine, toLogLine, translateLine, entityRef, isEntityRef } from '../../../../shared/lib/log-line/log-line';

@@ -10,7 +10,7 @@
  * letter is read out at the board and the charter is settled at Persian's
  * bank, the two places §10.1 names. Doc 70 §19.1 records the call.
  */
-import type { Gate } from '../progression/gate';
+import type { Gate } from '../../../../shared/lib/progression-gate/gate';
 import { defineCampaign } from '../campaign';
 
 /** The epilogue opens once Act 3's completion beat is stamped (after the map). */

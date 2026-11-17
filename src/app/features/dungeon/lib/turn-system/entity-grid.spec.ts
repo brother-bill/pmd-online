@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EntityGrid } from './entity-grid';
-import type { DungeonEntity, GridPosition } from './entity-types';
+import type { DungeonEntity } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 function ent(id: string, x: number, y: number, over: Partial<DungeonEntity> = {}): DungeonEntity {
     return {
