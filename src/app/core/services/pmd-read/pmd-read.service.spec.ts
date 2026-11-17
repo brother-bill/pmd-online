@@ -1,4 +1,8 @@
+import { HttpClient } from '@angular/common/http';
+import type { HttpContext } from '@angular/common/http';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { answerPmdApi } from '../../../../testing/pmd-api-testing';
 import { MARKET } from '../../../shared/config/balance.config';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdReadService } from './pmd-read.service';
@@ -170,5 +174,67 @@ describe('PmdReadService', () => {
         await vi.advanceTimersByTimeAsync(MARKET.requestTimeoutMs);
         expect(await requests).toEqual([{ data: null, source: 'local' }, { data: null, source: 'local' }]);
         expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    /**
+     * The call form, through the generated client: the same entry, dedupe,
+     * backoff and prefix invalidation, keyed on the path it requests. Its
+     * HttpClient is the default test providers' (`test-providers.ts`).
+     */
+    describe('the call form', () => {
+        let http: HttpTestingController;
+        let client: HttpClient;
+        const send = (path: string) => (ctx: HttpContext) => client.get(`/api${path}`, { observe: 'response', context: ctx });
+        const call = (path = '/pmd/vault') => reads.read(path, send(path), parse);
+
+        beforeEach(() => {
+            http = TestBed.inject(HttpTestingController);
+            client = TestBed.inject(HttpClient);
+        });
+        afterEach(() => http.verify());
+
+        it('shares one entry with the path form of the same read', async () => {
+            const first = call();
+            const second = get();
+            answerPmdApi(http, 'GET', '/api/pmd/vault', { body: 5 });
+            expect(await Promise.all([first, second])).toEqual([{ data: 5, source: 'server' }, { data: 5, source: 'server' }]);
+            expect(await call()).toEqual({ data: 5, source: 'server' });
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
+
+        it('drops its entry on a prefix invalidate', async () => {
+            const first = call('/pmd/registry/attestation');
+            answerPmdApi(http, 'GET', '/api/pmd/registry/attestation', { body: 1 });
+            await first;
+            reads.invalidate(['/pmd/registry']);
+            const again = call('/pmd/registry/attestation');
+            answerPmdApi(http, 'GET', '/api/pmd/registry/attestation', { body: 2 });
+            expect(await again).toEqual({ data: 2, source: 'server' });
+        });
+
+        it('a 429 backs off every read, reading Retry-After and cf-ray off HttpClient\'s headers', async () => {
+            const limited = call();
+            answerPmdApi(http, 'GET', '/api/pmd/vault', {
+                status: 429,
+                body: { statusCode: 429, message: 'ThrottlerException: Too Many Requests' },
+                headers: { 'Retry-After': '90', 'cf-ray': 'proxied' },
+            });
+            expect(await limited).toEqual({ data: null, source: 'local', status: 429 });
+            expect(reads.lastRateLimit()).toEqual({ origin: 'nestjs', cfRay: 'proxied', retryAfter: '90' });
+            expect(await call('/pmd/market')).toEqual({ data: null, source: 'local' });
+            expect(await get('/pmd/parcels')).toEqual({ data: null, source: 'local' });
+            http.expectNone('/api/pmd/market');
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
+
+        it('carries a refusal\'s status, and keeps the last good answer', async () => {
+            const first = call();
+            answerPmdApi(http, 'GET', '/api/pmd/vault', { body: 3 });
+            await first;
+            now += MARKET.readCacheMs;
+            const refused = call();
+            answerPmdApi(http, 'GET', '/api/pmd/vault', { status: 404, body: { code: 'gone' } });
+            expect(await refused).toEqual({ data: 3, source: 'local', status: 404 });
+        });
     });
 });
