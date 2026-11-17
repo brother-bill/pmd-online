@@ -92,7 +92,7 @@ function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
         scene: { key }, transitionTo: transition,
     });
     TestBed.inject(SceneService).setCurrentScene(scene);
-    TestBed.inject(SparArenaEntryService);
+    TestBed.inject(SparArenaEntryService).start();
     const dojo = TestBed.inject(DojoSessionService);
     const payload = { seed: 123, ruleset: DOJO_DEFAULT_RULESET,
         seats: ['a-host', 'b-peer'], bettingPoolId: 'pool' };

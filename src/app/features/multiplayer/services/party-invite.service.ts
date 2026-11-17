@@ -73,7 +73,15 @@ export class PartyInviteService {
     /** Invites we sent, by world peer id: what each roster row says. */
     readonly outcomes = this._outcomes.asReadonly();
 
-    constructor() {
+    private started = false;
+
+    /**
+     * Start listening. Idempotent. The game host calls it once at boot
+     * (`PhaserGameComponent`): building this service arms nothing.
+     */
+    start(): void {
+        if (this.started) return;
+        this.started = true;
         this.session.onPartyInvite = (invite, from) => this.receive(invite, from);
         this.session.onPartyInviteReply = (reply, from) => this.answered(reply, from);
     }

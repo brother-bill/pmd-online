@@ -663,6 +663,7 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             rememberWorld('zosma');
             rememberParty('ABCDEF');
             const h = harness();
+            TestBed.inject(PartyRejoinService).start();
             TestBed.inject(PartyRejoinService).attemptRejoin();
             await vi.advanceTimersByTimeAsync(0);
             expect(h.opened).toEqual(['world:zosma', 'party:ABCDEF']);
@@ -673,6 +674,7 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             rememberParty('ABCDEF');
             const h = harness();
             const rejoin = TestBed.inject(PartyRejoinService);
+            rejoin.start();
             rejoin.attemptRejoin();
             await vi.advanceTimersByTimeAsync(0);
             h.socket().open();
@@ -689,6 +691,7 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             rememberParty('ABCDEF');
             const h = harness();
             const rejoin = TestBed.inject(PartyRejoinService);
+            rejoin.start();
             h.session.updateLocalStatus({ location: 'hub' });
             rejoin.attemptRejoin();
             await vi.advanceTimersByTimeAsync(0);

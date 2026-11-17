@@ -215,19 +215,19 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     readonly uiOverlayReady: Signal<boolean>;
 
     constructor() {
-        inject(SparArenaEntryService);
-        // Built here, not lazily by whoever asks first: its OTHER job is
+        inject(SparArenaEntryService).start();
+        // Started here, not by whoever asks first: its OTHER job is
         // answering a teammate's "where is the party?", and that question can
         // land at any moment — including before this client has ever opened
         // the banner it also drives.
-        inject(PartyRejoinService);
+        inject(PartyRejoinService).start();
         // The same for Zosma's party invites (doc 50 §7a.2): one can land
         // before this client has opened the world roster that sends them.
-        inject(PartyInviteService);
-        // And for a party member's trade request (doc 54 §6.2). Building it
+        inject(PartyInviteService).start();
+        // And for a party member's trade request (doc 54 §6.2). Starting it
         // also makes the trade session's boot call, which rolls the trade
         // ledger forward before gameplay can move a bag stack (TR-2, TR-4).
-        inject(TradePromptService);
+        inject(TradePromptService).start();
         // Match the game's internal aspect to the VIEWPORT so FIT fills the
         // window edge-to-edge instead of pillarboxing it (no grey side bars
         // — the camera just shows more world horizontally). The DOM HUD

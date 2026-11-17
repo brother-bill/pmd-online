@@ -1,4 +1,4 @@
-import { DOCUMENT, DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
+import { DOCUMENT, DestroyRef, Injectable, computed, effect, inject, signal, Injector } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { mplog, sid } from '../lib/mp-debug';
 import type { PartyWhereabouts, RunStartPayload } from '../lib/protocol';
@@ -148,7 +148,17 @@ export class PartyRejoinService {
     /** We hold Trystero's relay-reconnect lock (taken on hide, released on show). */
     private holdingRelayLock = false;
 
-    constructor() {
+    private started = false;
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly injector = inject(Injector);
+
+    /**
+     * Start listening. Idempotent. The game host calls it once at boot
+     * (`PhaserGameComponent`): building this service arms nothing.
+     */
+    start(): void {
+        if (this.started) return;
+        this.started = true;
         this.session.onWhereRequest = peerId => this.answerWhereabouts(peerId);
         this.session.onWhereabouts = (payload, peerId) => this.receiveWhereabouts(payload, peerId);
         this.watchPageLifecycle();
@@ -170,7 +180,7 @@ export class PartyRejoinService {
             this.activeSessionEpoch = null;
             this.finishFollow(null);
             this.settle('full');
-        });
+        }, { injector: this.injector });
 
         // An activated Trystero peer is the proof. Presence normally follows,
         // but it is an application message and must not be the only thing
@@ -185,7 +195,7 @@ export class PartyRejoinService {
             }
             if (!this.session.hasLivePeers()) return;
             this.settle('rejoined');
-        });
+        }, { injector: this.injector });
     }
 
     /**
@@ -523,7 +533,7 @@ export class PartyRejoinService {
         win.addEventListener('pagehide', hide);
         win.addEventListener('pageshow', show);
         this.document.addEventListener('visibilitychange', visibility);
-        inject(DestroyRef).onDestroy(() => {
+        this.destroyRef.onDestroy(() => {
             win.removeEventListener('pagehide', hide);
             win.removeEventListener('pageshow', show);
             this.document.removeEventListener('visibilitychange', visibility);
