@@ -5,7 +5,7 @@ import { ACCESSORIES } from '../../../../shared/config/accessories.config';
 import { DISTRICT_DEPTHS, districtActorDepth, districtPropDepth } from '../../../town/scenes/district/district-plumbing';
 import { dungeonActorDepth, dungeonPropDepth } from '../dungeon-depth';
 import { PokemonAccessoryRig, accessoryDepth } from './pokemon-accessory-rig';
-import type { OffsetData } from './accessory-pose';
+import type { OffsetData } from '../../../../shared/lib/sprites/accessory-pose';
 import { PMDAnimationDriver } from './pmd-animation-driver';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import walkOffsets from '../../../../../testing/fixtures/sprite-0025-walk-offsets.json';

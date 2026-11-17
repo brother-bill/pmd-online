@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { DungeonConfig } from '../../config/dungeon.config';
-import { dirToDelta } from '../grid-util';
+import { dirToDelta } from '../../../../shared/lib/grid/grid-util';
 import { AppEvents, EventBus, type EventMap } from '../../../../shared/events';
 import { BEAM_HOLD_MS } from '../../config/beam-vfx.config';
 import { BALANCE } from '../../../../shared/config/balance.config';

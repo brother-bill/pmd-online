@@ -11,8 +11,8 @@
  * with F3D-4; it is gameplay, not rendering.
  */
 
-import type { OffsetData } from '../../../features/dungeon/lib/dungeon-player/accessory-pose';
-import { PMD_DIRECTIONS } from '../../../features/dungeon/lib/grid-util';
+import type { OffsetData } from '../sprites/accessory-pose';
+import { PMD_DIRECTIONS } from '../grid/grid-util';
 
 /** PMD SpriteCollab row order — owned by grid-util, re-exported for the billboard. */
 export { PMD_DIRECTIONS };

@@ -1,7 +1,7 @@
 import { getPMDMove, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { mapDexStatus } from './status-engine';
 import type { WeatherType } from './dungeon-turn.store';
-import type { StatusType } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 
 /**
  * The weather-setting moves the engine actually flips floor weather for

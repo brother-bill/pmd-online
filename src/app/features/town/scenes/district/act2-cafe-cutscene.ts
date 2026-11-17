@@ -12,7 +12,7 @@ import type {
 } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { bounded } from '../../../../core/scenes/base/camera-fade';
-import { castLines, sceneLine, type SceneCastMember, type SceneLine } from '../../../../core/scenes/base/story-staging';
+import { castLines, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 
 /**
  * A2-2a, "A legendary customer" (doc 68 §2.4), at Spinda's Café in the

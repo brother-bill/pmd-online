@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CAMP_3D_TERRAINS, isCamp3dTerrain } from '../config/camp-3d-pilot.config';
+import { CAMP_3D_TERRAINS, isCamp3dTerrain } from '../../../shared/config/camp-3d-pilot.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { CAMP_3D_PILOT_TERRAINS, Camp3dWalkService } from './camp-3d-walk.service';
 import type { PlotFacts, PlotFrame, PlotSceneSource } from './camp-3d-walk.service';

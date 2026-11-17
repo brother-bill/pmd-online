@@ -11,7 +11,7 @@ import type {
     JoinAttemptDiagnostics,
     PartyConnectionDiagnostics,
 } from '../../../features/multiplayer/lib/connection-diagnostics';
-import type { MpLogEntry } from '../../../features/multiplayer/lib/mp-event-log';
+import type { MpLogEntry } from '../../../shared/lib/net/mp-event-log';
 import { BuildVersionService } from '../build-version/build-version.service';
 import { CrashReportService, type FeedbackOutcome } from '../crash-report/crash-report.service';
 import { FloorSyncService } from '../../../features/multiplayer/services/floor-sync.service';

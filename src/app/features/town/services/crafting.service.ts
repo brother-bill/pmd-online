@@ -12,7 +12,7 @@ import {
 } from '../../../shared/config/craft-recipes.config';
 import { ACCESSORIES, isEarnedAccessory } from '../../../shared/config/accessories.config';
 import { craftability, craftCounts, spendPlan, type Craftability } from '../lib/crafting/craft-resolver';
-import { craftingRecordOf, learnRecipes } from '../lib/crafting/crafting-records';
+import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/crafting-records';
 
 /**
  * Why a craft wrote nothing.

@@ -8,12 +8,13 @@ vi.mock('phaser', async () =>
 
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { calculatePMDDamage, PMD_VARIABLE_DAMAGE, getPMDMove } from '../../../../shared/lib/pokemon-data';
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
-import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev } from '../grid-util';
+import type { Direction8 } from '../../../../shared/types/grid';
+import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { CombatResolver, type CombatResult } from './combat-resolver';
 import { createEntityStats } from './entity-stats-factory';
-import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 import { toLogLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import { RangeResolver } from './range-resolver';
 import { StatusEngine, hasStatus } from './status-engine';

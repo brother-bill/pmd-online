@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
 import { dungeonCardRegion, loadingTitleFor } from './loading-titles';
 import { PIT_NAME } from './pit-config';
-import { REGIONS } from '../../features/town/config/regions.config';
+import { REGIONS } from './regions/regions.config';
 
 /** The loading card's region icon (doc 69 R4). */
 describe('loading titles: region icons', () => {

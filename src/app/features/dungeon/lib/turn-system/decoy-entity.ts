@@ -1,10 +1,12 @@
-import type { Direction8, IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
+import type { IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import { SUBSTITUTE_SPRITE_ID } from '../dungeon-player/sprite-fallback';
 import { tileToWorld } from '../../config/dungeon.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data';
 import { traversalFor } from './terrain-traversal';
-import type { DungeonEntity, EntityAction, EntityStats, GridPosition } from './entity-types';
+import type { DungeonEntity, EntityAction, EntityStats } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * Decoy / Substitute (doc 30 §1.1, G4b): a bait body standing on the

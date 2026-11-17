@@ -7,9 +7,9 @@ import { MpEventLogService } from './mp-event-log.service';
 import { PartySessionService, RELAY_SOCKETS } from './party-session.service';
 import { RELAY_RECONNECT } from './relay-reconnect';
 import { TurnCredentialsService } from './turn-credentials.service';
-import type { RememberedParty } from './remembered-party';
-import { forgetParty, recallParty, restoreParty } from './remembered-party';
-import { recallWorld } from './remembered-world';
+import type { RememberedParty } from '../../../shared/lib/net/remembered-party';
+import { forgetParty, recallParty, restoreParty } from '../../../shared/lib/net/remembered-party';
+import { recallWorld } from '../../../shared/lib/net/remembered-world';
 
 /**
  * What the rejoin is doing, for the banner (and for e2e).

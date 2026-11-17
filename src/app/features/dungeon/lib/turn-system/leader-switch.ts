@@ -1,4 +1,5 @@
-import type { EntityStats, GridPosition } from './entity-types';
+import type { EntityStats } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * Mid-dungeon leader switch (doc 30 §1.5) — the ONE place the dungeon knows

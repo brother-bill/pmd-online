@@ -5,9 +5,9 @@ import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animatio
 import { TUTORIAL_LINES } from '../../story/config/tutorial-lines';
 import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { CutsceneStage, StageActor } from '../lib/cutscene/cutscene-stage';
-import type { Direction8 } from '../lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../shared/types/grid';
 import type { MemoryRoom } from '../lib/tutorial/memory-room';
-import type { GridPosition } from '../lib/turn-system/entity-types';
+import type { GridPosition } from '../../../shared/types/grid';
 import type { StoryScript } from '../../story/lib/story-script';
 import { GraypatchWash } from '../../story/lib/graypatch-wash';
 

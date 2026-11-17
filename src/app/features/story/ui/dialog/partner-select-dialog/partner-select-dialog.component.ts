@@ -16,9 +16,9 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { PARTNER_CANDIDATES } from '../../../config/partner-registry';
-import { loadSpeciesPortraitUrl } from '../../../../dungeon/lib/dungeon-player/species-portrait';
+import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
 import { getPMDSpriteInfo } from '../../../../../shared/lib/pokemon-data';
-import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface PartnerSelectData {

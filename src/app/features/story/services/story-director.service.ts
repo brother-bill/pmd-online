@@ -25,7 +25,7 @@ import {
     runStoryMoment,
 } from '../lib/story-director';
 import { clockAllows, isBeatBuilt, isBeatExcluded, isCampaignActive, isCampaignComplete, playableBeats, storyClockChoiceId } from '../lib/campaign';
-import { evaluateGate } from '../lib/progression/gate';
+import { evaluateGate } from '../../../shared/lib/progression-gate/gate';
 // Side-effecting import: registers the campaigns that ship with the game.
 import '../lib/campaigns';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';

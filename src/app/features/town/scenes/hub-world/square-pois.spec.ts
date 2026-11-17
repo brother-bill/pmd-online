@@ -12,7 +12,7 @@ import { getEmoteDef } from '../../../multiplayer/config/emote-registry';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import { TALK_TO_KEY, isInteractableKey, pickTalkLine } from '../district/district-interactables';
 import type { DistrictInteractable } from '../district/district-interactables';
-import { pickSpriteVariant } from '../../../dungeon/lib/dungeon-player/sprite-variant';
+import { pickSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { WALKER_FEET_DY } from '../district/district-plumbing';
 import { NORTH_STATIONS } from '../district/guild-grounds-stations';
 import { SOUTH_STATIONS } from '../district/landing-stations';

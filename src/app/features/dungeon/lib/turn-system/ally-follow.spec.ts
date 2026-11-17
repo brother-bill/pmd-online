@@ -2,7 +2,8 @@ import { alliesFrontToBack } from './ally-order';
 import { EnemyAI } from './enemy-ai';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
-import type { DungeonEntity, EntityAction, GridPosition, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * Ally follow behavior + leader/ally tile swap (party bugs, 2026-07):

@@ -23,7 +23,7 @@
  * (doc 68 §3.7), it is simply what the town does next.
  */
 import { Scenes } from '../../../../shared/enums/scenes';
-import type { Gate } from '../progression/gate';
+import type { Gate } from '../../../../shared/lib/progression-gate/gate';
 import { defineCampaign } from '../campaign';
 
 /** The epilogue opens once Act 2's completion beat is stamped (after the old well). */

@@ -68,8 +68,8 @@ import {
 import type { PresenterMoment } from './colosseum-presenter';
 import { ColosseumCrowd, CROWD_EMOTES, FANS_OF, type CrowdSheet } from './colosseum-crowd';
 import { CROWD_SPECIES, crowdCast, crowdSeats, crowdSeed, crowdSheetKey, type CrowdPlan, type CrowdSheetNeed } from './colosseum-crowd-plan';
-import { PMD_DIRECTIONS, deltaToDir } from '../../dungeon/lib/grid-util';
-import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { PMD_DIRECTIONS, deltaToDir } from '../../../shared/lib/grid/grid-util';
+import type { Direction8 } from '../../../shared/types/grid';
 import {
     APRON,
     STAND_FACING,

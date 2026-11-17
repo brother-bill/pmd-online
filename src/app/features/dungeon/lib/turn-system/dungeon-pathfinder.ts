@@ -1,5 +1,5 @@
 import { movementCornersClear } from './movement-corners';
-import type { GridPosition } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 const SQRT2 = Math.SQRT2;
 const MAX_SEARCH_NODES = 200;

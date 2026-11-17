@@ -1,7 +1,7 @@
 import { clockGatesWithoutOfflinePath, defineCampaign } from './campaign';
 import type { StoryBeatDef, StoryCampaign } from './campaign';
 import { BUILT_IN_STORY_CAMPAIGNS } from './campaigns';
-import type { Gate } from './progression/gate';
+import type { Gate } from '../../../shared/lib/progression-gate/gate';
 
 /**
  * Doc 68 §3.7 and doc 21 §6 OFF-1: a story day gate may READ the server's

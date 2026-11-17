@@ -9,7 +9,7 @@ any of it.
 
 `?dev` is the flag. `?debug` is an alias that means exactly the same thing
 (old bookmarks, docs and scripts keep working); both are read in one
-function, `devFlag()` (`src/app/features/dev-tools/lib/debug-query.ts`).
+function, `devFlag()` (`src/app/shared/lib/util/debug-query.ts`).
 
 The gate is one rule, `DebugToolsService.canUseDevTools()`
 (`src/app/features/dev-tools/services/`):

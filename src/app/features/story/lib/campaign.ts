@@ -10,8 +10,8 @@
  * director.ts`) and the registry both consume it, and both stay testable
  * without a TestBed.
  */
-import type { Gate, GateSnapshot } from './progression/gate';
-import { evaluateGate } from './progression/gate';
+import type { Gate, GateSnapshot } from '../../../shared/lib/progression-gate/gate';
+import { evaluateGate } from '../../../shared/lib/progression-gate/gate';
 
 /**
  * The instants at which the director is allowed to think (doc 35 §2.1).

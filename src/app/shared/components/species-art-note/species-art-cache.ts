@@ -1,12 +1,12 @@
 import { signal } from '@angular/core';
 import { arrivedFormVariant } from '../../lib/pokemon-data';
 import type { ArrivedFormName } from '../../lib/pokemon-data';
-import { loadSpeciesArt } from '../../../features/dungeon/lib/dungeon-player/species-portrait';
+import { loadSpeciesArt } from '../../lib/portraits/species-portrait';
 import type {
     SpeciesArt,
     SpeciesArtStatus,
     SpeciesPortraitSource,
-} from '../../../features/dungeon/lib/dungeon-player/species-portrait';
+} from '../../lib/portraits/species-portrait';
 
 /** What a row is drawn as: the species, its coat, and the form it arrived as. */
 export interface SpeciesArtSubject {

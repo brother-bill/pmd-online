@@ -24,7 +24,7 @@ import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { bindHome3dInput, home3dCameraKeyGate } from './home-3d-input';
 import { HOME_3D_WORLD_PER_PX } from './home-3d-layout';
-import { HOME_3D } from '../../config/home-3d.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { home3dVisibleHalfWidth } from './home-3d-frame';
 import { Home3dViewComponent } from './home-3d-view.component';
 

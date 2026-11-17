@@ -1,6 +1,6 @@
 import type { TownFeatureId } from '../../config/town-features';
 import type { HubCastId } from '../../config/hub-chatter';
-import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import type { InteractableTalk } from './district-interactables';
 
 /**

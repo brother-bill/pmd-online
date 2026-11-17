@@ -60,7 +60,7 @@
  * here, so the declared door finally means something once it is built.
  */
 import { Scenes } from '../../../../shared/enums/scenes';
-import type { Gate } from '../progression/gate';
+import type { Gate } from '../../../../shared/lib/progression-gate/gate';
 import { defineCampaign } from '../campaign';
 import type { StoryClockGate, StoryMovementDef } from '../campaign';
 

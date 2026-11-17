@@ -1,6 +1,6 @@
 import { getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { RANK_TIERS } from '../../../../shared/config/rank.config';
-import { REGIONS } from '../../../town/config/regions.config';
+import { REGIONS } from '../../../../shared/config/regions/regions.config';
 import type { LockReason } from './unlock';
 
 /** `TranslationService.instant`, narrowed to what a sentence needs. */

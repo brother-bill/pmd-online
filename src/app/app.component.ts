@@ -10,7 +10,7 @@ import { SaveConflictHostService } from './core/services/sync/save-conflict-host
 import { SaveDatabaseFailureHostService } from './core/services/database/save-database-failure-host.service';
 import { VaultWithdrawalService } from './features/town/services/vault-withdrawal.service';
 import { GiftService } from './core/services/grant/gift.service';
-import { ConnectionBannerComponent } from './shared/components/overlays/connection-banner/connection-banner.component';
+import { ConnectionBannerComponent } from './features/multiplayer/ui/connection-banner/connection-banner.component';
 import { BootNoticeComponent } from './shared/components/overlays/boot-notice/boot-notice.component';
 import { BootWatchService } from './core/services/boot-watch/boot-watch.service';
 import { AppUpdatePromptComponent } from './shared/components/overlays/app-update/app-update-prompt.component';

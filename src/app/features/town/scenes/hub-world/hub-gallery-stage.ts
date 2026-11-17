@@ -11,7 +11,7 @@ import type { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loade
 import { GALLERY_SHEET_CATEGORY } from '../../../../shared/lib/gallery/asset-gallery';
 import type { GalleryPlayRequest, GalleryStage } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import type { AssetService } from '../../../../core/services/asset.service';
-import type { GridPosition } from '../../../dungeon/lib/turn-system/entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * The square's asset-gallery preview stage (design doc 30 §4, ticket A4).

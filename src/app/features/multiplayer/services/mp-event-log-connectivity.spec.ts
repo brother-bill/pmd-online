@@ -2,7 +2,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import type { MpLogEntry } from '../lib/mp-event-log';
+import type { MpLogEntry } from '../../../shared/lib/net/mp-event-log';
 import { buildIssueReportSummary, exportJoinAttempts } from '../lib/issue-report';
 import { MpEventLogService } from './mp-event-log.service';
 

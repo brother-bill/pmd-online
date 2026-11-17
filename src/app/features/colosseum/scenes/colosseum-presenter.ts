@@ -6,7 +6,8 @@ import { layoutBars, type BarBox, type BarRequest, type BarSpot } from './coloss
 import type { ColosseumBoutPlan } from '../services/colosseum-run.service';
 import type { ColosseumSide } from '../lib/colosseum-types';
 import type { ShownEvent as ColosseumEvent, ShownHit } from '../services/colosseum-shown';
-import { PMDAnimationDriver, type Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { PMDAnimationDriver } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../shared/types/grid';
 import type { PokemonLoaderService } from '../../dungeon/lib/dungeon-player/pokemon-loader.service';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { getPMDMove } from '../../../shared/lib/pokemon-data/pmd-move-adapter';
@@ -18,7 +19,7 @@ import type { EntityStatus } from '../../dungeon/lib/turn-system/entity-types';
 import { playHitBlink } from '../../dungeon/lib/hit-flash';
 import { createDamageNumber, floatDamageNumber, styleDamageNumber } from '../../dungeon/lib/damage-number';
 import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-text-size';
-import { DIRECTION_OFFSETS } from '../../dungeon/lib/grid-util';
+import { DIRECTION_OFFSETS } from '../../../shared/lib/grid/grid-util';
 import { groupTurn, hitStaggerMs, type FaintEvent, type ItemEvent, type PresenterTurn, type PresenterWave, type StrikeEvent } from './colosseum-waves';
 import { COLOSSEUM_CONSUMABLES } from '../lib/colosseum-consumables';
 import { AppEvents, EventBus } from '../../../shared/events';

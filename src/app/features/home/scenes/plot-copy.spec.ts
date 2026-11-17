@@ -14,7 +14,7 @@ import {
     StoryTextDialogComponent,
     type StoryTextData,
 } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { PortraitLoaderService } from '../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import { getTownFeature } from '../../town/config/town-features';
 import { CAMPS, HOME_ZONES, TERRAINS } from '../../../shared/config/terrain-registry';
 import { readDistrictMap } from '../../town/scenes/district/district-map';

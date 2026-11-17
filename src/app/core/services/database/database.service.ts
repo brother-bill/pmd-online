@@ -30,12 +30,12 @@ import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../features/home/lib/garden';
 import type { PmdPickupsRecord } from '../../../features/home/lib/camp-pickups';
 import type { ArrivedAs, PmdSaveBlob, PmdStoryRecord, RescueThanksJournal } from '@singularity/pmd-contracts';
-import type { PmdDailyRecord } from '../../../features/restaurant/lib/economy/daily-records';
-import type { PmdDojoRecord } from '../../../features/restaurant/lib/economy/dojo-tickets';
+import type { PmdDailyRecord } from '../../../shared/lib/records/daily-records';
+import type { PmdDojoRecord } from '../../../shared/lib/records/dojo-tickets';
 import type { PmdFishingRecord } from '../../../features/fishing/lib/fishing-records';
 import type { PmdRestaurantRecord } from '../../../features/restaurant/lib/economy/restaurant-records';
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
-import type { PmdCraftingRecord } from '../../../features/town/lib/crafting/crafting-records';
+import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
 import type { ShopSalesRecord } from '../../../features/town/services/shop-sales';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveConnection, type SaveClosedVia } from './save-database-closed';
 
@@ -83,7 +83,7 @@ export interface PmdProfile {
      * as the debit — same document, one atomic write — so a process killed
      * between the two halves of a purchase leaves proof the money moved.
      * `SaveService.recoverDeedPurchase()` reads it against the home and
-     * refunds or clears; see `features/home/lib/deed-recovery.ts`.
+     * refunds or clears; see `shared/lib/save-repair/deed-recovery.ts`.
      *
      * Typed loosely because the stored field is free-form and a settled
      * purchase clears it to `{}`; `readDeedReceipt` is the only reader.
@@ -101,7 +101,7 @@ export interface PmdProfile {
      * `BALANCE.dojoTicketCapPerDay` as a SPEND cap while the dojo record used
      * the same constant as an EARN cap — two counters, one number, neither
      * aware of the other, and its `'maze'` arm never had a caller. There is
-     * one ledger now (`pmdTownRecords.dojo`, features/restaurant/lib/economy/dojo-tickets).
+     * one ledger now (`pmdTownRecords.dojo`, shared/lib/records/dojo-tickets).
      *
      * Nothing reads or writes this. It stays declared because dropping the
      * field from `pmdProfileSchema` costs a schema version and a migration to

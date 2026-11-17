@@ -4,7 +4,7 @@ import { fakePhaserScene } from '../../../../../testing/phaser-scene.fake';
 import { TestBed } from '@angular/core/testing';
 import { PokemonLoaderService } from './pokemon-loader.service';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
-import type { PokemonManifest } from './pokemon-sprite-manager';
+import type { PokemonManifest } from '../../../../shared/types/sprite-manifest';
 import {
     HUB_NPC_ANIMATIONS,
     HUB_STATION_ANIMATIONS,

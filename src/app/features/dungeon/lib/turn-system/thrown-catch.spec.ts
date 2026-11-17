@@ -16,7 +16,8 @@ import { createEntityStats } from './entity-stats-factory';
 import { getItemDef, ITEM_REGISTRY } from '../../../../shared/config/item-registry';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import type { EventMap } from '../../../../shared/events/event-types';
-import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 

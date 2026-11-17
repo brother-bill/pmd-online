@@ -1,6 +1,6 @@
 import type { Scene } from 'phaser';
 import { tileToWorld } from '../../config/dungeon.config';
-import { deltaToDir } from '../grid-util';
+import { deltaToDir } from '../../../../shared/lib/grid/grid-util';
 import {
     clampStepDurationMs,
     defaultStepDurationMs,
@@ -8,18 +8,12 @@ import {
     MOVE_TWEEN_GRACE_MS,
     walkDurationMs,
 } from '../grid-walk';
-import type { Direction8, IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
+import type { IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import { EnemyAI } from './enemy-ai';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
-import type {
-    DungeonEntity,
-    EntityAction,
-    EntityStats,
-    EntityStatus,
-    GridPosition,
-    ShownStatStages,
-    TurnEngineContext,
-} from './entity-types';
+import type { DungeonEntity, EntityAction, EntityStats, EntityStatus, ShownStatStages, TurnEngineContext } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 import { hasStatus, showsSleepPose } from './status-engine';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
 import { playHitBlink } from '../hit-flash';

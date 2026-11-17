@@ -1,11 +1,11 @@
 import { EventBus, AppEvents } from '../../../../shared/events';
 import { tileToWorld } from '../../config/dungeon.config';
-import { chebyshev, dirToDelta } from '../grid-util';
+import { chebyshev, dirToDelta } from '../../../../shared/lib/grid/grid-util';
 import { columnSource } from '../sheets/column-vfx';
 import { BEAM_HOLD_MS, BEAM_WHIFF_TILES } from '../../config/beam-vfx.config';
 import { resultImpactDelayMs, type CombatResult } from './combat-resolver';
 import type { PMDBeamShape } from '../../../../shared/lib/pokemon-data';
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 
 /** The tile one step from `from` along `dir`. */
 function aheadOf(from: { x: number; y: number }, dir: Direction8): { x: number; y: number } {

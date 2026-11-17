@@ -4,7 +4,7 @@ import { SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
 import type { PmdMissionDoc } from '../database/database.service';
 import { fakeDatabaseService } from '../database/database.testing';
-import { missionForPickup } from '../../../features/dungeon/lib/missions/mission-status';
+import { missionForPickup } from '../../../shared/lib/mission-ledger/mission-status';
 
 /**
  * The accepted-mission ledger through SaveService (owner, 2026-09-23): two

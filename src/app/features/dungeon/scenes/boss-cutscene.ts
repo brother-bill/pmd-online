@@ -8,7 +8,7 @@ import type {
     StoryTextResult,
 } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { GridPosition } from '../lib/turn-system';
-import type { Direction8 } from '../lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../shared/types/grid';
 import type {
     StoryScript,
     StoryScriptCast,

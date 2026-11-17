@@ -1,6 +1,7 @@
 import { EnemyAI } from './enemy-ai';
 import { createEntityStats } from './entity-stats-factory';
-import type { DungeonEntity, EntityStatus, GridPosition, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, EntityStatus, TurnEngineContext } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /** Minimal ally that follows the leader (no hostiles in sight). */
 function makeAlly(iq?: number, iqGroup?: string): DungeonEntity {

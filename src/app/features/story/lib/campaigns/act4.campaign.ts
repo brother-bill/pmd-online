@@ -45,7 +45,7 @@
  * (`PECHARUNT_FIRST`, its `alsoPlays` recording the two personal beats).
  */
 import { Scenes } from '../../../../shared/enums/scenes';
-import type { Gate } from '../progression/gate';
+import type { Gate } from '../../../../shared/lib/progression-gate/gate';
 import { defineCampaign } from '../campaign';
 import type { StoryBeatDef, StoryClockGate, StoryMovementDef } from '../campaign';
 import { CHARIZARD_LETTER_BEAT } from './act3-epilogue.campaign';

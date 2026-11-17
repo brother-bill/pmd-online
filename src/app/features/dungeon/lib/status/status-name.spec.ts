@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { StatusType } from '../turn-system/entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 import { STATUS_META } from '../turn-system/status-engine';
 import { STATUS_NAME_TYPES, statusName, statusNameKey } from './status-name';
 

@@ -24,7 +24,7 @@ import {
     type RecordedJoinFailure,
     type RelaySocketState,
 } from './connection-diagnostics';
-import type { MpLogEntry, MpLogRoom } from './mp-event-log';
+import type { MpLogEntry, MpLogRoom } from '../../../shared/lib/net/mp-event-log';
 
 /** What the event log knows, as `MpEventLogService.summary()` reports it. */
 export interface IssueReportLogFacts {

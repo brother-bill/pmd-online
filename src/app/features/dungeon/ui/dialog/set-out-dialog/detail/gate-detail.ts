@@ -1,4 +1,4 @@
-import { getRegion, placementFor } from '../../../../../town/config/regions.config';
+import { getRegion, placementFor } from '../../../../../../shared/config/regions/regions.config';
 import type { StoryQuestDef } from '../../../../../story/config/story-quests';
 import type { GateRow, GateTranslate } from '../../dungeon-select-dialog/gate-rows';
 import type { EntryInfo } from '../../dungeon-select-dialog/gate-info';

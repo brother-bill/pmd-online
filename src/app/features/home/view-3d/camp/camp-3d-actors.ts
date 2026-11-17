@@ -1,7 +1,7 @@
 import type { PlotFrame } from '../../services/camp-3d-walk.service';
 import type { WalkActorFrame } from '../../services/walk-frame';
 import { CUTSCENE_WALK_ANIMATIONS, HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { DIRECTION_OFFSETS } from '../../../dungeon/lib/grid-util';
+import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import type { StageSetPoint } from '../../../../shared/lib/three/stage-set-camera';
 import type { Home3dActor } from '../home/home-3d-actors';
 import type { CampHeightfield } from './camp-heightfield';

@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { emptyGateSnapshot } from '../../../story/lib/progression/gate';
+import { emptyGateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import { isCampaignActive, isCampaignComplete, type StorySnapshot } from '../../../story/lib/campaign';
 import { runStoryMoment } from '../../../story/lib/story-director';
 import { emptyCampaignsRecord } from '../../../story/lib/story-record';

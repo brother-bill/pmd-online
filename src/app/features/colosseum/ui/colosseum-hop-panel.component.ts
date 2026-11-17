@@ -25,8 +25,8 @@ import { InputBindingsService } from '../../../core/services/input/input-binding
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../dungeon/config/dungeon.config';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
-import { DIR_ORDER, DIRECTION_OFFSETS } from '../../dungeon/lib/grid-util';
-import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { DIR_ORDER, DIRECTION_OFFSETS } from '../../../shared/lib/grid/grid-util';
+import type { Direction8 } from '../../../shared/types/grid';
 import { keyName, padButtonName } from '../../../shared/components/dialog/controls-dialog/controls-labels';
 import { MovePreviewDirective } from '../../../shared/components/move-details/move-preview.directive';
 import type { MovePreviewSide } from '../../../shared/components/move-details/move-preview.controller';

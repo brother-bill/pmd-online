@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PortraitLoaderService } from '../../../../lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
 import { SetOutWildlifeComponent } from './set-out-wildlife.component';
 import type { GateWildlife } from './wildlife';
 
