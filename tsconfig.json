@@ -30,6 +30,9 @@
             "@singularity/pmd-contracts": [
                 "libs/pmd-contracts/src/index.ts"
             ],
+            "@singularity/http-contract": [
+                "libs/http-contract/src/index.ts"
+            ],
             "@singularity/ngx-auth": [
                 "libs/ngx-auth/src/index.ts"
             ],
