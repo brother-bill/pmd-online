@@ -1,0 +1,411 @@
+import walkOffsets from '../../../../testing/fixtures/sprite-0025-walk-offsets.json';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import type { Animations, GameObjects, Textures, Types } from 'phaser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
+import { PokemonSpriteManager } from './pokemon-sprite-manager';
+import { PMDAnimationDriver, setPokemonBaseTint } from './pmd-animation-driver';
+import { tileToWorld } from '../../config/dungeon-grid/dungeon.config';
+import { dungeonActorDepth, dungeonPropDepth, enableDungeonYSort } from './dungeon-depth';
+
+// Measured from assets.tahatime.com/sprites/0025/0000/{Idle,Walk,Attack}-Shadow.json
+// and manifest.json on 2026-10-02. Idle is a 240×448 sheet, NOT a sprite that
+// size: its 48 untrimmed frames are 40×56. The PNG contains RGB mask rings.
+const ATLAS = {
+    Idle: { width: 40, height: 56, durations: [40, 2, 3, 3, 3, 2] },
+    Walk: { width: 32, height: 40, durations: [8, 10, 8, 10] },
+    Sleep: { width: 32, height: 40, durations: [8, 8] },
+    Attack: { width: 80, height: 80, durations: [2, 4, 1, 1, 1, 2, 2, 2, 2, 4] },
+};
+
+// As in phaser-gamepad-upstream.spec.ts, load the vendor source without
+// booting a renderer or replacing the suite's shared Phaser module mock.
+const require = createRequire(join(process.cwd(), 'package.json'));
+const vendor = (path: string): unknown => require(join(process.cwd(), 'node_modules/phaser/src', path));
+const Frame = vendor('textures/Frame.js') as typeof Textures.Frame;
+const parseAtlas = vendor('textures/parsers/JSONHash.js') as (
+    texture: Textures.Texture, sourceIndex: number, json: object,
+) => void;
+const animationState = vendor('animations/AnimationState.js') as typeof Animations.AnimationState;
+const visibility = vendor('gameobjects/components/Visible.js') as { visible: PropertyDescriptor };
+const size = vendor('gameobjects/components/Size.js') as { setSizeToFrame: (this: GameObjects.Sprite) => void };
+const origin = vendor('gameobjects/components/Origin.js') as {
+    updateDisplayOrigin: (this: GameObjects.Sprite) => void;
+    displayOriginX: PropertyDescriptor;
+    displayOriginY: PropertyDescriptor;
+};
+
+/** Real atlas parser/Frame geometry, with the loader still controlled by flush(). */
+function atlasFrames(key: string, prefix: string, info: typeof ATLAS.Idle) {
+    const frames = new Map<string, Textures.Frame>();
+    const texture = {
+        key,
+        source: [{ width: info.width * info.durations.length, height: info.height * 8 }],
+        add(name: string, sourceIndex: number, x: number, y: number, width: number, height: number) {
+            const frame = new Frame(texture as unknown as Textures.Texture, name, sourceIndex, x, y, width, height);
+            frames.set(name, frame);
+            return frame;
+        },
+    };
+    const json = { frames: Object.fromEntries(Array.from({ length: 8 }, (_, direction) =>
+        info.durations.map((_, index) => [
+            `${prefix}_${String(direction).padStart(3, '0')}_${String(index).padStart(3, '0')}.png`,
+            {
+                frame: { x: index * info.width, y: direction * info.height, w: info.width, h: info.height },
+                rotated: false,
+                trimmed: false,
+                spriteSourceSize: { x: 0, y: 0, w: info.width, h: info.height },
+                sourceSize: { w: info.width, h: info.height },
+            },
+        ]),
+    ).flat()) };
+    parseAtlas(texture as unknown as Textures.Texture, 0, json);
+    return frames;
+}
+
+async function setup(initial = ['Idle', 'Walk', 'Attack'], opts: { ySorted?: boolean; intendedOnly?: boolean } = {}) {
+    const manifest = makeSpriteManifest(Object.keys(ATLAS));
+    const xml = new DOMParser().parseFromString(`<AnimData><Anims>${Object.entries(ATLAS).map(([name, info]) =>
+        `<Anim><Name>${name}</Name><FrameWidth>${info.width}</FrameWidth><FrameHeight>${info.height}</FrameHeight>` +
+        `<Durations>${info.durations.map(ticks => `<Duration>${ticks}</Duration>`).join('')}</Durations></Anim>`,
+    ).join('')}</Anims></AnimData>`, 'text/xml');
+    const fake = fakePhaserScene(manifest, xml);
+    const create = fake.scene.anims.create.bind(fake.scene.anims);
+    vi.spyOn(fake.scene.anims, 'create').mockImplementation(config => {
+        if (!config.key) throw new Error('Expected a named sprite animation');
+        const result = create(config);
+        const animation = fake.scene.anims.get(config.key)!;
+        const entries = config.frames as Types.Animations.AnimationFrame[];
+        const name = config.key.split('_')[2] as keyof typeof ATLAS;
+        const shadow = config.key.includes('_shadow_');
+        const frames = atlasFrames(entries[0].key!, `${name}-${shadow ? 'Shadow' : 'Anim'}`, ATLAS[name]);
+        animation.frames = entries.map(entry => ({
+            frame: frames.get(String(entry.frame)), duration: entry.duration,
+        })) as Animations.AnimationFrame[];
+        return result;
+    });
+
+    const add = fake.scene.add.sprite.bind(fake.scene.add);
+    const tints: ReturnType<typeof vi.spyOn>[] = [];
+    vi.spyOn(fake.scene.add, 'sprite').mockImplementation((x, y, texture, frame) => {
+        const sprite = add(x, y, texture, frame);
+        tints.push(vi.spyOn(sprite, 'setTint'));
+        Object.assign(sprite, { _visible: true, renderFlags: 15 });
+        Object.defineProperty(sprite, 'visible', { ...visibility.visible, configurable: true });
+        // The stock fake records play keys but never assigns frames or bounds.
+        // Exercise Phaser's actual frame assignment, size and origin code here.
+        Object.assign(sprite, {
+            width: 32, height: 32, originX: 0.5, originY: 0.5, _originComponent: true,
+            setSizeToFrame: size.setSizeToFrame,
+            updateDisplayOrigin: origin.updateDisplayOrigin,
+        });
+        Object.defineProperties(sprite, {
+            displayOriginX: origin.displayOriginX,
+            displayOriginY: origin.displayOriginY,
+        });
+        const play = sprite.play.bind(sprite);
+        vi.spyOn(sprite, 'play').mockImplementation((config, ignore) => {
+            play(config, ignore);
+            const key = typeof config === 'string' ? config : config.key;
+            if (typeof key !== 'string') throw new Error('Expected an animation key');
+            animationState.prototype.setCurrentFrame.call(
+                { parent: sprite } as unknown as Animations.AnimationState,
+                fake.scene.anims.get(key)!.frames[0],
+            );
+            return sprite;
+        });
+        return sprite;
+    });
+    const manager = new PokemonSpriteManager(fake.scene, '0025', { animations: initial });
+    await manager.loadStandalone();
+    if (opts.ySorted) enableDungeonYSort(fake.scene);
+    const driver = new PMDAnimationDriver(fake.scene, manager, undefined, opts.intendedOnly ? 'intended-only' : undefined);
+    const { sprite, shadow } = driver.initSprites(100, 200);
+    return { fake, manager, driver, sprite, shadow, tints };
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('PMDAnimationDriver shadow masks', () => {
+    it('keeps outdoor registration inert in dungeon scenes, including replacement and semantic tints', async () => {
+        const { driver, sprite, shadow, tints } = await setup();
+        expect(tints[0]).not.toHaveBeenCalled();
+        expect(tints[1]).not.toHaveBeenCalled();
+        setPokemonBaseTint(sprite, 0x8899aa);
+        expect(tints[1]).toHaveBeenLastCalledWith(0x8899aa);
+        driver.setIdle('down');
+        const replacement = driver.initSprites(50, 60);
+        sprite.destroy(); shadow.destroy();
+        driver.setIdle('down');
+        expect(replacement.shadow.visible).toBe(true);
+        expect(replacement.sprite.frame.name).toBe('Idle-Anim_000_000.png');
+    });
+
+    it('neutralizes only the shadow RGB and renders no missing texture before first play', async () => {
+        const { driver, sprite, shadow, tints } = await setup();
+        expect(shadow.visible).toBe(false);
+        driver.setIdle('down');
+        expect(tints[0]).toHaveBeenCalledWith(0x000000);
+        expect(shadow.visible).toBe(true);
+        expect(shadow.frame.name).toBe('Idle-Shadow_000_000.png');
+        expect([shadow.width, shadow.height]).toEqual([40, 56]);
+        expect([shadow.displayOriginX, shadow.displayOriginY]).toEqual([20, 28]);
+        expect([shadow.x, shadow.y]).toEqual([100, 200]);
+        expect(sprite.frame.name).toBe('Idle-Anim_000_000.png');
+        expect(tints[1]).not.toHaveBeenCalled();
+    });
+
+    it('uses frame bounds, direction and timing across idle, walk and attack without resizing the mask', async () => {
+        const { fake, driver, shadow, sprite, manager } = await setup();
+        shadow.setScale(2);
+        shadow.setAlpha(0.3);
+        driver.setIdle('down');
+        driver.playWalk('right', true);
+        expect(shadow.frame.name).toBe('Walk-Shadow_002_000.png');
+        expect([shadow.width, shadow.height]).toEqual([32, 40]);
+        expect(shadow.anims.timeScale).toBe(2.5);
+        expect(sprite.anims.timeScale).toBe(2.5);
+        driver.playAttack('up');
+        expect(shadow.frame.name).toBe('Attack-Shadow_004_000.png');
+        expect([shadow.width, shadow.height]).toEqual([80, 80]);
+        expect([shadow.displayOriginX, shadow.displayOriginY]).toEqual([40, 40]);
+        expect(shadow.anims.timeScale).toBe(1);
+        expect(shadow.scaleX).toBe(2);
+        expect(shadow.scaleY).toBe(2);
+        expect(shadow.alpha).toBe(0.3);
+        expect(sprite.frame.name).toBe('Attack-Anim_004_000.png');
+        const frames = fake.scene.anims.get(manager.getShadowAnimationKey('Attack', 'up'))!.frames;
+        expect(frames.map(frame => frame.duration)).toEqual(ATLAS.Attack.durations.map(ticks => ticks * (1000 / 60)));
+        animationState.prototype.setCurrentFrame.call({ parent: shadow } as unknown as Animations.AnimationState, frames[9]);
+        expect(shadow.frame.name).toBe('Attack-Shadow_004_009.png');
+        expect([shadow.width, shadow.height]).toEqual([80, 80]);
+    });
+
+    it('reveals the correct frame when a deferred atlas load finishes, without a timer or another play', async () => {
+        const { fake, manager, driver, shadow } = await setup([]);
+        fake.deferLoads(true);
+        const upgrade = vi.spyOn(manager, 'loadAnimations');
+        driver.setIdle('down');
+        expect(shadow.visible).toBe(false);
+        expect(shadow.anims.currentAnim).toBeNull();
+        fake.flush();
+        await Promise.all(upgrade.mock.results.map(result => result.value));
+        expect(shadow.visible).toBe(true);
+        expect(shadow.frame.name).toBe('Idle-Shadow_000_000.png');
+        expect([shadow.width, shadow.height]).toEqual([40, 56]);
+        expect(fake.timers).toEqual([]);
+    });
+
+    it('hides a missing or evicted shadow instead of holding a stale frame, then restores it on a valid play', async () => {
+        const { fake, manager, driver, shadow, sprite } = await setup();
+        driver.setIdle('down');
+        fake.scene.anims.remove(manager.getShadowAnimationKey('Walk', 'down'));
+        driver.playWalk('down');
+        expect(shadow.visible).toBe(false);
+        expect(shadow.anims.isPlaying).toBe(false);
+        expect(sprite.frame.name).toBe('Walk-Anim_000_000.png');
+        driver.setIdle('down');
+        expect(shadow.visible).toBe(true);
+        const frames = fake.scene.anims.get(manager.getShadowAnimationKey('Attack', 'down'))!.frames;
+        frames[frames.length - 1].frame!.destroy();
+        driver.playNamed('Attack', 'down');
+        expect(shadow.visible).toBe(false);
+        expect(sprite.frame.name).toBe('Attack-Anim_000_000.png');
+    });
+
+    it.each([false, true])('repairs a standing sprite after repeated atlas losses (intended-only: %s)', async intendedOnly => {
+        const { fake, manager, driver, sprite } = await setup(['Idle'], { intendedOnly });
+        driver.setIdle('down');
+        const upgrade = vi.spyOn(manager, 'loadAnimations');
+        fake.deferLoads(true);
+        for (let visit = 0; visit < 2; visit++) {
+            const previous = sprite.frame;
+            fake.scene.textures.remove(manager._getAnimAtlasKey('Idle'));
+            for (const frame of fake.scene.anims.get(manager.getAnimationKey('Idle', 'down'))!.frames) {
+                frame.frame!.destroy();
+            }
+            driver.setIdle('down');
+            expect(sprite.anims.isPlaying).toBe(false);
+            if (intendedOnly) expect(sprite.visible).toBe(false);
+            fake.flush();
+            await Promise.all(upgrade.mock.results.map(result => result.value));
+            expect(sprite.anims.isPlaying).toBe(true);
+            expect(sprite.frame).not.toBe(previous);
+            expect(sprite.frame.name).toBe('Idle-Anim_000_000.png');
+            expect(sprite.frame.source).toBeTruthy();
+            if (intendedOnly) expect(sprite.visible).toBe(true);
+        }
+        expect(upgrade).toHaveBeenCalledTimes(2);
+        manager.destroy();
+    });
+
+    it('preserves a caller-hidden shadow when changing a valid animation', async () => {
+        const { driver, shadow } = await setup();
+        driver.setIdle('down');
+        shadow.setVisible(false);
+        driver.playWalk('down');
+        expect(shadow.visible).toBe(false);
+    });
+});
+
+// Owner 2026-10-05: the Bidoof chest drew over the hero walking up to it from
+// below. Bodies in a dungeon sort by their feet now, and the chest with them.
+describe('PMDAnimationDriver dungeon y-sort', () => {
+    it('keeps the flat depth 10 in a scene that does not sort (the towns sort their own)', async () => {
+        const { fake, sprite, shadow } = await setup();
+        sprite.y = 900;
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.depth).toBe(10);
+        expect(shadow.depth).toBe(9);
+    });
+
+    it('draws the body at its feet depth from the first frame, and follows a walk every frame', async () => {
+        const { fake, sprite, shadow } = await setup(undefined, { ySorted: true });
+        expect(sprite.depth).toBe(dungeonActorDepth(200));
+        // Halfway through a step south: the depth moves with the tween, not per tile
+        sprite.y = 212;
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.depth).toBe(dungeonActorDepth(212));
+        expect(sprite.depth).toBeGreaterThan(dungeonActorDepth(200));
+        // Shadows stay flat, under every body and every standing prop
+        expect(shadow.depth).toBe(9);
+    });
+
+    it('puts the hero in front of a chest from below and behind it from above', async () => {
+        const chestRow = 5;
+        const { fake, sprite } = await setup(undefined, { ySorted: true });
+        sprite.y = tileToWorld(chestRow + 1);
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.depth).toBeGreaterThan(dungeonPropDepth(chestRow));
+        sprite.y = tileToWorld(chestRow - 1);
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.depth).toBeLessThan(dungeonPropDepth(chestRow));
+    });
+
+    it('stops sorting a body a cutscene pinned, and one that was destroyed', async () => {
+        const pinned = await setup(undefined, { ySorted: true });
+        pinned.driver.pinDepth(9000);
+        pinned.sprite.y = 400;
+        pinned.fake.fireSceneEvent('postupdate');
+        expect(pinned.sprite.depth).toBe(9000);
+
+        const gone = await setup(undefined, { ySorted: true });
+        const setDepth = vi.spyOn(gone.sprite, 'setDepth');
+        gone.sprite.emit('destroy');
+        gone.sprite.y = 400;
+        gone.fake.fireSceneEvent('postupdate');
+        expect(setDepth).not.toHaveBeenCalled();
+    });
+});
+
+
+describe('intended-only body readiness', () => {
+    it('starts hidden despite initialized atlases, then reveals actual idle, walk and named frames', async () => {
+        const { driver, sprite, shadow, manager } = await setup(undefined, { intendedOnly: true });
+        expect(sprite.visible).toBe(false);
+        expect(sprite.renderFlags & 1).toBe(0);
+        expect(driver.hasIntendedFrame()).toBe(false);
+        driver.setIdle('down');
+        expect(driver.hasIntendedFrame()).toBe(true);
+        expect(sprite.visible).toBe(true);
+        expect(sprite.renderFlags & 1).toBe(1);
+        expect(shadow.visible).toBe(true);
+        driver.playWalk('left');
+        expect(driver.hasIntendedFrame()).toBe(true);
+        driver.playNamed('Attack', 'up');
+        expect(driver.hasIntendedFrame()).toBe(true);
+        driver.setIdle('down');
+        driver.setAsleep(true);
+        await manager.loadAnimations(['Sleep']);
+        driver.setIdle('down');
+        expect(sprite.frame.name).toBe('Sleep-Anim_000_000.png');
+        expect(driver.hasIntendedFrame()).toBe(true);
+    });
+
+    it('preserves external body and shadow hiding through repeated playback and repairs', async () => {
+        const { driver, sprite, shadow } = await setup(undefined, { intendedOnly: true });
+        sprite.setVisible(false);
+        shadow.setVisible(false);
+        driver.setIdle('down');
+        driver.playWalk('up');
+        driver.playAttack('left');
+        expect(driver.hasIntendedFrame()).toBe(true);
+        expect(sprite.visible).toBe(false);
+        expect(shadow.visible).toBe(false);
+        sprite.setVisible(true);
+        expect(sprite.visible).toBe(true);
+        expect(shadow.visible).toBe(false);
+    });
+
+    it('hides freed selected frames and rejects foreign textures without mutating in the query', async () => {
+        const { fake, driver, sprite, shadow } = await setup(undefined, { intendedOnly: true });
+        driver.setIdle('down');
+        sprite.frame.destroy();
+        expect(driver.hasIntendedFrame()).toBe(false);
+        expect(sprite.visible).toBe(true); // the query has no side effects
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.visible).toBe(false);
+        expect(shadow.visible).toBe(false);
+        driver.playWalk('down');
+        expect(sprite.visible).toBe(true);
+        Object.assign(sprite, { texture: { key: '__MISSING' } });
+        expect(driver.hasIntendedFrame()).toBe(false);
+        fake.fireSceneEvent('postupdate');
+        expect(sprite.visible).toBe(false);
+    });
+
+    it('waits for an on-demand atlas to assign a live intended frame', async () => {
+        const { fake, driver, sprite, shadow, manager } = await setup([], { intendedOnly: true });
+        fake.deferLoads(true);
+        driver.setIdle('down');
+        expect(sprite.visible).toBe(false);
+        expect(shadow.visible).toBe(false);
+        fake.flush();
+        await manager.loadAnimations(['Idle']);
+        await Promise.resolve();
+        expect(driver.hasIntendedFrame()).toBe(true);
+        expect(sprite.visible).toBe(true);
+    });
+
+    it('does not reveal a destroyed body when an on-demand atlas lands', async () => {
+        const { fake, driver, sprite, manager } = await setup([], { intendedOnly: true });
+        fake.deferLoads(true);
+        driver.setIdle('down');
+        sprite.destroy();
+        fake.flush();
+        await manager.loadAnimations(['Idle']);
+        expect(driver.hasIntendedFrame()).toBe(false);
+        expect(sprite.visible).toBe(false);
+        expect(sprite.play).not.toHaveBeenCalled();
+    });
+});
+
+
+it('keeps accessories hidden when the intended body loses drawable frames', async () => {
+    const { fake, driver, sprite } = await setup(undefined, { intendedOnly: true });
+    const image = {
+        visible: false, depth: 0, cameraFilter: 0,
+        setVisible(visible: boolean) { this.visible = visible; return this; },
+        setName() { return this; }, setOrigin() { return this; },
+        setPosition() { return this; }, setScale() { return this; },
+        setFlip() { return this; }, setRotation() { return this; },
+        setDepth() { return this; }, setAlpha() { return this; },
+        setScrollFactor() { return this; }, destroy() {},
+    };
+    Object.assign(fake.scene.add, { image: () => image });
+    Object.assign(fake.scene.textures, { createCanvas: () => ({
+        add() {}, refresh() {}, getContext: () => ({ fillStyle: '', fillRect() {} }),
+    }) });
+    Object.assign(sprite, { active: true });
+    fake.seedJson('Walk_Offsets_0025_0000', walkOffsets);
+    driver.setAccessories(['straw-hat']);
+    expect(image.visible).toBe(false);
+    driver.playWalk('down');
+    fake.fireSceneEvent('postupdate');
+    expect(driver.accessoryImages()).toHaveLength(1);
+    expect(image.visible).toBe(true);
+    sprite.frame.destroy();
+    fake.fireSceneEvent('postupdate');
+    expect(image.visible).toBe(false);
+});

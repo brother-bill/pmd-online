@@ -4,10 +4,10 @@ import { EventEmitter } from 'node:events';
 import { BossArenaBackdrop, bossArenaRoom } from './boss-arena-backdrop';
 import { buildBossArena } from './boss-arena-builder';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
-import { BOSS_ARENAS } from '../../config/boss-arenas.config';
+import { BOSS_ARENAS } from '../../../../shared/config/maps/boss-arenas.config';
 import { getDungeonById } from '../../../../shared/config/dungeon-registry';
-import { tileToWorld } from '../../config/dungeon.config';
-import { dungeonActorDepth } from '../dungeon-depth';
+import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
+import { dungeonActorDepth } from '../../../../shared/lib/pokemon-sprite/dungeon-depth';
 
 function harness(cached = true) {
     const loader = Object.assign(new EventEmitter(), {

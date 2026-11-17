@@ -1,8 +1,8 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FLOWER_STAGE_LADDER } from '../../../shared/config/flower-genetics';
 import type { FlowerColour, FlowerStage } from '../../../shared/config/flower-genetics';
-import { asCrop, asFlower, dryDays } from './garden';
-import type { FlowerState } from './garden';
+import { asCrop, asFlower, dryDays } from '../../../shared/lib/garden/garden';
+import type { FlowerState } from '../../../shared/lib/garden/garden';
 import type { GardenEvent } from '../../../shared/types/records/garden';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 

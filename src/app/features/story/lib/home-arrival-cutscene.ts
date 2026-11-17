@@ -1,5 +1,5 @@
-import type { CutsceneStage, CutsceneAnimationDecl, StagePoint } from '../../dungeon/lib/cutscene/cutscene-stage';
-import type { CutsceneDirector } from '../../dungeon/lib/cutscene/cutscene-director';
+import type { CutsceneStage, CutsceneAnimationDecl, StagePoint } from '../../../shared/lib/cutscene-stage/cutscene-stage';
+import type { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
 import type { StoryLine, StoryTextResult } from '../ui/dialog/story-text-dialog/story-text-dialog.component';

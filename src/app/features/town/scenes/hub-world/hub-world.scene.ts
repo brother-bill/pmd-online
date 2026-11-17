@@ -1,5 +1,5 @@
 import { SquareGuildLight } from './square-lighting';
-import type { CutsceneAnimationDecl } from '../../../dungeon/lib/cutscene/cutscene-stage';
+import type { CutsceneAnimationDecl } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import Phaser from 'phaser';
 import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
 import { inject, isDevMode } from '@angular/core';
@@ -8,7 +8,7 @@ import type { DistrictPromptTarget, DistrictStationNpc } from '../district/distr
 import { aboveTextureKey, belowTextureKey, districtCacheKey } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictDescriptor, DistrictExit } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictMapData, MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
-import type { DistrictStationDef } from '../district/district-stations';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import {
     DISTRICT_DEPTHS,
     DISTRICT_LIGHTING_DEPTHS,
@@ -167,15 +167,15 @@ import {
     PARTY_POST_RETURN_BEAT,
     partyPostKeeper,
     type PartyPostKeeper,
-} from '../../../story/lib/party-post-keeper';
+} from '../../../../shared/lib/party-post-keeper/party-post-keeper';
 import { RASCAL_REPORT_CHOICE_ID } from '../../../dungeon/scenes/keeper-scenes.act2';
 import {
     HUB_PLAYER_ANIMATIONS,
     HUB_STATION_ANIMATIONS,
     animationsForMoves,
 } from '../../../../shared/config/sprite-animation-sets';
-import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
-import { queueSpriteResource } from '../../../dungeon/lib/dungeon-player/sprite-request-policy';
+import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import { queueSpriteResource } from '../../../../shared/lib/pokemon-sprite/sprite-request-policy';
 import type { Direction8 } from '../../../../shared/types/grid';
 import {
     peerSpriteIdentity,
@@ -194,13 +194,13 @@ import {
     ensureAnimatedProp,
     playAnimatedProp,
 } from '../../../dungeon/lib/sheets/animated-prop';
-import { ambientPropDepth } from './hub-ambient-props';
+import { ambientPropDepth } from '../../../../core/scenes/hub-props/hub-ambient-props';
 import { SquarePaintingService } from '../../services/square-painting.service';
 import { SQUARE_V4_CACHE_KEY, v4TiledMap } from './square-v4-layout';
 import { SQUARE_V5_CACHE_KEY, v5ObjectDepth, v5PlantDepth } from './square-v5-layout';
 import { squareV5AtlasKey } from './square-v5-atlas';
 import { SquareV5Night } from './square-v5-night';
-import { interactableKey } from '../district/district-interactables';
+import { interactableKey } from '../../../../core/scenes/district-kit/district-interactables';
 import type { SquareV5NightReport } from './square-v5-night';
 import { PlantSwayLayer } from '../../lib/ambient/plant-sway-layer';
 import type { PlantSwayReport, SheetSource } from '../../lib/ambient/plant-sway-layer';
@@ -251,8 +251,8 @@ import { campNameKey, campPrice } from '../../../../shared/lib/camp-housing/camp
 import { habitatOf } from '../../../../shared/lib/camp-housing/camp-housing';
 import { WorldMapArtService } from '../../services/world-map-art.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
-import { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
-import type { StagePoint } from '../../../dungeon/lib/cutscene/cutscene-stage';
+import { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
+import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import {
     playTeamAlakazamIntro,
     teamAlakazamAnimations,
@@ -279,8 +279,8 @@ import { tutorialCast } from '../../../story/config/tutorial.config';
 import { TUTORIAL_LINES } from '../../../story/config/tutorial-lines';
 import { FeatureGateService } from '../../services/feature-gate.service';
 import { HomeDeedsService } from '../../../home/services/home-deeds.service';
-import { getTownFeature } from '../../config/town-features';
-import type { TownFeatureId } from '../../config/town-features';
+import { getTownFeature } from '../../../../shared/config/town/town-features';
+import type { TownFeatureId } from '../../../../shared/config/town/town-features';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
 import type { DungeonDef } from '../../../../shared/config/dungeon-registry';
@@ -300,9 +300,9 @@ import {
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { townPeerLabelMark } from '../district/town-peers';
 import type { GhostLabelView } from '../district/town-peers';
-import { TownRecordsService } from '../../services/town-records.service';
-import { DailyCycleService } from '../../services/daily-cycle.service';
-import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../config/daily-visitor';
+import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
+import { DailyCycleService } from '../../../../core/services/daily-cycle/daily-cycle.service';
+import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../../shared/config/town/daily-visitor';
 import type { Mission } from '@singularity/pmd-contracts';
 import { peerFacing, townPose } from '../../../multiplayer/lib/presence-pose';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';

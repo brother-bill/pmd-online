@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { dishTexture, getDish } from '../../config/recipes.config';
+import { dishTexture, getDish } from '../../../../shared/config/cafe/recipes.config';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
 import type { SpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
 import type { BubbleAnchorSprite } from '../../../multiplayer/lib/chat/bubble-anchor';

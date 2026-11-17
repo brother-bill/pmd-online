@@ -611,7 +611,7 @@ vocabulary that a peer can never mint a new member of. A third `k` on
 
 ### §11.1 Three kinds, one registry
 
-`features/multiplayer/config/emote-registry.ts`, data-only, the `swatch-registry.ts` shape:
+`shared/config/emotes/emote-registry.ts`, data-only, the `swatch-registry.ts` shape:
 
 | kind | what the player sees | art source |
 |---|---|---|
@@ -891,7 +891,7 @@ the emote rides the bubble/event path T1 built and adds one character to
 its wire format.
 
 **Touches:**
-`src/app/features/multiplayer/config/emote-registry.ts` (new),
+`src/app/shared/config/emotes/emote-registry.ts` (new),
 `src/app/features/multiplayer/lib/emote/**` (new),
 `src/app/features/multiplayer/ui/emote-wheel/**` (new),
 `src/app/features/multiplayer/services/**` (new),

@@ -30,8 +30,8 @@ import type {
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import { SWATCH_LIST } from '../../../../shared/config/swatch-registry';
 import { SHADOW_SHEET } from '../../../../shared/lib/home-draw/furniture-draw';
-import { heroHouseSheets, starterTentSheets } from '../../../home/config/house-registry';
-import { homeStyleSheets } from '../../../home/config/home-style.config';
+import { heroHouseSheets, starterTentSheets } from '../../../../shared/config/home/house-registry';
+import { homeStyleSheets } from '../../../../shared/config/home/home-style.config';
 
 /** One "show me this" request, as the scene's preview stage receives it. */
 export interface GalleryPlayRequest {

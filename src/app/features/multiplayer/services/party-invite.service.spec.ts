@@ -173,6 +173,7 @@ function harness() {
     });
     const session = TestBed.inject(PartySessionService);
     const invites = TestBed.inject(PartyInviteService);
+    invites.start();
     const socket = (): FakeWorldSocket => sockets.at(-1)!;
 
     /** In Zosma as `w-me`, with `roster` in the world. */

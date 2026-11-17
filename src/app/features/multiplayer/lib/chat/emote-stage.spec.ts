@@ -1,6 +1,6 @@
 import { EmoteStage } from './emote-stage';
 import type { EmoteDriverLike, EmoteStageHooks } from './emote-stage';
-import { getEmoteDef } from '../../config/emote-registry';
+import { getEmoteDef } from '../../../../shared/config/emotes/emote-registry';
 import { BALANCE } from '../../../../shared/config/balance.config';
 
 /**

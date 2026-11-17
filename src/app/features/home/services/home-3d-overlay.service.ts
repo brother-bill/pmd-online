@@ -2,8 +2,8 @@ import type { GroundSurfaceTile } from '../../../shared/lib/home-draw/yard-groun
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { HomeStyleId } from '../config/home-style.config';
-import type { HouseDef, HouseId } from '../config/house-registry';
+import type { HomeStyleId } from '../../../shared/config/home/home-style.config';
+import type { HouseDef, HouseId } from '../../../shared/config/home/house-registry';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { YardGroundCut } from '../../../shared/lib/home-draw/yard-ground';

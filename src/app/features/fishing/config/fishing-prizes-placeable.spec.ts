@@ -1,10 +1,10 @@
-import { EMOTE_REGISTRY, emotePrizeId } from '../../multiplayer/config/emote-registry';
+import { EMOTE_REGISTRY, emotePrizeId } from '../../../shared/config/emotes/emote-registry';
 import {
     FISHING_JUNK,
     FISHING_PRIZES,
     fishingOwnables,
     type FishingOwnable,
-} from './fishing.config';
+} from '../../../shared/config/fishing/fishing.config';
 import { FURNITURE_LAYERS, getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
 

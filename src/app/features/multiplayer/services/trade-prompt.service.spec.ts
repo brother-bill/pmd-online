@@ -136,6 +136,7 @@ function setup(opts: { busy?: boolean; pending?: number } = {}) {
         ],
     });
     const service = TestBed.inject(TradePromptService);
+    service.start();
     TestBed.tick();
     const prompts = () => opened.filter(o => o.component === TradeRequestDialogComponent);
     const tables = () => opened.filter(o => o.component === TradeDialogComponent);

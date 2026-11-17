@@ -1,4 +1,4 @@
-import { levelForXp, shareXp, xpForLevel, xpYield } from './xp-engine';
+import { levelForXp, shareXp, xpForLevel, xpYield } from '../../../../shared/lib/xp-engine/xp-engine';
 import { applyLevelUps } from './level-up';
 import { movesLearnedAtLevel } from './move-learn';
 import { applyPermanentBoosts, createEntityStats } from '../turn-system/entity-stats-factory';

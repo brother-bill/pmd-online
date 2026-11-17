@@ -1,5 +1,5 @@
 import type { AnimationMetadata, PokemonManifest } from '../../../../shared/types/sprite-manifest';
-import { isLoopingAnimation } from '../../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
+import { isLoopingAnimation } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import { variantTraits } from '../../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariantTraits } from '../../../../shared/lib/sprites/sprite-variant';
 import type { Direction8 } from '../../../../shared/types/grid';

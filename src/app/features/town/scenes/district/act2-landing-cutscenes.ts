@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
-import type { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
-import type { StagePoint } from '../../../dungeon/lib/cutscene/cutscene-stage';
+import type { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
+import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import type {
     StoryLine,
     StoryTextResult,

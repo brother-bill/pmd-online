@@ -1,5 +1,5 @@
 import ATLAS from '../../../../../../docs/design/cafe-art/cdn/feature/cafe/v2/cafe-art.json';
-import { getDish } from '../recipes.config';
+import { getDish } from '../../../../shared/config/cafe/recipes.config';
 import { DONENESS_LOOKS } from './doneness-look';
 import type { CellKind } from './blueprints';
 import {

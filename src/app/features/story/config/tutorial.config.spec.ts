@@ -1,5 +1,5 @@
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data';
-import { levelForXp, xpForLevel, xpYield } from '../../dungeon/lib/progression/xp-engine';
+import { levelForXp, xpForLevel, xpYield } from '../../../shared/lib/xp-engine/xp-engine';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../dungeon/config/dungeon-spawn-tables.generated';

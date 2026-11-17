@@ -31,7 +31,7 @@ import { warmPortraitsBounded } from './cutscene-assets';
 import Phaser from 'phaser';
 import type { GameObjects } from 'phaser';
 import type { AcquisitionRunGrant, AcquisitionSlotGrant } from '@singularity/pmd-contracts';
-import { tileToWorld } from '../config/dungeon.config';
+import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { storyRun } from '../../story/config/story-runs.config';
 import { AppEvents, EventBus } from '../../../shared/events';
 import {
@@ -46,10 +46,10 @@ import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-re
 import { DungeonObjectManager } from '../lib/dungeon-object-manager/dungeon-object-manager';
 import { DungeonItemManager } from '../lib/dungeon-item-manager/dungeon-item-manager';
 import { DungeonStateManager } from '../lib/dungeon-state';
-import { enableDungeonYSort } from '../lib/dungeon-depth';
+import { enableDungeonYSort } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../story/services/story-say.service';
-import { JournalService } from '../../wiki/services/journal/journal.service';
+import { HANDBOOK } from '../../../core/services/handbook/handbook';
 import { DialogDungeonGeneratorComponent } from '../ui/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
 import { openSpriteViewer } from '../../dev-tools/services/open-sprite-viewer';
 import { inject, signal } from '@angular/core';
@@ -58,11 +58,11 @@ import { BaseScene } from '../../../core/scenes/base/base.scene';
 import { Scenes } from '../../../shared/enums/scenes';
 import type { DungeonGenerationResult } from '../../../shared/types/dungeon-generation';
 import { AssetService } from '../../../core/services/asset.service';
-import { PokemonSpriteManager } from '../lib/dungeon-player/pokemon-sprite-manager';
-import { PMDAnimationDriver } from '../lib/dungeon-player/pmd-animation-driver';
+import { PokemonSpriteManager } from '../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
+import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/types/grid';
 import { allPokemonList, availablePokemon } from '../../../shared/config/pokemon.config';
-import { PokemonLoaderService } from '../lib/dungeon-player/pokemon-loader.service';
+import { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { DungeonLoaderService } from '../lib/dungeon-renderer/dungeon-loader.service';
 import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
 import { ParticleLoaderService } from '../lib/particle/particle-loader.service';
@@ -182,12 +182,12 @@ import {
     ownsRunMission,
     runMissionsFromPlan,
     runMissionsFromShared,
-} from '../lib/missions/run-missions';
-import type { RunMission } from '../lib/missions/run-missions';
+} from '../../../shared/lib/mission-ledger/run-missions';
+import type { RunMission } from '../../../shared/lib/mission-ledger/run-missions';
 import {
     isRunObjectiveDone,
     unfinishedFloorObjectives,
-} from '../lib/missions/run-missions';
+} from '../../../shared/lib/mission-ledger/run-missions';
 import { missionForPickup } from '../../../shared/lib/mission-ledger/mission-status';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../../core/services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
@@ -208,8 +208,8 @@ import { MusicService } from '../../../core/services/music/music.service';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import { PickupSfxCue } from '../lib/pickup-sfx-cue';
 import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
-import { CutsceneDirector } from '../lib/cutscene/cutscene-director';
-import { CutsceneStage } from '../lib/cutscene/cutscene-stage';
+import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
+import { CutsceneStage } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { emitMoveVfx, emitStrikeSfx } from '../lib/turn-system/combat-vfx';
 import {
     AttackTimeline,
@@ -268,10 +268,10 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../story/services/progression.service';
 import { SaveService } from '../../../core/services/save/save.service';
-import { CraftingService } from '../../town/services/crafting.service';
+import { CraftingService } from '../../../core/services/craft-bench/crafting.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { HomeDeedsService } from '../../home/services/home-deeds.service';
-import { haulFor, haulGrantId } from '../../town/lib/crafting/material-haul';
+import { haulFor, haulGrantId } from '../../../shared/lib/material-haul/material-haul';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { PartyVoteService } from '../../multiplayer/services/party-vote.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
@@ -297,16 +297,16 @@ import {
     hiddenStairsDestination,
     sealedChamberShape,
     sealedStairsIndex,
-} from '../lib/secret-room/dungeon-detour';
-import type { DungeonDetour } from '../lib/secret-room/dungeon-detour';
+} from '../../../shared/lib/dungeon-detour/dungeon-detour';
+import type { DungeonDetour } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import { applyBazaarOffer, bazaarSheet } from '../lib/secret-bazaar';
 import { bazaarStall } from '../config/secret-bazaar.config';
 import { chamberTreasure } from '../../../shared/lib/items/deposit-box';
 import { SecretBazaarDialogComponent } from '../ui/dialog/secret-bazaar-dialog/secret-bazaar-dialog.component';
 import { secondaryTerrainFor } from '../config/secondary-terrain.config';
 import { applyLevelSync } from '../lib/dojo/level-sync';
-import { TownRecordsService } from '../../town/services/town-records.service';
-import type { DojoTicketCredit } from '../../town/services/town-records.service';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
+import type { DojoTicketCredit } from '../../../core/services/town-ledger/town-records.service';
 import { sparOutcome } from '../../../shared/lib/records/dojo-tickets';
 import { DojoResultsDialogComponent } from '../../town/ui/dialog/dojo-dialog/dojo-results-dialog.component';
 import type { DojoResultsData } from '../../town/ui/dialog/dojo-dialog/dojo-results-dialog.component';
@@ -318,7 +318,7 @@ import { createDamageNumber, floatDamageNumber } from '../lib/damage-number';
 import { ChatBubbleManager } from '../../multiplayer/lib/chat/chat-bubbles';
 import { chatBubbleAnchor } from '../../multiplayer/lib/chat/bubble-anchor';
 import { TurnClockLayer, visibleTurnClocks } from '../../multiplayer/lib/turn-clock';
-import { getEmoteDef } from '../../multiplayer/config/emote-registry';
+import { getEmoteDef } from '../../../shared/config/emotes/emote-registry';
 import type { EmoteStage } from '../../multiplayer/lib/chat/emote-stage';
 import { createSceneEmoteStage } from '../../multiplayer/lib/emote/scene-emote-stage';
 import { ChatService } from '../../multiplayer/services/chat.service';
@@ -327,7 +327,7 @@ import { InputDeviceService } from '../../../core/services/input/input-device.se
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { cafeMealEffect, parkedCafeMeal } from '../../restaurant/lib/economy/cafe-meal';
+import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/cafe-meal/cafe-meal';
 import { CAFE_MEAL_KEYS } from '../../../shared/config/cafe/cafe-meals.config';
 import { emotePortraitIcon } from '../../multiplayer/lib/emote/emote-portrait';
 import {
@@ -340,7 +340,7 @@ import {
     dungeonShopPlacement,
     dungeonShopStock,
     isPurpleStall,
-} from '../config/kecleon-shop.config';
+} from '../../../shared/config/shops/kecleon-shop.config';
 import { commitShopTheft, putBackShopItems } from '../lib/kecleon-shop';
 import type { ShopCheckoutChoice } from '../lib/kecleon-shop';
 import {
@@ -406,8 +406,8 @@ import type {
     SparResultData,
 } from '../../multiplayer/ui/dialog/spar-result-dialog/spar-result-dialog.component';
 import { devFlag } from '../../../shared/lib/util/debug-query';
-import type { DungeonDevAction, DungeonDevRefusal } from '../../dev-tools/services/dungeon-dev-actions';
-import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
+import type { DungeonDevAction, DungeonDevRefusal } from '../services/dungeon-dev-actions';
+import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
 import { BossFloor, type BossFloorHost } from './boss-floor';
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
@@ -492,7 +492,7 @@ export class DungeonScene extends BaseScene {
     private readonly dialogService = inject(DialogService);
     private readonly storySay = inject(StorySayService);
     private readonly tutorialSkip = inject(TutorialSkipControlsService);
-    private readonly journal = inject(JournalService);
+    private readonly journal = inject(HANDBOOK);
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly dungeonLoader = inject(DungeonLoaderService);
 
@@ -581,7 +581,7 @@ export class DungeonScene extends BaseScene {
     private readonly rescue = inject(RescueService);
     private readonly rescueCodes = inject(RescueCodeService);
     private readonly testApi = inject(TestApiHooks);
-    private readonly debugTools = inject(DebugToolsService);
+    private readonly debugTools = inject(DEV_TOOLS);
     private readonly townRecords = inject(TownRecordsService);
     private readonly musicService = inject(MusicService);
     private readonly uiSettings = inject(UiSettingsService);

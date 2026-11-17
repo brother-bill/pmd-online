@@ -16,7 +16,8 @@ import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line'
 import type { RemotePeerEntity } from './remote-peer-entity';
 import { replicatedHitsFromResults } from './replicated-hits';
 import { StatusEngine } from './status-engine';
-import type { HostThrowResolution, ItemUseHandler, ItemResolution } from './item-use-handler';
+import type { HostThrowResolution, ItemUseHandler } from './item-use-handler';
+import type { ItemResolution } from '../../../multiplayer/lib/item-resolution';
 import { who } from './log-ref';
 
 /** The slice of a `strike` intent the resolver reads (doc 55 §4.2). */

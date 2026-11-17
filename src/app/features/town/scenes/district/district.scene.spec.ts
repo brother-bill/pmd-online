@@ -1170,7 +1170,7 @@ describe('South viewport fit owns the base world zoom (#2257)', () => {
 });
 
 // Exercise the real inherited host, not just the Phaser-free talk selector.
-import { InteractableRegistry } from './district-interactables';
+import { InteractableRegistry } from '../../../../core/scenes/district-kit/district-interactables';
 import { SQUARE_TOWNSFOLK, townsfolkInteractable } from '../hub-world/square-pois';
 import { makeDb } from '../../../../../testing/fake-save-db';
 import { SaveService } from '../../../../core/services/save/save.service';

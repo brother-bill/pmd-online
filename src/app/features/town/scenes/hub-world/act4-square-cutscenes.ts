@@ -3,7 +3,7 @@ import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story
 import { BOSS_ENDING_BGM } from '../../../../shared/config/music-registry';
 import { castLines, lightScene, overBlack, sceneLine, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop, placeStoryProp, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
-import type { StagePoint } from '../../../dungeon/lib/cutscene/cutscene-stage';
+import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';

@@ -1,7 +1,7 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { BlueprintDef, CellKind } from '../../config/restaurant/blueprints';
 import { getBlueprint } from '../../config/restaurant/blueprints';
-import { dishIngredients, getDish, isCookedStep, isTimedDish } from '../../config/recipes.config';
+import { dishIngredients, getDish, isCookedStep, isTimedDish } from '../../../../shared/config/cafe/recipes.config';
 import type { KitchenLayout } from './kitchen-layout';
 import { layoutHash } from './kitchen-layout';
 

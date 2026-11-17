@@ -6,9 +6,9 @@ import { layoutBars, type BarBox, type BarRequest, type BarSpot } from './coloss
 import type { ColosseumBoutPlan } from '../services/colosseum-run.service';
 import type { ColosseumSide } from '../lib/colosseum-types';
 import type { ShownEvent as ColosseumEvent, ShownHit } from '../services/colosseum-shown';
-import { PMDAnimationDriver } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/types/grid';
-import type { PokemonLoaderService } from '../../dungeon/lib/dungeon-player/pokemon-loader.service';
+import type { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { getPMDMove } from '../../../shared/lib/pokemon-data/pmd-move-adapter';
 import { emitMoveVfx, emitStrikeSfx, type MoveVfxHit, type StrikeSfx } from '../../dungeon/lib/turn-system/combat-vfx';

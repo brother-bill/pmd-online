@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { emotePortraitIcon } from '../emote/emote-portrait';
-import { getEmoteDef } from '../../config/emote-registry';
+import { getEmoteDef } from '../../../../shared/config/emotes/emote-registry';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
 import { createSceneEmoteStage } from '../emote/scene-emote-stage';
 import type { SceneEmoteStageDeps } from '../emote/scene-emote-stage';

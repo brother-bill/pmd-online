@@ -45,7 +45,7 @@ import {
     type LakeQuality,
     type LakeQualityMode,
 } from '../config/fishing-3d.config';
-import type { FishTier } from '../config/fishing.config';
+import type { FishTier } from '../../../shared/config/fishing/fishing.config';
 import { UI_SFX_VOLUME, type UiSfxKey } from '../../../shared/config/ui-sfx.config';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';

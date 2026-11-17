@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { selectAccessories } from '../../../../shared/config/accessories.config';
-import type { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { CustomerState, KitchenSetup, KitchenState } from '../../lib/kitchen/kitchen-machine';
 import { initKitchen, kitchenHash, stepKitchen } from '../../lib/kitchen/kitchen-machine';
 import { CHEF_TOQUE, GOLDEN_TOQUE, chefLook, hatMilestonesReached } from './chef-looks';

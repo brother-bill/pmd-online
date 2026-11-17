@@ -1,8 +1,8 @@
 import type Phaser from 'phaser';
-import { getDish } from '../../config/recipes.config';
+import { getDish } from '../../../../shared/config/cafe/recipes.config';
 import { CUSTOMER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { CutsceneStage, stageDirection } from '../../../dungeon/lib/cutscene/cutscene-stage';
-import type { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
+import { CutsceneStage, stageDirection } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { LightingPhase } from '../../../../shared/lib/lighting/lighting-clock';
 import type { AssetService } from '../../../../core/services/asset.service';
 import { sortMonByFeet } from '../../../../core/scenes/district-kit/district-plumbing';

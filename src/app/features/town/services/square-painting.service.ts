@@ -1,6 +1,6 @@
 import { Injectable, inject, isDevMode, signal } from '@angular/core';
 import { environment } from '../../../../environments/environment';
-import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
+import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { AssetService } from '../../../core/services/asset.service';
 import { parseSquareV5Contract } from '../scenes/hub-world/square-v5-contract';
 import type { SquareV5Contract } from '../scenes/hub-world/square-v5-contract';
@@ -44,7 +44,7 @@ export type SquareTestChoice = 'v5' | 'shipped';
  */
 @Injectable({ providedIn: 'root' })
 export class SquarePaintingService {
-    private readonly tools = inject(DebugToolsService);
+    private readonly tools = inject(DEV_TOOLS);
     private readonly assets = inject(AssetService);
 
     private storedV5Base = readBaseParam(locationSearch(), SQUARE_V5_BASE_PARAM, SQUARE_V5_BASE_KEY);

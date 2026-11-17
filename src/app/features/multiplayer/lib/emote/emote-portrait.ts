@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { PORTRAIT_FALLBACK_EMOTION } from '../../config/emote-registry';
+import { PORTRAIT_FALLBACK_EMOTION } from '../../../../shared/config/emotes/emote-registry';
 
 /**
  * Getting a SpriteCollab portrait into a Phaser texture (doc 23 §11.1).

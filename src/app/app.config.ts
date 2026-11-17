@@ -31,11 +31,12 @@ import { provideTestApiLoader } from './shell/test-api-loader';
 import { provideGameScenes } from './shell/game-scenes';
 import { provideUiText } from './core/services/i18n/ui-text';
 import { provideMissionPlanAnswers } from './features/multiplayer/services/mission-plan-answer';
-import { provideColliderMarkers } from './features/dev-tools/services/debug-tools.service';
+import { provideColliderMarkers, provideDevTools } from './features/dev-tools/services/debug-tools.service';
+import { provideHandbook } from './features/wiki/services/journal/journal.service';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
-import { provideRunRest } from './features/town/services/town-records.service';
+import { provideRunRest } from './core/services/town-ledger/town-records.service';
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
 import { provideRhythmParty } from './features/rhythm/services/rhythm-transport';
 import { provideGameClock } from './core/services/clock/game-clock';
@@ -94,6 +95,10 @@ export const appConfig: ApplicationConfig = {
         provideGameClock(),
         // Scenes draw physics bodies while the dev tools say so (`COLLIDER_MARKERS`).
         provideColliderMarkers(),
+        // Scenes and menus ask the developer tools through `DEV_TOOLS`.
+        provideDevTools(),
+        // Scenes and menus open the handbook through `HANDBOOK`.
+        provideHandbook(),
         // Menus list the live party's members (`PARTY_ROSTER`).
         providePartyRoster(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).

@@ -15,7 +15,7 @@ import {
     type StoryTextData,
 } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
-import { getTownFeature } from '../../town/config/town-features';
+import { getTownFeature } from '../../../shared/config/town/town-features';
 import { CAMPS, HOME_ZONES, TERRAINS } from '../../../shared/config/terrain-registry';
 import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
 import { terrainMapJson } from '../../../../testing/home-zone-maps';

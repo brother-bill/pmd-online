@@ -1,7 +1,7 @@
 import { BALANCE } from '../app/shared/config/balance.config';
 import { walkerBodyBox } from '../app/shared/class/walker-body';
 import type { WalkerBodyBox } from '../app/shared/class/walker-body';
-import { HOUSES } from '../app/features/home/config/house-registry';
+import { HOUSES } from '../app/shared/config/home/house-registry';
 import { hasPlotPropColliders } from '../app/shared/config/camp-3d-pilot.config';
 import type { TerrainId } from '../app/shared/config/terrain-registry';
 import { houseColliderBoxes } from '../app/features/home/scenes/plot-prop-colliders';

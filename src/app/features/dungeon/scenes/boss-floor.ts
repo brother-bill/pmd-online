@@ -6,7 +6,7 @@ import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import { bossEncounterScript, bossFirstMetFlag, bossStoryAlsoPlays, bossStoryBeatOf, bossVisitFor, GUARDIAN_TEMPLATE, GUARDIAN_TEMPLATE_SHORT } from '../config/boss-encounters.config';
 import { crewHpScales, type DescentCrewMember } from '../../story/config/story-descents.config';
 import type { BossEncounterScript, BossVisit, EncounterMemory } from '../config/boss-encounters.config';
-import { tileToWorld } from '../config/dungeon.config';
+import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import type { BossScript, DungeonDef } from '../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
@@ -29,8 +29,8 @@ import {
     bossCutsceneTile,
 } from '../lib/boss/boss-cutscene-staging';
 import { BossSceneCamera } from '../lib/cutscene/boss-scene-camera';
-import { CutsceneDirector } from '../lib/cutscene/cutscene-director';
-import type { CutsceneStage } from '../lib/cutscene/cutscene-stage';
+import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
+import type { CutsceneStage } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { CanvasBox, Cover, Rect } from '../lib/cutscene/cutscene-framing';
 import { cssToViewRect, rectAround, spriteBounds } from '../lib/cutscene/cutscene-framing';
 import type { CssRect } from '../lib/cutscene/scene-covers';
@@ -43,10 +43,10 @@ import {
     topmost,
 } from '../lib/cutscene/scene-covers';
 import { readStoryInsets } from '../ui/touch-controls/touch-deck-band';
-import { dungeonPropDepth } from '../lib/dungeon-depth';
+import { dungeonPropDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
 import type { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
-import { PMDAnimationDriver } from '../lib/dungeon-player/pmd-animation-driver';
-import type { PokemonLoaderService } from '../lib/dungeon-player/pokemon-loader.service';
+import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import type { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { peerSpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { DungeonItemManager } from '../lib/dungeon-item-manager/dungeon-item-manager';

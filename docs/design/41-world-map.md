@@ -29,7 +29,7 @@ game still draws the W1 placeholders until the owner runs the upload in that
 README's §Publication. No runtime code changed. How the art was made — and
 why it was not the generator route §11 Q2 recommended — is in §9 W2.
 
-What W1 shipped, and where: `features/town/config/world-map.config.ts` (+ spec, all
+What W1 shipped, and where: `shared/config/town/world-map.config.ts` (+ spec, all
 eight §2.4 items), `WorldMapOverlayComponent` in `.overlay-wrapper`,
 `WorldMapService` (the scene's side), `WorldMapArtService` (the load check),
 `DungeonSelectDialogComponent`'s `regionId` scope, and
@@ -180,7 +180,7 @@ data, and a re-gated region is a coordinate change, not a rewrite.
 
 ### 2.4 Where the graph lives, and the spec that keeps it honest
 
-A new `features/town/config/world-map.config.ts`, dependency-free like
+A new `shared/config/town/world-map.config.ts`, dependency-free like
 `regions.config.ts` (type-only imports plus that module), holding **one row
 per node**: id, kind (`region` / `pit` / `raid`), design-space `x`/`y`, the
 label-side rule, the emblem key, and the terrain word the backdrop paints
@@ -890,7 +890,7 @@ whole chain was testable while `title-intro.mp4` did not exist.
 
 ### W1 — the map, on placeholder art (no CDN dependency)
 
-- `features/town/config/world-map.config.ts` + `world-map.config.spec.ts` (§2.4).
+- `shared/config/town/world-map.config.ts` + `world-map.config.spec.ts` (§2.4).
 - `WorldMapOverlayComponent` in `.overlay-wrapper`: fitted stage, two layers,
   SVG roads, node buttons, labels, the info card (hint row included), scrim.
 - Placeholders are **drawn in CSS** — a flat two-tone landmass silhouette

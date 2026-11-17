@@ -4,7 +4,7 @@ import { WorldMapArtService } from './world-map-art.service';
 import {
     WORLD_MAP_ART,
     WORLD_MAP_EMBLEM_KEYS,
-} from '../config/world-map.config';
+} from '../../../shared/config/town/world-map.config';
 
 /**
  * The map's art probes (doc 41 §9 W2): a file counts only once it has

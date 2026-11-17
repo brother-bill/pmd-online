@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { AssetService } from '../../../core/services/asset.service';
-import { WORLD_MAP_ART } from '../config/world-map.config';
+import { WORLD_MAP_ART } from '../../../shared/config/town/world-map.config';
 
 /**
  * Where the map's painting stands this session:

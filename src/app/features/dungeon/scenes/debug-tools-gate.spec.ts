@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
 import { availablePokemon } from '../../../shared/config/pokemon.config';
-import { PokemonSpriteManager } from '../lib/dungeon-player/pokemon-sprite-manager';
+import { PokemonSpriteManager } from '../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
 
 /**

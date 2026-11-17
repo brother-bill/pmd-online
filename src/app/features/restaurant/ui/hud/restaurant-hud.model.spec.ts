@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getDish } from '../../config/recipes.config';
+import { getDish } from '../../../../shared/config/cafe/recipes.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { initKitchen } from '../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../lib/kitchen/kitchen-machine';

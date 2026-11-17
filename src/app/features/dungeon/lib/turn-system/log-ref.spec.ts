@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { logSideOf, who } from './log-ref';
-import { toneOf } from './log-tone';
+import { toneOf } from '../../../../shared/lib/log-tone/log-tone';
 import { logLine, translateLine } from '../../../../shared/lib/log-line/log-line';
 import type { DungeonEntity } from './entity-types';
 

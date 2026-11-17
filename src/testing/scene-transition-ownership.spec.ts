@@ -7,7 +7,7 @@ import { DistrictScene } from '../app/features/town/scenes/district/district.sce
 import { Scenes } from '../app/shared/enums/scenes';
 import { SceneLoadCancelled } from '../app/core/scenes/base/scene-load-visit';
 import { SOUTH_DESCRIPTOR } from '../app/features/town/scenes/district/landing-stations';
-import { InteractableRegistry } from '../app/features/town/scenes/district/district-interactables';
+import { InteractableRegistry } from '../app/core/scenes/district-kit/district-interactables';
 
 /** Control the real registration timer and loader delivery, rather than timeouts. */
 function transitionOwner(registered = false) {

@@ -1,0 +1,573 @@
+import { EventEmitter } from 'node:events';
+import { TestBed } from '@angular/core/testing';
+import type { Scene, Physics } from 'phaser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
+import { AssetService } from '../../services/asset.service';
+import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
+import { PokemonSpriteManager } from '../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
+import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
+import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import { InputBindingsService } from '../../services/input/input-bindings.service';
+import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { HubWorldPlayer } from './HubWorldPlayer';
+import { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
+import { observeResetLifecycle } from '../../../shell/test-api/reset-lifecycle-diagnostics';
+import type { ResetLifecycleOwner } from '../../../shell/test-api/reset-lifecycle-diagnostics';
+import { ResetDiagnostics } from '../../../../../e2e/helpers/reset-diagnostics';
+
+/**
+ * LoaderPlugin.js start/isReady, addFile/keyExists, loadComplete and shutdown:
+ * running starts are ignored, additions join, COMPLETE precedes shared emission,
+ * shutdown removes listeners without complete. The existing fake still owns the
+ * caches/rendering; its eager cache writes are only read after our barriers.
+ * No transport/progress timing or real-file processing is simulated here.
+ */
+function loaderBarrier(fake: ReturnType<typeof fakePhaserScene>, events: EventEmitter) {
+    fake.coldManifest();
+    const load = fake.scene.load;
+    const emitter = new EventEmitter().setMaxListeners(0);
+    const originalOnce = load.once.bind(load);
+    const originalOn = load.on.bind(load);
+    const originalOff = load.off.bind(load);
+    let state = 0;
+    let starts = 0;
+    fake.deferLoads(true);
+    Object.assign(load, {
+        get state() { return state; },
+        isLoading: () => state === 1 || state === 2,
+        on: (event: string, callback: (...args: any[]) => void) => {
+            if (event === 'start' || event === 'complete') return emitter.on(event, callback);
+            return originalOn(event, callback);
+        },
+        once: (event: string, callback: (...args: any[]) => void) => {
+            if (event === 'start' || event === 'complete') return emitter.once(event, callback);
+            return originalOnce(event, callback);
+        },
+        off: (event: string, callback: (...args: any[]) => void) => { originalOff(event, callback); return emitter.off(event, callback); },
+        start: () => {
+            if (state !== 0 && state !== 3) return load;
+            starts++;
+            emitter.emit('start');
+            state = 1;
+            originalOnce('complete', () => {
+                if (state !== 1) return;
+                state = 3;
+                emitter.emit('complete');
+            });
+            return load;
+        },
+    });
+    // Object.assign copies a getter's value; expose the live scalar explicitly.
+    Object.defineProperty(load, 'state', { get: () => state, configurable: true });
+    const stop = (terminal: number) => { state = terminal; emitter.removeAllListeners(); };
+    // Phaser registers LoaderPlugin shutdown before the player's lifetime.
+    events.on('shutdown', () => stop(4));
+    events.on('destroy', () => stop(5));
+    return { emitter, starts: () => starts, reenter: () => { state = 0; } };
+}
+
+
+function mount(deferManifest = false, variant?: SpriteVariant, readinessPolicy?: 'intended-only', barrier = false) {
+    TestBed.configureTestingModule({ providers: [
+        { provide: AssetService, useValue: { getAssetUrl: (url: string) => url } },
+    ] });
+    const fake = fakePhaserScene(
+        makeSpriteManifest(['Idle', 'Walk', 'Attack'], { variants: ['0000', '0000/0001'] }),
+    );
+    const events = new EventEmitter().setMaxListeners(0);
+    const key = Object.assign(new EventEmitter(), { isDown: false });
+    const addSprite = fake.scene.add.sprite;
+    fake.scene.add.sprite = ((...args: Parameters<typeof addSprite>) => {
+        const sprite = addSprite(...args);
+        // Model Sprite.preDestroy ordering: anims disappears before destroy
+        // emits, but scene/body are cleared only after the event returns.
+        Object.assign(sprite, { frame: { source: {}, data: {} }, destroy: () => {
+            if (!sprite.scene) return;
+            if (!sprite.anims) throw new Error('recursive Sprite.destroy');
+            Object.assign(sprite, { anims: undefined });
+            sprite.emit('destroy');
+            Object.assign(sprite, { scene: undefined, body: undefined });
+        } });
+        return sprite;
+    }) as typeof addSprite;
+    Object.assign(fake.scene, {
+        events,
+        debugLifecycleVisit: 1,
+        input: { keyboard: {
+            createCursorKeys: () => ({ up: key, down: key, left: key, right: key }),
+            addKey: () => key,
+        } },
+        physics: { add: { existing: (sprite: object) => Object.assign(sprite, { body: {
+            setSize: vi.fn(), setOffset: vi.fn(), setCollideWorldBounds: vi.fn(), setVelocity: vi.fn(),
+        } }) } },
+    });
+    fake.coldManifest();
+    fake.deferLoads(deferManifest);
+    const loader = barrier ? loaderBarrier(fake, events) : undefined;
+    const init = vi.spyOn(PokemonSpriteManager.prototype, 'initialize');
+    const player = TestBed.runInInjectionContext(() => new HubWorldPlayer(fake.scene as Scene, 0, 0, '0025', ['Idle', 'Walk', 'Attack'], variant, readinessPolicy));
+    return { fake, events, key, player, init, loader };
+}
+
+/** Await the actual manager promise, not a timer or a wall-clock poll. */
+async function initialized(f: ReturnType<typeof mount>) {
+    await f.player.ready;
+    expect(f.player.isReady()).toBe(true);
+}
+
+afterEach(() => {
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+});
+
+/**
+ * `ready` is what a scene waits on (`DistrictScene.waitForPlayerInitialization`).
+ *
+ * It replaced a five-second poll of `player.sprite`: on a connection where
+ * the leader's sheet took longer than that, the square's `onCreate` threw
+ * with the camera still hidden and the map stayed black. So these pin the
+ * three ways the promise settles, and that elapsed time is not one of them.
+ */
+describe('HubWorldPlayer.ready', () => {
+    async function settledState(promise: Promise<void>): Promise<'pending' | 'resolved' | 'rejected'> {
+        let state: 'pending' | 'resolved' | 'rejected' = 'pending';
+        promise.then(() => { state = 'resolved'; }, () => { state = 'rejected'; });
+        // Several turns: the manifest await, the manager's, the caller's own.
+        for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+        return state;
+    }
+
+    it('waits for its owned atlas publication, then resolves with sprites built', async () => {
+        const f = mount(true);
+        f.fake.flush();
+        await vi.waitFor(() => expect(f.init).toHaveBeenCalled());
+        expect(await settledState(f.player.ready)).toBe('pending');
+        expect(f.player.isReady()).toBe(false);
+        f.fake.flush();
+        await f.player.ready;
+        expect(f.player.isReady()).toBe(true);
+        expect(f.player.sprite).toBeDefined();
+        f.player.destroy();
+    });
+
+    it('resolves when the scene shuts down before the manifest lands, with no walker built', async () => {
+        const f = mount(true);
+        f.events.emit('shutdown');
+        // No flush: an aborted loader pass never emits `complete`.
+        expect(await settledState(f.player.ready)).toBe('resolved');
+        expect(f.player.isReady()).toBe(false);
+        expect(f.fake.sprites).toHaveLength(0);
+    });
+
+    it('resolves when the scene shuts down with the atlas still in flight', async () => {
+        const f = mount();
+        f.fake.deferLoads(true);
+        await vi.waitFor(() => expect(f.init).toHaveBeenCalled());
+        f.events.emit('shutdown');
+        expect(await settledState(f.player.ready)).toBe('resolved');
+        expect(f.player.isReady()).toBe(false);
+    });
+
+    it('rejects with the load\'s own error when the manifest never arrives', async () => {
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const f = mount(true);
+        f.fake.seedJson('pokemon_0025_manifest', null);
+        f.fake.flush();
+        await expect(f.player.ready).rejects.toThrow('Sprite resource failed json:pokemon_0025_manifest');
+        expect(f.player.isReady()).toBe(false);
+        expect(logged).toHaveBeenCalledWith('Failed to initialize HubWorldPlayer:', expect.any(Error));
+    });
+});
+
+describe('HubWorldPlayer teardown', () => {
+    it('cannot initialize or reattach when a manifest completes after shutdown', async () => {
+        const f = mount(true);
+        f.events.emit('shutdown');
+        f.fake.flush();
+        await Promise.resolve();
+        expect(f.init).not.toHaveBeenCalled();
+        expect(f.fake.sprites).toHaveLength(0);
+        expect(f.events.eventNames()).toEqual([]);
+        expect(f.player.isReady()).toBe(false);
+    });
+
+    it('cannot resurrect when atlas loading completes after shutdown', async () => {
+        const f = mount();
+        f.fake.deferLoads(true);
+        await vi.waitFor(() => expect(f.init).toHaveBeenCalled());
+        f.events.emit('shutdown');
+        f.fake.flush();
+        await f.player.ready;
+        expect(f.fake.sprites).toHaveLength(0);
+        expect(f.events.eventNames()).toEqual([]);
+        expect(f.fake.liveAnimKeys()).toEqual([]);
+        expect(f.player.isReady()).toBe(false);
+    });
+
+    it('stops update and SPACE callbacks when Phaser destroys a sprite before scene shutdown', async () => {
+        const f = mount();
+        await initialized(f);
+        expect(f.events.listenerCount('update')).toBe(1);
+        expect(() => f.player.sprite.destroy()).not.toThrow();
+        expect(f.player.isReady()).toBe(false);
+        expect(f.events.eventNames()).toEqual([]);
+        expect(f.key.listenerCount('down')).toBe(0);
+        expect(() => {
+            f.events.emit('update');
+            f.events.emit('postupdate');
+            f.key.emit('down');
+            f.events.emit('shutdown');
+            f.player.destroy();
+        }).not.toThrow();
+    });
+
+    it('retires the whole walker if texture teardown precedes sprite destruction', async () => {
+        const f = mount();
+        await initialized(f);
+        Object.assign(f.player.sprite.frame, { source: null, data: null });
+        expect(() => f.events.emit('update')).not.toThrow();
+        expect(f.player.isReady()).toBe(false);
+        expect(f.events.eventNames()).toEqual([]);
+        expect(f.key.listenerCount('down')).toBe(0);
+    });
+
+    it('keeps one update listener after a live species replacement', async () => {
+        const f = mount();
+        await initialized(f);
+        await f.player.switchPokemon('0001');
+        expect(f.player.isReady()).toBe(true);
+        expect(f.events.listenerCount('update')).toBe(1);
+        expect(f.key.listenerCount('down')).toBe(1);
+        expect(() => f.events.emit('update')).not.toThrow();
+        f.player.destroy();
+    });
+
+    it('re-fits the feet box when the species swap brings a new frame', async () => {
+        // The bug this guards (`walker-body.ts`): both physics setups typed
+        // `setOffset(8,16)`, which is only the feet of a 32×32 frame. The
+        // fake's frames are 24px, so a body that still assumed 32 would write
+        // (8,16) here instead of the (4,12) that centres the box on the
+        // sprite — and on Articuno's 88px Walk it was out by 28px.
+        const f = mount();
+        await initialized(f);
+        const body = (): { setOffset: Mock; setSize: Mock } =>
+            f.player.sprite.body as unknown as { setOffset: Mock; setSize: Mock };
+        expect(body().setSize).toHaveBeenCalledWith(16, 16, false);
+        expect(body().setOffset).toHaveBeenCalledWith(4, 12);
+
+        // A tick on the same frame is a no-op; a wider frame re-fits — and
+        // it happens on 'preupdate', BEFORE Arcade steps on 'update'.
+        body().setOffset.mockClear();
+        f.events.emit('preupdate');
+        expect(body().setOffset).not.toHaveBeenCalled();
+        Object.assign(f.player.sprite, { displayOriginX: 44, displayOriginY: 44 });
+        f.events.emit('update');
+        expect(body().setOffset, 'the physics step must not be the fitter')
+            .not.toHaveBeenCalled();
+        f.events.emit('preupdate');
+        expect(body().setOffset).toHaveBeenCalledWith(36, 44);
+
+        // …and the new walker gets its own fit rather than the old one's.
+        await f.player.switchPokemon('0001');
+        expect(body().setOffset).toHaveBeenLastCalledWith(4, 12);
+    });
+
+    it('does not mount a replacement if shutdown wins the species-swap load', async () => {
+        const f = mount();
+        await initialized(f);
+        f.fake.deferLoads(true);
+        const swap = f.player.switchPokemon('0001');
+        f.events.emit('shutdown');
+        f.fake.flush();
+        await swap;
+        expect(f.fake.sprites).toHaveLength(2);
+        expect(f.player.isReady()).toBe(false);
+        expect(f.events.eventNames()).toEqual([]);
+        expect(f.key.listenerCount('down')).toBe(0);
+    });
+
+    it('keeps the newest species when an older replacement atlas arrives late', async () => {
+        const f = mount();
+        await initialized(f);
+        f.fake.deferLoads(true);
+
+        const oldEvolution = f.player.switchPokemon('0008', ['Idle', 'Walk']);
+        const newestEvolution = f.player.switchPokemon('0009', ['Idle', 'Walk', 'Attack']);
+
+        // Manifests, then both scoped atlas batches. Phaser's scene loader is
+        // shared, so both requests hear the same completion edges.
+        f.fake.flush();
+        await vi.waitFor(() => expect(f.player.debugLoadSnapshot().replacements.some(row => row.manager.outstanding.some(pass => pass.phase === 'variant'))).toBe(true));
+        f.fake.flush();
+        await Promise.all([oldEvolution, newestEvolution]);
+
+        expect(f.player.currentPokemonId).toBe('0009');
+        expect(f.fake.sprites.filter(sprite => sprite.scene)).toHaveLength(2);
+        expect(f.fake.liveTextureKeys().length).toBeGreaterThan(0);
+        expect(f.fake.liveTextureKeys().every(key => key.includes('0009'))).toBe(true);
+        expect(f.fake.liveAnimKeys().length).toBeGreaterThan(0);
+        expect(f.fake.liveAnimKeys().every(key => key.startsWith('0009_'))).toBe(true);
+    });
+});
+
+/**
+ * The walker wears the leader's coat (owner report 2026-09-30: a shiny made
+ * leader walked the town normal). It builds its own manager, so it is the
+ * one render path that picks a coat outside the loader.
+ */
+describe('HubWorldPlayer coat', () => {
+    /** Variant folders every atlas since `from` came out of. */
+    const folders = (f: ReturnType<typeof mount>, from = 0) =>
+        new Set(
+            f.fake.loads
+                .slice(from)
+                .filter(load => load.kind === 'atlas')
+                .map(load => load.urls[0].replace(/^sprites\/\d+\/(.+)\/[^/]+$/, '$1')),
+        );
+
+    it('walks a shiny leader in the shiny coat, and never loads the normal one', async () => {
+        const f = mount(false, { shiny: true });
+        await initialized(f);
+        expect(folders(f)).toEqual(new Set(['0000/0001']));
+        expect(f.player.currentCoat).toBe(':shiny');
+    });
+
+    it('walks a normal leader in the base coat', async () => {
+        const f = mount();
+        await initialized(f);
+        expect(folders(f)).toEqual(new Set(['0000']));
+        expect(f.player.currentCoat).toBe('');
+    });
+
+    it('a swap re-states the coat: normal to shiny, shiny back to normal', async () => {
+        const f = mount();
+        await initialized(f);
+        let from = f.fake.loads.length;
+        await f.player.switchPokemon('0025', undefined, { shiny: true });
+        expect(folders(f, from)).toEqual(new Set(['0000/0001']));
+        expect(f.player.currentCoat).toBe(':shiny');
+
+        from = f.fake.loads.length;
+        await f.player.switchPokemon('0025');
+        expect(f.player.currentCoat).toBe('');
+        // The base atlases are already in Phaser's cache from the first
+        // body, so nothing is queued from the shiny folder.
+        expect(folders(f, from).has('0000/0001')).toBe(false);
+    });
+});
+
+/**
+ * Sprint (owner 2026-10-05: "should be able to sprint with Shift"). The
+ * walker reads the player's binding through `HeldInputService`, so these
+ * press real keys on window — the same events a browser delivers.
+ */
+describe('HubWorldPlayer sprint', () => {
+    const shift = (type: 'keydown' | 'keyup') =>
+        window.dispatchEvent(new KeyboardEvent(type, { key: 'Shift', code: 'ShiftLeft' }));
+
+    /** The speed the walker last asked Arcade for, world px a second. */
+    function lastSpeed(f: ReturnType<typeof mount>): number {
+        const setVelocity = (f.player.sprite.body as unknown as { setVelocity: Mock }).setVelocity;
+        const [vx, vy] = setVelocity.mock.lastCall as [number, number];
+        return Math.hypot(vx, vy);
+    }
+
+    afterEach(() => shift('keyup'));
+
+    it('walks at the walk pace, and at the sprint pace while Shift is held', async () => {
+        const f = mount();
+        await initialized(f);
+        const playWalk = vi.spyOn(PMDAnimationDriver.prototype, 'playWalk');
+        f.key.isDown = true; // every direction key in the fake: up-left
+
+        f.events.emit('update');
+        expect(lastSpeed(f)).toBeCloseTo(BALANCE.walkerWalkPxPerSecond, 6);
+        expect(playWalk).toHaveBeenLastCalledWith('up-left', false);
+
+        shift('keydown');
+        f.events.emit('update');
+        expect(lastSpeed(f)).toBeCloseTo(BALANCE.walkerRunPxPerSecond, 6);
+        // The legs keep pace with the ground.
+        expect(playWalk).toHaveBeenLastCalledWith('up-left', BALANCE.walkerRunLegsTimeScale);
+
+        shift('keyup');
+        f.events.emit('update');
+        expect(lastSpeed(f)).toBeCloseTo(BALANCE.walkerWalkPxPerSecond, 6);
+    });
+
+    it('is a real sprint, and its legs are derived from the two paces', () => {
+        expect(BALANCE.walkerRunPxPerSecond).toBeGreaterThan(BALANCE.walkerWalkPxPerSecond);
+        expect(BALANCE.walkerRunLegsTimeScale).toBe(
+            BALANCE.walkerRunPxPerSecond / BALANCE.walkerWalkPxPerSecond,
+        );
+    });
+
+    it('follows a remap, and does not move at all while UI owns input', async () => {
+        const f = mount();
+        await initialized(f);
+        f.key.isDown = true;
+        TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.SPRINT, { keys: ['v'] });
+
+        shift('keydown');
+        f.events.emit('update');
+        expect(lastSpeed(f)).toBeCloseTo(BALANCE.walkerWalkPxPerSecond, 6);
+
+        // A dialog or the chat field owns input: no walk, so no sprint either.
+        f.player.isUiCaptured = () => true;
+        f.events.emit('update');
+        expect(lastSpeed(f)).toBe(0);
+    });
+});
+
+
+it('forwards intended-only readiness through initialization and replacement without reviving after shutdown', async () => {
+    const f = mount(false, undefined, 'intended-only');
+    await f.player.ready;
+    expect(f.player.sprite.visible).toBe(false);
+    expect(f.player.driver!.hasIntendedFrame()).toBe(false);
+    const old = f.player.sprite;
+    await f.player.switchPokemon('0001');
+    expect(old.scene).toBeUndefined();
+    expect(f.player.sprite.visible).toBe(false);
+    expect(f.player.driver!.hasIntendedFrame()).toBe(false);
+    f.events.emit('shutdown');
+    f.events.emit('update');
+    expect(f.player.isReady()).toBe(false);
+    expect(f.player.sprite.scene).toBeUndefined();
+    const next = TestBed.runInInjectionContext(() => new HubWorldPlayer(
+        f.fake.scene, 0, 0, '0025', ['Idle'], undefined, 'intended-only',
+    ));
+    await next.ready;
+    expect(next.isReady()).toBe(true);
+    expect(next.sprite.visible).toBe(false);
+    next.destroy();
+});
+
+
+describe('cold boot ownership barriers (real player/service/manager methods)', () => {
+    it('withholds manifest through create, observes preload complete then async variant start, and builds actual sprites', async () => {
+        const f = mount(true, undefined, undefined, true);
+        const retained = new ResetDiagnostics();
+        const owner = Object.assign(f.fake.scene, { player: f.player, debugLifecycleVisit: 1 });
+        const observer = observeResetLifecycle(() => [owner as unknown as ResetLifecycleOwner], message => retained.receive(message));
+        let created = false;
+        const create = f.player.ready.then(() => { created = true; });
+        await Promise.resolve();
+        expect(created).toBe(false);
+        expect(f.player.debugLoadSnapshot()).toMatchObject({ consumer: 'direct player', phase: 'manifest wait', manager: { outstanding: [{ id: 1, phase: 'manifest wait' }] } });
+        expect(f.init).not.toHaveBeenCalled();
+        f.fake.flush();
+        await vi.waitFor(() => expect(f.init).toHaveBeenCalled()); // owned manifest publication starts the variant
+        expect(created).toBe(false);
+        expect(f.player.debugLoadSnapshot()).toMatchObject({ phase: 'variant wait', manager: { outstanding: [{ id: 2, phase: 'variant' }] } });
+        expect(f.loader!.starts()).toBe(2);
+        const transitions = retained.snapshot().map(row => JSON.parse(row.message));
+        const complete = transitions.findIndex(row => row.event === 'loader complete');
+        expect(complete).toBeGreaterThan(0);
+        expect(transitions.slice(complete + 1).some(row => row.event === 'loader start')).toBe(true);
+        expect(transitions[complete].owners[0].loader.state).toBe(3);
+        f.fake.flush();
+        await create;
+        expect(created).toBe(true);
+        expect(f.player.isReady()).toBe(true);
+        expect(f.player.sprite.scene).toBe(f.fake.scene);
+        expect(f.player.debugLoadSnapshot().manager?.outstanding).toEqual([]);
+        observer.close();
+        f.player.destroy();
+    });
+
+    for (const event of ['shutdown', 'destroy'] as const) {
+        for (const phase of ['manifest', 'variant'] as const) {
+            it(`retires direct ownership on ${event} during ${phase}, tolerates late completion and re-entry`, async () => {
+                const f = mount(true, undefined, undefined, true);
+                if (phase === 'variant') { f.fake.flush(); await vi.waitFor(() => expect(f.init).toHaveBeenCalled()); }
+                f.events.emit(event);
+                let settled = false;
+                f.player.ready.then(() => { settled = true; });
+                await f.player.ready;
+                expect(settled).toBe(true);
+                f.fake.flush();
+                expect(f.player.debugLoadSnapshot()).toMatchObject({ phase: 'retired', active: false, manager: { destroyed: true, outstanding: [] } });
+                expect(f.fake.sprites).toHaveLength(0);
+                // A shutdown scene can restart; a destroyed scene must be replaced.
+                const incoming = event === 'shutdown' ? f.fake : fakePhaserScene(makeSpriteManifest(['Idle']));
+                if (event === 'shutdown') f.loader!.reenter();
+                else {
+                    const events = new EventEmitter().setMaxListeners(0);
+                    Object.assign(incoming.scene, { events, input: f.fake.scene.input, physics: f.fake.scene.physics });
+                    loaderBarrier(incoming, events);
+                }
+                Object.assign(incoming.scene, { debugLifecycleVisit: 2 });
+                const next = TestBed.runInInjectionContext(() => new HubWorldPlayer(incoming.scene, 1, 1, '0025', ['Idle']));
+                incoming.flush();
+                await vi.waitFor(() => expect(next.debugLoadSnapshot().phase).toMatch(/variant wait|ready/));
+                incoming.flush();
+                await next.ready;
+                expect(next.isReady()).toBe(true);
+                expect(next.debugLoadSnapshot().visit).toBe(2);
+                expect(f.player.debugLoadSnapshot().visit).toBe(1);
+                next.destroy();
+            });
+        }
+    }
+
+    it('shares completion edges across direct and cached managers, replaces cache ownership without stale publication', async () => {
+        const f = mount(true, undefined, undefined, true);
+        const service = TestBed.inject(PokemonLoaderService);
+        const pending = service.loadPokemon(f.fake.scene, '0025', 'Pikachu', { animations: ['Idle'] });
+        const old = service.debugLoadSnapshots(f.fake.scene)[0];
+        expect(old).toMatchObject({ consumer: 'service cache entry', phase: 'manifest wait' });
+        expect(old.manager?.manifestKey).toBe(f.player.debugLoadSnapshot().manager?.manifestKey);
+        expect(old.manager?.manager).not.toBe(f.player.debugLoadSnapshot().manager?.manager);
+        expect(f.loader!.starts()).toBe(1); // start ignored while player's pass runs
+        service.unloadPokemon('0025');
+        await expect(pending).resolves.toBeUndefined();
+        const replacement = service.loadPokemon(f.fake.scene, '0025', 'Pikachu', { animations: ['Idle'] });
+        expect(service.debugLoadSnapshots(f.fake.scene)[0].manager?.manager).not.toBe(old.manager?.manager);
+        f.fake.flush();
+        await vi.waitFor(() => expect(f.player.debugLoadSnapshot().phase).toBe('variant wait'));
+        await vi.waitFor(() => expect(service.debugLoadSnapshots(f.fake.scene)[0].phase).toBe('variant wait'));
+        f.fake.flush();
+        const manager = await replacement;
+        await f.player.ready;
+        expect(manager?.isReady()).toBe(true);
+        expect(f.player.isReady()).toBe(true);
+        expect(service.debugLoadSnapshots(f.fake.scene)[0]).toMatchObject({ phase: 'settled', state: 'loaded' });
+        service.unloadPokemon('0025');
+        f.player.destroy();
+    });
+});
+
+
+describe('owned player resource failures', () => {
+    it('rejects initial required atlas failure without making the intended player ready', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const f = mount(true, undefined, 'intended-only');
+        f.fake.failLoads('Idle_Anim_0025_0000');
+        f.fake.flush();
+        await vi.waitFor(() => expect(f.init).toHaveBeenCalled());
+        f.fake.flush();
+        await expect(f.player.ready).rejects.toThrow('image:Idle_Anim_0025_0000');
+        expect(f.player.isReady()).toBe(false);
+        expect(f.fake.sprites).toHaveLength(0);
+        f.player.destroy();
+    });
+
+    it('retains the old walker and controls when replacement art fails', async () => {
+        const f = mount();
+        await initialized(f);
+        const sprite = f.player.sprite;
+        f.fake.failLoads('Idle_Anim_0001_0000');
+        await expect(f.player.switchPokemon('0001')).rejects.toThrow('image:Idle_Anim_0001_0000');
+        expect(f.player.isReady()).toBe(true);
+        expect(f.player.sprite).toBe(sprite);
+        expect(f.player.currentPokemonId).toBe('0025');
+        expect(sprite.scene).toBe(f.fake.scene);
+        const body = sprite.body as Physics.Arcade.Body;
+        f.events.emit('update');
+        expect(body.setVelocity).toHaveBeenCalled();
+        f.player.destroy();
+    });
+});

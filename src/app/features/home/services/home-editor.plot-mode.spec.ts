@@ -10,7 +10,7 @@ import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import type { PlotEditTarget } from '../lib/plot-edit-gate';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
-import { DailyCycleService } from '../../town/services/daily-cycle.service';
+import { DailyCycleService } from '../../../core/services/daily-cycle/daily-cycle.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { FriendPlotsService } from './friend-plots.service';

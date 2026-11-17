@@ -23,7 +23,7 @@ import {
 } from '../services/colosseum-hud.store';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
-import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../dungeon/config/dungeon.config';
+import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { DIR_ORDER, DIRECTION_OFFSETS } from '../../../shared/lib/grid/grid-util';
 import type { Direction8 } from '../../../shared/types/grid';

@@ -2,13 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import type { Provider } from '@angular/core';
 import { DatabaseService } from '../../../core/services/database/database.service';
-import { TownRecordsService } from './town-records.service';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { FakeCollection } from '../../../core/services/database/database.testing';
 import type { PmdProfile, PmdTownRecords } from '../../../core/services/database/database.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { emptyGardenRecord } from '../../home/lib/garden';
+import { emptyGardenRecord } from '../../../shared/lib/garden/garden';
 import { FakeServerClock } from '../../../../testing/fake-server-clock';
 
 /**

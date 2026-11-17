@@ -17,7 +17,7 @@ import {
 } from '../../config/secret-bazaar.config';
 import { buildSecretBazaar } from './secret-bazaar-builder';
 import { buildSecretRoom } from './secret-room-builder';
-import { DETOUR_WIRE_CODE, detourFromWireCode, hiddenStairsDestination } from './dungeon-detour';
+import { DETOUR_WIRE_CODE, detourFromWireCode, hiddenStairsDestination } from '../../../../shared/lib/dungeon-detour/dungeon-detour';
 import { applyBazaarOffer, bazaarSheet } from '../secret-bazaar';
 import type { BazaarParty } from '../secret-bazaar';
 import { DungeonStateManager } from '../dungeon-state';

@@ -22,7 +22,7 @@ import { StatusEngine } from './status-engine';
 import { TurnEngine } from './turn-engine';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import { bankedLevel, firstClearEntrant, firstClearLevelCap } from '../progression/first-clear-cap';
-import { xpForLevel } from '../progression/xp-engine';
+import { xpForLevel } from '../../../../shared/lib/xp-engine/xp-engine';
 import { parseRunStart } from '../../../multiplayer/lib/parse';
 
 /**

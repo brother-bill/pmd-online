@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
-import { PokemonSpriteManager } from '../../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
-import type { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
+import { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
+import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { PeerGhostLayer } from './peer-ghosts';
 import type { PeerGhostOptions } from './peer-ghosts';

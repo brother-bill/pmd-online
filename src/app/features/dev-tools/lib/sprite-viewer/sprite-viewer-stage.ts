@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { PokemonSpriteManager } from '../../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
-import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
+import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { OffsetFrame } from '../../../../shared/lib/sprites/accessory-pose';
-import { provideSpriteFallback } from '../../../dungeon/lib/dungeon-player/sprite-fallback';
+import { provideSpriteFallback } from '../../../../shared/lib/pokemon-sprite/sprite-fallback';
 import { pmdDirIndex } from '../../../../shared/lib/grid/grid-util';
 import type {
     SheetSize,

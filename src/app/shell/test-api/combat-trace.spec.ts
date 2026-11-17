@@ -7,7 +7,7 @@ import { TestApiService } from './test-api.service';
 import type { CombatTrace } from './test-api.service';
 import { EventBus } from '../../shared/events/event-bus';
 import { AppEvents } from '../../shared/events/event-types';
-import type { TurnMessage } from '../../features/dungeon/lib/turn-system/entity-types';
+import type { TurnMessage } from '../../shared/types/turn-message';
 import type { TurnEngine } from '../../features/dungeon/lib/turn-system/turn-engine';
 
 /** The combat half of `window.__pmdTestApi` (doc 55 §6.1). */

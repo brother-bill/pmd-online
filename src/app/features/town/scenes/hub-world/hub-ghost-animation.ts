@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 

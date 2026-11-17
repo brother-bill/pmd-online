@@ -153,7 +153,7 @@ import { RosterIdentityService } from '../../../core/services/save/roster-identi
 import type { KitchenMessage } from '../../restaurant/services/kitchen-transport';
 import { parseKitchenMessage } from '../../restaurant/services/kitchen-transport';
 import { KITCHEN_ACTIONS } from '../../restaurant/lib/kitchen/kitchen-protocol';
-import { rankForRp } from '../../dungeon/lib/progression';
+import { rankForRp } from '../../../shared/lib/rank/rank-engine';
 import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../../shared/lib/grid/heading';
 import { createRosterStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import {
@@ -219,13 +219,13 @@ import type { SparBetMessage } from '../lib/spar-betting';
 import { parseSparBetMessage } from '../lib/spar-betting';
 import type { ChatPayload } from '../lib/chat/chat-protocol';
 import { worldCarriesChatKind } from '../lib/chat/chat-protocol';
-import type { DungeonMissionOffer } from '../../dungeon/lib/missions/run-missions';
+import type { DungeonMissionOffer } from '../../../shared/lib/mission-ledger/run-missions';
 import { everyMemberCleared } from '../../dungeon/lib/progression/first-clear-cap';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { MISSION_PLAN_ANSWERS } from './mission-plan-answer';
 import { leaveLegacyCutscene, localCutsceneForLegacyPeer } from '../lib/cutscene-barrier';
 import type { SharedCutsceneSignal, SharedCutsceneState } from '../lib/cutscene-barrier';
-import type { HomeSnapshot } from '../../home/lib/home-snapshot';
+import type { HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
 import { channelSend, type PartyChannel } from './party-channel';
 
 /**

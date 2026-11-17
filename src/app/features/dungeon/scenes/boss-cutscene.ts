@@ -1,6 +1,6 @@
 import type { ProgressService } from '../../../core/services/progress/progress.service';
 import type { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
-import type { CutsceneDirector } from '../lib/cutscene/cutscene-director';
+import type { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import type { MusicService } from '../../../core/services/music/music.service';
 import type { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import type {

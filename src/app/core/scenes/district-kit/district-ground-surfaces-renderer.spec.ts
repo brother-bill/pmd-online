@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { buildInteriorSet } from '../../../features/home/scenes/interior-set';
-import { HOME_STYLES } from '../../../features/home/config/home-style.config';
+import { HOME_STYLES } from '../../../shared/config/home/home-style.config';
 import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import { yardGroundSupportTiles } from '../../../shared/lib/home-draw/yard-ground';
 import { afterEach, describe, expect, it, vi } from 'vitest';

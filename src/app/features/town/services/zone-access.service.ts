@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { ZONE_ACCESS } from '../config/zone-access.config';
+import { ZONE_ACCESS } from '../../../shared/config/town/zone-access.config';
 import type { ZoneSlug } from '../../../shared/config/zones/zone-registry';
 import { evaluateGate } from '../../../shared/lib/progression-gate/gate';
 import { ProgressService } from '../../../core/services/progress/progress.service';

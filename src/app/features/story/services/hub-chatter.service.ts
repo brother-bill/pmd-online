@@ -5,9 +5,9 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from './story-state.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { rankForRp } from '../../dungeon/lib/progression';
+import { rankForRp } from '../../../shared/lib/rank/rank-engine';
 import { dayKeyWeekday } from '../../../shared/lib/time/day-key';
-import { PARTY_POST_KEEPERS, partyPostKeeper } from '../lib/party-post-keeper';
+import { PARTY_POST_KEEPERS, partyPostKeeper } from '../../../shared/lib/party-post-keeper/party-post-keeper';
 import { NIB_NAME_RETURNED_BEAT, NIB_NICKNAME_CHOICE_ID, nibName } from '../lib/nib-name';
 import {
     HUB_CHATTER,
@@ -17,14 +17,14 @@ import {
     hubCast,
     pickChatter,
     suppressedChatterIds,
-} from '../../town/config/hub-chatter';
+} from '../../../shared/config/town/hub-chatter';
 import type {
     ChatterConditions,
     ChatterDef,
     ChatterHistoryEntry,
     ChatterState,
     HubCastId,
-} from '../../town/config/hub-chatter';
+} from '../../../shared/config/town/hub-chatter';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 
 /** One resolved line of an exchange, ready to float over its speaker. */

@@ -75,7 +75,7 @@ the second deed for 2,400 Poké, or once you reach Silver").
 
 The hub map is 944×704 px (`hub-world.scene.ts:244` caches
 `map.widthInPixels`). The player body has `setCollideWorldBounds(true)`
-(`features/town/lib/walker/HubWorldPlayer.ts:73`, re-applied at `:312` after a leader
+(`core/scenes/hub-props/HubWorldPlayer.ts:73`, re-applied at `:312` after a leader
 swap) and nothing calls `physics.world.setBounds`, so the world bound is the
 game size, not the map: the player stops at **x = 0** on the left and walks
 past the map on the right and bottom. The camera is bounded to the background
@@ -196,7 +196,7 @@ picked at the deed by default. Since #945 homes also use native friend-area zone
 cohort extends `HOME_ZONE_IDS` from 14 to 20, covering all existing primary-type
 fallbacks as well as the current partner lines, and by the owner's call of 2026-10-13
 the **tutorial plot grant puts it on the PARTNER's own friend area**:
-`starterTerrainFor()` in `features/home/config/starter-home.config.ts` reads the
+`starterTerrainFor()` in `shared/config/home/starter-home.config.ts` reads the
 partner's own Rescue Team row, then its own primary type's fallback zone,
 with no ancestor walk, and `HomeDeedsService.grantPlot()` writes it in the
 same patch as tier 0, onto a save with no ground yet. A Charmander hero with
@@ -1077,7 +1077,7 @@ per §5.5; tier 1–4 deeds purchasable from Persian; residents (§7) with lines
 **Touches:** `src/app/features/home/scenes/**`,
 `src/app/shared/config/furniture-registry.ts`,
 `src/app/shared/config/item-registry.ts`,
-`src/app/features/town/config/shop.config.ts`,
+`src/app/shared/config/shops/shop.config.ts`,
 `src/app/shared/config/balance.config.ts`,
 `src/app/features/town/ui/dialog/kecleon-shop-dialog/**`,
 `src/app/shared/components/dialog/home-editor/**`,

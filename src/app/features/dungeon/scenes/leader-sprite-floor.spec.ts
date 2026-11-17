@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
-import { PokemonSpriteManager } from '../lib/dungeon-player/pokemon-sprite-manager';
+import { PokemonSpriteManager } from '../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import type { PokemonManifest } from '../../../shared/types/sprite-manifest';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
-import { SPRITE_PLACEHOLDER_TEXTURE } from '../lib/dungeon-player/sprite-fallback';
+import { SPRITE_PLACEHOLDER_TEXTURE } from '../../../shared/lib/pokemon-sprite/sprite-fallback';
 import type { EntityAction } from '../lib/turn-system/entity-types';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';

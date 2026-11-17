@@ -17,7 +17,7 @@ import {
     type FishPoolEntry,
     type FishTier,
     tierWeightFor,
-} from '../config/fishing.config';
+} from '../../../shared/config/fishing/fishing.config';
 import { chance, gameplayRng, randInt, weightedIndex } from '../../../shared/lib/util/rng';
 
 export interface CatchRollContext {

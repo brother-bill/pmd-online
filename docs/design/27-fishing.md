@@ -73,7 +73,7 @@ frames it as loss; he frames it as "the pond keeping them for me".
 
 ### 1.2 The unlock, as data
 
-Doc 19 §3.1 row 2, in `features/town/config/town-features.ts`:
+Doc 19 §3.1 row 2, in `shared/config/town/town-features.ts`:
 
 ```ts
 {
@@ -111,7 +111,7 @@ A `FishingSpot` is the unit everything else keys on. Three kinds, one shipped
 at T3, one at doc 22's yard upgrade, one deferred:
 
 ```ts
-// features/fishing/config/fishing.config.ts
+// shared/config/fishing/fishing.config.ts
 export interface FishingSpot {
   id: string;             // 'hub-pond' | 'home-pond' | `dungeon:${dungeonId}`
   poolId: string;         // key into the generated pools (§5)
@@ -788,7 +788,7 @@ ticket (§2.3) is separate and not part of T3.
 serializes with them, which is correct):
 `src/app/features/town/scenes/hub-world/hub-world.scene.ts`,
 `src/app/features/fishing/lib/**`,
-`src/app/features/fishing/config/fishing.config.ts`,
+`src/app/shared/config/fishing/fishing.config.ts`,
 `src/app/features/fishing/config/fishing-pools.generated.ts`,
 `scripts/generate-fishing-pools.ts`,
 `src/app/shared/components/dialog/pond-dialog/**`,

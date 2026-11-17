@@ -1,9 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
-import { TownRecordsService } from '../../town/services/town-records.service';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { ChatService } from './chat.service';
-import { getEmoteDef } from '../config/emote-registry';
-import type { EmoteDef } from '../config/emote-registry';
+import { getEmoteDef } from '../../../shared/config/emotes/emote-registry';
+import type { EmoteDef } from '../../../shared/config/emotes/emote-registry';
 import {
     EMOTE_SLOT_COUNT,
     assignSlot,

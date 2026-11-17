@@ -1,5 +1,5 @@
-import { dailyShopStock } from '../config/shop.config';
-import type { ShopStockEntry } from '../config/shop.config';
+import { dailyShopStock } from '../../../shared/config/shops/shop.config';
+import type { ShopStockEntry } from '../../../shared/config/shops/shop.config';
 import {
     recordShopSale,
     shopSalesRecordOf,

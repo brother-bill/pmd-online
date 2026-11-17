@@ -517,7 +517,7 @@ The owner, 2026-10-07: a save migration is acceptable ("we don't have many playe
   is `home` for furniture, materials and tools (`BASE_CATEGORIES`) on the
   one `pmdStorage` collection.
 - **Crafting already spends from storage.** `craftCounts` / `spendPlan`
-  (`features/town/lib/crafting/craft-resolver.ts`) count the bag's loose copies,
+  (`shared/lib/craft-resolver/craft-resolver.ts`) count the bag's loose copies,
   then storage's free copies, then its locked ones. So "stations draw from
   home storage directly" is **true today**. Nothing has to move into the
   bag to craft. The only gap is that the chest at home shows dungeon items.
@@ -610,7 +610,7 @@ Five features. The first three are cosmetic-plus. The last two are gameplay bene
    seeded from `hashString(dungeon id + run seed)`, never `gameplayRng`,
    and the results line is "📜 Learned: …". It gives the home loop a reason
    to go out: a set's missing piece is a recipe a biome teaches.
-4. **A Reviver Seed bed.** The owner: "being able to grow Reviver Seeds in a yard". It extends the garden (doc 31 §2.1, `features/home/lib/garden.ts`); it does not copy it.
+4. **A Reviver Seed bed.** The owner: "being able to grow Reviver Seeds in a yard". It extends the garden (doc 31 §2.1, `shared/lib/garden/garden.ts`); it does not copy it.
    - **The bed.** `crop_bed_reviver` is a yard-only, floor-layer, 1×1 row, made at the Crafting Table from a scroll recipe. Its crop comes from its row (`CROPS` in `shared/config/crops.config.ts`), the way a flower's species comes from its bed (`FLOWER_SPECIES_ROW`). Placing it plants it as a `seed`.
    - **No contract change.** It uses the flower state already on the wire (`stage`, `wateredDay`, `birthDay`, with `genes` set to `'000'`).
    - **Growth.** The day roll grows it one stage per watered day, rain included: seed → sprout → bud → ripe, three watered days. It never breeds, never wilts and never turns to weeds; a dry crop just waits.
@@ -739,7 +739,7 @@ Read from `git log` and the code on 2026-10-12. The PR numbers are pmd-online's;
 | H58-L1 | #738 | Six sets with room effects (`features/home/config/furniture-sets.config.ts`, `features/home/lib/furniture-sets.ts`) |
 | H58-L2 | #744 | The editor's Sets panel and the completion announcement |
 | H58-L3 | #747 | Residents notice completed sets and room moods |
-| H58-L4 | #749 | The haul's themed scroll (`haulFor`, `features/town/lib/crafting/material-haul.ts`), which answers §8 item 3's missing roll |
+| H58-L4 | #749 | The haul's themed scroll (`haulFor`, `shared/lib/material-haul/material-haul.ts`), which answers §8 item 3's missing roll |
 | H58-M1 | #753, #756 | Layout reconcile on load (`features/home/lib/layout-reconcile.ts`), returns journalled |
 | H58-M2 | #763 | The statues take two cells |
 | H58-S1 | #754 | Box pieces host surface items |

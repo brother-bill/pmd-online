@@ -1,7 +1,7 @@
-import type { IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
+import type { IDungeonAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../../shared/types/grid';
-import { SUBSTITUTE_SPRITE_ID } from '../dungeon-player/sprite-fallback';
-import { tileToWorld } from '../../config/dungeon.config';
+import { SUBSTITUTE_SPRITE_ID } from '../../../../shared/lib/pokemon-sprite/sprite-fallback';
+import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data';
 import { traversalFor } from './terrain-traversal';

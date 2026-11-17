@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { CellKind } from '../../config/restaurant/blueprints';
 import { chance, randInt } from '../../../../shared/lib/util/rng';
-import { stageDirection } from '../../../dungeon/lib/cutscene/cutscene-stage';
+import { stageDirection } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
 import { sortMonByFeet } from '../../../../core/scenes/district-kit/district-plumbing';

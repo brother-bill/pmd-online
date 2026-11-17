@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import { WEEDS_FURNITURE_ID } from '../../../shared/config/flower-genetics';
-import { rollGarden } from './garden';
-import type { FlowerState } from './garden';
+import { rollGarden } from '../../../shared/lib/garden/garden';
+import type { FlowerState } from '../../../shared/lib/garden/garden';
 import { gardenReadout, gardenRollLines, resetGardenRoom, rungsToBloom } from './garden-debug';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 

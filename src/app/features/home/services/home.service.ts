@@ -8,13 +8,13 @@ import {
     boundHomeSnapshot,
     normalizeVisibility,
     sanitizeHomeSnapshot,
-} from '../lib/home-snapshot';
-import type { HomeSnapshot, HomeVisibility } from '../lib/home-snapshot';
+} from '../../../shared/lib/home-snapshot/home-snapshot';
+import type { HomeSnapshot, HomeVisibility } from '../../../shared/lib/home-snapshot/home-snapshot';
 import { EXTERIOR_ID, exteriorSize, roomsForTier, tentRoom } from '../../../shared/lib/home-layout/placement';
 import { sanitizeBaseTerrain } from '../../../shared/config/terrain-registry';
-import { homeStructureFor, sanitizeHouseId } from '../config/house-registry';
-import { starterHomeTheme } from '../config/starter-home.config';
-import type { StarterHomeTheme } from '../config/starter-home.config';
+import { homeStructureFor, sanitizeHouseId } from '../../../shared/config/home/house-registry';
+import { starterHomeTheme } from '../../../shared/config/home/starter-home.config';
+import type { StarterHomeTheme } from '../../../shared/config/home/starter-home.config';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';

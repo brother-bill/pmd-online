@@ -1,6 +1,6 @@
 import type { Scene } from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { tileToWorld } from '../config/dungeon.config';
+import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import type { Direction8 } from '../../../shared/types/grid';
 import type { GridPosition } from '../../../shared/types/grid';

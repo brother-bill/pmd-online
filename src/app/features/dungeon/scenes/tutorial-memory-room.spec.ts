@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TutorialMemoryRoom, type TutorialMemoryRoomDeps } from './tutorial-memory-room';
 import { buildMemoryRoom } from '../lib/tutorial/memory-room';
-import type { StageActor } from '../lib/cutscene/cutscene-stage';
+import type { StageActor } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { StoryScript } from '../../story/lib/story-script';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { TUTORIAL_LINES } from '../../story/config/tutorial-lines';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
-import { tileToWorld } from '../config/dungeon.config';
+import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 

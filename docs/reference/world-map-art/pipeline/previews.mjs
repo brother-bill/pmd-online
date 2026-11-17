@@ -24,7 +24,7 @@ const runtime = resolve(pkg, 'feature/world-map');
 const out = resolve(pkg, 'previews');
 mkdirSync(out, { recursive: true });
 
-const config = await import(resolve(app, 'src/app/features/town/config/world-map.config.ts'));
+const config = await import(resolve(app, 'src/app/shared/config/town/world-map.config.ts'));
 const { WORLD_MAP, WORLD_MAP_NODES, WORLD_MAP_EMBLEM_KEYS, worldMapEdges } = config;
 const en = JSON.parse(readFileSync(resolve(app, 'public/i18n/en.json'), 'utf8'));
 const shortName = node =>

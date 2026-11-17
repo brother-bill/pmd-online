@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { getEmoteDef } from '../../config/emote-registry';
+import { getEmoteDef } from '../../../../shared/config/emotes/emote-registry';
 import { findQuickChatGroup } from '../../config/quick-chat.config';
 import { filterChatText } from '../../../../shared/lib/chat-filter/chat-filter';
 import {

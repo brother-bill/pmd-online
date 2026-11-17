@@ -17,7 +17,7 @@
  * angler: nothing of it goes to peers, only the outcome's presence pose.
  */
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { FishingRodId, FishTier } from '../config/fishing.config';
+import type { FishingRodId, FishTier } from '../../../shared/config/fishing/fishing.config';
 import { clamp, clamp01 } from '../../../shared/lib/util/clamp';
 
 /** Tier or junk — the same union the lake machine uses (no import cycle). */

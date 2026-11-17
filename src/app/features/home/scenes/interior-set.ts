@@ -4,10 +4,10 @@ import type { LightingRegistration } from '../../../shared/lib/lighting/lighting
 import { boxViewKey } from '../../../shared/lib/home-draw/box-views';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
-import { homeStyleTrim, roomSurfaces } from '../config/home-style.config';
-import type { HomeStyleDef } from '../config/home-style.config';
+import { homeStyleTrim, roomSurfaces } from '../../../shared/config/home/home-style.config';
+import type { HomeStyleDef } from '../../../shared/config/home/home-style.config';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import type { HouseDef } from '../config/house-registry';
+import type { HouseDef } from '../../../shared/config/home/house-registry';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
 import { atlasSwatch, isSheetSwatch } from '../../../shared/config/swatch-registry';
 import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-registry';

@@ -37,10 +37,11 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { CombatResolver } from './combat-resolver';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
-import type { PeerItemFlight, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
+import type { PeerItemFlight, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { who } from './log-ref';
+import type { ItemResolution } from '../../../multiplayer/lib/item-resolution';
 
 
 /**
@@ -132,12 +133,6 @@ const usedItem = (user: DungeonEntity, item: string): LogLine =>
 export function hostResolvesItem(def: ItemDef): boolean {
     return def.effect.kind === 'heal-hp' || def.effect.kind === 'apply-status' ||
         (def.effect.kind === 'room-effect' && def.effect.effect in ROOM_STATUS);
-}
-
-export interface ItemResolution {
-    hits: ReplicatedHit[];
-    self: PeerSelfEffect;
-    log: LogLine[];
 }
 
 /**

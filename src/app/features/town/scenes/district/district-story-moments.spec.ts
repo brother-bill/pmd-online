@@ -4,8 +4,8 @@ import { GuildGroundsScene } from './guild-grounds.scene';
 import { LandingScene } from './landing.scene';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { fakeStoryDirector } from '../../../../../testing/fake-story-director';
-import { getTownFeature, isFeatureRemembered } from '../../config/town-features';
-import type { TownFeatureId } from '../../config/town-features';
+import { getTownFeature, isFeatureRemembered } from '../../../../shared/config/town/town-features';
+import type { TownFeatureId } from '../../../../shared/config/town/town-features';
 import { emptyGateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 
 /**

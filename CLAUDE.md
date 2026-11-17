@@ -687,13 +687,14 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   something a feature owns), give it a seam: a narrow `InjectionToken` with
   a default that is safe to use, and a `provideX()` beside the real thing
   that `app.config.ts` calls. `GAME_CLOCK`, `PARTY_ROSTER`, `RUN_MEAL`,
-  `UI_TEXT` and `ARRIVAL_MOVES` are the pattern
+  `UI_TEXT`, `ARRIVAL_MOVES`, `DEV_TOOLS` and `HANDBOOK` are the pattern
   (`scripts/restructure/README.md`, "Dependencies are declared").
   `shell/app-seams.spec.ts` fails when a `provideX()` is defined and not
   called in `app.config.ts`.
 - A service that needs timers, listeners or a request to do its job arms
-  them in `start()`, which its provider calls at boot (`ServerClock`,
-  `PmdAuthService`), not in its constructor.
+  them in `start()`, which its provider or the game host calls at boot
+  (`ServerClock`, `PmdAuthService`, `PartyRejoinService`), not in its
+  constructor.
 - Moving files: `scripts/restructure/README.md` (the move tool, the path
   checks to run after it).
 
@@ -707,7 +708,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 - Progression gates: `evaluateGate` (`shared/lib/progression-gate/gate.ts`) over a
   `buildGateSnapshot` of the save. Zone visiting already has its gate:
   `ZoneAccessService.canVisit(slug)` reads `ZONE_ACCESS`
-  (`features/town/config/zone-access.config.ts`, one explicit row per registry zone,
+  (`shared/config/town/zone-access.config.ts`, one explicit row per registry zone,
   missing rows closed). **Nothing calls it yet on purpose** (owner,
   2026-11-14): players reach zone maps only as home grounds and previews, and
   `enterZone` is dev-only. Whatever first lets a player walk into a zone calls

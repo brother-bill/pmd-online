@@ -1,4 +1,4 @@
-import { getTownFeature } from './town-features';
+import { getTownFeature } from '../../../shared/config/town/town-features';
 
 /**
  * Generic bulletin-board notices (doc 13 §7's notice kind, made data —

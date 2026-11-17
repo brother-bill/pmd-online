@@ -18,7 +18,7 @@ import { CombatResolver } from '../turn-system/combat-resolver';
 import type { DungeonEntity, TurnEngineContext } from '../turn-system/entity-types';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { DungeonRunService } from '../../services/dungeon-run.service';
-import { TownRecordsService } from '../../../town/services/town-records.service';
+import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
 import { emptyDojoRecord } from '../../../../shared/lib/records/dojo-tickets';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdTownRecords } from '../../../../core/services/database/database.service';

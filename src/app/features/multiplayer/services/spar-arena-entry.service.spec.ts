@@ -11,7 +11,7 @@ import { FloorSyncService } from './floor-sync.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
-import { TownRecordsService } from '../../town/services/town-records.service';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { BaseScene } from '../../../core/scenes/base/base.scene';
 import { DungeonScene } from '../../dungeon/scenes/dungeon.scene';
 import { Scenes } from '../../../shared/enums/scenes';
@@ -92,7 +92,7 @@ function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
         scene: { key }, transitionTo: transition,
     });
     TestBed.inject(SceneService).setCurrentScene(scene);
-    TestBed.inject(SparArenaEntryService);
+    TestBed.inject(SparArenaEntryService).start();
     const dojo = TestBed.inject(DojoSessionService);
     const payload = { seed: 123, ruleset: DOJO_DEFAULT_RULESET,
         seats: ['a-host', 'b-peer'], bettingPoolId: 'pool' };

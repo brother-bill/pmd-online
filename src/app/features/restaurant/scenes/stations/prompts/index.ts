@@ -17,7 +17,7 @@ import { makeWorldTextReadable, readableGrowth } from '../../../../../shared/lib
 import { foodTexture } from '../food-art';
 import { DIAL, donenessGauge, layoutGauges } from './doneness-gauge';
 import type { DonenessGauge, GaugeSpot } from './doneness-gauge';
-import { ingredientName } from '../../../config/recipes.config';
+import { ingredientName } from '../../../../../shared/config/cafe/recipes.config';
 
 export { boardNotches, platedBandWord, stationPrompt, stoveArcs, stoveBands } from './prompt-model';
 export type { StationPrompt, StoveArcs, StoveBands } from './prompt-model';

@@ -1,6 +1,6 @@
-import { FISHING_JUNK, FISHING_PRIZES } from '../config/fishing.config';
+import { FISHING_JUNK, FISHING_PRIZES } from '../../../shared/config/fishing/fishing.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
-import { emptyFishingRecord, fishingPrizeGrantId, furnitureOwed } from './fishing-records';
+import { emptyFishingRecord, fishingPrizeGrantId, furnitureOwed } from '../../../shared/lib/fishing-records/fishing-records';
 import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
 
 /**

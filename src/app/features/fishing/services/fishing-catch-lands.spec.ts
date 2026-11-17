@@ -3,7 +3,7 @@ import { from } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { BALANCE } from '../../../shared/config/balance.config';
-import { FISHING_JUNK } from '../config/fishing.config';
+import { FISHING_JUNK } from '../../../shared/config/fishing/fishing.config';
 import type { FishingCatch } from '../lib/fishing-roll';
 import { rankForRp } from '../../dungeon/lib/progression';
 import { DatabaseService } from '../../../core/services/database/database.service';

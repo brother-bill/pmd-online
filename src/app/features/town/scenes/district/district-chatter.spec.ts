@@ -9,7 +9,7 @@ import {
 } from './district-chatter';
 import type { ChatterHost } from './district-chatter';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { HUB_CAST } from '../../config/hub-chatter';
+import { HUB_CAST } from '../../../../shared/config/town/hub-chatter';
 import type { ChatterPlay, HubChatterService } from '../../../story/services/hub-chatter.service';
 
 /**

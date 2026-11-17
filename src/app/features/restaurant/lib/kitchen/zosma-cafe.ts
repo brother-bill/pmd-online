@@ -9,7 +9,7 @@ import {
     type WorldCafeServerFrame,
 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { getDish } from '../../config/recipes.config';
+import { getDish } from '../../../../shared/config/cafe/recipes.config';
 import { checkCafeName } from './cafe-sign';
 
 /**

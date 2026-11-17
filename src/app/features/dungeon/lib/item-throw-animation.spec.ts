@@ -6,7 +6,7 @@ vi.mock('phaser', async () =>
 );
 import type { Scene } from 'phaser';
 import { animateItemThrow } from './item-throw-animation';
-import { tileToWorld } from '../config/dungeon.config';
+import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 function setup(textureExists = true) {

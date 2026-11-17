@@ -4,7 +4,7 @@ import {
     WORLD_MAP_PIT_NODE,
     WORLD_MAP_RAID_NODE,
     getWorldMapNode,
-} from '../../config/world-map.config';
+} from '../../../../shared/config/town/world-map.config';
 import {
     currentRouteAct,
     requiredMet,

@@ -4,7 +4,7 @@ import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animatio
 import { playHandout } from '../../story/lib/reward-scene';
 import type { RewardSceneContext, RewardSceneReward, RewardSceneStaging } from '../../story/lib/reward-scene';
 import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
-import type { CutsceneAnimationDecl, CutsceneStage, StageActor, StagePoint } from '../../dungeon/lib/cutscene/cutscene-stage';
+import type { CutsceneAnimationDecl, CutsceneStage, StageActor, StagePoint } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../story/lib/story-script';
 

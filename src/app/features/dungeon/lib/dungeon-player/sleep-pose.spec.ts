@@ -11,8 +11,8 @@ import {
 } from '../../../../../testing/phaser-scene.fake';
 import { DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { TrapType } from '../../../../shared/config/trap-table';
-import { PokemonSpriteManager } from './pokemon-sprite-manager';
-import { PMDAnimationDriver } from './pmd-animation-driver';
+import { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
+import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { DungeonPlayer } from './dungeon-player';
 import { EnemyEntity } from '../turn-system/enemy-entity';

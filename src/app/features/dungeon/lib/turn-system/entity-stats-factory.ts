@@ -7,7 +7,7 @@ import {
     pmdGenerations as gens,
     iqGroupFor,
 } from '../../../../shared/lib/pokemon-data';
-import { KECLEON_SPECIES } from '../../config/kecleon-shop.config';
+import { KECLEON_SPECIES } from '../../../../shared/config/shops/kecleon-shop.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { traversalFor } from './terrain-traversal';
 import { filterImplementedMoves } from './move-support';

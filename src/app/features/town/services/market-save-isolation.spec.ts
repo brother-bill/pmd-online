@@ -194,7 +194,7 @@ describe('market ↔ save isolation (doc 24 §5)', () => {
         expect(blobSenders).toEqual([
             'core/services/sync/sync.service.ts',
             'features/dev-tools/services/map-preview.service.ts',
-            'features/story/services/story-dev.service.ts',
+            'features/dev-tools/services/story-dev/story-dev.service.ts',
             'shell/test-api/test-api.service.ts',
         ]);
     });

@@ -3,7 +3,7 @@ import { ZONE_REGISTRY as GENERATED_REGISTRY } from './zone-registry.generated';
 import MANIFEST from '../../../../testing/fixtures/zone-manifest.json';
 import { parseZoneManifest } from './zone-manifest';
 import { registryEntryFor } from './zone-contract';
-import { ZONE_ACCESS } from '../../../features/town/config/zone-access.config';
+import { ZONE_ACCESS } from '../town/zone-access.config';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 

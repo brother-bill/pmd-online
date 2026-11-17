@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { RECIPES } from '../../../config/recipes.config';
+import { RECIPES } from '../../../../../shared/config/cafe/recipes.config';
 import { DONENESS_LOOKS, donenessWordKey } from '../../../config/restaurant/doneness-look';
 import { gridOf, initKitchen } from '../../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState, Order } from '../../../lib/kitchen/kitchen-machine';

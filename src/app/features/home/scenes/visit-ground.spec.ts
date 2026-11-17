@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getModelHome } from '../config/model-homes';
 import { DEFAULT_TERRAIN, terrainFor } from '../../../shared/config/terrain-registry';
 import type { BaseTerrainId, TerrainId } from '../../../shared/config/terrain-registry';
-import type { HomeSnapshot } from '../lib/home-snapshot';
+import type { HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
 import { groundMove, visitGround } from './visit-ground';
 
 /**

@@ -1,4 +1,4 @@
-import type { ShopStockEntry } from '../config/shop.config';
+import type { ShopStockEntry } from '../../../shared/config/shops/shop.config';
 import type { ShopKind } from '../../../shared/types/records/shop-sales';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
 

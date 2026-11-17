@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { mulberry32 } from '@singularity/pmd-contracts';
-import { getEmoteDef } from '../../multiplayer/config/emote-registry';
+import { getEmoteDef } from '../../../shared/config/emotes/emote-registry';
 import { ChatBubbleManager } from '../../multiplayer/lib/chat/chat-bubbles';
 import type { EmoteStage } from '../../multiplayer/lib/chat/emote-stage';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';

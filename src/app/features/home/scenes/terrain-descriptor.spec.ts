@@ -19,7 +19,7 @@ import {
     terrainCacheKey,
 } from '../../../shared/config/terrain-registry';
 import { HOME_ZONE_BATCHES } from '../../../shared/config/home-zone-rows';
-import { HOUSES, houseForTier, sanitizeHouseId } from '../config/house-registry';
+import { HOUSES, houseForTier, sanitizeHouseId } from '../../../shared/config/home/house-registry';
 import { Scenes } from '../../../shared/enums/scenes';
 import { HUB_DESCRIPTOR } from '../../town/scenes/hub-world/square-stations';
 import { PARTNER_CANDIDATES } from '../../story/config/partner-registry';

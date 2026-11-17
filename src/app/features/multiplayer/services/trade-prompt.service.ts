@@ -56,7 +56,7 @@ export type TradeBlock = 'busy' | 'trading' | 'pending-full';
  *
  * Built by `PhaserGameComponent`, not by whoever asks first: an `ask` can
  * land before this client has ever opened Play Together, and its
- * constructor makes TR-4's boot call, `start()`, which rolls the ledger
+ * `start()` makes TR-4's boot call, `start()`, which rolls the ledger
  * forward before any gameplay can move a stack.
  */
 @Injectable({ providedIn: 'root' })
@@ -77,7 +77,15 @@ export class TradePromptService {
     /** The open escrows: the "unfinished trades" line (doc 54 §6.4). */
     readonly pending = this.ledger.pending;
 
-    constructor() {
+    private started = false;
+
+    /**
+     * Start listening. Idempotent. The game host calls it once at boot
+     * (`PhaserGameComponent`): building this service arms nothing.
+     */
+    start(): void {
+        if (this.started) return;
+        this.started = true;
         this.session.onIncoming = view => this.asked(view);
         // A prompt whose trade left `asked` without it has nothing to answer.
         effect(() => {
@@ -86,7 +94,7 @@ export class TradePromptService {
             if (!open || (live?.id === open.id && live.phase === 'asked')) return;
             this.prompt = null;
             open.ref.close();
-        });
+        }, { injector: this.injector });
         this.session.start().catch(this.crashReports.reportRejection('TradePromptService.start'));
     }
 

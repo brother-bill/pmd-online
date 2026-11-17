@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../../story/lib/campaigns';
-import { gateBeats, writtenBeatIds } from '../../story/lib/story-dev/story-timeline';
-import { allGates } from '../../story/services/game-overview';
+import { gateBeats, writtenBeatIds } from '../../dev-tools/lib/story-dev/story-timeline';
+import { allGates } from '../../dev-tools/services/story-dev/game-overview';
 import { BOARD_NOTICES } from './board-notices';
-import { TOWN_FEATURES } from './town-features';
+import { TOWN_FEATURES } from '../../../shared/config/town/town-features';
 
 /**
  * Every beat a door or a notice READS has a WRITER (2026-10-26).

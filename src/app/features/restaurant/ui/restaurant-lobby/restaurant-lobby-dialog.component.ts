@@ -16,7 +16,7 @@ import {
 } from '../../services/restaurant-lobby';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { getDungeonById } from '../../../../shared/config/dungeon-registry';
-import type { DishDef } from '../../config/recipes.config';
+import type { DishDef } from '../../../../shared/config/cafe/recipes.config';
 import type { BlueprintDef } from '../../config/restaurant/blueprints';
 import type { KitchenAssists, KitchenRunSetup } from '../../lib/kitchen/kitchen-machine';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';

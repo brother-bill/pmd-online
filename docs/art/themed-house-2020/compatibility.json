@@ -18,15 +18,15 @@
   },
   "evidence": [
     {
-      "path": "src/app/features/home/config/house-registry.ts",
+      "path": "src/app/shared/config/home/house-registry.ts",
       "sha256": "1f146bd4ff8bf15fb7fba9ff5b0a4d300fddb8c718c553f050388864f277b806"
     },
     {
-      "path": "src/app/features/home/config/starter-home.config.ts",
+      "path": "src/app/shared/config/home/starter-home.config.ts",
       "sha256": "e6843603f636d7fc08d2fa829e640d639d08599a55eb148b58042785a3da9426"
     },
     {
-      "path": "src/app/features/home/config/starter-home.config.spec.ts",
+      "path": "src/app/shared/config/home/starter-home.config.spec.ts",
       "sha256": "9794de66005db255a8d6d4caec090e5ebecdb230236c844a0b8ff9a26dfaff87"
     },
     {
@@ -62,7 +62,7 @@
       "sha256": "351f02e8056e9baa378f3d15d84dba3d6a0d569576a6a9b3ee44f1fc2e1b2609"
     },
     {
-      "path": "src/app/features/home/lib/home-snapshot.ts",
+      "path": "src/app/shared/lib/home-snapshot/home-snapshot.ts",
       "sha256": "dab07fcfe4f3a00bb5dcec2046bcf6ff3b3fece00d01ac78a8d744ceba5f13d6"
     },
     {

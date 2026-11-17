@@ -7,7 +7,7 @@ import { initKitchen } from '../../restaurant/lib/kitchen/kitchen-machine';
 import { parseRestaurantCheckpoint } from '../../restaurant/lib/kitchen/kitchen-parse';
 import type { RestaurantCheckpoint } from '../../restaurant/lib/kitchen/kitchen-run';
 import { UPGRADE_IDS, upgradeMax } from '../../restaurant/lib/kitchen/kitchen-run';
-import { RECIPES } from '../../restaurant/config/recipes.config';
+import { RECIPES } from '../../../shared/config/cafe/recipes.config';
 import type { CafeDevKitchen } from './cafe-dev-actions';
 import {
     CAFE_DEV_DAYS,

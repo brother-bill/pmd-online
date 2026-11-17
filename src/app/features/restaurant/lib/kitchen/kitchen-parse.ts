@@ -1,6 +1,6 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { getDish, isKitchenIngredient } from '../../config/recipes.config';
+import { getDish, isKitchenIngredient } from '../../../../shared/config/cafe/recipes.config';
 import { BLUEPRINT_MAX_H, BLUEPRINT_MAX_W, getBlueprint } from '../../config/restaurant/blueprints';
 import type { DayModifierKind } from '../../config/restaurant/days.config';
 import { DAY_MODIFIER_KINDS, RUN_DAYS } from '../../config/restaurant/days.config';

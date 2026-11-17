@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
 import { CAMP_3D_TERRAINS } from '../../../../shared/config/camp-3d-pilot.config';
 import { campBiome } from '../../config/camp-biome.config';
-import { campPickupsFor } from '../../config/camp-pickups.config';
+import { campPickupsFor } from '../../../../shared/config/camp/camp-pickups.config';
 import { campSceneryFor, SCENERY_FOOTPRINT } from '../../config/camp-scenery.config';
 import { FRIEND_PLOT_SIGNS } from '../../config/friend-plots';
 import type { TerrainId } from '../../../../shared/config/terrain-registry';

@@ -1,7 +1,7 @@
 import { MapPreviewStateService } from '../../core/services/dev-state/map-preview-state.service';
 import { WorldMapService } from '../../features/town/services/world-map.service';
 import { StoryDevStateService } from '../../core/services/dev-state/story-dev-state.service';
-import { StoryDevService } from '../../features/story/services/story-dev.service';
+import { StoryDevService } from '../../features/dev-tools/services/story-dev/story-dev.service';
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import { liveWalker, type SceneWalker } from './live-walker';
 import type { WaterProposalOptions } from '../../features/town/scenes/district/ambience/authoring/water-proposal';
@@ -15,7 +15,7 @@ import type { BossEncounterState } from '../../features/dungeon/scenes/boss-cuts
 import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
 import { StadiumSpriteDiagnostics, evictStadiumTestSprites, stadiumSpeciesLoads } from './stadium-sprite-diagnostics';
 import { liveZoneWaterTextures, observeZoneWater } from './zone-water-observation';
-import { PokemonLoaderService } from '../../features/dungeon/lib/dungeon-player/pokemon-loader.service';
+import { PokemonLoaderService } from '../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { ResetLifecycleOwner } from './reset-lifecycle-diagnostics';
 import { PhaserLoopPark } from '../../shared/lib/rendering/phaser-park';
 import type { BeamRenderer } from '../../features/dungeon/lib/sheets/beam-renderer.service';
@@ -25,7 +25,8 @@ import type { Mission, PmdSaveBlob } from '@singularity/pmd-contracts';
 // which breaks jsdom unit suites that (transitively) import AppComponent.
 import { DungeonTurnStore } from '../../features/dungeon/lib/turn-system/dungeon-turn.store';
 import type { WeatherType } from '../../features/dungeon/lib/turn-system/dungeon-turn.store';
-import type { EntityAction, TurnMessage } from '../../features/dungeon/lib/turn-system/entity-types';
+import type { EntityAction } from '../../features/dungeon/lib/turn-system/entity-types';
+import type { TurnMessage } from '../../shared/types/turn-message';
 import type { StatusType } from '../../shared/types/status';
 import { translateLine } from '../../shared/lib/log-line/log-line';
 import type { EventBus as EventBusType } from '../../shared/events/event-bus';
@@ -57,11 +58,11 @@ import { spriteLoadMeter } from '../../shared/lib/sprites/sprite-load-meter';
 import { ACCESSORIES } from '../../shared/config/accessories.config';
 import { BALANCE } from '../../shared/config/balance.config';
 import { AppearanceService } from '../../core/services/appearance/appearance.service';
-import type { IDungeonAnimationDriver } from '../../features/dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { IDungeonAnimationDriver } from '../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { Scenes } from '../../shared/enums/scenes';
 import { DialogService } from '../../core/services/dialog/dialog.service';
-import { HubMenuService } from '../../features/town/services/hub-menu.service';
+import { HubMenuService } from '../../core/services/town-menu/hub-menu.service';
 import { KecleonShopDialogComponent } from '../../features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { StorageDialogComponent } from '../../features/town/ui/dialog/storage-dialog/storage-dialog.component';
 import { TeamManagementDialogComponent } from '../../features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
@@ -99,7 +100,7 @@ import { Home3dWalkService } from '../../features/home/services/home-3d-walk.ser
 import { HomeRendererPreferenceService } from '../../features/home/services/home-renderer-preference.service';
 import { Camp3dWalkService } from '../../features/home/services/camp-3d-walk.service';
 import { CampRendererPreferenceService } from '../../features/home/services/camp-renderer-preference.service';
-import { FISHING_JUNK } from '../../features/fishing/config/fishing.config';
+import { FISHING_JUNK } from '../../shared/config/fishing/fishing.config';
 import { COLOSSEUM_RENDERER_STORAGE_KEY } from '../../features/colosseum/config/colosseum-3d.config';
 import { RhythmService } from '../../features/rhythm/services/rhythm.service';
 import type { RhythmLane } from '../../features/rhythm/config/rhythm.config';
@@ -132,9 +133,9 @@ import { partyTagMark } from '../../features/multiplayer/config/party-tag.config
 import { EmoteService } from '../../features/multiplayer/services/emote.service';
 import { HubChatterService } from '../../features/story/services/hub-chatter.service';
 import { findQuickChatGroup, quickChatKey } from '../../features/multiplayer/config/quick-chat.config';
-import { DailyCycleService } from '../../features/town/services/daily-cycle.service';
+import { DailyCycleService } from '../../core/services/daily-cycle/daily-cycle.service';
 import { ServerClock } from '../../core/services/clock/server-clock.service';
-import { TownRecordsService } from '../../features/town/services/town-records.service';
+import { TownRecordsService } from '../../core/services/town-ledger/town-records.service';
 import { FeatureGateService } from '../../features/town/services/feature-gate.service';
 import { AssetGalleryService } from '../../features/dev-tools/services/gallery/asset-gallery.service';
 import type {

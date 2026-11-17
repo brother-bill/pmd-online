@@ -36,7 +36,7 @@ import {
 } from '../services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ZosmaCafeService } from '../../restaurant/services/zosma-cafe.service';
-import { RECIPES } from '../../restaurant/config/recipes.config';
+import { RECIPES } from '../../../shared/config/cafe/recipes.config';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { PRESENCE_LOCATIONS } from '../../../shared/config/scene-registry';
 import type { ChatKind } from './chat/chat-protocol';

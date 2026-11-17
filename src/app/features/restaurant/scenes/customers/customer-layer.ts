@@ -1,10 +1,10 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { getDish } from '../../config/recipes.config';
+import { getDish } from '../../../../shared/config/cafe/recipes.config';
 import { CUSTOMER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { chatBubbleAnchor } from '../../../multiplayer/lib/chat/bubble-anchor';
-import { CutsceneStage, stageDirection } from '../../../dungeon/lib/cutscene/cutscene-stage';
-import type { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
+import { CutsceneStage, stageDirection } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { CustomerMember, CustomerState, KitchenState } from '../../lib/kitchen/kitchen-machine';
 import type { AssetService } from '../../../../core/services/asset.service';
 import { DISTRICT_DEPTHS, sortMonByFeet } from '../../../../core/scenes/district-kit/district-plumbing';

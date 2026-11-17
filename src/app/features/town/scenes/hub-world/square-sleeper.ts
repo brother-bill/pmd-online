@@ -1,14 +1,14 @@
 import Phaser from 'phaser';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data/pmd-generations';
-import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
-import type { PokemonSpriteManager } from '../../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
+import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import type { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import { SLEEP_POSE_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { addWorldText } from '../../../../shared/lib/canvas-text/canvas-text';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
 import type { SpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
 import { DISTRICT_DEPTHS, sortMonByFeet } from '../../../../core/scenes/district-kit/district-plumbing';
-import { interactableKey } from '../district/district-interactables';
-import type { DistrictInteractable } from '../district/district-interactables';
+import { interactableKey } from '../../../../core/scenes/district-kit/district-interactables';
+import type { DistrictInteractable } from '../../../../core/scenes/district-kit/district-interactables';
 import { HUB_DESCRIPTOR } from './square-stations';
 import type { SquareSleeperDef } from './square-v4-contract';
 

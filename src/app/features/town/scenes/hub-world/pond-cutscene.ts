@@ -1,9 +1,9 @@
-import type { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
+import type { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import type {
     CutsceneAnimationDecl,
     CutsceneStage,
     StagePoint,
-} from '../../../dungeon/lib/cutscene/cutscene-stage';
+} from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import type {
     StoryLine,

@@ -20,7 +20,7 @@ import { TrapEffectHandler } from '../turn-system/trap-effect-handler';
 import { createEntityStats } from '../turn-system/entity-stats-factory';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import type { DungeonEntity, TurnEngineContext } from '../turn-system/entity-types';
-import type { IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
+import type { IDungeonAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { provideBadgeSheets } from './badge-sheets';
 import { pushLog } from '../../../../../testing/log-text';

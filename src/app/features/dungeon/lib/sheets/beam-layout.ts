@@ -1,4 +1,4 @@
-import { tileToWorld } from '../../config/dungeon.config';
+import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { deltaToDir } from '../../../../shared/lib/grid/grid-util';
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { GridPosition } from '../../../../shared/types/grid';

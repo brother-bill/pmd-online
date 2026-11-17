@@ -287,7 +287,7 @@ describe('one walking pace, lobby and shift (playtest 2026-09-27)', () => {
         const shoes = Math.floor(R.chefSpeedStraight * R.upgrades.running_shoes.speedMult);
         expect(pxPerSecond(shoes)).toBe(BALANCE.walkerWalkPxPerSecond * R.upgrades.running_shoes.speedMult);
         const cwd = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
-        const walker = readFileSync(join(cwd, 'src/app/features/town/lib/walker/HubWorldPlayer.ts'), 'utf8');
+        const walker = readFileSync(join(cwd, 'src/app/core/scenes/hub-props/HubWorldPlayer.ts'), 'utf8');
         expect(walker).toContain('BALANCE.walkerWalkPxPerSecond');
         expect(walker).toContain('BALANCE.walkerRunPxPerSecond');
     });

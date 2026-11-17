@@ -54,7 +54,7 @@ import { BALANCE } from '../src/app/shared/config/balance.config.ts';
 import { SQUARE_STATIONS } from '../src/app/features/town/scenes/hub-world/square-stations.ts';
 import { NORTH_STATIONS } from '../src/app/features/town/scenes/district/guild-grounds-stations.ts';
 import { SOUTH_STATIONS } from '../src/app/features/town/scenes/district/landing-stations.ts';
-import type { DistrictStationDef } from '../src/app/features/town/scenes/district/district-stations.ts';
+import type { DistrictStationDef } from '../src/app/core/scenes/district-kit/district-stations.ts';
 import { getPMDSpriteInfo } from '../src/app/shared/lib/pokemon-data/pmd-species-adapter.ts';
 
 const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(

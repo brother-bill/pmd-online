@@ -1,4 +1,4 @@
-import { Injectable, effect, inject, untracked } from '@angular/core';
+import { Injectable, effect, inject, untracked, Injector } from '@angular/core';
 import { BaseScene } from '../../../core/scenes/base/base.scene';
 import { DungeonScene } from '../../dungeon/scenes/dungeon.scene';
 import { Scenes } from '../../../shared/enums/scenes';
@@ -18,7 +18,16 @@ export class SparArenaEntryService {
     private readonly dialogs = inject(DialogService);
     private readonly scene = inject(SceneService).currentScene;
 
-    constructor() {
+    private started = false;
+    private readonly injector = inject(Injector);
+
+    /**
+     * Start listening. Idempotent. The game host calls it once at boot
+     * (`PhaserGameComponent`): building this service arms nothing.
+     */
+    start(): void {
+        if (this.started) return;
+        this.started = true;
         this.dojo.listen();
         effect(() => {
             if (!this.dojo.pendingStart()) return;
@@ -40,7 +49,7 @@ export class SparArenaEntryService {
                 this.dialogs.closeAll();
                 void scene.transitionTo(Scenes.Dungeon);
             });
-        });
+        }, { injector: this.injector });
         // A start that some seat never acknowledged is called off (doc 39
         // §2.11): whoever already stands on that mat leaves it, result-free.
         effect(() => {
@@ -50,6 +59,6 @@ export class SparArenaEntryService {
             untracked(() => {
                 if (this.run.sparring()?.seed === aborted.seed) scene.abortSparArena();
             });
-        });
+        }, { injector: this.injector });
     }
 }

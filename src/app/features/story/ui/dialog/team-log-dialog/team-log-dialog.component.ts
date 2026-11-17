@@ -6,10 +6,10 @@ import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pm
 import { FeatureGateService } from '../../../../town/services/feature-gate.service';
 import type { TownFeatureState } from '../../../../town/services/feature-gate.service';
 import { HubChatterService } from '../../../services/hub-chatter.service';
-import { TownRecordsService } from '../../../../town/services/town-records.service';
+import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
-import { ledgerRows, speciesComplete } from '../../../../home/lib/garden';
-import type { LedgerRow } from '../../../../home/lib/garden';
+import { ledgerRows, speciesComplete } from '../../../../../shared/lib/garden/garden';
+import type { LedgerRow } from '../../../../../shared/lib/garden/garden';
 import { flowerColourKey, flowerSpeciesKey } from '../../../../../shared/config/flower-genetics';
 import type { FlowerSpecies } from '../../../../../shared/config/flower-genetics';
 import { StoryDirectorService } from '../../../services/story-director.service';

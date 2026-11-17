@@ -64,15 +64,15 @@ import { HomeTerrainService } from '../services/home-terrain.service';
 import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 import { DEFAULT_TERRAIN, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
-import { drawableHouse, houseForTier } from '../config/house-registry';
-import type { HouseDef } from '../config/house-registry';
+import { drawableHouse, houseForTier } from '../../../shared/config/home/house-registry';
+import type { HouseDef } from '../../../shared/config/home/house-registry';
 import {
     confirmHouseVisual, houseFrameName, houseSheetUsable, resolveHouseVisual,
 } from '../lib/house-visual';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
 import { HouseVisualController } from './house-visual-controller';
-import { HOME_STYLES, ambientAtHour, homeStyleAmbient, roomSurfaces } from '../config/home-style.config';
-import type { HomeStyleDef } from '../config/home-style.config';
+import { HOME_STYLES, ambientAtHour, homeStyleAmbient, roomSurfaces } from '../../../shared/config/home/home-style.config';
+import type { HomeStyleDef } from '../../../shared/config/home/home-style.config';
 import {
     blockedYardCells,
     footprintYardCells,
@@ -86,7 +86,7 @@ import { campDressingItems } from '../config/camp-dressing.config';
 import { drawPlacedItem } from './placed-props';
 import { plotPropColliders } from './plot-prop-colliders';
 import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
-import { releaseCollider } from '../../town/scenes/district/collider-swap';
+import { releaseCollider } from '../../../core/scenes/district-kit/collider-swap';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindings.config';
@@ -97,7 +97,7 @@ import type { DialogService } from '../../../core/services/dialog/dialog.service
 import { Home3dWalkService } from '../services/home-3d-walk.service';
 import { Camp3dWalkService } from '../services/camp-3d-walk.service';
 import type { PlotFacts, PlotFrame, PlotSceneSource } from '../services/camp-3d-walk.service';
-import { exitNameOfPromptKey } from '../../town/scenes/district/district-exit-signs';
+import { exitNameOfPromptKey } from '../../../core/scenes/district-kit/district-exit-signs';
 import { HomeEditorStore } from '../services/home-editor.store';
 import { HomeResidentsDialogComponent } from '../ui/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../services/home-residents.service';
@@ -115,9 +115,9 @@ import {
 } from '../ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
 import type { CampSlug } from '../../../shared/lib/camp-housing/camps.config';
-import type { ZoneSceneData } from '../../town/scenes/zone/zone-scene-data';
+import type { ZoneSceneData } from '../../../core/scenes/district-kit/zone-scene-data';
 import type { HomeVisitResult } from '../ui/dialog/home-visit-dialog/home-visit-dialog.component';
-import type { HomeResidentSnap } from '../lib/home-snapshot';
+import type { HomeResidentSnap } from '../../../shared/lib/home-snapshot/home-snapshot';
 import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-loader.service';
 import { ParticleLoaderService } from '../../dungeon/lib/particle/particle-loader.service';
 import type { ParticleInstance } from '../../dungeon/lib/particle/particle-loader.service';
@@ -139,7 +139,7 @@ import {
 } from '../../../shared/config/room-effects.config';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
 import { sameRoomEffects } from '../lib/room-effects';
-import { PMDAnimationDriver } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 // `idleResident` has named this type since D3 and never imported it — a
 // pre-existing `tsc -p tsconfig.app.json` failure on `main`, fixed here
 // because this ticket edits the file and cannot verify itself around it.
@@ -193,14 +193,14 @@ import type { YardSet } from './yard-set';
 import type { ShadowArt } from './placed-props';
 import { SHADOW_SHEET, WALL_FACE_PX, worldToTile } from '../../../shared/lib/home-draw/furniture-draw';
 import { stillFrameName } from '../../dungeon/lib/sheets/animated-prop';
-import { TownRecordsService } from '../../town/services/town-records.service';
-import { asCrop, CROP_RIPE_STAGE, flowerLook, plantedFlower } from '../lib/garden';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
+import { asCrop, CROP_RIPE_STAGE, flowerLook, plantedFlower } from '../../../shared/lib/garden/garden';
 import { GardenService, isFlowerPlacement } from '../services/garden.service';
 import type { GardenRollReport, WaterRefusal } from '../services/garden.service';
 import { CampPickupsService } from '../services/camp-pickups.service';
 import type { PickupTakeResult } from '../services/camp-pickups.service';
-import { CAMP_PICKUP_ITEMS, CAMP_PICKUP_KEYS } from '../config/camp-pickups.config';
-import type { CampPickupNode } from '../config/camp-pickups.config';
+import { CAMP_PICKUP_ITEMS, CAMP_PICKUP_KEYS } from '../../../shared/config/camp/camp-pickups.config';
+import type { CampPickupNode } from '../../../shared/config/camp/camp-pickups.config';
 import { pickupSfxFor } from '../../../shared/config/pickup-sfx.config';
 import type { WalkPickupFrame } from '../services/walk-frame';
 import { StorageDialogComponent } from '../../town/ui/dialog/storage-dialog/storage-dialog.component';

@@ -1,0 +1,2246 @@
+/**
+ * The story as a screenplay, for the story browser's Script tab (owner,
+ * 2026-11-03: "The pmd online dev story board should be able to showcase the
+ * entire story for me from start to finish").
+ *
+ * Every scene in story order: who says which i18n key, the choices and their
+ * replies, and the lines only some saves hear. The reader resolves the keys
+ * through the live pack, so this file never holds a sentence, and a key the
+ * pack lacks renders as the raw key instead of a blank.
+ *
+ * Where it comes from:
+ * - The bespoke scenes (beach, tutorial, Team Alakazam, the guild, the
+ *   square, Articuno, Moltres, Mewtwo, Mew's quiz, Lugia, the bell, the
+ *   board) are transcribed from their scene files, in the order those files
+ *   say them. Key tables the scenes already export (`TUTORIAL_LINES`,
+ *   `TUTORIAL_TIPS`, `MEW_QUESTIONS`) are imported, not copied.
+ * - Every Keeper scene (Zapdos, Raikou, Entei, Suicune, Mew's fight outro,
+ *   every revisit) is CONVERTED from its `KeeperSceneSpec` in
+ *   `keeper-scenes.act1.ts`, so a line added there shows up here.
+ * - `story-script-catalog.spec.ts` holds every key named here to en.json.
+ *
+ * Extending it: a later act appends a `ScriptSection` to `STORY_SCRIPT`. A
+ * scene that is planned but not built is listed with `status: 'planned'`,
+ * a `synopsis` and no entries.
+ *
+ * Developer-only, so the titles, places and conditions are English inline
+ * (like the rest of the story browser). Pure: no Angular.
+ */
+import type {
+    KeeperBeat,
+    KeeperBlock,
+    KeeperChoice,
+    KeeperCondition,
+    KeeperLine,
+    KeeperSceneSpec,
+} from '../../../dungeon/scenes/keeper-scene';
+import { isKeeperDirection, isKeeperVariant, KEEPER_PROMPT_OPTION, keeperCastMember } from '../../../dungeon/scenes/keeper-scene';
+import {
+    ACT1_KEEPER_SCENES,
+    ENTEI_FIRST,
+    MEW_FIGHT_OUTRO,
+    RAIKOU_FIRST,
+    SUICUNE_FIRST,
+    ZAPDOS_FIRST,
+} from '../../../dungeon/scenes/keeper-scenes.act1';
+import { MEW_QUESTIONS, mewQuestionKey } from '../../../dungeon/scenes/mew-encounter';
+import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
+import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../story/config/tutorial.config';
+import { STORY_QUESTS } from '../../../story/config/story-quests';
+import { JIRACHI_WEEK_LINES } from '../../../town/scenes/hub-world/jirachi-week-cutscene';
+import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../../town/scenes/hub-world/act2-square-cutscenes';
+import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../../town/scenes/district/act2-landing-cutscenes';
+import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../../town/scenes/district/act2-cafe-cutscene';
+import type { SceneCastMember, SceneLine } from '../../../story/scenes/story-staging';
+import {
+    AZELF_FIRST,
+    AZELF_REVISIT,
+    CELEBI_FIRST,
+    CELEBI_REVISIT,
+    GROUDON_FIRST,
+    GROUDON_REVISIT,
+    HO_OH_FIRST,
+    HO_OH_REVISIT,
+    JIRACHI_REVISIT,
+    JIRACHI_WISH_CAVE,
+    KYOGRE_FIRST,
+    KYOGRE_REVISIT,
+    LATIAS_FIRST,
+    LATIAS_REVISIT,
+    LATIOS_FIRST,
+    LATIOS_REVISIT,
+    MESPRIT_FIRST,
+    MESPRIT_REVISIT,
+    RAYQUAZA_FIRST,
+    RAYQUAZA_REVISIT,
+    TEAM_RASCAL_CHASE,
+    UXIE_FIRST,
+    UXIE_REVISIT,
+    ACT2_KEEPER_SCENES,
+} from '../../../dungeon/scenes/keeper-scenes.act2';
+import { CHIME_GUEST, CHIME_SKY_TOWER_GUEST, JIRACHI_GUEST, type StoryGuestDef } from '../../../dungeon/scenes/story-guests';
+import { ACT2_SHORE_CAST, ACT2_SHORE_LINES } from '../../../town/scenes/hub-world/act2-shore-cutscenes';
+import { ACT2_WELL_LINES, WELL_REPLY_CHOICE } from '../../../town/scenes/hub-world/act2-well-cutscene';
+import { ACT2_FESTIVAL_CAST, ACT2_FESTIVAL_LINES, BLANK_LANTERN_CHOICE } from '../../../town/scenes/district/act2-festival-cutscene';
+import { ACT2_DINNER_CAST, ACT2_DINNER_LINES } from '../../../town/scenes/hub-world/act2-kecleon-dinner';
+import { ACT2_SALTLIGHT_EPILOGUE_CAST, ACT2_SALTLIGHT_EPILOGUE_LINES } from '../../../town/scenes/district/act2-saltlight-epilogue';
+import { KECLEON_DINNER_BEAT, SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
+import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../../story/config/story-runs.config';
+import {
+    ARCEUS_FIRST,
+    ARCEUS_REVISIT,
+    CHIME_BELL,
+    CORSOLA_BOUND,
+    CRESSELIA_FIRST,
+    JIRACHI_DREAMING,
+    JIRACHI_PARTNER_WAVE_KEY,
+    PACHIRISU_BOUND,
+    WINGULL_BOUND,
+    CRESSELIA_REVISIT,
+    DARKRAI_FIRST,
+    DARKRAI_REVISIT,
+    DIALGA_FIRST,
+    DIALGA_REVISIT,
+    GIRATINA_FIRST,
+    GIRATINA_REVISIT,
+    KYUREM_FIRST,
+    KYUREM_REVISIT,
+    PALKIA_FIRST,
+    PALKIA_REVISIT,
+    PHIONE_FIRST,
+    PHIONE_REVISIT,
+    REGIGIGAS_FIRST,
+    REGIGIGAS_REVISIT,
+    RESHIRAM_FIRST,
+    RESHIRAM_REVISIT,
+    SHAYMIN_FIRST,
+    SHAYMIN_REVISIT,
+    ZEKROM_FIRST,
+    ZEKROM_REVISIT,
+    ACT3_KEEPER_SCENES,
+} from '../../../dungeon/scenes/keeper-scenes.act3';
+import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../../town/scenes/hub-world/act3-north-cutscenes';
+import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE } from '../../../town/scenes/hub-world/act4-square-cutscenes';
+import { ACT4_FESTIVAL_CAST, ACT4_FESTIVAL_LINES } from '../../../town/scenes/district/act4-festival-cutscene';
+import {
+    CALYREX_FIRST,
+    CALYREX_REVISIT,
+    ENAMORUS_FIRST,
+    ENAMORUS_REVISIT,
+    FEZANDIPITI_FIRST,
+    FEZANDIPITI_REVISIT,
+    MUNKIDORI_FIRST,
+    MUNKIDORI_REVISIT,
+    OGERPON_FIRST,
+    OGERPON_REVISIT,
+    OKIDOGI_FIRST,
+    OKIDOGI_REVISIT,
+    TERAPAGOS_FIRST,
+    TERAPAGOS_REVISIT,
+    PECHARUNT_FIRST,
+    PECHARUNT_REVISIT,
+    DARKRAI_MOUTH,
+    CHIME_LOST_AND_FOUND,
+    ACT4_KEEPER_SCENES,
+} from '../../../dungeon/scenes/keeper-scenes.act4';
+import {
+    ACT3_SQUARE_CAST,
+    ACT3_SQUARE_LINES,
+    CHIME_CLIMB_CHOICE,
+    NIB_NICKNAME_CHOICE,
+    REFUSAL_CHOICE,
+    REFUSAL_WELL_LINES,
+} from '../../../town/scenes/hub-world/act3-square-cutscenes';
+import { ACT3_SOUL_DEW_CAST, ACT3_SOUL_DEW_LINES, SOUL_DEW_BEAT } from '../../../town/scenes/district/act3-soul-dew-cutscene';
+import type { JirachiLine } from '../../../town/scenes/hub-world/jirachi-week-cutscene';
+import type { StoryStep } from '../story-dev/story-timeline';
+
+// ─── the shape ───
+
+/** Who says a line: the hero, the Partner, the narrator, or a species by its registry name ('Alakazam'). */
+export type ScriptSpeaker = 'hero' | 'partner' | 'narrator' | (string & {});
+
+/** One box of dialog. */
+export interface ScriptLine {
+    speaker: ScriptSpeaker;
+    key: string;
+    /** Params beside the cast's (`player`, `partner`), e.g. `{ rank: 'Normal' }`. */
+    params?: Readonly<Record<string, string>>;
+}
+
+/** One answer of a choice: its recorded value, its label key, and what it gets back. */
+export interface ScriptOption {
+    id: string;
+    key: string;
+    replies: readonly ScriptEntry[];
+}
+
+/** A choice: the prompt line, then each option with its replies. */
+export interface ScriptChoice {
+    choiceId: string;
+    promptKey: string;
+    /** Who asks; the narrator when absent. */
+    speaker?: ScriptSpeaker;
+    options: readonly ScriptOption[];
+}
+
+/** Lines only some saves hear, with a human-readable condition. */
+export interface ScriptConditional {
+    condition: string;
+    entries: readonly ScriptEntry[];
+    /** What the other saves hear instead, if anything. */
+    otherwise?: readonly ScriptEntry[];
+}
+
+/** A stage direction: what happens between lines, in plain English. */
+export interface ScriptDirection {
+    direction: string;
+}
+
+export type ScriptEntry = ScriptLine | ScriptChoice | ScriptConditional | ScriptDirection;
+
+export interface ScriptScene {
+    /** Stable: what the reader's anchors and specs key on. */
+    id: string;
+    title: string;
+    /** Where and when it plays, one line. */
+    where: string;
+    /** The beat the scene writes, if any: the reader's jump goes to the point that records it. */
+    beatId?: string;
+    /** The dungeon whose boss floor plays it, when no beat does: the jump goes to that boss point. */
+    dungeonId?: string;
+    /** Params every line of the scene gets (a guardian's `species`). */
+    params?: Readonly<Record<string, string>>;
+    /** 'planned': listed with a synopsis, no entries yet. Built when absent. */
+    status?: 'built' | 'planned';
+    synopsis?: string;
+    entries: readonly ScriptEntry[];
+}
+
+export interface ScriptSection {
+    id: string;
+    title: string;
+    scenes: readonly ScriptScene[];
+}
+
+export function isScriptLine(entry: ScriptEntry): entry is ScriptLine {
+    return 'key' in entry && 'speaker' in entry;
+}
+
+export function isScriptChoice(entry: ScriptEntry): entry is ScriptChoice {
+    return 'choiceId' in entry;
+}
+
+export function isScriptConditional(entry: ScriptEntry): entry is ScriptConditional {
+    return 'condition' in entry;
+}
+
+/**
+ * A choice option's label key, as the story box resolves it: an option that
+ * is itself a `story.*` key labels itself (Mew's offer), any other reads
+ * `<promptKey>-opt.<option>` (`StoryScript.choice`, `boss-floor.ts`).
+ */
+export function optionLabelKey(promptKey: string, option: string): string {
+    return option.startsWith('story.') ? option : `${promptKey}-opt.${option}`;
+}
+
+// ─── small builders ───
+
+const hero = (key: string): ScriptLine => ({ speaker: 'hero', key });
+const partner = (key: string): ScriptLine => ({ speaker: 'partner', key });
+const narrator = (key: string): ScriptLine => ({ speaker: 'narrator', key });
+const as = (species: string) => (key: string): ScriptLine => ({ speaker: species, key });
+const stage = (direction: string): ScriptDirection => ({ direction });
+const when = (condition: string, entries: ScriptEntry[], otherwise?: ScriptEntry[]): ScriptConditional => ({
+    condition,
+    entries,
+    ...(otherwise ? { otherwise } : {}),
+});
+const choice = (
+    choiceId: string,
+    promptKey: string,
+    options: Record<string, ScriptEntry[]>,
+    speaker?: ScriptSpeaker,
+): ScriptChoice => ({
+    choiceId,
+    promptKey,
+    ...(speaker ? { speaker } : {}),
+    options: Object.entries(options).map(([id, replies]) => ({ id, key: optionLabelKey(promptKey, id), replies })),
+});
+
+/** 'lightning-field' → 'Lightning Field'. */
+function dungeonName(id: string): string {
+    return id
+        .split('-')
+        .map(word => (word === 'mt' ? 'Mt.' : word.charAt(0).toUpperCase() + word.slice(1)))
+        .join(' ');
+}
+
+// ─── Keeper specs → entries ───
+
+/** How a recorded choice reads in the reader, where a plain "you chose X" would say less. */
+const CHOICE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    'mt-blaze-quarrel': {
+        zapdos: 'if you sided with Zapdos on Mt. Blaze',
+        moltres: 'if you sided with Moltres on Mt. Blaze',
+    },
+    'shore-side': {
+        sea: "if you told the first of Kyogre and Groudon you were on the sea's side",
+        land: "if you told the first of Kyogre and Groudon you were on the land's side",
+        sand: "if you told the first of Kyogre and Groudon you were on the sand's side",
+    },
+};
+
+/** A Keeper condition, as one line a person reads. */
+export function describeKeeperCondition(condition: KeeperCondition): string {
+    if ('all' in condition) return condition.all.map(describeKeeperCondition).join(', and ');
+    if ('choice' in condition) {
+        return CHOICE_WORDS[condition.choice]?.[condition.is] ?? `if you answered "${condition.is}" to ${condition.choice}`;
+    }
+    if ('flag' in condition) {
+        const quest = STORY_QUESTS.find(q => q.setsFlags.includes(condition.flag));
+        return quest ? `if you finished the quest "${quest.title}" (${condition.flag})` : `if the save has the flag ${condition.flag}`;
+    }
+    if ('beat' in condition) return `if the beat ${condition.beat} has played`;
+    return `if you have already cleared ${dungeonName(condition.cleared)}`;
+}
+
+/** Who says a Keeper line, as the reader names them: a cast member by its name or species. */
+function keeperSpeakerName(spec: KeeperSceneSpec, who: KeeperLine['who'], keeper: string): ScriptSpeaker {
+    if (who === 'keeper') return keeper;
+    const member = keeperCastMember(spec, who);
+    if (member) return member.name ?? member.species;
+    return who;
+}
+
+function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): ScriptEntry {
+    if (!isKeeperDirection(entry)) return { speaker: keeperSpeakerName(spec, entry.who, keeper), key: entry.key };
+    if ('black' in entry) {
+        if (!entry.black) return stage('The scene comes back.');
+        return stage(entry.backdrop ? `Black screen, the ${entry.backdrop} painting in it.` : 'Black screen.');
+    }
+    if ('prop' in entry) return stage(`Prop: ${entry.prop}${entry.at === 'hero' ? ', over the hero' : ''}.`);
+    if ('cameo' in entry) return stage(`${entry.cameo.species} appears in the painting.`);
+    if ('pause' in entry) return stage(`A silence, ${Math.round(entry.pause / 1000)} seconds, no box.`);
+    if ('white' in entry) return stage(entry.white ? 'The light goes white.' : 'The light comes back.');
+    if ('music' in entry) return stage(entry.music ? `Music: ${entry.music.split('/').pop()}.` : 'The music fades out.');
+    if ('sfx' in entry) return stage(`Sound: ${entry.sfx}.`);
+    if ('prompt' in entry) {
+        return {
+            choiceId: '(one option, recorded nowhere)',
+            promptKey: entry.prompt,
+            speaker: keeper,
+            options: [{ id: KEEPER_PROMPT_OPTION, key: optionLabelKey(entry.prompt, KEEPER_PROMPT_OPTION), replies: [] }],
+        };
+    }
+    const id = 'enter' in entry ? entry.enter : entry.leave;
+    const member = spec.cast?.find(candidate => candidate.id === id);
+    const name = id === 'keeper' ? keeper : (member?.name ?? member?.species ?? id);
+    return stage('enter' in entry ? `${name} arrives.` : `${name} is gone.`);
+}
+
+function keeperBlock(spec: KeeperSceneSpec, block: KeeperBlock, keeper: string): ScriptEntry[] {
+    return block.map(entry => {
+        if (!isKeeperVariant(entry)) return keeperBeat(spec, entry, keeper);
+        return when(
+            describeKeeperCondition(entry.when),
+            entry.lines.map(line => keeperBeat(spec, line, keeper)),
+            entry.otherwise?.map(line => keeperBeat(spec, line, keeper)),
+        );
+    });
+}
+
+function keeperChoice(spec: KeeperSceneSpec, asked: KeeperChoice, keeper: string): ScriptChoice {
+    return {
+        choiceId: asked.id,
+        promptKey: asked.promptKey,
+        speaker: keeperSpeakerName(spec, asked.asker ?? 'keeper', keeper),
+        options: asked.options.map(option => ({
+            id: option,
+            key: optionLabelKey(asked.promptKey, option),
+            replies: (asked.replies[option] ?? []).map(line => keeperBeat(spec, line, keeper)),
+        })),
+    };
+}
+
+/**
+ * A Keeper scene in the order `playKeeperIntro` / `playKeeperOutro` say it:
+ * intro, the one choice and its reply, the challenge, the fight, the outro,
+ * the outro's choice, the money line, and the aside once the Keeper has gone.
+ */
+export function keeperSceneEntries(spec: KeeperSceneSpec, keeper: string): ScriptEntry[] {
+    const out: ScriptEntry[] = [stage(`${keeper} arrives (${spec.mood}).`)];
+    const present = (spec.cast ?? []).filter(member => member.present).map(member => member.name ?? member.species);
+    if (present.length) out.push(stage(`With ${present.join(' and ')}.`));
+    if (spec.wash === 'graypatch') out.push(stage('The arena is gray (a graypatch).'));
+    out.push(...keeperBlock(spec, spec.intro, keeper));
+    const ask = (asked: KeeperChoice): ScriptEntry =>
+        asked.skipWhen
+            ? when(describeKeeperCondition(asked.skipWhen), [stage('Not asked again: the other Keeper asked it.')], [
+                  keeperChoice(spec, asked, keeper),
+              ])
+            : keeperChoice(spec, asked, keeper);
+    if (spec.choice) out.push(ask(spec.choice));
+    out.push(...keeperBlock(spec, spec.challenge, keeper));
+    if (spec.pass) out.push(stage('No fight.'));
+    else if (spec.intro.length || spec.challenge.length) out.push(stage('The fight.'));
+    if (spec.wash === 'graypatch') out.push(stage('The gray lifts off the arena.'));
+    out.push(...keeperBlock(spec, spec.outro, keeper));
+    if (spec.outroChoice) out.push(ask(spec.outroChoice));
+    if (spec.reward) out.push(narrator(spec.reward.key));
+    if (spec.after?.length) out.push(stage(`${keeper} is gone.`), ...keeperBlock(spec, spec.after, keeper));
+    if (spec.pass) out.push(stage('The floor is passed without a fight.'));
+    return out;
+}
+
+/** A mochi-bound mini-boss (doc 70 §8.1): the bound line in the room, the fight, the freed line. */
+function mochiEntries(spec: KeeperSceneSpec, who: string): ScriptEntry[] {
+    return [
+        stage(`${who} beside the stairs, a mini-boss. Said as the team reaches the room.`),
+        ...keeperBlock(spec, spec.intro, who),
+        stage('The fight, on the floor itself (any party member may land the blow).'),
+        ...keeperBlock(spec, spec.outro, who),
+    ];
+}
+
+/** Where each Act 1 Keeper lives, by its spec-name prefix (`ZAPDOS_REVISIT` → ZAPDOS). */
+const KEEPER_HOMES: Readonly<Record<string, { species: string; dungeonId: string }>> = {
+    ARTICUNO: { species: 'Articuno', dungeonId: 'frosty-forest' },
+    ZAPDOS: { species: 'Zapdos', dungeonId: 'mt-thunder' },
+    MOLTRES: { species: 'Moltres', dungeonId: 'mt-blaze' },
+    MEWTWO: { species: 'Mewtwo', dungeonId: 'western-cave' },
+    MEW: { species: 'Mew', dungeonId: 'buried-relic' },
+    RAIKOU: { species: 'Raikou', dungeonId: 'lightning-field' },
+    ENTEI: { species: 'Entei', dungeonId: 'deep-dark-crater' },
+    SUICUNE: { species: 'Suicune', dungeonId: 'northwind-field' },
+    LUGIA: { species: 'Lugia', dungeonId: 'surrounded-sea' },
+};
+
+/** Every `*_REVISIT` spec, in table order: a new one appears here with no edit. */
+function keeperRevisitScenes(): ScriptScene[] {
+    return Object.entries(ACT1_KEEPER_SCENES)
+        .filter(([name]) => name.endsWith('_REVISIT'))
+        .map(([name, spec]) => {
+            const prefix = name.slice(0, -'_REVISIT'.length);
+            const home = KEEPER_HOMES[prefix];
+            const species = home?.species ?? prefix.charAt(0) + prefix.slice(1).toLowerCase();
+            return {
+                id: `revisit-${prefix.toLowerCase()}`,
+                title: `${species}, again`,
+                where: home
+                    ? `${dungeonName(home.dungeonId)} boss floor, every visit after the first win (${name}).`
+                    : `Every visit after the first win (${name}).`,
+                ...(home ? { dungeonId: home.dungeonId } : {}),
+                entries: keeperSceneEntries(spec, species),
+            };
+        });
+}
+
+// ─── the guardian template (boss-cutscene.ts) ───
+
+/** `playBossIntro`: the confrontation every guardian without its own scene plays. */
+function guardianIntro(guardian: string, dots: number): ScriptEntry[] {
+    const g = as(guardian);
+    return [
+        stage('The team walks into an empty room. A white flash; the guardian is there.'),
+        g('story.guardian.intro.1'),
+        g('story.guardian.intro.2'),
+        hero('story.guardian.intro.3'),
+        hero('story.guardian.intro.4'),
+        stage(`${guardian}: "…" (${dots} box${dots === 1 ? '' : 'es'}). The fight music starts.`),
+        g('story.guardian.snap.1'),
+        hero('story.guardian.snap.2'),
+        hero('story.guardian.snap.3'),
+        g('story.guardian.snap.4'),
+        g('story.guardian.snap.5'),
+        g('story.guardian.snap.6'),
+        g('story.guardian.snap.7'),
+        stage('The fight.'),
+    ];
+}
+
+/** `playBossOutro` up to the savings: the beaten guardian comes round. */
+function guardianOutroOpening(guardian: string, dots: number): ScriptEntry[] {
+    const g = as(guardian);
+    return [
+        hero('story.guardian.outro.1'),
+        stage(`${guardian}: "…" (${dots} box${dots === 1 ? '' : 'es'}).`),
+        g('story.guardian.outro.2'),
+        hero('story.guardian.outro.3'),
+        g('story.guardian.outro.4'),
+    ];
+}
+
+/** The chest gag: the guardian turns into a golden chest of its life savings. */
+const GUARDIAN_CHEST: ScriptEntry[] = [
+    stage('The guardian turns into a golden chest.'),
+    narrator('story.guardian.chest.1'),
+    narrator('story.guardian.chest.2'),
+    narrator('story.guardian.chest.3'),
+];
+
+// ─── Act 1: the opening ───
+
+const { plea, room, return: thanks, rank, partyDeferral } = TUTORIAL_LINES;
+const SMEARGLE = tutorialCast().parent.species;
+const smeargle = as(SMEARGLE);
+const child = as(tutorialCast().child.species);
+
+const ACT1_OPENING: ScriptSection = {
+    id: 'act1-opening',
+    title: 'Act 1 · The beach, the tutorial and the guild',
+    scenes: [
+        {
+            id: 'beach-cold-open',
+            title: 'Cold open',
+            where: 'Black screen, no music, before the beach is ever seen (beach-intro-cutscene.ts).',
+            beatId: 'act1.awakening',
+            entries: [
+                stage('A sound, then a subtitle for it.'),
+                narrator('story.act1.intro.coldopen.1'),
+                narrator('story.act1.intro.coldopen.2'),
+                narrator('story.act1.intro.coldopen.3'),
+                narrator('story.act1.intro.coldopen.4'),
+                narrator('story.act1.intro.coldopen.5'),
+            ],
+        },
+        {
+            id: 'beach-awakening',
+            title: 'The awakening on the beach',
+            where: 'The beach at dusk, straight after the cold open (beachIntroConversation).',
+            beatId: 'act1.awakening',
+            entries: [
+                stage('The Partner walks along the shore and finds a body on the sand.'),
+                partner('story.act1.intro.find.1'),
+                partner('story.act1.intro.find.2'),
+                hero('story.act1.intro.wake.1'),
+                partner('story.act1.intro.wake.2'),
+                stage('The hero turns to the sea.'),
+                hero('story.act1.intro.awe.1'),
+                partner('story.act1.intro.awe.2'),
+                hero('story.act1.intro.awe.3'),
+                partner('story.act1.intro.awe.4'),
+                partner('story.act1.intro.who.1'),
+                hero('story.act1.intro.who.2'),
+                hero('story.act1.intro.who.3'),
+                partner('story.act1.intro.who.4'),
+                hero('story.act1.intro.who.5'),
+                partner('story.act1.intro.who.6'),
+                partner('story.act1.intro.names.1'),
+                partner('story.act1.intro.names.2'),
+                hero('story.act1.intro.names.3'),
+                partner('story.act1.intro.names.4'),
+                hero('story.act1.intro.names.5'),
+                partner('story.act1.intro.names.6'),
+            ],
+        },
+        {
+            id: 'beach-plea',
+            title: `The plea: ${SMEARGLE}'s lost child`,
+            where: `The beach, straight after the names: ${SMEARGLE} runs in (beach-plea-cutscene.ts).`,
+            beatId: 'act1.tutorial',
+            entries: [
+                smeargle(plea.parentArrival),
+                smeargle(plea.parentSearch),
+                smeargle(plea.parentWorry),
+                smeargle(plea.parentRequest),
+                partner(plea.partnerReady),
+                partner(plea.partnerReassure),
+                choice('tutorial-plea', plea.choice, {
+                    go: [stage('Everyone runs for Tiny Woods.')],
+                    no: [
+                        stage('Each "no" gets the next guilt line (the third repeats), then the choice comes back.'),
+                        partner(plea.refusal.partnerFirst),
+                        partner(plea.refusal.partnerSecond),
+                        partner(plea.refusal.partnerLast),
+                        smeargle(plea.refusal.parent),
+                    ],
+                }),
+                when('if the story box closed with no answer', [partner('story.act1.intro.leave.1'), stage('The pair walks into town instead.')]),
+            ],
+        },
+        {
+            id: 'tutorial-floors',
+            title: 'Tiny Woods: the Partner coaches',
+            where: 'The tutorial run through Tiny Woods; each tip plays the first time its moment comes up (tutorial-coach.ts).',
+            beatId: 'act1.tutorial',
+            entries: [
+                partner(TUTORIAL_TIPS.turns),
+                partner(TUTORIAL_TIPS['enemy-near']),
+                when('by input device; {{button}} is the real control', [
+                    partner(TUTORIAL_TIPS.facing.keyboard),
+                    partner(TUTORIAL_TIPS.facing.gamepad),
+                    partner(TUTORIAL_TIPS.facing.touch),
+                ]),
+                partner(TUTORIAL_TIPS.levels),
+                partner(TUTORIAL_TIPS.belly),
+                partner(TUTORIAL_TIPS.oran),
+                partner(TUTORIAL_TIPS.reviver),
+                partner(TUTORIAL_TIPS.coop),
+                {
+                    choiceId: 'tutorial-journal',
+                    promptKey: TUTORIAL_TIPS.journal,
+                    speaker: 'partner',
+                    options: [
+                        { id: 'keep-going', key: TUTORIAL_JOURNAL_CHOICE_KEYS['keep-going'], replies: [] },
+                        { id: 'read', key: TUTORIAL_JOURNAL_CHOICE_KEYS.read, replies: [stage('The Wiki opens.')] },
+                    ],
+                },
+            ],
+        },
+        {
+            id: 'tutorial-memory-room',
+            title: 'The memory room',
+            where: 'The last floor of the tutorial: the child sits in a gray circle (tutorial-memory-room.ts).',
+            beatId: 'act1.tutorial',
+            entries: [
+                stage('The room washes gray as the leader steps in.'),
+                child(room.childFound),
+                partner(room.partnerQuestion),
+                child(room.childTask),
+                child(room.childMemory),
+                hero(room.hero),
+                child(room.childHome),
+                stage('The color comes back.'),
+                partner(room.partnerHome),
+            ],
+        },
+        {
+            id: 'tutorial-reunion',
+            title: 'The reunion and the thanks',
+            where: 'Back on the plot after the tutorial run (tutorial-thanks-cutscene.ts).',
+            beatId: 'act1.tutorial',
+            entries: [
+                stage('The child runs to its parent.'),
+                smeargle(thanks.parentReunion),
+                child(thanks.childApology),
+                smeargle(thanks.parentRelief),
+                stage('The family turns to the team.'),
+                smeargle(thanks.parentGratitude),
+                child(thanks.childThanks),
+                partner(thanks.partnerReply),
+                smeargle(thanks.parentGift),
+                stage('The reward is handed over, item by item.'),
+                when('if the reward crosses a rank', [
+                    narrator(rank.up),
+                    narrator(rank.reward),
+                ]),
+                smeargle(thanks.parentThanks),
+                child(thanks.childFarewell),
+                stage('The family walks off down the road.'),
+            ],
+        },
+        {
+            id: 'tutorial-party-deferral',
+            title: 'The plea, with a party in town',
+            where: `The square, when the tutorial is owed but the player is in a party (hub-world.scene.ts).`,
+            entries: [smeargle(partyDeferral.parent)],
+        },
+        {
+            id: 'home-arrival',
+            title: 'Arriving home for the first time',
+            where: 'The plot, once the tent is standing (home-arrival-cutscene.ts).',
+            beatId: 'home.arrival',
+            entries: [
+                partner('story.home.arrival.1'),
+                stage('The Partner walks to the east road and points.'),
+                partner('story.home.arrival.2'),
+                partner('story.home.arrival.3'),
+                hero('story.home.arrival.4'),
+                partner('story.home.arrival.5'),
+            ],
+        },
+        {
+            id: 'bidoof',
+            title: 'Bidoof at Tiny Woods',
+            where: 'Tiny Woods boss floor, first win: the guardian template played straight, three boxes of dots (BIDOOF_FIRST).',
+            beatId: 'act1.bidoof',
+            dungeonId: 'tiny-woods',
+            params: { species: 'Bidoof' },
+            entries: [
+                ...guardianIntro('Bidoof', 3),
+                ...guardianOutroOpening('Bidoof', 3),
+                choice('bidoof-savings', 'story.act1.bidoof.savings', {
+                    take: [...GUARDIAN_CHEST, hero('story.act1.bidoof.outro.take.1')],
+                    refuse: [as('Bidoof')('story.act1.bidoof.outro.refuse.1'), as('Bidoof')('story.act1.bidoof.outro.refuse.2')],
+                }),
+            ],
+        },
+        {
+            id: 'team-alakazam',
+            title: 'Team Alakazam passes through',
+            where: 'The square, the first entry after Tiny Woods falls. The clerk is whichever of Chansey, Kangaskhan or Persian is standing there (team-alakazam-cutscene.ts).',
+            beatId: 'act1.alakazam-sighting',
+            entries: [
+                stage('A flash at the dungeon gate: three famous Pokémon. The townsfolk notice first.'),
+                as('Chansey')('story.act1.alakazam.react.1'),
+                stage('The team walks into the square, talking.'),
+                as('Alakazam')('story.act1.alakazam.walk.1'),
+                as('Charizard')('story.act1.alakazam.walk.2'),
+                as('Tyranitar')('story.act1.alakazam.walk.3'),
+                stage('They notice the player.'),
+                as('Alakazam')('story.act1.alakazam.meet.1'),
+                as('Alakazam')('story.act1.alakazam.meet.2'),
+                as('Alakazam')('story.act1.alakazam.meet.3'),
+                as('Charizard')('story.act1.alakazam.meet.4'),
+                as('Charizard')('story.act1.alakazam.meet.5'),
+                as('Charizard')('story.act1.alakazam.meet.6'),
+                as('Alakazam')('story.act1.alakazam.meet.7'),
+                stage('Gone between two flashes.'),
+                partner('story.act1.alakazam.after.1'),
+            ],
+        },
+        {
+            id: 'guild-induction',
+            title: "The Lampkeepers' Guild induction",
+            where: 'The guild hall, from the guild desk in the square (guild-induction-cutscene.ts).',
+            beatId: 'act1.guild-induction',
+            entries: [
+                as('Sentret')('story.act1.guild.forms.1'),
+                as('Sentret')('story.act1.guild.forms.2'),
+                partner('story.act1.guild.forms.3'),
+                as('Sentret')('story.act1.guild.forms.4'),
+                stage('The Guildmaster arrives.'),
+                as('Ampharos')('story.act1.guild.master.1'),
+                as('Ampharos')('story.act1.guild.master.2'),
+                as('Ampharos')('story.act1.guild.master.3'),
+                as('Ampharos')('story.act1.guild.oath.1'),
+                hero('story.act1.guild.oath.2'),
+                as('Ampharos')('story.act1.guild.oath.3'),
+                hero('story.act1.guild.oath.4'),
+                as('Ampharos')('story.act1.guild.oath.5'),
+                partner('story.act1.guild.oath.6'),
+                as('Ampharos')('story.act1.guild.badge.1'),
+                partner('story.act1.guild.board.1'),
+                when('at the desk before the induction is due', [as('Ampharos')('story.act1.guild.closed.1')]),
+                when('at the desk afterwards, rotating', [
+                    as('Ampharos')('story.act1.guild.done.1'),
+                    as('Ampharos')('story.square.chat.ambient.1'),
+                    as('Ampharos')('story.square.chat.ambient.2'),
+                ]),
+            ],
+        },
+    ],
+};
+
+// ─── The Square Remembers ───
+
+const SQUARE: ScriptSection = {
+    id: 'square',
+    title: 'The Square Remembers',
+    scenes: [
+        {
+            id: 'square-charter',
+            title: 'The founding charter',
+            where: 'The square, the first entry after the guild induction (charter-cutscene.ts).',
+            beatId: 'square.charter',
+            entries: [
+                as('Ampharos')('story.square.charter.1'),
+                stage('Ampharos walks over to the storage counter.'),
+                as('Ampharos')('story.square.charter.2'),
+                as('Kangaskhan')('story.square.charter.3'),
+                as('Ampharos')('story.square.charter.4'),
+                as('Kangaskhan')('story.square.charter.5'),
+                as('Ampharos')('story.square.charter.6'),
+                narrator('story.square.charter.7'),
+            ],
+        },
+        {
+            id: 'square-plot',
+            title: 'Persian grants the west-road plot',
+            where: 'The square, at the bank, then a walk to the new plot (plot-cutscene.ts).',
+            beatId: 'square.plot',
+            entries: [
+                as('Persian')('story.home.persian.tier0.1'),
+                as('Persian')('story.home.persian.tier0.2'),
+                partner('story.home.persian.tier0.3'),
+                as('Persian')('story.home.persian.tier0.4'),
+                as('Persian')('story.home.persian.tier0.5'),
+                partner('story.home.persian.tier0.6'),
+                stage('The deed changes hands.'),
+                as('Persian')('story.home.persian.tier0.7'),
+            ],
+        },
+        {
+            id: 'square-chat',
+            title: 'The Quick Chat badge',
+            where: 'The guild desk in the square, once, after the induction (hub-world.scene.ts).',
+            beatId: 'square.chat-intro',
+            entries: [as('Ampharos')('story.square.chat.badge')],
+        },
+        {
+            id: 'square-pond',
+            title: 'Whiscash Pond opens',
+            where: 'The Landing (south road), after Frosty Forest falls (pond-cutscene.ts).',
+            beatId: 'square.pond',
+            entries: [
+                narrator('story.square.pond.unlock.narrator'),
+                as('Whiscash')('story.square.pond.unlock.1'),
+                as('Whiscash')('story.square.pond.unlock.2'),
+                stage('Whiscash looks at the spring.'),
+                as('Whiscash')('story.square.pond.unlock.3'),
+                stage('The rod changes hands, and the water remembers its color.'),
+                as('Whiscash')('story.square.pond.unlock.4'),
+                as('Whiscash')('story.square.pond.unlock.5'),
+            ],
+        },
+        {
+            id: 'square-yard',
+            title: 'The Play Yard opens',
+            where: "The Guild Grounds (north road), at the yard's table (yard-opening-cutscene.ts).",
+            beatId: 'square.yard',
+            entries: [
+                as('Munchlax')('story.yard.opening.1'),
+                as('Munchlax')('story.yard.opening.2'),
+                when('if a townsfolk player sits at the yard', [as('Bidoof')('story.yard.opening.3')]),
+                when('if a thinker sits at the yard', [as('Alakazam')('story.yard.opening.4')]),
+                as('Munchlax')('story.yard.opening.5'),
+            ],
+        },
+        {
+            id: 'square-post',
+            title: "Pelipper's post station",
+            where: 'The Landing (south road), at the Trade Post counter (landing.scene.ts).',
+            beatId: 'square.post-intro',
+            entries: [
+                narrator('story.square.post.intro.1'),
+                as('Pelipper')('story.square.post.intro.2'),
+                as('Pelipper')('story.square.post.intro.3'),
+                as('Pelipper')('story.square.post.intro.4'),
+                as('Pelipper')('story.square.post.intro.5'),
+                when('every visit after the first', [as('Pelipper')('story.square.post.return.1')]),
+            ],
+        },
+    ],
+};
+
+// ─── Act 1: the Keepers ───
+
+const ARTICUNO_ROUTES: ScriptEntry[] = [
+    when('if neither Mt. Thunder nor Mt. Blaze is cleared', [as('Articuno')('story.act1.articuno.route.both')]),
+    when('if only Mt. Blaze is cleared', [as('Articuno')('story.act1.articuno.route.thunder')]),
+    when('if only Mt. Thunder is cleared', [as('Articuno')('story.act1.articuno.route.blaze')]),
+    when('if both are cleared', [as('Articuno')('story.act1.articuno.route.coast')]),
+];
+
+/** Mew's quiz: three of these, drawn by the run seed; one wrong answer ends it. */
+function mewQuiz(): ScriptEntry[] {
+    const mew = as('Mew');
+    return MEW_QUESTIONS.map(question => {
+        const key = (option: string) => mewQuestionKey(`${question.id}.${option}`);
+        return {
+            choiceId: `mew-${question.id}`,
+            promptKey: key('prompt'),
+            speaker: 'Mew',
+            options: question.optionKeys.map(option => ({
+                id: option,
+                key: key(option),
+                replies:
+                    option === question.correctKey
+                        ? [mew('story.act1.mew.right')]
+                        : [mew('story.act1.mew.wrong'), mew('story.act1.mew.taunt'), stage('The fight (Mew fight path below).')],
+            })),
+        };
+    });
+}
+
+const ACT1_KEEPERS: ScriptSection = {
+    id: 'act1-keepers',
+    title: 'Act 1 · The Keepers',
+    scenes: [
+        {
+            id: 'articuno',
+            title: 'Articuno at Frosty Forest',
+            where: 'Frosty Forest boss floor, first visit. No fight: Articuno leads the team on (articuno-encounter.ts).',
+            dungeonId: 'frosty-forest',
+            entries: [
+                partner('story.act1.articuno.braced'),
+                as('Articuno')('story.act1.articuno.decline'),
+                as('Articuno')('story.act1.articuno.grudge'),
+                hero('story.act1.articuno.ask'),
+                ...ARTICUNO_ROUTES,
+                as('Articuno')('story.act1.articuno.follow'),
+                stage('Articuno leads the way out.'),
+            ],
+        },
+        {
+            id: 'first-graypatch',
+            title: 'The first graypatch',
+            where: 'Mt. Thunder floor 3: an injected gray room; the line plays once the team walks out of it.',
+            beatId: 'act1.first-graypatch',
+            entries: [stage('A room with no color and no sound.'), partner('story.act1.graypatch.1')],
+        },
+        {
+            id: 'zapdos',
+            title: 'Zapdos at Mt. Thunder',
+            where: 'Mt. Thunder boss floor, first visit (ZAPDOS_FIRST).',
+            dungeonId: 'mt-thunder',
+            entries: keeperSceneEntries(ZAPDOS_FIRST, 'Zapdos'),
+        },
+        {
+            id: 'moltres',
+            title: 'Moltres and Zapdos quarrel at Mt. Blaze',
+            where: 'Mt. Blaze boss floor, first visit; the party votes a side (moltres-encounter.ts).',
+            dungeonId: 'mt-blaze',
+            entries: [
+                as('Moltres')('story.act1.moltres.intro.1'),
+                as('Zapdos')('story.act1.moltres.intro.2'),
+                partner('story.act1.moltres.intro.3'),
+                as('Moltres')('story.act1.moltres.intro.4'),
+                choice(
+                    'mt-blaze-quarrel',
+                    'story.act1.moltres.side',
+                    {
+                        moltres: [
+                            as('Zapdos')('story.act1.moltres.departure.1'),
+                            as('Moltres')('story.act1.moltres.challenge.moltres'),
+                            stage('The fight.'),
+                            as('Moltres')('story.act1.moltres.outro.moltres'),
+                        ],
+                        zapdos: [
+                            as('Zapdos')('story.act1.moltres.departure.1'),
+                            as('Moltres')('story.act1.moltres.challenge.zapdos'),
+                            stage('The fight.'),
+                            as('Moltres')('story.act1.moltres.outro.zapdos'),
+                        ],
+                    },
+                    'Moltres',
+                ),
+                narrator('story.act1.moltres.reward.1'),
+            ],
+        },
+        {
+            id: 'vignette-bell',
+            title: 'The evening bell',
+            where: 'The square at evening, the first entry after Mt. Blaze falls (vignette-bell-cutscene.ts).',
+            beatId: 'act1.vignette-bell',
+            entries: [
+                stage('The Partner sits with an old bell.'),
+                partner('story.act1.bell.1'),
+                partner('story.act1.bell.2'),
+                partner('story.act1.bell.3'),
+                partner('story.act1.bell.4'),
+                choice(
+                    'bell-response',
+                    'story.act1.bell.5',
+                    {
+                        ask: [partner('story.act1.bell.reply.ask')],
+                        wait: [partner('story.act1.bell.reply.wait')],
+                        'sit-closer': [stage('The hero shuffles closer.'), partner('story.act1.bell.reply.sit-closer')],
+                    },
+                    'partner',
+                ),
+                partner('story.act1.bell.close.1'),
+                partner('story.act1.bell.close.2'),
+            ],
+        },
+        {
+            id: 'wrongness-posted',
+            title: 'The wrong job is posted',
+            where: 'The job board in the square: a note pinned among the jobs (bulletin-board-dialog.component.ts).',
+            beatId: 'act1.wrongness-posted',
+            entries: [narrator('story.act1.wrongness1.post')],
+        },
+        {
+            id: 'wrongness-cancelled',
+            title: 'The board cancels the job',
+            where: 'The job board, a later visit: the same note, canceled, with a button to talk to the Partner.',
+            beatId: 'act1.wrongness-1',
+            entries: [
+                choice('wrongness-talk', 'story.act1.wrongness1.cancel', {
+                    'story.act1.wrongness1.talk': [
+                        partner('story.act1.wrongness1.partner.1'),
+                        partner('story.act1.wrongness1.partner.2'),
+                    ],
+                }),
+            ],
+        },
+        {
+            id: 'mewtwo',
+            title: 'Mewtwo at Western Cave',
+            where: 'Western Cave boss floor, first visit (mewtwo-cutscene.ts).',
+            beatId: 'act1.mewtwo',
+            dungeonId: 'western-cave',
+            entries: [
+                as('Mewtwo')('story.act1.mewtwo.intro.1'),
+                as('Mewtwo')('story.act1.mewtwo.intro.2'),
+                hero('story.act1.mewtwo.intro.3'),
+                as('Mewtwo')('story.act1.mewtwo.intro.4'),
+                as('Mewtwo')('story.act1.mewtwo.hook.1'),
+                stage('Silence, held one breath too long. The fight music starts.'),
+                as('Mewtwo')('story.act1.mewtwo.challenge.1'),
+                stage('The fight.'),
+                as('Mewtwo')('story.act1.mewtwo.outro.1'),
+                as('Mewtwo')('story.act1.mewtwo.outro.2'),
+                as('Mewtwo')('story.act1.mewtwo.outro.3'),
+                as('Mewtwo')('story.act1.mewtwo.outro.4'),
+                narrator('story.act1.mewtwo.reward.1'),
+                stage('Mewtwo is gone.'),
+                partner('story.act1.mewtwo.after.1'),
+            ],
+        },
+        {
+            id: 'mew-quiz',
+            title: "Mew's quiz at Buried Relic",
+            where: 'Buried Relic boss floor, first visit; the party votes on the offer and every answer (mew-encounter.ts).',
+            dungeonId: 'buried-relic',
+            entries: [
+                stage('Mew pops in with a sparkle.'),
+                as('Mew')('story.act1.mew.intro.1'),
+                as('Mew')('story.act1.mew.intro.2'),
+                choice(
+                    'mew-offer',
+                    'story.act1.mew.offer.prompt',
+                    {
+                        'story.act1.mew.offer.quiz': [
+                            stage('Three of these questions, drawn by the run seed. One wrong answer ends the quiz.'),
+                            ...mewQuiz(),
+                            when('if all three were right', [as('Mew')('story.act1.mew.pass'), narrator('story.act1.mew.gift'), stage('No fight: the floor is passed.')]),
+                        ],
+                        'story.act1.mew.offer.fight': [stage('The fight (Mew fight path below).')],
+                    },
+                    'Mew',
+                ),
+            ],
+        },
+        {
+            id: 'mew-fight',
+            title: 'Mew, after the fight',
+            where: 'Buried Relic boss floor, when the party fought (MEW_FIGHT_OUTRO).',
+            dungeonId: 'buried-relic',
+            entries: keeperSceneEntries(MEW_FIGHT_OUTRO, 'Mew'),
+        },
+        {
+            id: 'raikou',
+            title: 'Raikou at Lightning Field',
+            where: 'Lightning Field boss floor, first visit (RAIKOU_FIRST).',
+            dungeonId: 'lightning-field',
+            entries: keeperSceneEntries(RAIKOU_FIRST, 'Raikou'),
+        },
+        {
+            id: 'entei',
+            title: 'Entei at Deep Dark Crater',
+            where: 'Deep Dark Crater boss floor, first visit (ENTEI_FIRST).',
+            dungeonId: 'deep-dark-crater',
+            entries: keeperSceneEntries(ENTEI_FIRST, 'Entei'),
+        },
+        {
+            id: 'suicune',
+            title: 'Suicune at Northwind Field',
+            where: 'Northwind Field boss floor, first visit (SUICUNE_FIRST).',
+            dungeonId: 'northwind-field',
+            entries: keeperSceneEntries(SUICUNE_FIRST, 'Suicune'),
+        },
+        {
+            id: 'lugia',
+            title: 'Lugia, the Act 1 finale',
+            where: 'Surrounded Sea boss floor, first visit: the sea is gray (lugia-cutscene.ts).',
+            beatId: 'act1.lugia',
+            dungeonId: 'surrounded-sea',
+            entries: [
+                stage('A song from empty water.'),
+                partner('story.act1.lugia.approach.1'),
+                as('Lugia')('story.act1.lugia.challenge.1'),
+                as('Lugia')('story.act1.lugia.challenge.2'),
+                as('Lugia')('story.act1.lugia.challenge.3'),
+                as('Lugia')('story.act1.lugia.challenge.4'),
+                stage('The fight.'),
+                as('Lugia')('story.act1.lugia.aftermath.1'),
+                as('Lugia')('story.act1.lugia.aftermath.2'),
+                as('Lugia')('story.act1.lugia.aftermath.3'),
+                as('Lugia')('story.act1.lugia.aftermath.4'),
+                as('Lugia')('story.act1.lugia.aftermath.5'),
+                stage('The graypatch heals: color floods back into the sea.'),
+                partner('story.act1.lugia.aftermath.6'),
+                narrator('story.act1.lugia.reward.1'),
+            ],
+        },
+    ],
+};
+
+const KEEPER_REVISITS: ScriptSection = {
+    id: 'keeper-revisits',
+    title: 'Keeper revisits',
+    scenes: keeperRevisitScenes(),
+};
+
+/**
+ * Where each off-story pair and each beatless optional Keeper lives (#3355),
+ * by its spec-name prefix (`HO_OH_WILD_FIRST` → HO_OH, `REGIROCK_FIRST` →
+ * REGIROCK). The species is the reader's nameplate.
+ */
+const OFF_STORY_HOMES: Readonly<Record<string, { species: string; dungeonId: string }>> = {
+    HO_OH: { species: 'Ho-Oh', dungeonId: 'mt-faraway' },
+    CELEBI: { species: 'Celebi', dungeonId: 'purity-forest' },
+    REGIROCK: { species: 'Regirock', dungeonId: 'aegis-cave-rock' },
+    REGICE: { species: 'Regice', dungeonId: 'aegis-cave-ice' },
+    REGISTEEL: { species: 'Registeel', dungeonId: 'aegis-cave-steel' },
+    LATIAS: { species: 'Latias', dungeonId: 'pitfall-valley' },
+    LATIOS: { species: 'Latios', dungeonId: 'northern-range' },
+    KYOGRE: { species: 'Kyogre', dungeonId: 'stormy-sea' },
+    GROUDON: { species: 'Groudon', dungeonId: 'magma-cavern' },
+    RAYQUAZA: { species: 'Rayquaza', dungeonId: 'sky-tower' },
+    JIRACHI: { species: 'Jirachi', dungeonId: 'wish-cave' },
+    DEOXYS: { species: 'Deoxys', dungeonId: 'meteor-cave' },
+    UXIE: { species: 'Uxie', dungeonId: 'foggy-forest' },
+    MESPRIT: { species: 'Mesprit', dungeonId: 'quicksand-cave' },
+    AZELF: { species: 'Azelf', dungeonId: 'crystal-crossing' },
+    DIALGA: { species: 'Dialga', dungeonId: 'temporal-tower' },
+    PALKIA: { species: 'Palkia', dungeonId: 'spacial-rift' },
+    PHIONE: { species: 'Phione', dungeonId: 'miracle-sea' },
+    GIRATINA: { species: 'Giratina', dungeonId: 'world-abyss' },
+    REGIGIGAS: { species: 'Regigigas', dungeonId: 'concealed-ruins' },
+    CRESSELIA: { species: 'Cresselia', dungeonId: 'the-nightmare' },
+    DARKRAI: { species: 'Darkrai', dungeonId: 'dark-crater' },
+    ARCEUS: { species: 'Arceus', dungeonId: 'hidden-land' },
+    SHAYMIN: { species: 'Shaymin', dungeonId: 'sky-peak-summit' },
+    RESHIRAM: { species: 'Reshiram', dungeonId: 'wyvern-hill' },
+    ZEKROM: { species: 'Zekrom', dungeonId: 'far-amp-plains' },
+    KYUREM: { species: 'Kyurem', dungeonId: 'vast-ice-mountain' },
+    CALYREX: { species: 'Calyrex', dungeonId: 'apple-woods' },
+    ENAMORUS: { species: 'Enamorus', dungeonId: 'tiny-meadow' },
+    OKIDOGI: { species: 'Okidogi', dungeonId: 'rock-path' },
+    MUNKIDORI: { species: 'Munkidori', dungeonId: 'side-path' },
+    FEZANDIPITI: { species: 'Fezandipiti', dungeonId: 'forest-path' },
+    OGERPON: { species: 'Ogerpon', dungeonId: 'uproar-forest' },
+    TERAPAGOS: { species: 'Terapagos', dungeonId: 'crystal-cave-depths' },
+    PECHARUNT: { species: 'Pecharunt', dungeonId: 'silent-chasm' },
+};
+
+/** The beatless optional Keepers: a plain first and revisit, no story beat. */
+const BEATLESS_KEEPERS = ['REGIROCK', 'REGICE', 'REGISTEEL', 'DEOXYS'];
+
+/** Every `*_WILD_*` pair and every beatless Keeper's pair, in table order. */
+function offStoryScenes(): ScriptScene[] {
+    const specs = { ...ACT2_KEEPER_SCENES, ...ACT3_KEEPER_SCENES, ...ACT4_KEEPER_SCENES };
+    return Object.entries(specs).flatMap(([name, spec]) => {
+        const match = /^(.+?)(_WILD)?_(FIRST|REVISIT)$/.exec(name);
+        if (!match) return [];
+        const [, prefix, wild, visit] = match;
+        if (!wild && !BEATLESS_KEEPERS.includes(prefix)) return [];
+        const home = OFF_STORY_HOMES[prefix];
+        if (!home) return [];
+        const again = visit === 'REVISIT';
+        const when = wild
+            ? again ? 'every later visit off its story beat' : 'the first visit off its story beat (before the act sends the team, or free play)'
+            : again ? 'every visit after the first win' : 'the first visit';
+        return [{
+            id: `${wild ? 'wild' : 'keeper'}-${prefix.toLowerCase()}-${visit.toLowerCase()}`,
+            title: `${home.species}${wild ? ', off the story' : ''}${again ? ', again' : ''}`,
+            where: `${dungeonName(home.dungeonId)} boss floor, ${when} (${name}).`,
+            dungeonId: home.dungeonId,
+            entries: keeperSceneEntries(spec, home.species),
+        }];
+    });
+}
+
+const OFF_STORY_KEEPERS: ScriptSection = {
+    id: 'off-story-keepers',
+    title: 'Off-story meetings and optional Keepers',
+    scenes: offStoryScenes(),
+};
+
+const GUARDIAN_TEMPLATE: ScriptSection = {
+    id: 'guardian-template',
+    title: 'The guardian template',
+    scenes: [
+        {
+            id: 'guardian-template',
+            title: 'Every other guardian',
+            where:
+                'Any boss floor without its own scene, every raid and the pit; also Bidoof and Mt. Blaze on a revisit. ' +
+                'One box of dots each way (GUARDIAN_TEMPLATE_SHORT); Bidoof\'s first win plays three.',
+            params: { species: 'Guardian' },
+            entries: [...guardianIntro('Guardian', 1), ...guardianOutroOpening('Guardian', 1), ...GUARDIAN_CHEST, hero('story.guardian.chest.4')],
+        },
+    ],
+};
+
+// ─── Act 2: The Toll (doc 68 §2) ───
+
+/** A Jirachi's Week line (`jirachi-week-cutscene.ts`), as the reader names its speaker. */
+const JIRACHI_SPEAKERS: Readonly<Record<JirachiLine['who'], ScriptSpeaker>> = {
+    jirachi: 'Jirachi',
+    kecleon: 'Kecleon',
+    chimecho: 'Chimecho',
+    whiscash: 'Whiscash',
+    partner: 'partner',
+    hero: 'hero',
+    narrator: 'narrator',
+};
+const week = (lines: readonly JirachiLine[]): ScriptLine[] => lines.map(line => ({ speaker: JIRACHI_SPEAKERS[line.who], key: line.key }));
+const LATE = when('if the player stayed away 3 game days or more since the last day (BALANCE.jirachiWeek.lateAfterDays)', week(JIRACHI_WEEK_LINES.late));
+
+/** A scene's line table (`story-staging.ts`), its own cast named by species or name. */
+function table(lines: readonly SceneLine[], cast: Readonly<Record<string, SceneCastMember>>): ScriptLine[] {
+    return lines.map(line => {
+        const member = cast[line.who];
+        return { speaker: member ? (member.name ?? member.species) : line.who, key: line.key };
+    });
+}
+const L_SEA = ACT2_LANDING_LINES.seaSound;
+const L_SALT = ACT2_LANDING_LINES.saltlight;
+const L_TA = ACT2_SQUARE_LINES.teamAlakazam;
+const L_HEIST = ACT2_SQUARE_LINES.heist;
+const L_OFFER = ACT2_SQUARE_LINES.offer;
+const L_CAFE = ACT2_CAFE_LINES;
+
+/** A story guest's join lines (`story-guests.ts`), as the reader shows them. */
+function guestLines(guest: StoryGuestDef): ScriptLine[] {
+    return guest.joinLines.map(line => ({ speaker: line.who === 'guest' ? guest.name : line.who, key: line.key }));
+}
+const L_WEATHERS = ACT2_SHORE_LINES.weathers;
+const L_CLASH = ACT2_SHORE_LINES.clash;
+const L_FEST = ACT2_FESTIVAL_LINES;
+const L_WELL = ACT2_WELL_LINES;
+
+/** A scene doc 68 describes and no file plays yet. */
+function planned(id: string, title: string, where: string, beatId: string | undefined, synopsis: string, dungeonId?: string): ScriptScene {
+    return { id, title, where, ...(beatId ? { beatId } : {}), ...(dungeonId ? { dungeonId } : {}), status: 'planned', synopsis, entries: [] };
+}
+
+const ACT2: ScriptSection = {
+    id: 'act2',
+    title: 'Act 2 · The Toll',
+    scenes: [
+        {
+            id: 'act2-sea-sound',
+            title: 'The sea sound',
+            where: 'The Landing at dawn, the first visit after Lugia (A2-0a; act2-landing-cutscenes.ts).',
+            beatId: 'act2.sea-sound',
+            entries: [
+                stage('Dawn tint over the Landing.'),
+                ...table(L_SEA.open, ACT2_LANDING_CAST),
+                stage('A note over Whiscash on the pier.'),
+                ...table(L_SEA.credit.slice(0, 2), ACT2_LANDING_CAST),
+                stage('A "!" over Manaphy on the spring plinth.'),
+                ...table(L_SEA.credit.slice(2), ACT2_LANDING_CAST),
+                ...table(L_SEA.flat, ACT2_LANDING_CAST),
+            ],
+        },
+        {
+            id: 'act2-team-alakazam',
+            title: 'Team Alakazam, again',
+            where: 'The square, the first entry after Act 1 (A2-0b, key scene; act2-square-cutscenes.ts).',
+            beatId: 'act2.team-alakazam',
+            entries: [
+                stage('Team Charm\'s theme. Alakazam, Charizard and Tyranitar walk in by the gate, not in a flash.'),
+                ...table(L_TA.arrive, ACT2_SQUARE_CAST),
+                stage('Alakazam looks away, turning a spoon over.'),
+                ...table(L_TA.map, ACT2_SQUARE_CAST),
+                ...table(L_TA.orders, ACT2_SQUARE_CAST),
+                stage('They leave the way they came, at a walk.'),
+                ...table(L_TA.after, ACT2_SQUARE_CAST),
+            ],
+        },
+        {
+            id: 'act2-jirachi-day-1',
+            title: 'A star that yawned (Jirachi, day 1)',
+            where: 'The square at night, the first entry after Act 1 (A2-0c, key scene; jirachi-week-cutscene.ts).',
+            beatId: 'act2.jirachi-day-1',
+            entries: [
+                stage('Night. The hero and the Partner walk home past the crossroads stone.'),
+                stage('A star drifts down, slowly, the wrong way for a shooting star.'),
+                ...week(JIRACHI_WEEK_LINES.day1.sighting),
+                stage('It lands on the crossroads stone: small, asleep, snoring.'),
+                ...week(JIRACHI_WEEK_LINES.day1.wake),
+                stage('Jirachi goes back to sleep on the stone. It sleeps there between the Week\'s scenes.'),
+            ],
+        },
+        {
+            id: 'act2-saltlight',
+            title: 'Saltlight',
+            where: 'The Landing, the visit after the sea sound; told over black, there is no Saltlight map yet (A2-1a; act2-landing-cutscenes.ts).',
+            beatId: 'act2.saltlight',
+            entries: [
+                stage('The screen goes black.'),
+                ...table(L_SALT.open, ACT2_LANDING_CAST),
+                stage('A gold light comes up in the dark: the lamp, lit.'),
+                ...table(L_SALT.lit, ACT2_LANDING_CAST),
+                stage('The light gutters and goes out.'),
+                ...table(L_SALT.out, ACT2_LANDING_CAST),
+                ...table(L_SALT.hook, ACT2_LANDING_CAST),
+            ],
+        },
+        { id: 'act2-ho-oh', title: 'Ho-Oh on the burned tower', where: 'Mt. Faraway boss floor, when Act 2 hands it its beat (A2-1b, key scene).', beatId: 'act2.ho-oh', dungeonId: 'mt-faraway', entries: keeperSceneEntries(HO_OH_FIRST, 'Ho-Oh') },
+        { id: 'act2-celebi', title: 'Celebi', where: 'Purity Forest boss floor, when Act 2 hands it its beat (A2-1c, optional).', beatId: 'act2.celebi', dungeonId: 'purity-forest', entries: keeperSceneEntries(CELEBI_FIRST, 'Celebi') },
+        {
+            id: 'act2-cafe-visitor',
+            title: 'A legendary customer',
+            where: "Spinda's Café in the Guild Grounds, on arrival (A2-2a; act2-cafe-cutscene.ts).",
+            beatId: 'act2.cafe-visitor',
+            entries: [
+                stage('The camera pans to the café. Latias sits at the front table, in plain sight; Spinda is at the door.'),
+                ...table(L_CAFE.open, ACT2_CAFE_CAST),
+                stage('Latias turns to the door and hums (a ♪ over her head).'),
+                ...table(L_CAFE.ask, ACT2_CAFE_CAST),
+                stage('Latias lifts off and flies away over the trees behind the café.'),
+                ...table(L_CAFE.after, ACT2_CAFE_CAST),
+            ],
+        },
+        { id: 'act2-latias', title: 'Latias', where: 'Pitfall Valley boss floor, when Act 2 hands it its beat (A2-2b).', beatId: 'act2.latias', dungeonId: 'pitfall-valley', entries: keeperSceneEntries(LATIAS_FIRST, 'Latias') },
+        {
+            id: 'act2-rascal-heist',
+            title: "Team Rascal's heist",
+            where: 'The square, the first entry after Pitfall Valley, at night in the rain (A2-2c, key scene; act2-square-cutscenes.ts).',
+            beatId: 'act2.rascal-heist',
+            entries: [
+                stage('Night tint and rain over the square.'),
+                ...table(L_HEIST.open, ACT2_SQUARE_CAST),
+                stage('Sableye, Zangoose and Nib cross the square from the west.'),
+                ...table(L_HEIST.cross, ACT2_SQUARE_CAST),
+                stage('Nib turns to the hero: "…". Sableye notices: "!".'),
+                ...table(L_HEIST.seen, ACT2_SQUARE_CAST),
+                stage('The gang runs for the gate and is gone. A "!" over Chime at the party post.'),
+                ...table(L_HEIST.chime, ACT2_SQUARE_CAST),
+                choice(RASCAL_CHASE_CHOICE.id, RASCAL_CHASE_CHOICE.heistPrompt, {
+                    go: [...table(L_HEIST.go, ACT2_SQUARE_CAST), stage('Straight into the back lanes (the story run).')],
+                    later: table(L_HEIST.later, ACT2_SQUARE_CAST),
+                }, 'partner'),
+            ],
+        },
+        {
+            id: 'act2-rascal-chase-offer',
+            title: 'After Team Rascal',
+            where: 'The square, any entry after a "later", until the chase is won (act2-square-cutscenes.ts).',
+            beatId: 'act2.rascal-chase',
+            entries: [
+                when('in a party', table(L_OFFER.company, ACT2_SQUARE_CAST)),
+                choice(RASCAL_CHASE_CHOICE.id, RASCAL_CHASE_CHOICE.offerPrompt, {
+                    go: [...table(L_OFFER.go, ACT2_SQUARE_CAST), stage('Into the back lanes (the story run).')],
+                    later: table(L_OFFER.later, ACT2_SQUARE_CAST),
+                }, 'partner'),
+            ],
+        },
+        {
+            id: 'act2-rascal-chase',
+            title: 'The back-lanes chase',
+            where: 'The Back Lanes, a three-floor story run in the rain, its boss floor (story-runs.config.ts). Winning it plays act2.rascal-chase.',
+            dungeonId: RASCAL_CHASE_ID,
+            entries: keeperSceneEntries(TEAM_RASCAL_CHASE, 'Sableye'),
+        },
+        {
+            id: 'act2-chime-northern',
+            title: 'Chime comes along',
+            where: 'Northern Range, floor 1, solo, while Latios is due: Chime joins as a guest ally (story-guests.ts).',
+            dungeonId: 'northern-range',
+            entries: guestLines(CHIME_GUEST),
+        },
+        { id: 'act2-latios', title: 'Latios', where: 'Northern Range boss floor, when Act 2 hands it its beat (A2-2d).', beatId: 'act2.latios', dungeonId: 'northern-range', entries: keeperSceneEntries(LATIOS_FIRST, 'Latios') },
+        { id: 'revisit-ho-oh', title: 'Ho-Oh, again', where: 'Mt. Faraway boss floor, every visit after Act 2\'s scene (HO_OH_REVISIT).', dungeonId: 'mt-faraway', entries: keeperSceneEntries(HO_OH_REVISIT, 'Ho-Oh') },
+        { id: 'revisit-celebi', title: 'Celebi, again', where: 'Purity Forest boss floor, every visit after Act 2\'s scene (CELEBI_REVISIT).', dungeonId: 'purity-forest', entries: keeperSceneEntries(CELEBI_REVISIT, 'Celebi') },
+        { id: 'revisit-latias', title: 'Latias, again', where: 'Pitfall Valley boss floor, every visit after Act 2\'s scene (LATIAS_REVISIT).', dungeonId: 'pitfall-valley', entries: keeperSceneEntries(LATIAS_REVISIT, 'Latias') },
+        { id: 'revisit-latios', title: 'Latios, again', where: 'Northern Range boss floor, every visit after Act 2\'s scene (LATIOS_REVISIT).', dungeonId: 'northern-range', entries: keeperSceneEntries(LATIOS_REVISIT, 'Latios') },
+        {
+            id: 'act2-two-weathers',
+            title: 'Two weathers',
+            where: 'The square, the first entry once Movement 1 or 2 is done (A2-3a; act2-shore-cutscenes.ts). Until the Clash, the square wears rain or a hard sun by game day (square-weather.ts).',
+            beatId: 'act2.two-weathers',
+            entries: [
+                when('on a rainy game day', table(L_WEATHERS.rain, ACT2_SHORE_CAST), table(L_WEATHERS.sun, ACT2_SHORE_CAST)),
+                stage('A "!" over the Kecleon shop.'),
+                ...table(L_WEATHERS.town, ACT2_SHORE_CAST),
+                ...table(L_WEATHERS.note, ACT2_SHORE_CAST),
+                ...table(L_WEATHERS.close, ACT2_SHORE_CAST),
+            ],
+        },
+        { id: 'act2-kyogre', title: 'Kyogre', where: 'Stormy Sea boss floor, when Act 2 hands it its beat (A2-3b).', beatId: 'act2.kyogre', dungeonId: 'stormy-sea', entries: keeperSceneEntries(KYOGRE_FIRST, 'Kyogre') },
+        { id: 'act2-groudon', title: 'Groudon', where: 'Magma Cavern boss floor, when Act 2 hands it its beat (A2-3c).', beatId: 'act2.groudon', dungeonId: 'magma-cavern', entries: keeperSceneEntries(GROUDON_FIRST, 'Groudon') },
+        {
+            id: 'act2-clash',
+            title: 'The Clash',
+            where: 'The square, the first entry after Kyogre and Groudon; told over black, the Sealed Coast at dusk (A2-3d, key scene; act2-shore-cutscenes.ts).',
+            beatId: 'act2.clash',
+            entries: [
+                stage('Black. The Sealed Coast at dusk, heard rather than seen.'),
+                ...table(L_CLASH.open, ACT2_SHORE_CAST),
+                stage('A blue flare and an orange one, at once: rain and sun across the dark.'),
+                ...table(L_CLASH.fight, ACT2_SHORE_CAST),
+                stage('A rumble that is thunder and an earthquake both. The screen shakes.'),
+                ...table(L_CLASH.silence, ACT2_SHORE_CAST),
+                stage('A green flare from straight above.'),
+                ...table(L_CLASH.sky, ACT2_SHORE_CAST),
+                ...table(L_CLASH.apart, ACT2_SHORE_CAST),
+                stage('The black lifts on the square. The weathers have stopped.'),
+                ...table(L_CLASH.close, ACT2_SHORE_CAST),
+            ],
+        },
+        {
+            id: 'act2-chime-sky',
+            title: 'Chime comes along again',
+            where: 'Sky Tower, floor 1, solo, while Rayquaza is due: Chime joins as a guest ally (story-guests.ts).',
+            dungeonId: 'sky-tower',
+            entries: guestLines(CHIME_SKY_TOWER_GUEST),
+        },
+        { id: 'act2-rayquaza', title: 'Rayquaza', where: 'Sky Tower boss floor, when Act 2 hands it its beat (A2-3e, key scene).', beatId: 'act2.rayquaza', dungeonId: 'sky-tower', entries: keeperSceneEntries(RAYQUAZA_FIRST, 'Rayquaza') },
+        {
+            id: 'act2-jirachi-day-2',
+            title: "Kecleon's wish (Jirachi, day 2)",
+            where: 'The square, the first entry on the next game day after day 1 (key scene).',
+            beatId: 'act2.jirachi-day-2',
+            entries: [
+                LATE,
+                stage('Green Kecleon leaves his counter and walks to the crossroads stone.'),
+                ...week(JIRACHI_WEEK_LINES.day2.ask),
+                stage('A long time.'),
+                ...week(JIRACHI_WEEK_LINES.day2.again),
+                stage('Jirachi is asleep again.'),
+                ...week(JIRACHI_WEEK_LINES.day2.after),
+            ],
+        },
+        {
+            id: 'act2-jirachi-day-3',
+            title: 'Chime and the star (Jirachi, day 3)',
+            where: 'The square, the first entry on the next game day after day 2 (key scene).',
+            beatId: 'act2.jirachi-day-3',
+            entries: [
+                LATE,
+                stage('Chime leaves the party post for a minute.'),
+                ...week(JIRACHI_WEEK_LINES.day3.visit),
+                stage('Jirachi wakes, looks at Chime, pulls a face, and goes back to sleep without a word.'),
+                ...week(JIRACHI_WEEK_LINES.day3.after.slice(0, 2)),
+                stage('Chime goes back to the post.'),
+                ...week(JIRACHI_WEEK_LINES.day3.after.slice(2)),
+            ],
+        },
+        {
+            id: 'act2-jirachi-day-4',
+            title: 'The Lantern Festival (Jirachi, day 4)',
+            where: 'The Landing pond, the evening of day 4, on arrival there (A2-4b, key scene; act2-festival-cutscene.ts). The square nudges; it is never pushed.',
+            beatId: 'act2.jirachi-day-4',
+            entries: [
+                stage('Night on the Landing. The town on the pier with paper lanterns.'),
+                ...table(L_FEST.open, ACT2_FESTIVAL_CAST),
+                stage('The lanterns go out over the pond (floatLanterns).'),
+                ...table(L_FEST.town, ACT2_FESTIVAL_CAST),
+                stage('Along the pier, the crowd: one lantern line each.'),
+                ...table(L_FEST.crowd, ACT2_FESTIVAL_CAST),
+                ...table(L_FEST.jirachi.slice(0, 3), ACT2_FESTIVAL_CAST),
+                choice(BLANK_LANTERN_CHOICE.id, BLANK_LANTERN_CHOICE.promptKey, {
+                    name: table(L_FEST.name, ACT2_FESTIVAL_CAST),
+                    song: table(L_FEST.song, ACT2_FESTIVAL_CAST),
+                    fit: table(L_FEST.fit, ACT2_FESTIVAL_CAST),
+                }, 'partner'),
+                stage("The Partner's lantern goes out with the others."),
+                when('if the team met Celebi (act2.celebi)', table(L_FEST.celebi, ACT2_FESTIVAL_CAST)),
+                ...table(L_FEST.close, ACT2_FESTIVAL_CAST),
+            ],
+        },
+        {
+            id: 'act2-jirachi-day-5',
+            title: "Whiscash's wish (Jirachi, day 5)",
+            where: 'The square, the first entry on the next game day after day 4 (key scene).',
+            beatId: 'act2.jirachi-day-5',
+            entries: [
+                LATE,
+                stage('Whiscash comes up the south road from the Landing.'),
+                ...week(JIRACHI_WEEK_LINES.day5.slice(0, 4)),
+                stage('A glint on one whisker.'),
+                ...week(JIRACHI_WEEK_LINES.day5.slice(4)),
+            ],
+        },
+        {
+            id: 'act2-jirachi-day-6',
+            title: 'The Partner almost wishes (Jirachi, day 6)',
+            where: 'The square at dusk, the first entry on the next game day after day 5 (key scene).',
+            beatId: 'act2.jirachi-day-6',
+            entries: [
+                LATE,
+                stage('Dusk. The Partner, alone with Jirachi on the crossroads stone.'),
+                ...week(JIRACHI_WEEK_LINES.day6.ask),
+                stage("Jirachi puts a paw over the Partner's mouth."),
+                ...week(JIRACHI_WEEK_LINES.day6.hush),
+            ],
+        },
+        {
+            id: 'act2-jirachi-walk',
+            title: 'Walk me home (Jirachi, day 7)',
+            where: 'Wish Cave, floor 1, solo, while day 7 is due: Jirachi joins as a guest ally and heals the team once a floor (story-guests.ts).',
+            dungeonId: 'wish-cave',
+            entries: [
+                ...guestLines(JIRACHI_GUEST),
+                stage('Each floor after the first: Jirachi wakes and heals the team. The first time:'),
+                { speaker: JIRACHI_GUEST.name, key: JIRACHI_GUEST.support!.firstLine.key },
+            ],
+        },
+        { id: 'act2-jirachi-day-7', title: "Jirachi's bed (Jirachi, day 7)", where: 'Wish Cave boss floor, the day after day 6 and after Sky Tower (A2-4c, key scene). No fight.', beatId: 'act2.jirachi-day-7', dungeonId: 'wish-cave', entries: keeperSceneEntries(JIRACHI_WISH_CAVE, 'Jirachi') },
+        { id: 'act2-uxie', title: 'Uxie, knowledge', where: 'Foggy Forest boss floor, once Movements 2 to 4 are done (A2-5a, key scene).', beatId: 'act2.uxie', dungeonId: 'foggy-forest', entries: keeperSceneEntries(UXIE_FIRST, 'Uxie') },
+        { id: 'act2-mesprit', title: 'Mesprit, emotion', where: 'Quicksand Cave boss floor, once Movements 2 to 4 are done (A2-5b, key scene).', beatId: 'act2.mesprit', dungeonId: 'quicksand-cave', entries: keeperSceneEntries(MESPRIT_FIRST, 'Mesprit') },
+        { id: 'act2-azelf', title: 'Azelf, willpower', where: 'Crystal Crossing boss floor, last of the three lakes (A2-5c, key scene).', beatId: 'act2.azelf', dungeonId: 'crystal-crossing', entries: keeperSceneEntries(AZELF_FIRST, 'Azelf') },
+        {
+            id: 'act2-old-well',
+            title: 'The old well',
+            where: 'The square at night, the first entry after the three lakes (A2-5d, key scene, act finale; act2-well-cutscene.ts).',
+            beatId: 'act2.old-well',
+            entries: [
+                stage('Night. The camera pans to the Old Well, in the plaza\'s bottom-right corner.'),
+                ...table(L_WELL.open, {}),
+                when('if you asked whose bell it was, on the hill (bell-response = ask)', table(L_WELL.bell, {})),
+                choice(WELL_REPLY_CHOICE.id, WELL_REPLY_CHOICE.promptKey, { unwish: [], met: [], sit: table(L_WELL.sit, {}) }, 'partner'),
+                ...table(L_WELL.close, {}),
+                stage('The act card: "Act 2: The Toll. Complete." (ActCompleteDialogComponent).'),
+            ],
+        },
+        { id: 'revisit-kyogre', title: 'Kyogre, again', where: "Stormy Sea boss floor, every visit after Act 2's scene (KYOGRE_REVISIT).", dungeonId: 'stormy-sea', entries: keeperSceneEntries(KYOGRE_REVISIT, 'Kyogre') },
+        { id: 'revisit-groudon', title: 'Groudon, again', where: "Magma Cavern boss floor, every visit after Act 2's scene (GROUDON_REVISIT).", dungeonId: 'magma-cavern', entries: keeperSceneEntries(GROUDON_REVISIT, 'Groudon') },
+        { id: 'revisit-rayquaza', title: 'Rayquaza, again', where: "Sky Tower boss floor, every visit after Act 2's scene (RAYQUAZA_REVISIT).", dungeonId: 'sky-tower', entries: keeperSceneEntries(RAYQUAZA_REVISIT, 'Rayquaza') },
+        { id: 'revisit-jirachi', title: "Jirachi's dream", where: "Wish Cave boss floor, every visit after day 7: Jirachi sleeps, and one of its dreams fights (JIRACHI_REVISIT).", dungeonId: 'wish-cave', entries: keeperSceneEntries(JIRACHI_REVISIT, 'Jirachi') },
+        { id: 'revisit-uxie', title: 'Uxie, again', where: "Foggy Forest boss floor, every visit after Act 2's scene (UXIE_REVISIT).", dungeonId: 'foggy-forest', entries: keeperSceneEntries(UXIE_REVISIT, 'Uxie') },
+        { id: 'revisit-mesprit', title: 'Mesprit, again', where: "Quicksand Cave boss floor, every visit after Act 2's scene (MESPRIT_REVISIT).", dungeonId: 'quicksand-cave', entries: keeperSceneEntries(MESPRIT_REVISIT, 'Mesprit') },
+        { id: 'revisit-azelf', title: 'Azelf, again', where: "Crystal Crossing boss floor, every visit after Act 2's scene (AZELF_REVISIT).", dungeonId: 'crystal-crossing', entries: keeperSceneEntries(AZELF_REVISIT, 'Azelf') },
+        planned('act2-epilogue-mewtwo', 'Epilogue: Mewtwo pays off', 'Western Cave, after the act card (A2-5e).', undefined,
+            '"So. You found who called you." "It was the small one."'),
+        {
+            id: 'act2-epilogue-kecleon-dinner',
+            title: "Epilogue: the Kecleon brothers' dinner",
+            where: 'The square at dusk, the first entry after the act card (A2-5e, the epilogue campaign; act2-kecleon-dinner.ts). Plays for every save until the Kecleon board quest exists.',
+            beatId: KECLEON_DINNER_BEAT,
+            entries: [
+                stage('Dusk. The camera on the green Kecleon shop; one table between the two shops.'),
+                ...table(ACT2_DINNER_LINES.open, ACT2_DINNER_CAST),
+                ...table(ACT2_DINNER_LINES.table, ACT2_DINNER_CAST),
+                ...table(ACT2_DINNER_LINES.meal, ACT2_DINNER_CAST),
+                stage('The dusk lifts: the next morning.'),
+                ...table(ACT2_DINNER_LINES.morning, ACT2_DINNER_CAST),
+                ...table(ACT2_DINNER_LINES.close, ACT2_DINNER_CAST),
+            ],
+        },
+        {
+            id: 'act2-epilogue-ampharos',
+            title: 'Epilogue: Ampharos goes to Saltlight',
+            where: 'The Landing, on arrival after the act card, told over black (A2-5e, the epilogue campaign; act2-saltlight-epilogue.ts). Saltlight has no map yet; never pushed, the square nudges.',
+            beatId: SALTLIGHT_EPILOGUE_BEAT,
+            entries: [
+                stage('Black. Saltlight at dusk, up the coast.'),
+                ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.open, ACT2_SALTLIGHT_EPILOGUE_CAST),
+                ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.meet, ACT2_SALTLIGHT_EPILOGUE_CAST),
+                stage('The lamp flares in the dark, brighter than before.'),
+                ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.lit, ACT2_SALTLIGHT_EPILOGUE_CAST),
+                stage('The second bell. The light holds.'),
+                ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.bell, ACT2_SALTLIGHT_EPILOGUE_CAST),
+                ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.thanks, ACT2_SALTLIGHT_EPILOGUE_CAST),
+                stage('The black lifts on the Landing.'),
+                ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.close, ACT2_SALTLIGHT_EPILOGUE_CAST),
+            ],
+        },
+    ],
+};
+
+// ─── Act 3 (doc 70), Movements 0 to 3 built, 4 to 7 planned ───
+
+const A3 = ACT3_SQUARE_LINES;
+const t3 = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT3_SQUARE_CAST);
+const N = ACT3_NORTH_LINES;
+const n3 = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT3_NORTH_CAST);
+
+/** The refusal, as the reader shows it: the well's option is labelled by `well-reply`. */
+const REFUSAL_SCRIPT: ScriptChoice = {
+    choiceId: REFUSAL_CHOICE.id,
+    promptKey: REFUSAL_CHOICE.prompt,
+    speaker: 'partner',
+    options: [
+        { id: 'trade', key: optionLabelKey(REFUSAL_CHOICE.prompt, 'trade'), replies: [] },
+        ...REFUSAL_WELL_LINES.map(reply => ({
+            id: 'well',
+            key: optionLabelKey(REFUSAL_CHOICE.prompt, `well-${reply}`),
+            replies: [stage(`(offered when the hero answered the well "${reply}", well-reply)`)],
+        })),
+        { id: 'door', key: optionLabelKey(REFUSAL_CHOICE.prompt, 'door'), replies: [stage('The Partner says nothing at all.')] },
+    ],
+};
+
+const ACT3: ScriptSection = {
+    id: 'act3',
+    title: 'Act 3 · Not Chosen. Called.',
+    scenes: [
+        {
+            id: 'act3-square-skips',
+            title: 'The square skips',
+            where: 'The square, the first entry after the Kecleon dinner (A3-0a, trimmable; act3-square-cutscenes.ts).',
+            beatId: 'act3.square-skips',
+            entries: [
+                stage('The light stutters: dusk, dawn, night, then the right hour (a scripted grade). A shake.'),
+                ...t3(A3.skips.open),
+                stage('A "?" over the green Kecleon, a "!" over the purple one.'),
+                ...t3(A3.skips.side),
+                stage('Another shake.'),
+                ...t3(A3.skips.back),
+                when('after the Kecleon dinner (A2-5e; stands in for kecleon-messages)', t3(A3.skips.dinner), t3(A3.skips.alone)),
+                ...t3(A3.skips.persian),
+            ],
+        },
+        {
+            id: 'act3-refrain',
+            title: 'The Refrain',
+            where: 'The square, the entry after the stutter (A3-0b, key scene; act3-square-cutscenes.ts).',
+            beatId: 'act3.briefing',
+            entries: [
+                stage("Team Charm's theme. Alakazam, Charizard and Tyranitar walk in by the gate."),
+                ...t3(A3.refrain.arrive),
+                ...t3(A3.refrain.east),
+                stage('Alakazam unrolls the map: a "?" over him.'),
+                ...t3(A3.refrain.map),
+                stage('They leave by the gate.'),
+                ...t3(A3.refrain.after),
+            ],
+        },
+        {
+            id: 'act3-corsola-notice',
+            title: 'Corsola has stopped selling',
+            where: 'The board, from the Refrain until Palkia (A3-0c, a notice; board-notices.ts).',
+            entries: [narrator('story.act3.corsola.notice')],
+        },
+        {
+            id: 'act3-halfturn',
+            title: 'Halfturn',
+            where: 'The square, the entry after the Refrain, told over black: there is no Halfturn map yet (A3-1a, trimmable).',
+            beatId: 'act3.halfturn',
+            entries: [stage('Black.'), ...t3(A3.halfturn.open), ...t3(A3.halfturn.ferry), ...t3(A3.halfturn.town), stage('The black lifts.')],
+        },
+        { id: 'act3-dialga', title: 'Dialga', where: 'Temporal Tower boss floor, when Act 3 hands it its beat (A3-1b, key scene).', beatId: 'act3.dialga', dungeonId: 'temporal-tower', entries: keeperSceneEntries(DIALGA_FIRST, 'Dialga') },
+        {
+            id: 'act3-corsola-bound',
+            title: 'Corsola, mochi-bound',
+            where: 'Spacial Rift floor 12, a mid-run mini-boss in the stairs\' room (doc 70 §8.1, trimmable; floor-encounter.ts).',
+            beatId: 'act3.corsola-bound',
+            dungeonId: 'spacial-rift',
+            entries: mochiEntries(CORSOLA_BOUND, 'Corsola'),
+        },
+        { id: 'act3-palkia', title: 'Palkia', where: 'Spacial Rift boss floor, when Act 3 hands it its beat (A3-1c, key scene).', beatId: 'act3.palkia', dungeonId: 'spacial-rift', entries: keeperSceneEntries(PALKIA_FIRST, 'Palkia') },
+        { id: 'act3-phione', title: 'Phione', where: 'Miracle Sea boss floor, when Act 3 hands it its beat (optional, comedy).', beatId: 'act3.phione', dungeonId: 'miracle-sea', entries: keeperSceneEntries(PHIONE_FIRST, 'Phione') },
+        {
+            id: 'act3-hour-before',
+            title: 'The Hour Before',
+            where: 'The square, the entry after both Movement 1 Keepers, told over black at dusk (A3-2a, key scene, personal; act3-square-cutscenes.ts). No summit set or door prop yet.',
+            beatId: 'act3.offer',
+            entries: [
+                stage('Black. The top of Temporal Tower at dusk. No music while they argue.'),
+                ...t3(A3.offer.open),
+                ...t3(A3.offer.quarrel),
+                ...t3(A3.offer.lane),
+                ...t3(A3.offer.offer),
+                stage('An amber glow comes up in the dark: the door of dusk.'),
+                ...t3(A3.offer.door),
+                stage('Four seconds of silence, no box.'),
+                ...t3(A3.offer.threshold),
+                stage("The refusal, in the Partner's voice (the prompt carries the Partner's portrait)."),
+                REFUSAL_SCRIPT,
+                ...t3(A3.offer.shut),
+                ...t3(A3.offer.hold),
+                ...t3(A3.offer.close),
+            ],
+        },
+        {
+            id: 'act3-long-walk',
+            title: 'The Long Walk',
+            where: 'The square, the first entry at or after the next dusk (A3-2b, key scene; the real-time wait, doc 70 §15.3). Told in an evening grade.',
+            beatId: 'act3.long-walk',
+            entries: [
+                stage('Dusk tint (night tint after 21:00).'),
+                ...t3(A3.longWalk.open),
+                ...t3(A3.longWalk.count),
+                ...t3(A3.longWalk.chime),
+                when('if the team took the cracked ember at Mt. Faraway (faraway-ember = take)', t3(A3.longWalk.ember)),
+                ...t3(A3.longWalk.give),
+                ...t3(A3.longWalk.hand),
+                when('at night only', t3(A3.longWalk.night)),
+            ],
+        },
+        {
+            id: 'act3-empty-post',
+            title: 'The empty post',
+            where: 'The square, the morning after (A3-3a, key scene). Zangoose keeps the party post from here (party-post-keeper.ts).',
+            beatId: 'act3.empty-post',
+            entries: [
+                stage('No Chimecho at the party post.'),
+                ...t3(A3.emptyPost.open),
+                stage('Zangoose stands at the post.'),
+                ...t3(A3.emptyPost.crowd),
+                stage('Nib drifts down from the roof.'),
+                ...t3(A3.emptyPost.nib),
+                when('if the team reported Team Rascal (rascal-report = report)', t3(A3.emptyPost.report), t3(A3.emptyPost.let)),
+                ...t3(A3.emptyPost.bell),
+                stage('Zangoose stays behind the counter.'),
+            ],
+        },
+        {
+            id: 'act3-stash',
+            title: 'The stash',
+            where: "Team Rascal's hideout behind the old mill, told over black from the square (A3-3b, key scene). No hideout set yet.",
+            beatId: 'act3.stash',
+            entries: [
+                stage('Black.'),
+                ...t3(A3.stash.open),
+                stage("The labels, one by one (a list panel with portraits is doc 70 §14 item 7)."),
+                ...t3(A3.stash.labels),
+                ...t3(A3.stash.bell),
+                ...t3(A3.stash.why),
+                ...t3(A3.stash.slips),
+                when('if the team reported Team Rascal (rascal-report = report)', t3(A3.stash.report)),
+                ...t3(A3.stash.decided),
+            ],
+        },
+        {
+            id: 'act3-soul-dew',
+            title: 'The Soul Dew',
+            where: "Spinda's Café in the Guild Grounds, on arrival after the stash (A3-3c, trimmable; act3-soul-dew-cutscene.ts). Never pushed; the square nudges.",
+            beatId: SOUL_DEW_BEAT,
+            entries: [
+                ...table(ACT3_SOUL_DEW_LINES.open, ACT3_SOUL_DEW_CAST),
+                when('if Latias went with the team (latias-home = come)', table(ACT3_SOUL_DEW_LINES.come, ACT3_SOUL_DEW_CAST), table(ACT3_SOUL_DEW_LINES.stay, ACT3_SOUL_DEW_CAST)),
+                ...table(ACT3_SOUL_DEW_LINES.form, ACT3_SOUL_DEW_CAST),
+            ],
+        },
+        {
+            id: 'act3-chime-climb',
+            title: 'Up to the waystation',
+            where: 'The square, every entry after the stash until the climb (the way into A3-3d). A party is told the climb is for two.',
+            beatId: 'act3.chime',
+            entries: [
+                choice(CHIME_CLIMB_CHOICE.id, CHIME_CLIMB_CHOICE.prompt, {
+                    go: [...t3(A3.climb.go), stage('Into the Skyreach story run.')],
+                    later: t3(A3.climb.later),
+                }, 'partner'),
+                when('in a party', t3(A3.climb.company)),
+            ],
+        },
+        {
+            id: 'act3-chime',
+            title: 'Under the waystation bell',
+            where: 'Skyreach Steps at night, a one-floor story run, its boss floor (A3-3d, key scene; story-runs.config.ts). Chime falling plays act3.chime.',
+            dungeonId: SKYREACH_BELL_ID,
+            entries: keeperSceneEntries(CHIME_BELL, 'Chime'),
+        },
+        {
+            id: 'act3-nib',
+            title: 'Nib',
+            where: 'The square, the morning after Chime, told over black and gray (A3-4a, key scene). No music.',
+            beatId: 'act3.nib',
+            entries: [
+                stage('Black, a graypatch gray through it.'),
+                ...t3(A3.nib.open),
+                ...t3(A3.nib.shelf),
+                ...t3(A3.nib.sit),
+                choice(NIB_NICKNAME_CHOICE.id, NIB_NICKNAME_CHOICE.prompt, {
+                    keepsake: [],
+                    tag: [],
+                    'hey-you': t3(A3.nib.heyYou),
+                }, 'Sableye'),
+                { ...t3(A3.nib.tried)[0], params: { nib: 'Keepsake' } },
+                stage('From here the nameplate reads "▯ " and the nickname.'),
+                ...t3(A3.nib.after),
+            ],
+        },
+        { id: 'revisit-dialga', title: 'Dialga, again', where: "Temporal Tower boss floor, every visit after Act 3's scene (DIALGA_REVISIT).", dungeonId: 'temporal-tower', entries: keeperSceneEntries(DIALGA_REVISIT, 'Dialga') },
+        { id: 'revisit-palkia', title: 'Palkia, again', where: "Spacial Rift boss floor, every visit after Act 3's scene (PALKIA_REVISIT).", dungeonId: 'spacial-rift', entries: keeperSceneEntries(PALKIA_REVISIT, 'Palkia') },
+        { id: 'revisit-phione', title: 'Phione, again', where: "Miracle Sea boss floor, every visit after Act 3's scene (PHIONE_REVISIT).", dungeonId: 'miracle-sea', entries: keeperSceneEntries(PHIONE_REVISIT, 'Phione') },
+        // ─── Movements 4 to 7 (doc 70 §7 to §10), part 2 ───
+        {
+            id: 'act3-return-to-sender',
+            title: 'Return to sender',
+            where: 'The square, the entry after A3-4a, a montage over black (A3-4b, trimmable). The return jobs are not board missions yet.',
+            beatId: 'act3.return-to-sender',
+            entries: [stage('Black.'), ...n3(N.returns.open), ...n3(N.returns.shell), ...n3(N.returns.after)],
+        },
+        {
+            id: 'act3-worst-oath',
+            title: 'The worst oath',
+            where: 'The guild desk, any visit after A3-4a (A3-4c, trimmable).',
+            beatId: 'act3.worst-oath',
+            entries: [...n3(N.oath.open), ...n3(N.oath.words), when('rascal-report = report', n3(N.oath.report))],
+        },
+        { id: 'act3-giratina', title: 'Giratina', where: 'World Abyss boss floor (A3-4d, key scene; yveltal-question).', beatId: 'act3.giratina', dungeonId: 'world-abyss', entries: keeperSceneEntries(GIRATINA_FIRST, 'Giratina') },
+        {
+            id: 'act3-grief-talk',
+            title: 'The grief talk',
+            where: 'The square under a night grade, the entry after Giratina (A3-4e, key scene).',
+            beatId: 'act3.grief-talk',
+            entries: [
+                stage('Night tint.'),
+                ...n3(N.grief.open),
+                ...n3(N.grief.ask),
+                when('yveltal-question = deny', n3(N.grief.deny)),
+                when('yveltal-question = silent', n3(N.grief.silent)),
+                ...n3(N.grief.talk),
+            ],
+        },
+        { id: 'act3-regigigas', title: 'Regigigas', where: 'Concealed Ruins boss floor (optional; the cipher payoff).', beatId: 'act3.regigigas', dungeonId: 'concealed-ruins', entries: keeperSceneEntries(REGIGIGAS_FIRST, 'Regigigas') },
+        {
+            id: 'act3-star-dreaming',
+            title: 'A star, dreaming',
+            where: 'The Nightmare floor 6, a sleeper in the stairs\' room (A3-5c, trimmable, nothing reads it; floor-encounter.ts).',
+            beatId: 'act3.star-dreaming',
+            dungeonId: 'the-nightmare',
+            entries: [
+                stage('Jirachi asleep on a stone, beside the stairs. The floor music stops as the team walks in.'),
+                ...keeperBlock(JIRACHI_DREAMING, JIRACHI_DREAMING.intro, 'Jirachi'),
+                stage('It waits for a wave: any emote of the player\'s, or the Partner waves after a few seconds.'),
+                when('no emote in time', [narrator(JIRACHI_PARTNER_WAVE_KEY)]),
+                ...keeperBlock(JIRACHI_DREAMING, JIRACHI_DREAMING.outro, 'Jirachi'),
+            ],
+        },
+        { id: 'act3-wingull-bound', title: 'A Wingull twin, mochi-bound', where: 'The Nightmare floor 9, a mid-run mini-boss, sleepwalking (doc 70 §8.1, trimmable; floor-encounter.ts).', beatId: 'act3.wingull-bound', dungeonId: 'the-nightmare', entries: mochiEntries(WINGULL_BOUND, 'Wingull') },
+        { id: 'act3-cresselia', title: 'Cresselia', where: 'The Nightmare boss floor (A3-5a).', beatId: 'act3.cresselia', dungeonId: 'the-nightmare', entries: keeperSceneEntries(CRESSELIA_FIRST, 'Cresselia') },
+        { id: 'act3-pachirisu-bound', title: 'Pachirisu, mochi-bound', where: 'Dark Crater floor 14, a mid-run mini-boss (doc 70 §8.1, trimmable; floor-encounter.ts).', beatId: 'act3.pachirisu-bound', dungeonId: 'dark-crater', entries: mochiEntries(PACHIRISU_BOUND, 'Pachirisu') },
+        {
+            id: 'act3-mochi-home',
+            title: 'The mochi-bound, back home',
+            where: 'The board and the square after each is freed (doc 70 §8.1; board-notices.ts, square-pois.ts).',
+            entries: [
+                when('act3.corsola-bound', [stage('The board, once.'), narrator('story.act3.twins-corsola.notice')]),
+                when('act3.wingull-bound', [
+                    stage('The board, once: two notices side by side.'),
+                    narrator('story.act3.twin-delivering.notice'),
+                    narrator('story.act3.twin-awake.notice'),
+                ]),
+                when('act3.pachirisu-bound, until the map', [stage('Pachirisu, in the flowers on the north road.'), narrator('story.square.townsfolk.pachirisu.4'), narrator('story.square.townsfolk.pachirisu.5')]),
+            ],
+        },
+        { id: 'act3-darkrai', title: 'Darkrai', where: 'Dark Crater boss floor (A3-5b, key scene; darkrai-verdict).', beatId: 'act3.darkrai', dungeonId: 'dark-crater', entries: keeperSceneEntries(DARKRAI_FIRST, 'Darkrai') },
+        { id: 'act3-arceus', title: 'Arceus', where: 'Hidden Land boss floor (A3-6a, key scene; Vow 2).', beatId: 'act3.arceus', dungeonId: 'hidden-land', entries: keeperSceneEntries(ARCEUS_FIRST, 'Arceus') },
+        { id: 'act3-shaymin', title: 'Shaymin', where: 'Sky Peak Summit boss floor (optional).', beatId: 'act3.shaymin', dungeonId: 'sky-peak-summit', entries: keeperSceneEntries(SHAYMIN_FIRST, 'Shaymin') },
+        {
+            id: 'act3-road-north',
+            title: 'The Observatory',
+            where: 'Told over black with snow light from the square (A3-7a, key scene). No Observatory map yet.',
+            beatId: 'act3.the-road-north',
+            entries: [stage('Black, a cold white flare.'), ...n3(N.observatory.open), ...n3(N.observatory.talk), ...n3(N.observatory.doors)],
+        },
+        { id: 'act3-reshiram', title: 'Reshiram', where: 'Wyvern Hill boss floor, if it is the first door taken (A3-7b).', beatId: 'act3.reshiram', dungeonId: 'wyvern-hill', entries: keeperSceneEntries(RESHIRAM_FIRST, 'Reshiram') },
+        { id: 'act3-zekrom', title: 'Zekrom', where: 'Far Amp Plains boss floor, if it is the first door taken (A3-7b).', beatId: 'act3.zekrom', dungeonId: 'far-amp-plains', entries: keeperSceneEntries(ZEKROM_FIRST, 'Zekrom') },
+        {
+            id: 'act3-charizard-goes',
+            title: 'Charizard goes',
+            where: 'The square under a dawn grade (A3-7c, key scene). Records north-dragon from the dragon that played.',
+            beatId: 'act3.charizard-goes',
+            entries: [
+                stage('Dawn tint.'),
+                ...n3(N.charizardGoes.open),
+                ...n3(N.charizardGoes.talk),
+                when('north-dragon = reshiram', n3(N.charizardGoes.reshiram)),
+                when('north-dragon = zekrom', n3(N.charizardGoes.zekrom)),
+                ...n3(N.charizardGoes.last),
+                ...n3(N.charizardGoes.gone),
+                ...n3(N.charizardGoes.stay),
+            ],
+        },
+        { id: 'act3-kyurem', title: 'Kyurem', where: 'Vast Ice Mountain boss floor (A3-7d, key scene).', beatId: 'act3.kyurem', dungeonId: 'vast-ice-mountain', entries: keeperSceneEntries(KYUREM_FIRST, 'Kyurem') },
+        {
+            id: 'act3-map',
+            title: 'The map',
+            where: 'The square entry after Kyurem, with the eight required dungeons cleared; over black and graypatch gray (A3-7e, key scene). Then the act card.',
+            beatId: 'act3.map',
+            entries: [
+                stage('Black, gray; wind only.'),
+                ...n3(N.map.open),
+                ...n3(N.map.hold),
+                stage('Silenced mid-sentence: the same box again, the nameplate ▯▯▯.'),
+                ...n3(N.map.silenced),
+                ...n3(N.map.grey),
+                ...n3(N.map.boss),
+                ...n3(N.map.after),
+                ...n3(N.map.walk),
+                stage('The act card: ACT 3: NOT CHOSEN. CALLED. Complete.'),
+            ],
+        },
+        {
+            id: 'act3-epilogue-charizard-letter',
+            title: "Epilogue: Charizard's letter",
+            where: 'The square, the entry after the card, at the board (doc 70 §10.1).',
+            beatId: 'act3.epilogue.charizard-letter',
+            entries: [
+                ...n3(N.letter.open),
+                ...n3(N.letter.text),
+                when('north-dragon = reshiram', n3(N.letter.reshiram)),
+                when('north-dragon = zekrom', n3(N.letter.zekrom)),
+            ],
+        },
+        {
+            id: 'act3-epilogue-charter',
+            title: 'Epilogue: the OVERDUE charter',
+            where: "The square, the entry after the letter, at Persian's bank (doc 70 §10.1; alakazam-charter). Pay only with 1,000 Poké.",
+            beatId: 'act3.epilogue.charter',
+            entries: [
+                ...n3(N.charter.open),
+                when('fewer than 1,000 Poké', n3(N.charter.short)),
+                choice(ALAKAZAM_CHARTER_CHOICE.id, ALAKAZAM_CHARTER_CHOICE.prompt, { pay: n3(N.charter.pay), leave: n3(N.charter.leave) }, 'hero'),
+            ],
+        },
+        { id: 'revisit-giratina', title: 'Giratina, again', where: "World Abyss boss floor, every visit after Act 3's scene.", dungeonId: 'world-abyss', entries: keeperSceneEntries(GIRATINA_REVISIT, 'Giratina') },
+        { id: 'revisit-regigigas', title: 'Regigigas, again', where: "Concealed Ruins boss floor, every visit after Act 3's scene.", dungeonId: 'concealed-ruins', entries: keeperSceneEntries(REGIGIGAS_REVISIT, 'Regigigas') },
+        { id: 'revisit-cresselia', title: 'Cresselia, again', where: "The Nightmare boss floor, every visit after Act 3's scene.", dungeonId: 'the-nightmare', entries: keeperSceneEntries(CRESSELIA_REVISIT, 'Cresselia') },
+        { id: 'revisit-darkrai', title: 'Darkrai, again', where: "Dark Crater boss floor, every visit after Act 3's scene.", dungeonId: 'dark-crater', entries: keeperSceneEntries(DARKRAI_REVISIT, 'Darkrai') },
+        { id: 'revisit-arceus', title: 'Arceus, again', where: "Hidden Land boss floor, every visit after Act 3's scene.", dungeonId: 'hidden-land', entries: keeperSceneEntries(ARCEUS_REVISIT, 'Arceus') },
+        { id: 'revisit-shaymin', title: 'Shaymin, again', where: "Sky Peak Summit boss floor, every visit after Act 3's scene.", dungeonId: 'sky-peak-summit', entries: keeperSceneEntries(SHAYMIN_REVISIT, 'Shaymin') },
+        { id: 'revisit-reshiram', title: 'Reshiram, again', where: 'Wyvern Hill boss floor, every visit after its scene.', dungeonId: 'wyvern-hill', entries: keeperSceneEntries(RESHIRAM_REVISIT, 'Reshiram') },
+        { id: 'revisit-zekrom', title: 'Zekrom, again', where: 'Far Amp Plains boss floor, every visit after its scene.', dungeonId: 'far-amp-plains', entries: keeperSceneEntries(ZEKROM_REVISIT, 'Zekrom') },
+        { id: 'revisit-kyurem', title: 'Kyurem, again', where: "Vast Ice Mountain boss floor, every visit after Act 3's scene.", dungeonId: 'vast-ice-mountain', entries: keeperSceneEntries(KYUREM_REVISIT, 'Kyurem') },
+    ],
+};
+
+const A4 = ACT4_SQUARE_LINES;
+const t4 = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT4_SQUARE_CAST);
+const F4 = ACT4_FESTIVAL_LINES;
+const t4f = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT4_FESTIVAL_CAST);
+const DESCENT = (floors: number, full: number) => stage(`A story descent: ${floors} of ${full} floors. The stairs below the Keeper are roped off.`);
+
+const ACT4: ScriptSection = {
+    id: 'act4',
+    title: 'Act 4 · The Silent Chasm',
+    scenes: [
+        {
+            id: 'act4-two-seats',
+            title: 'Two seats',
+            where: "The square, the entry after Charizard's letter and the charter (A4-0a, key scene; act4-square-cutscenes.ts). Portraits only: no staged Tyranitar, no guest ally yet.",
+            beatId: 'act4.two-seats',
+            entries: [
+                ...t4(A4.twoSeats.open),
+                ...t4(A4.twoSeats.starly),
+                ...t4(A4.twoSeats.map),
+                ...t4(A4.twoSeats.margin),
+                stage('Trimmed as doc 71 §3 allows: Tyranitar stays on the stone ("Come with us" waits for the guest ally).'),
+                ...t4(A4.twoSeats.road),
+            ],
+        },
+        {
+            id: 'act4-harrowfield',
+            title: 'Harrowfield',
+            where: 'The square, the entry after Two seats, told over black: there is no Harrowfield map yet (A4-1a, trimmable). The beat is the shrine carrot.',
+            beatId: 'act4.harrowfield',
+            entries: [stage('Black.'), ...t4(A4.harrowfield.open), ...t4(A4.harrowfield.carrot), ...t4(A4.harrowfield.village), stage('The black lifts.')],
+        },
+        {
+            id: 'act4-calyrex',
+            title: 'Calyrex: the steeds, the meal, the crossing',
+            where: "Apple Woods boss floor, when Act 4 hands it its beat (A4-1b, key scene, personal). Calyrex's prompt is one option; the crossing is told over black.",
+            beatId: 'act4.calyrex',
+            dungeonId: 'apple-woods',
+            entries: [DESCENT(20, 59), ...keeperSceneEntries(CALYREX_FIRST, 'Calyrex')],
+        },
+        {
+            id: 'act4-hold-it',
+            title: 'Hold it for me',
+            where: 'The square, the entry after Calyrex, under a night grade to "At the End of the Day" (A4-1c, key scene).',
+            beatId: 'act4.hold-it',
+            entries: [stage('Night tint.'), ...t4(A4.holdIt.open), ...t4(A4.holdIt.talk)],
+        },
+        {
+            id: 'act4-enamorus',
+            title: 'Enamorus',
+            where: 'Tiny Meadow boss floor, when Act 4 hands it its beat (A4-1d, optional). The ribbon is the beat having played.',
+            beatId: 'act4.enamorus',
+            dungeonId: 'tiny-meadow',
+            entries: [DESCENT(15, 56), ...keeperSceneEntries(ENAMORUS_FIRST, 'Enamorus')],
+        },
+        {
+            id: 'act4-lastlight',
+            title: 'Lastlight',
+            where: 'The square, the entry after Hold it for me, told over black: there is no Lastlight map yet (A4-2a, trimmable).',
+            beatId: 'act4.lastlight',
+            entries: [stage('Black.'), ...t4(A4.lastlight.open), ...t4(A4.lastlight.lamp), ...t4(A4.lastlight.board), stage('The black lifts.')],
+        },
+        {
+            id: 'act4-okidogi',
+            title: 'Okidogi',
+            where: 'Rock Path boss floor (A4-2b, key scene). The chain snap is narrated: no overlay yet.',
+            beatId: 'act4.okidogi',
+            dungeonId: 'rock-path',
+            entries: [DESCENT(15, 75), ...keeperSceneEntries(OKIDOGI_FIRST, 'Okidogi')],
+        },
+        {
+            id: 'act4-munkidori',
+            title: 'Munkidori',
+            where: 'Side Path boss floor (A4-2c, key scene).',
+            beatId: 'act4.munkidori',
+            dungeonId: 'side-path',
+            entries: [DESCENT(15, 77), ...keeperSceneEntries(MUNKIDORI_FIRST, 'Munkidori')],
+        },
+        {
+            id: 'act4-fezandipiti',
+            title: 'Fezandipiti',
+            where: 'Forest Path boss floor (A4-2d, key scene).',
+            beatId: 'act4.fezandipiti',
+            dungeonId: 'forest-path',
+            entries: [DESCENT(15, 81), ...keeperSceneEntries(FEZANDIPITI_FIRST, 'Fezandipiti')],
+        },
+        {
+            id: 'act4-masks',
+            title: 'Kirlia and the three masks',
+            where: 'The square, the entry after the third Path, told over black (doc 71 §5, trimmable).',
+            beatId: 'act4.masks',
+            entries: [stage('Black.'), ...t4(A4.masks.open), ...t4(A4.masks.talk), stage('The black lifts.')],
+        },
+        {
+            id: 'act4-ogerpon',
+            title: 'Ogerpon',
+            where: 'Uproar Forest boss floor (A4-3a, key scene). The hiding is narrated: no boss-less boss floor yet.',
+            beatId: 'act4.ogerpon',
+            dungeonId: 'uproar-forest',
+            entries: [DESCENT(20, 85), ...keeperSceneEntries(OGERPON_FIRST, 'Ogerpon')],
+        },
+        {
+            id: 'act4-terapagos',
+            title: 'Terapagos',
+            where: 'Crystal Cave Depths boss floor (A4-3b, optional). The Stellar Lamp is the beat having played.',
+            beatId: 'act4.terapagos',
+            dungeonId: 'crystal-cave-depths',
+            entries: [DESCENT(20, 91), ...keeperSceneEntries(TERAPAGOS_FIRST, 'Terapagos')],
+        },
+        {
+            id: 'act4-festival',
+            title: 'Lantern Festival #2',
+            where: "Whiscash's pond at the Landing, evening, on arrival there (A4-4a, key scene; act4-festival-cutscene.ts). Found there, never pushed.",
+            beatId: 'act4.festival',
+            entries: [
+                stage('Night on the Landing.'),
+                ...t4f(F4.open),
+                stage('The lanterns go out over the pond (floatLanterns).'),
+                when('bidoof-savings = refuse', t4f(F4.bidoofRefuse), t4f(F4.bidoofTake)),
+                ...t4f(F4.town),
+                when('if the Kecleon dinner played (act2.epilogue.kecleon-dinner)', t4f(F4.kecleonDinner), t4f(F4.kecleonApart)),
+                when('latias-home = stay', t4f(F4.latiasStay), t4f(F4.latiasCome)),
+                ...t4f(F4.guests),
+                when('if the team met Celebi (act2.celebi)', t4f(F4.celebi)),
+                ...t4f(F4.jirachi),
+                when('blank-lantern = name', t4f(F4.name)),
+                when('blank-lantern = song', t4f(F4.song)),
+                when('blank-lantern = fit (or unanswered)', t4f(F4.fit)),
+                when('if the team has the ribbon (act4.enamorus)', t4f(F4.ribbon)),
+                ...t4f(F4.hero),
+                stage('The Lamp oath: a narrated line, not the choral box (doc 71 §15 item 20).'),
+                ...t4f(F4.oath),
+                ...t4f(F4.close),
+            ],
+        },
+        {
+            id: 'act4-walk',
+            title: 'The walk to the gate',
+            where: 'The square, the game day after the festival (A4-4b, trimmable; the real-time wait). Opens the Chasm on the map road.',
+            beatId: 'act4.walk',
+            entries: [
+                ...t4(A4.walk.open),
+                ...t4(A4.walk.well),
+                when('faraway-ember = take', t4(A4.walk.ember)),
+                ...t4(A4.walk.town),
+                ...t4(A4.walk.gate),
+            ],
+        },
+        {
+            id: 'act4-mouth',
+            title: 'The mouth',
+            where: 'Silent Chasm B1F, a story floor encounter (A4-5a, key scene).',
+            beatId: 'act4.mouth',
+            dungeonId: 'silent-chasm',
+            entries: [DESCENT(40, 99), ...keeperSceneEntries(DARKRAI_MOUTH, 'Darkrai')],
+        },
+        {
+            id: 'act4-lost-and-found',
+            title: 'The Lost and Found',
+            where: "Silent Chasm B20F, the descent's halfway floor, a story floor encounter (A4-5b, trimmable). No guest ally: Chime counts two.",
+            beatId: 'act4.lost-and-found',
+            dungeonId: 'silent-chasm',
+            entries: keeperSceneEntries(CHIME_LOST_AND_FOUND, 'Chime'),
+        },
+        {
+            id: 'act4-pecharunt',
+            title: 'Pecharunt: the hoard, the unbinding, the farewell, the credits',
+            where: "Silent Chasm B40F, the descent's Keeper (A4-5c to A4-6a, key scenes). Phase 1 is one fight with the re-bound Loyal Three as its crew (loyal-mercy lowers each one's HP, solo); everything after it reads this client's own save. act4.unbinding and act4.farewell are recorded after Pecharunt's own beat, each only where due (personal).",
+            beatId: 'act4.pecharunt',
+            dungeonId: 'silent-chasm',
+            entries: keeperSceneEntries(PECHARUNT_FIRST, 'Pecharunt'),
+        },
+        {
+            id: 'act4-unbinding',
+            title: 'The unbinding',
+            where: "Inside Pecharunt's scene, after Phase 1 (A4-5c, key scene, personal). Recorded after act4.pecharunt, only where due on this save.",
+            beatId: 'act4.unbinding',
+            dungeonId: 'silent-chasm',
+            entries: [stage("Played by Pecharunt's scene above, from Phase 2 to \"Keep it.\". Its turn:"), narrator('story.act4.pecharunt.first.unbind.1')],
+        },
+        {
+            id: 'act4-farewell',
+            title: 'The farewell',
+            where: "Inside Pecharunt's scene, straight on from the unbinding (A4-5d, key scene, personal; Vow 3 is this client's own).",
+            beatId: 'act4.farewell',
+            dungeonId: 'silent-chasm',
+            entries: [stage("Played by Pecharunt's scene above: the farewell, Vow 3, the bell, the credits. Its last line:"), partner('story.act4.pecharunt.first.bell.3')],
+        },
+        {
+            id: 'act4-three-seats',
+            title: 'Three seats',
+            where: 'The square, the first entry after the farewell, told over black (A4-6b, key scene). The Return follows straight on when it is due.',
+            beatId: 'act4.three-seats',
+            entries: [
+                stage('Black.'),
+                ...t4(A4.threeSeats.open),
+                ...t4(A4.threeSeats.talk),
+                when('alakazam-charter = pay', t4(A4.threeSeats.pay)),
+                ...t4(A4.threeSeats.close),
+                stage('The black lifts.'),
+            ],
+        },
+        {
+            id: 'act4-return',
+            title: 'The Return',
+            where: 'The Old Well at dusk, then the hill (A4-6c, key scene, personal). Then the act card.',
+            beatId: 'act4.return',
+            entries: [
+                stage('Dusk tint.'),
+                ...t4(A4.return.open),
+                ...t4(A4.return.voices),
+                when('raikou-wait = forever', t4(A4.return.raikouWaiting), t4(A4.return.raikouRunning)),
+                ...t4(A4.return.voicesEnd),
+                ...t4(A4.return.narration),
+                stage('The bell rings (the sound before the sprite). "A Wish for Peace".'),
+                ...t4(A4.return.bell),
+                stage('Black: the hill. A tail flame on the ridge (a flare).'),
+                ...t4(A4.return.hill),
+                when('vow-3 = remember', t4(A4.return.remember)),
+                when('vow-3 = thanks', t4(A4.return.thanks)),
+                when('vow-3 = count', t4(A4.return.count)),
+                ...t4(A4.return.dance),
+                stage('The act card: Act 4: The Silent Chasm.'),
+            ],
+        },
+        {
+            id: 'act4-names',
+            title: 'Names, out loud',
+            where: 'The square, the first entry after the act card, told over black for the guild hall (A4-7a, key scene). Nib is "Nib" from here on.',
+            beatId: 'epilogue.names',
+            entries: [
+                stage('Black.'),
+                ...t4(A4.names.open),
+                ...t4(A4.names.call),
+                ...t4(A4.names.nib),
+                when('if Nib had a nickname (nib-nickname)', t4(A4.names.nickname)),
+                ...t4(A4.names.gang),
+                stage('The black lifts.'),
+            ],
+        },
+        {
+            id: 'act4-post',
+            title: 'The post',
+            where: "The square (A4-7b, key scene). The party post is Chime's again from here.",
+            beatId: 'epilogue.post',
+            entries: [
+                ...t4(A4.post.open),
+                ...t4(A4.post.bell),
+                when('chime-verdict = forgive', t4(A4.post.forgive)),
+                when('chime-verdict = blame', t4(A4.post.blame)),
+                when('chime-verdict = silent (or unanswered)', t4(A4.post.silent)),
+                ...t4(A4.post.ask),
+                choice(CHIME_POST_CHOICE.id, CHIME_POST_CHOICE.prompt, { yours: [], zangoose: [], point: [] }, 'hero'),
+                ...t4(A4.post.handover),
+                stage('Chime takes the post.'),
+                ...t4(A4.post.count),
+            ],
+        },
+        {
+            id: 'act4-evensong',
+            title: 'Evensong',
+            where: "The Partner's town at dusk, told over black: no Evensong district yet (A4-7c, key scene).",
+            beatId: 'epilogue.evensong',
+            entries: [
+                stage('Black.'),
+                ...t4(A4.evensong.open),
+                ...t4(A4.evensong.lane),
+                ...t4(A4.evensong.lamps),
+                ...t4(A4.evensong.step),
+                stage('"Goodnight", from the tower.'),
+                ...t4(A4.evensong.tower),
+                when('blank-lantern = name', t4(A4.evensong.name)),
+                when('blank-lantern = song', t4(A4.evensong.song)),
+                when('blank-lantern = fit', t4(A4.evensong.fit)),
+                ...t4(A4.evensong.river),
+                stage('The black lifts.'),
+            ],
+        },
+        {
+            id: 'act4-well',
+            title: 'The well',
+            where: 'The square at dusk (A4-7d, trimmable). Played only when faraway-ember = take; recorded either way.',
+            beatId: 'epilogue.well',
+            entries: [stage('Dusk tint.'), ...t4(A4.well.open), ...t4(A4.well.hooh), ...t4(A4.well.close)],
+        },
+        { id: 'revisit-calyrex', title: 'Calyrex, again', where: "Apple Woods boss floor, every visit after Act 4's scene.", dungeonId: 'apple-woods', entries: keeperSceneEntries(CALYREX_REVISIT, 'Calyrex') },
+        { id: 'revisit-enamorus', title: 'Enamorus, again', where: "Tiny Meadow boss floor, every visit after Act 4's scene.", dungeonId: 'tiny-meadow', entries: keeperSceneEntries(ENAMORUS_REVISIT, 'Enamorus') },
+        { id: 'revisit-okidogi', title: 'Okidogi, again', where: "Rock Path boss floor, every visit after Act 4's scene.", dungeonId: 'rock-path', entries: keeperSceneEntries(OKIDOGI_REVISIT, 'Okidogi') },
+        { id: 'revisit-munkidori', title: 'Munkidori, again', where: "Side Path boss floor, every visit after Act 4's scene.", dungeonId: 'side-path', entries: keeperSceneEntries(MUNKIDORI_REVISIT, 'Munkidori') },
+        { id: 'revisit-fezandipiti', title: 'Fezandipiti, again', where: "Forest Path boss floor, every visit after Act 4's scene.", dungeonId: 'forest-path', entries: keeperSceneEntries(FEZANDIPITI_REVISIT, 'Fezandipiti') },
+        { id: 'revisit-ogerpon', title: 'Ogerpon, again', where: "Uproar Forest boss floor, every visit after Act 4's scene.", dungeonId: 'uproar-forest', entries: keeperSceneEntries(OGERPON_REVISIT, 'Ogerpon') },
+        { id: 'revisit-terapagos', title: 'Terapagos, again', where: "Crystal Cave Depths boss floor, every visit after Act 4's scene.", dungeonId: 'crystal-cave-depths', entries: keeperSceneEntries(TERAPAGOS_REVISIT, 'Terapagos') },
+        { id: 'revisit-pecharunt', title: 'Pecharunt, again', where: "Silent Chasm boss floor, every visit after Act 4's scene.", dungeonId: 'silent-chasm', entries: keeperSceneEntries(PECHARUNT_REVISIT, 'Pecharunt') },
+    ],
+};
+
+/** The whole story, in order. A later act appends its sections here. */
+export const STORY_SCRIPT: readonly ScriptSection[] = [ACT1_OPENING, SQUARE, ACT1_KEEPERS, KEEPER_REVISITS, OFF_STORY_KEEPERS, GUARDIAN_TEMPLATE, ACT2, ACT3, ACT4];
+
+// ─── reading it ───
+
+/** One rendered row of a scene: entries flattened, each with its indent. */
+export type ScriptRow =
+    | { kind: 'line'; depth: number; speaker: ScriptSpeaker; key: string; params?: Readonly<Record<string, string>> }
+    | { kind: 'prompt'; depth: number; speaker: ScriptSpeaker; key: string; choiceId: string }
+    | { kind: 'option'; depth: number; key: string; id: string }
+    | { kind: 'condition'; depth: number; text: string }
+    | { kind: 'direction'; depth: number; text: string };
+
+/** A scene's entries as rows in reading order: choices indent their options, options their replies. */
+export function scriptRows(entries: readonly ScriptEntry[], depth = 0): ScriptRow[] {
+    const rows: ScriptRow[] = [];
+    for (const entry of entries) {
+        if (isScriptChoice(entry)) {
+            rows.push({ kind: 'prompt', depth, speaker: entry.speaker ?? 'narrator', key: entry.promptKey, choiceId: entry.choiceId });
+            for (const option of entry.options) {
+                rows.push({ kind: 'option', depth: depth + 1, key: option.key, id: option.id });
+                rows.push(...scriptRows(option.replies, depth + 2));
+            }
+        } else if (isScriptConditional(entry)) {
+            rows.push({ kind: 'condition', depth, text: capitalise(entry.condition) });
+            rows.push(...scriptRows(entry.entries, depth + 1));
+            if (entry.otherwise?.length) {
+                rows.push({ kind: 'condition', depth, text: 'Otherwise' });
+                rows.push(...scriptRows(entry.otherwise, depth + 1));
+            }
+        } else if (isScriptLine(entry)) {
+            rows.push({ kind: 'line', depth, speaker: entry.speaker, key: entry.key, ...(entry.params ? { params: entry.params } : {}) });
+        } else {
+            rows.push({ kind: 'direction', depth, text: entry.direction });
+        }
+    }
+    return rows;
+}
+
+/** Every i18n key the script names (lines, prompts, option labels), in order, deduplicated. */
+export function scriptKeys(sections: readonly ScriptSection[] = STORY_SCRIPT): string[] {
+    const keys = new Set<string>();
+    for (const scene of sections.flatMap(section => section.scenes)) {
+        for (const row of scriptRows(scene.entries)) {
+            if (row.kind === 'line' || row.kind === 'prompt' || row.kind === 'option') keys.add(row.key);
+        }
+    }
+    return [...keys];
+}
+
+/**
+ * The story line's point for a scene's jump: the point that records its
+ * beat, else its dungeon's boss (or clear) point, else null.
+ */
+export function pointForScene(steps: readonly StoryStep[], scene: Pick<ScriptScene, 'beatId' | 'dungeonId'>): number | null {
+    if (scene.beatId) {
+        const step = steps.find(s => s.adds.beats.includes(scene.beatId!));
+        if (step) return step.index;
+    }
+    if (scene.dungeonId) {
+        const step =
+            steps.find(s => s.kind !== 'beat' && s.dungeonId === scene.dungeonId) ??
+            steps.find(s => s.kind === 'beat' && s.dungeonId === scene.dungeonId);
+        if (step) return step.index;
+    }
+    return null;
+}
+
+function capitalise(text: string): string {
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}

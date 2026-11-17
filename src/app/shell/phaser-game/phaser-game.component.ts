@@ -46,7 +46,7 @@ import { PartyRejoinBannerComponent } from '../../features/multiplayer/ui/party-
 import { TransferNoticeBannerComponent } from '../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
 import { GiftPromptComponent } from '../../features/town/ui/gift-prompt/gift-prompt.component';
 import { MapPreviewBannerComponent } from '../../features/dev-tools/ui/map-preview/map-preview-banner.component';
-import { StoryDevBannerComponent } from '../../features/story/ui/story-dev/story-dev-banner.component';
+import { StoryDevBannerComponent } from '../../features/dev-tools/ui/story-dev/story-dev-banner.component';
 import { PondOverlayComponent } from '../../features/fishing/ui/pond/pond-overlay.component';
 import { PondOverlayService } from '../../features/fishing/services/pond-overlay.service';
 import { Home3dWalkHostComponent } from '../../features/home/ui/home-3d/home-3d-walk-host.component';
@@ -66,12 +66,12 @@ import { setCanvasTextScale } from '../../shared/lib/canvas-text/screen-text-siz
 import { MENU_BORDER_PATH } from '../../shared/config/menu-border.config';
 import { TitleVideoService } from '../../core/services/title-video/title-video.service';
 import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
-import { provideSpriteFallback } from '../../features/dungeon/lib/dungeon-player/sprite-fallback';
+import { provideSpriteFallback } from '../../shared/lib/pokemon-sprite/sprite-fallback';
 import { IssueReportShortcutComponent } from '../../features/settings/ui/issue-report-shortcut/issue-report-shortcut.component';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
 import { ChatService } from '../../features/multiplayer/services/chat.service';
-import { HubMenuService } from '../../features/town/services/hub-menu.service';
+import { HubMenuService } from '../../core/services/town-menu/hub-menu.service';
 import { HomeEditorStore } from '../../features/home/services/home-editor.store';
 import { RhythmService } from '../../features/rhythm/services/rhythm.service';
 import { DungeonTurnStore } from '../../features/dungeon/lib/turn-system/dungeon-turn.store';
@@ -215,19 +215,19 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     readonly uiOverlayReady: Signal<boolean>;
 
     constructor() {
-        inject(SparArenaEntryService);
-        // Built here, not lazily by whoever asks first: its OTHER job is
+        inject(SparArenaEntryService).start();
+        // Started here, not by whoever asks first: its OTHER job is
         // answering a teammate's "where is the party?", and that question can
         // land at any moment — including before this client has ever opened
         // the banner it also drives.
-        inject(PartyRejoinService);
+        inject(PartyRejoinService).start();
         // The same for Zosma's party invites (doc 50 §7a.2): one can land
         // before this client has opened the world roster that sends them.
-        inject(PartyInviteService);
-        // And for a party member's trade request (doc 54 §6.2). Building it
+        inject(PartyInviteService).start();
+        // And for a party member's trade request (doc 54 §6.2). Starting it
         // also makes the trade session's boot call, which rolls the trade
         // ledger forward before gameplay can move a bag stack (TR-2, TR-4).
-        inject(TradePromptService);
+        inject(TradePromptService).start();
         // Match the game's internal aspect to the VIEWPORT so FIT fills the
         // window edge-to-edge instead of pillarboxing it (no grey side bars
         // — the camera just shows more world horizontally). The DOM HUD

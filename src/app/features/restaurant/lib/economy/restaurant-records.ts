@@ -1,6 +1,6 @@
 import { CafeThemeIdSchema, gameDayKey, hashString, healGameDayStamp } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { RECIPES } from '../../config/recipes.config';
+import { RECIPES } from '../../../../shared/config/cafe/recipes.config';
 import { BLUEPRINTS } from '../../config/restaurant/blueprints';
 import type { RestaurantCheckpoint } from '../kitchen/kitchen-run';
 import { budgetedShare, keepCheckpoints, survivalMult } from '../kitchen/kitchen-run';
@@ -9,7 +9,7 @@ import type { CafeNameRefusal } from '../kitchen/cafe-sign';
 import { cafeNameOf, checkCafeName } from '../kitchen/cafe-sign';
 import { isRecord } from '../../../../shared/lib/util/is-record';
 import { cafeMealBuff } from '../../../../shared/config/cafe/cafe-meals.config';
-import { cafeMealHolds } from './cafe-meal';
+import { cafeMealHolds } from '../../../../shared/lib/cafe-meal/cafe-meal';
 import { RESTAURANT_RECORD_TRACKS } from '../../../../shared/config/music-registry';
 import { CAFE_COSMETICS } from '../../config/restaurant-quests.config';
 import type { RestaurantBank, RestaurantRecordOf } from '../../../../shared/types/records/restaurant';

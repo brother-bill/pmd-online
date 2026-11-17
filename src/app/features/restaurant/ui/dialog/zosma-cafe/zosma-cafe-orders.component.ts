@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { CafeOrder } from '@singularity/pmd-contracts';
-import { getDish } from '../../../config/recipes.config';
+import { getDish } from '../../../../../shared/config/cafe/recipes.config';
 import { isOpenOrder } from '../../../lib/kitchen/zosma-cafe';
 
 /** Literal keys, so `validate:story-keys` sees each order state. */

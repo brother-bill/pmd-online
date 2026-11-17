@@ -5,7 +5,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
-import { flowerLook } from '../../lib/garden';
+import { flowerLook } from '../../../../shared/lib/garden/garden';
 import { footprintSize, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { Home3dDefLookup } from '../home/home-3d-layout';
 import type { CampHeightfield } from './camp-heightfield';

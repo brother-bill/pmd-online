@@ -1,5 +1,5 @@
 import type { WeatherType } from '../../../lib/turn-system';
-import type { HudIconName } from '../hud-icon.component';
+import type { HudIconName } from '../../../../../shared/components/hud-icon/hud-icon.component';
 
 /**
  * The pack key of a floor weather's NAME on the leader panel's weather chip

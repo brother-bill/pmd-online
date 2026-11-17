@@ -1,5 +1,5 @@
 import { DungeonPlayer } from './dungeon-player';
-import type { IDungeonAnimationDriver } from './pmd-animation-driver';
+import type { IDungeonAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 
 /** The mega-evolution path replaces the driver, not the roster member. */
 describe('DungeonPlayer appearance on visual replacement', () => {

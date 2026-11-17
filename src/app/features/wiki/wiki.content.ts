@@ -12,7 +12,7 @@ import {
     DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, MIN_DUNGEON_FLOORS,
     bossLevel, dungeonLevel, enemyLevelForFloor, floorsForDungeon, rankBand, recommendedLevel,
 } from '../../shared/config/dungeon-registry';
-import { FACE_IN_PLACE_KEYS } from '../dungeon/config/dungeon.config';
+import { FACE_IN_PLACE_KEYS } from '../../shared/config/dungeon-grid/dungeon.config';
 import { FLOWER_SPECIES_DEFS } from '../../shared/config/flower-genetics';
 import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
@@ -27,10 +27,10 @@ import { REGIONS, THREADS } from '../../shared/config/regions/regions.config';
 import {
     RESCUE_CODE_GROUP_SIZE, RESCUE_CODE_LENGTH,
 } from '../dungeon/lib/rescue-code/rescue-code';
-import { STARTER_HOME_THEMES } from '../home/config/starter-home.config';
+import { STARTER_HOME_THEMES } from '../../shared/config/home/starter-home.config';
 import { STORY_QUESTS } from '../story/config/story-quests';
 import { TRAP_DEFS, TrapType, trapDisplayName } from '../../shared/config/trap-table';
-import { TOWN_FEATURES } from '../town/config/town-features';
+import { TOWN_FEATURES } from '../../shared/config/town/town-features';
 import { STATUS_META, wonderTileCureLists } from '../dungeon/lib/turn-system/status-engine';
 import { isMoveImplemented } from '../dungeon/lib/turn-system/move-support';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
@@ -1125,7 +1125,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/multiplayer/lib/floor-state.ts',
             'src/app/features/town/scenes/hub-world/hub-world.scene.ts',
             'src/app/features/dungeon/lib/rescue-code/rescue-code.ts',
-            'src/app/features/town/config/town-features.ts',
+            'src/app/shared/config/town/town-features.ts',
             'src/app/features/dungeon/lib/progression/first-clear-cap.ts',
         ],
         topics: [
@@ -1171,7 +1171,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/shared/config/dungeon-registry.ts',
             'src/app/shared/config/regions/regions.config.ts',
-            'src/app/features/town/config/town-features.ts',
+            'src/app/shared/config/town/town-features.ts',
             'src/app/features/dungeon/lib/turn-system/turn-engine.ts',
             'src/app/features/dungeon/services/dungeon-run.service.ts',
             'src/app/features/dungeon/lib/progression/first-clear-cap.ts',
@@ -1259,7 +1259,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'What a generated floor can contain, how long you may stay, and what is watching you.',
         sources: [
             'src/app/shared/config/balance.config.ts',
-            'src/app/features/dungeon/config/dungeon.config.ts',
+            'src/app/shared/config/dungeon-grid/dungeon.config.ts',
             'src/app/features/dungeon/lib/turn-system/terrain-traversal.ts',
             'src/app/features/dungeon/lib/turn-system/tile-interaction-handler.ts',
             'src/app/features/dungeon/lib/turn-system/enemy-ai.ts',
@@ -1595,7 +1595,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'party', title: 'Your team',
         summary: 'Levels, moves, evolution and who comes with you.',
         sources: [
-            'src/app/features/dungeon/lib/progression/xp-engine.ts',
+            'src/app/shared/lib/xp-engine/xp-engine.ts',
             'src/app/features/dungeon/lib/progression/level-up.ts',
             'src/app/features/dungeon/lib/progression/move-learn.ts',
             'src/app/features/dungeon/lib/progression/evolution.ts',
@@ -1671,7 +1671,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/shared/config/rank.config.ts',
             'src/app/shared/lib/rank/rank-engine.ts',
-            'src/app/features/dungeon/lib/missions/run-missions.ts',
+            'src/app/shared/lib/mission-ledger/run-missions.ts',
             'src/app/features/story/config/story-quests.ts',
             'src/app/features/dungeon/lib/rescue-code/rescue-code.ts',
             'src/app/features/dungeon/services/rescue-code.service.ts',
@@ -1796,12 +1796,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/config/furniture-registry.ts',
             'src/app/shared/config/swatch-registry.ts',
             'src/app/shared/config/home.config.ts',
-            'src/app/features/home/config/starter-home.config.ts',
+            'src/app/shared/config/home/starter-home.config.ts',
             'src/app/features/home/config/furniture-sets.config.ts',
             'src/app/shared/config/crops.config.ts',
             'src/app/features/home/services/home-3d-walk.service.ts',
             'src/app/features/home/services/home-renderer-preference.service.ts',
-            'src/app/features/town/services/town-records.service.ts',
+            'src/app/core/services/town-ledger/town-records.service.ts',
             'src/app/features/home/lib/home-interact.ts',
         ],
         topics: [
@@ -1844,9 +1844,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Bring materials home from dungeons, learn recipes, and make tools, furniture and clothes at stations in your house.',
         sources: [
             'src/app/shared/config/craft-recipes.config.ts',
-            'src/app/features/town/services/crafting.service.ts',
-            'src/app/features/town/lib/crafting/material-haul.ts',
-            'src/app/features/town/config/shop.config.ts',
+            'src/app/core/services/craft-bench/crafting.service.ts',
+            'src/app/shared/lib/material-haul/material-haul.ts',
+            'src/app/shared/config/shops/shop.config.ts',
             'src/app/features/home/lib/home-interact.ts',
             'src/app/shared/config/balance.config.ts',
         ],
@@ -1877,7 +1877,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'flowers', title: 'Growing flowers',
         summary: 'Water, leave room for seedlings, and breed new colors for your Garden Ledger.',
         sources: [
-            'src/app/features/home/lib/garden.ts',
+            'src/app/shared/lib/garden/garden.ts',
             'src/app/shared/config/flower-genetics.ts',
             'src/app/features/home/services/garden.service.ts',
             'src/app/core/services/clock/server-clock.service.ts',
@@ -1909,7 +1909,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'fishing', title: 'Fishing',
         summary: 'Fish at the Landing pond for Pokémon, records, prizes, and Whiscash’s lost lines.',
         sources: [
-            'src/app/features/fishing/config/fishing.config.ts',
+            'src/app/shared/config/fishing/fishing.config.ts',
             'src/app/shared/config/balance.config.ts',
             'src/app/features/fishing/lib/fishing-machine-3d.ts',
             'src/app/features/fishing/services/fishing.service.ts',

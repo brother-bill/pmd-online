@@ -11,7 +11,7 @@ vi.mock('phaser', async () =>
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { emitMoveVfx, emitStrikeSfx, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import { EventBus, AppEvents } from '../../../../shared/events';
-import { tileToWorld } from '../../config/dungeon.config';
+import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { resultImpactDelayMs, type CombatResult } from './combat-resolver';
 import { logLine } from '../../../../shared/lib/log-line/log-line';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';

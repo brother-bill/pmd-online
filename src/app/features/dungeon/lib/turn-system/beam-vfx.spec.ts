@@ -15,7 +15,7 @@ import type { PlayParticleEvent } from '../particle/play-particle-event';
 import { ParticleLoaderService } from '../particle/particle-loader.service';
 import type { ParticleManifest } from '../particle/particle-loader.service';
 import { EventBus, AppEvents } from '../../../../shared/events';
-import { tileToWorld } from '../../config/dungeon.config';
+import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { BEAM_HOLD_MS, BEAM_WHIFF_TILES } from '../../config/beam-vfx.config';
 import { COLUMN_LIFT_TILES } from '../../../../shared/config/column-vfx.config';
 import type { CombatResult } from './combat-resolver';

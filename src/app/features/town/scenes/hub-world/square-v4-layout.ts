@@ -1,13 +1,13 @@
 import { HUB_DESCRIPTOR, regionArrival } from './square-stations';
 import type { SquareRoad, SquareStationKey } from './square-stations';
 import type { SquarePoi } from './square-pois';
-import type { HubAmbientProp } from './hub-ambient-props';
+import type { HubAmbientProp } from '../../../../core/scenes/hub-props/hub-ambient-props';
 import { anchoredPresence } from './square-presence';
 import type { PresenceAnchor, SquarePresenceMap } from './square-presence';
 import type { SquareV4Contract } from './square-v4-contract';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { MapPoint, MapRect, TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
-import type { DistrictStationDef } from '../district/district-stations';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 
 /**
  * Pokémon Square v4 (owner 2026-10-22): the square built from its art

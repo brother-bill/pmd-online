@@ -18,7 +18,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { CAFE_LIMITS, type CafeSettings } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { getDish } from '../../../config/recipes.config';
+import { getDish } from '../../../../../shared/config/cafe/recipes.config';
 import { ZOSMA_CAFE_THEMES, zosmaCafeTheme } from '../../../config/zosma-cafe.config';
 import { cafeSettingsProblem } from '../../../lib/kitchen/zosma-cafe';
 import { RestaurantSignFieldComponent } from '../../sign/restaurant-sign-field.component';

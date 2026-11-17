@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAFE_LIMITS } from '@singularity/pmd-contracts';
 import { BALANCE } from '../app/shared/config/balance.config';
-import { RECIPES } from '../app/features/restaurant/config/recipes.config';
+import { RECIPES } from '../app/shared/config/cafe/recipes.config';
 import { CAFE_MEALS } from '../app/shared/config/cafe/cafe-meals.config';
 import {
     cafeMealBellyBonus,
@@ -12,7 +12,7 @@ import {
     cafeMealLastFloor,
     cafeMealRunOf,
     cafeMealXpMultiplier,
-} from '../app/features/restaurant/lib/economy/cafe-meal';
+} from '../app/shared/lib/cafe-meal/cafe-meal';
 import {
     creditWage,
     eatMeal,

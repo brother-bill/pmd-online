@@ -2,7 +2,7 @@ import type { PlotFacts } from '../services/camp-3d-walk.service';
 import type { Home3dYardHouse } from '../services/home-3d-overlay.service';
 import { flowerSpeciesOf } from '../../../shared/config/flower-genetics';
 import { getFurnitureDef, type FurnitureDef } from '../../../shared/config/furniture-registry';
-import type { HouseId } from '../config/house-registry';
+import type { HouseId } from '../../../shared/config/home/house-registry';
 import {
     cropModelId,
     flowerModelId,
@@ -12,7 +12,7 @@ import {
     yardModelId,
     type ModelRow,
 } from '../../../shared/config/model-registry';
-import { asCrop, type FlowerLook } from './garden';
+import { asCrop, type FlowerLook } from '../../../shared/lib/garden/garden';
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 
 /** A furniture row by id: the registry's, or a spec's own (`Home3dDefLookup`'s shape). */

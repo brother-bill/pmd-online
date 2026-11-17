@@ -21,7 +21,7 @@ import { WorldMapArtService, type WorldMapArtUrls } from '../../services/world-m
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { PIT_NAME } from '../../../../shared/config/pit-config';
 import { dungeonIdsInRegion, getRegion } from '../../../../shared/config/regions/regions.config';
-import type { WorldMapNodeDef, WorldMapNodeState } from '../../config/world-map.config';
+import type { WorldMapNodeDef, WorldMapNodeState } from '../../../../shared/config/town/world-map.config';
 import {
     WORLD_MAP,
     WORLD_MAP_ART,
@@ -33,7 +33,7 @@ import {
     worldMapFit,
     worldMapOffset,
     worldMapRegionState,
-} from '../../config/world-map.config';
+} from '../../../../shared/config/town/world-map.config';
 import { nearestInDirection, type NavDirection } from '../../../../shared/lib/input/nearest-in-direction';
 import { onReducedMotionChange, prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { lockReasonLabel } from '../../../story/lib/progression/lock-reason-label';

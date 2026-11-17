@@ -76,7 +76,7 @@ nothing in the game is a food buff.
 
 - **The building.** `RestaurantScene` (`features/restaurant/scenes/restaurant.scene.ts`,
   a `DistrictScene`) is the café. Its door is the `restaurant` row of
-  `TOWN_FEATURES` (`features/town/config/town-features.ts:199`, Charter + Tiny Woods
+  `TOWN_FEATURES` (`shared/config/town/town-features.ts:199`, Charter + Tiny Woods
   cleared). Until it is worked, Spinda's one-minute **tutorial shift** gates
   the kitchen (`features/restaurant/scenes/tutorial/tutorial-shift.ts`,
   `BALANCE.restaurant.tutorial`, the `open` layout and the steak).
@@ -621,7 +621,7 @@ frames, deterministic on every client and covered by the hash:
 
 ### §4.1 Which dishes can go on a menu
 
-**All 13 dishes in `RECIPES`** (`features/restaurant/config/recipes.config.ts:106`).
+**All 13 dishes in `RECIPES`** (`shared/config/cafe/recipes.config.ts:106`).
 Measured on 2026-11-14 with `dishCookable` and `configProblem` in a
 throwaway spec:
 

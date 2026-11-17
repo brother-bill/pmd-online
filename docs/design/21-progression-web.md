@@ -395,7 +395,7 @@ alternative.
 ### 4.2 `GET pmd/day` — the one new route
 
 > **Shipped as `GET pmd/daily` (corrected 2026-09-21.)** Client side:
-> `features/town/services/daily-cycle.service.ts`. Every `pmd/day` below is the
+> `core/services/daily-cycle/daily-cycle.service.ts`. Every `pmd/day` below is the
 > proposal's name for it, not a route that exists.
 
 Follows the `board`/`raid` template exactly: one Zod schema in
@@ -574,7 +574,7 @@ one ticket.
 | **M-C** | **Difficulty decoupling** ◐ (authored floors 2026-10-26; `dungeonLevel` still takes `index`, no `tier`) | M | Two commits. (1) `tier` + `levelOffset` + authored `floors`; `dungeonLevel(def)` / `floorsFor(def)` take the def; data seeded from the current formulas so output is *identical* — golden asserts `tierLevel(def) === dungeonLevel(def.index)` for all 104. (2) Separately: retune, spine floors capped ~20, shorts to 5–8; regenerate only the spawn pools whose band moved | Commit 1 is a pure refactor and reviewable as one |
 | **M-D** | **Regions & travel** ◐ 2026-09-21 | M | `RegionDef`; region-grouped dungeon select (a11y per §4.3); travel gates — all ten regions shipped as data. What is NOT here: the acorn boulder itself, because tokens are M-E, so the Northern Reach's doc-§2.4d road rides alongside two that exist today | Keyboard + gamepad navigable |
 | **M-E** | **Revisit economy** | M | Tokens, per-day-key caps, revisit boss variants, the collection UI, Refrain fragments | Caps hold across a clock change |
-| **M-F** | **Server day cycle** ✅ 2026-09-28 | S | **Client half SHIPPED** as `GET pmd/daily` + `DailyCycleService` (`features/town/services/daily-cycle.service.ts`) and `utcDayKey`/`localDayKey` in `libs/pmd-contracts/src/day-key.ts` — note the route is `pmd/daily` and the class is `DailyCycleService`, neither of them the name proposed here. Server half shipped 2026-09-28: `@Public()` plus a `clock-read` throttle on `board`/`raid`/`daily` in api-time | **Also repairs the live raid 401** (seen in production 2026-09-28). Offline test: airplane mode yields the same visitor |
+| **M-F** | **Server day cycle** ✅ 2026-09-28 | S | **Client half SHIPPED** as `GET pmd/daily` + `DailyCycleService` (`core/services/daily-cycle/daily-cycle.service.ts`) and `utcDayKey`/`localDayKey` in `libs/pmd-contracts/src/day-key.ts` — note the route is `pmd/daily` and the class is `DailyCycleService`, neither of them the name proposed here. Server half shipped 2026-09-28: `@Public()` plus a `clock-read` throttle on `board`/`raid`/`daily` in api-time | **Also repairs the live raid 401** (seen in production 2026-09-28). Offline test: airplane mode yields the same visitor |
 | **M-G** | **Daily visitor** ◐ (24 personas, drawn in the square; no visitor kinds) | M | Rotation table (~30), visitor scenes, i18n, the four visitor kinds | Offline parity test |
 | **M-H** | **Minigames** | M | RPS + coin flip + their a11y + pity counter | WCAG audit per §4.3 |
 | **M-I** | **Ambient chatter** ✅ (`hub-chatter.ts`; `story.standing` is read but never written) | M | `hub-chatter.ts`, `story.standing`, pair staging, i18n, `validate-story-keys` taught to read config modules | Chatter identical for two peers in one square |
@@ -638,7 +638,7 @@ itself is `shared/config/regions/regions.config.ts`; the evaluator is
 - [ ] Spawn tables regenerated only for dungeons whose band moved; `validate-dungeon-registry` still green
 - [x] ~~`GET pmd/day`~~ **`GET pmd/daily`** + `DayCycleService` with
       `source: 'server' \| 'local'` — **shipped as
-      `features/town/services/daily-cycle.service.ts` `DailyCycleService`**
+      `core/services/daily-cycle/daily-cycle.service.ts` `DailyCycleService`**
       (route `pmd/daily`, not `pmd/day`; class `DailyCycleService`, not
       `DayCycleService`). It carries `source`, caches a server answer for the
       day, falls back to `utcDayKey(now)` with `source: 'local'`, and logs

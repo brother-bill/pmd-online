@@ -16,7 +16,7 @@ import {
     firstClearEntrant,
     firstClearLevelCap,
 } from './first-clear-cap';
-import { levelForXp, xpForLevel } from './xp-engine';
+import { levelForXp, xpForLevel } from '../../../../shared/lib/xp-engine/xp-engine';
 
 /**
  * The first-clear level cap (doc 02 §3.1, owner 2026-09-28): the first time

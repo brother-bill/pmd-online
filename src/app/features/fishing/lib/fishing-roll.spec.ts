@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { FishPoolEntry, FishTier } from '../config/fishing.config';
+import type { FishPoolEntry, FishTier } from '../../../shared/config/fishing/fishing.config';
 import {
     DRAWS_PER_ROLL,
     eligibleInTier,

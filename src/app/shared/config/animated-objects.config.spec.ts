@@ -7,7 +7,7 @@ import {
 } from '../../../testing/objects-manifest-stills';
 import { ANIMATED_OBJECTS } from './animated-objects.config';
 import { FURNITURE_REGISTRY, furnitureAnimation } from './furniture-registry';
-import { HOUSES } from '../../features/home/config/house-registry';
+import { HOUSES } from './home/house-registry';
 import { artSize } from '../lib/home-draw/furniture-draw';
 import { isUnpaddedRedraw } from '../../../testing/front-redraw';
 

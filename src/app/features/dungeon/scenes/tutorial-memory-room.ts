@@ -1,11 +1,11 @@
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import type { Scene, Tweens } from 'phaser';
-import { tileToWorld } from '../config/dungeon.config';
+import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { TUTORIAL_LINES } from '../../story/config/tutorial-lines';
 import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import type { CutsceneStage, StageActor } from '../lib/cutscene/cutscene-stage';
+import type { CutsceneStage, StageActor } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { Direction8 } from '../../../shared/types/grid';
 import type { MemoryRoom } from '../lib/tutorial/memory-room';
 import type { GridPosition } from '../../../shared/types/grid';

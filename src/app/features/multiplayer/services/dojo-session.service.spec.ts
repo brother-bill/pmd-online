@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { DojoSessionService } from './dojo-session.service';
 import { SparBettingService } from './spar-betting.service';
 import { PartySessionService } from './party-session.service';
-import { TownRecordsService } from '../../town/services/town-records.service';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { RegistryService } from '../../../core/services/registry/registry.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import {

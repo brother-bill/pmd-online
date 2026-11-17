@@ -20,7 +20,7 @@ import {
     type RoomOrigin,
 } from '../../../shared/lib/home-draw/furniture-draw';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { flowerLook } from '../lib/garden';
+import { flowerLook } from '../../../shared/lib/garden/garden';
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import { registerDistrictArt } from '../../../core/scenes/district-kit/district-lighting';
 

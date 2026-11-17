@@ -2,8 +2,8 @@ import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DistrictScene } from './district.scene';
 import { DistrictLightingVisit } from '../../../../core/scenes/district-kit/district-lighting';
-import { CutsceneStage } from '../../../dungeon/lib/cutscene/cutscene-stage';
-import { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
+import { CutsceneStage } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryCast } from '../../../story/services/story-state.service';
 

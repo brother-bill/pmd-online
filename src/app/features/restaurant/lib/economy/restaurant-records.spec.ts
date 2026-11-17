@@ -17,7 +17,7 @@ import {
     unlockedDishes,
     unlockEverything,
 } from './restaurant-records';
-import { RECIPES } from '../../config/recipes.config';
+import { RECIPES } from '../../../../shared/config/cafe/recipes.config';
 import { BLUEPRINTS } from '../../config/restaurant/blueprints';
 import { RESTAURANT_RECORD_TRACKS } from '../../../../shared/config/music-registry';
 import { CAFE_COSMETICS } from '../../config/restaurant-quests.config';

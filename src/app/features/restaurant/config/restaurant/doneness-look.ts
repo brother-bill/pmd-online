@@ -1,4 +1,4 @@
-import { getDish } from '../recipes.config';
+import { getDish } from '../../../../shared/config/cafe/recipes.config';
 
 /**
  * What a timed dish LOOKS like at each doneness band (owner 2026-11-06): the

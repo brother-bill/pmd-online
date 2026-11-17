@@ -1,7 +1,7 @@
 /**
  * The crafting recipe table (doc 53 §3.1, §4.2): what a station turns
  * materials into. Data only — what a player can make right now, and which
- * copies a craft spends, is `features/town/lib/crafting/craft-resolver.ts`.
+ * copies a craft spends, is `shared/lib/craft-resolver/craft-resolver.ts`.
  *
  * Not the café's `RECIPES` (`recipes.config.ts`): that is the dish catalogue,
  * and a dish is never an item. These rows are named `CRAFT_RECIPES` so the

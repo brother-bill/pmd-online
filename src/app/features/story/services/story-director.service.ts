@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { StoryStateService } from './story-state.service';
-import { rankForRp } from '../../dungeon/lib/progression';
+import { rankForRp } from '../../../shared/lib/rank/rank-engine';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { floorEncounterDef } from '../config/story-floor-encounters.config';
 import type { StoryBeatDef, StoryCampaign, StoryClockGate, StoryClockReading, StoryMoment, StorySnapshot } from '../lib/campaign';

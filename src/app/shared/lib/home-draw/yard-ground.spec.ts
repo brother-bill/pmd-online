@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BALANCE } from '../../config/balance.config';
-import { HOME_STYLE_LIST, roomSurfaces } from '../../../features/home/config/home-style.config';
+import { HOME_STYLE_LIST, roomSurfaces } from '../../config/home/home-style.config';
 import type { SwatchRef } from '../../config/swatch-registry';
 import { CELL_PX } from './furniture-draw';
 import { EXTERIOR_ID } from '../home-layout/placement';

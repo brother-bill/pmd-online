@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
-import { PokemonSpriteManager } from './pokemon-sprite-manager';
-import { PMDAnimationDriver } from './pmd-animation-driver';
+import { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
+import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
 import type { FakePhaserScene } from '../../../../../testing/phaser-scene.fake';
 

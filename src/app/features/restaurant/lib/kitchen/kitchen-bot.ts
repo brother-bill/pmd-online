@@ -1,6 +1,6 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { DishDef, IngredientStep } from '../../config/recipes.config';
-import { getDish, isCookedStep, isTimedDish } from '../../config/recipes.config';
+import type { DishDef, IngredientStep } from '../../../../shared/config/cafe/recipes.config';
+import { getDish, isCookedStep, isTimedDish } from '../../../../shared/config/cafe/recipes.config';
 import type { KitchenGrid } from './kitchen-grid';
 import { cellChebyshev, isChefWay } from './kitchen-grid';
 import type { KitchenSetup, KitchenState } from './kitchen-machine';

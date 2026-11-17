@@ -1,10 +1,11 @@
-export type { TurnPhase, EntityActionType, EntityAction, EntityStats, DungeonEntity, TurnEngineContext, DungeonEntitySnapshot, MoveSlotSnapshot, TurnMessage, EntityStatus, DamageTrace, SwingGate } from './entity-types';
+export type { TurnPhase, EntityActionType, EntityAction, EntityStats, DungeonEntity, TurnEngineContext, DungeonEntitySnapshot, MoveSlotSnapshot, EntityStatus, DamageTrace, SwingGate } from './entity-types';
+export type { TurnMessage } from '../../../../shared/types/turn-message';
 export type { StatusType } from '../../../../shared/types/status';
 export type { GridPosition } from '../../../../shared/types/grid';
 export { REPLICATED_ENEMY_ID_PREFIXES, isReplicatedEnemyId } from './entity-types';
 export type { LogLine, LogParams, AddMessage, LogEntityRef, LogSide, LogTone } from '../../../../shared/lib/log-line/log-line';
 export { logLine, toLogLine, translateLine, entityRef, isEntityRef } from '../../../../shared/lib/log-line/log-line';
-export { LOG_TONES, toneOf, segmentLine, type LogSegment } from './log-tone';
+export { LOG_TONES, toneOf, segmentLine, type LogSegment } from '../../../../shared/lib/log-tone/log-tone';
 export {
     StatusEngine,
     STATUS_META,

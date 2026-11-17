@@ -1,5 +1,5 @@
 import { EventBus, AppEvents } from '../../../../shared/events';
-import { tileToWorld } from '../../config/dungeon.config';
+import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { chebyshev, dirToDelta } from '../../../../shared/lib/grid/grid-util';
 import { columnSource } from '../sheets/column-vfx';
 import { BEAM_HOLD_MS, BEAM_WHIFF_TILES } from '../../config/beam-vfx.config';

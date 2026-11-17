@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, output } from '@angular/cor
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGameGlyphComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
-import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../config/dungeon.config';
-import { HudIconComponent } from './hud-icon.component';
+import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../../shared/config/dungeon-grid/dungeon.config';
+import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { provideInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
 
 /**

@@ -1,10 +1,10 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { ingredientName } from '../../config/recipes.config';
+import { ingredientName } from '../../../../shared/config/cafe/recipes.config';
 import { customerEvents } from '../../scenes/customers/customer-cues';
 import type { CustomerLine } from '../../scenes/customers/customer-cues';
 import { VESSEL_SIGNALS, kitchenFxCues, stoveNumbers } from '../../scenes/fx/fx-cues';
 import { dayOf, gridOf, outageAt, vesselBand, vesselTimer } from '../../lib/kitchen/kitchen-machine';
-import { getDish } from '../../config/recipes.config';
+import { getDish } from '../../../../shared/config/cafe/recipes.config';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
 

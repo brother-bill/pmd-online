@@ -1,8 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { Scenes } from '../../../shared/enums/scenes';
-import { mapPreviewEntry, mapPreviewRoute } from '../config/map-preview-registry';
-import type { MapPreviewEntry, MapPreviewSceneKey } from '../config/map-preview-registry';
+import { mapPreviewEntry, mapPreviewRoute } from '../../../shared/config/maps/map-preview-registry';
+import type { MapPreviewEntry, MapPreviewSceneKey } from '../../../shared/config/maps/map-preview-registry';
 import { DebugToolsService } from './debug-tools.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { SyncService } from '../../../core/services/sync/sync.service';

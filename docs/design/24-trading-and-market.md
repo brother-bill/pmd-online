@@ -854,7 +854,7 @@ Skip Playwright (fleet job).
 `src/app/features/town/ui/dialog/trade-post-dialog/**`,
 `src/app/shared/config/item-registry.ts`,
 `src/app/shared/config/rank.config.ts`,
-`src/app/features/town/config/town-features.ts`,
+`src/app/shared/config/town/town-features.ts`,
 `scripts/generate-market-items.ts`,
 `apps/pmd-online/public/i18n/**`. **Depends on:** T6a, T0 (charter); M-A
 only for the Poké-withdrawal action (ship it gated with a keyed line).

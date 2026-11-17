@@ -1,5 +1,5 @@
 import { TRANSFER_CONFIG, pmdXpForLevel } from '@singularity/pmd-contracts';
-import { levelForXp, xpForLevel } from '../lib/progression/xp-engine';
+import { levelForXp, xpForLevel } from '../../../shared/lib/xp-engine/xp-engine';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {

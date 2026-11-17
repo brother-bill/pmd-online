@@ -7,7 +7,7 @@ import {
     vetoThreshold,
 } from '../../multiplayer/lib/seq-table';
 import { parseTableEvent, parseTableSnapshot } from '../../multiplayer/lib/parse';
-import { RECIPES } from '../config/recipes.config';
+import { RECIPES } from '../../../shared/config/cafe/recipes.config';
 import { RESTAURANT_DAY_TRACKS, RESTAURANT_RADIO_TRACKS, RESTAURANT_RECORD_TRACKS } from '../../../shared/config/music-registry';
 import { emptyRestaurantRecord } from '../lib/economy/restaurant-records';
 import { KitchenBot } from '../lib/kitchen/kitchen-bot';

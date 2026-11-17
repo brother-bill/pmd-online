@@ -63,7 +63,7 @@ the F3 Asset gallery is the visual inventory once the game is running.
 
 ### Dungeon tiles: 24px, with a specific autotile order
 
-[DungeonConfig](../src/app/features/dungeon/config/dungeon.config.ts) declares 24×24px
+[DungeonConfig](../src/app/shared/config/dungeon-grid/dungeon.config.ts) declares 24×24px
 tiles, 1px extrusion and a 432×192 source layout: three sections (`wall`,
 `secondary`, `floor`), each six tiles wide and eight high. These are source
 layout dimensions, not a required size for the packed atlas PNG.

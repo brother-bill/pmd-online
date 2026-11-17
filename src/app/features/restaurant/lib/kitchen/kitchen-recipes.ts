@@ -4,8 +4,8 @@ import type {
     IngredientProcess,
     IngredientStep,
     VesselKind,
-} from '../../config/recipes.config';
-import { RECIPES, dishIngredients, getDish, isCookedStep, isTimedDish } from '../../config/recipes.config';
+} from '../../../../shared/config/cafe/recipes.config';
+import { RECIPES, dishIngredients, getDish, isCookedStep, isTimedDish } from '../../../../shared/config/cafe/recipes.config';
 import type { KitchenGrid, StationKind } from './kitchen-grid';
 
 /**

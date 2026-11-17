@@ -1,7 +1,7 @@
 import { SQUARE_LIGHTING } from './square-lighting';
 import { belowTextureKey } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictDescriptor, DistrictExit } from '../../../../core/scenes/district-kit/district-descriptor';
-import type { DistrictStationDef } from '../district/district-stations';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 import type { PaintedWaterSpec } from '../../../../core/scenes/district-kit/district-painted-water';
 import { Scenes } from '../../../../shared/enums/scenes';

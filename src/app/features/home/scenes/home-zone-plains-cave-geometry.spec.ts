@@ -8,7 +8,7 @@ import DRAGON from '../../../../testing/fixtures/zone-dragon-cave-obstacles.json
 import { mapReach, STATION_RADIUS } from '../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../testing/station-reach';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getHouse } from '../config/house-registry';
+import { getHouse } from '../../../shared/config/home/house-registry';
 import { exteriorSize } from '../../../shared/lib/home-layout/placement';
 import { edgeFacing, readDistrictMap } from '../../../core/scenes/district-kit/district-map';
 import type { TiledMapJson } from '../../../core/scenes/district-kit/district-map';

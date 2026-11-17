@@ -13,7 +13,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { tentRoom } from '../../../shared/lib/home-layout/placement';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
-import type { HomeSnapshot } from '../lib/home-snapshot';
+import type { HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
 import { FriendPlotsService } from './friend-plots.service';
 import type { FriendPlotsRead } from './friend-plots.service';
 import { parsePlotDirty } from '../../multiplayer/lib/parse';

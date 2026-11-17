@@ -1,8 +1,8 @@
 import type { BossEncounterContext, CutsceneActor } from './boss-cutscene';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
-import { tileToWorld } from '../config/dungeon.config';
+import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { bounded } from '../../../core/scenes/base/camera-fade';
-import { StageActor } from '../lib/cutscene/cutscene-stage';
+import { StageActor } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 
 /** Compatibility name for the shared, fully wired encounter contract. */
 export type ArticunoEncounterContext = BossEncounterContext;

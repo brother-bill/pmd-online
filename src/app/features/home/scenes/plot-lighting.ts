@@ -1,6 +1,6 @@
-import { HERO_HOUSE_CODES } from '../config/house-registry';
-import type { HeroHouseId, HouseDef, HouseId, StarterTentId } from '../config/house-registry';
-import { STARTER_HOME_THEMES } from '../config/starter-home.config';
+import { HERO_HOUSE_CODES } from '../../../shared/config/home/house-registry';
+import type { HeroHouseId, HouseDef, HouseId, StarterTentId } from '../../../shared/config/home/house-registry';
+import { STARTER_HOME_THEMES } from '../../../shared/config/home/starter-home.config';
 import { isHomeZone } from '../../../shared/config/terrain-registry';
 import type { HomeZoneId, TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
 import { HOME_ZONE_ROWS } from '../../../shared/config/home-zone-rows';

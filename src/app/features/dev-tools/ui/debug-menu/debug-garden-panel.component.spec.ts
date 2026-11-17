@@ -8,7 +8,7 @@ import { HomeEditorStore } from '../../../home/services/home-editor.store';
 import { HomeVisitStore } from '../../../home/services/home-visit.store';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
-import type { FlowerState } from '../../../home/lib/garden';
+import type { FlowerState } from '../../../../shared/lib/garden/garden';
 import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { DebugGardenPanelComponent } from './debug-garden-panel.component';
 

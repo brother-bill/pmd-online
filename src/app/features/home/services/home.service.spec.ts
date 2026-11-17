@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { HOME_LIMITS, HomeDirectoryPageSchema, PutHomeRequestSchema, VisitHomeResponseSchema } from '@singularity/pmd-contracts';
 import { CAMP_IDS, HOME_ZONE_IDS, nearestCamp } from '../../../shared/config/terrain-registry';
-import { sanitizeHomeSnapshot } from '../lib/home-snapshot';
+import { sanitizeHomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
 import { MODEL_HOMES } from '../config/model-homes';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { tentRoom } from '../../../shared/lib/home-layout/placement';

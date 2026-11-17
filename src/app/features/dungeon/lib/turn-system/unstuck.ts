@@ -2,7 +2,7 @@ import type { FloorRoundDiagnostics } from '../../../multiplayer/lib/connection-
 import { bufferedActionLabel, bufferedActionTag } from './buffered-action';
 import type { EntityAction } from './entity-types';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
-import type { EngineRoundDiagnostics } from './turn-engine';
+import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
 
 /**
  * Unstuck (owner, 2026-10-06, after the co-op softlock of ticket #1568):

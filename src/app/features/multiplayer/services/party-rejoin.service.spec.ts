@@ -136,6 +136,7 @@ describe('PartyRejoinService', () => {
         session = TestBed.inject(PartySessionService) as unknown as FakeSession;
         run = TestBed.inject(DungeonRunService);
         rejoin = TestBed.inject(PartyRejoinService);
+        rejoin.start();
     });
 
     async function startRejoin(): Promise<void> {
@@ -924,7 +925,9 @@ describe('PartyRejoinService — the TURN set is fetched before the rejoin', () 
             ],
         });
         session = TestBed.inject(PartySessionService) as unknown as FakeSession;
-        return TestBed.inject(PartyRejoinService);
+        const started = TestBed.inject(PartyRejoinService);
+        started.start();
+        return started;
     }
 
     afterEach(() => TestBed.resetTestingModule());

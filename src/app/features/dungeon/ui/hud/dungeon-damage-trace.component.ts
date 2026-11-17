@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DungeonTurnStore } from '../../lib/turn-system';
-import { DebugToolsService } from '../../../dev-tools/services/debug-tools.service';
+import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { AutoScrollOverflowDirective } from '../../../../shared/directives/auto-scroll-overflow.directive';
 
 /**
@@ -80,5 +80,5 @@ import { AutoScrollOverflowDirective } from '../../../../shared/directives/auto-
 })
 export class DungeonDamageTraceComponent {
     protected readonly store = inject(DungeonTurnStore);
-    protected readonly tools = inject(DebugToolsService);
+    protected readonly tools = inject(DEV_TOOLS);
 }

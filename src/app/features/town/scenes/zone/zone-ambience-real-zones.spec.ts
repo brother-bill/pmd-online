@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { BOSS_ARENAS } from '../../../dungeon/config/boss-arenas.config';
+import { BOSS_ARENAS } from '../../../../shared/config/maps/boss-arenas.config';
 import { BOSS_ARENA_AMBIENCE } from '../../../dungeon/config/boss-arena-ambience.config';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { selectBiome } from '../../../../core/scenes/district-kit/ambience/biome/biome-selection';

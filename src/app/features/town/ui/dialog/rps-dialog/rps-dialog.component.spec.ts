@@ -13,7 +13,7 @@ import {
     type RpsMatchResult,
     type RpsThrow,
 } from '../../../../../shared/lib/minigames/rock-paper-scissors';
-import { DEFAULT_RPS_OPPONENT } from '../../../config/rps-opponents';
+import { DEFAULT_RPS_OPPONENT } from '../../../../../shared/config/town/rps-opponents';
 import { enText } from '../../../../../../testing/en-pack';
 
 /**

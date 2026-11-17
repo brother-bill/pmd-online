@@ -45,7 +45,7 @@ import { BufferedActionIndicatorComponent } from './buffered-action-indicator.co
 import { DungeonHudMeterComponent, hudMeterTone } from './leader-panel/hud-meter.component';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { HudIconComponent, type HudIconName } from './hud-icon.component';
+import { HudIconComponent, type HudIconName } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { AssetService } from '../../../../core/services/asset.service';
 import { STATUS_META, type WeatherType } from '../../lib/turn-system';
 import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';

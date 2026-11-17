@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import { EventBus } from '../../../../shared/events';
 import { AppEvents } from '../../../../shared/events';
-import { tileToWorld, worldToTile } from '../../../dungeon/config/dungeon.config';
+import { tileToWorld, worldToTile } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { HUB_STATION_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
-import type { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
+import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { EFFECT_DEPTH_OVER } from '../../../dungeon/lib/particle/particle-loader.service';
 import type { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';

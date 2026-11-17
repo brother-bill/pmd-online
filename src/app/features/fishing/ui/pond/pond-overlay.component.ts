@@ -22,7 +22,7 @@ import {
     type FishPoolEntry,
     type RodGateContext,
     rodUnlocked,
-} from '../../config/fishing.config';
+} from '../../../../shared/config/fishing/fishing.config';
 import { FISHING_POOLS } from '../../config/fishing-pools.generated';
 import {
     FishingService,
@@ -30,8 +30,8 @@ import {
 } from '../../services/fishing.service';
 import { PondOverlayService } from '../../services/pond-overlay.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { TownRecordsService } from '../../../town/services/town-records.service';
-import { emptyFishingRecord } from '../../lib/fishing-records';
+import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
+import { emptyFishingRecord } from '../../../../shared/lib/fishing-records/fishing-records';
 import type { PmdFishingRecord } from '../../../../shared/types/records/fishing';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';

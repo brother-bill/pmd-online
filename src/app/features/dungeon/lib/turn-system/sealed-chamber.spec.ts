@@ -21,7 +21,7 @@ import {
     floorHasSealedStairs,
     sealedChamberShape,
     sealedStairsIndex,
-} from '../secret-room/dungeon-detour';
+} from '../../../../shared/lib/dungeon-detour/dungeon-detour';
 import { buildSecretRoom } from '../secret-room/secret-room-builder';
 import { DEPOSIT_BOX_IDS } from '../../../../shared/config/deposit-box.config';
 import { chamberTreasure } from '../../../../shared/lib/items/deposit-box';

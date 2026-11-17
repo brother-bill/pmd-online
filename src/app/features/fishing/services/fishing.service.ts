@@ -12,7 +12,7 @@ import {
     type FishingRodId,
     type RodGateContext,
     rodUnlocked,
-} from '../config/fishing.config';
+} from '../../../shared/config/fishing/fishing.config';
 import { FISHING_POOLS } from '../config/fishing-pools.generated';
 import { getItemDef } from '../../../shared/config/item-registry';
 import {
@@ -37,7 +37,7 @@ import {
     fishingPrizeGrantId,
     furnitureOwed,
     isFishingGrantId,
-} from '../lib/fishing-records';
+} from '../../../shared/lib/fishing-records/fishing-records';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { rankForRp } from '../../dungeon/lib/progression';
 import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
@@ -46,7 +46,7 @@ import { PartySessionService } from '../../multiplayer/services/party-session.se
 import { SaveService } from '../../../core/services/save/save.service';
 import { ItemGrantService, type GrantResult } from '../../../core/services/grant/item-grant.service';
 import { StoryStateService } from '../../story/services/story-state.service';
-import { TownRecordsService } from '../../town/services/town-records.service';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { mintId } from '../../../shared/lib/util/mint-id';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';

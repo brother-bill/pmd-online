@@ -26,7 +26,7 @@ import { bossDropItem } from '../../shared/lib/rank/rank-engine';
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { REGIONS, THREADS } from '../../shared/config/regions/regions.config';
-import { TOWN_FEATURES } from '../town/config/town-features';
+import { TOWN_FEATURES } from '../../shared/config/town/town-features';
 import { TRAP_DEFS } from '../../shared/config/trap-table';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';

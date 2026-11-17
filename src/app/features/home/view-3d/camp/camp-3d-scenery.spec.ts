@@ -7,7 +7,7 @@ import { readDistrictMap } from '../../../../core/scenes/district-kit/district-m
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { campBiome } from '../../config/camp-biome.config';
-import { campPickupsFor } from '../../config/camp-pickups.config';
+import { campPickupsFor } from '../../../../shared/config/camp/camp-pickups.config';
 import { CAMP_SCENERY, campSceneryFor, SCENERY_FOOTPRINT, SOLID_OVERHANG_PX, type CampSceneryPiece } from '../../config/camp-scenery.config';
 import { FRIEND_PLOT_SIGNS } from '../../config/friend-plots';
 import { CAMP_SCENERY_KINDS, MODEL_REGISTRY, type SceneryKind } from '../../../../shared/config/model-registry';

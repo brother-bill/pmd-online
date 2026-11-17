@@ -27,8 +27,8 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatKeyboardComponent } from './chat-keyboard.component';
-import { HudIconComponent } from '../../../dungeon/ui/hud/hud-icon.component';
-import { HubMenuService } from '../../../town/services/hub-menu.service';
+import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
+import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { ChatService } from '../../services/chat.service';
 import { PartySessionService } from '../../services/party-session.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -39,7 +39,7 @@ import { QUICK_CHAT_GROUPS, quickChatKey } from '../../config/quick-chat.config'
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ChatTranscript, type TranscriptLine } from '../../lib/chat/chat-transcript';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
-import type { TurnMessage } from '../../../dungeon/lib/turn-system/entity-types';
+import type { TurnMessage } from '../../../../shared/types/turn-message';
 import { CHAT_SELF, worldCarriesChatKind } from '../../lib/chat/chat-protocol';
 import type { ChatEntry } from '../../lib/chat/chat-protocol';
 import { domOwnsKey } from '../../../../shared/lib/input/scope-phaser-keyboard';

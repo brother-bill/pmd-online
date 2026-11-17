@@ -4,11 +4,11 @@ import type { DialogRef } from '@angular/cdk/dialog';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from '../../town/scenes/district/district.scene';
-import type { DistrictStationDef } from '../../town/scenes/district/district-stations';
+import type { DistrictStationDef } from '../../../core/scenes/district-kit/district-stations';
 import type { DistrictDescriptor } from '../../../core/scenes/district-kit/district-descriptor';
 import { districtCacheKey } from '../../../core/scenes/district-kit/district-descriptor';
 import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
-import { TableProp } from '../../town/scenes/hub-world/table-prop';
+import { TableProp } from '../../../core/scenes/hub-props/table-prop';
 import { INTERIOR_DEPTHS } from '../../home/scenes/interior-set';
 import { districtPropDepth } from '../../../core/scenes/district-kit/district-plumbing';
 import { queueKitchenSfx } from '../config/kitchen-sfx.config';
@@ -33,7 +33,7 @@ import { kitchenRunId } from '../lib/kitchen/kitchen-protocol';
 import { parseKitchenIntent, parseRestaurantCheckpoint, parseTickInput } from '../lib/kitchen/kitchen-parse';
 import { KitchenAutopilot } from '../lib/kitchen/kitchen-autopilot';
 import { botWonCheckpoint } from '../lib/kitchen/kitchen-bot';
-import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
+import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import {
     CAFE_DEV_DAYS,
     devRunCheckpoint,
@@ -399,7 +399,7 @@ export class RestaurantScene extends DistrictScene {
     private readonly zosmaKitchen = inject(ZosmaCafeKitchenService);
     private readonly featureGate = inject(FeatureGateService);
     /** Dev tools → Café's gate (`cafeDevAction`); `DistrictScene` keeps its own private one. */
-    private readonly devTools = inject(DebugToolsService);
+    private readonly devTools = inject(DEV_TOOLS);
     /** The hub clock's phase reads through the player's profile, so always-daytime keeps the café's day crowd. */
     private readonly townProfile = this.townClock.profile({});
 

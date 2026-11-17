@@ -287,7 +287,7 @@ Found while taking the inventory. Each is a ticket of its own:
   generator and N/G (`setupEventHandlers`, read through
   `shared/lib/util/debug-query.ts`), and so does the walker's O overlay.
 - **The `post` town feature is declared but not enforced, and `yard` is
-  never checked.** Both are rows in `features/town/config/town-features.ts`
+  never checked.** Both are rows in `shared/config/town/town-features.ts`
   (`:128`, `:162`), but nothing calls `isRemembered('post')` or
   `isRemembered('yard')`. The Trade Post and Play Yard doors read story
   beats instead.

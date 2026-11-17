@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
-import { TownRecordsService } from './town-records.service';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { FakeCollection } from '../../../core/services/database/database.testing';
 import type { PmdProfile, PmdTownRecords } from '../../../core/services/database/database.service';
 import {

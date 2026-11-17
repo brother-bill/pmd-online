@@ -19,7 +19,7 @@
  */
 import type { Gate } from '../../../../shared/lib/progression-gate/gate';
 import { defineCampaign } from '../campaign';
-import { PARTY_POST_RETURN_BEAT } from '../party-post-keeper';
+import { PARTY_POST_RETURN_BEAT } from '../../../../shared/lib/party-post-keeper/party-post-keeper';
 
 /** The epilogue opens once Act 4's completion beat is stamped (after the return). */
 export const ACT4_EPILOGUE_GATE: Gate = { kind: 'beat', beat: 'act4.complete' };

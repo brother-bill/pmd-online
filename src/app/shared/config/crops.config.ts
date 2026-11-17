@@ -2,7 +2,7 @@
  * Crop beds (design doc 58 §4.2, item 4) — DATA.
  *
  * A crop is a garden bed that grows an ITEM instead of a flower. It extends
- * the garden (`features/home/lib/garden.ts`) rather than copying it: a crop
+ * the garden (`shared/lib/garden/garden.ts`) rather than copying it: a crop
  * rides the flower's placement state (`genes: '000'`, a stage, the water and
  * birth stamps), climbs the same ladder on the same day roll, and is told
  * apart only by its row. So the crop comes from the ROW here, the way a

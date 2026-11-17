@@ -33,7 +33,7 @@ honest because he cannot lie — doc 21 §4) and it is load-bearing here too: he
 is the one keeper in the Charter (doc 19 §2.1) who *wants* you to unlock his
 feature, and his hint line says so without subtlety.
 
-**Unlock**, as data in `features/town/config/town-features.ts` (doc 19 §3):
+**Unlock**, as data in `shared/config/town/town-features.ts` (doc 19 §3):
 
 ```ts
 { id: 'yard', station: 'yard', keeper: 'munchlax', beat: 'square.yard',

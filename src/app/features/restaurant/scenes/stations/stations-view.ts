@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { ingredientName } from '../../config/recipes.config';
+import { ingredientName } from '../../../../shared/config/cafe/recipes.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { StationDef, StationKind } from '../../lib/kitchen/kitchen-grid';
 import { griddleDish, vesselBand, vesselStage, vesselTimer } from '../../lib/kitchen/kitchen-machine';

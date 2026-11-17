@@ -7,7 +7,7 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { DUNGEON_ITEM_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
-import { HudIconComponent } from './hud-icon.component';
+import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { QUICK_SLOT_COUNT, quickItemSlots, type QuickSlot } from './quick-items';
 
 /**

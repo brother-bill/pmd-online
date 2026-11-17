@@ -1,5 +1,5 @@
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
-import type { DistrictStationDef } from './district-stations';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import type { MapRect } from '../../../../core/scenes/district-kit/district-map';
 import type { LightingProfile, WindowSeed } from '../../../../shared/lib/lighting/lighting.types';
 import { DISTRICT_LIGHTING_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';

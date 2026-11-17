@@ -6,16 +6,16 @@ import SOUTH_OBSTACLES from '../../../../../testing/fixtures/south-obstacles.jso
 import { STATION_RADIUS, mapReach } from '../../../../../testing/station-reach';
 import type { MapReach, ObstacleFixture, PromptTarget } from '../../../../../testing/station-reach';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
-import { townsfolkFor } from '../../config/townsfolk.config';
-import type { TownsfolkMap } from '../../config/townsfolk.config';
+import { townsfolkFor } from '../../../../shared/config/town/townsfolk.config';
+import type { TownsfolkMap } from '../../../../shared/config/town/townsfolk.config';
 import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
 import type { DistrictObject, TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
 import { ambientNpcInteractable, ambientNpcPlacements } from './district-props';
-import { sitterInteractable } from './district-interactables';
-import type { DistrictInteractable } from './district-interactables';
-import { stationSitterPoint } from './district-stations';
+import { sitterInteractable } from '../../../../core/scenes/district-kit/district-interactables';
+import type { DistrictInteractable } from '../../../../core/scenes/district-kit/district-interactables';
+import { stationSitterPoint } from '../../../../core/scenes/district-kit/district-stations';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
-import type { DistrictStationDef } from './district-stations';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
 import { PIER_DECK, SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
 

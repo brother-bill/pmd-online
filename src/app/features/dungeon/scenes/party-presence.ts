@@ -1,13 +1,13 @@
 import type Phaser from 'phaser';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
-import { tileToWorld } from '../config/dungeon.config';
+import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DUNGEON_ACTOR_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-text-size';
 import { reconcilePeerStatusRigs } from '../lib/badges/peer-status-rigs';
 import type { StatusBadgeRig } from '../lib/badges/status-badge-rig';
-import { PMDAnimationDriver } from '../lib/dungeon-player/pmd-animation-driver';
+import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/types/grid';
-import type { PokemonLoaderService } from '../lib/dungeon-player/pokemon-loader.service';
+import type { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { peerSpriteIdentity, peerSpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { GhostStepQueue } from '../lib/ghost-step-queue';
 import type { ParticleLoaderService } from '../lib/particle/particle-loader.service';

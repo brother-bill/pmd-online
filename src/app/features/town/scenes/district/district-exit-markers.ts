@@ -6,8 +6,8 @@ import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
 import type { LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
 import { registerDistrictArt } from '../../../../core/scenes/district-kit/district-lighting';
-import type { ExitDirection, ExitSign } from './district-exit-signs';
-import { exitChevronTips } from './district-exit-signs';
+import type { ExitDirection, ExitSign } from '../../../../core/scenes/district-kit/district-exit-signs';
+import { exitChevronTips } from '../../../../core/scenes/district-kit/district-exit-signs';
 import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 
 /** `PMD_GOLD` as a number, for Graphics. */

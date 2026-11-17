@@ -1,0 +1,149 @@
+import { ACT3_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act3';
+import { ACT4_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act4';
+import { describe, expect, it } from 'vitest';
+import { enNode } from '../../../../../testing/en-pack';
+import '../../../story/lib/campaigns';
+import { storyCampaigns } from '../../../story/lib/campaign-registry';
+import { keeperSceneKeys } from '../../../dungeon/scenes/keeper-scene';
+import { ACT1_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act1';
+import { ACT2_KEEPER_SCENES, TEAM_RASCAL_CHASE } from '../../../dungeon/scenes/keeper-scenes.act2';
+import { BIDOOF_SAVINGS_CHOICE_ID } from '../../../dungeon/scenes/boss-cutscene';
+import { MOLTRES_QUARREL_CHOICE_ID } from '../../../dungeon/scenes/moltres-encounter';
+import { BELL_CHOICE_ID } from '../../../town/scenes/hub-world/vignette-bell-cutscene';
+import { PLEA_CHOICE_ID } from '../../../story/scenes/beach-intro/beach-plea-cutscene';
+import { BOSS_ENCOUNTERS } from '../../../dungeon/config/boss-encounters.config';
+import {
+    STORY_SCRIPT,
+    describeKeeperCondition,
+    isScriptChoice,
+    keeperSceneEntries,
+    optionLabelKey,
+    pointForScene,
+    scriptKeys,
+    scriptRows,
+} from './story-script-catalog';
+import type { ScriptEntry, ScriptScene } from './story-script-catalog';
+import type { StoryStep } from '../story-dev/story-timeline';
+
+const scenes: ScriptScene[] = STORY_SCRIPT.flatMap(section => [...section.scenes]);
+
+function choicesIn(entries: readonly ScriptEntry[]): string[] {
+    return entries.flatMap(entry => {
+        if (isScriptChoice(entry)) return [entry.choiceId, ...entry.options.flatMap(option => choicesIn(option.replies))];
+        if ('condition' in entry) return [...choicesIn(entry.entries), ...choicesIn(entry.otherwise ?? [])];
+        return [];
+    });
+}
+
+describe('story script catalog', () => {
+    it('names only keys en.json holds', () => {
+        const missing = scriptKeys().filter(key => typeof enNode(key) !== 'string');
+        expect(missing).toEqual([]);
+    });
+
+    it('has unique scene ids, and every built scene says something', () => {
+        const ids = scenes.map(scene => scene.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        for (const scene of scenes) {
+            if (scene.status === 'planned') expect(scene.synopsis, scene.id).toBeTruthy();
+            else expect(scriptRows(scene.entries).some(row => row.kind === 'line' || row.kind === 'prompt'), scene.id).toBe(true);
+        }
+    });
+
+    it('covers every beat of every campaign', () => {
+        const scripted = new Set(scenes.map(scene => scene.beatId).filter(Boolean));
+        const beats = storyCampaigns().flatMap(campaign => campaign.beats.map(beat => beat.id));
+        expect(beats.filter(beat => !scripted.has(beat))).toEqual([]);
+    });
+
+    it('covers every boss floor with a scene (Act 1, Act 2 and the chase)', () => {
+        const scripted = new Set(scenes.map(scene => scene.dungeonId).filter(Boolean));
+        expect(Object.keys(BOSS_ENCOUNTERS).filter(id => !scripted.has(id))).toEqual([]);
+    });
+
+    it('carries every key of every Keeper spec (converted, not copied)', () => {
+        const keys = new Set(scriptKeys());
+        for (const [name, spec] of Object.entries({ ...ACT1_KEEPER_SCENES, ...ACT2_KEEPER_SCENES, ...ACT3_KEEPER_SCENES, ...ACT4_KEEPER_SCENES })) {
+            // Articuno, Moltres and Mewtwo's first visits are bespoke; their revisits are specs.
+            const lost = keeperSceneKeys(spec).filter(key => !keys.has(key));
+            expect(lost, name).toEqual([]);
+        }
+    });
+
+    it('records the choice ids the scenes record', () => {
+        const ids = scenes.flatMap(scene => choicesIn(scene.entries));
+        for (const id of [PLEA_CHOICE_ID, BIDOOF_SAVINGS_CHOICE_ID, MOLTRES_QUARREL_CHOICE_ID, BELL_CHOICE_ID, 'tutorial-journal', 'zapdos-quiet', 'faraway-ember', 'latias-home', 'rascal-report', 'rascal-chase-now']) {
+            expect(ids).toContain(id);
+        }
+    });
+
+    it('builds Act 2 Movements 0 to 2: no planned scene for any of their beats', () => {
+        const built = ['act2.sea-sound', 'act2.team-alakazam', 'act2.saltlight', 'act2.ho-oh', 'act2.celebi', 'act2.cafe-visitor', 'act2.latias', 'act2.rascal-heist', 'act2.rascal-chase', 'act2.latios'];
+        for (const beat of built) {
+            const scene = scenes.find(candidate => candidate.beatId === beat);
+            expect(scene?.status, beat).not.toBe('planned');
+        }
+    });
+
+    it('stages a cast Keeper\'s entrances and exits as directions', () => {
+        const rows = scriptRows(keeperSceneEntries(TEAM_RASCAL_CHASE, 'Sableye'));
+        const directions = rows.filter(row => row.kind === 'direction').map(row => ('text' in row ? row.text : ''));
+        expect(directions.some(text => /Zangoose is gone/.test(text))).toBe(true);
+        expect(directions.some(text => /Nib is gone/.test(text))).toBe(true);
+    });
+
+    it('labels options as the story box does', () => {
+        expect(optionLabelKey('story.act1.bell.5', 'ask')).toBe('story.act1.bell.5-opt.ask');
+        expect(optionLabelKey('story.act1.mew.offer.prompt', 'story.act1.mew.offer.quiz')).toBe('story.act1.mew.offer.quiz');
+    });
+
+    it('converts a Keeper spec in play order, conditions in words', () => {
+        const rows = scriptRows(
+            keeperSceneEntries(
+                {
+                    mood: 'calm',
+                    intro: [{ who: 'keeper', key: 'k.intro' }, { when: { choice: 'mt-blaze-quarrel', is: 'zapdos' }, lines: [{ who: 'partner', key: 'k.zap' }] }],
+                    choice: { id: 'c', promptKey: 'k.ask', options: ['a'], replies: { a: [{ who: 'hero', key: 'k.reply' }] } },
+                    challenge: [{ who: 'keeper', key: 'k.challenge' }],
+                    outro: [{ who: 'keeper', key: 'k.outro' }],
+                    reward: { money: 1000, key: 'k.reward' },
+                    after: [{ who: 'partner', key: 'k.after' }],
+                },
+                'Suicune',
+            ),
+        );
+        expect(rows.map(row => ('key' in row ? `${row.kind}:${row.key}` : `${row.kind}:${row.text}`))).toEqual([
+            'direction:Suicune arrives (calm).',
+            'line:k.intro',
+            'condition:If you sided with Zapdos on Mt. Blaze',
+            'line:k.zap',
+            'prompt:k.ask',
+            'option:k.ask-opt.a',
+            'line:k.reply',
+            'line:k.challenge',
+            'direction:The fight.',
+            'line:k.outro',
+            'line:k.reward',
+            'direction:Suicune is gone.',
+            'line:k.after',
+        ]);
+        expect(rows.find(row => row.kind === 'line' && row.key === 'k.intro')).toMatchObject({ speaker: 'Suicune', depth: 0 });
+        expect(rows.find(row => row.kind === 'line' && row.key === 'k.reply')).toMatchObject({ speaker: 'hero', depth: 2 });
+    });
+
+    it('describes flags by the quest that sets them', () => {
+        expect(describeKeeperCondition({ flag: 'beasts_arc_started' })).toContain('What the Storm Left Behind');
+        expect(describeKeeperCondition({ cleared: 'lightning-field' })).toBe('if you have already cleared Lightning Field');
+    });
+
+    it('jumps to the point that records the beat, else the dungeon boss point', () => {
+        const adds = (beats: string[]) => ({ beats, clears: [], flags: [], grants: [] });
+        const steps = [
+            { kind: 'beat', index: 0, adds: adds(['act1.awakening']) },
+            { kind: 'boss', index: 1, dungeonId: 'mt-thunder', adds: adds([]) },
+        ] as unknown as StoryStep[];
+        expect(pointForScene(steps, { beatId: 'act1.awakening' })).toBe(0);
+        expect(pointForScene(steps, { dungeonId: 'mt-thunder' })).toBe(1);
+        expect(pointForScene(steps, { beatId: 'nope' })).toBeNull();
+    });
+});

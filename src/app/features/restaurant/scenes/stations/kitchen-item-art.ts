@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { dishTexture, getDish, isCookedStep } from '../../config/recipes.config';
-import type { DishDef } from '../../config/recipes.config';
+import { dishTexture, getDish, isCookedStep } from '../../../../shared/config/cafe/recipes.config';
+import type { DishDef } from '../../../../shared/config/cafe/recipes.config';
 import { menuIngredients } from '../../lib/kitchen/kitchen-grid';
 import type { KitchenItem, KitchenState } from '../../lib/kitchen/kitchen-machine';
 import { cookMenu } from '../../lib/kitchen/kitchen-machine';

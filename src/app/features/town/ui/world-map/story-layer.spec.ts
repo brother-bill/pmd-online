@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../testing/en-pack';
 import { PIT_ID } from '../../../../shared/config/pit-config';
-import { WORLD_MAP, getWorldMapNode } from '../../config/world-map.config';
+import { WORLD_MAP, getWorldMapNode } from '../../../../shared/config/town/world-map.config';
 import { CAMPAIGN_ROUTE, routeActStates } from '../../../story/lib/campaigns/campaign-route';
 import { storyLayer, type StoryLayerInput } from './story-layer';
 

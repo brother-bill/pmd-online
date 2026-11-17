@@ -1,6 +1,6 @@
 import { hashString } from '@singularity/pmd-contracts';
-import { RECIPES } from '../config/recipes.config';
-import type { DishDef } from '../config/recipes.config';
+import { RECIPES } from '../../../shared/config/cafe/recipes.config';
+import type { DishDef } from '../../../shared/config/cafe/recipes.config';
 
 /**
  * Today's special (doc 45 §1.5): one dish a day, picked from the game day key
