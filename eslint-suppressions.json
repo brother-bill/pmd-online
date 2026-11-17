@@ -27,22 +27,7 @@
       "count": 1
     }
   },
-  "src/app/features/colosseum/ui/colosseum-hop-panel.component.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
   "src/app/features/colosseum/ui/colosseum-hud.component.ts": {
-    "pmd/feature-order": {
-      "count": 2
-    }
-  },
-  "src/app/features/colosseum/ui/colosseum-item-panel.component.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/colosseum/ui/colosseum-view-toggle.component.ts": {
     "pmd/feature-order": {
       "count": 1
     }
@@ -60,11 +45,6 @@
   "src/app/features/dungeon/lib/boss/boss-arena-backdrop.ts": {
     "pmd/feature-order": {
       "count": 5
-    }
-  },
-  "src/app/features/dungeon/lib/dojo/dojo-arena-builder.ts": {
-    "pmd/feature-order": {
-      "count": 1
     }
   },
   "src/app/features/dungeon/lib/dungeon-debugger.ts": {
@@ -100,7 +80,7 @@
       "count": 7
     },
     "pmd/feature-order": {
-      "count": 18
+      "count": 15
     }
   },
   "src/app/features/dungeon/scenes/keeper-scene.ts": {
@@ -135,7 +115,7 @@
   },
   "src/app/features/dungeon/services/dungeon-run.service.ts": {
     "pmd/feature-order": {
-      "count": 5
+      "count": 3
     }
   },
   "src/app/features/dungeon/ui/dialog/secret-bazaar-dialog/secret-bazaar-dialog.component.ts": {
@@ -155,32 +135,12 @@
   },
   "src/app/features/dungeon/ui/hud/dungeon-floor-pill.component.ts": {
     "pmd/feature-order": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/features/dungeon/ui/hud/dungeon-ground-menu.component.ts": {
     "pmd/feature-order": {
       "count": 2
-    }
-  },
-  "src/app/features/dungeon/ui/hud/dungeon-hud-overlay.component.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/dungeon/ui/hud/dungeon-mission-tracker.component.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/dungeon/ui/hud/dungeon-move-cards.component.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/dungeon/ui/hud/dungeon-quick-items.component.ts": {
-    "pmd/feature-order": {
-      "count": 1
     }
   },
   "src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts": {
@@ -281,11 +241,6 @@
       "count": 3
     }
   },
-  "src/app/features/home/view-3d/camp/camp-3d-view.component.ts": {
-    "pmd/feature-order": {
-      "count": 2
-    }
-  },
   "src/app/features/home/view-3d/camp/camp-heightfield.ts": {
     "pmd/feature-order": {
       "count": 1
@@ -293,12 +248,7 @@
   },
   "src/app/features/home/view-3d/home/home-3d-view.component.ts": {
     "pmd/feature-order": {
-      "count": 3
-    }
-  },
-  "src/app/features/multiplayer/config/emote-registry.ts": {
-    "pmd/feature-order": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/features/multiplayer/lib/chat/chat-transcript.ts": {
@@ -383,7 +333,7 @@
   },
   "src/app/features/multiplayer/ui/chat/chat-widget.component.ts": {
     "pmd/feature-order": {
-      "count": 6
+      "count": 5
     }
   },
   "src/app/features/multiplayer/ui/chat/dungeon-log-view.ts": {
@@ -468,7 +418,7 @@
   },
   "src/app/features/restaurant/scenes/restaurant.scene.ts": {
     "pmd/feature-order": {
-      "count": 12
+      "count": 11
     }
   },
   "src/app/features/restaurant/scenes/room/cafe-camera.ts": {
@@ -531,7 +481,7 @@
   },
   "src/app/features/story/scenes/beach-intro/beach-intro.scene.ts": {
     "pmd/feature-order": {
-      "count": 10
+      "count": 9
     }
   },
   "src/app/features/story/scenes/beach-intro/beach-plea-cutscene.ts": {
@@ -554,7 +504,7 @@
   },
   "src/app/features/story/services/game-overview.ts": {
     "pmd/feature-order": {
-      "count": 11
+      "count": 10
     }
   },
   "src/app/features/story/services/gate-snapshot.ts": {
