@@ -6,7 +6,7 @@ import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
 import { Scenes } from '../../../shared/enums/scenes';
 import { LoggerService } from '../../services/logger/logger.service';
-import { DebugToolsService } from '../../../features/dev-tools/services/debug-tools.service';
+import { COLLIDER_MARKERS } from './collider-markers';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { SceneLoadingService } from '../../services/scene/scene-loading.service';
 import { SceneCatalog } from '../scene-catalog';
@@ -35,7 +35,7 @@ export class BaseScene extends Scene {
     protected readonly logger = inject(LoggerService);
     /** Where a caught failure goes: `.catch(this.crashReports.reportRejection('<where>'))`. */
     protected readonly crashReports = inject(CrashReportService);
-    private readonly physicsDebugGate = inject(DebugToolsService, { optional: true });
+    private readonly colliderMarkers = inject(COLLIDER_MARKERS);
     /**
      * The loading curtain every handoff puts down and every arrival lifts
      * (doc 66). Optional only for the specs that build a scene on a bare
@@ -188,7 +188,7 @@ export class BaseScene extends Scene {
         const world = (this as { physics?: { world?: { drawDebug: boolean; debugGraphic?: { clear(): void } } } })
             .physics?.world;
         if (!world) return;
-        const on = this.physicsDebugGate?.isOn('colliderMarkers') ?? false;
+        const on = this.colliderMarkers();
         world.drawDebug = on;
         if (!on) world.debugGraphic?.clear();
     }

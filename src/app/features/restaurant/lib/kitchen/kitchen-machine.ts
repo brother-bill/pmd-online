@@ -32,7 +32,8 @@ import {
 import { kitchenRng } from './kitchen-rng';
 import type { StrokeState } from './kitchen-work';
 import { clearStroke, doneWindow, gripStroke, receiveStroke, workBoard } from './kitchen-work';
-import type { Puddle, RadioState, RestaurantCheckpoint, RunState } from './kitchen-run';
+import type { Puddle, RadioState, RunState } from './kitchen-run';
+import type { RestaurantCheckpoint } from './kitchen-run';
 import {
     isDayLost,
     lostLimit,

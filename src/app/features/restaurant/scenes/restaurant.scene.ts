@@ -42,9 +42,11 @@ import {
     type CafeDevRefusal,
 } from '../../dev-tools/services/cafe-dev-actions';
 import { checkpointOf } from '../lib/kitchen/kitchen-run';
-import type { CheckpointMeta, RestaurantCheckpoint } from '../lib/kitchen/kitchen-run';
+import type { CheckpointMeta } from '../lib/kitchen/kitchen-run';
+import type { RestaurantCheckpoint } from '../lib/kitchen/kitchen-run';
 import { cafeLevel, unlockedDishes } from '../lib/economy/restaurant-records';
-import type { PmdRestaurantRecord, RestaurantPayout } from '../lib/economy/restaurant-records';
+import type { RestaurantPayout } from '../lib/economy/restaurant-records';
+import type { PmdRestaurantRecord } from '../lib/economy/restaurant-records';
 import { cafeStyle } from '../lib/economy/restaurant-rewards';
 import type { CafeCosmeticDef } from '../config/restaurant-quests.config';
 import { SpindaShopComponent } from '../ui/spinda-shop/spinda-shop.component';

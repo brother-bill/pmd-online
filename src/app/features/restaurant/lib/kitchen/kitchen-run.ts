@@ -20,19 +20,6 @@ import type { KitchenAssists, KitchenState } from './kitchen-machine';
  * being a strategy (§13.4).
  */
 
-/** One row of the run's ledger — a day played (§13.2). */
-export interface DayResult {
-    day: number;
-    takings: number;
-    served: number;
-    lost: number;
-    /** The lost-customer limit that day (`3 + chefs`). */
-    limit: number;
-    stars: number;
-    /** The day's modifier kinds, in its row's order. */
-    mods: DayModifierKind[];
-}
-
 export type RunStatus = 'on' | 'lost' | 'complete' | 'retired';
 
 /**
@@ -94,37 +81,6 @@ export interface Puddle {
     dry: number;
     /** Mop work so far, ticks. */
     mop: number;
-}
-
-/**
- * What a run is between days — written at the start of every planning phase
- * and again when the doors open (§13.4), to every seated chef's save. Its
- * `v: 1` is the record's first shape (R7 has not shipped the record), so
- * there is no migration step.
- */
-export interface RestaurantCheckpoint {
-    v: 1;
-    /** `'rn' + base36(seed)`. */
-    runId: string;
-    /** The day to play next, 1–10. */
-    day: number;
-    /** Epoch ms — ordering only, never enters the machine. */
-    savedAt: number;
-    remix: boolean;
-    blueprintId: string;
-    /** Presentation: the cleared dungeon the room is dressed as. */
-    palette: { tileset: string; variant: string };
-    layout: KitchenLayout;
-    menu: string[];
-    upgrades: string[];
-    till: number;
-    radio: RadioState;
-    assists: KitchenAssists;
-    /** The machine's RNG state in planning. */
-    rng: number;
-    ledger: DayResult[];
-    /** Who cooked the last day — for the Continue tab. */
-    cooks: { peer: string; name: string; species: string }[];
 }
 
 /** What the caller knows and the machine does not. */
@@ -291,4 +247,48 @@ export function keepCheckpoints(
     return [next, ...rest]
         .sort((a, b) => b.savedAt - a.savedAt)
         .slice(0, RUN.checkpointsKept);
+}
+
+/**
+ * What a run is between days — written at the start of every planning phase
+ * and again when the doors open (§13.4), to every seated chef's save. Its
+ * `v: 1` is the record's first shape (R7 has not shipped the record), so
+ * there is no migration step.
+ */
+export interface RestaurantCheckpoint {
+    v: 1;
+    /** `'rn' + base36(seed)`. */
+    runId: string;
+    /** The day to play next, 1–10. */
+    day: number;
+    /** Epoch ms — ordering only, never enters the machine. */
+    savedAt: number;
+    remix: boolean;
+    blueprintId: string;
+    /** Presentation: the cleared dungeon the room is dressed as. */
+    palette: { tileset: string; variant: string };
+    layout: KitchenLayout;
+    menu: string[];
+    upgrades: string[];
+    till: number;
+    radio: RadioState;
+    assists: KitchenAssists;
+    /** The machine's RNG state in planning. */
+    rng: number;
+    ledger: DayResult[];
+    /** Who cooked the last day — for the Continue tab. */
+    cooks: { peer: string; name: string; species: string }[];
+}
+
+/** One row of the run's ledger — a day played (§13.2). */
+export interface DayResult {
+    day: number;
+    takings: number;
+    served: number;
+    lost: number;
+    /** The lost-customer limit that day (`3 + chefs`). */
+    limit: number;
+    stars: number;
+    /** The day's modifier kinds, in its row's order. */
+    mods: DayModifierKind[];
 }

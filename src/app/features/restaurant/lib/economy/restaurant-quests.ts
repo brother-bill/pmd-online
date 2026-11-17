@@ -13,7 +13,8 @@ import {
 } from '../../config/restaurant-quests.config';
 import { getPMDSpecies } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
 import type { KitchenState } from '../kitchen/kitchen-machine';
-import { restaurantRecordForDay, type PmdRestaurantRecord } from './restaurant-records';
+import { restaurantRecordForDay } from './restaurant-records';
+import type { PmdRestaurantRecord } from './restaurant-records';
 
 /**
  * Spinda's daily quests (doc 45 §16.4) — pure, like `restaurant-records.ts`.

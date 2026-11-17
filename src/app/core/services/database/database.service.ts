@@ -27,16 +27,16 @@ import {
 } from './open-save-database';
 import { activeSaveSlot, saveDatabaseName } from '../save-slots/save-slot-pointer';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
-import type { PmdGardenRecord } from '../../../features/home/lib/garden';
-import type { PmdPickupsRecord } from '../../../features/home/lib/camp-pickups';
+import type { PmdGardenRecord } from '../../../shared/types/records/garden';
+import type { PmdPickupsRecord } from '../../../shared/types/records/pickups';
 import type { ArrivedAs, PmdSaveBlob, PmdStoryRecord, RescueThanksJournal } from '@singularity/pmd-contracts';
 import type { PmdDailyRecord } from '../../../shared/lib/records/daily-records';
 import type { PmdDojoRecord } from '../../../shared/lib/records/dojo-tickets';
-import type { PmdFishingRecord } from '../../../features/fishing/lib/fishing-records';
-import type { PmdRestaurantRecord } from '../../../features/restaurant/lib/economy/restaurant-records';
+import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
+import type { StoredRestaurantRecord } from '../../../shared/types/records/restaurant';
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
-import type { ShopSalesRecord } from '../../../features/town/services/shop-sales';
+import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveConnection, type SaveClosedVia } from './save-database-closed';
 
 interface QuizAnswer {
@@ -579,7 +579,7 @@ export interface PmdTownRecords {
      * Poké budget, the run bank and checkpoints. Written only through
      * `RestaurantRecordsService`; read with `restaurantRecordOf`.
      */
-    restaurant?: PmdRestaurantRecord;
+    restaurant?: StoredRestaurantRecord;
     /**
      * The EARNED accessories this player owns (doc 45 §16.7) — game-wide, not
      * the café's, so any facility can grant a hat. Written only through

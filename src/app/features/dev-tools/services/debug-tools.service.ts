@@ -9,8 +9,8 @@ import {
     inject,
     isDevMode,
     signal,
-    untracked,
-} from '@angular/core';
+    untracked, type Provider } from '@angular/core';
+import { COLLIDER_MARKERS } from '../../../core/scenes/base/collider-markers';
 import { environment } from '../../../../environments/environment';
 import { devFlag } from '../../../shared/lib/util/debug-query';
 import { setMpLogConsole } from '../../multiplayer/lib/mp-debug';
@@ -330,4 +330,15 @@ export class DebugToolsService {
         // is about somebody else.
         if (this.auth.user()?.id === userId) this._admin.set(admin);
     }
+}
+
+/** Scenes draw their physics bodies while the dev tools' switch is on. Provided once, in `app.config.ts`. */
+export function provideColliderMarkers(): Provider {
+    return {
+        provide: COLLIDER_MARKERS,
+        useFactory: () => {
+            const tools = inject(DebugToolsService);
+            return () => tools.isOn('colliderMarkers');
+        },
+    };
 }

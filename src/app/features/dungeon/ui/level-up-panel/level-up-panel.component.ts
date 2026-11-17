@@ -13,14 +13,8 @@ import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sf
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { AppEvents, EventBus } from '../../../../shared/events';
-import {
-    LEVEL_UP_STAT_KEYS,
-    mergeLevelUps,
-    queueLevelUp,
-    statDelta,
-    type LevelUpStatKey,
-    type LevelUpSummary,
-} from '../../lib/progression/level-up-summary';
+import { mergeLevelUps, queueLevelUp, statDelta } from '../../lib/progression/level-up-summary';
+import { LEVEL_UP_STAT_KEYS, type LevelUpStatKey, type LevelUpSummary } from '../../../../shared/types/level-up';
 import { DungeonHudPortraitComponent } from '../hud/leader-panel/hud-portrait.component';
 import { HudAnnouncerService } from '../hud/hud-announcer.service';
 

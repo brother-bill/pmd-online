@@ -9,7 +9,7 @@ import { campPickup, campPickupsFor } from '../config/camp-pickups.config';
 import type { CampPickupNode } from '../config/camp-pickups.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { isAvailable, regrowsOn, take } from '../lib/camp-pickups';
-import type { PickupStamps } from '../lib/camp-pickups';
+import type { PickupStamps } from '../../../shared/types/records/pickups';
 
 /**
  * Ground pickups on the owner's camp (ticket #3303, step 6) — a FACADE in

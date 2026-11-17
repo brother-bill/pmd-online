@@ -31,6 +31,7 @@ import { provideTestApiLoader } from './shell/test-api-loader';
 import { provideGameScenes } from './shell/game-scenes';
 import { provideUiText } from './core/services/i18n/ui-text';
 import { provideMissionPlanAnswers } from './features/multiplayer/services/mission-plan-answer';
+import { provideColliderMarkers } from './features/dev-tools/services/debug-tools.service';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
 import { provideRunRest } from './features/town/services/town-records.service';
@@ -90,6 +91,8 @@ export const appConfig: ApplicationConfig = {
         provideInputGlyphDevice(),
         // The game reads the server's clock (`GAME_CLOCK`); without this it is the device's.
         provideGameClock(),
+        // Scenes draw physics bodies while the dev tools say so (`COLLIDER_MARKERS`).
+        provideColliderMarkers(),
         // Menus list the live party's members (`PARTY_ROSTER`).
         providePartyRoster(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).

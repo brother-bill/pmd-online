@@ -28,7 +28,9 @@ import {
     speciesComplete,
     unlockedWildRows,
 } from './garden';
-import type { FlowerState, GardenEvent, PmdGardenRecord } from './garden';
+import type { FlowerState } from './garden';
+import type { GardenEvent } from '../../../shared/types/records/garden';
+import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import { slotCap } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
