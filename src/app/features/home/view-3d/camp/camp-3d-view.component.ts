@@ -30,9 +30,9 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { View3dTouchService } from '../../../../core/services/touch-device/view-3d-touch.service';
-import { TownLightingService } from '../../../town/services/town-lighting.service';
+import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
-import { keyName } from '../../../settings/ui/dialog/controls-dialog/controls-labels';
+import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
 import { View3dPinchHintComponent } from '../../ui/view-3d-hint/view-3d-pinch-hint.component';
 import { CAMP_3D } from '../../config/camp-3d.config';

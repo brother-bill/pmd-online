@@ -6,7 +6,7 @@ import type { CutsceneStage } from '../../../dungeon/lib/cutscene/cutscene-stage
 import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';
 import { LightingSpriteFixture, canvasFixture, sceneFixture, textureFixture } from '../../../../shared/lib/lighting/lighting-test-fixtures';
 import { lightingCache } from '../../../../shared/lib/lighting/lighting-textures';
-import type { TownLightingService } from '../../services/town-lighting.service';
+import type { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { belowTextureKey } from '../district/district-descriptor';
 import { DistrictLighting } from '../district/district-lighting';
 import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from '../district/district-plumbing';

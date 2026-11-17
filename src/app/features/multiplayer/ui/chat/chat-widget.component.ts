@@ -69,7 +69,7 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
 import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone-layout.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
-import { keyName } from '../../../settings/ui/dialog/controls-dialog/controls-labels';
+import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { dungeonLogView, LOG_TONE_GLYPHS, type DungeonLogView } from './dungeon-log-view';
 
 /** Gamepad actions — chat-prefixed so they never collide with other overlays. */

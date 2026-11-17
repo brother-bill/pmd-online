@@ -22,7 +22,7 @@ import { TownRecordsService } from '../../../town/services/town-records.service'
 import { emptyDojoRecord } from '../../../../shared/lib/records/dojo-tickets';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdTownRecords } from '../../../../core/services/database/database.service';
-import { getDojoBout, getDojoRuleset } from '../../../town/config/dojo.config';
+import { getDojoBout, getDojoRuleset } from '../../../../shared/config/dojo/dojo.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { FakeServerClock } from '../../../../../testing/fake-server-clock';
 

@@ -4,7 +4,7 @@ import { lightingAtTime, mixTint } from '../../../../shared/lib/lighting/lightin
 import { acquireDuskTexture, acquireGlowTexture, acquireWindowTexture, lightingCache, lightingCanvas } from '../../../../shared/lib/lighting/lighting-textures';
 import { composeLightingTint, lightingCrossfadeMode, TownLighting } from '../../../../shared/lib/lighting/town-lighting';
 import type { LightingFrame, LightingProfile, LightingRegistration, LightingTarget, WindowSeed } from '../../../../shared/lib/lighting/lighting.types';
-import type { TownLightingService } from '../../services/town-lighting.service';
+import type { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import type { DistrictDescriptor, DistrictWorldArt } from './district-descriptor';
 import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from './district-plumbing';
 

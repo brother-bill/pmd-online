@@ -21,8 +21,8 @@ import { dirname, posix, relative, sep } from 'node:path';
 
 export const FEATURE_ORDER = [
     'multiplayer',
-    'dungeon',
     'story',
+    'dungeon',
     'home',
     'restaurant',
     'rhythm',

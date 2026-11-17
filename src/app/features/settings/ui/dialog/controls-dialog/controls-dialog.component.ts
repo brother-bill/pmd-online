@@ -34,7 +34,7 @@ import {
     GROUP_LABEL_KEYS,
     keyName,
     padButtonName,
-} from './controls-labels';
+} from '../../../../../shared/lib/controls-labels/controls-labels';
 
 /** The pad action this dialog listens on while it is waiting for a press. */
 const CAPTURE_ACTION = 'controlsCapture';

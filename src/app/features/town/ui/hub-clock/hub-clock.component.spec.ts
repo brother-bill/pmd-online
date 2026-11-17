@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../services/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
-import { TownLightingService } from '../../services/town-lighting.service';
+import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { claimHudClearance } from '../../../../shared/lib/canvas-text/hud-clearance';
 import { LIGHTING_PHASES, lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';

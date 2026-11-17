@@ -36,7 +36,7 @@ import type { FriendAreasMode } from './features/town/ui/dialog/friend-areas-dia
 import { CRAFT_STATIONS } from './shared/config/craft-recipes.config';
 import { RECIPES } from './features/restaurant/config/recipes.config';
 import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from './features/town/config/daily-visitor';
-import { DOJO_BELTS, DOJO_BOUTS, DOJO_RULESETS } from './features/town/config/dojo.config';
+import { DOJO_BELTS, DOJO_BOUTS, DOJO_RULESETS } from './shared/config/dojo/dojo.config';
 import { AFFIX_ORDER } from './features/colosseum/ui/colosseum-hud.model';
 import { LOG_KINDS, LOG_TAGS } from './features/colosseum/ui/colosseum-log.model';
 import type { HopReach } from './features/colosseum/lib/colosseum-hop-in';

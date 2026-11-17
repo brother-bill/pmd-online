@@ -3,7 +3,7 @@ import type { GridPosition } from '../../../../shared/types/grid';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { chance, floorSeedFrom, seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { isReachableOnFoot } from '../dungeon-generator/floor-reachability';
-import type { DojoRuleset } from '../../../town/config/dojo.config';
+import type { DojoRuleset } from '../../../../shared/config/dojo/dojo.config';
 
 /**
  * The fair arena — sibling of `buildBossArena` (boss/boss-arena-builder.ts).

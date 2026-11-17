@@ -13,7 +13,7 @@ import { ZONE_REGISTRY } from '../../../shared/config/zones/zone-registry';
 import { lightingCache } from '../../../shared/lib/lighting/lighting-textures';
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { canvasFixture, LightingSpriteFixture, sceneFixture, textureFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
-import type { TownLightingService } from '../../town/services/town-lighting.service';
+import type { TownLightingService } from '../../../core/services/scene-lighting/town-lighting.service';
 import { DistrictLighting, registerDistrictArt } from '../../town/scenes/district/district-lighting';
 import { DistrictScene } from '../../town/scenes/district/district.scene';
 import { readDistrictMap } from '../../town/scenes/district/district-map';

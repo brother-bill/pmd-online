@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SOUTH from '../../../../../../public/maps/south.json';
 import type { AssetService } from '../../../../core/services/asset.service';
-import type { TownLightingService } from '../../services/town-lighting.service';
+import type { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { LightingSpriteFixture, canvasFixture, sceneFixture } from '../../../../shared/lib/lighting/lighting-test-fixtures';
 import { lightingCache } from '../../../../shared/lib/lighting/lighting-textures';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';

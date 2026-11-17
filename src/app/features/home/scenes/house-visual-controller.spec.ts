@@ -13,7 +13,7 @@ import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { canvasFixture, LightingSpriteFixture, sceneFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
 import { lightingCache } from '../../../shared/lib/lighting/lighting-textures';
-import type { TownLightingService } from '../../town/services/town-lighting.service';
+import type { TownLightingService } from '../../../core/services/scene-lighting/town-lighting.service';
 import { belowTextureKey } from '../../town/scenes/district/district-descriptor';
 import type { DistrictDescriptor } from '../../town/scenes/district/district-descriptor';
 import { DistrictLighting } from '../../town/scenes/district/district-lighting';

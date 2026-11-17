@@ -1,6 +1,6 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
-import { INPUT_ACTIONS, PAD_STICK } from '../../../../../shared/config/input-bindings.config';
-import type { InputAction, InputActionGroupId } from '../../../../../shared/config/input-bindings.config';
+import { INPUT_ACTIONS, PAD_STICK } from '../../config/input-bindings.config';
+import type { InputAction, InputActionGroupId } from '../../config/input-bindings.config';
 
 /**
  * The words the Controls dialog says for an action, a surface, a key and a

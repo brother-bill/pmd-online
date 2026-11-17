@@ -21,7 +21,7 @@ import { StoryDirectorService } from '../../services/story-director.service';
 import {
     TownLightingService,
     atGameCivilHour,
-} from '../../../town/services/town-lighting.service';
+} from '../../../../core/services/scene-lighting/town-lighting.service';
 import { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';

@@ -650,8 +650,15 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 - A feature is one folder: `src/app/features/<feature>/` with `config/`,
   `lib/`, `scenes/`, `services/`, `ui/`, `ui/dialog/` and `view-3d/` (only
   the ones it needs). The features are colosseum, dev-tools, dungeon,
-  fishing, home, multiplayer, restaurant, rhythm, story, town and wiki. A new
-  file for one of them goes in its folder, never in `core/` or `shared/`.
+  fishing, home, multiplayer, restaurant, rhythm, settings, story, town and
+  wiki. A new file for one of them goes in its folder, never in `core/` or
+  `shared/`.
+- Features import each other in one direction (`pmd/feature-order`): a
+  feature may import the ones listed before it in `FEATURE_ORDER`
+  (`eslint-rules/feature-order.mjs`: multiplayer, story, dungeon, home,
+  restaurant, rhythm, fishing, colosseum, town, settings, wiki, dev-tools).
+  The back edges that predate the rule are counted in
+  `eslint-suppressions.json` and only shrink.
 - `src/app/core/` and `src/app/shared/` are the platform: what several
   features use. They do not import a feature (`pmd/no-feature-import`; the
   existing imports are counted in `eslint-suppressions.json` and only

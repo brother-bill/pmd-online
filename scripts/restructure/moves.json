@@ -415,5 +415,14 @@
     ["src/app/features/home/lib/placement.spec.ts", "src/app/shared/lib/home-layout/placement.spec.ts"],
     ["src/app/features/home/lib/home-growth.ts", "src/app/shared/lib/home-layout/home-growth.ts"],
     ["src/app/features/home/lib/home-growth.spec.ts", "src/app/shared/lib/home-layout/home-growth.spec.ts"],
-    ["src/app/features/home/services/furniture-transfer.journal.ts", "src/app/shared/lib/save-repair/furniture-transfer.journal.ts"]
+    ["src/app/features/home/services/furniture-transfer.journal.ts", "src/app/shared/lib/save-repair/furniture-transfer.journal.ts"],
+    ["src/app/features/settings/ui/dialog/controls-dialog/controls-labels.ts", "src/app/shared/lib/controls-labels/controls-labels.ts"],
+    ["src/app/features/town/config/dojo.config.ts", "src/app/shared/config/dojo/dojo.config.ts"],
+    ["src/app/features/town/config/dojo.config.spec.ts", "src/app/shared/config/dojo/dojo.config.spec.ts"],
+    ["src/app/features/restaurant/config/cafe-meals.config.ts", "src/app/shared/config/cafe/cafe-meals.config.ts"],
+    ["src/app/features/restaurant/config/cafe-meals.config.spec.ts", "src/app/shared/config/cafe/cafe-meals.config.spec.ts"],
+    ["src/app/features/town/services/town-lighting.service.ts", "src/app/core/services/scene-lighting/town-lighting.service.ts"],
+    ["src/app/core/services/town-lighting/town-lighting.service.ts", "src/app/core/services/scene-lighting/town-lighting.service.ts"],
+    ["src/app/features/town/services/town-lighting.service.spec.ts", "src/app/core/services/scene-lighting/town-lighting.service.spec.ts"],
+    ["src/app/core/services/town-lighting/town-lighting.service.spec.ts", "src/app/core/services/scene-lighting/town-lighting.service.spec.ts"]
 ]

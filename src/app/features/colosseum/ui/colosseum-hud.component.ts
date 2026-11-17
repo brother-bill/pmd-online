@@ -27,7 +27,7 @@ import { FINAL_BOUT } from '../lib/colosseum-opponents';
 import type { ArmyOffer } from '../lib/colosseum-army';
 import type { ArmyRecruitChoice, ArmySettled } from '../lib/colosseum-army-receipt';
 import type { ColosseumFighterSpec, ColosseumSide } from '../lib/colosseum-types';
-import { keyName, padButtonName } from '../../settings/ui/dialog/controls-dialog/controls-labels';
+import { keyName, padButtonName } from '../../../shared/lib/controls-labels/controls-labels';
 import { ColosseumHopPanelComponent } from './colosseum-hop-panel.component';
 import { ColosseumItemPanelComponent } from './colosseum-item-panel.component';
 import { ColosseumKitPanelComponent } from './colosseum-kit-panel.component';

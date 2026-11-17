@@ -2,8 +2,8 @@ import { DestroyRef, Injectable, effect, inject, isDevMode, signal } from '@angu
 import { gameCivilMinutes } from '@singularity/pmd-contracts';
 import { environment } from '../../../../environments/environment';
 import type { LightingProfile } from '../../../shared/lib/lighting/lighting.types';
-import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
+import { ServerClock } from '../clock/server-clock.service';
+import { UiSettingsService } from '../ui-settings/ui-settings.service';
 
 export interface TownLightingDebug {
     setHour(hour: number): void;

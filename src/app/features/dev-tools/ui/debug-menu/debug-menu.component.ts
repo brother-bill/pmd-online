@@ -77,7 +77,7 @@ import { cafeCosmeticsFor, cafeStyle, getCafeCosmetic } from '../../../restauran
 import { cafeLevel, unlockedDishes } from '../../../restaurant/lib/economy/restaurant-records';
 import { cosmeticKey, slotKey } from '../../../restaurant/ui/summary/restaurant-summary.model';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { TownLightingService } from '../../../town/services/town-lighting.service';
+import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { openStoryDevPanel } from '../../../story/services/open-story-dev-panel';
 import type { StoryDevTab } from '../../../story/services/story-dev-panel-data';
 import { spriteLoadMeter } from '../../../../shared/lib/sprites/sprite-load-meter';

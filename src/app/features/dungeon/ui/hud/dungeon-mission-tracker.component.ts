@@ -6,7 +6,7 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
-import { keyName } from '../../../settings/ui/dialog/controls-dialog/controls-labels';
+import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 
 /**
  * The mark at the head of each row, by state: a checklist's tick and its
