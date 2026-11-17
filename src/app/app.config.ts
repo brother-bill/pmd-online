@@ -29,6 +29,7 @@ import { provideInputGlyphDevice } from './core/services/input/input-glyph-devic
 import { providePmdAuth } from './core/services/auth/pmd-auth.providers';
 import { provideTestApiLoader } from './shell/test-api-loader';
 import { provideGameScenes } from './shell/game-scenes';
+import { provideGameClock } from './core/services/clock/game-clock';
 
 export const appConfig: ApplicationConfig = {
     providers: [
@@ -80,6 +81,8 @@ export const appConfig: ApplicationConfig = {
         providePmdSoundFx(),
         // Input glyphs follow the device the player actually used, touch included.
         provideInputGlyphDevice(),
+        // The game reads the server's clock (`GAME_CLOCK`); without this it is the device's.
+        provideGameClock(),
         // Every scene a handoff can name, by key (`SceneCatalog`).
         provideGameScenes(),
         // The developer gate loads the test API through this; the import is the shell's.

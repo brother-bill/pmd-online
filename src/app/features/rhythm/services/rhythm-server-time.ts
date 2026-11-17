@@ -1,6 +1,6 @@
-import { InjectionToken, Injector, inject } from '@angular/core';
+import { InjectionToken, inject } from '@angular/core';
 
-import { ServerClock } from '../../../core/services/clock/server-clock.service';
+import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
 
 /**
  * The Stadium's view of the server's clock (doc 26 §10.6): what a shared
@@ -26,21 +26,15 @@ export interface RhythmServerTime {
     ensureSynced(): Promise<boolean>;
 }
 
-/**
- * `ServerClock`, resolved LAZILY like the party transport: `RhythmService` is
- * injected by every solo-run spec, and constructing the session must not
- * stand up the auth service behind the clock.
- */
+/** The game's clock, in the shape a run reads it. */
 export const RHYTHM_SERVER_TIME = new InjectionToken<RhythmServerTime>('RHYTHM_SERVER_TIME', {
     providedIn: 'root',
     factory: () => {
-        const injector = inject(Injector);
-        let clock: ServerClock | null = null;
-        const get = (): ServerClock => (clock ??= injector.get(ServerClock));
+        const clock = inject(GAME_CLOCK);
         return {
-            nowMs: () => get().now().getTime(),
-            trusted: () => get().trusted(),
-            ensureSynced: () => get().ensureSynced(),
+            nowMs: () => clock.now().getTime(),
+            trusted: () => clock.trusted(),
+            ensureSynced: () => clock.ensureSynced(),
         };
     },
 });

@@ -1,5 +1,5 @@
 import { migrateStoryRecord } from '../lib/story-record';
-import { Injectable, Injector, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { gameDayKey } from '@singularity/pmd-contracts';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
@@ -31,7 +31,7 @@ import '../lib/campaigns';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
-import { ServerClock } from '../../../core/services/clock/server-clock.service';
+import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
 
 /** What a moment answered with — the beat to play and what the town may hint. */
 export interface StoryMomentAnswer {
@@ -63,8 +63,7 @@ export class StoryDirectorService {
     private readonly crashReports = inject(CrashReportService);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly storyDev = inject(StoryDevStateService);
-    /** For the clock, resolved lazily: see `clockReading`. */
-    private readonly injector = inject(Injector);
+    private readonly clock = inject(GAME_CLOCK);
 
     /**
      * Raise a moment. Returns the beat to play (or null) and any nudge lines
@@ -420,11 +419,8 @@ export class StoryDirectorService {
      * Today's game day (doc 68 §3.7): api-time's game day while the clock is
      * trusted (`source: 'server'`), this device's own otherwise
      * (`'local'`), which is the offline path every clock gate declares.
-     * Never a network read: `ServerClock` answers from its last sync or the
+     * Never a network read: the game clock answers from its last sync or the
      * device clock, and the request that syncs it belongs to the daily cycle.
-     *
-     * Resolved through the injector rather than a field so a spec (or a
-     * build) that cannot construct the clock still gets the device's day.
      */
     /**
      * The campaigns this save plays: released ones, plus unreleased ones in
@@ -436,26 +432,16 @@ export class StoryDirectorService {
 
     /**
      * The evening we are in (`duskKey`, doc 70 §15.3), on the same clock as
-     * `clockReading`: `ServerClock.now()`, which is api-time's instant while
+     * `clockReading`: the game clock's `now()`, which is api-time's instant while
      * trusted and this device's own otherwise, so the Long Walk's wait has
      * its offline path. Never a network read.
      */
     duskReading(): string {
-        try {
-            const clock = this.injector.get(ServerClock);
-            return duskKey(typeof clock.now === 'function' ? clock.now() : new Date());
-        } catch {
-            return duskKey(new Date());
-        }
+        return duskKey(this.clock.now());
     }
 
     clockReading(): Omit<StoryClockReading, 'playedOn' | 'dusk'> {
-        try {
-            const clock = this.injector.get(ServerClock);
-            return { today: clock.gameDay(), source: clock.trusted() ? 'server' : 'local' };
-        } catch {
-            return { today: gameDayKey(new Date()), source: 'local' };
-        }
+        return { today: this.clock.gameDay(), source: this.clock.trusted() ? 'server' : 'local' };
     }
 }
 
