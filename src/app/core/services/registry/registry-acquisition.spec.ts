@@ -8,6 +8,8 @@ import {
 } from '@singularity/pmd-contracts';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import type { HttpRequest } from '@angular/common/http';
+import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-api-testing';
 import { RegistryService, REGISTRY_ATTESTATION_PUBLIC_KEY, type AcquisitionAnswer } from './registry.service';
 import { SaveService } from '../save/save.service';
 import { DatabaseService } from '../database/database.service';
@@ -23,7 +25,9 @@ import type { QueuedAcquisition } from '../../../shared/lib/registry/registry-ty
  * a fake with the real protocol's two load-bearing properties: grants and
  * runs are deduplicated by the Idempotency-Key they were asked under, and a
  * redemption is idempotent by slot — a replay answers with the row it
- * already minted. No route of the real api-time is reached.
+ * already minted. No route of the real api-time is reached: it answers each
+ * request the generated client sends, behind HttpClient
+ * (`answerPmdApiAsSent`).
  */
 
 const DUNGEON = 'tiny-woods';
@@ -36,13 +40,10 @@ interface Call {
     body: Record<string, unknown>;
 }
 
-const reply = (status: number, value: unknown) =>
-    ({
-        ok: status < 400,
-        status,
-        json: async () => value,
-        headers: { get: () => null },
-    }) as unknown as Response;
+const reply = (status: number, value: unknown): PmdApiReply => ({ status, body: value });
+
+/** The fake server of the case running now; `setup()` puts it behind HttpClient. */
+let server: ((request: HttpRequest<unknown>) => Promise<PmdApiReply>) | null = null;
 
 function fakeServer() {
     const calls: Call[] = [];
@@ -68,12 +69,11 @@ function fakeServer() {
     };
     const now = () => new Date().toISOString();
 
-    const fetchImpl = async (url: string, init?: RequestInit): Promise<Response> => {
-        if (!state.online) throw new TypeError('Failed to fetch');
-        const path = String(url).replace(/^.*?\/pmd\//, '/pmd/');
-        const headers = (init?.headers ?? {}) as Record<string, string>;
-        const idempotencyKey = headers['Idempotency-Key'] ?? null;
-        const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+    const handle = async (request: HttpRequest<unknown>): Promise<PmdApiReply> => {
+        if (!state.online) return 'offline';
+        const path = request.url.replace(/^.*?\/pmd\//, '/pmd/');
+        const idempotencyKey = request.headers.get('Idempotency-Key');
+        const body = (request.body ?? {}) as Record<string, unknown>;
         calls.push({ path, idempotencyKey, body });
 
         if (path === '/pmd/registry/acquisition/runs') {
@@ -135,13 +135,13 @@ function fakeServer() {
             rows.set(grant.slotKey, row);
             if (state.loseNextRedeemResponse) {
                 state.loseNextRedeemResponse = false;
-                throw new TypeError('Failed to fetch');
+                return 'offline';
             }
             return reply(201, { pokemon: state.rewriteRow(row), alreadyMinted: !!existing });
         }
         return reply(404, {});
     };
-    vi.stubGlobal('fetch', vi.fn(fetchImpl));
+    server = handle;
     return {
         calls,
         rows,
@@ -191,6 +191,7 @@ function setup(roster: PmdRosterEntry[] = [], opts: { signedIn?: boolean } = {})
             { provide: DEVICE_KEY_BACKEND, useValue: new MemoryDeviceKeyBackend() },
             { provide: DatabaseService, useValue: database },
             { provide: PmdAuthService, useValue: auth },
+            answerPmdApiAsSent(request => (server ? server(request) : reply(404, {}))),
         ],
     });
     const save = TestBed.inject(SaveService);
@@ -226,7 +227,7 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
     });
 
     afterEach(() => {
-        vi.unstubAllGlobals();
+        server = null;
         TestBed.resetTestingModule();
     });
 
@@ -436,7 +437,7 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
     });
 
     describe('the outbox', () => {
-        it('replays a half-delivered redemption with the same keys and Idempotency-Key, and seals once', async () => {
+        it('replays a half-delivered redemption with the same keys under the same queue entry, and seals once', async () => {
             const server = fakeServer();
             const { registry, queue, entry } = setup();
             const grant = await grantedSlot(registry);
@@ -455,8 +456,12 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
 
             const redeems = server.redeemCalls();
             expect(redeems).toHaveLength(2);
-            expect(redeems[1].idempotencyKey).toBe(redeems[0].idempotencyKey);
-            expect(redeems[1].idempotencyKey).toBe(queued.idempotencyKey);
+            // The redemption is idempotent by its two keys, which are the
+            // server's own: api-time declares no Idempotency-Key on it, so
+            // none is sent. The queue entry's key stays local, and it is the
+            // one entry the replay settles.
+            expect(redeems.map(c => c.idempotencyKey)).toEqual([null, null]);
+            expect(queued.idempotencyKey).toBeTruthy();
             expect(redeems[1].body).toEqual(redeems[0].body);
             expect(server.rows.size).toBe(1);
             expect((await entry(grant.acquisitionKey))?.registered).toBe(true);

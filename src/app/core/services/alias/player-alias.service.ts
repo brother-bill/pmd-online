@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { PmdHomeService } from '@singularity/contracts/angular';
 import { PlayerCardSchema } from '@singularity/pmd-contracts';
 import type { PlayerCard } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -33,6 +34,8 @@ export interface PlayerAlias {
 export class PlayerAliasService {
     private readonly auth = inject(PmdAuthService);
     private readonly reads = inject(PmdReadService);
+    /** The generated client for `GET /pmd/players/me` (`@singularity/contracts/angular`). */
+    private readonly api = inject(PmdHomeService);
 
     private readonly _card = signal<PlayerCard | null>(null);
     private inFlight: Promise<PlayerAlias | null> | null = null;
@@ -62,10 +65,15 @@ export class PlayerAliasService {
     }
 
     private async fetch(): Promise<PlayerAlias | null> {
-        const { data } = await this.reads.read('/pmd/players/me', body => {
-            const parsed = PlayerCardSchema.safeParse(body);
-            return parsed.success ? parsed.data : null;
-        });
+        // Keyed by the path it requests, as every shared read is.
+        const { data } = await this.reads.read(
+            '/pmd/players/me',
+            ctx => this.api.pmdGetMyPlayerCard('response', false, { context: ctx }),
+            body => {
+                const parsed = PlayerCardSchema.safeParse(body);
+                return parsed.success ? parsed.data : null;
+            },
+        );
         if (data) this._card.set(data);
         return this.alias();
     }
