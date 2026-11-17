@@ -28,8 +28,6 @@ import { Observable } from 'rxjs';
  * (a request held while the session changes). A call that makes several
  * requests in turn (a write, the re-read it sets off, the acks after that) is
  * answered by {@link servePmdApi}, the way a `fetch` mock answers by URL.
- * A service that asks on its own clock (a poll, an effect) under fake timers
- * is answered by {@link answerEachPmdApi}, every open request at a time.
  */
 
 export type PmdApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -50,29 +48,6 @@ export function answerPmdApi(
     answer: PmdApiAnswer = {},
 ): TestRequest {
     return answerPmdRequest(http.expectOne({ method, url }), answer);
-}
-
-/**
- * Every `method url` request open right now, each answered by `answer`
- * (`'offline'` for the network error), oldest first. For a service that asks
- * on its own clock (a poll, an effect, a boot), where a spec cannot say "now
- * there is one": none open is no failure, and the spec counts what it got.
- * A request its caller already cancelled (its timeout ran out) is no longer
- * open: it is dropped, not answered or returned.
- */
-export function answerEachPmdApi(
-    http: HttpTestingController,
-    method: PmdApiMethod,
-    url: string,
-    answer: PmdApiAnswer | 'offline' | ((request: TestRequest) => PmdApiAnswer | 'offline'),
-): TestRequest[] {
-    const requests = http.match({ method, url }).filter(request => !request.cancelled);
-    for (const request of requests) {
-        const given = typeof answer === 'function' ? answer(request) : answer;
-        if (given === 'offline') failPmdRequestOffline(request);
-        else answerPmdRequest(request, given);
-    }
-    return requests;
 }
 
 /** `method url` never reaches api-time: the network error a browser reports, status 0. */

@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { answerEachPmdApi } from '../../../../testing/pmd-api-testing';
+import { answerEachPmdApi } from '../../../../testing/multiplayer-api-testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DatabaseService } from '../../../core/services/database/database.service';

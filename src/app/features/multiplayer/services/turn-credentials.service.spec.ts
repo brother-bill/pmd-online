@@ -7,7 +7,8 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { MpEventLogService } from './mp-event-log.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { SAMPLE_TURN } from '../../../../testing/turn-credentials.fixture';
-import { answerEachPmdApi, answerPmdApi, failPmdApiOffline, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
+import { answerEachPmdApi } from '../../../../testing/multiplayer-api-testing';
+import { answerPmdApi, failPmdApiOffline, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 
 /**
  * The client half of doc 52 §2.4: `GET /pmd/turn-credentials` with the

@@ -8,7 +8,8 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { SAMPLE_TURN } from '../../../../testing/turn-credentials.fixture';
-import { answerEachPmdApi, answerPmdApi, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
+import { answerEachPmdApi } from '../../../../testing/multiplayer-api-testing';
+import { answerPmdApi, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 
 /**
  * TURN credentials into the party room (doc 52 §2.4). The real

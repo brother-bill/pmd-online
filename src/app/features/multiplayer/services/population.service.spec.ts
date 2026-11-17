@@ -1,7 +1,8 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { answerEachPmdApi, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
+import { answerEachPmdApi } from '../../../../testing/multiplayer-api-testing';
+import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PopulationService } from './population.service';
 
