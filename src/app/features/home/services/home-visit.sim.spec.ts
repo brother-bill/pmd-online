@@ -4,6 +4,7 @@ import type { FriendPlot } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MODEL_HOMES } from '../config/model-homes';
 import { HomeService } from './home.service';
+import { PmdHomeService } from '@singularity/contracts/angular';
 import { HomeResidentsService } from './home-residents.service';
 import { HomeVisitStore } from './home-visit.store';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
@@ -651,6 +652,8 @@ function makeCampsitePeer(id: string, bus: Bus) {
                         : null,
                 },
             },
+            // The host only builds its snapshot here: nothing is published.
+            { provide: PmdHomeService, useValue: {} },
             { provide: HomeService, useClass: HomeService, deps: [] },
             // Signed out, so no friend plots to send (doc 22 §6.4).
             { provide: FriendPlotsService, useValue: new FakeFriendPlots() },
