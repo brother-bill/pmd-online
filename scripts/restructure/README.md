@@ -25,12 +25,12 @@ in `core/` and `shared/`: together they are the platform.
 
 A feature may import the platform. The platform does not import a feature
 (`pmd/no-feature-import`, eslint-rules/no-feature-import.mjs; specs are
-exempt). When the rule landed, 87 platform files held 351 such imports; they
-are counted in `eslint-suppressions.json`, which only shrinks, so a new one
-fails lint and a removed one must be pruned
-(`pnpm exec eslint . --prune-suppressions`). The largest holders are the
-test API (98), the Phaser game host that mounts every overlay (40) and the
-shared dialogs (38).
+exempt). When the rule landed, 87 platform files held 351 such imports;
+85 are left in 39 files. They are counted in `eslint-suppressions.json`,
+which only shrinks, so a new one fails lint and a removed one must be pruned
+(`pnpm exec eslint . --prune-suppressions`, with the lint script's
+`NODE_OPTIONS`). What is left is mostly a type a platform file reads from a
+feature (the save and database services, the item and terrain registries).
 
 To remove one: move the piece several features share down into `core/` or
 `shared/`, or have the feature hand itself to the platform (a registry, an

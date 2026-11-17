@@ -658,10 +658,13 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   shrink).
 - A feature's dialog goes in `ui/dialog/`: the dialog audits sweep that
   folder and no other feature folder.
-- `src/app/shell/` is the composition root: the few files that know every
-  feature at once and hand them to the platform through a token (the scene
-  list, the test API's loader). `app.config.ts` provides them. Nothing under
-  `core/`, `shared/` or `features/` imports the shell (`pmd/no-shell-import`).
+- `src/app/shell/` is the composition root: the files that know every
+  feature at once. The game host (`phaser-game/`, with the overlay that
+  mounts each feature's HUD), the front-door scenes (`scenes/`: Boot,
+  Preloader, Title, Main menu), the scene list (`game-scenes.ts`) and the
+  test API (`test-api/`). What the platform needs from it arrives through a
+  token `app.config.ts` provides. Nothing under `core/`, `shared/` or
+  `features/` imports the shell (`pmd/no-shell-import`).
 - A scene leaves for another by key: `this.transitionTo(Scenes.Plot, data)`
   (`transitionToLazy` for a scene that is its own chunk). The class comes
   from the scene catalog, so a scene never imports another scene; a new
