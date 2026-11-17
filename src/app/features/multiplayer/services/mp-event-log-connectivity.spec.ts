@@ -1,11 +1,9 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { MpLogEntry } from '../lib/mp-event-log';
 import { buildIssueReportSummary, exportJoinAttempts } from '../lib/issue-report';
-import { FloorSyncService } from './floor-sync.service';
 import { MpEventLogService } from './mp-event-log.service';
 
 /**
@@ -157,14 +155,7 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
         // mp-event-log-outcomes.spec.ts covers the sampled-in side.
         vi.spyOn(Math, 'random').mockReturnValue(0.999);
         FakePeerConnection.built = [];
-        TestBed.configureTestingModule({
-            providers: [
-                {
-                    provide: FloorSyncService,
-                    useValue: { hostId: signal(null), desync: signal(null), recovering: signal(false) },
-                },
-            ],
-        });
+        TestBed.configureTestingModule({});
         log = TestBed.inject(MpEventLogService);
         Observed = log.peerConnectionClass(FakePeerConnection as unknown as typeof RTCPeerConnection)!;
     });

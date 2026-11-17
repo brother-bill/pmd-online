@@ -3,7 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { bufferedActionLabel } from '../../lib/turn-system/buffered-action';
-import { translateLine } from '../../lib/turn-system/log-line';
+import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**

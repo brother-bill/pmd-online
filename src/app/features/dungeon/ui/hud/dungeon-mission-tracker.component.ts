@@ -3,7 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
-import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone-layout.service';
+import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/components/dialog/controls-dialog/controls-labels';

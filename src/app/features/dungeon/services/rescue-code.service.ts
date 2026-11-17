@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import type { Mission } from '@singularity/pmd-contracts';
-import type { DungeonDef } from '../config/dungeon-registry';
-import { getDungeonById, getDungeonByIndex } from '../config/dungeon-registry';
+import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import { getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import { getPMDSpecies, pmdGenerations } from '../../../shared/lib/pokemon-data';
 import {
     decodeRescueCode,
@@ -29,7 +29,7 @@ import {
     rescueJobIdFrom,
     rescueRewardItem,
 } from './rescue.service';
-import { freshSeed } from '../lib/rng';
+import { freshSeed } from '../../../shared/lib/util/rng';
 
 /**
  * The offline half of the rescue board (doc 16 tier 3, doc 05 §4).

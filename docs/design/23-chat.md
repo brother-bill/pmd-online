@@ -251,7 +251,7 @@ event listeners go through `BaseScene.onBus()` / tracked registration; a raw
 
 ## §4 The corner log
 
-**Mount.** `core/components/phaser-game/phaser-game.component.html` — a
+**Mount.** `shell/phaser-game/phaser-game.component.html` — a
 sibling of `<app-ui-overlay>`, after `<app-dungeon-move-wheel>`, gated by the
 same `uiOverlayReady$`. The move wheel's comment there is the argument: the
 HUD overlay is design-space and clipped to the canvas box, which on a
@@ -861,7 +861,7 @@ and gated on the Charter once T0 merges (say so in the PR).
 `src/app/features/multiplayer/ui/chat/**`,
 `src/app/features/multiplayer/lib/chat/**`,
 `src/app/shared/lib/canvas-text/speech-bubble.ts`,
-`src/app/core/components/phaser-game/phaser-game.component.html`,
+`src/app/shell/phaser-game/phaser-game.component.html`,
 `src/app/features/town/scenes/hub-world/hub-world.scene.ts`,
 `src/app/features/dungeon/scenes/dungeon.scene.ts`,
 `src/app/shared/config/balance.config.ts`,

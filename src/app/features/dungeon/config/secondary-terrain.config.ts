@@ -20,7 +20,7 @@
  * — a volcano with a sky tag is still lava, never a chasm.
  */
 
-import type { ThemeTag } from './dungeon-registry';
+import type { ThemeTag } from '../../../shared/config/dungeon-registry';
 import type {
     SecondaryTerrainKind,
     TerrainTraversal,

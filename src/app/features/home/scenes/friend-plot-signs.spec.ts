@@ -1,6 +1,6 @@
 import { Subject } from 'rxjs';
 import { PlotScene } from './plot.scene';
-import { FriendPlotSignDialogComponent } from '../../../shared/components/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
+import { FriendPlotSignDialogComponent } from '../ui/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
 import type { FriendPlotsRead } from '../services/friend-plots.service';
 import { CELL_PX } from './interior-set';
 import { FRIEND_PLOT_SIGNS, friendLotRoom, showHouseFor } from '../config/friend-plots';

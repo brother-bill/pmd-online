@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { chance, randInt } from '../../../dungeon/lib/rng';
+import { chance, randInt } from '../../../../shared/lib/util/rng';
 import type { KitchenGrid } from '../../lib/kitchen/kitchen-grid';
 import { walkCustomer } from '../../lib/kitchen/kitchen-machine';
 import type { LightingPhase } from '../../../../shared/lib/lighting/lighting-clock';

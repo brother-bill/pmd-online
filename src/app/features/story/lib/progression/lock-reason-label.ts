@@ -1,4 +1,4 @@
-import { getDungeonById } from '../../../dungeon/config/dungeon-registry';
+import { getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import { REGIONS } from '../../../town/config/regions.config';
 import type { LockReason } from './unlock';

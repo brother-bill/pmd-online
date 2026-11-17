@@ -1,5 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
-import { chance, shuffleInPlace } from '../../../features/dungeon/lib/rng';
+import { chance, shuffleInPlace } from '../util/rng';
 
 const RULES = BALANCE.casino;
 export type CoinSide = 'heads' | 'tails';

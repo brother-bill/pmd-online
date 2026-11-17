@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { describe, it } from 'vitest';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../app/shared/config/balance.config';
-import { mixSeed } from '../../app/features/dungeon/lib/rng';
+import { mixSeed } from '../../app/shared/lib/util/rng';
 import { chebyshev } from '../../app/features/dungeon/lib/grid-util';
 import { createEntityStats } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity, GridPosition } from '../../app/features/dungeon/lib/turn-system/entity-types';

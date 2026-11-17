@@ -10,7 +10,7 @@ import { AssetService } from '../../../../core/services/asset.service';
 import {
     AssetGalleryService,
     GALLERY_FPS_RANGE,
-} from '../../../../core/services/gallery/asset-gallery.service';
+} from '../../services/gallery/asset-gallery.service';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../shared/components/cursor-list/pmd-cursor-rail.component';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../../testing/en-pack';
-import { DUNGEON_REGISTRY } from '../../../../config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../../../../shared/config/balance.config';
 import { placementFor } from '../../../../../town/config/regions.config';
 import { dungeonRow, specialRows, regionRow, type GateRowContext } from '../../dungeon-select-dialog/gate-rows';

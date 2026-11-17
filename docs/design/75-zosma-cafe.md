@@ -787,7 +787,7 @@ the ticket and proven in CI.
 | `src/app/features/restaurant/services/restaurant-records.service.ts` | Write the preset |
 | `src/app/shared/config/balance.config.ts` | `worldCafe`, `cafeActivityMinIntervalMs` |
 | `src/testing/fake-world-socket.ts` | Café frames, offers, the crew code |
-| `src/app/core/services/test-api/test-api.service.ts`, `test-api-hooks.service.ts` | `cafeState()` behind `environment.debugHooks` |
+| `src/app/shell/test-api/test-api.service.ts`, `test-api-hooks.service.ts` | `cafeState()` behind `environment.debugHooks` |
 
 ### §6.2 client-cafe-ui: the counter, the menu board, the prompts
 

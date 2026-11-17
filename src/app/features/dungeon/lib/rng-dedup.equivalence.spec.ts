@@ -13,11 +13,11 @@ import {
     shuffleInPlace,
     unitHash,
     withSeededRng,
-} from './rng';
+} from '../../../shared/lib/util/rng';
 import { floorHasSealedStairs, hiddenStairsDestination, sealedStairsIndex } from './secret-room/dungeon-detour';
 import { chamberTreasure } from '../../../shared/lib/items/deposit-box';
-import { DEPOSIT_BOXES } from '../../town/config/deposit-box.config';
-import type { DepositBoxTier } from '../../town/config/deposit-box.config';
+import { DEPOSIT_BOXES } from '../../../shared/config/deposit-box.config';
+import type { DepositBoxTier } from '../../../shared/config/deposit-box.config';
 import { dungeonShopPlacement, isPurpleStall } from '../config/kecleon-shop.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { casinoDeck } from '../../../shared/lib/minigames/casino';

@@ -7,7 +7,7 @@ vi.mock('phaser', async () =>
 import {
     FLOOR_SEED, PEER_ID, makeEnemy, partyStrikeWorld,
 } from '../../../../../testing/party-strike.harness';
-import { withSeededRng } from '../rng';
+import { withSeededRng } from '../../../../shared/lib/util/rng';
 import { resolveFloorWeatherSetter } from './ability-engine';
 import { CombatResolver } from './combat-resolver';
 import { combatSheetOf } from './combat-sheet';

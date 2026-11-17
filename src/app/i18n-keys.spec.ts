@@ -33,7 +33,7 @@ import type { HudStage } from './features/restaurant/ui/hud/restaurant-hud.model
 import { BOARD_NOTICES } from './features/town/config/board-notices';
 import { CAMP_CHATTER_LINES, CAMP_TALK_LINES } from './features/home/config/camps.config';
 import type { FriendAreasMode } from './features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
-import { CRAFT_STATIONS } from './features/town/config/craft-recipes.config';
+import { CRAFT_STATIONS } from './shared/config/craft-recipes.config';
 import { RECIPES } from './features/restaurant/config/recipes.config';
 import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from './features/town/config/daily-visitor';
 import { DOJO_BELTS, DOJO_BOUTS, DOJO_RULESETS } from './features/town/config/dojo.config';
@@ -48,8 +48,8 @@ import { KIT_EVENT_EFFECTS, KIT_TEMPLATES, KIT_TYPE_ITEMS } from './features/col
 import { CONSUMABLE_IDS } from './features/colosseum/lib/colosseum-consumables';
 import { EMOTE_REGISTRY, type EmoteKind } from './features/multiplayer/config/emote-registry';
 import { FLOWER_COLOURS, FLOWER_SPECIES } from './shared/config/flower-genetics';
-import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './features/home/config/furniture-registry';
-import { HOME_TIERS } from './features/home/config/home.config';
+import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './shared/config/furniture-registry';
+import { HOME_TIERS } from './shared/config/home.config';
 import { HUB_CAST, HUB_CHATTER, chatterLineKeys } from './features/town/config/hub-chatter';
 import { QUICK_CHAT_GROUPS } from './features/multiplayer/config/quick-chat.config';
 import { DAY_MODIFIER_KINDS, DAYS } from './features/restaurant/config/restaurant/days.config';
@@ -82,7 +82,7 @@ import type { RhythmJudgement } from './features/rhythm/lib/rhythm-scoring';
 import type { DojoHazards, DojoItems, DojoMode } from './features/multiplayer/lib/dojo-ruleset';
 import { ROSTER_SORTS } from './shared/lib/roster/roster-query';
 import type { LoadingStatus } from './core/services/scene/scene-loading.service';
-import type { StatusWeather } from './shared/lib/status/describe-status';
+import type { StatusWeather } from './features/dungeon/lib/status/describe-status';
 import { GRAPHICS_MODES } from './shared/lib/graphics/graphics-settings';
 
 /**

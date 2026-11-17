@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { InjectionToken, computed, signal } from '@angular/core';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
-import { TestApiHooks } from '../../../core/services/test-api/test-api-hooks.service';
+import { TestApiHooks } from './test-api-hooks.service';
 import { spriteLoadMeter } from '../../dungeon/lib/dungeon-player/sprite-load-meter';
 import type { TurnEngine } from '../../dungeon/lib/turn-system/turn-engine';
 import {

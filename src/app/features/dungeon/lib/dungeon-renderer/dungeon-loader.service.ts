@@ -2,7 +2,7 @@
 import { Injectable, inject } from '@angular/core';
 import { AssetService } from '../../../../core/services/asset.service';
 import type Phaser from 'phaser';
-import { SceneLoadCancelled, SceneLoadVisit } from '../scene-load-visit';
+import { SceneLoadCancelled, SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
 
 export type DungeonLoadState = 'not-loaded' | 'loading' | 'loaded' | 'error';
 

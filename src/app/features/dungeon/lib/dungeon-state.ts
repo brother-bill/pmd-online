@@ -1,8 +1,8 @@
 import type { Tile } from './dungeon-mystery';
 import { POKE_MONEY_ITEM_ID, FLOOR_LOOT_POOL, getItemDef } from '../../../shared/config/item-registry';
-import { gameplayRng } from './rng';
+import { gameplayRng } from '../../../shared/lib/util/rng';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { ALWAYS_VISIBLE_TRAP_TYPES, TRAP_DEFS } from '../config/trap-table';
+import { ALWAYS_VISIBLE_TRAP_TYPES, TRAP_DEFS } from '../../../shared/config/trap-table';
 
 export interface TileState {
     hasItem?: {

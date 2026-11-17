@@ -12,8 +12,8 @@ import { Camp3dViewComponent } from '../../view-3d/camp/camp-3d-view.component';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { camp3dPrefetchModelIds } from '../../lib/camp-model-ids';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
-import { View3dHintComponent } from '../../../../shared/components/overlays/view-3d/view-3d-hint.component';
-import { View3dToggleComponent } from '../../../../shared/components/overlays/view-3d/view-3d-toggle.component';
+import { View3dHintComponent } from '../view-3d-hint/view-3d-hint.component';
+import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component';
 
 /**
  * The camp's 3D view, in place below the HUD (ticket #3303, B3D-10) —

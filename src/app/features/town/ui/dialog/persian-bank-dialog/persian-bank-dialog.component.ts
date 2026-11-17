@@ -10,7 +10,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
-import { TerrainPickerDialogComponent } from '../../../../../shared/components/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
+import { TerrainPickerDialogComponent } from '../../../../home/ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 import type { BaseTerrainId } from '../../../../../shared/config/terrain-registry';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective, LibInfoTipComponent } from '@singularity/ngx-ui';

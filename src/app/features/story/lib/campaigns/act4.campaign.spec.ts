@@ -2,7 +2,7 @@ import { ACT4_CAMPAIGN, ACT4_GATE, ACT4_MOVEMENTS, ACT4_TWO_SEATS_AFTER, ACT4_WA
 import { ACT4_EPILOGUE_CAMPAIGN } from './act4-epilogue.campaign';
 import { BUILT_IN_STORY_CAMPAIGNS } from './index';
 import { act3CompleteCard } from '../../ui/dialog/act-complete-dialog/act-complete-dialog.component';
-import { DUNGEON_REGISTRY, getDungeonById } from '../../../dungeon/config/dungeon-registry';
+import { DUNGEON_REGISTRY, getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { STORY_DESCENTS, descentFloorNote, storyDescentDungeon, storyDescentFor, storyDescentLevel } from '../../config/story-descents.config';
 import { placementFor } from '../../../town/config/regions.config';
 import { bossStoryBeatOf } from '../../../dungeon/config/boss-encounters.config';

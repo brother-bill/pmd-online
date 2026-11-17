@@ -1,6 +1,6 @@
 import { CROPS, cropOf, type CropId } from './crops.config';
 import { FLOWER_SPECIES, FLOWER_STAGE_LADDER, isFlowerRow, type FlowerSpecies, type FlowerStage } from './flower-genetics';
-import type { FurnitureDef } from '../../features/home/config/furniture-registry';
+import type { FurnitureDef } from './furniture-registry';
 import type { CampId } from './terrain-registry';
 
 /**

@@ -4,7 +4,7 @@ import type { TypeName } from '@pkmn/data';
 import type { PMDStatStages } from '../../../../shared/lib/pokemon-data';
 import type { TerrainTraversal } from './terrain-traversal';
 import type { AllyTactic } from './ally-tactics';
-import type { LogLine, LogParams } from './log-line';
+import type { LogLine, LogParams } from '../../../../shared/lib/log-line/log-line';
 import type { AppEvents, EventMap } from '../../../../shared/events/event-types';
 import type { CombatResult } from './combat-resolver';
 

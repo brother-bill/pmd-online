@@ -1,11 +1,11 @@
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
-import { LOG_SIDES, type LogLine, type LogParamValue } from '../lib/turn-system/log-line';
+import { LOG_SIDES, type LogLine, type LogParamValue } from '../../../shared/lib/log-line/log-line';
 import type { TurnMessage } from '../lib/turn-system/entity-types';
 import type { DojoStartPayload, RunStartPayload } from '../../multiplayer/lib/protocol';
 import type { DojoRuleset as ArenaRuleset } from '../../town/config/dojo.config';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonMissionPlan } from '../lib/missions/run-missions';
-import type { DungeonDef } from '../config/dungeon-registry';
+import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
@@ -15,7 +15,7 @@ import {
     enemyLevelForFloor,
     DEFAULT_RAMP_FLOORS,
     getDungeonById,
-} from '../config/dungeon-registry';
+} from '../../../shared/config/dungeon-registry';
 import {
     storyDescentDungeon,
     storyDescentFor,
@@ -24,7 +24,7 @@ import {
 } from '../../story/config/story-descents.config';
 import { DUNGEON_SPAWN_TABLES } from '../config/dungeon-spawn-tables.generated';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
-import { floorSeedFrom, freshSeed } from '../lib/rng';
+import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 import {
     isPitBossFloor,
@@ -32,14 +32,14 @@ import {
     pitEnemyLevel,
     pitSegmentDef,
     PIT_ID,
-} from '../config/pit-config';
+} from '../../../shared/config/pit-config';
 import {
     RAID_DUNGEON_LEVEL,
     RAID_ID,
     raidBossLevel,
     raidDungeonDef,
     raidEnemyLevel,
-} from '../config/raid-config';
+} from '../../../shared/config/raid-config';
 import type { ResolvedRaidWeek } from './raid-schedule.service';
 import {
     dojoDungeonDef,
@@ -305,6 +305,7 @@ export class DungeonRunService {
     private readonly _sparring = signal<DojoStartPayload | null>(null);
     readonly sparring = this._sparring.asReadonly();
     private _resume: RunResume | null = null;
+    private readonly crashReports = inject(CrashReportService);
     /** Reached lazily: specs that only start runs never open the save. */
     private readonly injector = inject(Injector);
 
@@ -764,7 +765,7 @@ export class DungeonRunService {
             .get(RestaurantRecordsService)
             .takeMeal()
             .catch((error: unknown) => {
-                this.injector.get(CrashReportService).reportRejection('dungeon-run/cafe-meal')(error);
+                this.crashReports.reportRejection('dungeon-run/cafe-meal')(error);
                 return null;
             });
         // The run this take was for has ended, or another has started
@@ -793,7 +794,7 @@ export class DungeonRunService {
             .get(TownRecordsService)
             .takeRested()
             .catch((error: unknown) => {
-                this.injector.get(CrashReportService).reportRejection('dungeon-run/rested')(error);
+                this.crashReports.reportRejection('dungeon-run/rested')(error);
                 return false;
             });
         // The run this take was for has ended, or another has started

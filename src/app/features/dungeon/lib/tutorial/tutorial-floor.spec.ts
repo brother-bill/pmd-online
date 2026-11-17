@@ -10,7 +10,7 @@ import { DungeonGenerator } from '../dungeon-generator/dungeon-generator';
 import { carveGroundPath, isReachableOnFoot } from '../dungeon-generator/floor-reachability';
 import type { GridPoint } from '../dungeon-generator/floor-reachability';
 import { chebyshev } from '../grid-util';
-import { floorSeedFrom, setGameplayRng } from '../rng';
+import { floorSeedFrom, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { DungeonStateManager } from '../dungeon-state';
 import { DungeonPathfinder } from '../turn-system/dungeon-pathfinder';
 import type { DungeonTurnStore } from '../turn-system/dungeon-turn.store';

@@ -10,10 +10,10 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import { calculatePMDDamage, PMD_VARIABLE_DAMAGE } from '../../../../shared/lib/pokemon-data';
 import type { CombatSheet, FloorEvent, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import { parseFloorEvent } from '../../../multiplayer/lib/parse';
-import { gameplayRng, seedGameplayRng } from '../rng';
+import { gameplayRng, seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { CombatResolver } from './combat-resolver';
 import type { DungeonEntity } from './entity-types';
-import type { LogLine } from './log-line';
+import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 import {
     resolvePartyStrike,
     type PartyStrikeIntent,

@@ -15,14 +15,14 @@ import {
     workshopShelf,
 } from './shop.config';
 import type { ShopStockEntry } from './shop.config';
-import { CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds } from './craft-recipes.config';
-import { CRAFTING_TABLE_ID, furniturePrice, getFurnitureDef } from '../../home/config/furniture-registry';
+import { CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds } from '../../../shared/config/craft-recipes.config';
+import { CRAFTING_TABLE_ID, furniturePrice, getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { ACCESSORIES, waresAccessories } from '../../../shared/config/accessories.config';
 import { getEmoteDef } from '../../multiplayer/config/emote-registry';
 import { ITEM_CONFIGS } from '../../../shared/types/dungeon-item-types';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { DUNGEON_REGISTRY } from '../../dungeon/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 
 describe('dailyShopStock', () => {
     it('is deterministic for a given date (same rotation for everyone)', () => {

@@ -132,7 +132,7 @@ describe('HubWorldScene hub-enter moment — the square beats', () => {
         // Not even asked: the director is the beach's to raise
         // (`BeachIntroScene`), and the team-name prompt waits for an entry
         // that stays.
-        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.BeachIntro, expect.any(Function));
+        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.BeachIntro);
         expect(director.moments).toEqual([]);
         expect(bodies).toEqual([]);
         expect(marked).toEqual([]);
@@ -191,7 +191,7 @@ describe('HubWorldScene hub-enter moment — the square beats', () => {
         expect(charter.director.playedIds()).toEqual(['square.charter', 'square.plot']);
         expect(charter.stubs.grantPlot).toHaveBeenCalledTimes(1);
         expect(charter.stubs.openPlotRoad).toHaveBeenCalledTimes(1);
-        expect(charter.scene.transitionTo).toHaveBeenCalledWith(Scenes.Plot, expect.any(Function));
+        expect(charter.scene.transitionTo).toHaveBeenCalledWith(Scenes.Plot);
     });
 
     it('leaves a pushed beat unplayed: the induction still waits at the desk', async () => {
@@ -335,7 +335,7 @@ describe('tutorial rescue hub flow', () => {
         // and never answered the plea. The plea is the beach's now.
         const { scene, director, said } = makeScene({ held: ['act1.awakening', 'home.arrival'] });
         expect(await enterSquare(scene)).toBe('act1.tutorial');
-        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro, expect.any(Function));
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro);
         expect(director.moments).toEqual([]);
         expect(said).toEqual([]);
         expect(scene['run'].startTutorialRun).not.toHaveBeenCalled();
@@ -351,7 +351,7 @@ describe('tutorial rescue hub flow', () => {
         expect(director.played).not.toHaveBeenCalled();
         scene['pleaUnanswered'] = false;
         expect(await enterSquare(scene)).toBe('act1.tutorial');
-        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro, expect.any(Function));
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro);
     });
 
     it('defers with peers, says the line once, and leaves quiet-entry logic available', async () => {
@@ -369,7 +369,7 @@ describe('tutorial rescue hub flow', () => {
         const { scene, director, marked, said } = makeScene({ held: ['act1.awakening', 'home.arrival'], flags: ['tutorial-child-found'] });
         expect(await enterSquare(scene)).toBe('act1.tutorial');
         expect(scene['homeDeeds'].grantTutorialPlot).toHaveBeenCalledOnce();
-        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.Plot, expect.any(Function));
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.Plot);
         // The thanks, the reward and the beat are the plot's (`PlotScene`).
         expect(scene['save'].claimStoryReward).not.toHaveBeenCalled();
         expect(scene['grants'].grant).not.toHaveBeenCalled();
@@ -401,17 +401,17 @@ describe('tutorial first-visit seam hub', () => {
     it('sends a save with only the awakening to the beach for the plea', async () => {
         const { scene, director } = makeScene({ held: ['act1.awakening'] });
         expect(await enterSquare(scene)).toBe('act1.tutorial');
-        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro, expect.any(Function));
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro);
         expect(director.played).not.toHaveBeenCalled();
     });
 
     it('sends a save with the child found home: a new player never sees the plaza thank-you', async () => {
         const { scene, director } = makeScene({ held: ['act1.awakening'], flags: ['tutorial-child-found'] });
         expect(await enterSquare(scene)).toBe('act1.tutorial');
-        expect(scene.transitionTo).not.toHaveBeenCalledWith(Scenes.BeachIntro, expect.any(Function));
+        expect(scene.transitionTo).not.toHaveBeenCalledWith(Scenes.BeachIntro);
         expect(scene['runStoryScene']).not.toHaveBeenCalled();
         expect(director.played).not.toHaveBeenCalled();
-        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.Plot, expect.any(Function));
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.Plot);
     });
     it('waits for the real plot grant before routing home', async () => {
         const { scene } = makeScene({ held: ['act1.awakening', 'home.arrival'], flags: ['tutorial-child-found'] });
@@ -423,7 +423,7 @@ describe('tutorial first-visit seam hub', () => {
         expect(scene.transitionTo).not.toHaveBeenCalled();
         finish();
         expect(await returning).toBe('act1.tutorial');
-        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.Plot, expect.any(Function));
+        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.Plot);
     });
 });
 

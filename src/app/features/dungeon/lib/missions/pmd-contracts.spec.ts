@@ -7,7 +7,7 @@ import {
     generateDailyBoard,
 } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
-import { DUNGEON_REGISTRY } from '../../config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
 // reach process via globalThis — a bare `process` fails the bundle step.

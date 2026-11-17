@@ -13,7 +13,7 @@ import {
     weatherTextureKey,
     type SheetWeatherSpec,
 } from '../../config/weather-overlays.config';
-import { sheetFrameName } from '../sheets/sheet-manifest';
+import { sheetFrameName } from '../../../../shared/lib/rendering/sheet-manifest';
 import { SheetLoaderService } from '../sheets/sheet-loader.service';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
 import BG_MANIFEST from '../../../../../testing/fixtures/bg-manifest.json';

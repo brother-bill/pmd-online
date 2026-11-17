@@ -11,14 +11,14 @@ import {
     type FakePhaserScene,
     type FakeSprite,
 } from '../../../../../testing/phaser-scene.fake';
-import { TrapType } from '../../config/trap-table';
+import { TrapType } from '../../../../shared/config/trap-table';
 import { CombatResolver } from '../turn-system/combat-resolver';
-import type { LogLine } from '../turn-system/log-line';
+import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 import { EnemyEntity } from '../turn-system/enemy-entity';
 import { StatusEngine } from '../turn-system/status-engine';
 import { TrapEffectHandler } from '../turn-system/trap-effect-handler';
 import { createEntityStats } from '../turn-system/entity-stats-factory';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import type { DungeonEntity, TurnEngineContext } from '../turn-system/entity-types';
 import type { IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import { SheetLoaderService } from '../sheets/sheet-loader.service';

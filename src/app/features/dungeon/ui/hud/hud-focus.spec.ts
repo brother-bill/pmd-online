@@ -7,7 +7,7 @@ import {
     panelLevelUpIndex,
     stepInHudGroup,
 } from './hud-focus';
-import { entityRef, logLine } from '../../lib/turn-system/log-line';
+import { entityRef, logLine } from '../../../../shared/lib/log-line/log-line';
 
 /** HUD focus mode's groups and the read-aloud filter (doc 69 §6.1-6.2, H7/H8). */
 describe('hud-focus (doc 69 §6.2, H7)', () => {

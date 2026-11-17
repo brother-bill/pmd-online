@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { gameplayRng, seedGameplayRng } from '../../../dungeon/lib/rng';
+import { gameplayRng, seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { nearestWithin } from './district-map';
 import type { DistrictStationDef } from './district-stations';
 import { NORTH_STATIONS } from './guild-grounds-stations';

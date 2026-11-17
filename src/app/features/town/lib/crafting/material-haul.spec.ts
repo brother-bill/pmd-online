@@ -1,14 +1,14 @@
 import { clearMoney } from '../../../dungeon/scenes/expedition-settlement';
-import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
+import { CRAFT_RECIPES } from '../../../../shared/config/craft-recipes.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
     DUNGEON_REGISTRY,
     MAX_DUNGEON_FLOORS,
     dungeonLevel,
     type ThemeTag,
-} from '../../../dungeon/config/dungeon-registry';
+} from '../../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { gameplayRng, seedGameplayRng } from '../../../dungeon/lib/rng';
+import { gameplayRng, seedGameplayRng } from '../../../../shared/lib/util/rng';
 import {
     HAUL_SEED_SALT,
     haulFor,

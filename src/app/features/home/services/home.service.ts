@@ -12,7 +12,7 @@ import {
 import type { HomeSnapshot, HomeVisibility } from '../lib/home-snapshot';
 import { EXTERIOR_ID, exteriorSize, roomsForTier, tentRoom } from '../lib/placement';
 import { sanitizeBaseTerrain } from '../../../shared/config/terrain-registry';
-import { homeStructureFor, sanitizeHouseId } from '../../../shared/config/house-registry';
+import { homeStructureFor, sanitizeHouseId } from '../config/house-registry';
 import { starterHomeTheme } from '../config/starter-home.config';
 import type { StarterHomeTheme } from '../config/starter-home.config';
 import type { RoomLayout } from '../lib/placement';

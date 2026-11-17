@@ -9,7 +9,7 @@ import { DungeonRunService } from './dungeon-run.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
-import { DUNGEON_REGISTRY, getDungeonById } from '../config/dungeon-registry';
+import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon-registry';
 import { encodeRescueCode } from '../lib/rescue-code/rescue-code';
 import { fingerprintFloor } from '../../../../testing/floor-fingerprint';
 import type { Mission } from '@singularity/pmd-contracts';

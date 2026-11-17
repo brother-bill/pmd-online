@@ -1,4 +1,4 @@
-import { Injectable, Injector, inject, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
@@ -26,7 +26,7 @@ import {
 import type { GardenEvent, PmdGardenRecord } from '../lib/garden';
 import type { RoomLayout } from '../lib/placement';
 import { resetGardenRoom } from '../lib/garden-debug';
-import { freshSeed } from '../../dungeon/lib/rng';
+import { freshSeed } from '../../../shared/lib/util/rng';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
@@ -117,7 +117,7 @@ export type HarvestResult =
 
 @Injectable({ providedIn: 'root' })
 export class GardenService {
-    private readonly injector = inject(Injector);
+    private readonly itemGrants = inject(ItemGrantService);
     private readonly save = inject(SaveService);
     private readonly daily = inject(DailyCycleService);
     private readonly clock = inject(ServerClock);
@@ -267,7 +267,7 @@ export class GardenService {
 
             // The once-bound is recorded before resetting the bed and paying.
             await this.editor.applyRooms(rooms.map(r => r.id === roomId ? harvested.room : r));
-            await this.injector.get(ItemGrantService).grant({
+            await this.itemGrants.grant({
                 id: `harvest:${instanceId}:${dayKey}`,
                 itemId: harvested.itemId,
                 qty: harvested.qty,

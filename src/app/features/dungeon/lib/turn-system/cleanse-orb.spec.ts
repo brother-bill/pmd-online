@@ -10,7 +10,7 @@ import { TestBed } from '@angular/core/testing';
 import { ItemUseHandler } from './item-use-handler';
 import { DungeonTurnStore } from './dungeon-turn.store';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { pushLog } from '../../../../../testing/log-text';
 

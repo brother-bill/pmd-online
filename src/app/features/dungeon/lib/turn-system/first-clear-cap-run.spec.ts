@@ -10,13 +10,13 @@ vi.mock('phaser', async () =>
 
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { DUNGEON_REGISTRY, recommendedLevel } from '../../config/dungeon-registry';
+import { DUNGEON_REGISTRY, recommendedLevel } from '../../../../shared/config/dungeon-registry';
 import { DEFAULT_ALLY_TACTIC } from './ally-tactics';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats, createRosterStats } from './entity-stats-factory';
 import type { DungeonEntity, EntityStats, TurnEngineContext } from './entity-types';
 import { ItemUseHandler } from './item-use-handler';
-import { toLogLine, type LogLine, type LogParams } from './log-line';
+import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { RemotePeerEntity, applyPeerPresenceToMirror } from './remote-peer-entity';
 import { StatusEngine } from './status-engine';
 import { TurnEngine } from './turn-engine';

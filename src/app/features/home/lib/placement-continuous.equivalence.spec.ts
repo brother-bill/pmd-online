@@ -1,7 +1,7 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint } from '../config/furniture-registry';
-import type { FurnitureDef, FurnitureLayer } from '../config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
+import type { FurnitureDef, FurnitureLayer } from '../../../shared/config/furniture-registry';
 import { sanitizeFlowerState } from './garden';
 import { resolveHomeInteract, seatCell } from './home-interact';
 import { sanitizePlaced } from './home-snapshot';

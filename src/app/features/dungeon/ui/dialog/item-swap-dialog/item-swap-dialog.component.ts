@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { translateLine, type LogLine } from '../../../lib/turn-system/log-line';
+import { translateLine, type LogLine } from '../../../../../shared/lib/log-line/log-line';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 

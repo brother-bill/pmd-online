@@ -10,13 +10,13 @@ import {
 } from '../config/camp-3d-pilot.config';
 import { campDressingItems } from '../config/camp-dressing.config';
 import { FRIEND_PLOT_SIGNS, friendPlotKey } from '../config/friend-plots';
-import { getFurnitureDef } from '../config/furniture-registry';
-import { HOUSES, getHouse } from '../../../shared/config/house-registry';
-import type { HouseDef } from '../../../shared/config/house-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { HOUSES, getHouse } from '../config/house-registry';
+import type { HouseDef } from '../config/house-registry';
 import { terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { CELL_PX } from '../lib/furniture-draw';
-import { HOME_TIER_COUNT } from '../config/home.config';
+import { HOME_TIER_COUNT } from '../../../shared/config/home.config';
 import { cellKey, exteriorSize, yardDoorCell } from '../lib/placement';
 import type { PlacedItem } from '../lib/placement';
 import type { MapPoint, MapRect } from '../../town/scenes/district/district-map';

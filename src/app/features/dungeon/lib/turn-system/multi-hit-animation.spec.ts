@@ -13,7 +13,7 @@ import type { DungeonEntity, EntityAction } from './entity-types';
 import type { CombatResult } from './combat-resolver';
 import type { ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import { EventBus, AppEvents } from '../../../../shared/events';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 
 function entity(id: string, isPlayer: boolean): DungeonEntity {
     return {

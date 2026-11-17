@@ -1,0 +1,541 @@
+import Phaser from 'phaser';
+import type { Scene } from 'phaser';
+import { inject } from '@angular/core';
+import { AssetService } from '../../../../core/services/asset.service';
+import { PokemonSpriteManager } from '../../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
+import { spriteVariantKey } from '../../../dungeon/lib/dungeon-player/sprite-variant';
+import type { SpriteVariant } from '../../../dungeon/lib/dungeon-player/sprite-variant';
+import type { Direction8, IntendedSpritePolicy } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { angleToDir8 } from '../../../dungeon/lib/grid-util';
+import { dir8ToHeading, headingFromVelocity } from '../../../dungeon/lib/heading';
+import { getPMDMove } from '../../../../shared/lib/pokemon-data';
+import { LibGamepadButton } from '@singularity/ngx-ui';
+import { activeGamepad, padButtonPressed, padVector } from '../../../../shared/lib/input/gamepad-poll';
+import { HeldInputService } from '../../../../core/services/input/held-input.service';
+import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { PlayerLifetime } from '../../../../shared/class/player-lifetime';
+import { fitWalkerBody } from '../../../../shared/class/walker-body';
+import { BALANCE } from '../../../../shared/config/balance.config';
+
+export class HubWorldPlayer {
+    private readonly diagnosticVisit?: number;
+    private diagnosticPhase = 'manifest wait';
+    private readonly diagnosticReplacements = new Map<number, PokemonSpriteManager>();
+
+    debugLoadSnapshot() {
+        return {
+            consumer: 'direct player', species: this.pokemonId,
+            visit: this.diagnosticVisit, phase: this.diagnosticPhase,
+            active: this.lifetime.active, initialized: this.isInitialized,
+            manager: this.pokemonManager?.debugLoadSnapshot(),
+            replacements: [...this.diagnosticReplacements].slice(0, 24).map(([request, manager]) => ({ request, manager: manager.debugLoadSnapshot() })),
+            replacementsTruncated: Math.max(0, this.diagnosticReplacements.size - 24),
+        };
+    }
+
+    public sprite!: Phaser.GameObjects.Sprite;
+    public shadow!: Phaser.GameObjects.Sprite;
+
+    private readonly assetService = inject(AssetService);
+    private readonly heldInput = inject(HeldInputService);
+    private pokemonManager!: PokemonSpriteManager;
+    private animationDriver!: PMDAnimationDriver;
+    private currentDirection: Direction8 = 'down';
+    /** Degrees clockwise from facing down (doc 73 §2.2): the free facing `currentDirection` snaps. */
+    private currentHeading = 0;
+    private velocity = { x: 0, y: 0 };
+    private readonly WALK_SPEED = BALANCE.walkerWalkPxPerSecond;
+    private readonly RUN_SPEED = BALANCE.walkerRunPxPerSecond;
+    private isRunning = false;
+    private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+    private wasd?: { w: Phaser.Input.Keyboard.Key; a: Phaser.Input.Keyboard.Key; s: Phaser.Input.Keyboard.Key; d: Phaser.Input.Keyboard.Key };
+    private prevGamepadA = false;
+    private isInitialized = false;
+    private readonly lifetime: PlayerLifetime;
+    /**
+     * Settles when this walker's own load is over, however long the CDN took.
+     *
+     * Resolves once the sprites exist (`isReady()`), and also when the scene
+     * shut down first and the walker retired without building any. Rejects
+     * with the load's own error (a missing manifest, say). A scene awaits
+     * this instead of polling `sprite` against a wall-clock bound: the load
+     * has a per-resource transport budget; queueing and decoding remain separate.
+     */
+    public readonly ready: Promise<void>;
+    private unbindSprite?: () => void;
+    /** Newest requested species replacement; late atlas loads retire themselves. */
+    private replacementVersion = 0;
+    /**
+     * While a one-shot anim (attack/move flourish) plays, the idle-every-frame
+     * refresh in update() must not stomp it. Timestamp (not a bool) so a move
+     * whose 'animationcomplete' never fires can't freeze the player forever.
+     */
+    private oneShotAnimUntil = 0;
+
+    /** Last offset `fitBody()` wrote — see it and `walker-body.ts`. */
+    private bodyOffset?: { x: number; y: number };
+
+    /**
+     * The animation names this walker loads (see sprite-animation-sets).
+     * Undefined keeps the original full-manifest load — the hub scene passes
+     * the leader's own set, and anything a flourish names beyond it is
+     * loaded on demand by PMDAnimationDriver.
+     */
+    private animations?: readonly string[];
+
+    /**
+     * The leader's coat — `spriteVariantFor(leader)`, so shiny only: mega is
+     * a battle state and town never shows it (`MegaRule`). The walker builds
+     * its own manager rather than borrowing the loader's cached one (it
+     * destroys what it holds on a swap), so it hands the coat to
+     * `initialize` itself.
+     */
+    private variant?: SpriteVariant;
+
+    constructor(
+        private scene: Scene,
+        startX: number,
+        startY: number,
+        private pokemonId = '0001',
+        animations?: readonly string[],
+        variant?: SpriteVariant,
+        private readonly readinessPolicy?: IntendedSpritePolicy,
+    ) {
+        this.diagnosticVisit = (scene as Scene & { debugLifecycleVisit?: number }).debugLifecycleVisit;
+        this.lifetime = new PlayerLifetime(this.scene.events, () => this.releaseResources());
+        this.pokemonId = pokemonId.padStart(4, '0');
+        this.animations = animations;
+        this.variant = variant;
+        // Start async initialization
+        this.ready = this.initialize(startX, startY);
+        // Logged here for a scene that never awaits `ready`; one that does
+        // gets the same error from its own await.
+        this.ready.catch(err => {
+            if (this.lifetime.active) this.diagnosticPhase = 'error';
+            this.scene.events?.emit?.('debug-sprite-ownership');
+            console.error('Failed to initialize HubWorldPlayer:', err);
+        });
+    }
+
+    private async initialize(startX: number, startY: number) {
+        // Create sprite manager
+        this.pokemonManager = new PokemonSpriteManager(this.scene, this.pokemonId, {
+            resolveUrl: rel => this.assetService.getAssetUrl(rel),
+            animations: this.animations,
+        });
+
+        try {
+            await this.pokemonManager.loadManifest();
+        } catch (error) {
+            if (this.lifetime.active) throw error;
+        }
+
+        if (!this.lifetime.active) return;
+        this.diagnosticPhase = 'variant wait';
+        const manager = this.pokemonManager;
+        try {
+            await manager.initialize(this.variant);
+        } catch (error) {
+            // A load the shutdown interrupted is a retirement, not a failure.
+            if (this.lifetime.active) throw error;
+        }
+        if (!this.lifetime.active) {
+            // A completion callback may have acquired keys after shutdown.
+            manager.destroy();
+            return;
+        }
+
+        this.diagnosticPhase = 'sprite initialization';
+        // Create animation driver
+        this.animationDriver = new PMDAnimationDriver(this.scene, this.pokemonManager, this.pokemonId, this.readinessPolicy);
+
+        // Initialize sprites
+        const sprites = this.animationDriver.initSprites(startX, startY);
+        this.sprite = sprites.sprite;
+        this.shadow = sprites.shadow;
+
+        // Setup physics
+        this.scene.physics.add.existing(this.sprite);
+        const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+        this.fitBody();
+        body.setCollideWorldBounds(true);
+
+        // Setup controls
+        this.setupControls();
+
+        // Setup animation complete handler
+        this.bindSprite();
+
+        // Setup update loop
+        // The feet box is re-fit in PRE-update, and that ordering is the
+        // point: Phaser's UpdateList advances animations on 'preupdate' (so
+        // the frame — and its size — changes there), and Arcade's world steps
+        // on 'update'. Fitting during 'update' would leave the body on the
+        // previous frame's offset for the step after every animation change,
+        // which next to a wall is a real separation and a visible shove.
+        // Both listeners are registered after the scene's own, so each runs
+        // second within its phase.
+        this.lifetime.listen(this.scene.events, 'preupdate', () => this.fitBody());
+        this.lifetime.listen(this.scene.events, 'update', () => this.update());
+        // Shadow syncs in POST-update: Arcade writes the body's final
+        // position to the sprite after the update phase, so copying during
+        // 'update' leaves the shadow a frame behind (visible stutter).
+        this.lifetime.listen(this.scene.events, 'postupdate', () => this.syncShadow());
+
+        // Mark as initialized
+        this.isInitialized = true;
+        this.diagnosticPhase = 'ready';
+        this.scene.events?.emit?.('debug-sprite-ownership');
+    }
+
+    public isReady(): boolean {
+        return this.isInitialized && this.sprite !== undefined;
+    }
+
+    /**
+     * Put the 16×16 feet box under the frame the sprite is showing now.
+     *
+     * Re-run every update rather than once at creation, because the frame it
+     * sits on changes twice over: the atlas arrives AFTER `initialize()` has
+     * already given Phaser's `__MISSING` frame a body, and from then on every
+     * animation brings its own `FrameWidth` (a PMDO sprite's Attack frame is
+     * routinely half again its Walk). `walker-body.ts` has the arithmetic and
+     * the story; `bodyOffset` is its memo, so the common frame costs a compare.
+     */
+    private fitBody(): void {
+        const body = this.sprite?.body as Phaser.Physics.Arcade.Body | undefined;
+        if (!body) return;
+        this.bodyOffset = fitWalkerBody(this.sprite, body, this.bodyOffset);
+    }
+
+    private setupControls() {
+        const kb = this.scene.input.keyboard;
+        this.cursors = kb?.createCursorKeys();
+        // WASD moves alongside the arrows (2026-07-15)
+        if (kb) {
+            this.wasd = { w: kb.addKey('W'), a: kb.addKey('A'), s: kb.addKey('S'), d: kb.addKey('D') };
+        }
+
+        // Space for testing animations (never while a dialog owns input)
+        const attackKey = kb?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+        if (attackKey) this.lifetime.listen(attackKey, 'down', () => {
+            if (!this.isInitialized || this.inputLocked || this.isUiCaptured?.()) return;
+            this.playAttack();
+        });
+    }
+
+    /** Facing for presence broadcasts — ghosts mirror the real rotation. */
+    /**
+     * The animation driver, for the emote stage (doc 23 §11.3).
+     *
+     * Exposed read-only and nothing more: an emote plays an animation and
+     * returns to idle, and widening this to the manager would put the
+     * walker's load state in reach of a cosmetic.
+     */
+    public get driver(): PMDAnimationDriver | undefined {
+        return this.animationDriver;
+    }
+
+    public get direction(): Direction8 {
+        return this.currentDirection;
+    }
+
+    /**
+     * The facing before the 8-way snap (doc 73 §2.2), from the last velocity
+     * that moved us: presence sends it as `hd` so a ghost can turn freely.
+     */
+    public get heading(): number {
+        return this.currentHeading;
+    }
+
+    /** Walking right now? Presence broadcasts carry it so ghosts animate exactly. */
+    public get isMoving(): boolean {
+        return this.velocity.x !== 0 || this.velocity.y !== 0;
+    }
+
+    /** Sprinting right now — held sprint while actually walking (the 3D view's legs). */
+    public get running(): boolean {
+        return this.isRunning && this.isMoving;
+    }
+
+    /** Cutscenes freeze player control; the sprite stays visible. */
+    public inputLocked = false;
+
+    /**
+     * DOM UI owns input (open dialog etc.) — Phaser reads key STATE, so a
+     * dialog's preventDefault can't stop it; this hook can. Wired by the
+     * scene to DialogService.hasOpenDialogs.
+     */
+    public isUiCaptured?: () => boolean;
+
+    private update() {
+        if (!this.isInitialized) return;
+        // Texture eviction can precede GameObject destruction during a handoff.
+        // Retire the entity, including its input and postupdate callbacks.
+        if (!this.sprite?.scene || !this.sprite.frame?.source ||
+            !this.shadow?.scene || !this.shadow.frame?.source) {
+            this.destroy();
+            return;
+        }
+        if (!this.sprite.body) return;
+
+        if (this.inputLocked || this.isUiCaptured?.()) {
+            (this.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+            this.velocity.x = 0;
+            this.velocity.y = 0;
+            this.shadow.setPosition(this.sprite.x, this.sprite.y);
+            if (Date.now() >= this.oneShotAnimUntil) this.setIdle();
+            return;
+        }
+
+        const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+        // navigator-polled (not Phaser's plugin): see gamepad-poll.ts
+        const gamepad = activeGamepad();
+
+        // Sprint: the player's binding (Shift / B / pad Ⓑ by default), held
+        this.isRunning = this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, gamepad);
+        const speed = this.isRunning ? this.RUN_SPEED : this.WALK_SPEED;
+
+        // Calculate velocity based on input
+        this.velocity.x = 0;
+        this.velocity.y = 0;
+
+        if (this.cursors?.left.isDown || this.wasd?.a.isDown) this.velocity.x = -1;
+        else if (this.cursors?.right.isDown || this.wasd?.d.isDown) this.velocity.x = 1;
+
+        if (this.cursors?.up.isDown || this.wasd?.w.isDown) this.velocity.y = -1;
+        else if (this.cursors?.down.isDown || this.wasd?.s.isDown) this.velocity.y = 1;
+
+        // Gamepad / touch stick: full analog fidelity in the hub (the
+        // dungeon snaps 8-way because it's grid-locked; here half-tilt
+        // means half speed). Helpers are null-safe when no pad exists.
+        if (this.velocity.x === 0 && this.velocity.y === 0) {
+            const stick = padVector(gamepad);
+            this.velocity.x = stick.x;
+            this.velocity.y = stick.y;
+        }
+
+        const aPressed = padButtonPressed(gamepad, LibGamepadButton.A);
+        if (aPressed && !this.prevGamepadA) this.playAttack();
+        this.prevGamepadA = aPressed;
+
+        // Clamp to unit length: keyboard diagonals (1,1) normalize as
+        // before, analog magnitudes below 1 pass through untouched
+        const magnitude = Math.hypot(this.velocity.x, this.velocity.y);
+        if (magnitude > 1) {
+            this.velocity.x /= magnitude;
+            this.velocity.y /= magnitude;
+        }
+
+        // Apply velocity
+        body.setVelocity(this.velocity.x * speed, this.velocity.y * speed);
+
+        // Update shadow position
+        this.shadow.setPosition(this.sprite.x, this.sprite.y);
+
+        // Update animation and direction (walking cancels a one-shot anim;
+        // while idle, a playing one-shot must not be stomped back to Idle)
+        if (this.velocity.x !== 0 || this.velocity.y !== 0) {
+            this.oneShotAnimUntil = 0;
+            this.updateDirection();
+            this.playWalk();
+        } else if (Date.now() >= this.oneShotAnimUntil) {
+            this.setIdle();
+        }
+    }
+
+    /** Cutscene staging: face a direction while input is locked. */
+    public face(direction: Direction8): void {
+        this.currentDirection = direction;
+        this.currentHeading = dir8ToHeading(direction);
+        this.animationDriver?.setIdle(direction);
+    }
+
+    private updateDirection() {
+        const { x, y } = this.velocity;
+        if (x === 0 && y === 0) return;
+
+        // Nearest octant, equal 45° arcs (see angleToDir8 for why not sign-per-axis)
+        this.currentDirection = angleToDir8(Math.atan2(y, x));
+        this.currentHeading = headingFromVelocity(x, y) ?? this.currentHeading;
+    }
+
+    private playWalk() {
+        this.animationDriver.playWalk(
+            this.currentDirection,
+            this.isRunning ? BALANCE.walkerRunLegsTimeScale : false,
+        );
+    }
+
+    private setIdle() {
+        this.animationDriver.setIdle(this.currentDirection);
+    }
+
+    private playAttack() {
+        this.animationDriver.playAttack(this.currentDirection);
+        this.oneShotAnimUntil = Date.now() + 1500;
+    }
+
+    /** Hub menu flourish (doc 08): show off a move — animation only, no combat. */
+    public playMoveAnim(moveName?: string): void {
+        if (!this.isInitialized) return;
+        if (!moveName) {
+            this.playAttack();
+            return;
+        }
+        const move = getPMDMove(moveName);
+        const anim = this.animationDriver.resolveAttackAnim(
+            move.animationType,
+            moveName,
+            this.currentDirection,
+        );
+        if (anim === 'Attack') {
+            this.playAttack();
+        } else {
+            this.animationDriver.playNamed(anim, this.currentDirection);
+            this.oneShotAnimUntil = Date.now() + 1500;
+        }
+    }
+
+    private onAnimationComplete(animation: Phaser.Animations.Animation) {
+        // Return to idle after attack or other one-shot animations
+        if (!animation.key.includes('Walk')) {
+            this.oneShotAnimUntil = 0;
+            this.setIdle();
+        }
+    }
+
+    /** 4-digit dex id of the sprite currently walking (leader-swap checks). */
+    public get currentPokemonId(): string {
+        return this.pokemonId;
+    }
+
+    /** The walking coat as `spriteVariantKey` spells it ('' = the base coat). */
+    public get currentCoat(): string {
+        return spriteVariantKey(this.variant);
+    }
+
+    /**
+     * Swap the walking sprite to another species — or the same species in
+     * another coat (a shiny made leader over a normal one). `animations` is
+     * the new leader's set — a swap changes whose moves are in the pool, so
+     * the set is re-stated rather than carried over from the previous
+     * walker; so is `variant`, since it describes the new leader too.
+     */
+    public async switchPokemon(
+        pokemonId: string,
+        animations = this.animations,
+        variant?: SpriteVariant,
+    ) {
+        if (!this.isInitialized || !this.lifetime.active) return;
+        const version = ++this.replacementVersion;
+        for (const manager of this.diagnosticReplacements.values()) manager.destroy();
+        const nextId = pokemonId.padStart(4, '0');
+        const nextManager = new PokemonSpriteManager(this.scene, nextId, {
+            resolveUrl: rel => this.assetService.getAssetUrl(rel),
+            animations,
+        });
+
+        this.diagnosticReplacements.set(version, nextManager);
+        try {
+            // Keep the current body live while the replacement is fetched.
+            // Apart from avoiding a blank walker, this gives a newer
+            // evolution request a stable position to inherit while an older
+            // atlas is still in flight.
+            await nextManager.loadManifest();
+
+            if (!this.lifetime.active || version !== this.replacementVersion) {
+                nextManager.destroy();
+                return;
+            }
+            await nextManager.initialize(variant);
+            if (!this.lifetime.active || version !== this.replacementVersion) {
+                // The superseded manager may have acquired its atlases after
+                // the newer request began. It owns no sprite, so release now.
+                nextManager.destroy();
+                return;
+            }
+        } catch (error) {
+            nextManager.destroy();
+            throw error;
+        } finally {
+            this.diagnosticReplacements.delete(version);
+        }
+
+        const accessories = this.animationDriver.getAccessories();
+        const oldX = this.sprite.x;
+        const oldY = this.sprite.y;
+        const oldManager = this.pokemonManager;
+
+        this.isInitialized = false;
+        // An intentional replacement keeps the player lifetime, not the old
+        // sprite's listeners. An external sprite destroy retires the player.
+        this.unbindSprite?.();
+        this.sprite.destroy();
+        this.shadow.destroy();
+
+        this.pokemonId = nextId;
+        this.animations = animations;
+        this.variant = variant;
+        this.pokemonManager = nextManager;
+        this.animationDriver = new PMDAnimationDriver(this.scene, nextManager, nextId, this.readinessPolicy);
+
+        this.animationDriver.setAccessories(accessories);
+
+        // Create new sprites at same position
+        const sprites = this.animationDriver.initSprites(oldX, oldY);
+        this.sprite = sprites.sprite;
+        this.shadow = sprites.shadow;
+
+        // Re-setup physics
+        this.scene.physics.add.existing(this.sprite);
+        const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+        this.bodyOffset = undefined;
+        this.fitBody();
+        body.setCollideWorldBounds(true);
+
+        this.bindSprite();
+        this.isInitialized = true;
+
+        // Only after the new body is mounted: shared keys stay held across the
+        // handoff, while species-specific keys from the old body are released.
+        oldManager.destroy();
+    }
+
+    private bindSprite(): void {
+        const unbindComplete = this.lifetime.listen(this.sprite, 'animationcomplete',
+            (animation: Phaser.Animations.Animation) => this.onAnimationComplete(animation));
+        const unbindDestroy = this.lifetime.listen(this.sprite, 'destroy', () => this.destroy());
+        const unbindShadow = this.lifetime.listen(this.shadow, 'destroy', () => this.destroy());
+        this.unbindSprite = () => {
+            unbindComplete();
+            unbindDestroy();
+            unbindShadow();
+        };
+    }
+
+    private syncShadow() {
+        if (this.isInitialized && this.sprite && this.shadow) {
+            this.shadow.setPosition(this.sprite.x, this.sprite.y);
+        }
+    }
+
+    public destroy() {
+        this.lifetime.release();
+    }
+
+    private releaseResources(): void {
+        this.diagnosticPhase = 'retired';
+        this.replacementVersion++;
+        this.isInitialized = false;
+        for (const manager of this.diagnosticReplacements.values()) manager.destroy();
+        this.velocity.x = 0;
+        this.velocity.y = 0;
+        // Sprite.preDestroy clears anims BEFORE emitting destroy, while scene
+        // is still set. Do not recursively destroy that same sprite here.
+        if (this.sprite?.anims) this.sprite.destroy();
+        if (this.shadow?.anims) this.shadow.destroy();
+        this.pokemonManager?.destroy();
+    }
+}

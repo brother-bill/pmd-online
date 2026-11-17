@@ -10,7 +10,7 @@ vi.mock('phaser', async () =>
 import { CombatResolver } from './combat-resolver';
 import { StatusEngine, hasStatus } from './status-engine';
 import { createEntityStats } from './entity-stats-factory';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
     PMD_VARIABLE_DAMAGE,

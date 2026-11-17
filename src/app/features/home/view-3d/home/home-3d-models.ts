@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { getFurnitureDef } from '../../config/furniture-registry';
+import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../config/home-3d.config';
 import { MODEL_REGISTRY, roomModelId, type ModelRow } from '../../../../shared/config/model-registry';
 import { footprintSize, poseHeading, type RoomLayout } from '../../lib/placement';

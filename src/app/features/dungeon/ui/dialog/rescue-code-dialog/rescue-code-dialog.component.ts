@@ -20,7 +20,7 @@ import type {
     RescueCodeRejection,
     RescueCodeResultOf,
 } from '../../../services/rescue-code.service';
-import { DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
 import {
     RESCUE_CODE_ALPHABET,
     RESCUE_CODE_LENGTH,

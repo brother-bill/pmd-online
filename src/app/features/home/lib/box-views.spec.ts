@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getFurnitureDef } from '../config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { boxBack, boxView, composeBoxView, composeFloorTop, floorTopExtension } from './box-views';
 
 const def = { ...getFurnitureDef('table')!, footprint: { w: 2, h: 1 }, art: { w: 32, h: 24 }, boxTop: 4, feet: 2 };

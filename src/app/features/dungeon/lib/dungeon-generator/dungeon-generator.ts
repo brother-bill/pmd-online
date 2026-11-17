@@ -16,7 +16,7 @@ import type {
     GenerationStep,
 } from '../../../../shared/types/dungeon-generation';
 import { carveGroundPath, isReachableOnFoot } from './floor-reachability';
-import { floorSeedFrom } from '../rng';
+import { floorSeedFrom } from '../../../../shared/lib/util/rng';
 import {
     BALANCE,
     getFloorItemDensity,

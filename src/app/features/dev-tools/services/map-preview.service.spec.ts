@@ -8,8 +8,8 @@ import { DebugToolsService } from './debug-tools.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { SaveService } from '../../../core/services/save/save.service';
-import { MAP_PREVIEW_SCENE_LOADER, MapPreviewService } from './map-preview.service';
-import { MapPreviewStateService } from './map-preview-state.service';
+import { MapPreviewService } from './map-preview.service';
+import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 
 /**
  * The map browser's teleport and its no-persistence guarantee (owner,
@@ -32,7 +32,7 @@ function make(opts: { gate?: boolean; origin?: string } = {}) {
             key: opts.origin ?? Scenes.HubWorld,
             restart: vi.fn((data?: object) => calls.push(`restart ${JSON.stringify(data)}`)),
         },
-        transitionTo: vi.fn(async (key: Scenes, _cls: unknown, data?: object) => {
+        transitionTo: vi.fn(async (key: Scenes, data?: object) => {
             calls.push(`enter ${key} ${JSON.stringify(data)}`);
             scene.scene.key = key;
         }),
@@ -48,7 +48,6 @@ function make(opts: { gate?: boolean; origin?: string } = {}) {
             { provide: SceneService, useValue: { getCurrentScene: () => scene } },
             { provide: SyncService, useValue: { buildSaveBlob: async () => ({ ...save, savedAt: 'now' }) } },
             { provide: SaveService, useValue: { importBlob } },
-            { provide: MAP_PREVIEW_SCENE_LOADER, useValue: async () => class {} },
         ],
     });
     return {

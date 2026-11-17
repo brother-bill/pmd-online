@@ -11,9 +11,9 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { PPTracker } from './pp-tracker';
 import type { DungeonEntity, EntityAction } from './entity-types';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { AppEvents, EventBus } from '../../../../shared/events';
-import type { LogLine } from './log-line';
+import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 
 /**
  * The attacker's own turn on a host-combat floor (doc 55 §4.4, ticket 7),

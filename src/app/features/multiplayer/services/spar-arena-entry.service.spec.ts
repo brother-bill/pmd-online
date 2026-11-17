@@ -18,7 +18,7 @@ import { Scenes } from '../../../shared/enums/scenes';
 import { DOJO_DEFAULT_RULESET } from '../lib/dojo-ruleset';
 import { emptyDojoRecord } from '../../restaurant/lib/economy/dojo-tickets';
 import { buildDojoArena } from '../../dungeon/lib/dojo/dojo-arena-builder';
-import { resetGameplayRng } from '../../dungeon/lib/rng';
+import { resetGameplayRng } from '../../../shared/lib/util/rng';
 import { RegistryService } from '../../../core/services/registry/registry.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SealAccount, sealLeader, sealServer } from '../../../../testing/dojo-seal.fixture';
@@ -136,7 +136,7 @@ describe('spar lobby to arena', () => {
         TestBed.tick();
         expect(s.dojo.pendingStart()).toBeNull();
         expect(s.dialogs.closeAll).toHaveBeenCalledOnce();
-        expect(s.transition).toHaveBeenCalledExactlyOnceWith(Scenes.Dungeon, DungeonScene);
+        expect(s.transition).toHaveBeenCalledExactlyOnceWith(Scenes.Dungeon);
         expect(s.run.runSeed()).toBe(123);
         expect(s.run.isDojo()).toBe(true);
         expect(s.run.dojoBout()).toBeNull();

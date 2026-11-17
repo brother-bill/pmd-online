@@ -1093,7 +1093,7 @@ The view meets the room walk view's bar (doc 58 §1.8), held by
      Auto";
   9. "2D view" returns, with the choice stored as `2d` and Phaser's frame
      counter moving.
-- **Test API** (`core/services/test-api/test-api.service.ts`, behind
+- **Test API** (`shell/test-api/test-api.service.ts`, behind
   `environment.debugHooks`):
   - `campRendererPreference` (`state`, `clear`): the stored choice and
     whether the view is offered, open or interrupted. **Every `resetGame`

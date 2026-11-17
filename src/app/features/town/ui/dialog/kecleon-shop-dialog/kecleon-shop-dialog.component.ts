@@ -58,14 +58,14 @@ import { accessoryPreview } from '../../../../../shared/lib/wardrobe/accessory-p
 import type { AccessoryPreview } from '../../../../../shared/lib/wardrobe/accessory-preview';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { FriendAreasDialogComponent, type FriendAreasData } from '../friend-areas-dialog/friend-areas-dialog.component';
-import { TerrainPickerDialogComponent } from '../../../../../shared/components/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
-import type { TerrainPickerData } from '../../../../../shared/components/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
+import { TerrainPickerDialogComponent } from '../../../../home/ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
+import type { TerrainPickerData } from '../../../../home/ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
 import { getEmoteDef } from '../../../../multiplayer/config/emote-registry';
 import { EmoteService } from '../../../../multiplayer/services/emote.service';
 import type { ShopKind, ShopStockEntry, WaresCategory } from '../../../config/shop.config';
-import { isPlaceholderFurniture } from '../../../../home/config/furniture-registry';
+import { isPlaceholderFurniture } from '../../../../../shared/config/furniture-registry';
 import { CraftingService } from '../../../services/crafting.service';
 import { isFurniturePlaced, ownedCopies } from '../../../../home/lib/transfer-recovery';
 import { rankForRp } from '../../../../dungeon/lib/progression';

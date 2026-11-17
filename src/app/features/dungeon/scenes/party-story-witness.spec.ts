@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DungeonScene } from './dungeon.scene';
 import { BossFloor } from './boss-floor';
 import { DungeonRunService } from '../services/dungeon-run.service';
-import { getDungeonById } from '../config/dungeon-registry';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../../story/lib/campaigns';
 import type { DueStoryBeat } from '../../story/lib/story-director';
 

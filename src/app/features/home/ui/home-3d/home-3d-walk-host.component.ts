@@ -9,8 +9,8 @@ import { Home3dViewComponent } from '../../view-3d/home/home-3d-view.component';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
-import { View3dHintComponent } from '../../../../shared/components/overlays/view-3d/view-3d-hint.component';
-import { View3dToggleComponent } from '../../../../shared/components/overlays/view-3d/view-3d-toggle.component';
+import { View3dHintComponent } from '../view-3d-hint/view-3d-hint.component';
+import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component';
 
 /** In-place renderer below the HUD, without a modal gate or a pad claim. */
 @Component({

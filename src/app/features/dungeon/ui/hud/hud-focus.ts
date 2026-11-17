@@ -1,5 +1,5 @@
-import type { LogLine, LogTone } from '../../lib/turn-system/log-line';
-import { isEntityRef } from '../../lib/turn-system/log-line';
+import type { LogLine, LogTone } from '../../../../shared/lib/log-line/log-line';
+import { isEntityRef } from '../../../../shared/lib/log-line/log-line';
 import type { ReadLogAloud } from '../../../../core/services/ui-settings/ui-settings.service';
 
 /**

@@ -1,0 +1,429 @@
+import Phaser from 'phaser';
+import { LibGamepadButton } from '@singularity/ngx-ui';
+import { SparArenaEntryService } from '../../features/multiplayer/services/spar-arena-entry.service';
+import { PartyInviteService } from '../../features/multiplayer/services/party-invite.service';
+import { TradePromptService } from '../../features/multiplayer/services/trade-prompt.service';
+import { PartyRejoinService } from '../../features/multiplayer/services/party-rejoin.service';
+import type { AfterViewInit, OnDestroy, OnInit, Signal } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    ElementRef,
+    computed,
+    effect,
+    inject,
+    isDevMode,
+    untracked,
+    viewChild,
+} from '@angular/core';
+import { BootScene } from '../scenes/boot/boot.scene';
+import { PreloaderScene } from '../scenes/preloader/preloader.scene';
+import { IntroScene } from '../../features/story/scenes/intro/intro.scene';
+import { TitleScene } from '../scenes/title/title.scene';
+import { CommonModule } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { BaseUiOverlayComponent } from './base-ui/base-ui-overlay.component';
+import { SceneService } from '../../core/services/scene/scene.service';
+import { map } from 'rxjs/operators';
+import { UiOverlayAssetLoaderService } from '../../core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
+import { MainMenuScene } from '../scenes/main-menu/main-menu.scene';
+import { InjectableService } from '../../core/services/injectable/injectable.service';
+import { TranslationService } from '@singularity/ngx-utils';
+import { AssetService } from '../../core/services/asset.service';
+import { AudioSettingsService } from '../../core/services/audio-settings/audio-settings.service';
+import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
+import { TouchDeviceService } from '../../core/services/touch-device/touch-device.service';
+import { GAME_HEIGHT, PORTRAIT_FILL_SCENES, gameWidthForBox, gameWidthForViewport } from '../../core/components/phaser-game/game-aspect';
+import { TOUCH_DEVICE_QUERY } from '../../core/services/touch-device/touch-device.service';
+import { DungeonMoveWheelComponent } from '../../features/dungeon/ui/hud/dungeon-move-wheel.component';
+import { TouchControlsComponent } from '../../shared/components/overlays/touch-controls/touch-controls.component';
+import { ChatWidgetComponent } from '../../features/multiplayer/ui/chat/chat-widget.component';
+import { DebugMenuComponent } from '../../features/dev-tools/ui/debug-menu/debug-menu.component';
+import { HudDockComponent } from '../../shared/components/overlays/hud-dock/hud-dock.component';
+import { RestaurantCompactHudComponent } from '../../features/restaurant/ui/hud/restaurant-compact-hud.component';
+import { EmoteWheelComponent } from '../../features/multiplayer/ui/emote-wheel/emote-wheel.component';
+import { PartyRejoinBannerComponent } from '../../features/multiplayer/ui/party-rejoin/party-rejoin-banner.component';
+import { TransferNoticeBannerComponent } from '../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
+import { GiftPromptComponent } from '../../shared/components/overlays/gift-prompt/gift-prompt.component';
+import { MapPreviewBannerComponent } from '../../features/dev-tools/ui/map-preview/map-preview-banner.component';
+import { StoryDevBannerComponent } from '../../features/story/ui/story-dev/story-dev-banner.component';
+import { PondOverlayComponent } from '../../features/fishing/ui/pond/pond-overlay.component';
+import { PondOverlayService } from '../../features/fishing/services/pond-overlay.service';
+import { Home3dWalkHostComponent } from '../../features/home/ui/home-3d/home-3d-walk-host.component';
+import { Home3dWalkService } from '../../features/home/services/home-3d-walk.service';
+import { Camp3dWalkHostComponent } from '../../features/home/ui/camp-3d/camp-3d-walk-host.component';
+import { Camp3dWalkService } from '../../features/home/services/camp-3d-walk.service';
+import { Colosseum3dHostComponent } from '../../features/colosseum/ui/colosseum-3d-host.component';
+import { Colosseum3dViewService } from '../../features/colosseum/services/colosseum-3d-view.service';
+import { Home3dOverlayComponent } from '../../features/home/ui/home-3d/home-3d-overlay.component';
+import { Home3dOverlayService } from '../../features/home/services/home-3d-overlay.service';
+import { scopeGameKeyboardCapture } from '../../shared/lib/input/scope-phaser-keyboard';
+import { keepGameClockRealTime } from '../../shared/lib/time/game-clock';
+import { keepTweensOffClockSteps } from '../../shared/lib/time/tween-clock';
+import { guardBackgroundSfx } from '../../shared/lib/audio/background-sfx';
+import { installDevicePixelCanvas } from '../../shared/lib/canvas-text/device-pixel-canvas';
+import { setCanvasTextScale } from '../../shared/lib/canvas-text/screen-text-size';
+import { MENU_BORDER_PATH } from '../../shared/config/menu-border.config';
+import { TitleVideoService } from '../../core/services/title-video/title-video.service';
+import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
+import { provideSpriteFallback } from '../../features/dungeon/lib/dungeon-player/sprite-fallback';
+import { IssueReportShortcutComponent } from '../../shared/components/overlays/issue-report-shortcut/issue-report-shortcut.component';
+import { InputBindingsService } from '../../core/services/input/input-bindings.service';
+import { INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
+import { ChatService } from '../../features/multiplayer/services/chat.service';
+import { HubMenuService } from '../../features/town/services/hub-menu.service';
+import { HomeEditorStore } from '../../features/home/services/home-editor.store';
+import { RhythmService } from '../../features/rhythm/services/rhythm.service';
+import { DungeonTurnStore } from '../../features/dungeon/lib/turn-system/dungeon-turn.store';
+
+@Component({
+    selector: 'app-phaser-game',
+    templateUrl: 'phaser-game.component.html',
+    styleUrls: ['./phaser-game.component.scss'],
+    standalone: true,
+    imports: [
+        CommonModule,
+        BaseUiOverlayComponent,
+        TouchControlsComponent,
+        DungeonMoveWheelComponent,
+        ChatWidgetComponent,
+        DebugMenuComponent,
+        HudDockComponent,
+        RestaurantCompactHudComponent,
+        EmoteWheelComponent,
+        PartyRejoinBannerComponent,
+        TransferNoticeBannerComponent,
+        GiftPromptComponent,
+        MapPreviewBannerComponent,
+        StoryDevBannerComponent,
+        PondOverlayComponent,
+        Home3dOverlayComponent,
+        Home3dWalkHostComponent,
+        Camp3dWalkHostComponent,
+        Colosseum3dHostComponent,
+        IssueReportShortcutComponent,
+    ],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '[class.portrait-fill]': 'portraitFill()',
+    },
+})
+export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
+    protected readonly touchDevice = inject(TouchDeviceService);
+    protected readonly pond = inject(PondOverlayService);
+    protected readonly home3dWalk = inject(Home3dWalkService);
+    /** The camp's in-place 3D view and its dock toggle (#3303). */
+    protected readonly camp3dWalk = inject(Camp3dWalkService);
+    /** colo3d lane: the Colosseum's in-place 3D view, under the HUD. */
+    protected readonly colosseum3d = inject(Colosseum3dViewService);
+    protected readonly home3d = inject(Home3dOverlayService);
+    private readonly injectableService = inject(InjectableService);
+    private readonly sceneService = inject(SceneService);
+    private readonly translationService = inject(TranslationService);
+    private readonly uiOverlayAssetLoaderService = inject(UiOverlayAssetLoaderService);
+    private readonly assetService = inject(AssetService);
+    private readonly audioSettings = inject(AudioSettingsService);
+    private readonly uiSettings = inject(UiSettingsService);
+    private readonly titleVideo = inject(TitleVideoService);
+    private readonly crashReports = inject(CrashReportService);
+    private readonly inputBindings = inject(InputBindingsService);
+    private readonly chat = inject(ChatService);
+    private readonly hubMenu = inject(HubMenuService);
+    private readonly homeEditor = inject(HomeEditorStore);
+    private readonly rhythm = inject(RhythmService);
+    private readonly dungeon = inject(DungeonTurnStore);
+
+    /** The report shortcut's routes — the Controls screen's, remaps included. */
+    protected readonly reportBinding = computed(() =>
+        this.inputBindings.bindings()[INPUT_ACTIONS.ISSUE_REPORT],
+    );
+
+    /**
+     * Whether a surface that is live right now owns the report's pad button.
+     * The home editor (undo is SELECT), the rhythm game (SELECT leaves it,
+     * and every other button is a lane) and the menus each take the whole
+     * pad while open. Chat takes only SELECT, and only while its toggle
+     * would act, which it declares itself (`selectToggleLive`), so a report
+     * remapped off SELECT still works beside the chat pill. Dialogs need no
+     * entry: `IssueReportInputService` already refuses over one.
+     */
+    protected readonly reportPadClaimed = computed(
+        () =>
+            this.homeEditor.open() ||
+            this.rhythm.active() ||
+            this.hubMenu.open() ||
+            this.dungeon.groundMenuOpen() ||
+            this.dungeon.moveWheelOpen() ||
+            this.dungeon.hudFocusActive() ||
+            this.chat.emoteWheelOpen() ||
+            (this.chat.selectToggleLive() &&
+                this.reportBinding().buttons.includes(LibGamepadButton.SELECT)),
+    );
+
+    /** The intro film's layer (doc 40 §3) — above the canvas, below nothing. */
+    protected readonly introLayer = viewChild<ElementRef<HTMLDivElement>>('introLayer');
+
+    /**
+     * The scene up now fills an upright touch screen above the deck
+     * (`PORTRAIT_FILL_SCENES`, game-aspect.ts). The host class is all the CSS
+     * reads, and only inside its portrait touch query, so a desktop and a
+     * phone on its side never notice it.
+     */
+    protected readonly portraitFill = computed(() =>
+        PORTRAIT_FILL_SCENES.has(this.sceneService.currentScene()?.scene.key ?? ''),
+    );
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly portraitTouch = window.matchMedia(`${TOUCH_DEVICE_QUERY} and (orientation: portrait)`);
+    /** Watches the canvas box, which is what the portrait fill sizes the game from. */
+    private boxObserver?: ResizeObserver;
+
+    //  https://newdocs.phaser.io/docs/3.70.0/Phaser.Types.Core.GameConfig
+    private config: Phaser.Types.Core.GameConfig = {
+        parent: 'game-container',
+        type: Phaser.AUTO, // todo detect WebGL vs Canvas
+        // never add zoom to this config. set it on camera in runtime
+        scale: {
+            width: 1920,
+            height: GAME_HEIGHT,
+            mode: Phaser.Scale.FIT,
+        },
+        physics: {
+            default: 'arcade',
+            arcade: {
+                gravity: { y: 0, x: 0 },
+                debug: isDevMode(),
+            },
+        },
+        input: {
+            gamepad: true,
+            keyboard: true,
+            mouse: true,
+            touch: true,
+            // 3 = two simultaneous touch points (pinch zoom) + one spare;
+            // Phaser's docs recommend one more than you actually need
+            activePointers: 3,
+        },
+        backgroundColor: '#000000',
+        render: {
+            antialias: false,
+            pixelArt: true,
+            roundPixels: true,
+        },
+    };
+    private game?: Phaser.Game;
+
+    readonly uiOverlayReady: Signal<boolean>;
+
+    constructor() {
+        inject(SparArenaEntryService);
+        // Built here, not lazily by whoever asks first: its OTHER job is
+        // answering a teammate's "where is the party?", and that question can
+        // land at any moment — including before this client has ever opened
+        // the banner it also drives.
+        inject(PartyRejoinService);
+        // The same for Zosma's party invites (doc 50 §7a.2): one can land
+        // before this client has opened the world roster that sends them.
+        inject(PartyInviteService);
+        // And for a party member's trade request (doc 54 §6.2). Building it
+        // also makes the trade session's boot call, which rolls the trade
+        // ledger forward before gameplay can move a bag stack (TR-2, TR-4).
+        inject(TradePromptService);
+        // Match the game's internal aspect to the VIEWPORT so FIT fills the
+        // window edge-to-edge instead of pillarboxing it (no grey side bars
+        // — the camera just shows more world horizontally). The DOM HUD
+        // sizes its design box from the container (base-ui-overlay), so
+        // nothing crops. Viewport, not screen — browser chrome changes the
+        // usable aspect, and rotation or a window resize re-runs the math
+        // via the resize listener below (setGameSize mid-session). What each
+        // device gets, and where the bars come back, is game-aspect.ts.
+        const width = gameWidthForViewport(window.innerWidth, window.innerHeight, this.touchDevice.isTouchDevice());
+        (this.config.scale as Phaser.Types.Core.ScaleConfig).width = width;
+        setGameAspect(width);
+
+        // Every in-game one-shot routes through Phaser's global sound
+        // manager — the user's master × sfx gain scales them all here.
+        // This one is already iOS-safe and must stay that way: the config
+        // below never sets `audio.disableWebAudio`, so Phaser builds a
+        // WebAudioSoundManager and `sound.volume` writes ITS master gain
+        // node. The music had to be rebuilt on a GainNode for the same
+        // reason (AudioGraphService) — `el.volume` is read-only on iOS, so
+        // any SFX path that grew its own media element would be deaf to
+        // this slider on every iPhone.
+        effect(() => {
+            const gain = this.audioSettings.sfxGain();
+            if (this.game) this.game.sound.volume = gain;
+        });
+        // Canvas text cannot read --ui-magnification, so the player's text
+        // size reaches the speech bubbles here instead: they read it per
+        // frame (screen-text-size.ts) and re-raster on the next one.
+        effect(() => {
+            const textScale = this.uiSettings.scale();
+            if (this.game) setCanvasTextScale(this.game, textScale);
+        });
+
+        this.uiOverlayAssetLoaderService.loadFont();
+        this.uiOverlayAssetLoaderService.loadBorderImage(
+            this.assetService.getAssetUrl(MENU_BORDER_PATH),
+        );
+
+        // Scene, TRANSLATIONS, FONT, border. The middle two were named the
+        // other way round until 2026-09-22 — harmless only because the gate
+        // ANDs all four, and exactly the kind of thing that stops being
+        // harmless the first time someone reads one of them on its own.
+        const translationReady = toSignal(this.translationService.loaded$, { initialValue: false });
+        const fontReady = toSignal(this.uiOverlayAssetLoaderService.fontLoaded$, { initialValue: false });
+        const borderReady = toSignal(
+            this.uiOverlayAssetLoaderService.borderState$.pipe(
+                map(s => s.status !== 'loading'), // "true" once attempt is done
+            ),
+            { initialValue: false },
+        );
+        this.uiOverlayReady = computed(
+            () => !!this.sceneService.currentScene() && translationReady() && fontReady() && borderReady(),
+        );
+
+        // Into or out of a portrait-fill scene: the box changes shape with the
+        // host class, so re-fit once Angular has applied it.
+        effect(() => {
+            this.portraitFill();
+            untracked(() => requestAnimationFrame(() => this.refit()));
+        });
+    }
+
+    /**
+     * Re-fit the game's internal width to the screen. Normally the viewport's
+     * shape (game-aspect.ts); in a portrait-fill scene on an upright touch
+     * screen, the canvas box's own, which the CSS sizes to what the deck
+     * leaves. The container mirrors the game's ACTUAL width, so a change
+     * under the threshold cannot leave FIT a sliver of band.
+     */
+    private refit(): void {
+        if (!this.game) return;
+        const box = this.host.nativeElement.querySelector<HTMLElement>('#game-container');
+        const fill = this.portraitFill() && this.portraitTouch.matches && !!box && box.clientHeight > 0;
+        const width = fill
+            ? gameWidthForBox(box.clientWidth, box.clientHeight)
+            : gameWidthForViewport(window.innerWidth, window.innerHeight, this.touchDevice.isTouchDevice());
+        // The fill's box is the canvas itself, so it is matched closely; the
+        // viewport's shape keeps its old 8 px of slack.
+        if (Math.abs(this.game.scale.gameSize.width - width) >= (fill ? 2 : 8)) {
+            this.game.scale.setGameSize(width, GAME_HEIGHT);
+        }
+        setGameAspect(this.game.scale.gameSize.width);
+    }
+
+    /** Rotation, browser-chrome show-hide and a desktop window resize
+     *  change the usable aspect — re-fit the game world so the canvas keeps
+     *  filling it. */
+    private readonly onViewportResize = () => {
+        clearTimeout(this.resizeDebounce);
+        this.resizeDebounce = window.setTimeout(() => this.refit(), 150);
+    };
+    private resizeDebounce = 0;
+    private releaseKeyboardScope?: () => void;
+    private restoreGameClock?: () => void;
+    private restoreTweenClock?: () => void;
+    private releaseDevicePixels?: () => void;
+    private releaseSfxGuard?: () => void;
+
+    ngOnDestroy() {
+        window.removeEventListener('resize', this.onViewportResize);
+        this.boxObserver?.disconnect();
+        this.releaseKeyboardScope?.();
+        this.restoreGameClock?.();
+        this.restoreTweenClock?.();
+        this.releaseDevicePixels?.();
+        this.releaseSfxGuard?.();
+        clearTimeout(this.resizeDebounce);
+    }
+
+    /**
+     * The intro film's layer is DECLARED in this component's template (one
+     * place to read what sits above the canvas) and OWNED by the service,
+     * whose element outlives three Phaser scenes — see TitleVideoService.
+     *
+     * Attached here rather than in `ngOnInit` because a `viewChild` is not
+     * resolved yet at that point. Angular runs this in the same synchronous
+     * change-detection pass, and Phaser boots its first scene a frame later
+     * (`SceneManager.bootQueue` waits on the game's READY event), so the
+     * preloader always finds the host.
+     */
+    ngAfterViewInit() {
+        const layer = this.introLayer()?.nativeElement;
+        if (layer) this.titleVideo.attach(layer);
+        // The portrait fill's box moves with the deck (a chat composer, the
+        // browser's bars), not only with the window: follow the box itself.
+        const box = this.host.nativeElement.querySelector<HTMLElement>('#game-container');
+        if (box && typeof ResizeObserver !== 'undefined') {
+            this.boxObserver = new ResizeObserver(() => {
+                if (this.portraitFill() && this.portraitTouch.matches) this.onViewportResize();
+            });
+            this.boxObserver.observe(box);
+        }
+    }
+
+    ngOnInit() {
+        window.addEventListener('resize', this.onViewportResize);
+        // The front door, in the order it happens (doc 40): Boot → Preloader
+        // → Intro → Title → MainMenu. Every one of them is DI-constructed so
+        // its `inject()` calls resolve; the preloader registers the three it
+        // is handed and decides which of them the player actually sees.
+        const preloader = this.injectableService.createInjectableClass(PreloaderScene, [
+            this.injectableService.createInjectableClass(IntroScene),
+            this.injectableService.createInjectableClass(TitleScene),
+            this.injectableService.createInjectableClass(MainMenuScene),
+        ]);
+        this.config.scene = new BootScene(preloader, this.assetService);
+        this.game = new Phaser.Game({ ...this.config });
+        // The walker's keys (SPACE, arrows, WASD) are captured window-wide
+        // the moment a scene builds its player; scope the preventDefault so
+        // a focused control keeps its own keyboard behaviour (2.1.1)
+        this.releaseKeyboardScope = scopeGameKeyboardCapture(this.game);
+        // …and the clock the walker moves on tracks wall time at any frame
+        // rate: Phaser clamps its delta to one 60fps frame while the window
+        // is unfocused and for its first 120 frames, which below 60fps is a
+        // slow-motion switch on the whole simulation (see game-clock.ts)
+        this.restoreGameClock = keepGameClockRealTime(this.game);
+        // …and its tweens, the one clock Phaser reads off Date.now(), carry on
+        // through a backward wall-clock step instead of standing still for
+        // its whole length (the boss transition's stripes; see tween-clock.ts)
+        this.restoreTweenClock = keepTweensOffClockSteps(this.game, Phaser.Tweens.TweenManager.prototype);
+        // …and the canvas's backing store is one pixel per DEVICE pixel, not
+        // a 1920x1080 image the browser stretches nearest-neighbour by 1.33
+        // or 0.67 — the grain on every world label and bubble (R22). The game
+        // size above is untouched; see device-pixel-canvas.ts
+        this.releaseDevicePixels = installDevicePixelCanvas(this.game);
+        // …and a sprite whose art cannot be drawn falls back (base coat →
+        // Substitute → placeholder) through the asset base every other load
+        // uses, leaving one warning per distinct failure rather than a throw
+        // from inside the walker's frame (owner report 2026-09-30)
+        provideSpriteFallback(this.game, {
+            resolveUrl: rel => this.assetService.getAssetUrl(rel),
+            report: fault =>
+                this.crashReports.captureDegradation(
+                    'sprite-fallback',
+                    `sprite fallback: ${fault.reason} (${fault.species} ${fault.variant})`,
+                    { ...fault },
+                ),
+        });
+        // The effect above only re-fires on slider changes — apply the
+        // persisted gain to the freshly created game once here
+        this.game.sound.volume = this.audioSettings.sfxGain();
+        // …and a sound asked for while the tab is hidden is dropped rather
+        // than queued on a suspended context to burst out, all at once, when
+        // the player comes back; an unfocused window on another monitor
+        // plays live (owner report 2026-10-27; see background-sfx.ts)
+        this.releaseSfxGuard = guardBackgroundSfx(this.game.sound, {
+            gain: () => this.audioSettings.sfxGain(),
+        });
+        setCanvasTextScale(this.game, this.uiSettings.scale());
+        // setTimeout(() => {
+        //     this.game?.destroy(true);
+        // }, 30000);
+    }
+}
+
+/** The game's aspect, for the container CSS (and the touch chat dock). */
+function setGameAspect(gameWidth: number): void {
+    document.documentElement.style.setProperty('--pmd-game-aspect', String(gameWidth / GAME_HEIGHT));
+}

@@ -80,7 +80,7 @@ import {
     normaliseMissionDocs,
 } from '../../../features/dungeon/lib/missions/mission-status';
 import { expiredBoardJobs } from '../../../features/dungeon/lib/missions/board-claim-window';
-import { raidClaimFlag } from '../../../features/dungeon/config/raid-config';
+import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { RosterIdentityService } from './roster-identity.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 

@@ -1,7 +1,7 @@
 import type { ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import type { CombatResult } from './combat-resolver';
 import type { DungeonEntity } from './entity-types';
-import type { LogLine } from './log-line';
+import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 
 /**
  * Where each target's log lines end (doc 55 §4.2, `ReplicatedHit.logTo`):

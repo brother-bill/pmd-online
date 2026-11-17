@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
-import { getDungeonById, type DungeonDef } from '../config/dungeon-registry';
+import { getDungeonById, type DungeonDef } from '../../../shared/config/dungeon-registry';
 import { RASCAL_CHASE_ID, STORY_RUNS } from '../../story/config/story-runs.config';
 
 /**

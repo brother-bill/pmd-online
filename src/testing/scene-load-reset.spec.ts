@@ -5,6 +5,7 @@ vi.mock('phaser', async () => (await import('./phaser.mock')).phaserModuleMock()
 import { BaseScene } from '../app/core/scenes/base/base.scene';
 import { SceneService } from '../app/core/services/scene/scene.service';
 import { InjectableService } from '../app/core/services/injectable/injectable.service';
+import { SceneCatalog } from '../app/core/scenes/scene-catalog';
 import { LoggerService } from '../app/core/services/logger/logger.service';
 import { CrashReportService } from '../app/core/services/crash-report/crash-report.service';
 import { AssetService } from '../app/core/services/asset.service';
@@ -17,6 +18,7 @@ describe('cancelled PlotScene creation before reset', () => {
         const injector = Injector.create({ providers: [
             { provide: SceneService, useValue: { setCurrentScene: () => {} } },
             { provide: InjectableService, useValue: {} },
+            { provide: SceneCatalog, useValue: new SceneCatalog() },
             { provide: LoggerService, useValue: { info: () => {} } },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },

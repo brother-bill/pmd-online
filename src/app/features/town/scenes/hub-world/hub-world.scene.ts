@@ -13,9 +13,9 @@ import {
     DISTRICT_DEPTHS,
     DISTRICT_LIGHTING_DEPTHS,
     WALKER_FEET_DY,
-    addPaintingFrame,
     sortMonByFeet,
 } from '../district/district-plumbing';
+import { addPaintingFrame } from '../district/district-painting-frame';
 import type { MountedAnimLayer } from '../district/district-anim-layer';
 import { mountPaintedWater } from '../district/district-painted-water';
 import { DARK_BOARD_FACE, HUB_DESCRIPTOR, SQUARE_ROADS } from './square-stations';
@@ -37,10 +37,6 @@ import type { SquareTownsfolk, TownsfolkLineSet, TownsfolkLook } from './square-
 import type { RoadSignpost, SquareRoad, SquareStationKey } from './square-stations';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { AppEvents } from '../../../../shared/events';
-import { DungeonScene } from '../../../dungeon/scenes/dungeon.scene';
-import { PlotScene } from '../../../home/scenes/plot.scene';
-import { GuildGroundsScene } from '../district/guild-grounds.scene';
-import { LandingScene } from '../district/landing.scene';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PartyRejoinService } from '../../../multiplayer/services/party-rejoin.service';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
@@ -53,20 +49,20 @@ import { PersianBankDialogComponent } from '../../ui/dialog/persian-bank-dialog/
 import { AppraisalDialogComponent } from '../../ui/dialog/appraisal-dialog/appraisal-dialog.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import type { ConfirmData } from '../../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
-import { TeamLogDialogComponent } from '../../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
-import { openTeamNameDialog } from '../../../../shared/components/dialog/team-name-dialog/team-name-dialog.component';
-import { TeamManagementDialogComponent } from '../../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
+import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
+import { openTeamNameDialog } from '../../ui/dialog/team-name-dialog/team-name-dialog.component';
+import { TeamManagementDialogComponent } from '../../../dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 import { ExpeditionBoardDialogComponent } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import type {
     ExpeditionBoardData,
     ExpeditionBoardResult,
     ExpeditionRow,
 } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
-import { getDungeonById } from '../../../dungeon/config/dungeon-registry';
-import { PIT_ID, PIT_NAME } from '../../../dungeon/config/pit-config';
+import { getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { PIT_ID, PIT_NAME } from '../../../../shared/config/pit-config';
 import { isRegionVisit } from '../../services/world-map.service';
-import { regionSceneLoader } from '../region/region-scene-loaders';
-import { RAID_ID } from '../../../dungeon/config/raid-config';
+import { isRegionSceneKey } from '../region/region-scene-keys';
+import { RAID_ID } from '../../../../shared/config/raid-config';
 import { getStoryQuest } from '../../../story/config/story-quests';
 import {
     REGISTERED_LABEL_KEY,
@@ -190,7 +186,7 @@ import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-lo
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
 import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { emitColumn, fadeSpriteForColumn } from '../../../dungeon/lib/sheets/column-vfx';
-import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
+import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { HubGalleryStage } from './hub-gallery-stage';
 import { playHubGhostMove, updateHubGhostAnimation } from './hub-ghost-animation';
 import {
@@ -208,7 +204,7 @@ import { interactableKey } from '../district/district-interactables';
 import type { SquareV5NightReport } from './square-v5-night';
 import { PlantSwayLayer } from '../../lib/ambient/plant-sway-layer';
 import type { PlantSwayReport, SheetSource } from '../../lib/ambient/plant-sway-layer';
-import { SceneLoadCancelled, SceneLoadVisit } from '../../../dungeon/lib/scene-load-visit';
+import { SceneLoadCancelled, SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
 import type { Rgb } from '../../../../shared/lib/lighting/light-map';
 import { SQUARE_SLEEPER_KEY, SquareSleeper } from './square-sleeper';
 import {
@@ -249,7 +245,7 @@ import {
 } from '../../../../shared/lib/canvas-text/screen-text-size';
 import type { SceneChatBody } from '../../../multiplayer/lib/chat/scene-chat-layer';
 import { ChatService } from '../../../multiplayer/services/chat.service';
-import { TeamNameService } from '../../../../core/services/team/team-name.service';
+import { TeamNameService } from '../../services/team/team-name.service';
 import { CampsService } from '../../../home/services/camps.service';
 import { campNameKey, campPrice } from '../../../home/config/camps.config';
 import { habitatOf } from '../../../home/lib/camps/camp-housing';
@@ -262,7 +258,6 @@ import {
     teamAlakazamAnimations,
     TEAM_ALAKAZAM_DEX_NOS,
 } from './team-alakazam-cutscene';
-import { BeachIntroScene } from '../../../story/scenes/beach-intro/beach-intro.scene';
 import { INTRO_BEAT, TUTORIAL_BEAT, beachOwed } from '../../../story/scenes/beach-intro/intro-owed';
 import {
     playGuildInduction,
@@ -288,7 +283,7 @@ import { getTownFeature } from '../../config/town-features';
 import type { TownFeatureId } from '../../config/town-features';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
-import type { DungeonDef } from '../../../dungeon/config/dungeon-registry';
+import type { DungeonDef } from '../../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import type { PmdRosterEntry, PmdRunState } from '../../../../core/services/database/database.service';
@@ -314,7 +309,7 @@ import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { followRunIn } from '../district/town-run-follow';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { GateStepInLatch, gateStepInZone } from './gate-step-in';
-import { MapPreviewStateService } from '../../../dev-tools/services/map-preview-state.service';
+import { MapPreviewStateService } from '../../../../core/services/dev-state/map-preview-state.service';
 
 /** The town's notice board — `objects/` key, and how it is drawn (W1). */
 const MISSION_BOARD_KEY = 'Mission_Board.None';
@@ -2015,13 +2010,13 @@ export class HubWorldScene extends DistrictScene {
     protected override departTo(exit: DistrictExit): Promise<void> {
         switch (exit.to) {
             case Scenes.Plot:
-                return this.transitionTo(Scenes.Plot, PlotScene, { from: exit.spawnOnArrival });
+                return this.transitionTo(Scenes.Plot, { from: exit.spawnOnArrival });
             case Scenes.DistrictSouth:
-                return this.transitionTo(Scenes.DistrictSouth, LandingScene, {
+                return this.transitionTo(Scenes.DistrictSouth, {
                     from: exit.spawnOnArrival,
                 });
             default:
-                return this.transitionTo(Scenes.DistrictNorth, GuildGroundsScene, {
+                return this.transitionTo(Scenes.DistrictNorth, {
                     from: exit.spawnOnArrival,
                 });
         }
@@ -2913,7 +2908,7 @@ export class HubWorldScene extends DistrictScene {
             if (!alive()) return null;
             const company = this.session.isActive() && this.session.hasCompany();
             if (owed === 'awakening' || (owed === 'plea' && !company && !this.pleaUnanswered)) {
-                void this.transitionTo(Scenes.BeachIntro, BeachIntroScene);
+                void this.transitionTo(Scenes.BeachIntro);
                 return owed === 'awakening' ? INTRO_BEAT : TUTORIAL_BEAT;
             }
             // Full cast (hero + Partner). Null pre-quiz or on partner-less
@@ -2944,7 +2939,7 @@ export class HubWorldScene extends DistrictScene {
                         // the thanks has played.
                         await this.homeDeeds.grantTutorialPlot(alive);
                         if (!alive()) return null;
-                        await this.transitionTo(Scenes.Plot, PlotScene);
+                        await this.transitionTo(Scenes.Plot);
                         return beat;
                     }
                     // Not found yet: the plea is the beach's. The square only
@@ -2984,7 +2979,7 @@ export class HubWorldScene extends DistrictScene {
                     // path has to produce the identical save.
                     await this.homeDeeds.grantPlot();
                     this.openPlotRoad();
-                    await this.transitionTo(Scenes.Plot, PlotScene);
+                    await this.transitionTo(Scenes.Plot);
                     return beat;
                 case 'act2.jirachi-day-1':
                 case 'act2.jirachi-day-2':
@@ -4052,8 +4047,7 @@ export class HubWorldScene extends DistrictScene {
             this.selectOpen = false;
             // Visit [region] (doc 69 R2): the region's own map, as a door.
             if (isRegionVisit(def)) {
-                const load = regionSceneLoader(def.sceneKey);
-                if (load) void this.transitionToLazy(def.sceneKey as Scenes, load, { from: 'gate' });
+                if (isRegionSceneKey(def.sceneKey)) void this.transitionToLazy(def.sceneKey, { from: 'gate' });
                 else this.transitionToKey(def.sceneKey, {});
                 return;
             }
@@ -4367,7 +4361,7 @@ export class HubWorldScene extends DistrictScene {
     }
 
     async changeScene() {
-        await this.transitionTo(Scenes.Dungeon, DungeonScene);
+        await this.transitionTo(Scenes.Dungeon);
     }
 
     protected override onShutdown(): void {

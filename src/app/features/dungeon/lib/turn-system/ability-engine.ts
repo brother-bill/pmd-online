@@ -1,5 +1,5 @@
 import type { DungeonEntity, StatusType } from './entity-types';
-import type { AddMessage } from './log-line';
+import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDMove } from '../../../../shared/lib/pokemon-data';
 import { getPMDAbilityMechanic } from '../../../../shared/lib/pokemon-data';
 import { PMD_NEUTRAL } from '../../../../shared/lib/pokemon-data/pmd-type-effectiveness';

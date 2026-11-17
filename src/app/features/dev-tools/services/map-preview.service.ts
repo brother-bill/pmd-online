@@ -1,4 +1,4 @@
-import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { Scenes } from '../../../shared/enums/scenes';
 import { mapPreviewEntry, mapPreviewRoute } from '../config/map-preview-registry';
@@ -8,36 +8,12 @@ import { SceneService } from '../../../core/services/scene/scene.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { sameSaveContent } from '../../../core/services/sync/save-content';
-import { MapPreviewStateService } from './map-preview-state.service';
+import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 
 /** The slice of a live scene a preview moves through (`BaseScene`). */
 export interface MapPreviewScene {
     scene: { key: string; restart(data?: object): void };
-    transitionTo(key: Scenes, SceneClass: new (...args: never[]) => unknown, data?: object): Promise<void>;
-}
-
-/** Resolves a scene key to its class: lazy, so the scenes stay out of this service's chunk. */
-export type MapPreviewSceneLoader = (key: MapPreviewSceneKey) => Promise<new (...args: never[]) => unknown>;
-
-/** The scene classes a preview can stand in, each a dynamic import (`enter-zone.ts`'s way). */
-export const MAP_PREVIEW_SCENE_LOADER = new InjectionToken<MapPreviewSceneLoader>('MAP_PREVIEW_SCENE_LOADER', {
-    providedIn: 'root',
-    factory: () => loadPreviewScene,
-});
-
-async function loadPreviewScene(key: MapPreviewSceneKey): Promise<new (...args: never[]) => unknown> {
-    switch (key) {
-        case Scenes.HubWorld: return (await import('../../town/scenes/hub-world/hub-world.scene')).HubWorldScene;
-        case Scenes.DistrictNorth: return (await import('../../town/scenes/district/guild-grounds.scene')).GuildGroundsScene;
-        case Scenes.DistrictSouth: return (await import('../../town/scenes/district/landing.scene')).LandingScene;
-        case Scenes.Club: return (await import('../../rhythm/scenes/club.scene')).ClubScene;
-        case Scenes.Restaurant: return (await import('../../restaurant/scenes/restaurant.scene')).RestaurantScene;
-        case Scenes.Plot: return (await import('../../home/scenes/plot.scene')).PlotScene;
-        case Scenes.HomeRoom: return (await import('../../home/scenes/home-room.scene')).HomeRoomScene;
-        case Scenes.BeachIntro: return (await import('../../story/scenes/beach-intro/beach-intro.scene')).BeachIntroScene;
-        case Scenes.Zone: return (await import('../../town/scenes/zone/zone.scene')).ZoneScene;
-        case Scenes.MapPreview: return (await import('../scenes/backdrop-preview.scene')).BackdropPreviewScene;
-    }
+    transitionTo(key: Scenes, data?: object): Promise<void>;
 }
 
 /**
@@ -83,7 +59,6 @@ export class MapPreviewService {
     private readonly scenes = inject(SceneService);
     private readonly sync = inject(SyncService);
     private readonly save = inject(SaveService);
-    private readonly loadScene = inject(MAP_PREVIEW_SCENE_LOADER);
 
     private snapshot: PmdSaveBlob | null = null;
     private origin: MapPreviewSceneKey | null = null;
@@ -176,7 +151,6 @@ export class MapPreviewService {
             current.scene.restart({ ...data });
             return;
         }
-        const SceneClass = await this.loadScene(key);
-        await current.transitionTo(key, SceneClass, { ...data });
+        await current.transitionTo(key, { ...data });
     }
 }

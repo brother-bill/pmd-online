@@ -6,7 +6,7 @@ import { PmdTabStripComponent, type PmdTab } from '../../../../shared/components
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { getFurnitureDef } from '../../../home/config/furniture-registry';
+import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import {
     CAFE_COSMETIC_SLOTS,

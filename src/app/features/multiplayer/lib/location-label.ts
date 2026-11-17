@@ -8,9 +8,9 @@
  * `placeKey` (a region map's region, once region maps exist). Anything it
  * cannot resolve falls back to what an older build would have said.
  */
-import { getDungeonById } from '../../dungeon/config/dungeon-registry';
-import { PIT_ID, PIT_NAME } from '../../dungeon/config/pit-config';
-import { RAID_ID } from '../../dungeon/config/raid-config';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
+import { RAID_ID } from '../../../shared/config/raid-config';
 import { getRegion, placementFor } from '../../town/config/regions.config';
 import { REGION_ICON_IDS, type RegionIconId } from '../../../shared/components/region-icon/region-icon.types';
 import { locationKeyFor, type PresenceLocation } from '../../../shared/config/scene-registry';

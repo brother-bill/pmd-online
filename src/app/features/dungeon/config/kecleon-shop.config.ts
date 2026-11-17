@@ -19,7 +19,7 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { SHOP_PRICING } from '../../town/config/shop.config';
-import { hash32, shuffleInPlace } from '../lib/rng';
+import { hash32, shuffleInPlace } from '../../../shared/lib/util/rng';
 
 /** One priced ware on the carpet. */
 export interface DungeonShopEntry {

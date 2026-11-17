@@ -13,7 +13,7 @@ import type { MoveSlotSnapshot } from '../../lib/turn-system';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone-layout.service';
+import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 
 /**
  * The bottom bar's move cards (doc 69 §3 [H], ticket H3): four cards in one

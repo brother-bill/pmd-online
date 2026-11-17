@@ -9,7 +9,7 @@ import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
 import type { DamageSource, FatalDamage } from './defeat-report';
-import { trapDef, trapDisplayName } from '../../config/trap-table';
+import { trapDef, trapDisplayName } from '../../../../shared/config/trap-table';
 import type { Scene } from 'phaser';
 import { emitMoveVfx, emitStrikeSfx, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import type { MoveVfxHit, StrikeSfx } from './combat-vfx';
@@ -81,7 +81,7 @@ import {
     terrifiedBlocksMove,
     tormentBlocksMove,
 } from './status-engine';
-import { chance, gameplayRng, randInt } from '../rng';
+import { chance, gameplayRng, randInt } from '../../../../shared/lib/util/rng';
 import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMove } from '../../../../shared/lib/pokemon-data';
 import {
     abilityDoubleStrikes,
@@ -136,7 +136,7 @@ import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
 import { alliesFrontToBack } from './ally-order';
-import { entityRef, logLine, type LogLine, type LogParams } from './log-line';
+import { entityRef, logLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';

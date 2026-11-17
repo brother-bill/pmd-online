@@ -2,8 +2,8 @@ import type { StatusType } from '../../features/dungeon/lib/turn-system/entity-t
 import type { IndefiniteArticle } from '../lib/items/indefinite-item';
 import type { TypeName } from '@pkmn/data';
 import { BALANCE } from './balance.config';
-import { DEPOSIT_BOXES } from '../../features/town/config/deposit-box.config';
-import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from '../../features/home/config/furniture-registry';
+import { DEPOSIT_BOXES } from './deposit-box.config';
+import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from './furniture-registry';
 import { SWATCH_LIST, getSwatchDef, swatchPrice, swatchTexture } from './swatch-registry';
 
 /**

@@ -1,6 +1,6 @@
 import { classifyRejoinFollow, ownRunResume } from './rejoin-follow';
-import { PIT_ID } from '../../../dungeon/config/pit-config';
-import { RAID_ID } from '../../../dungeon/config/raid-config';
+import { PIT_ID } from '../../../../shared/config/pit-config';
+import { RAID_ID } from '../../../../shared/config/raid-config';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 

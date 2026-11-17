@@ -4,7 +4,7 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
-import { DEPOSIT_BOX_IDS } from '../../../config/deposit-box.config';
+import { DEPOSIT_BOX_IDS } from '../../../../../shared/config/deposit-box.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { openDepositBox } from '../../../../../shared/lib/items/deposit-box';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';

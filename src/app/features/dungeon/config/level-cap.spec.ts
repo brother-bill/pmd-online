@@ -9,9 +9,9 @@ import {
     dungeonLevel,
     enemyLevelForFloor,
     floorsForDungeon,
-} from './dungeon-registry';
-import { pitDungeonLevel, pitEnemyLevel } from './pit-config';
-import { RAID_BOSS_LEVEL_BONUS, RAID_DUNGEON_LEVEL, RAID_FLOORS, raidBossLevel, raidEnemyLevel } from './raid-config';
+} from '../../../shared/config/dungeon-registry';
+import { pitDungeonLevel, pitEnemyLevel } from '../../../shared/config/pit-config';
+import { RAID_BOSS_LEVEL_BONUS, RAID_DUNGEON_LEVEL, RAID_FLOORS, raidBossLevel, raidEnemyLevel } from '../../../shared/config/raid-config';
 
 /**
  * One level cap, one XP curve, one floor ramp.

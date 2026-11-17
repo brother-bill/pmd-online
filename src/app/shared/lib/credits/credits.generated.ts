@@ -1321,7 +1321,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Where it is",
                                     "value": [
                                         {
-                                            "text": "objects/ on the CDN, listed in src/app/features/home/config/furniture-registry.ts"
+                                            "text": "objects/ on the CDN, listed in src/app/shared/config/furniture-registry.ts"
                                         }
                                     ]
                                 }

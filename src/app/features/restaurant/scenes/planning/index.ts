@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { CellKind } from '../../config/restaurant/blueprints';
 import { CAFE_ATLAS } from '../../config/restaurant/cafe-furniture';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
-import type { LayoutVerdict } from '../../lib/kitchen/kitchen-layout';
+import type { LayoutVerdict } from '../../lib/kitchen/kitchen-layout-validator';
 import type { KitchenLayer, KitchenLayerContext } from '../kitchen-layers';
 import { ROOM_CELL_PX, roomShape } from '../restaurant-map';
 import type { RoomPiece, RoomShape } from '../room/room-art';

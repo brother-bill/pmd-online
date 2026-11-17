@@ -3,7 +3,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { HomeService, heroStarterTheme } from './home.service';
 import { StoryStateService } from '../../story/services/story-state.service';
-import { MapPreviewStateService } from '../../dev-tools/services/map-preview-state.service';
+import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 import {
     CAMPS,
     DEFAULT_TERRAIN,
@@ -12,8 +12,8 @@ import {
     terrainFor,
 } from '../../../shared/config/terrain-registry';
 import type { BaseTerrainId, TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
-import { homeStructureFor, sanitizeHouseId } from '../../../shared/config/house-registry';
-import type { HouseDef, HouseId, StarterTentId } from '../../../shared/config/house-registry';
+import { homeStructureFor, sanitizeHouseId } from '../config/house-registry';
+import type { HouseDef, HouseId, StarterTentId } from '../config/house-registry';
 import type { StarterHomeTheme } from '../config/starter-home.config';
 
 /**

@@ -4,10 +4,9 @@ vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock'
 import MAP from '../../../../../testing/fixtures/zone-test-map.json';
 import { environment } from '../../../../../environments/environment';
 import { Scenes } from '../../../../shared/enums/scenes';
-import { TestApiService } from '../../../../core/services/test-api/test-api.service';
+import { TestApiService } from '../../../../shell/test-api/test-api.service';
 import type { BaseScene } from '../../../../core/scenes/base/base.scene';
 import { enterZone, returnToSquare, zoneDevToolsOpen } from './enter-zone';
-import { ZoneScene } from './zone.scene';
 
 /** A registry row with an authored map on disk (and the zone browser's capture subject). */
 const MAPPED = 'magnetic-quarry';
@@ -44,7 +43,7 @@ describe('enterZone (the hook and the F3 zone browser share it)', () => {
         const fetchMap = responder(MAP);
         expect(await enterZone(live.asBase, MAPPED, fetchMap)).toBe(true);
         expect(fetchMap).toHaveBeenCalledWith(`maps/zone-${MAPPED}.json`);
-        expect(live.transitionTo).toHaveBeenCalledWith(Scenes.Zone, ZoneScene, { slug: MAPPED });
+        expect(live.transitionTo).toHaveBeenCalledWith(Scenes.Zone, { slug: MAPPED });
     });
 
     it('refuses an unknown slug without fetching, and an unmapped zone without moving', async () => {
@@ -83,10 +82,9 @@ describe('enterZone (the hook and the F3 zone browser share it)', () => {
 
 describe('returnToSquare', () => {
     it('takes a zone back to the square as its own exit would', async () => {
-        const { HubWorldScene } = await import('../hub-world/hub-world.scene');
         const zone = fakeScene(Scenes.Zone);
         expect(await returnToSquare(zone.asBase())).toBe(true);
-        expect(zone.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, HubWorldScene, { from: 'zone' });
+        expect(zone.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, { from: 'zone' });
     });
 
     it('does nothing in the square or with no scene', async () => {
@@ -125,7 +123,7 @@ describe('__pmdTestApi.enterZone', () => {
         const api = install(live.asBase());
         vi.stubGlobal('fetch', responder(MAP));
         expect(await api.enterZone(MAPPED)).toBe(true);
-        expect(live.transitionTo).toHaveBeenCalledWith(Scenes.Zone, ZoneScene, { slug: MAPPED });
+        expect(live.transitionTo).toHaveBeenCalledWith(Scenes.Zone, { slug: MAPPED });
     });
 
     it('stays shut for a production admin', async () => {

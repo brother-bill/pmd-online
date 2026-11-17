@@ -22,7 +22,7 @@ import { applyBazaarOffer, bazaarSheet } from '../secret-bazaar';
 import type { BazaarParty } from '../secret-bazaar';
 import { DungeonStateManager } from '../dungeon-state';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { resetGameplayRng } from '../rng';
+import { resetGameplayRng } from '../../../../shared/lib/util/rng';
 import { logTexts } from '../../../../../testing/log-text';
 
 /**

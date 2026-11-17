@@ -30,7 +30,7 @@ import { getItemDef } from '../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { DIR_ORDER } from '../../dungeon/lib/grid-util';
 import { DETOUR_WIRE_CODE } from '../../dungeon/lib/secret-room/dungeon-detour';
-import { trapDef } from '../../dungeon/config/trap-table';
+import { trapDef } from '../../../shared/config/trap-table';
 import { STATUS_META } from '../../dungeon/lib/turn-system/status-engine';
 import { filterChatText } from './chat/chat-filter';
 import { TEAM_NAME_MAX_LENGTH } from '../../../shared/lib/team/team-name';
@@ -59,7 +59,7 @@ import {
     type LogEntityRef,
     type LogLine,
     type LogParams,
-} from '../../dungeon/lib/turn-system/log-line';
+} from '../../../shared/lib/log-line/log-line';
 import type {
     CombatSheet,
     FloorEvent,

@@ -1,5 +1,5 @@
 import type { PmdRunState } from '../../../../core/services/database/database.service';
-import { getDungeonById } from '../../../dungeon/config/dungeon-registry';
+import { getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { storyDescentDungeon, storyDescentFor } from '../../../story/config/story-descents.config';
 
 /**

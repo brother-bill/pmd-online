@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { Tile, TerrainType } from '../dungeon-mystery';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
-import { seedGameplayRng } from '../rng';
+import { seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { assignSpawnTiles, reservedSpawnTiles } from '../../../multiplayer/lib/mp-spawn';
 import { EntityGrid } from './entity-grid';
 import { EnemySpawner } from './enemy-spawner';

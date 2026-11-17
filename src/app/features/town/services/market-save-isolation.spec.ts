@@ -183,9 +183,9 @@ describe('market ↔ save isolation (doc 24 §5)', () => {
         // back on Restore.
         expect(blobSenders).toEqual([
             'core/services/sync/sync.service.ts',
-            'core/services/test-api/test-api.service.ts',
             'features/dev-tools/services/map-preview.service.ts',
             'features/story/services/story-dev.service.ts',
+            'shell/test-api/test-api.service.ts',
         ]);
     });
 });

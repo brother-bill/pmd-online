@@ -8,8 +8,8 @@ import { HubWorldScene } from '../../../town/scenes/hub-world/hub-world.scene';
 import { SQUARE_LAYOUT } from '../../../town/scenes/hub-world/square-layout';
 import { fakePhaserScene } from '../../../../../testing/phaser-scene.fake';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { observeResetLifecycle, RESET_LIFECYCLE_PREFIX } from '../../../../core/services/test-api/reset-lifecycle-diagnostics';
-import type { ResetLifecycleOwner } from '../../../../core/services/test-api/reset-lifecycle-diagnostics';
+import { observeResetLifecycle, RESET_LIFECYCLE_PREFIX } from '../../../../shell/test-api/reset-lifecycle-diagnostics';
+import type { ResetLifecycleOwner } from '../../../../shell/test-api/reset-lifecycle-diagnostics';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { ResetDiagnostics } from '../../../../../../e2e/helpers/reset-diagnostics';
 

@@ -26,8 +26,8 @@ import type {
     StatusType,
     TurnEngineContext,
 } from './entity-types';
-import { logLine, type AddMessage, type LogLine, type LogParams } from './log-line';
-import { statLabel } from './stat-label';
+import { logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
+import { statLabel } from '../../../../shared/lib/log-line/stat-label';
 import {
     floatsOverGround,
     hasAfflictingStatus,
@@ -87,7 +87,7 @@ import {
     iqNoCharger,
     NO_CHARGER_EXTRA_PP,
 } from './iq-skills';
-import { chance, gameplayRng, randInt } from '../rng';
+import { chance, gameplayRng, randInt } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { addTimedTravelSpeed } from './travel-speed';

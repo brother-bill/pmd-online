@@ -26,7 +26,7 @@ import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/
 import type { RankBadgeView } from '../../../../../shared/config/rank.config';
 import type { StoryPortraitMode, StoryPortraitPlacement, StoryPortraitRoom } from './story-portrait-placement';
 import { STORY_PORTRAIT, placeStoryPortrait } from './story-portrait-placement';
-import { PhoneLayoutService } from '../../../../../core/services/phone-layout/phone-layout.service';
+import { PhoneLayoutService } from '../../../../dungeon/services/phone-layout/phone-layout.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { StoryTapAdvanceService } from '../../../../../core/services/dialog/story-tap-advance.service';
 

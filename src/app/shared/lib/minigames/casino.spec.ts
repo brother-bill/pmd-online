@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
-import { resetGameplayRng, setGameplayRng } from '../../../features/dungeon/lib/rng';
+import { resetGameplayRng, setGameplayRng } from '../util/rng';
 import {
     betCap,
     blackjackRound,

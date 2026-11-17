@@ -10,7 +10,7 @@ vi.mock('phaser', async () =>
 
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { AppEvents, EventBus } from '../../../../shared/events';
-import { gameplayRng, seedGameplayRng, withSeededRng } from '../rng';
+import { gameplayRng, seedGameplayRng, withSeededRng } from '../../../../shared/lib/util/rng';
 import { DIRECTION_OFFSETS } from '../grid-util';
 import { rollConfusedDirection } from './confusion-roll';
 import { applyCombatSheet, RemotePeerEntity } from './remote-peer-entity';
@@ -30,7 +30,7 @@ import {
     partyStrikeWorld,
 } from '../../../../../testing/party-strike.harness';
 import type { CombatSheet } from '../../../multiplayer/lib/protocol';
-import { entityRef } from './log-line';
+import { entityRef } from '../../../../shared/lib/log-line/log-line';
 import { printedParam } from '../../../../../testing/log-text';
 
 /**

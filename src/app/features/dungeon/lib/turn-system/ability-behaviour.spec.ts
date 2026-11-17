@@ -10,8 +10,8 @@ vi.mock('phaser', async () =>
 import { CombatResolver } from './combat-resolver';
 import { StatusEngine, hasStatus } from './status-engine';
 import { TrapEffectHandler } from './trap-effect-handler';
-import { TrapType } from '../../config/trap-table';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { TrapType } from '../../../../shared/config/trap-table';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { createEntityStats } from './entity-stats-factory';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';

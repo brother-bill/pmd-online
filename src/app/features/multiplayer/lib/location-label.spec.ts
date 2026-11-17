@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PIT_ID, PIT_NAME } from '../../dungeon/config/pit-config';
-import { RAID_ID } from '../../dungeon/config/raid-config';
+import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
+import { RAID_ID } from '../../../shared/config/raid-config';
 import { REGIONS } from '../../town/config/regions.config';
 import { dungeonNameFor, locationLabelFor, locationRegionIcon, type LocationTranslate } from './location-label';
 

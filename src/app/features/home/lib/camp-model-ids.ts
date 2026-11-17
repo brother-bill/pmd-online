@@ -1,8 +1,8 @@
 import type { PlotFacts } from '../services/camp-3d-walk.service';
 import type { Home3dYardHouse } from '../services/home-3d-overlay.service';
 import { flowerSpeciesOf } from '../../../shared/config/flower-genetics';
-import { getFurnitureDef, type FurnitureDef } from '../config/furniture-registry';
-import type { HouseId } from '../../../shared/config/house-registry';
+import { getFurnitureDef, type FurnitureDef } from '../../../shared/config/furniture-registry';
+import type { HouseId } from '../config/house-registry';
 import {
     cropModelId,
     flowerModelId,

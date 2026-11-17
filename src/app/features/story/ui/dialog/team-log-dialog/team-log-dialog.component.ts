@@ -1,0 +1,522 @@
+import { ChangeDetectionStrategy, Component, Injector, inject, signal } from '@angular/core';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
+import { FeatureGateService } from '../../../../town/services/feature-gate.service';
+import type { TownFeatureState } from '../../../../town/services/feature-gate.service';
+import { HubChatterService } from '../../../services/hub-chatter.service';
+import { TownRecordsService } from '../../../../town/services/town-records.service';
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { ledgerRows, speciesComplete } from '../../../../home/lib/garden';
+import type { LedgerRow } from '../../../../home/lib/garden';
+import { flowerColourKey, flowerSpeciesKey } from '../../../../../shared/config/flower-genetics';
+import type { FlowerSpecies } from '../../../../../shared/config/flower-genetics';
+import { StoryDirectorService } from '../../../services/story-director.service';
+import type { StoryJournalRow, StoryJournalStatus } from '../../../lib/story-journal';
+
+/** The Story page's chip per status (text plus a glyph, never colour alone). */
+const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: string }>> = {
+    complete: { glyph: '🔆', key: 'story.square.log.story.state.complete' },
+    'in-progress': { glyph: '◐', key: 'story.square.log.story.state.in-progress' },
+    locked: { glyph: '···', key: 'story.square.log.story.state.locked' },
+    'coming-soon': { glyph: '✦', key: 'story.square.log.story.state.coming-soon' },
+};
+
+/**
+ * The Team Log (doc 19; doc 14 §2 item 8): the book the team keeps about
+ * the town. The CHARTER page lists every town feature the guild's founding
+ * ledger names, Remembered or Forgotten — with the hint line from the NPC
+ * who would know while it's forgotten, and their standing line once it's
+ * back. This is how players learn what there is to unlock; the ledger
+ * itself is recovered in the `square.charter` hub scene.
+ *
+ * The TOWN page is what the town SAID: the session log of ambient chatter
+ * (doc 20 §5), which is also the accessible copy of a layer that otherwise
+ * exists only as timed bubbles on a canvas. Doc 20 §7's standings-in-prose
+ * join this page when something finally writes a standing.
+ *
+ * Rows are plain focusable buttons: DialogService's roving focus walk
+ * gives keyboard and d-pad navigation for free; state is carried as text
+ * plus a glyph, never colour alone.
+ *
+ * ## Why this one is NOT a cursor list (doc 29 §7a, third row)
+ *
+ * Doc 29 §1 listed the Charter page as a chooser to migrate "for
+ * consistency". Read against §7a's actual rule — which is about what a row
+ * lets you DO — it is not a chooser at all, and windowing it would have made
+ * the page worse in three ways at once:
+ *
+ * - **Nothing here is choosable.** The row is a `<button>` with no click
+ *   handler and `cursor: default`; it exists so the dialog's roving walk has
+ *   something to land on while you READ. A cursor on a row that selects
+ *   nothing is exactly what §8 fences.
+ * - **It cannot overflow.** `TOWN_FEATURES` is eight entries, fixed. There
+ *   is no scrollbar here to remove, so "consistency" is achieved by leaving
+ *   it alone — windowing would ADD a 44px rail and a "Page 1 / 1" counter to
+ *   a list that already fits.
+ * - **The rows are prose.** A feature's hint runs to 210 characters. Uniform
+ *   rows would mean clamping that to a fixed box, i.e. losing text with no
+ *   scroll and no page to reach it on.
+ *
+ * The Town page is a `role="log"` transcript, which §8 fences outright. So
+ * this dialog hands scrolling back to the frame body — the ordinary
+ * `scroll="body"` every non-chooser uses — instead of declaring a scroller
+ * of its own. The panel keeps a min-height floor so switching tabs does not
+ * collapse the dialog to the height of a placeholder.
+ */
+@Component({
+    selector: 'app-team-log-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent, PmdTabStripComponent, LibGameButtonDirective],
+    template: `
+        <app-pmd-dialog-frame [label]="t('story.square.log.title')" scroll="body">
+            <h2 class="title" pmdDialogHeader>{{ t('story.square.log.title') }}</h2>
+            <app-pmd-tab-strip
+                #strip="pmdTabStrip"
+                class="tabs"
+                pmdDialogHeader
+                [tabs]="tabs"
+                [selected]="tab()"
+                (selectedChange)="tab.set($event)"
+                [ariaLabel]="t('story.square.log.title')" />
+            <!-- A floor, not a fixed height: the body owns the scroll (see
+                 the component docblock — neither tab is a chooser), and the
+                 floor is what keeps a tab switch from collapsing the frame. -->
+            <div
+                class="tab-panel"
+                role="tabpanel"
+                [id]="strip.panelId(tab())"
+                [attr.aria-labelledby]="strip.tabId(tab())">
+                @if (tab() === 'charter') {
+                <ul class="features" role="list">
+                    @for (row of rows(); track row.def.id) {
+                    <li>
+                        <button type="button" class="feature-row">
+                            <span class="feature-head">
+                                <span class="feature-name">{{
+                                    t(row.def.keyBase + '.name')
+                                }}</span>
+                                <span
+                                    class="feature-state"
+                                    [class.remembered]="row.remembered">
+                                    <span aria-hidden="true">{{
+                                        row.remembered ? '🔆' : '···'
+                                    }}</span>
+                                    {{
+                                        t(
+                                            row.remembered
+                                                ? 'story.square.log.state.remembered'
+                                                : 'story.square.log.state.forgotten'
+                                        )
+                                    }}
+                                </span>
+                            </span>
+                            <span class="feature-keeper">{{
+                                speciesName(row.def.keeper)
+                            }}</span>
+                            <span class="feature-line">{{
+                                t(row.def.keyBase + (row.remembered ? '.open' : '.hint'))
+                            }}</span>
+                        </button>
+                    </li>
+                    }
+                </ul>
+                } @else if (tab() === 'garden') {
+                <!-- The Garden Ledger (doc 31 §2.1, D4). Every species-colour
+                     there is, found or not: a collection page that only listed
+                     what you have could not tell you what is left, which is
+                     the whole reason the fish record shows its gaps. -->
+                <p class="town-hint">{{ t('story.home.garden.ledger.hint') }}</p>
+                @for (group of gardenGroups(); track group.species) {
+                <h3 class="garden-species">
+                    {{ t(group.nameKey) }}
+                    <span class="garden-count">
+                        {{ group.found }} / {{ group.rows.length }}
+                        @if (group.complete) {
+                        <span class="garden-complete">
+                            <span aria-hidden="true">🔆</span>
+                            {{ t('story.home.garden.ledger.complete') }}
+                        </span>
+                        }
+                    </span>
+                </h3>
+                <ul class="garden-rows" role="list">
+                    @for (row of group.rows; track row.colour) {
+                    <li>
+                        <button type="button" class="feature-row garden-row">
+                            <span class="feature-head">
+                                <span class="feature-name">
+                                    {{ t(row.colourKey) }}
+                                    @if (row.hybrid) {
+                                    <small class="garden-hybrid">
+                                        <span aria-hidden="true">✦</span>
+                                        {{ t('story.home.garden.ledger.hybrid') }}
+                                    </small>
+                                    }
+                                </span>
+                                <!-- State as text plus a glyph, never colour
+                                     alone (WCAG 1.4.1) — which matters twice
+                                     over on a page about colours. -->
+                                <span class="feature-state" [class.remembered]="!!row.day">
+                                    <span aria-hidden="true">{{ row.day ? '🌼' : '···' }}</span>
+                                    {{
+                                        row.day
+                                            ? t('story.home.garden.ledger.found')
+                                            : t('story.home.garden.ledger.unfound')
+                                    }}
+                                </span>
+                            </span>
+                            @if (row.day) {
+                            <span class="feature-keeper">{{ row.day }}</span>
+                            }
+                        </button>
+                    </li>
+                    }
+                </ul>
+                }
+                } @else if (tab() === 'story') {
+                <!-- The Story page (doc 68 §3.6): every campaign and whether
+                     there is story left to unlock. Read-only rows, like the
+                     Charter's. -->
+                <p class="town-hint">{{ t('story.square.log.story.hint') }}</p>
+                <ul class="features" role="list">
+                    @for (row of journal(); track row.id) {
+                    <li>
+                        <!-- Read-only like the Charter's rows (a stop for the
+                             roving walk, no click), but on the lib's card. -->
+                        <button type="button" libGameBtn variant="card" class="feature-row">
+                            <span class="feature-head">
+                                <span class="feature-name">{{ t(row.nameKey) }}</span>
+                                <span class="feature-state" [class.remembered]="row.status === 'complete'">
+                                    <span aria-hidden="true">{{ chip(row.status).glyph }}</span>
+                                    {{ t(chip(row.status).key) }}
+                                </span>
+                            </span>
+                            @if (row.status === 'in-progress') {
+                            <span class="feature-keeper">{{ progress(row) }}</span>
+                            }
+                            @if (row.blurbKey) {
+                            <span class="feature-line">{{ t(row.blurbKey) }}</span>
+                            }
+                        </button>
+                    </li>
+                    }
+                </ul>
+                <p class="town-hint">{{ t('story.square.log.story.more') }}</p>
+                } @else { @if (overheard().length === 0) {
+                <p class="town-placeholder">
+                    {{ t('story.square.log.town.placeholder') }}
+                </p>
+                } @else {
+                <p class="town-hint">{{ t('story.square.log.town.hint') }}</p>
+                <ul
+                    class="overheard"
+                    role="log"
+                    [attr.aria-label]="t('story.square.log.town.heading')">
+                    @for (line of overheard(); track $index) {
+                    <li>
+                        <span class="overheard-speaker">{{ line.speakerName }}</span>
+                        <span class="overheard-text">{{ line.text }}</span>
+                    </li>
+                    }
+                </ul>
+                } }
+            </div>
+        </app-pmd-dialog-frame>
+    `,
+    styles: [
+        `
+            app-pmd-dialog-frame {
+                width: 420px;
+            }
+
+            .title {
+                margin: 0 0 8px;
+                font-size: calc(18px * var(--ui-font-scale, 1));
+            }
+
+            .tabs {
+                display: block;
+                margin-bottom: 8px;
+            }
+
+            /* A floor rather than a fixed height with a scroller of its
+               own. Neither page here is a chooser (doc 29 §7a's third row):
+               the Charter is eight fixed rows of prose that cannot overflow,
+               and the Town page is a role="log" transcript §8 fences. So the
+               frame body scrolls, as it does for every non-chooser, and this
+               only has to stop a tab switch collapsing the dialog. */
+            .tab-panel {
+                min-height: calc(40dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
+            .features {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .feature-row {
+                display: flex;
+                flex-direction: column;
+                width: 100%;
+                text-align: left;
+                background: rgba(255, 255, 255, 0.07);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                border-radius: 4px;
+                padding: 6px 8px;
+                margin-bottom: 4px;
+                color: inherit;
+                font: inherit;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                cursor: default;
+            }
+
+            .feature-head {
+                display: flex;
+                justify-content: space-between;
+                gap: 8px;
+                align-items: baseline;
+            }
+
+            .feature-state {
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                opacity: 0.8;
+            }
+
+            .feature-state.remembered {
+                color: var(--pmd-gold-bright);
+            }
+
+            .feature-keeper {
+                margin-top: 2px;
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                color: var(--pmd-info);
+            }
+
+            .feature-line {
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.45;
+                opacity: 0.9;
+            }
+
+            /* The Garden Ledger (doc 31 §2.1). Same row idiom as the Charter
+               — a focusable button that selects nothing, so the dialog's
+               roving walk has something to land on while you READ. */
+            .garden-species {
+                display: flex;
+                justify-content: space-between;
+                align-items: baseline;
+                gap: 8px;
+                margin: 10px 0 4px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                /* Screen space: an explicit line box, never the normal
+                   keyword — zoom re-resolves it at every used size. */
+                line-height: 1.4;
+                color: var(--pmd-gold-bright);
+            }
+
+            .garden-count {
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.4;
+                opacity: 0.85;
+                color: inherit;
+            }
+
+            .garden-complete {
+                margin-left: 6px;
+                color: #9fe07f;
+            }
+
+            .garden-rows {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .garden-hybrid {
+                margin-left: 6px;
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
+                line-height: 1.4;
+                color: #d7a8ff;
+            }
+
+            .town-placeholder {
+                margin: 0;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.5;
+                opacity: 0.8;
+            }
+
+            .town-hint {
+                margin: 0 0 6px;
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.5;
+                opacity: 0.75;
+            }
+
+            .overheard {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .overheard li {
+                display: flex;
+                flex-direction: column;
+                background: rgba(255, 255, 255, 0.07);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                border-radius: 4px;
+                padding: 6px 8px;
+                margin-bottom: 4px;
+            }
+
+            .overheard-speaker {
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                /* Screen space: an explicit line box, never the normal keyword */
+                line-height: 1.4;
+                color: var(--pmd-info);
+            }
+
+            .overheard-text {
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.45;
+                opacity: 0.9;
+            }
+        `,
+    ],
+})
+export class TeamLogDialogComponent {
+    private readonly trans = inject(TranslationService);
+    private readonly gates = inject(FeatureGateService);
+    private readonly chatter = inject(HubChatterService);
+    private readonly records = inject(TownRecordsService);
+    private readonly crashReports = inject(CrashReportService);
+
+    /**
+     * Everything the square said in earshot this session (doc 20 §5).
+     * Ambient lines float in bubbles on a timer, over a canvas no screen
+     * reader can reach — this page is the channel that makes that
+     * acceptable: the same words, in text, readable at any pace.
+     */
+    protected readonly overheard = this.chatter.overheard;
+
+    /**
+     * Labels resolved once, at construction: the strip prints strings, not
+     * keys, and a dialog is built fresh every time it is opened — which is
+     * also when a language change would take.
+     */
+    protected readonly tabs = [
+        { key: 'charter' as const, label: this.t('story.square.log.tab.charter') },
+        { key: 'garden' as const, label: this.t('story.square.log.tab.garden') },
+        { key: 'town' as const, label: this.t('story.square.log.tab.town') },
+        { key: 'story' as const, label: this.t('story.square.log.tab.story') },
+    ];
+    protected readonly tab = signal<'charter' | 'garden' | 'town' | 'story'>('charter');
+
+    /** The Story page's rows (doc 68 §3.6), read once when the dialog opens. */
+    protected readonly journal = signal<StoryJournalRow[]>([]);
+    private readonly injector = inject(Injector);
+
+    /** Charter rows — the whole registry, evaluated (config-driven). */
+    protected readonly rows = signal<TownFeatureState[]>([]);
+
+    /**
+     * The Garden Ledger (doc 31 §2.1, D4), grouped by species.
+     *
+     * Read once when the dialog opens, like the Charter above: the garden
+     * only changes at a day roll or a watering, neither of which can happen
+     * while a modal is up. `ledgerRows` is pure, so the grouping is the only
+     * work this component does.
+     *
+     * A page and not a dialog of its own, and not a cursor list, for the
+     * reasons this component's docblock already gives for the Charter (doc 29
+     * §7a): nothing here is choosable, the list is a fixed nineteen rows that
+     * cannot overflow into a scroller, and a row's job is to be read.
+     */
+    protected readonly gardenGroups = signal<
+        {
+            species: string;
+            /**
+             * The species' i18n key, resolved HERE rather than assembled in
+             * the template. `validate-story-keys.ts` scans for string
+             * LITERALS, so a binding that concatenates a key prefix with an
+             * id is a key nothing can check — the validator reports the bare
+             * prefix as a missing key and the real family as unreferenced,
+             * which is how this line got written twice. `flowerSpeciesKey`
+             * is the one speller, and the validator enumerates its range.
+             */
+            nameKey: string;
+            complete: boolean;
+            found: number;
+            rows: (LedgerRow & { colourKey: string })[];
+        }[]
+    >([]);
+
+    constructor() {
+        // The director is resolved lazily: a spec (or a build) without the
+        // story services still gets a Team Log, with an empty Story page.
+        try {
+            void this.injector
+                .get(StoryDirectorService)
+                .journal()
+                .then(rows => this.journal.set(rows))
+                .catch(this.crashReports.reportRejection('team-log/journal'));
+        } catch {
+            this.journal.set([]);
+        }
+        // Both reads are fire-and-forget: a failed one leaves its section
+        // empty and is reported, never an unhandled rejection.
+        void this.gates
+            .snapshot()
+            .then(rows => this.rows.set(rows))
+            .catch(this.crashReports.reportRejection('team-log/gates'));
+        void this.records
+            .garden()
+            .then(record => {
+                const groups = new Map<string, (LedgerRow & { colourKey: string })[]>();
+                for (const row of ledgerRows(record)) {
+                    const list = groups.get(row.species) ?? [];
+                    list.push({ ...row, colourKey: flowerColourKey(row.colour) });
+                    groups.set(row.species, list);
+                }
+                this.gardenGroups.set(
+                    [...groups.entries()].map(([species, rows]) => ({
+                        species,
+                        nameKey: flowerSpeciesKey(species as FlowerSpecies),
+                        rows,
+                        found: rows.filter(row => !!row.day).length,
+                        // Read off the RECORD rather than from `found === length`:
+                        // the Wild unlock is what "complete" means to the shop,
+                        // and two ways of asking would be two answers to disagree.
+                        complete: speciesComplete(record, species as FlowerSpecies),
+                    })),
+                );
+            })
+            .catch(this.crashReports.reportRejection('team-log/garden'));
+    }
+
+    protected chip(status: StoryJournalStatus): { glyph: string; key: string } {
+        return JOURNAL_CHIPS[status];
+    }
+
+    protected progress(row: StoryJournalRow): string {
+        const value = this.trans.instant('story.square.log.story.progress', { done: row.done, total: row.total });
+        return typeof value === 'string' ? value : `${row.done} / ${row.total}`;
+    }
+
+    /** Key → prose; a missing key renders AS the key (authors see gaps). */
+    protected t(key: string): string {
+        const value = this.trans.instant(key);
+        return typeof value === 'string' ? value : key;
+    }
+
+    /** Species display name through i18n, species fallback (doc 13 §14). */
+    protected speciesName(species: string): string {
+        const key = `species.${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+        const value = this.trans.instant(key);
+        return typeof value === 'string' && value !== key ? value : species;
+    }
+}

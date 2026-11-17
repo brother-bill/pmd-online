@@ -1,5 +1,5 @@
 import { FISHING_JUNK, FISHING_PRIZES } from '../config/fishing.config';
-import { getFurnitureDef } from '../../home/config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     emptyFishingRecord,
     fishingPrizeGrantId,

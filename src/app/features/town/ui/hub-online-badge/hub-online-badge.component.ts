@@ -8,7 +8,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
-import { onlineBadgeText } from '../../../multiplayer/lib/presence/population';
+import { onlineBadgeText } from '../../../../shared/lib/population/population';
 
 /**
  * Where a visit's badge is: `waiting` for the square to be seen and a count

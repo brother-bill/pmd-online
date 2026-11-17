@@ -4,14 +4,14 @@ import {
     clampSpawnLevel,
     dungeonLevel,
     enemyLevelForFloor,
-} from '../../config/dungeon-registry';
+} from '../../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../config/dungeon-spawn-tables.generated';
 import {
     PIT_ENTRY_LEVEL,
     PIT_SEGMENT_FLOORS,
     pitEnemyLevel,
     pitSegmentDef,
-} from '../../config/pit-config';
+} from '../../../../shared/config/pit-config';
 import { getDefaultMoveset } from './entity-stats-factory';
 
 /**

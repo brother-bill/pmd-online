@@ -1,6 +1,4 @@
-import { PlotScene } from '../../home/scenes/plot.scene';
 import { wheelReachesCamera } from '../lib/wheel-target';
-import { BeachIntroScene } from '../../story/scenes/beach-intro/beach-intro.scene';
 import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../story/services/tutorial-skip-controls.service';
 import type { TutorialSkipSettlement } from '../../../core/services/database/database.service';
 import { buildMemoryRoom, type MemoryRoom } from '../lib/tutorial/memory-room';
@@ -50,13 +48,13 @@ import { DungeonItemManager } from '../lib/dungeon-item-manager/dungeon-item-man
 import { DungeonStateManager } from '../lib/dungeon-state';
 import { enableDungeonYSort } from '../lib/dungeon-depth';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { StorySayService } from '../../../core/services/dialog/story-say.service';
+import { StorySayService } from '../../story/services/story-say.service';
 import { JournalService } from '../../../core/services/journal/journal.service';
 import { DialogDungeonGeneratorComponent } from '../ui/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
 import { openSpriteViewer } from '../../dev-tools/services/open-sprite-viewer';
 import { inject, signal } from '@angular/core';
 import { MenuControllerService } from '../../../core/services/menu/menu-controller.service';
-import { BaseScene } from '../../../core/scenes/index';
+import { BaseScene } from '../../../core/scenes/base/base.scene';
 import { Scenes } from '../../../shared/enums/scenes';
 import type { DungeonGenerationResult } from '../../../shared/types/dungeon-generation';
 import { AssetService } from '../../../core/services/asset.service';
@@ -176,7 +174,7 @@ import {
     missionCredits,
     shopTheftRpPenalty,
 } from './expedition-settlement';
-import { freshSeed, gameplayRng, gameplaySeedForFloor, randInt, resetGameplayRng, seedGameplayRng, withSeededRng } from '../lib/rng';
+import { freshSeed, gameplayRng, gameplaySeedForFloor, randInt, resetGameplayRng, seedGameplayRng, withSeededRng } from '../../../shared/lib/util/rng';
 import type { Mission } from '@singularity/pmd-contracts';
 import {
     deliveryItemsLeftHome,
@@ -192,8 +190,8 @@ import {
 } from '../lib/missions/run-missions';
 import { missionForPickup } from '../lib/missions/mission-status';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../../core/services/database/database.service';
-import type { DungeonDef } from '../config/dungeon-registry';
-import { darknessForFloor, getDungeonById, missionFloorFor, weatherPoolFor } from '../config/dungeon-registry';
+import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import { darknessForFloor, getDungeonById, missionFloorFor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
 import { descentFloorNote } from '../../story/config/story-descents.config';
 import { DungeonActionService } from '../services/dungeon-action.service';
 import { UnstuckService } from '../services/unstuck.service';
@@ -239,7 +237,7 @@ import {
 import {
     applyScreenFlash,
     type ScreenFlashPreset,
-} from '../lib/screen-flash';
+} from '../../../shared/lib/rendering/screen-flash';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent, manhattan } from '../lib/grid-util';
 import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../lib/item-throw-animation';
@@ -282,8 +280,8 @@ import type { StairsVotePayload } from '../../multiplayer/services/party-session
 import { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../multiplayer/services/floor-sync.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
-import { PIT_ENTRY_LEVEL, PIT_ID } from '../config/pit-config';
-import { RAID_ID } from '../config/raid-config';
+import { PIT_ENTRY_LEVEL, PIT_ID } from '../../../shared/config/pit-config';
+import { RAID_ID } from '../../../shared/config/raid-config';
 import { DOJO_TRAP_POOL, dojoHeadCount } from '../../town/config/dojo.config';
 import type { DojoBout } from '../../town/config/dojo.config';
 import { buildDojoArena } from '../lib/dojo/dojo-arena-builder';
@@ -355,7 +353,7 @@ import {
     trapBandForDl,
     trapObjectKey,
     trapPoolForBand,
-} from '../config/trap-table';
+} from '../../../shared/config/trap-table';
 import {
     CUTSCENE_WALK_ANIMATIONS,
     DUNGEON_ACTOR_ANIMATIONS,
@@ -398,7 +396,7 @@ import { offerRescueReclaim } from '../services/rescue-reclaim';
 import { RescueCodeService } from '../services/rescue-code.service';
 import { RescueCodeDialogComponent } from '../ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import type { RescueCodeDialogData } from '../ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
-import { TestApiHooks } from '../../../core/services/test-api/test-api-hooks.service';
+import { TestApiHooks } from '../../dev-tools/services/test-api-hooks.service';
 import { firstValueFrom } from 'rxjs';
 import type { DialogRef } from '@angular/cdk/dialog';
 import type { DojoMatchResult } from '../../multiplayer/lib/dojo-match';
@@ -410,7 +408,7 @@ import type {
 import { devFlag } from '../../dev-tools/lib/debug-query';
 import type { DungeonDevAction, DungeonDevRefusal } from '../../dev-tools/services/dungeon-dev-actions';
 import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
-import { PhoneLayoutService } from '../../../core/services/phone-layout/phone-layout.service';
+import { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
 import { BossFloor, type BossFloorHost } from './boss-floor';
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
@@ -5998,7 +5996,7 @@ export class DungeonScene extends BaseScene {
             },
             routeHome: async () => {
                 if (!current()) return;
-                const target = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);
+                const target = await this.ensureScene(Scenes.Plot);
                 if (current()) this.transitionToKey(target);
             },
         });
@@ -6043,9 +6041,9 @@ export class DungeonScene extends BaseScene {
         this.run.endRun();
         this.cleanupTurnSystem();
         this.dungeonTurnStore.endDungeon();
-        if (home) void this.transitionTo(Scenes.Plot, PlotScene);
+        if (home) void this.transitionTo(Scenes.Plot);
         else if (this.tutorialChildFound) this.changeScene();
-        else void this.transitionTo(Scenes.BeachIntro, BeachIntroScene);
+        else void this.transitionTo(Scenes.BeachIntro);
     }
 
     /** The tutorial's plot (`HomeDeedsService.grantTutorialPlot`): true once the home is owned. */

@@ -5,7 +5,7 @@ import { BossArenaBackdrop, bossArenaRoom } from './boss-arena-backdrop';
 import { buildBossArena } from './boss-arena-builder';
 import { ZONE_REGISTRY } from '../../../town/config/zone-registry';
 import { BOSS_ARENAS } from '../../config/boss-arenas.config';
-import { getDungeonById } from '../../config/dungeon-registry';
+import { getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { tileToWorld } from '../../config/dungeon.config';
 import { dungeonActorDepth } from '../dungeon-depth';
 

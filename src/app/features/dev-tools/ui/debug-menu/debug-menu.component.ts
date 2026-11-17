@@ -35,10 +35,10 @@ import { GardenService } from '../../../home/services/garden.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { WATERING_CAN_ID } from '../../../../shared/config/item-registry';
-import { DUNGEON_REGISTRY } from '../../../dungeon/config/dungeon-registry';
-import { FURNITURE_REGISTRY } from '../../../home/config/furniture-registry';
+import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
+import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import { SWATCH_LIST } from '../../../../shared/config/swatch-registry';
-import { HOME_TIERS, PLOT_GRANT_BEAT } from '../../../home/config/home.config';
+import { HOME_TIERS, PLOT_GRANT_BEAT } from '../../../../shared/config/home.config';
 import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import { poolUsage } from '../../../../shared/lib/items/storage-pools';
 import { DebugAssetMapComponent } from './debug-asset-map.component';
@@ -46,7 +46,7 @@ import { DebugAssetGalleryComponent } from './debug-asset-gallery.component';
 import { DebugZoneBrowserComponent } from './debug-zone-browser.component';
 import { DebugGardenPanelComponent } from './debug-garden-panel.component';
 import { zoneDevToolsOpen } from '../../../town/scenes/zone/enter-zone';
-import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
+import { AssetGalleryService } from '../../services/gallery/asset-gallery.service';
 import { environment } from '../../../../../environments/environment';
 import {
     captureRenderGraph,
@@ -78,7 +78,8 @@ import { cafeLevel, unlockedDishes } from '../../../restaurant/lib/economy/resta
 import { cosmeticKey, slotKey } from '../../../restaurant/ui/summary/restaurant-summary.model';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TownLightingService } from '../../../town/services/town-lighting.service';
-import { type StoryDevTab, openStoryDevPanel } from '../../../story/services/open-story-dev-panel';
+import { openStoryDevPanel } from '../../../story/services/open-story-dev-panel';
+import type { StoryDevTab } from '../../../story/services/story-dev-panel-data';
 import { spriteLoadMeter } from '../../../dungeon/lib/dungeon-player/sprite-load-meter';
 import { SpriteViewerEntryComponent } from '../dialog/sprite-viewer-dialog/sprite-viewer-entry.component';
 import { SaveSlotsDevRowComponent } from '../../../../shared/components/dialog/audio-settings-dialog/save-slots-dev-row.component';

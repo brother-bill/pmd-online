@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { CellKind } from '../../config/restaurant/blueprints';
-import { chance, randInt } from '../../../dungeon/lib/rng';
+import { chance, randInt } from '../../../../shared/lib/util/rng';
 import { stageDirection } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import type { MapPoint } from '../../../town/scenes/district/district-map';

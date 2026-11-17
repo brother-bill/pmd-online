@@ -11,7 +11,7 @@ import {
     getDojoRuleset,
 } from './dojo.config';
 import { DEFAULT_TRAP_TYPES } from '../../dungeon/lib/dungeon-state';
-import { DUNGEON_REGISTRY } from '../../dungeon/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { DUNGEON_BGM_OVERRIDES } from '../../../shared/config/music-registry';
 
 describe('dojo config (Marowak Dojo)', () => {

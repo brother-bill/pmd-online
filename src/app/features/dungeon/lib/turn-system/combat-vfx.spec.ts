@@ -13,7 +13,7 @@ import { emitMoveVfx, emitStrikeSfx, strikeSfxFromResults, vfxHitsFromResults } 
 import { EventBus, AppEvents } from '../../../../shared/events';
 import { tileToWorld } from '../../config/dungeon.config';
 import { resultImpactDelayMs, type CombatResult } from './combat-resolver';
-import { logLine } from './log-line';
+import { logLine } from '../../../../shared/lib/log-line/log-line';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 
 /** Capture PLAY_PARTICLE emissions for one call. */

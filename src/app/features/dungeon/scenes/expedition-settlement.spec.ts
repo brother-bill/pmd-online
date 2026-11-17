@@ -3,7 +3,7 @@ import { rescueCodeMissionId, rescueMissionId } from '../services/rescue.service
 import { missionResultLabel } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { Mission } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { PIT_NAME } from '../config/pit-config';
+import { PIT_NAME } from '../../../shared/config/pit-config';
 import {
     tutorialSettlement,
     applyCollapseItemLoss,

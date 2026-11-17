@@ -2,14 +2,14 @@ import type { FatalDamage } from './defeat-report';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { computed, inject } from '@angular/core';
 import { isEnemy } from './entity-queries';
-import { randInt } from '../rng';
+import { randInt } from '../../../../shared/lib/util/rng';
 import { signalStore, withState, withComputed, withMethods, patchState } from '@ngrx/signals';
 import { DEFAULT_ALLY_TACTIC, type AllyTactic } from './ally-tactics';
 import { chebyshev } from '../grid-util';
-import type { DarknessLevel } from '../../config/dungeon-registry';
+import type { DarknessLevel } from '../../../../shared/config/dungeon-registry';
 import type { TurnPhase, DungeonEntitySnapshot, TurnMessage, DamageTrace } from './entity-types';
 import { addStacked, slotsUsed, stackCapFor } from '../../../../shared/lib/items/item-stacking';
-import { toLogLine, type LogLine, type LogParams } from './log-line';
+import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 
 /**

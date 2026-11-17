@@ -1,4 +1,4 @@
-import type { CraftRecipeDef } from '../../config/craft-recipes.config';
+import type { CraftRecipeDef } from '../../../../shared/config/craft-recipes.config';
 
 /**
  * Recipes as a craft sees them (doc 53 §3.4): can this player make this

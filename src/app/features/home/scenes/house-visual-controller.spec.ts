@@ -3,10 +3,10 @@ import HOUSE_ACCEPTANCE from '../../../../../docs/art/house-redraw-2015/accepted
 import { TestEventEmitter } from '../../../../testing/phaser.mock';
 import { newYorkTime } from '../../../../testing/civil-time';
 import { HOME_STYLES } from '../config/home-style.config';
-import { drawableHouse, getHouse, houseForTier } from '../../../shared/config/house-registry';
-import type { HouseDef } from '../../../shared/config/house-registry';
-import { sheetFrameName } from '../../dungeon/lib/sheets/sheet-manifest';
-import type { SheetEntry } from '../../dungeon/lib/sheets/sheet-manifest';
+import { drawableHouse, getHouse, houseForTier } from '../config/house-registry';
+import type { HouseDef } from '../config/house-registry';
+import { sheetFrameName } from '../../../shared/lib/rendering/sheet-manifest';
+import type { SheetEntry } from '../../../shared/lib/rendering/sheet-manifest';
 import { houseSheetUsable } from '../lib/house-visual';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
 import { EXTERIOR_ID } from '../lib/placement';

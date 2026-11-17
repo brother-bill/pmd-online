@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { EventEmitter } from 'node:events';
 import { TestBed } from '@angular/core/testing';
 import { AssetService } from '../../../core/services/asset.service';
-import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
+import { HubWorldPlayer } from '../../town/lib/walker/HubWorldPlayer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
 import { CLUB_CAST, CLUB_SITTER_ANIMATIONS } from '../config/rhythm.config';

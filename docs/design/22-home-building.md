@@ -75,7 +75,7 @@ the second deed for 2,400 Poké, or once you reach Silver").
 
 The hub map is 944×704 px (`hub-world.scene.ts:244` caches
 `map.widthInPixels`). The player body has `setCollideWorldBounds(true)`
-(`shared/class/HubWorldPlayer.ts:73`, re-applied at `:312` after a leader
+(`features/town/lib/walker/HubWorldPlayer.ts:73`, re-applied at `:312` after a leader
 swap) and nothing calls `physics.world.setBounds`, so the world bound is the
 game size, not the map: the player stops at **x = 0** on the left and walks
 past the map on the right and bottom. The camera is bounded to the background
@@ -422,7 +422,7 @@ The *placement* data lives beside the object schema the game already has.
 not replaced:
 
 ```ts
-// features/home/config/furniture-registry.ts
+// shared/config/furniture-registry.ts
 export type FurnitureLayer = 'floor' | 'rug' | 'object' | 'wall' | 'surface';
 export interface FurnitureDef extends ObjectConfig {
   itemId: string;                 // the ItemDef this places
@@ -1051,7 +1051,7 @@ deleted in W5a — §3.1's note.)_
 **Touches:** `src/app/features/home/scenes/**`,
 `src/app/features/town/scenes/hub-world/hub-world.scene.ts`,
 `src/app/shared/enums/scenes.ts`,
-`src/app/features/home/config/home.config.ts`,
+`src/app/shared/config/home.config.ts`,
 `src/app/core/services/database/**`,
 `src/app/features/multiplayer/services/party-session.service.ts`,
 `apps/pmd-online/public/i18n/**`.
@@ -1075,7 +1075,7 @@ wall-edge, surface slots, tier caps, door-path BFS) + cursor + palette + undo
 per §5.5; tier 1–4 deeds purchasable from Persian; residents (§7) with lines.
 **Depends on:** T2a.
 **Touches:** `src/app/features/home/scenes/**`,
-`src/app/features/home/config/furniture-registry.ts`,
+`src/app/shared/config/furniture-registry.ts`,
 `src/app/shared/config/item-registry.ts`,
 `src/app/features/town/config/shop.config.ts`,
 `src/app/shared/config/balance.config.ts`,

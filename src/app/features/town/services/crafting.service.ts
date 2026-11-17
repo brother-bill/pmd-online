@@ -9,7 +9,7 @@ import {
     getCraftRecipe,
     starterCraftRecipeIds,
     type CraftRecipeDef,
-} from '../config/craft-recipes.config';
+} from '../../../shared/config/craft-recipes.config';
 import { ACCESSORIES, isEarnedAccessory } from '../../../shared/config/accessories.config';
 import { craftability, craftCounts, spendPlan, type Craftability } from '../lib/crafting/craft-resolver';
 import { craftingRecordOf, learnRecipes } from '../lib/crafting/crafting-records';

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { HouseDoorPose } from '../../../shared/config/house-registry';
+import type { HouseDoorPose } from '../config/house-registry';
 import { houseDoorRow, houseDoorRowAt, houseFrameAt, houseFrameName } from '../lib/house-visual';
 import type { HouseDoorMotion, ResolvedHouseVisual } from '../lib/house-visual';
 

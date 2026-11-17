@@ -11,7 +11,7 @@ import {
     type MakeRoomData,
     type MakeRoomIncoming,
     type MakeRoomResult,
-} from '../../../features/dungeon/ui/dialog/make-room-dialog/make-room-dialog.component';
+} from '../../../shared/components/dialog/make-room-dialog/make-room-dialog.component';
 
 /**
  * - `bag` / `storage` — delivered, and where.

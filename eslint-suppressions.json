@@ -1,51 +1,15 @@
 {
-  "src/app/core/boot/front-door-textures.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 12
-    }
-  },
-  "src/app/core/components/phaser-game/phaser-game.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 28
-    }
-  },
   "src/app/core/scenes/base/base.scene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     },
     "pmd/no-feature-import": {
-      "count": 4
+      "count": 2
     }
   },
   "src/app/core/scenes/base/story-staging.ts": {
     "pmd/no-feature-import": {
       "count": 2
-    }
-  },
-  "src/app/core/scenes/index.ts": {
-    "pmd/no-feature-import": {
-      "count": 10
-    }
-  },
-  "src/app/core/scenes/main-menu/main-menu.scene.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
-    "pmd/no-feature-import": {
-      "count": 8
-    }
-  },
-  "src/app/core/scenes/title/title.scene.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "pmd/no-feature-import": {
-      "count": 3
     }
   },
   "src/app/core/services/asset.service.ts": {
@@ -55,22 +19,7 @@
   },
   "src/app/core/services/database/database.service.ts": {
     "pmd/no-feature-import": {
-      "count": 9
-    }
-  },
-  "src/app/core/services/dialog/story-say.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
-    }
-  },
-  "src/app/core/services/gallery/asset-gallery.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 5
-    }
-  },
-  "src/app/core/services/grant/item-grant.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
+      "count": 8
     }
   },
   "src/app/core/services/issue-report/issue-report.service.ts": {
@@ -83,69 +32,14 @@
       "count": 2
     }
   },
-  "src/app/core/services/phone-layout/phone-layout.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/core/services/progress/progress.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/core/services/registry/registry.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
   "src/app/core/services/save-slots/save-slots.service.ts": {
     "pmd/no-feature-import": {
-      "count": 7
+      "count": 5
     }
   },
   "src/app/core/services/save/save.service.ts": {
     "pmd/no-feature-import": {
-      "count": 11
-    }
-  },
-  "src/app/core/services/sync/sync.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/core/services/team/team-name.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/core/services/test-api/reset-game.spec.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/core/services/test-api/stadium-sprite-diagnostics.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/core/services/test-api/test-api-hooks.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/core/services/test-api/test-api.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 94
-    }
-  },
-  "src/app/core/services/test-api/zone-water-observation.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/core/services/unlock-ledger/unlock-ledger.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
+      "count": 10
     }
   },
   "src/app/features/colosseum/scenes/colosseum.scene.ts": {
@@ -238,6 +132,11 @@
       "count": 2
     }
   },
+  "src/app/features/town/lib/walker/HubWorldPlayer.spec.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
   "src/app/features/town/scenes/district/district-lighting.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 4
@@ -248,16 +147,6 @@
       "count": 1
     }
   },
-  "src/app/shared/class/HubWorldPlayer.spec.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/shared/class/HubWorldPlayer.ts": {
-    "pmd/no-feature-import": {
-      "count": 7
-    }
-  },
   "src/app/shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component.ts": {
     "pmd/no-feature-import": {
       "count": 3
@@ -266,16 +155,6 @@
   "src/app/shared/components/dialog/controls-dialog/controls-dialog.component.ts": {
     "pmd/no-feature-import": {
       "count": 2
-    }
-  },
-  "src/app/shared/components/dialog/evolution-scene-dialog/evolution-scene-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
-    }
-  },
-  "src/app/shared/components/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
     }
   },
   "src/app/shared/components/dialog/gifts-dialog/gifts-dialog.component.ts": {
@@ -298,42 +177,12 @@
       "count": 2
     }
   },
-  "src/app/shared/components/dialog/status-panel-dialog/status-panel-dialog.component.ts": {
+  "src/app/shared/components/dialog/wardrobe-dialog/wardrobe-dialog.component.ts": {
     "pmd/no-feature-import": {
       "count": 2
     }
   },
-  "src/app/shared/components/dialog/team-log-dialog/team-log-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 8
-    }
-  },
-  "src/app/shared/components/dialog/team-management-dialog/team-management-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 7
-    }
-  },
-  "src/app/shared/components/dialog/team-name-dialog/team-name-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/components/dialog/terrain-picker-dialog/terrain-picker-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/components/dialog/wardrobe-dialog/wardrobe-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
-    }
-  },
   "src/app/shared/components/overlays/connection-banner/connection-banner.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/components/overlays/view-3d/view-3d-hint.component.ts": {
     "pmd/no-feature-import": {
       "count": 1
     }
@@ -355,47 +204,22 @@
   },
   "src/app/shared/config/accessories.config.ts": {
     "pmd/no-feature-import": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/shared/config/balance.config.ts": {
     "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/shared/config/house-registry.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
+      "count": 1
     }
   },
   "src/app/shared/config/item-registry.ts": {
     "pmd/no-feature-import": {
-      "count": 3
+      "count": 1
     }
   },
   "src/app/shared/config/loading-titles.ts": {
     "pmd/no-feature-import": {
-      "count": 4
-    }
-  },
-  "src/app/shared/config/model-registry.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/config/music-registry.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/config/run-display-name.ts": {
-    "pmd/no-feature-import": {
-      "count": 4
-    }
-  },
-  "src/app/shared/config/swatch-registry.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
+      "count": 2
     }
   },
   "src/app/shared/config/terrain-registry.ts": {
@@ -405,45 +229,10 @@
   },
   "src/app/shared/events/event-types.ts": {
     "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/shared/lib/gallery/asset-gallery.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/shared/lib/gallery/placeholder-art.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/lib/items/deposit-box.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
-    }
-  },
-  "src/app/shared/lib/items/indefinite-item.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/shared/lib/items/item-icon.ts": {
-    "pmd/no-feature-import": {
       "count": 1
     }
   },
   "src/app/shared/lib/items/item-target.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
-    }
-  },
-  "src/app/shared/lib/items/storage-pools.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/shared/lib/minigames/casino.ts": {
     "pmd/no-feature-import": {
       "count": 1
     }
@@ -453,29 +242,14 @@
       "count": 2
     }
   },
-  "src/app/shared/lib/minigames/concentration.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/lib/minigames/gummi-drop.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/lib/minigames/rock-paper-scissors.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
   "src/app/shared/lib/minigames/whack-a-mole.ts": {
     "pmd/no-feature-import": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/shared/lib/minigames/yard-games.ts": {
     "pmd/no-feature-import": {
-      "count": 3
+      "count": 2
     }
   },
   "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
@@ -483,24 +257,9 @@
       "count": 1
     }
   },
-  "src/app/shared/lib/pokemon-data/pmd-move-power.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
   "src/app/shared/lib/pokemon-data/pmd-species-adapter.ts": {
     "pmd/no-feature-import": {
       "count": 1
-    }
-  },
-  "src/app/shared/lib/status/describe-status.ts": {
-    "pmd/no-feature-import": {
-      "count": 8
-    }
-  },
-  "src/app/shared/lib/status/status-name.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
     }
   },
   "src/app/shared/lib/team/team-name.ts": {
@@ -543,18 +302,23 @@
       "count": 1
     }
   },
-  "src/app/shared/providers/pmd-sound-fx.provider.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
   "src/app/shared/types/dungeon-generation.ts": {
     "pmd/no-feature-import": {
       "count": 1
     }
   },
-  "src/app/shared/types/dungeon-object-types.ts": {
-    "pmd/no-feature-import": {
+  "src/app/shell/scenes/main-menu/main-menu.scene.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    }
+  },
+  "src/app/shell/scenes/title/title.scene.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "src/app/shell/test-api/reset-game.spec.ts": {
+    "@typescript-eslint/no-floating-promises": {
       "count": 1
     }
   }

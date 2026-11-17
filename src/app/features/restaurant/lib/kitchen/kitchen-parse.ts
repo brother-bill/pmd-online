@@ -6,7 +6,7 @@ import type { DayModifierKind } from '../../config/restaurant/days.config';
 import { DAY_MODIFIER_KINDS, RUN_DAYS } from '../../config/restaurant/days.config';
 import { compileKitchenGrid } from './kitchen-grid';
 import type { KitchenLayout } from './kitchen-layout';
-import { validateLayout } from './kitchen-layout';
+import { validateLayout } from './kitchen-layout-validator';
 import type {
     Arrival,
     CellState,

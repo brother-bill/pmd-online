@@ -14,7 +14,7 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { DungeonTurnStore } from './dungeon-turn.store';
-import { entityRef, toLogLine, type LogLine, type LogParams } from './log-line';
+import { entityRef, toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 
 /**
  * Using an item ON a chosen party member (owner, 2026-09-21).

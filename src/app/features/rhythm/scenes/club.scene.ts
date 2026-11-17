@@ -41,7 +41,7 @@ import {
     ControlsCardClock,
     controlsCardLines,
 } from './club-controls-card';
-import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
+import { HubWorldPlayer } from '../../town/lib/walker/HubWorldPlayer';
 import { spriteVariantFor } from '../../dungeon/lib/dungeon-player/sprite-variant';
 import { PMDAnimationDriver } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import { PokemonLoaderService } from '../../dungeon/lib/dungeon-player/pokemon-loader.service';
@@ -53,7 +53,7 @@ import type { SceneChatBody, SceneChatLayer } from '../../multiplayer/lib/chat/s
 import type { ChatBubbleManager } from '../../multiplayer/lib/chat/chat-bubbles';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { StorySayService } from '../../../core/services/dialog/story-say.service';
+import { StorySayService } from '../../story/services/story-say.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { MusicService } from '../../../core/services/music/music.service';
@@ -73,7 +73,7 @@ import { PartySessionService } from '../../multiplayer/services/party-session.se
 import { HubMenuService } from '../../town/services/hub-menu.service';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { RaidScheduleService } from '../../dungeon/services/raid-schedule.service';
-import { runDisplayName } from '../../../shared/config/run-display-name';
+import { runDisplayName } from '../../story/config/run-display-name';
 import { dir8ToHeading } from '../../dungeon/lib/heading';
 import { townPose } from '../../multiplayer/lib/presence-pose';
 import type { RunStartPayload } from '../../multiplayer/lib/protocol';

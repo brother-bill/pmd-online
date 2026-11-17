@@ -8,7 +8,7 @@ import { TurnEngine } from '../../dungeon/lib/turn-system/turn-engine';
 import { EntityGrid } from '../../dungeon/lib/turn-system/entity-grid';
 import { PlayerEntityAdapter } from '../../dungeon/lib/turn-system/player-entity-adapter';
 import type { EntityAction, EntityStatus } from '../../dungeon/lib/turn-system/entity-types';
-import type { LogLine } from '../../dungeon/lib/turn-system/log-line';
+import type { LogLine } from '../../../shared/lib/log-line/log-line';
 import { DungeonActionService } from '../../dungeon/services/dungeon-action.service';
 import type { FloorSyncService } from './floor-sync.service';
 import { FakeNet, type LinkedSession, dungeonPresence } from '../../../../testing/floor-sync-net.harness';

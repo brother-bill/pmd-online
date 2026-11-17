@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { getFurnitureDef } from '../config/furniture-registry';
-import type { FurnitureDef } from '../config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { CELL_PX } from '../lib/furniture-draw';
 import { EXTERIOR_ID, exteriorSize } from '../lib/placement';
 import type { PlacedItem, RoomLayout } from '../lib/placement';

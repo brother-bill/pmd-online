@@ -8,7 +8,7 @@ import DISCIPLINE from '../../../../testing/fixtures/zone-mt-discipline-obstacle
 import { mapReach } from '../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../testing/station-reach';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getHouse } from '../../../shared/config/house-registry';
+import { getHouse } from '../config/house-registry';
 import { exteriorSize } from '../lib/placement';
 import { readDistrictMap } from '../../town/scenes/district/district-map';
 import type { TiledMapJson } from '../../town/scenes/district/district-map';

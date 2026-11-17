@@ -939,7 +939,7 @@ describe('ground pickups on the plot (#3303 step 6)', () => {
 
 // ─── the pilot camp's prop colliders (ticket #3303, step 3) ───
 import { terrainObstacles } from '../../../../testing/home-zone-maps';
-import { getHouse } from '../../../shared/config/house-registry';
+import { getHouse } from '../config/house-registry';
 import { yardOrigin } from './base-ground';
 import { houseColliderBoxes, plotPropColliders, yardPieceBox } from './plot-prop-colliders';
 import type { PlacedItem, RoomLayout } from '../lib/placement';

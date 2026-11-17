@@ -10,7 +10,8 @@ import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animati
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from './district-map';
 import { readDistrictMap } from './district-map';
 import { buildColliders } from './district-plumbing';
-import { BASE_FRAME, DISTRICT_DEPTHS } from './district-plumbing';
+import { DISTRICT_DEPTHS } from './district-plumbing';
+import { BASE_FRAME } from './district-painting-frame';
 
 /**
  * What an outdoor map IS, as data (doc 32 §6, H1).

@@ -2,13 +2,13 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DIRECTION_OFFSETS } from '../../dungeon/lib/grid-util';
 import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
-import { mixSeed, withGameplayRng } from '../../dungeon/lib/rng';
+import { mixSeed, withGameplayRng } from '../../../shared/lib/util/rng';
 import { CombatResolver, type CombatResult } from '../../dungeon/lib/turn-system/combat-resolver';
 import { rollConfusedDirection } from '../../dungeon/lib/turn-system/confusion-roll';
 import { EnemyAI } from '../../dungeon/lib/turn-system/enemy-ai';
 import { EntityGrid } from '../../dungeon/lib/turn-system/entity-grid';
 import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
-import type { LogLine, LogParams } from '../../dungeon/lib/turn-system/log-line';
+import type { LogLine, LogParams } from '../../../shared/lib/log-line/log-line';
 import type {
     DungeonEntity,
     EntityAction,

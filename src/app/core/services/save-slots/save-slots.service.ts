@@ -6,10 +6,10 @@ import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { ACT1_CAMPAIGN } from '../../../features/story/lib/campaigns';
 import { DatabaseService } from '../database/database.service';
 import { DungeonRunService } from '../../../features/dungeon/services/dungeon-run.service';
-import { MapPreviewStateService } from '../../../features/dev-tools/services/map-preview-state.service';
+import { MapPreviewStateService } from '../dev-state/map-preview-state.service';
 import { forgetParty } from '../../../features/multiplayer/services/remembered-party';
 import { forgetWorld } from '../../../features/multiplayer/services/remembered-world';
-import { StoryDevStateService } from '../../../features/story/services/story-dev-state.service';
+import { StoryDevStateService } from '../dev-state/story-dev-state.service';
 import { StoryStateService } from '../../../features/story/services/story-state.service';
 import { SyncService } from '../sync/sync.service';
 import {

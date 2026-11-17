@@ -13,6 +13,7 @@ import { TurnEngine } from '../app/features/dungeon/lib/turn-system/turn-engine'
 import { EntityGrid } from '../app/features/dungeon/lib/turn-system/entity-grid';
 import { createEntityStats } from '../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import type { EntityAction } from '../app/features/dungeon/lib/turn-system/entity-types';
+import { SILENT_MP_EVENT_LOG } from './mp-event-log.fake';
 
 /**
  * FloorSync's fake wire, shared by the specs that drive one client against a
@@ -95,7 +96,7 @@ export class FakeNet {
         const session = new LinkedSession(selfId, this);
         this.sessions.set(selfId, session);
         const injector = Injector.create({
-            providers: [FloorSyncService, { provide: PartySessionService, useValue: session }],
+            providers: [FloorSyncService, SILENT_MP_EVENT_LOG, { provide: PartySessionService, useValue: session }],
         });
         return { session, sync: injector.get(FloorSyncService) };
     }

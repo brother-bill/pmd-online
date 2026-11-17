@@ -1,7 +1,7 @@
 import { emptyGateSnapshot } from '../../story/lib/progression/gate';
 import type { Gate, GateSnapshot } from '../../story/lib/progression/gate';
 import { TOWN_FEATURES, isFeatureRemembered } from './town-features';
-import { getDungeonById } from '../../dungeon/config/dungeon-registry';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 
 function snapshot(patch: Partial<GateSnapshot> = {}): GateSnapshot {

@@ -6,7 +6,7 @@ import type { WalkPickupFrame } from '../../services/walk-frame';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { dressingHasFire } from '../../config/camp-dressing.config';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
-import { getFurnitureDef } from '../../config/furniture-registry';
+import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../config/home-3d.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { pickupModelId } from '../../../../shared/config/model-registry';

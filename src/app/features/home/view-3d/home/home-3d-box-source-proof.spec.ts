@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import untrimmed from '../../../../../testing/fixtures/held-furniture-renderer-proof/dining-untrimmed.json';
 import cropped from '../../../../../testing/fixtures/held-furniture-renderer-proof/dining-cropped-rejected.json';
-import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
-import type { FurnitureDef } from '../../config/furniture-registry';
+import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../../../shared/config/furniture-registry';
 import type { PlacedItem, RoomLayout } from '../../lib/placement';
 import { auditRow, measureSilhouette } from '../../lib/projection-audit';
 import type { RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';

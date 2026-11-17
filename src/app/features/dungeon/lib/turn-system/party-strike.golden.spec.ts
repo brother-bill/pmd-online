@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyCombatSheet } from './remote-peer-entity';
 import { resolvePartyStrike, type PartyStrikeIntent } from './party-strike-resolver';
-import { seedGameplayRng } from '../rng';
+import { seedGameplayRng } from '../../../../shared/lib/util/rng';
 import type { GridPosition } from './entity-types';
 import {
     FLOOR_SEED,

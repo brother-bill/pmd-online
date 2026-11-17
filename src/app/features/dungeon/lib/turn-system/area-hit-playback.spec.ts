@@ -6,13 +6,13 @@ vi.mock('phaser', async () =>
 
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { AppEvents, EventBus } from '../../../../shared/events';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { AreaHitPlayback } from './area-hit-playback';
 import { resultImpactDelayMs, type CombatResult } from './combat-resolver';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, EntityAction, EntityStatus, GridPosition, ShownStatStages } from './entity-types';
-import type { LogLine } from './log-line';
+import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 import type { PPTracker } from './pp-tracker';
 import { STATUS_META } from './status-engine';
 import { hitLogGroups } from './replicated-hits';

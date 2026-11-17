@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 import { TEST_API_LOADER } from './debug-tools.service';
+import { provideTestApiLoader } from '../../../shell/test-api-loader';
 import { settleTestApiChunkLoads, testApiChunkLoadsInFlight, trackTestApiChunkLoad } from './test-api-chunk-loads';
 
 /** A promise and the hands that settle it. */
@@ -43,10 +44,11 @@ describe('test API chunk loads in flight (run 43561426986)', () => {
     });
 
     it("tracks the real loader's import of the test API chunk until it has landed", async () => {
+        TestBed.configureTestingModule({ providers: [provideTestApiLoader()] });
         const load = TestBed.inject(TEST_API_LOADER)();
         expect(testApiChunkLoadsInFlight()).toBe(1);
         const token = await load;
-        expect(token).toBe((await import('../../../core/services/test-api/test-api.service')).TestApiService);
+        expect(token).toBe((await import('../../../shell/test-api/test-api.service')).TestApiService);
         expect(testApiChunkLoadsInFlight()).toBe(0);
         // The real import transforms the whole test API graph: over 5 s on a
         // cold cache or a busy machine, which is not the load hanging.

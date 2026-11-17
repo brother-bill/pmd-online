@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { EXTERIOR_ID, type PlacedItem } from './placement';
 import { plantedFlower } from './garden';
-import { HERO_HOUSE_CODES } from '../../../shared/config/house-registry';
+import { HERO_HOUSE_CODES } from '../config/house-registry';
 import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
 import { camp3dHouseModelIds, camp3dPrefetchModelIds } from './camp-model-ids';
 

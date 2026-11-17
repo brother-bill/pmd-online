@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
-import { DUNGEON_REGISTRY, getDungeonById } from '../../dungeon/config/dungeon-registry';
+import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon-registry';
 import { Scenes } from '../../../shared/enums/scenes';
 import { EventBus } from '../../../shared/events/event-bus';
 import { AppEvents } from '../../../shared/events/event-types';
@@ -14,7 +14,6 @@ import { DebugToolsService } from '../../dev-tools/services/debug-tools.service'
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { HomeDeedsService } from '../../home/services/home-deeds.service';
-import { MAP_PREVIEW_SCENE_LOADER } from '../../dev-tools/services/map-preview.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { ProgressionService } from './progression.service';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -24,7 +23,7 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { FeatureGateService } from '../../town/services/feature-gate.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
 import { StoryDevService } from './story-dev.service';
-import { StoryDevStateService } from './story-dev-state.service';
+import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
 
 /**
  * Play in the story browser: the save written, then the REAL scene code
@@ -275,7 +274,6 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
                     }),
                 },
             },
-            { provide: MAP_PREVIEW_SCENE_LOADER, useValue: async () => class {} },
         ],
     });
     const service = TestBed.inject(StoryDevService);
@@ -430,7 +428,7 @@ describe('StoryDevService — Play travels where the point plays', () => {
         const result = await settle(service.jumpTo(pointIndex('act1.vignette-bell'), { travel: true }));
 
         expect(result).toBeNull();
-        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, expect.anything(), {});
+        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, {});
         expect(scene.scene.restart).not.toHaveBeenCalled();
     });
 

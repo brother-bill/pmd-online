@@ -1,6 +1,6 @@
 import type { PMDMoveRange } from '../lib/pokemon-data';
 import type { FlowerColour, FlowerSpecies, FlowerSpeciesDef } from './flower-genetics';
-import type { ThemeTag } from '../../features/dungeon/config/dungeon-registry';
+import type { ThemeTag } from './dungeon-registry';
 import type { ReceiveBudgetTable } from '../../features/multiplayer/lib/receive-budget';
 
 // ─── the five tables ───

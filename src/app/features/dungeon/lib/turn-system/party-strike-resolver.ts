@@ -1,7 +1,7 @@
 import { hashString } from '@singularity/pmd-contracts';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { DIRECTION_OFFSETS } from '../grid-util';
-import { chance, mixSeed, withSeededRng } from '../rng';
+import { chance, mixSeed, withSeededRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { PeerSelfEffect, ResolvedStrike } from '../../../multiplayer/lib/protocol';
 import { chainForMove, linkAccuracyScale } from '../progression/move-links';
@@ -12,7 +12,7 @@ import { rollConfusedDirection } from './confusion-roll';
 import type { EntityAction, EntityStats, TurnEngineContext } from './entity-types';
 import { iqExtraStrikeChance } from './iq-skills';
 import { strikesOnCast } from './move-support';
-import { logLine, type LogLine } from './log-line';
+import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import type { RemotePeerEntity } from './remote-peer-entity';
 import { replicatedHitsFromResults } from './replicated-hits';
 import { StatusEngine } from './status-engine';

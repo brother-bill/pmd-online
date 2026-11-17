@@ -688,6 +688,8 @@ export class PartySessionService {
     private readonly relaySockets = inject(RELAY_SOCKETS);
     /** See `WORLD_ROOM`: a Zosma room over the relay, or a scripted one under test. */
     private readonly openWorldRoom = inject(WORLD_ROOM);
+    /** The run: told when a party appears or empties, read for the dungeon we are away in. */
+    private readonly run = inject(DungeonRunService);
     /** For the one read a world needs from the run (the away id), resolved when it is needed. */
     private readonly injector = inject(Injector);
     /** The multiplayer event log (doc 51 §5): both rooms record into it. */
@@ -794,7 +796,7 @@ export class PartySessionService {
         // service decides what a report means for the run in progress.
         effect(() => {
             const present = this.isActive() && this.peers().length > 0;
-            untracked(() => this.injector.get(DungeonRunService).notePartyPresence(present));
+            untracked(() => this.run.notePartyPresence(present));
         });
     }
 
@@ -2343,8 +2345,7 @@ export class PartySessionService {
      * dojo bout by its arena's. `WorldRoom` drops an id the contract refuses.
      */
     private awayDungeonId(): string | undefined {
-        const run = this.injector.get(DungeonRunService);
-        return run.describeForParty(1)?.dungeonId ?? run.dungeon()?.id;
+        return this.run.describeForParty(1)?.dungeonId ?? this.run.dungeon()?.id;
     }
 
     /**

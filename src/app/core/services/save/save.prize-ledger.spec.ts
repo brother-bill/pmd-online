@@ -14,7 +14,7 @@ import { DatabaseService } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { fakeDatabaseService } from '../database/database.testing';
 import type { PmdProfile } from '../database/database.service';
-import { PIT_ID } from '../../../features/dungeon/config/pit-config';
+import { PIT_ID } from '../../../shared/config/pit-config';
 
 /**
  * Which recruits reach the unlock audit ledger, judged by the server's own

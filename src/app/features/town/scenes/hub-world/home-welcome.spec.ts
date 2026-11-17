@@ -1,4 +1,4 @@
-import { SceneLoadCancelled } from '../../../dungeon/lib/scene-load-visit';
+import { SceneLoadCancelled } from '../../../../core/scenes/base/scene-load-visit';
 import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
 import { describe, expect, it, vi } from 'vitest';
 import { PlotScene } from '../../../home/scenes/plot.scene';

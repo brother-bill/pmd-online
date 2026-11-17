@@ -24,7 +24,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { EntityGrid } from './entity-grid';
 import { TurnEngine } from './turn-engine';
 import { pushLog } from '../../../../../testing/log-text';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { DungeonEntity, EntityStatus, TurnEngineContext } from './entity-types';
 

@@ -17,7 +17,7 @@ import { HomeRoomsDialogComponent, type HomeRoomsData } from '../ui/dialog/home-
 import { Injector, effect, inject, signal, untracked } from '@angular/core';
 import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { SceneLoadCancelled } from '../../dungeon/lib/scene-load-visit';
+import { SceneLoadCancelled } from '../../../core/scenes/base/scene-load-visit';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { StoryTextDialogComponent, type StoryTextData, type StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { WALKER_BODY_PX, walkerBodyBox } from '../../../shared/class/walker-body';
@@ -54,17 +54,18 @@ import { readDistrictMap } from '../../town/scenes/district/district-map';
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from '../../town/scenes/district/district-map';
 import type { DistrictPropSet } from '../../town/scenes/district/district-props';
 import { mountMapDecorations } from '../../town/scenes/district/district-props';
-import { BASE_FRAME, DISTRICT_DEPTHS } from '../../town/scenes/district/district-plumbing';
+import { DISTRICT_DEPTHS } from '../../town/scenes/district/district-plumbing';
+import { BASE_FRAME } from '../../town/scenes/district/district-painting-frame';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { MountedAnimLayer } from '../../town/scenes/district/district-anim-layer';
 import { mountAnimLayer } from '../../town/scenes/district/district-anim-layer';
 import { campScenery } from './camp-scenery';
 import { HomeTerrainService } from '../services/home-terrain.service';
-import { MapPreviewStateService } from '../../dev-tools/services/map-preview-state.service';
+import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 import { DEFAULT_TERRAIN, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
-import { drawableHouse, houseForTier } from '../../../shared/config/house-registry';
-import type { HouseDef } from '../../../shared/config/house-registry';
+import { drawableHouse, houseForTier } from '../config/house-registry';
+import type { HouseDef } from '../config/house-registry';
 import {
     confirmHouseVisual, houseFrameName, houseSheetUsable, resolveHouseVisual,
 } from '../lib/house-visual';
@@ -111,10 +112,10 @@ import {
 import {
     TerrainPickerDialogComponent,
     type TerrainPickerData,
-} from '../../../shared/components/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
+} from '../ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
 import type { CampSlug } from '../config/camps.config';
-import type { ZoneSceneData } from '../../town/scenes/zone/zone.scene';
+import type { ZoneSceneData } from '../../town/scenes/zone/zone-scene-data';
 import type { HomeVisitResult } from '../ui/dialog/home-visit-dialog/home-visit-dialog.component';
 import type { HomeResidentSnap } from '../lib/home-snapshot';
 import { SheetLoaderService } from '../../dungeon/lib/sheets/sheet-loader.service';
@@ -149,8 +150,8 @@ import {
     animationsForMoves,
 } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
-import { FURNITURE_REGISTRY, getFurnitureDef } from '../config/furniture-registry';
-import type { FurnitureDef } from '../config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     EXTERIOR_ID,
     TENT_ROOM_ID,
@@ -204,7 +205,7 @@ import { pickupSfxFor } from '../../../shared/config/pickup-sfx.config';
 import type { WalkPickupFrame } from '../services/walk-frame';
 import { StorageDialogComponent } from '../../town/ui/dialog/storage-dialog/storage-dialog.component';
 import type { StorageDialogData } from '../../town/ui/dialog/storage-dialog/storage-dialog.component';
-import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
+import { TeamLogDialogComponent } from '../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { TableDialogComponent } from '../../town/ui/dialog/table-dialog/table-dialog.component';
 import type { TableDialogData } from '../../town/ui/dialog/table-dialog/table-dialog.component';
 import { CraftingDialogComponent } from '../../town/ui/dialog/crafting-dialog/crafting-dialog.component';
@@ -218,12 +219,12 @@ import type { FriendLotView, FriendPlotsRead } from '../services/friend-plots.se
 import { plotEditTarget } from '../lib/plot-edit-gate';
 import type { PlotEditTarget } from '../lib/plot-edit-gate';
 import type { FriendPlot, FriendPlotsResponse } from '@singularity/pmd-contracts';
-import { FriendPlotSignDialogComponent } from '../../../shared/components/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
+import { FriendPlotSignDialogComponent } from '../ui/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
 import type {
     FriendPlotHost,
     FriendPlotSignData,
     FriendPlotSignResult,
-} from '../../../shared/components/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
+} from '../ui/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
 import { makeWorldTextReadable } from '../../../shared/lib/canvas-text/screen-text-size';
 import { friendCardName } from '../../multiplayer/ui/dialog/friend-action/friend-action.component';
 import {
@@ -3691,7 +3692,7 @@ export class PlotScene extends DistrictScene {
         await this.fadeOut(300);
         if (!this.scene.isActive()) return false;
         const data: ZoneSceneData = { slug, camp: true, from: 'plot' };
-        await this.transitionToLazy(Scenes.Zone, () => import('../../town/scenes/zone/zone.scene').then(m => m.ZoneScene), data);
+        await this.transitionToLazy(Scenes.Zone, data);
         return true;
     }
 
@@ -3982,8 +3983,7 @@ export class PlotScene extends DistrictScene {
             await this.handoffInterior(
                 () => this.fadeOut(BALANCE.homeRoomFadeMs),
                 () => { this.restaging = true; },
-                () => this.transitionToLazy(Scenes.HomeRoom,
-                    () => import('./home-room.scene').then(m => m.HomeRoomScene)),
+                () => this.transitionToLazy(Scenes.HomeRoom),
             );
         } catch (error) {
             // `handoffInterior` has already given back the walker and the light.
@@ -4144,7 +4144,7 @@ export class PlotScene extends DistrictScene {
         await this.handoffInterior(
             () => this.fadeOut(BALANCE.homeRoomFadeMs),
             () => { this.restaging = true; },
-            () => this.transitionTo(Scenes.Plot, PlotScene, { from: 'room' }),
+            () => this.transitionTo(Scenes.Plot, { from: 'room' }),
         );
     }
 

@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { DUNGEON_REGISTRY, recommendedLevel } from '../../config/dungeon-registry';
-import { PIT_ENTRY_LEVEL } from '../../config/pit-config';
+import { DUNGEON_REGISTRY, recommendedLevel } from '../../../../shared/config/dungeon-registry';
+import { PIT_ENTRY_LEVEL } from '../../../../shared/config/pit-config';
 import {
     firstClearCapPreview,
     partyFirstClearCapPreview,

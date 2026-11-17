@@ -9,7 +9,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { PLOT_PROP_COLLIDER_TERRAINS } from '../config/camp-3d-pilot.config';
 import { TERRAINS } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
-import { getHouse } from '../../../shared/config/house-registry';
+import { getHouse } from '../config/house-registry';
 import { CELL_PX } from '../lib/furniture-draw';
 import { exteriorSize } from '../lib/placement';
 import { blockedYardCells, yardOrigin } from './base-ground';

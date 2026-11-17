@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { CAMP_PICKUP_ITEMS } from '../../features/home/config/camp-pickups.config';
-import { FURNITURE_REGISTRY } from '../../features/home/config/furniture-registry';
-import { heroHouseFor, HOUSES } from './house-registry';
+import { FURNITURE_REGISTRY } from './furniture-registry';
+import { heroHouseFor, HOUSES } from '../../features/home/config/house-registry';
 import { STARTER_HOME_THEMES, type StarterHomeTheme } from '../../features/home/config/starter-home.config';
 import { CAMPS } from './terrain-registry';
 import {

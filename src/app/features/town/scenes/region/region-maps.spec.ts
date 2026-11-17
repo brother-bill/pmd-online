@@ -5,7 +5,7 @@ import { resolvePoiAnchor } from '../district/district-poi';
 import { REGIONS } from '../../config/regions.config';
 import { regionsHaveMaps } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-rows';
 import { REGION_MAPS, regionZoneId } from './region-maps';
-import { REGION_SCENE_LOADERS, regionSceneLoader } from './region-scene-loaders';
+import { isRegionSceneKey } from './region-scene-keys';
 
 function mapOf(path: string) {
     return readDistrictMap(JSON.parse(readFileSync(resolve('public', path), 'utf8')) as TiledMapJson);
@@ -37,7 +37,7 @@ describe('region maps (doc 68 §5)', () => {
                 const def = REGIONS.find(r => r.id === region.regionId);
                 expect(def?.mapSceneKey).toBe(region.descriptor.key);
                 expect(region.descriptor.placeKey).toBe(region.regionId);
-                expect(regionSceneLoader(region.descriptor.key)).toBeTypeOf('function');
+                expect(isRegionSceneKey(region.descriptor.key)).toBe(true);
                 expect(regionZoneId(region.regionId)).toBe(`region:${region.regionId}`);
             });
         });
@@ -47,9 +47,9 @@ describe('region maps (doc 68 §5)', () => {
         expect(regionsHaveMaps()).toBe(true);
     });
 
-    it('every region with a map scene key has a loader', () => {
+    it('every region with a map scene key names a region scene (the catalog holds its class)', () => {
         for (const region of REGIONS.filter(r => r.mapSceneKey)) {
-            expect(REGION_SCENE_LOADERS[region.mapSceneKey as keyof typeof REGION_SCENE_LOADERS], region.id).toBeDefined();
+            expect(isRegionSceneKey(region.mapSceneKey!), region.id).toBe(true);
         }
     });
 

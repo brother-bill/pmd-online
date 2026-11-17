@@ -1,4 +1,4 @@
-import { withSeededRng } from '../../../features/dungeon/lib/rng';
+import { withSeededRng } from '../util/rng';
 import { GUMMI_DROP, GUMMI_DROP_COLS, GUMMI_DROP_ROWS, gummiThreats } from './gummi-drop';
 import type { GummiDropState } from './gummi-drop';
 

@@ -1,7 +1,7 @@
 import { EXTERIOR_ID } from '../lib/placement';
 import type { HomeSnapshot } from '../lib/home-snapshot';
 import type { PlacedItem, RoomLayout } from '../lib/placement';
-import { getFurnitureDef } from './furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 
 /**

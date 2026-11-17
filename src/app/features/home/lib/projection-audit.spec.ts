@@ -6,7 +6,7 @@ import {
     allowedRotations,
     getFurnitureDef,
     rotatedFootprint,
-} from '../config/furniture-registry';
+} from '../../../shared/config/furniture-registry';
 import type { RgbaImage } from '../../../shared/lib/wardrobe/wardrobe-art';
 import { artSize, feetOffset } from './furniture-draw';
 import {

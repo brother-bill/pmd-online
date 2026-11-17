@@ -4,12 +4,12 @@ import { POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../../shared/confi
 import type { DungeonStateManager, TileState } from '../dungeon-state';
 import { commitShopTheft } from '../kecleon-shop';
 import { emitColumn } from '../sheets/column-vfx';
-import { chance } from '../rng';
+import { chance } from '../../../../shared/lib/util/rng';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
 import { iqTrapSeer, iqTrapBuster, iqTrapAvoider, TRAP_BUSTER_CHANCE } from './iq-skills';
 import { isAirborne } from './terrain-traversal';
-import { TrapType, trapDef, trapDisplayName } from '../../config/trap-table';
+import { TrapType, trapDef, trapDisplayName } from '../../../../shared/config/trap-table';
 import { indefiniteItem, indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';
 import { who } from './log-ref';
 

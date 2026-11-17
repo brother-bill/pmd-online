@@ -66,7 +66,7 @@ function makeScene(opts: {
             return opts.choice ?? 'go';
         }),
         transitionTo: vi.fn(async (key: string) => void order.push(key)),
-        addInjectableSceneIfNotExists: vi.fn(async () => Scenes.Plot),
+        ensureScene: vi.fn(async () => Scenes.Plot),
     });
     return { scene, director, staged, order, pair, crashReports };
 }
@@ -86,7 +86,7 @@ describe('BeachIntroScene', () => {
         // before the plea is asked, and the square never comes up.
         expect(order).toEqual(['cold open', `seam:${INTRO_BEAT}`, 'plea', 'run', Scenes.Dungeon]);
         expect(scene.run.startTutorialRun).toHaveBeenCalledOnce();
-        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.Dungeon, expect.any(Function));
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.Dungeon);
     });
 
     it('an unanswered plea walks into the square for one entry that does not send them back', async () => {
@@ -96,7 +96,7 @@ describe('BeachIntroScene', () => {
         expect(director.playedIds()).toEqual([INTRO_BEAT]);
         expect(scene.run.startTutorialRun).not.toHaveBeenCalled();
         expect(order.at(-1)).toBe(Scenes.HubWorld);
-        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, expect.any(Function), { pleaUnanswered: true });
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, { pleaUnanswered: true });
     });
 
     it('records the cold open even when the scene throws, so it cannot loop, and leaves for the square', async () => {
@@ -106,7 +106,7 @@ describe('BeachIntroScene', () => {
         expect(crashReports.wheres()).toEqual(['beach-intro/stage']);
         expect(director.playedIds()).toEqual([INTRO_BEAT]);
         expect(scene.run.startTutorialRun).not.toHaveBeenCalled();
-        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, expect.any(Function), { pleaUnanswered: true });
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, { pleaUnanswered: true });
     });
 
     it('a save that woke up but never answered the plea gets the plea alone, then the tutorial', async () => {
@@ -130,7 +130,7 @@ describe('BeachIntroScene', () => {
         await play(scene);
 
         expect(scene.run.startTutorialRun).not.toHaveBeenCalled();
-        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, expect.any(Function), { pleaUnanswered: true });
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, { pleaUnanswered: true });
     });
 
     it('plays nothing once the child is found or the rescue recorded, and goes to the square', async () => {
@@ -144,7 +144,7 @@ describe('BeachIntroScene', () => {
             expect(staged).toEqual([]);
             expect(director.played).not.toHaveBeenCalled();
             expect(scene.tutorialSkip.register).not.toHaveBeenCalled();
-            expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, expect.any(Function), {});
+            expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, {});
         }
     });
 });
@@ -187,7 +187,7 @@ describe('BeachIntroScene preload deadline', () => {
             expect(director.playedIds()).toEqual([INTRO_BEAT]);
             expect(scene.transitionTo).toHaveBeenCalledTimes(1);
             // The story box answers nothing here, which reads as unanswered.
-            expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, expect.any(Function), { pleaUnanswered: true });
+            expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, { pleaUnanswered: true });
             expect(spawn).not.toHaveBeenCalled();
             expect(scene.stage).toBeUndefined();
             const cleanupBeforeLateLoad = destroy.mock.calls.length;
@@ -250,6 +250,6 @@ describe('BeachIntroScene skip ownership', () => {
         Object.assign(scene, { scene: { get: () => null } });
         expect((scene as BeachIntroScene).returnToDebugHub()).toBe(true);
         expect(order).toEqual([Scenes.HubWorld]);
-        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, expect.anything(), {});
+        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, {});
     });
 });

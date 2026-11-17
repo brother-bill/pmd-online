@@ -1,7 +1,9 @@
 import type { BlueprintDef, CellKind } from '../../config/restaurant/blueprints';
 import { blueprintKinds } from '../../lib/kitchen/kitchen-grid';
-import type { KitchenLayout, LayoutVerdict } from '../../lib/kitchen/kitchen-layout';
-import { owned, validateLayout } from '../../lib/kitchen/kitchen-layout';
+import type { KitchenLayout } from '../../lib/kitchen/kitchen-layout';
+import type { LayoutVerdict } from '../../lib/kitchen/kitchen-layout-validator';
+import { owned } from '../../lib/kitchen/kitchen-layout';
+import { validateLayout } from '../../lib/kitchen/kitchen-layout-validator';
 import { clamp } from '../../../../shared/lib/util/clamp';
 
 /**

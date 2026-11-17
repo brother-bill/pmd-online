@@ -1,5 +1,5 @@
-import * as registry from '../config/furniture-registry';
-import type { FurnitureDef } from '../config/furniture-registry';
+import * as registry from '../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { ObjectFrameType } from '../../../shared/types/dungeon-object-types';
 import { reconcileRooms } from './layout-reconcile';
 import { EXTERIOR_ID, slotCap } from './placement';

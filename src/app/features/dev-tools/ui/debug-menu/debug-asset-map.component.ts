@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AssetService } from '../../../../core/services/asset.service';
-import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
+import { AssetGalleryService } from '../../services/gallery/asset-gallery.service';
 import { ITEM_REGISTRY, describeItem } from '../../../../shared/config/item-registry';
 import { STATUS_META } from '../../../dungeon/lib/turn-system/status-engine';
 import type { StatusType } from '../../../dungeon/lib/turn-system/entity-types';

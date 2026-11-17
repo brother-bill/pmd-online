@@ -1,4 +1,4 @@
-import { setGameplayRng } from '../../dungeon/lib/rng';
+import { setGameplayRng } from '../../../shared/lib/util/rng';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PartyVoteResolver } from './party-vote';
 

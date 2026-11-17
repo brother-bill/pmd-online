@@ -7,14 +7,14 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { GROUND_TIMBER } from './district-ground-surfaces';
 import { loadGroundSurfaceTimber } from './district-ground-surfaces-renderer';
-import { readGroundSurfaces } from './district-ground-surfaces';
+import { readGroundSurfaces } from './district-map';
 import { DistrictAmbience, readAmbiencePixels } from './ambience/district-ambience';
 import type { DistrictAmbienceOptions } from './ambience/district-ambience';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import type { DistrictWorldArt } from './district-descriptor';
 import {
     districtTextureLedger, districtTexturePrefixes, formatTextureSweep, sweepDistrictTextures, textureRows,
-} from './district-texture-budget';
+} from '../../../../shared/lib/rendering/district-texture-budget';
 import { DistrictLighting, DistrictLightingVisit } from './district-lighting';
 import { TownLightingService } from '../../services/town-lighting.service';
 import type { LightingFrame, LightingProfile, LightingTarget, LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
@@ -23,16 +23,16 @@ import { setPokemonBaseTint } from '../../../dungeon/lib/dungeon-player/pmd-anim
 import { chatBubbleAnchor } from '../../../multiplayer/lib/chat/bubble-anchor';
 import { overheadStackFor, type OverheadStack } from '../../../multiplayer/lib/chat/overhead-stack';
 import type Phaser from 'phaser';
-import { SceneLoadCancelled, SceneLoadVisit } from '../../../dungeon/lib/scene-load-visit';
+import { SceneLoadCancelled, SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
 import { AppearanceService } from '../../../../core/services/appearance/appearance.service';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { inject, isDevMode } from '@angular/core';
 import { BaseScene } from '../../../../core/scenes/base/base.scene';
-import { HubWorldPlayer } from '../../../../shared/class/HubWorldPlayer';
+import { HubWorldPlayer } from '../../lib/walker/HubWorldPlayer';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { StorySayService } from '../../../../core/services/dialog/story-say.service';
+import { StorySayService } from '../../../story/services/story-say.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { MusicService } from '../../../../core/services/music/music.service';
@@ -126,7 +126,6 @@ import { worldToTile } from '../../../dungeon/config/dungeon.config';
 import {
     DISTRICT_DEPTHS,
     SHADOW_DEPTH_GAP,
-    addPaintingFrame,
     addWorldText,
     districtPropDepth,
     fadeCameraToBlack,
@@ -137,6 +136,7 @@ import {
     obstacleShapes,
     sortMonByFeet,
 } from './district-plumbing';
+import { addPaintingFrame } from './district-painting-frame';
 import { refreshWorldTextZoom, gameOf } from '../../../../shared/lib/canvas-text/canvas-text';
 import { makeWorldTextReadable } from '../../../../shared/lib/canvas-text/screen-text-size';
 import { letterboxFitZoom, mountLetterboxBackdrop } from './district-letterbox';
@@ -150,7 +150,7 @@ import { deltaToDir } from '../../../dungeon/lib/grid-util';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import { RaidScheduleService } from '../../../dungeon/services/raid-schedule.service';
-import { runDisplayName } from '../../../../shared/config/run-display-name';
+import { runDisplayName } from '../../../story/config/run-display-name';
 import { townPose } from '../../../multiplayer/lib/presence-pose';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { Scenes } from '../../../../shared/enums/scenes';
@@ -936,9 +936,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             if (!recovered) return failed();
             if (this.scene.key !== Scenes.Plot && await this.save.getStoryFlag('tutorial-skip-home-pending')) {
                 if (!owned()) return false;
-                const { PlotScene } = await import('../../../home/scenes/plot.scene');
-                if (!owned()) return false;
-                const key = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);
+                const key = await this.ensureScene(Scenes.Plot);
                 if (owned()) this.transitionToKey(key, {});
                 return false;
             }

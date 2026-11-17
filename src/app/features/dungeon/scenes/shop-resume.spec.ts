@@ -8,7 +8,7 @@ import { resumeFrozenRaid } from '../../town/scenes/hub-world/frozen-raid';
 import { DungeonRunService } from '../services/dungeon-run.service';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
-import { DUNGEON_REGISTRY } from '../config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { AppEvents } from '../../../shared/events';
 

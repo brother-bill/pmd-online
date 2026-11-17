@@ -4,7 +4,7 @@ import { processAssetMirror } from '../helpers/asset-mirror';
 import { enterNorth } from '../helpers/boot';
 import { openHubMenu } from '../helpers/hub-menu';
 import { nextFrame } from '../helpers/walk';
-import type { StadiumSpeciesLoads, StadiumSpriteSnapshot, StadiumSpriteViolation } from '../../src/app/core/services/test-api/stadium-sprite-diagnostics';
+import type { StadiumSpeciesLoads, StadiumSpriteSnapshot, StadiumSpriteViolation } from '../../src/app/shell/test-api/stadium-sprite-diagnostics';
 import { CLUB_DANCER_ANIMATIONS, CLUB_PLAYER_ANIMATIONS } from '../../src/app/features/rhythm/config/rhythm.config';
 
 interface Report { frames: number; actors: StadiumSpriteSnapshot[]; violations: StadiumSpriteViolation[] }

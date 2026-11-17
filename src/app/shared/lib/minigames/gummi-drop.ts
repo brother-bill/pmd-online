@@ -1,5 +1,5 @@
 import { getItemDef } from '../../config/item-registry';
-import { pick, randInt } from '../../../features/dungeon/lib/rng';
+import { pick, randInt } from '../util/rng';
 import type { MinigameCell, MinigameDef, MinigameOutcome, MinigameView } from './minigame-def';
 
 /**

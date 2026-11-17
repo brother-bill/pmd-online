@@ -1,7 +1,7 @@
 import { hashString } from '@singularity/pmd-contracts';
 
 import { BALANCE } from '../../config/balance.config';
-import { chance, freshSeed, mixSeed, pick, withSeededRng } from '../../../features/dungeon/lib/rng';
+import { chance, freshSeed, mixSeed, pick, withSeededRng } from '../util/rng';
 
 /**
  * Rock-paper-scissors: the rules, the set, and the opponent's hand

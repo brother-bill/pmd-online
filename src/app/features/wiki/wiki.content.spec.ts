@@ -14,20 +14,20 @@ import {
     XRAY_ITEMS, ZOOM_ITEMS,
 } from './wiki.content';
 import { enNode, enText } from '../../../testing/en-pack';
-import { CRAFT_RECIPES, CRAFT_STATIONS } from '../town/config/craft-recipes.config';
+import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes.config';
 import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { firstClearLevelCap } from '../dungeon/lib/progression/first-clear-cap';
 import { calculatePMDDamage } from '../../shared/lib/pokemon-data/pmd-damage';
 import { BALANCE } from '../../shared/config/balance.config';
 import { ITEM_REGISTRY, canZoomDungeon, minimapRevealsFor } from '../../shared/config/item-registry';
-import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidEnemyLevel, raidBossLevel } from '../dungeon/config/raid-config';
+import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidEnemyLevel, raidBossLevel } from '../../shared/config/raid-config';
 import { bossDropItem } from '../dungeon/lib/progression/rank-engine';
 import { RANK_TIERS } from '../../shared/config/rank.config';
-import { DUNGEON_REGISTRY, dungeonLevel } from '../dungeon/config/dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { REGIONS, THREADS } from '../town/config/regions.config';
 import { TOWN_FEATURES } from '../town/config/town-features';
-import { TRAP_DEFS } from '../dungeon/config/trap-table';
+import { TRAP_DEFS } from '../../shared/config/trap-table';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { STATUS_META } from '../dungeon/lib/turn-system/status-engine';

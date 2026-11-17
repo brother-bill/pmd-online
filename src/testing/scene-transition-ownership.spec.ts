@@ -5,7 +5,7 @@ vi.mock('phaser', async () => (await import('./phaser.mock')).phaserModuleMock()
 import { BaseScene } from '../app/core/scenes/base/base.scene';
 import { DistrictScene } from '../app/features/town/scenes/district/district.scene';
 import { Scenes } from '../app/shared/enums/scenes';
-import { SceneLoadCancelled } from '../app/features/dungeon/lib/scene-load-visit';
+import { SceneLoadCancelled } from '../app/core/scenes/base/scene-load-visit';
 import { SOUTH_DESCRIPTOR } from '../app/features/town/scenes/district/landing-stations';
 import { InteractableRegistry } from '../app/features/town/scenes/district/district-interactables';
 
@@ -19,6 +19,7 @@ function transitionOwner(registered = false) {
         load: { state: 0 },
         scene: { get: () => registered ? {} : undefined, add: vi.fn(), transition },
         injectableService: { createInjectableClass: () => ({}) },
+        sceneCatalog: { resolve: () => BaseScene },
         time: { delayedCall: (_delay: number, run: () => void) => {
             callbacks.push(run);
             return { remove };
@@ -30,7 +31,7 @@ function transitionOwner(registered = false) {
 describe('scene transition visit ownership', () => {
     it.each(['shutdown', 'destroy'])('settles a removed registration timer on %s without a stale transition', async event => {
         const owner = transitionOwner();
-        const work = owner.scene.transitionTo(Scenes.DistrictSouth, BaseScene, { from: 'square' });
+        const work = owner.scene.transitionTo(Scenes.DistrictSouth, { from: 'square' });
         expect(owner.scene.debugLifecycleTasks).toEqual(['transition']);
         const settled = owner.scene.settleDebugLifecycle();
         owner.scene.events.emit(event);
@@ -42,7 +43,7 @@ describe('scene transition visit ownership', () => {
         owner.callbacks[0]();
         await Promise.resolve();
         expect(owner.transition).not.toHaveBeenCalled();
-        const later = owner.scene.transitionTo(Scenes.DistrictSouth, BaseScene, { from: 'square' });
+        const later = owner.scene.transitionTo(Scenes.DistrictSouth, { from: 'square' });
         owner.callbacks[1]();
         await later;
         expect(owner.transition).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({

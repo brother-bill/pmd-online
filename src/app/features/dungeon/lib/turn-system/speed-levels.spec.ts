@@ -9,11 +9,11 @@ vi.mock('phaser', async () =>
 );
 
 import { CombatResolver } from './combat-resolver';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { createEntityStats } from './entity-stats-factory';
 import type { DamageTrace, DungeonEntity, TurnEngineContext } from './entity-types';
 import { logTexts, pushLog } from '../../../../../testing/log-text';
-import type { LogLine } from './log-line';
+import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 
 function makeEntity(
     overrides: Partial<DungeonEntity> & Pick<DungeonEntity, 'id' | 'speciesName'>,

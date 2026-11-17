@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { BaseScene } from '../../../../core/scenes/index';
+import { BaseScene } from '../../../../core/scenes/base/base.scene';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { TranslationService } from '@singularity/ngx-utils';
 import { TitleVideoService } from '../../../../core/services/title-video/title-video.service';

@@ -29,7 +29,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { ITEM_REGISTRY, getItemDef } from '../../../shared/config/item-registry';
 import { dungeonBuyPrice, dungeonSellPrice, dungeonShopStock } from './kecleon-shop.config';
 import type { DungeonShopEntry } from './kecleon-shop.config';
-import { hash32 } from '../lib/rng';
+import { hash32 } from '../../../shared/lib/util/rng';
 
 /**
  * What a stall sells. One per EoS keeper, and the union is closed: the

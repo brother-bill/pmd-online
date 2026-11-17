@@ -4,12 +4,13 @@ import { dishIngredients, getDish, isTimedDish } from '../../config/recipes.conf
 import { getBlueprint } from '../../config/restaurant/blueprints';
 import type { DayDef } from '../../config/restaurant/days.config';
 import { dayCookMenu, dayDishes } from '../../config/restaurant/days.config';
-import { chance, randInt } from '../../../dungeon/lib/rng';
+import { chance, randInt } from '../../../../shared/lib/util/rng';
 import { hashSerializable } from '../../../../shared/lib/minigames/minigame-def';
 import type { KitchenGrid, StationDef } from './kitchen-grid';
 import { cellChebyshev, compileKitchenGrid, isChefWay, platesFor } from './kitchen-grid';
 import type { KitchenLayout } from './kitchen-layout';
-import { layoutOf, owned, validateLayout } from './kitchen-layout';
+import { layoutOf, owned } from './kitchen-layout';
+import { validateLayout } from './kitchen-layout-validator';
 import { applyDay, modOf, shortageStock } from './kitchen-modifiers';
 import type { KitchenDir, KitchenHostInput, KitchenIntent, TickInput } from './kitchen-protocol';
 import { isHostInput } from './kitchen-protocol';

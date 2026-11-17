@@ -33,8 +33,8 @@ import { View3dTouchService } from '../../../../core/services/touch-device/view-
 import { TownLightingService } from '../../../town/services/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { keyName } from '../../../../shared/components/dialog/controls-dialog/controls-labels';
-import { View3dCameraToolsComponent, type View3dCameraTool } from '../../../../shared/components/overlays/view-3d/view-3d-camera-tools.component';
-import { View3dPinchHintComponent } from '../../../../shared/components/overlays/view-3d/view-3d-pinch-hint.component';
+import { View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
+import { View3dPinchHintComponent } from '../../ui/view-3d-hint/view-3d-pinch-hint.component';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { HOME_3D_WALK } from '../../config/home-3d-walk.config';
 import { INPUT_ACTIONS, type InputAction } from '../../../../shared/config/input-bindings.config';

@@ -9,7 +9,7 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { resultImpactDelayMs, type CombatResult } from './combat-resolver';
 import { AppEvents, EventBus } from '../../../../shared/events';
-import { logLine } from './log-line';
+import { logLine } from '../../../../shared/lib/log-line/log-line';
 
 function present(results: CombatResult[]): void {
     const engine = new TurnEngine(

@@ -11,7 +11,7 @@ import {
     COLOSSEUM_TYPE_CLASHES,
     type ColosseumArchetype,
 } from '../config/colosseum.config';
-import { mixSeed } from '../../dungeon/lib/rng';
+import { mixSeed } from '../../../shared/lib/util/rng';
 import { EnemyAI } from '../../dungeon/lib/turn-system/enemy-ai';
 import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import { filterImplementedMoves } from '../../dungeon/lib/turn-system/move-support';

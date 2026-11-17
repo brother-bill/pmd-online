@@ -1,9 +1,9 @@
 import type { TypeName } from '@pkmn/data';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { DungeonEntity, EntityStats, StatusType } from './entity-types';
-import { logLine, type AddMessage, type LogLine } from './log-line';
+import { logLine, type AddMessage, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import type { PPTracker } from './pp-tracker';
-import { pick } from '../rng';
+import { pick } from '../../../../shared/lib/util/rng';
 import { hasIqSkill, iqGroupFor, calcPMDTypeEffectiveness, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { who } from './log-ref';
 

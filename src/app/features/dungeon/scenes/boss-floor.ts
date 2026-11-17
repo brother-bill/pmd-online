@@ -7,12 +7,12 @@ import { bossEncounterScript, bossFirstMetFlag, bossStoryAlsoPlays, bossStoryBea
 import { crewHpScales, type DescentCrewMember } from '../../story/config/story-descents.config';
 import type { BossEncounterScript, BossVisit, EncounterMemory } from '../config/boss-encounters.config';
 import { DungeonConfig, tileToWorld } from '../config/dungeon.config';
-import type { BossScript, DungeonDef } from '../config/dungeon-registry';
+import type { BossScript, DungeonDef } from '../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
-import { PIT_BOSS_INTERVAL, PIT_ID } from '../config/pit-config';
+import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
-import { pickRaidRecruit } from '../config/raid-config';
+import { pickRaidRecruit } from '../../../shared/config/raid-config';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
 import { computeUiScaleVars } from '../../../shared/config/ui-scale.config';
 import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -54,7 +54,7 @@ import type { DungeonLoaderService } from '../lib/dungeon-renderer/dungeon-loade
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
 import type { DungeonStateManager } from '../lib/dungeon-state';
 import { bossRecruitChance, bossRecruitRoll, rankForRp } from '../lib/progression';
-import { floorSeedFrom } from '../lib/rng';
+import { floorSeedFrom } from '../../../shared/lib/util/rng';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import type { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
 import { keeperCastOf } from './cutscene-assets';
@@ -88,7 +88,7 @@ import type { EnemyCarry } from '../lib/turn-system';
 import type { AssetService } from '../../../core/services/asset.service';
 import type { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import type { DialogService } from '../../../core/services/dialog/dialog.service';
-import type { StorySayService } from '../../../core/services/dialog/story-say.service';
+import type { StorySayService } from '../../story/services/story-say.service';
 import type { DungeonRunService } from '../services/dungeon-run.service';
 import type { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -99,13 +99,13 @@ import type { FloorSyncService } from '../../multiplayer/services/floor-sync.ser
 import type { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { PartyVoteCancelledError, PartyVoteUnsupportedError } from '../../multiplayer/services/party-vote.service';
 import type { PartyVoteService } from '../../multiplayer/services/party-vote.service';
-import type { PhoneLayoutService } from '../../../core/services/phone-layout/phone-layout.service';
+import type { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
 import type { ProgressService } from '../../../core/services/progress/progress.service';
 import type { RegistryService } from '../../../core/services/registry/registry.service';
 import type { SaveService } from '../../../core/services/save/save.service';
 import type { StoryDirectorService } from '../../story/services/story-director.service';
 import type { StoryStateService } from '../../story/services/story-state.service';
-import type { TestApiHooks } from '../../../core/services/test-api/test-api-hooks.service';
+import type { TestApiHooks } from '../../dev-tools/services/test-api-hooks.service';
 import type { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import type {
     BossCutsceneContext,

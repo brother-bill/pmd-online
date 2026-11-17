@@ -1,7 +1,7 @@
 import { EnemyAI } from './enemy-ai';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
-import { setGameplayRng, resetGameplayRng } from '../rng';
+import { setGameplayRng, resetGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../../testing/en-pack';
-import { DUNGEON_REGISTRY } from '../../../../config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../../../../shared/config/dungeon-registry';
 import type { WildlifeEntry } from '../../../../lib/wildlife/wildlife-tiers';
 import { gateWildlife, revealTiers, visibleWildSpecies } from './wildlife';
 

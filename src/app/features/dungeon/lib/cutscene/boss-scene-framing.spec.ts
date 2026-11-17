@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import FRAMES from '../../../../../testing/fixtures/sprite-frame-sizes.json';
-import { DUNGEON_REGISTRY } from '../../config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import type { BossSceneReport } from '../../../../../testing/boss-scene-audit';
 import { AUDIT_SCREENS, auditBossScenes, pansIn } from '../../../../../testing/boss-scene-audit';
 

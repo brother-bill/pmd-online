@@ -8,7 +8,7 @@ import { StoryTextDialogComponent } from './story-text-dialog.component';
 import type { StoryTextData } from './story-text-dialog.component';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
-import { providePmdSoundFx } from '../../../../../shared/providers/pmd-sound-fx.provider';
+import { providePmdSoundFx } from '../../../../../shell/pmd-sound-fx.provider';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
 import { AudioSettingsService } from '../../../../../core/services/audio-settings/audio-settings.service';
 import { UI_SFX_ASSETS, UI_SFX_VOLUME, queueUiSfx } from '../../../../../shared/config/ui-sfx.config';
@@ -214,7 +214,7 @@ describe('UI blips are loaded once, game-globally', () => {
 
     it('the preloader is the one place that queues them', () => {
         const preloader = readFileSync(
-            join(SRC, 'core/scenes/preloader/preloader.scene.ts'),
+            join(SRC, 'shell/scenes/preloader/preloader.scene.ts'),
             'utf8',
         );
         expect(preloader).toContain('queueUiSfx(');

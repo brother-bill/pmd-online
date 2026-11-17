@@ -1,9 +1,9 @@
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { DIRECTION_OFFSETS } from '../grid-util';
-import { pick } from '../rng';
+import { pick } from '../../../../shared/lib/util/rng';
 import type { DungeonEntity, GridPosition } from './entity-types';
 import { iqNontraitor } from './iq-skills';
-import type { AddMessage } from './log-line';
+import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import { who } from './log-ref';
 
 /** What a confusion roll needs from whoever is asking. */

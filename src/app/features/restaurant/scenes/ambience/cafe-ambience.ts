@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { WALKER_BODY_DY } from '../../../../shared/class/walker-body';
-import { freshSeed } from '../../../dungeon/lib/rng';
+import { freshSeed } from '../../../../shared/lib/util/rng';
 import type { KitchenGrid } from '../../lib/kitchen/kitchen-grid';
 import { compileKitchenGrid } from '../../lib/kitchen/kitchen-grid';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';

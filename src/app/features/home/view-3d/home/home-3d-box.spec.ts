@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
+import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import { furniture3dKind } from '../../lib/furniture-3d-kind';
 import type { PlacedItem, RoomLayout } from '../../lib/placement';
 import { home3dPiece, HOME_3D_WORLD_PER_PX, type Home3dBox } from './home-3d-layout';

@@ -7,7 +7,7 @@ import { DatabaseService } from '../../../core/services/database/database.servic
 import type { PmdProfile } from '../../../core/services/database/database.service';
 import { FakeCollection } from '../../../core/services/database/database.testing';
 import { blackjackRound } from '../../../shared/lib/minigames/casino';
-import { resetGameplayRng, setGameplayRng } from '../../dungeon/lib/rng';
+import { resetGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
 
 function setup(seed: Partial<PmdProfile> = {}) {
     TestBed.resetTestingModule();

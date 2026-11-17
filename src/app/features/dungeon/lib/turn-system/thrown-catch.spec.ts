@@ -18,7 +18,7 @@ import { EventBus, AppEvents } from '../../../../shared/events';
 import type { EventMap } from '../../../../shared/events/event-types';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
 import type { DungeonTurnStore } from './dungeon-turn.store';
-import { toLogLine, type LogLine, type LogParams } from './log-line';
+import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 
 /**
  * Thrown food between teammates (owner report 2026-09-25): "I threw an Apple

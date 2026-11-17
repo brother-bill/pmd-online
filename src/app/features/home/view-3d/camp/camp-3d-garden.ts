@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { PlotFacts, PlotGardenFrame, PlotPoint } from '../../services/camp-3d-walk.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { getFurnitureDef } from '../../config/furniture-registry';
+import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { CELL_PX } from '../../lib/furniture-draw';
 import { flowerLook } from '../../lib/garden';
 import { footprintSize, type RoomLayout } from '../../lib/placement';

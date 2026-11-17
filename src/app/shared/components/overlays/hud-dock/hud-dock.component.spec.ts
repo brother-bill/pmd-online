@@ -255,7 +255,7 @@ describe('HudDockComponent — its sizing and its mount point', () => {
     });
 
     it('is mounted once, inside the canvas box, after the HUD overlay', () => {
-        const html = read('src/app/core/components/phaser-game/phaser-game.component.html');
+        const html = read('src/app/shell/phaser-game/phaser-game.component.html');
         expect([...html.matchAll(/<app-hud-dock/g)]).toHaveLength(1);
         const container = html.slice(html.indexOf('<div id="game-container">'), html.indexOf('</div>\n<!-- Virtual gamepad'));
         expect(container).toContain('<app-hud-dock />');

@@ -9,7 +9,7 @@ import { PartySessionService } from '../../../../multiplayer/services/party-sess
 import { TableSessionService } from '../../../../multiplayer/services/table-session.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
-import { getFurnitureDef } from '../../../../home/config/furniture-registry';
+import { getFurnitureDef } from '../../../../../shared/config/furniture-registry';
 import { YARD_GAMES } from '../../../../../shared/lib/minigames/yard-games';
 import { personasFor } from '../../../config/yard-personas';
 import { homeTableOpening, resolveHomeInteract } from '../../../../home/lib/home-interact';

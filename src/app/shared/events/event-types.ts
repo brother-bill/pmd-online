@@ -1,5 +1,5 @@
 import type { DungeonGenerationResult } from '../types/dungeon-generation';
-import type { ScreenFlashPreset } from '../../features/dungeon/lib/screen-flash';
+import type { ScreenFlashPreset } from '../lib/rendering/screen-flash';
 import type { LevelUpSummary } from '../../features/dungeon/lib/progression/level-up-summary';
 
 export const AppEvents = {

@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { DUNGEON_REGISTRY, type SpawnEntry } from '../../config/dungeon-registry';
+import { DUNGEON_REGISTRY, type SpawnEntry } from '../../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../config/dungeon-spawn-tables.generated';
 import { speciesInTier, tierForRatio, tierWildlife, wildlifeTiers, WILD_TIERS } from './wildlife-tiers';
 

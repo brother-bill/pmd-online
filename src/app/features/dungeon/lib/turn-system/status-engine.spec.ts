@@ -16,7 +16,7 @@ import {
 import type { DungeonEntity, StatusType } from './entity-types';
 import type { TypeName } from '@pkmn/data';
 import { logTexts, pushLog } from '../../../../../testing/log-text';
-import { entityRef, toLogLine, type LogLine } from './log-line';
+import { entityRef, toLogLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';

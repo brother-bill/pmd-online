@@ -14,7 +14,7 @@ import { CombatResolver } from './combat-resolver';
 import { createEntityStats } from './entity-stats-factory';
 import type { PPTracker } from './pp-tracker';
 import type { EntityAction } from './entity-types';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { LINK_BOX_ITEM_ID } from '../../../../shared/config/item-registry';
 import { logText } from '../../../../../testing/log-text';

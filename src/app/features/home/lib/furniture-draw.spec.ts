@@ -2,8 +2,8 @@ import type Phaser from 'phaser';
 import { ensureTurnaroundRegions } from '../scenes/placed-props';
 import { propKey } from '../scenes/interior-set';
 import { describe, expect, it, vi } from 'vitest';
-import { getFurnitureDef } from '../config/furniture-registry';
-import type { FurnitureDef } from '../config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     CELL_PX,
     floorTopDrawBox,

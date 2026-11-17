@@ -182,7 +182,7 @@
     {
         "file": "src/app/features/town/services/market-save-isolation.spec.ts",
         "find": "            'features/dev-tools/services/map-preview.service.ts',\n            'core/services/sync/sync.service.ts',\n            'core/services/test-api/test-api.service.ts',\n            'features/story/services/story-dev.service.ts',",
-        "replace": "            'core/services/sync/sync.service.ts',\n            'core/services/test-api/test-api.service.ts',\n            'features/dev-tools/services/map-preview.service.ts',\n            'features/story/services/story-dev.service.ts',"
+        "replace": "            'core/services/sync/sync.service.ts',\n            'features/dev-tools/services/map-preview.service.ts',\n            'features/story/services/story-dev.service.ts',\n            'shell/test-api/test-api.service.ts',"
     },
     {
         "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",
@@ -232,12 +232,7 @@
     {
         "file": "src/app/core/services/test-api/test-api-chunk.spec.ts",
         "find": "join(SRC, 'app/core/services/debug-tools/debug-tools.service.ts')",
-        "replace": "join(SRC, 'app/features/dev-tools/services/debug-tools.service.ts')"
-    },
-    {
-        "file": "scripts/validate-story-keys.ts",
-        "find": "join(SRC, 'app', 'shared', 'config', 'furniture-registry.ts')",
-        "replace": "join(SRC, 'app', 'features', 'home', 'config', 'furniture-registry.ts')"
+        "replace": "join(SRC, 'app/shell/test-api-loader.ts')"
     },
     {
         "file": "scripts/validate-story-keys.ts",
@@ -278,16 +273,6 @@
         "file": "scripts/generate-recruit-data.ts",
         "find": "    'shared',\n    'lib',\n    'dungeon',\n    'progression',",
         "replace": "    'features',\n    'dungeon',\n    'lib',\n    'progression',"
-    },
-    {
-        "file": "scripts/audit-item-assets.ts",
-        "find": "...[...read('furniture-registry.ts').matchAll(/\\bitemTexture:",
-        "replace": "...[...read('../../features/home/config/furniture-registry.ts').matchAll(/\\bitemTexture:"
-    },
-    {
-        "file": "scripts/audit-item-assets.ts",
-        "find": "            ...read('furniture-registry.ts').matchAll(",
-        "replace": "            ...read('../../features/home/config/furniture-registry.ts').matchAll("
     },
     {
         "file": "scripts/audit-item-assets.ts",

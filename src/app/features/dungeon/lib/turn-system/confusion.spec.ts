@@ -11,7 +11,7 @@ import { CombatResolver } from './combat-resolver';
 import { PlayerEntityAdapter } from './player-entity-adapter';
 import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
-import { setGameplayRng, resetGameplayRng, seedGameplayRng } from '../rng';
+import { setGameplayRng, resetGameplayRng, seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { createEntityStats } from './entity-stats-factory';
 import type {
     ConfusionRedirect,

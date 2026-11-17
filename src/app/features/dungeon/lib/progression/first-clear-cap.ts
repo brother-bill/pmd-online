@@ -1,6 +1,6 @@
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { recommendedLevel, type DungeonDef } from '../../config/dungeon-registry';
+import { recommendedLevel, type DungeonDef } from '../../../../shared/config/dungeon-registry';
 import { levelSyncRow } from '../dojo/level-sync';
 import type { EntityStats } from '../turn-system/entity-types';
 import { levelForXp, xpForLevel } from './xp-engine';

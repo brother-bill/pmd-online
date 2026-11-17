@@ -13,7 +13,7 @@ import type {
     TurnEngineContext,
 } from './entity-types';
 import type { EntityGrid } from './entity-grid';
-import type { LogLine } from './log-line';
+import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
 import { STATUS_ACTIONS, showsSleepPose, walkBlocker } from './status-engine';

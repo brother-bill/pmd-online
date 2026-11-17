@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
     CANDIDATE_TYPES,
@@ -31,7 +31,6 @@ import {
     type PeerConnectionSink,
 } from '../lib/observed-peer-connection';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
-import { FloorSyncService } from './floor-sync.service';
 
 /** Round trips kept per peer for `summary()` — the party service keeps as many. */
 const RTT_SAMPLES_KEPT = 12;
@@ -145,8 +144,8 @@ export interface MpLogSummary {
  *    closing, peers joining and leaving, and round-trip samples.
  *  - Every `mplog` line lands here as a `sys` entry, whether or not the
  *    console is on (`attachMpLogSink`).
- *  - This service watches `FloorSyncService`'s host, desync and recovering
- *    signals itself, so floor sync is logged without being edited.
+ *  - `FloorSyncService` reports its host, desync and recovering signals
+ *    (`noteFloor`): floor sync depends on the log, never the reverse.
  *  - Connectivity (doc 52 §4): every party peer connection reports through
  *    `peerConnectionClass()`, Trystero's `rtcPolyfill`; the TURN fetch, the
  *    relay sockets, the page lifecycle and the rejoin through their own
@@ -157,7 +156,6 @@ export interface MpLogSummary {
  */
 @Injectable({ providedIn: 'root' })
 export class MpEventLogService {
-    private readonly injector = inject(Injector);
     private readonly crashReports = inject(CrashReportService);
     private attemptOrdinal = 0;
     private readonly _attemptsRecorded = signal(0);
@@ -481,16 +479,6 @@ export class MpEventLogService {
             clearTimeout(this.pendingPaired?.timer);
             for (const drop of this.linkDrops.values()) clearTimeout(drop.timer);
         });
-        // Resolved lazily: floor sync injects the party session, which
-        // injects this log — the same cycle PartySessionService breaks for
-        // DungeonRunService.
-        effect(() => {
-            const floor = untracked(() => this.injector.get(FloorSyncService));
-            const host = floor.hostId();
-            const desync = floor.desync();
-            const recovering = floor.recovering();
-            untracked(() => this.noteFloor(host, desync, recovering));
-        });
     }
 
     /** A copy of the log, oldest first — what a report attaches. */
@@ -721,7 +709,12 @@ export class MpEventLogService {
         if (report.route) this.flushPaired(peer);
     }
 
-    private noteFloor(host: string | null, desync: string | null, recovering: boolean): void {
+    /**
+     * Floor sync's state as it stands: its host, the reason for a desync and
+     * whether it is recovering. `FloorSyncService` calls this whenever one of
+     * them changes; only a change is logged or counted.
+     */
+    noteFloor(host: string | null, desync: string | null, recovering: boolean): void {
         if (host !== this.floorHost) {
             if (host !== null && this.floorHost !== null) this.hostChanges += 1;
             if (host !== null) {

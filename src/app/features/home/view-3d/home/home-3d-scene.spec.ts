@@ -7,7 +7,7 @@ import { Home3dScene, type Home3dSceneOptions } from './home-3d-scene';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../config/home-3d.config';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { HOME_3D_WALK, home3dWalkFollowX } from '../../config/home-3d-walk.config';

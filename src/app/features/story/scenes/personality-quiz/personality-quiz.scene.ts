@@ -1,7 +1,6 @@
 import { inject } from '@angular/core';
-import { BaseScene } from '../../../../core/scenes/index';
+import { BaseScene } from '../../../../core/scenes/base/base.scene';
 import { MenuControllerService } from '../../../../core/services/menu/menu-controller.service';
-import { HubWorldScene } from '../../../../core/scenes/index';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DatabaseService } from '../../../../core/services/database/database.service';
@@ -20,11 +19,10 @@ import { PartnerSelectDialogComponent } from '../../ui/dialog/partner-select-dia
 import type { PartnerSelectData } from '../../ui/dialog/partner-select-dialog/partner-select-dialog.component';
 
 import { quizExit } from './quiz-return';
-import { BeachIntroScene } from '../beach-intro/beach-intro.scene';
 import { beachOwed } from '../beach-intro/intro-owed';
 import { StoryStateService } from '../../services/story-state.service';
 import type { PersonalityQuizSceneData, QuizReturn } from './quiz-return';
-import { shuffleInPlace } from '../../../dungeon/lib/rng';
+import { shuffleInPlace } from '../../../../shared/lib/util/rng';
 
 export class PersonalityQuizScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -253,9 +251,9 @@ export class PersonalityQuizScene extends BaseScene {
         // Partner to find the hero there; without one (the pick failed to
         // save) the square is the only place to arrive.
         if ((await beachOwed(this.storyState, this.saveService)) !== null) {
-            await this.transitionTo(Scenes.BeachIntro, BeachIntroScene);
+            await this.transitionTo(Scenes.BeachIntro);
             return;
         }
-        await this.transitionTo(Scenes.HubWorld, HubWorldScene);
+        await this.transitionTo(Scenes.HubWorld);
     }
 }

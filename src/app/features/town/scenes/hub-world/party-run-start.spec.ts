@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { Mission } from '@singularity/pmd-contracts';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import type { MissionOfferCollection } from '../../../multiplayer/services/party-session.service';
-import { DUNGEON_REGISTRY } from '../../../dungeon/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { startPartyRun, type PartyRunStartDeps } from './party-run-start';
 

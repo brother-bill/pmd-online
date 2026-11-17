@@ -19,8 +19,8 @@ import {
     FURNITURE_REGISTRY,
     getFurnitureDef,
     nextRotation,
-} from '../config/furniture-registry';
-import type { FurnitureDef } from '../config/furniture-registry';
+} from '../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     getSwatchDef,
     sanitizeSwatchRef,

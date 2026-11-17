@@ -1,4 +1,4 @@
-import type { BeamManifest, SheetManifest } from '../app/features/dungeon/lib/sheets/sheet-manifest';
+import type { BeamManifest, SheetManifest } from '../app/shared/lib/rendering/sheet-manifest';
 
 /**
  * Fixture manifests for the flat sheet categories (design doc 30 §3).

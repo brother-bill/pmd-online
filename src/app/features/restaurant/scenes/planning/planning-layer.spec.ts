@@ -4,7 +4,7 @@ import { getBlueprint } from '../../config/restaurant/blueprints';
 import { CAFE_ATLAS } from '../../config/restaurant/cafe-furniture';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
 import { layoutOf } from '../../lib/kitchen/kitchen-layout';
-import type { LayoutVerdict } from '../../lib/kitchen/kitchen-layout';
+import type { LayoutVerdict } from '../../lib/kitchen/kitchen-layout-validator';
 import type { KitchenLayerContext } from '../kitchen-layers';
 import { restaurantLayout, roomShape } from '../restaurant-map';
 import type { EditorAction, EditorContext, EditorEcho, LayoutDraft } from './index';

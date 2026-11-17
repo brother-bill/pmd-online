@@ -10,7 +10,7 @@ vi.mock('phaser', async () =>
 
 import { CombatResolver } from './combat-resolver';
 import { EventBus, AppEvents } from '../../../../shared/events';
-import { gameplayRng, resetGameplayRng, seedGameplayRng, setGameplayRng } from '../rng';
+import { gameplayRng, resetGameplayRng, seedGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { createEntityStats } from './entity-stats-factory';
 import { calculatePMDDamage } from '../../../../shared/lib/pokemon-data';
 import type { DamageTrace, DungeonEntity, TurnEngineContext } from './entity-types';

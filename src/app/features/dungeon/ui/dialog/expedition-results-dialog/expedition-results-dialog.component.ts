@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import type { Mission } from '@singularity/pmd-contracts';
-import { getCraftRecipe } from '../../../../town/config/craft-recipes.config';
+import { getCraftRecipe } from '../../../../../shared/config/craft-recipes.config';
 import { wardrobeKey } from '../../../../../shared/config/accessories.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';

@@ -40,8 +40,6 @@ import { Scenes } from '../../../../shared/enums/scenes';
 // The concrete scenes this map hands off to, imported directly rather than
 // through `scenes/index` — the barrel exports this file too, and a cycle
 // through it resolves to `undefined` at construction time.
-import { DungeonScene } from '../../../dungeon/scenes/dungeon.scene';
-import { PersonalityQuizScene } from '../../../story/scenes/personality-quiz/personality-quiz.scene';
 import type { PersonalityQuizSceneData } from '../../../story/scenes/personality-quiz/quiz-return';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
@@ -55,7 +53,7 @@ import { dailySpecial } from '../../../restaurant/scenes/daily-special';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { stillFrameName } from '../../../dungeon/lib/sheets/animated-prop';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
-import { TeamLogDialogComponent } from '../../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
+import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { KecleonShopDialogComponent } from '../../ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { TableDialogComponent } from '../../ui/dialog/table-dialog/table-dialog.component';
 import { CasinoDialogComponent } from '../../ui/dialog/casino-dialog/casino-dialog.component';
@@ -516,9 +514,7 @@ export class GuildGroundsScene extends DistrictScene {
             await this.sayStory([this.storyText(`${getTownFeature('restaurant').keyBase}.closed`)]);
             return;
         }
-        await this.transitionToLazy(Scenes.Restaurant,
-            () => import('../../../restaurant/scenes/restaurant.scene').then(m => m.RestaurantScene),
-            { from: this.scene.key });
+        await this.transitionToLazy(Scenes.Restaurant, { from: this.scene.key });
     }
 
     // ─── Marowak's Colosseum (doc 64 §7) ───
@@ -575,9 +571,7 @@ export class GuildGroundsScene extends DistrictScene {
             return;
         }
         if (!this.scene.isActive()) return;
-        await this.transitionToLazy(Scenes.Colosseum,
-            () => import('../../../colosseum/scenes/colosseum.scene').then(m => m.ColosseumScene),
-            { from: this.scene.key });
+        await this.transitionToLazy(Scenes.Colosseum, { from: this.scene.key });
     }
 
     // ─── the Stadium's doorway (doc 32 §7) ───
@@ -768,9 +762,7 @@ export class GuildGroundsScene extends DistrictScene {
             // player back to whatever key opened it, so arriving from the
             // Guild Grounds returns to the Guild Grounds rather than the hub.
             case 'stadium': {
-                await this.transitionToLazy(Scenes.Club,
-                    () => import('../../../rhythm/scenes/club.scene').then(m => m.ClubScene),
-                    { from: this.scene.key });
+                await this.transitionToLazy(Scenes.Club, { from: this.scene.key });
                 return;
             }
             case 'restaurant':
@@ -824,7 +816,7 @@ export class GuildGroundsScene extends DistrictScene {
                 // quiz's own first-run exit happens to point. The spawn name
                 // is this scene's key on the far side — `from` — so
                 // `NORTH_DESCRIPTOR.spawns` picks the pitch outside the tent.
-                await this.transitionTo(Scenes.PersonalityQuiz, PersonalityQuizScene, {
+                await this.transitionTo(Scenes.PersonalityQuiz, {
                     returnTo: { scene: this.scene.key, spawn: Scenes.PersonalityQuiz },
                 } satisfies PersonalityQuizSceneData);
             });
@@ -913,7 +905,7 @@ export class GuildGroundsScene extends DistrictScene {
             return 'blocked';
         }
         this.dialogService.closeAll();
-        await this.transitionTo(Scenes.Dungeon, DungeonScene);
+        await this.transitionTo(Scenes.Dungeon);
         return 'started';
     }
 

@@ -26,7 +26,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
-import { getFurnitureDef } from '../src/app/features/home/config/furniture-registry.ts';
+import { getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
 import { scoreFrontCandidate, scoreTurnCandidate } from '../src/app/features/home/lib/redraw-candidate.ts';
 import { decodePng } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
 

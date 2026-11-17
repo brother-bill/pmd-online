@@ -7,7 +7,7 @@ vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import { CombatResolver } from './combat-resolver';
-import { setGameplayRng, resetGameplayRng } from '../rng';
+import { setGameplayRng, resetGameplayRng } from '../../../../shared/lib/util/rng';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 

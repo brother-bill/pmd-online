@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
 import { AppEvents } from '../../../shared/events';
-import { TrapType, trapObjectKey } from '../config/trap-table';
+import { TrapType, trapObjectKey } from '../../../shared/config/trap-table';
 
 /**
  * A sprung trap gets a sprite on its tile (doc 30 §1.2; the drawing half of

@@ -23,7 +23,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
-import { DUNGEON_REGISTRY } from '../src/app/features/dungeon/config/dungeon-registry.ts';
+import { DUNGEON_REGISTRY } from '../src/app/shared/config/dungeon-registry.ts';
 import {
     composeGateThumb,
     gateThumbPath,

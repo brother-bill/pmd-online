@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
-import type { DungeonDef } from '../../dungeon/config/dungeon-registry';
+import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import {
     SetOutDialogComponent,
     type SetOutResult,

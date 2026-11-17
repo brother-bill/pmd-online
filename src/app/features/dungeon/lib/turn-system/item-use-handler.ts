@@ -32,14 +32,14 @@ import {
     iqPierceHurler,
     iqGapProber,
 } from './iq-skills';
-import { chance, pick } from '../rng';
+import { chance, pick } from '../../../../shared/lib/util/rng';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import { DIRECTION_OFFSETS } from '../grid-util';
 import { itemThrowPath, thrownItemRest } from './item-throw-path';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { CombatResolver } from './combat-resolver';
-import { logLine, type LogLine } from './log-line';
+import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import type { PeerItemFlight, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';

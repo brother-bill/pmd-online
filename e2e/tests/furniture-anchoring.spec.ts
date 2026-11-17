@@ -1,7 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { assetsReachable } from '../helpers/boot';
-import { getFurnitureDef } from '../../src/app/features/home/config/furniture-registry';
+import { getFurnitureDef } from '../../src/app/shared/config/furniture-registry';
 
 /**
  * Furniture that reads like furniture (design doc 31 §2.3, ticket D2).

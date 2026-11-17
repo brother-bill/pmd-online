@@ -1,4 +1,4 @@
-import { getDungeonById } from '../../../config/dungeon-registry';
+import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
 import type { RegionDef } from '../../../../town/config/regions.config';
 import { REGIONS } from '../../../../town/config/regions.config';
 import type { ActiveGateEvent } from '../../../config/gate-events';

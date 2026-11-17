@@ -1,5 +1,5 @@
 import { DUNGEON_SPAWN_TABLES } from './dungeon-spawn-tables.generated';
-import { DUNGEON_REGISTRY } from './dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 
 describe('unified dungeon spawn format (doc 16)', () => {
     const all = Object.values(DUNGEON_SPAWN_TABLES).flat();

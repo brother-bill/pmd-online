@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { DarknessLevel } from '../../config/dungeon-registry';
+import type { DarknessLevel } from '../../../../shared/config/dungeon-registry';
 import type { GridPosition } from '../turn-system/entity-types';
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getHouse } from '../../../shared/config/house-registry';
+import { getHouse } from '../config/house-registry';
 import { CELL_PX } from '../lib/furniture-draw';
 import {
     boundHomeSnapshot,

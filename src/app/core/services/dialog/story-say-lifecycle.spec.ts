@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { DialogService } from './dialog.service';
-import { StorySayService } from './story-say.service';
+import { StorySayService } from '../../../features/story/services/story-say.service';
 
 describe('StorySayService visit ownership', () => {
     afterEach(() => { TestBed.resetTestingModule(); vi.useRealTimers(); });

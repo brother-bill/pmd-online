@@ -8,7 +8,7 @@ import { parkedDescentBeat } from './parked-descent';
 import { startPartyRun, type PartyRunStartDeps } from './party-run-start';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
-import { getDungeonById, type DungeonDef } from '../../../dungeon/config/dungeon-registry';
+import { getDungeonById, type DungeonDef } from '../../../../shared/config/dungeon-registry';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 
 /**

@@ -1,7 +1,7 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { HouseDef, HouseDoorPose, HouseVisualDef } from '../../../shared/config/house-registry';
-import { sheetFrameName } from '../../dungeon/lib/sheets/sheet-manifest';
-import type { SheetEntry } from '../../dungeon/lib/sheets/sheet-manifest';
+import type { HouseDef, HouseDoorPose, HouseVisualDef } from '../config/house-registry';
+import { sheetFrameName } from '../../../shared/lib/rendering/sheet-manifest';
+import type { SheetEntry } from '../../../shared/lib/rendering/sheet-manifest';
 
 /**
  * The authored house sheets (`HouseDef.visual`), as the runtime may trust

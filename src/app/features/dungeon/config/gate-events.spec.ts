@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getDungeonById } from './dungeon-registry';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { GATE_EVENTS, activeGateEvents, isDayWithin, type GateEventDef } from './gate-events';
 
 describe('GATE_EVENTS (G6)', () => {

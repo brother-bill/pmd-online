@@ -1,6 +1,6 @@
 import { getPersona } from '../../../features/town/config/yard-personas';
 import type { YardPersona } from '../../../features/town/config/yard-personas';
-import { gameplayRng, withSeededRng } from '../../../features/dungeon/lib/rng';
+import { gameplayRng, withSeededRng } from '../util/rng';
 import { CHESS } from './chess/chess';
 import { CONCENTRATION } from './concentration';
 import { GUMMI_DROP } from './gummi-drop';

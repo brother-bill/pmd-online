@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../testing/en-pack';
-import { DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
 import { GATE_EVENTS } from '../../../config/gate-events';
 import { REGIONS, type RegionDef } from '../../../../town/config/regions.config';
 import { CAMPAIGN_ROUTE, routeActStates } from '../../../../story/lib/campaigns/campaign-route';

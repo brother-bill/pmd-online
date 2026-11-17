@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { StoryScript } from '../../story/lib/story-script';
-import { setGameplayRng } from '../lib/rng';
+import { setGameplayRng } from '../../../shared/lib/util/rng';
 import { bossEncounter, GUARDIAN_TEMPLATE_SHORT } from '../config/boss-encounters.config';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import type { BossEncounterContext, BossPartyChoice } from './boss-cutscene';

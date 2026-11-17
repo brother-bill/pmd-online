@@ -22,7 +22,7 @@ import { DANGER_RANGE_TILES } from '../../../multiplayer/lib/floor-state';
 import { TurnClockAnnouncer, visibleTurnClocks } from '../../../multiplayer/lib/turn-clock';
 import { teamLetter, teamShape } from '../../../multiplayer/lib/dojo-ruleset';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { openStatusPanel } from '../../../../shared/components/dialog/status-panel-dialog/status-panel-dialog.component';
+import { openStatusPanel } from '../dialog/status-panel-dialog/status-panel-dialog.component';
 import {
     CONNECTION_CHIP_KEY,
     CONNECTION_TEXT,
@@ -34,11 +34,11 @@ import { rankBadgeView } from '../../../../shared/config/rank.config';
 import { REGISTERED_LABEL_KEY, UNREGISTERED_LABEL_KEY } from '../../../../shared/config/registry.config';
 import { locationLabelFor } from '../../../multiplayer/lib/location-label';
 import { parsePresenceStatuses } from '../../../multiplayer/lib/party-status';
-import { statusNameKey } from '../../../../shared/lib/status/status-name';
+import { statusNameKey } from '../../lib/status/status-name';
 import type { StatusType } from '../../lib/turn-system';
 import { clamp } from '../../../../shared/lib/util/clamp';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
-import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone-layout.service';
+import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { DungeonHudNameRowComponent } from './leader-panel/hud-name-row.component';
 import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.component';
 import { BufferedActionIndicatorComponent } from './buffered-action-indicator.component';

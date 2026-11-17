@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { logText } from '../../../../../testing/log-text';
-import { entityRef, logLine, LOG_TONE_NAMES, translateLine, type Translate } from './log-line';
+import { entityRef, logLine, LOG_TONE_NAMES, translateLine, type Translate } from '../../../../shared/lib/log-line/log-line';
 import { LOG_TONE_OVERRIDES, LOG_TONES, segmentLine, toneOf } from './log-tone';
 
 /** The tone table and the segment renderer (doc 69 §5, ticket F2). */
