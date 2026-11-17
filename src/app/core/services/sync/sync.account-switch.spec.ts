@@ -9,6 +9,8 @@ import { CrashReportService } from '../crash-report/crash-report.service';
 import { TransferNoticeService } from '../transfer/transfer-notice.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
+import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
+import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { LAST_SYNCED_KEY } from './last-synced';
 import { PARKED_SAVE_KEY_PREFIX, readParkedSave, readPendingRestore, readSaveOwner, writeSaveOwner } from './save-owner';
 import { CLOUD_SAVE_UNREADABLE_NOTICE } from './cloud-save-unreadable';
@@ -81,8 +83,7 @@ describe('SyncService: the local save belongs to an account', () => {
     /** When set, every `getRoster` (a read only a whole blob makes, `buildSaveBlob`) awaits it first. */
     let onRoster: (() => Promise<void>) | null;
 
-    const json = (status: number, body: unknown) =>
-        new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    const json = (status: number, body: unknown): PmdApiAnswer => ({ status, body });
     const puts = () => calls.filter(call => call.method === 'PUT');
     const methods = () => calls.map(call => call.method);
 
@@ -92,6 +93,7 @@ describe('SyncService: the local save belongs to an account', () => {
             providers: [
                 provideRouter([]),
                 ...provideFakeAuthSession(server),
+                ...provideFakePmdSave(serve),
                 { provide: PAGE_RELOAD, useValue: reload },
                 {
                     provide: SaveService,
@@ -184,29 +186,29 @@ describe('SyncService: the local save belongs to an account', () => {
         importImpl = null;
         fresh = false;
         onRoster = null;
-        vi.spyOn(globalThis, 'fetch').mockImplementation((async (input: RequestInfo | URL, init?: RequestInit) => {
-            const method = init?.method ?? 'GET';
-            const url = String(input);
-            if (!url.includes('/pmd/save')) return json(200, {});
-            const as = server.user?.id ?? null;
-            if (method === 'GET') {
-                calls.push({ method, as });
-                if (getGate) {
-                    const gate = getGate;
-                    getGate = null;
-                    await gate;
-                }
-                if (as === null) return json(401, {});
-                return json(200, getBody ? getBody() : { blob: clouds.get(as) ?? null });
-            }
-            const body = JSON.parse(String(init?.body)) as PmdSaveBlob;
-            calls.push({ method, as, team: body.profile.teamName });
-            if (putStatus !== 200) return json(putStatus, {});
-            if (as === null) return json(401, {});
-            clouds.set(as, body);
-            return json(200, { savedAt: body.savedAt });
-        }) as typeof fetch);
     });
+
+    /** api-time's save routes, answering as whoever the session's cookies name (`server.user`). */
+    async function serve({ method, url, body: sent }: SaveApiRequest): Promise<PmdApiAnswer> {
+        if (!url.includes('/pmd/save')) return json(200, {});
+        const as = server.user?.id ?? null;
+        if (method === 'GET') {
+            calls.push({ method, as });
+            if (getGate) {
+                const gate = getGate;
+                getGate = null;
+                await gate;
+            }
+            if (as === null) return json(401, {});
+            return json(200, getBody ? getBody() : { blob: clouds.get(as) ?? null });
+        }
+        const body = sent as PmdSaveBlob;
+        calls.push({ method, as, team: body.profile.teamName });
+        if (putStatus !== 200) return json(putStatus, {});
+        if (as === null) return json(401, {});
+        clouds.set(as, body);
+        return json(200, { savedAt: body.savedAt });
+    }
 
     afterEach(() => {
         vi.restoreAllMocks();

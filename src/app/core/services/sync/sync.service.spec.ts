@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import type { HttpRequest } from '@angular/common/http';
 import { NEVER } from 'rxjs';
 import { SAVE_ERRORS, SAVE_LIMITS, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
@@ -11,8 +12,20 @@ import { SavePushedEvents } from './save-pushed';
 import { writeLastSynced } from './last-synced';
 import { SAVE_REVISION_KEY, readAdoptedRevision, writeAdoptedRevision } from './save-revision';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
+import { SAVE_SYNC } from '../../../shared/config/balance.config';
 import { TransferNoticeService } from '../transfer/transfer-notice.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
+import { HttpTestingController } from '@angular/common/http/testing';
+import {
+    answerPmdApiAsSent,
+    answerPmdRequest,
+    answerPmdRequestUnreadable,
+    sentPmdApi,
+    servePmdApi,
+    type PmdApiAnswer,
+    type PmdApiReply,
+} from '../../../../testing/pmd-api-testing';
+import { sentJson } from '../../../../testing/fake-pmd-save';
 
 /**
  * The reconciliation guard, on the path it is actually reached by (#458
@@ -149,8 +162,13 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
     let signedIn: boolean;
     let sessionReady: Promise<void>;
     let releaseSession: () => void;
-    /** url → the response the next fetch of it gets. */
-    let routes: Map<string, () => Response>;
+    /** `METHOD path` → the answer the next request to it gets. */
+    let routes: Map<string, () => PmdApiReply | Promise<PmdApiReply>>;
+    /**
+     * Whether `serve` answers every request as it is sent. A test that
+     * answers one at a time (`sentPmdApi`) turns it off before `makeService`.
+     */
+    let answerAsSent: boolean;
     /** Whether the recovery screen has thrown the local database away. */
     let recreated: boolean;
     /** Whether that fresh database then opened. */
@@ -158,14 +176,24 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
     /** The page reload an adopted reset ends in. */
     let reload: ReturnType<typeof vi.fn>;
 
-    function json(status: number, body: unknown): Response {
-        return new Response(JSON.stringify(body), {
-            status,
-            headers: { 'Content-Type': 'application/json' },
-        });
+    function json(status: number, body: unknown): PmdApiAnswer {
+        return { status, body };
     }
 
-    /** Every fetch that has hit `/pmd/save`, in order. */
+    /**
+     * api-time, through the real HttpClient and generated client: every
+     * request is recorded, then answered from `routes`.
+     */
+    function serve(request: HttpRequest<unknown>): PmdApiReply | Promise<PmdApiReply> {
+        const url = request.urlWithParams;
+        calls.push({ url, method: request.method, body: sentJson(request) as PmdSaveBlob | null });
+        // apiBaseUrl is relative ('/api'), so there is no URL to parse —
+        // the path is everything before the query.
+        const route = routes.get(`${request.method} ${url.split('?')[0]}`);
+        return route ? route() : json(200, { blob: null });
+    }
+
+    /** Every request that has hit `/pmd/save`, in order. */
     function saveCalls(): Call[] {
         return calls.filter(call => call.url.includes('/pmd/save'));
     }
@@ -182,6 +210,7 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
     function makeService(): SyncService {
         TestBed.configureTestingModule({
             providers: [
+                ...(answerAsSent ? [answerPmdApiAsSent(serve)] : []),
                 { provide: PAGE_RELOAD, useValue: reload },
                 { provide: SaveService, useValue: save },
                 {
@@ -254,24 +283,8 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
         recreateOpens = true;
         reload = vi.fn();
         routes = new Map();
+        answerAsSent = true;
         sessionReady = new Promise<void>(resolve => (releaseSession = resolve));
-
-        vi.spyOn(globalThis, 'fetch').mockImplementation(((
-            input: RequestInfo | URL,
-            init?: RequestInit,
-        ) => {
-            const url = String(input);
-            calls.push({
-                url,
-                method: init?.method ?? 'GET',
-                body: init?.body ? (JSON.parse(String(init.body)) as PmdSaveBlob) : null,
-            });
-            // apiBaseUrl is relative ('/api'), so there is no URL to parse —
-            // the path is everything before the query.
-            const key = `${init?.method ?? 'GET'} ${url.split('?')[0]}`;
-            const route = routes.get(key);
-            return Promise.resolve(route ? route() : json(200, { blob: null }));
-        }) as typeof fetch);
     });
 
     afterEach(() => {
@@ -450,6 +463,54 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
         expect(saveCalls().map(call => call.method)).toEqual(['GET', 'GET', 'GET', 'PUT']);
     });
 
+    it('reads a 2xx pull it cannot read as no answer, never as "no server save"', async () => {
+        // An edge's page on a 200, and a 200 with no body: neither says what
+        // the cloud holds, so neither may be pushed over.
+        answerAsSent = false;
+        for (const answer of ['unreadable', { status: 200, body: null }] as const) {
+            TestBed.resetTestingModule();
+            const sync = makeService();
+            const http = TestBed.inject(HttpTestingController);
+            releaseSession();
+            const pull = await sentPmdApi(http, 'GET', '/api/pmd/save');
+            if (answer === 'unreadable') answerPmdRequestUnreadable(pull, '<html>edge</html>');
+            else answerPmdRequest(pull, answer);
+            await settle();
+            http.expectNone({ method: 'PUT', url: '/api/pmd/save' });
+            expect(sync.conflict()).toBeNull();
+        }
+    });
+
+    it('never pushes on a pull that runs out of time', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        // api-time never answers this one.
+        routes.set('GET /api/pmd/save', () => new Promise<PmdApiReply>(() => undefined));
+        const sync = makeService();
+        releaseSession();
+        await vi.advanceTimersByTimeAsync(SAVE_SYNC.pullTimeoutMs);
+        expect(saveCalls().map(call => call.method)).toEqual(['GET']);
+        expect(sync.conflict()).toBeNull();
+    });
+
+    it('counts a 2xx push whose answer it cannot read as stored', async () => {
+        // The server stored it; only the echo is lost, so the stamp is the
+        // blob's own `savedAt`, which is what api-time stores verbatim.
+        answerAsSent = false;
+        const sync = makeService();
+        const http = TestBed.inject(HttpTestingController);
+        const pushed = vi.fn();
+        TestBed.inject(SavePushedEvents).listen(pushed);
+        releaseSession();
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/save'), { body: { blob: null } });
+        answerPmdRequestUnreadable(await sentPmdApi(http, 'PUT', '/api/pmd/save'), '<html>edge</html>');
+        await settle();
+        expect(pushed).toHaveBeenCalledTimes(1);
+        // Reconciled: the next checkpoint is a plain push, not another pull.
+        const sent: HttpRequest<unknown>[] = [];
+        expect(await servePmdApi(http, sync.pushSnapshot(), () => ({ body: { savedAt: LOCAL_UPDATED_AT } }), sent)).toBe(true);
+        expect(sent.filter(request => request.url.includes('/pmd/save')).map(request => request.method)).toEqual(['PUT']);
+    });
+
     it('falls back to a fresh pull when the 409 body is unreadable', async () => {
         // Older than this device's save, so the boot pass resolves to a push
         // — and an api-time behind a proxy answers the PUT with HTML.
@@ -458,7 +519,7 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
         );
         routes.set(
             'PUT /api/pmd/save',
-            () => new Response('<html>gateway</html>', { status: 409 }),
+            () => ({ status: 409, body: '<html>gateway</html>' }),
         );
         const sync = makeService();
         releaseSession();
@@ -888,7 +949,7 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
 
         it('reads a proxy’s unkeyed 413 the same way', async () => {
             const { sync, notices } = await booted();
-            routes.set('PUT /api/pmd/save', () => new Response('<html>413 Request Entity Too Large</html>', { status: 413 }));
+            routes.set('PUT /api/pmd/save', () => ({ status: 413, body: '<html>413 Request Entity Too Large</html>' }));
 
             expect(await sync.pushSnapshot()).toBe(false);
             expect(notices.notice()?.key).toBe('transfer.sync.tooLarge');
@@ -988,9 +1049,7 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
         });
 
         it('is unsent offline or signed out, and never rejects', async () => {
-            routes.set(URL, () => {
-                throw new TypeError('Failed to fetch');
-            });
+            routes.set(URL, () => 'offline');
             expect(await makeService().completeBoardMission('2026-11-10', 'daily-2026-11-10-0')).toEqual({ kind: 'unsent' });
 
             signedIn = false;

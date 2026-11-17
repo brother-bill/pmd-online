@@ -11,6 +11,8 @@ import {
     withoutParkedSlots,
 } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { PmdDailyService, PmdSaveService } from '@singularity/contracts/angular';
+import type { PmdPutSaveRequest } from '@singularity/contracts/angular';
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 import { DatabaseService } from '../database/database.service';
 import { SaveService } from '../save/save.service';
@@ -20,7 +22,7 @@ import { TransferNoticeService } from '../transfer/transfer-notice.service';
 import { decideSyncAction } from './sync-decision';
 import { boardCompletionOutcome } from './board-completion';
 import type { BoardCompletionOutcome } from './board-completion';
-import { BOARD } from '../../../shared/config/balance.config';
+import { BOARD, SAVE_SYNC } from '../../../shared/config/balance.config';
 import type { SyncAction } from './sync-decision';
 import { readLastSynced, stampForUser, writeLastSynced } from './last-synced';
 import type { LastSyncedStamp } from './last-synced';
@@ -40,7 +42,9 @@ import { sameSaveContent, saveContentHash } from './save-content';
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
 import { isAccountMismatch, isOtherAccount } from './save-account';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdCall } from '../../../shared/lib/http/pmd-call';
+import { parsedBy } from '../../../shared/lib/http/pmd-request';
+import { isRecord } from '../../../shared/lib/util/is-record';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { MapPreviewStateService } from '../dev-state/map-preview-state.service';
@@ -190,6 +194,10 @@ export class SyncService {
     private readonly db = inject(DatabaseService);
     private readonly save = inject(SaveService);
     private readonly auth = inject(PmdAuthService);
+    /** api-time's `/pmd/save`, through the generated client. */
+    private readonly saveApi = inject(PmdSaveService);
+    /** api-time's `/pmd/board/complete`. */
+    private readonly dailyApi = inject(PmdDailyService);
     private readonly unlocks = inject(UnlockLedgerService);
     private readonly notices = inject(TransferNoticeService);
     private readonly pushed = inject(SavePushedEvents);
@@ -598,14 +606,22 @@ export class SyncService {
             // The last look before the request leaves: still the session this
             // write was decided in, and still a save this account owns.
             if (session !== this.session || !this.mayPushAs(this.userId())) return 'failed';
-            const res = await pmdApiFetch(`/pmd/save${options.fork ? '?fork=true' : ''}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-            }, this.auth);
-            if (isTooLargeStatus(res.status)) return this.refusedTooLarge('server', bytes);
-            if (res.status === 409) {
-                const refusal = await responseBody(res);
+            const res = await pmdCall(
+                context => this.saveApi.pmdPutSave(
+                    // The blob passed the contract's own schema in
+                    // `buildSaveBlob`. The generated model is that schema's
+                    // OpenAPI view, whose enums TypeScript reads as nominal
+                    // (`schemaVersion`), so the zod type needs the cast.
+                    { pmdPutSaveRequest: payload as PmdPutSaveRequest, fork: options.fork ? 'true' : undefined },
+                    'response',
+                    false,
+                    { context },
+                ),
+                { timeoutMs: SAVE_SYNC.pushTimeoutMs, session: this.auth },
+            );
+            if (res.status !== null && isTooLargeStatus(res.status)) return this.refusedTooLarge('server', bytes);
+            if (!res.ok && res.status === 409) {
+                const refusal = res.body;
                 // Sent under another account's cookies: nothing was stored,
                 // and nothing is retried or offered. Stop and reconcile.
                 if (isAccountMismatch(refusal)) {
@@ -616,24 +632,26 @@ export class SyncService {
                 await this.raiseConflictFrom(refusal, blob);
                 return 'failed';
             }
-            if (res.ok) {
+            // Any 2xx stored the save. One whose body could not be read
+            // (`malformed`: an edge's page on a 200) stored it too, and
+            // simply reports nothing back: no echo, no away reports.
+            const stored = res.ok || isSuccessStatus(res.status);
+            if (stored) {
                 this.lastPushAt = Date.now();
                 this.tooLargeAnnounced = false;
-                // Read ONCE: a Response body is a stream, and both the echo
-                // and the away reports below live in it.
-                const body = await responseBody(res);
+                const body = res.ok ? res.data : null;
                 this.noteSlotEcho(body);
                 // Pokémon the server left out of what it stored, because
                 // brobot or Minecraft holds them now (brobot migration plan
                 // §4). Dropped BEFORE the stamp, and the stamp describes the
                 // blob without them — that is what the server now holds.
-                const stored = await this.dropAwayElsewhere(blob, body);
+                const kept = await this.dropAwayElsewhere(blob, body);
                 // The server now holds THIS blob, so this device has nothing
                 // to be asked about next boot. Recorded from the server's own
                 // echo when it sends one, because the stamp has to match what
                 // a later GET will report — and from the blob we sent
                 // otherwise, which is what api-time stores verbatim.
-                this.rememberSynced(echoedSavedAt(body) ?? blob.savedAt, stored);
+                this.rememberSynced(echoedSavedAt(body) ?? blob.savedAt, kept);
                 // The revision the stored save is at now — the base of the next PUT.
                 writeAdoptedRevision(responseRevision(body), this.userId());
                 // The unlock audit ledger rides the checkpoint (owner
@@ -649,7 +667,7 @@ export class SyncService {
                 // it holds, which this PUT just replaced (doc 62 §10.6 lane 3).
                 this.pushed.emit();
             }
-            return res.ok ? 'pushed' : 'failed';
+            return stored ? 'pushed' : 'failed';
         } catch {
             return 'failed';
         }
@@ -739,13 +757,20 @@ export class SyncService {
     private async pullServerSave(): Promise<ServerSave | null> {
         if (!this.auth.isSignedIn()) return null;
         try {
-            // Slot 1 asks as it always has; api-time answers slot 1 by default.
-            const path = this.slot === DEFAULT_SAVE_SLOT ? '/pmd/save' : `/pmd/save?slot=${this.slot}`;
+            // Slot 1 asks as it always has, with no query; api-time answers
+            // slot 1 by default.
+            const slot = this.slot === DEFAULT_SAVE_SLOT ? undefined : (String(this.slot) as '1' | '2');
             // Asked as this account; an answer about another is not ours.
             const askedAs = this.userId();
-            const res = await pmdApiFetch(path, {}, this.auth);
+            const res = await pmdCall(
+                context => this.saveApi.pmdGetSave({ slot }, 'response', false, { context }),
+                // An answer that is not a JSON object (a 2xx with no body, or
+                // an edge's page) says nothing about the cloud save, so it is
+                // no answer: never read as "no save", which would push.
+                { schema: SAVE_ANSWER, timeoutMs: SAVE_SYNC.pullTimeoutMs, session: this.auth },
+            );
             if (!res.ok) return null;
-            const body = (await res.json()) as { blob?: unknown } | null;
+            const body = res.data as { blob?: unknown };
             // Another account's save (ticket #4061): the cookies moved under
             // this request. No answer, never a save to weigh or adopt.
             if (isOtherAccount(body, askedAs)) {
@@ -1449,19 +1474,22 @@ export class SyncService {
      */
     async completeBoardMission(boardDate: string, missionId: string): Promise<BoardCompletionOutcome> {
         if (!this.auth.isSignedIn() || !boardDate) return { kind: 'unsent' };
-        try {
-            const res = await pmdApiFetch('/pmd/board/complete', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ boardDate, missionId }),
-                signal: AbortSignal.timeout(BOARD.completeTimeoutMs),
-            }, this.auth);
-            // The body is read for a refusal too: only the 400 whose message is the
-            // out-of-window refusal abandons the job (`board-completion.ts`).
-            return boardCompletionOutcome(res.status, await responseBody(res));
-        } catch {
-            return { kind: 'unsent' };
-        }
+        const res = await pmdCall(
+            context => this.dailyApi.pmdCompleteBoardMission(
+                { pmdCompleteBoardMissionRequest: { boardDate, missionId } },
+                'response',
+                false,
+                { context },
+            ),
+            { timeoutMs: BOARD.completeTimeoutMs, session: this.auth },
+        );
+        // No answer at all (offline, timed out): an offline claim.
+        if (res.status === null) return { kind: 'unsent' };
+        // The body is read for a refusal too: only the 400 whose message is the
+        // out-of-window refusal abandons the job (`board-completion.ts`). A 2xx
+        // whose body could not be read is still a recorded completion, with
+        // no credit presented.
+        return boardCompletionOutcome(res.status, res.ok ? res.data : res.body);
     }
 }
 
@@ -1480,13 +1508,12 @@ function oneSlot(blob: PmdSaveBlob): PmdSaveBlob {
     return withoutParkedSlots(blob) as PmdSaveBlob;
 }
 
-/** An accepted PUT's JSON body, or null for anything that is not JSON. */
-async function responseBody(res: Response): Promise<unknown> {
-    try {
-        return await res.json();
-    } catch {
-        return null;
-    }
+/** A `GET /pmd/save` answer worth reading: a JSON object. Its fields are checked where they are read. */
+const SAVE_ANSWER = parsedBy(body => (isRecord(body) ? body : null));
+
+/** A 2xx: the server did what was asked, whatever its body says. */
+function isSuccessStatus(status: number | null): boolean {
+    return status !== null && status >= 200 && status < 300;
 }
 
 /**
