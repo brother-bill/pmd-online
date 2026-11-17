@@ -1,6 +1,6 @@
-import { pmdGenerations } from '../pokemon-data';
-import { isMoveImplemented } from '../../../features/dungeon/lib/turn-system/move-support';
-import { getDefaultMoveset } from '../../../features/dungeon/lib/turn-system/entity-stats-factory';
+import { pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import { isMoveImplemented } from '../turn-system/move-support';
+import { getDefaultMoveset } from '../turn-system/entity-stats-factory';
 
 /** A roster moveset holds four. */
 const MOVE_SLOTS = 4;

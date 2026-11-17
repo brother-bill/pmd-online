@@ -600,7 +600,7 @@
       "count": 1
     }
   },
-  "src/app/shared/lib/transfer/arrival-moves.ts": {
+  "src/app/features/dungeon/lib/arrival-moves/arrival-moves.ts": {
     "pmd/no-feature-import": {
       "count": 2
     }

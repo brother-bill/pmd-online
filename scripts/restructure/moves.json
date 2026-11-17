@@ -425,5 +425,7 @@
     ["src/app/core/services/town-lighting/town-lighting.service.ts", "src/app/core/services/scene-lighting/town-lighting.service.ts"],
     ["src/app/features/town/services/town-lighting.service.spec.ts", "src/app/core/services/scene-lighting/town-lighting.service.spec.ts"],
     ["src/app/core/services/town-lighting/town-lighting.service.spec.ts", "src/app/core/services/scene-lighting/town-lighting.service.spec.ts"],
-    ["src/app/features/dungeon/lib/dungeon-mystery", "src/app/shared/lib/floor-generator"]
+    ["src/app/features/dungeon/lib/dungeon-mystery", "src/app/shared/lib/floor-generator"],
+    ["src/app/shared/lib/transfer/arrival-moves.ts", "src/app/features/dungeon/lib/arrival-moves/arrival-moves.ts"],
+    ["src/app/shared/lib/transfer/arrival-moves.spec.ts", "src/app/features/dungeon/lib/arrival-moves/arrival-moves.spec.ts"]
 ]

@@ -1,5 +1,5 @@
-import { getDefaultMoveset } from '../../../features/dungeon/lib/turn-system/entity-stats-factory';
-import { isMoveImplemented } from '../../../features/dungeon/lib/turn-system/move-support';
+import { getDefaultMoveset } from '../turn-system/entity-stats-factory';
+import { isMoveImplemented } from '../turn-system/move-support';
 import { arrivalMoves } from './arrival-moves';
 
 /**

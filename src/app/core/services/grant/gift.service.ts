@@ -13,7 +13,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { GIFTS } from '../../../shared/config/balance.config';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
-import { arrivalMoves } from '../../../shared/lib/transfer/arrival-moves';
+import { ARRIVAL_MOVES, type ArrivalMoves } from '../transfer/arrival-moves.token';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import type { PmdRosterEntry } from '../database/database.service';
@@ -107,6 +107,7 @@ interface Answer {
 @Injectable({ providedIn: 'root' })
 export class GiftService {
     private readonly auth = inject(PmdAuthService);
+    private readonly arrivalMoves = inject(ARRIVAL_MOVES);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly notices = inject(TransferNoticeService);
@@ -362,7 +363,7 @@ export class GiftService {
             return { ok: false, reason: 'already-accepted' };
         }
         const spec = gift.pokemon;
-        const options = await giftEntryOptions(spec, pokemon);
+        const options = await giftEntryOptions(spec, pokemon, this.arrivalMoves);
         if (this.auth.accountVersion !== account) return { ok: false, reason: 'signed-out' };
         const entry = await this.save.addToRoster(pokemon.species, spec.level, options);
         clearAccept(giftId);
@@ -494,6 +495,7 @@ export class GiftService {
 export async function giftEntryOptions(
     spec: GiftPokemonSpec,
     pokemon: RegisteredPokemon,
+    arrivalMoves: ArrivalMoves,
 ): Promise<Parameters<SaveService['addToRoster']>[2]> {
     return {
         id: pokemon.id,
