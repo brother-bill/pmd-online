@@ -32,12 +32,15 @@ Between features the direction is `FEATURE_ORDER`
 (`pmd/feature-order`, eslint-rules/feature-order.mjs; specs are exempt): a
 feature imports the features listed before it. The order was read off the
 import counts, each pair placed so the smaller side is the back edge. The
-back edges that predate the rule (198 in 70 files) are counted in
+back edges that predate the rule (198 in 70 files at first, 68 in 30 now)
+are counted in
 `eslint-suppressions.json`, which only shrinks: a new one fails lint and a
 removed one must be pruned (`pnpm exec eslint . --prune-suppressions`, with
-the lint script's `NODE_OPTIONS`). The largest groups are what features
-read from town's records and feature gates and what multiplayer reads from
-dungeon.
+the lint script's `NODE_OPTIONS`). What is left is two features that
+really work both ways: the chat widget is the dungeon's log and the party
+session knows runs (multiplayer and dungeon), a plot is a district and
+opens town's dialogs (home and town), the dungeon opens the Kecleon
+counter and the world map (dungeon and town).
 
 To remove one: move the piece several features share down into `core/` or
 `shared/`, or have the feature hand itself to the platform (a registry, an
@@ -104,7 +107,7 @@ The consumer injects the token. `app.config.ts` calls `provideX()`. A spec
 gets the default for free, or provides a fake for the token. The seams so
 far: `GAME_CLOCK`, `PARTY_ROSTER`, `WORLD_ROOM`, `RHYTHM_ROOMS`,
 `RHYTHM_MUTED`, `RUN_MEAL`, `RUN_REST`, `MISSION_PLAN_ANSWERS`, `UI_TEXT`,
-`COLLIDER_MARKERS`, `ARRIVAL_MOVES`. Where no default is safe (a moveset
+`COLLIDER_MARKERS`, `ARRIVAL_MOVES`, `DEV_TOOLS`, `HANDBOOK`. Where no default is safe (a moveset
 that would be saved, a world room), the default throws.
 
 A missing `provideX()` would run the game on the default without failing,
@@ -124,7 +127,9 @@ injector the file created itself, and a token handed in as a value.
 
 A service whose job needs a timer, a listener or a request arms them in
 `start()`, called by its provider at boot, so that injecting it somewhere
-does not arm them there too (`ServerClock`).
+does not arm them there too (`ServerClock`). A service that exists only
+to watch and react (party rejoin, party invites, trade prompts, spar
+entry) is started by the game host, `shell/phaser-game`, the same way.
 
 Not ruled yet: one feature importing another's internals. Town, home and
 the dungeon import each other heavily (plots are districts, the square
