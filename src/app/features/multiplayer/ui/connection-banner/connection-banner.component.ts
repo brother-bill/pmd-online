@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, Injector, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
     ApiAvailabilityService,
@@ -45,7 +45,7 @@ export class ConnectionBannerComponent {
     private readonly inputDevice = inject(InputDeviceService);
     private readonly dialogs = inject(DialogService);
     private readonly scenes = inject(SceneService);
-    private readonly injector = inject(Injector);
+    private readonly rejoin = inject(PartyRejoinService);
     private readonly availability = inject(ApiAvailabilityService);
     private readonly health = inject(ConnectionHealthService);
 
@@ -56,9 +56,7 @@ export class ConnectionBannerComponent {
         const scene = this.scenes.currentScene()?.scene.key;
         if (this.state() === 'none') return false;
         if (!scene || !PAD_SCENES.has(scene) || this.dialogs.hasOpenDialogs()) return false;
-        // Read only in the square, where the game has long since built it:
-        // building it from here, at app start, would start its party watch early.
-        return scene !== Scenes.HubWorld || !this.injector.get(PartyRejoinService).notifying();
+        return scene !== Scenes.HubWorld || !this.rejoin.notifying();
     });
 
     protected readonly hint = computed(() =>
