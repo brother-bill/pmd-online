@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { AssetService } from '../../../../core/services/asset.service';
+import { AssetService } from '../../../core/services/asset.service';
 import type { PortraitManifest } from './portrait-loader.service';
 import { PortraitLoaderService } from './portrait-loader.service';
 import { loadSpeciesArt, loadSpeciesPortraitUrl, speciesArtStatus } from './species-portrait';

@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import type { GridPosition } from '../../dungeon/lib/turn-system/entity-types';
+import type { GridPosition } from '../../../shared/types/grid';
 import {
     activate,
     clickTile,

@@ -32,7 +32,7 @@ import {
     KECLEON_SHOPKEEPER_ID,
 } from '../../config/kecleon-shop.config';
 import type { EntityGrid } from './entity-grid';
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import {
     ALL_OFFSETS,
     chebyshev,
@@ -41,7 +41,7 @@ import {
     DIRECTION_OFFSETS,
     manhattan,
     ROW_MAJOR_OFFSETS,
-} from '../grid-util';
+} from '../../../../shared/lib/grid/grid-util';
 import { clampStepDurationMs, defaultStepDurationMs } from '../grid-walk';
 import { visibleTiles, type VisibleArea } from '../visibility';
 import {
@@ -51,19 +51,9 @@ import {
     swapsPastShopkeeper,
 } from './entity-queries';
 import { DungeonPathfinder } from './dungeon-pathfinder';
-import type {
-    ConfusionRedirect,
-    DamageTrace,
-    DungeonEntity,
-    DungeonEntitySnapshot,
-    EntityAction,
-    EntityStatus,
-    GridPosition,
-    MoveSlotSnapshot,
-    StatusType,
-    TurnEngineContext,
-    TurnPhase,
-} from './entity-types';
+import type { ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStatus, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
+import type { GridPosition } from '../../../../shared/types/grid';
 import {
     StatusEngine,
     STATUS_META,

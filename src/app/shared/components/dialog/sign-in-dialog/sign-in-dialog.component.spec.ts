@@ -6,7 +6,7 @@ import { SignInDialogComponent } from './sign-in-dialog.component';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
-import { PortraitLoaderService } from '../../../../features/dungeon/lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../lib/portraits/portrait-loader.service';
 
 function setup() {
     TestBed.resetTestingModule();

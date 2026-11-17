@@ -13,7 +13,8 @@ import {
     mapDexStatus,
     wonderTileCureLists,
 } from './status-engine';
-import type { DungeonEntity, StatusType } from './entity-types';
+import type { DungeonEntity } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 import type { TypeName } from '@pkmn/data';
 import { logTexts, pushLog } from '../../../../../testing/log-text';
 import { entityRef, toLogLine, type LogLine } from '../../../../shared/lib/log-line/log-line';

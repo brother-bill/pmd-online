@@ -8,11 +8,11 @@ import {
     parseAccessoryIds,
     selectAccessories,
     waresAccessories,
-} from '../../../../shared/config/accessories.config';
+} from '../../config/accessories.config';
 import { accessoryFrame, resolveAccessoryPose } from './accessory-pose';
 import type { AccessoryDefinition, AccessorySlot, OffsetData } from './accessory-pose';
-import { PMD_DIRECTIONS } from '../grid-util';
-import walkOffsets from '../../../../../testing/fixtures/sprite-0025-walk-offsets.json';
+import { PMD_DIRECTIONS } from '../grid/grid-util';
+import walkOffsets from '../../../../testing/fixtures/sprite-0025-walk-offsets.json';
 
 const hat = ACCESSORIES[0];
 

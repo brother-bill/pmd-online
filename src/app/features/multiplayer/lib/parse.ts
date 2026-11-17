@@ -24,11 +24,11 @@ import type {
     TableHelloPayload,
     TableSnapshotRequestPayload,
 } from '../services/party-session.service';
-import { normalizeShareCode } from '../services/share-code';
+import { normalizeShareCode } from '../../../shared/lib/net/share-code';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
-import { DIR_ORDER } from '../../dungeon/lib/grid-util';
+import { DIR_ORDER } from '../../../shared/lib/grid/grid-util';
 import { DETOUR_WIRE_CODE } from '../../dungeon/lib/secret-room/dungeon-detour';
 import { trapDef } from '../../../shared/config/trap-table';
 import { STATUS_META } from '../../dungeon/lib/turn-system/status-engine';

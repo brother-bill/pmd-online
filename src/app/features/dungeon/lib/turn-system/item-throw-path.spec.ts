@@ -4,9 +4,10 @@ vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import { getItemDef, ITEM_REGISTRY, isThrowOnlyItem } from '../../../../shared/config/item-registry';
-import { DIRECTION_OFFSETS } from '../grid-util';
+import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { itemThrowPath } from './item-throw-path';
-import type { DungeonEntity, GridPosition } from './entity-types';
+import type { DungeonEntity } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 function enemy(id: string, x: number, y: number, extra: Partial<DungeonEntity> = {}): DungeonEntity {
     return { id, position: { x, y }, stats: { hp: 50 }, isPlayer: false, isAlly: false,

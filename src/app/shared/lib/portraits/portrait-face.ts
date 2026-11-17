@@ -1,6 +1,6 @@
-import { portraitShinyOf } from '../../../../shared/lib/pokemon-data';
+import { portraitShinyOf } from '../pokemon-data';
 import type { PortraitManifest, PortraitVariant } from './portrait-loader.service';
-import type { SpriteVariant } from './sprite-variant';
+import type { SpriteVariant } from '../sprites/sprite-variant';
 
 /**
  * Which coat a speaker's FACE wears: the same shiny / fixed-variant answer

@@ -17,12 +17,8 @@ import { seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ALLY_TACTICS, DEFAULT_ALLY_TACTIC, allyTacticRules, isAllyTactic } from './ally-tactics';
 import type { AllyTactic } from './ally-tactics';
-import type {
-    DungeonEntity,
-    EntityAction,
-    GridPosition,
-    TurnEngineContext,
-} from './entity-types';
+import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * Ally tactics (doc 30 §1.5) — one case per order.

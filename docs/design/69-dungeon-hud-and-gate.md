@@ -913,7 +913,7 @@ foregrounded is an art ticket for later (§11 G7).
 | Regions, threads, placements, gates | `regions.config.ts:63-118`, `:133`, `:288`, `:545`; `ProgressionService` `progression.service.ts:65-101` |
 | Raid, Pit | `RAID_SCHEDULE` `libs/pmd-contracts/src/raid-gen.ts:65`; `RaidScheduleService.current` `:54`; `raid-config.ts:51-101`; `pit-config.ts:18-50` |
 | Base camps | `camps.config.ts:33-125`; `habitatOf` `features/home/lib/camps/camp-housing.ts:71`; doc 65 §5 |
-| Portraits | `loadSpeciesPortraitUrl`/`loadSpeciesArt` `features/dungeon/lib/dungeon-player/species-portrait.ts:67,76`; `PortraitLoaderService` `portrait-loader.service.ts:33` (URL shape `:53-57`); `SpeciesArtCache` `species-art-cache.ts:21`; `app-pokemon-icon` |
+| Portraits | `loadSpeciesPortraitUrl`/`loadSpeciesArt` `shared/lib/portraits/species-portrait.ts:67,76`; `PortraitLoaderService` `portrait-loader.service.ts:33` (URL shape `:53-57`); `SpeciesArtCache` `species-art-cache.ts:21`; `app-pokemon-icon` |
 | Moves | `PMDMove` `shared/lib/pokemon-data/pmd-types.ts:4-46`; `moveDetails` `pmd-move-adapter.ts:251-282`; range keys `move-details.component.ts:8,11` |
 | Items | `ITEM_REGISTRY` `shared/config/item-registry.ts:681`, `ItemDef` `:201`; icons `item/<texture>.png` `shared/lib/items/item-icon.ts:40`; `app-item-icon` |
 | Type colors | `TYPE_COLOURS`, `typeChipColours` `shared/config/type-colours.config.ts:7,47`; `app-type-chip` |

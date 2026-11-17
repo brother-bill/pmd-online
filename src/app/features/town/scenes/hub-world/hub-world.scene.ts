@@ -176,11 +176,11 @@ import {
 } from '../../../../shared/config/sprite-animation-sets';
 import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import { queueSpriteResource } from '../../../dungeon/lib/dungeon-player/sprite-request-policy';
-import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import {
     peerSpriteIdentity,
     peerSpriteVariant,
-} from '../../../dungeon/lib/dungeon-player/sprite-variant';
+} from '../../../../shared/lib/sprites/sprite-variant';
 import { getPMDSpriteInfo, getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pmdDirIndex } from '../grid-util';
+import { pmdDirIndex } from '../../../../shared/lib/grid/grid-util';
 import {
     atlasFrameName,
     atlasGeometryFaults,

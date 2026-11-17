@@ -60,7 +60,7 @@ import type { DungeonGenerationResult } from '../../../shared/types/dungeon-gene
 import { AssetService } from '../../../core/services/asset.service';
 import { PokemonSpriteManager } from '../lib/dungeon-player/pokemon-sprite-manager';
 import { PMDAnimationDriver } from '../lib/dungeon-player/pmd-animation-driver';
-import type { Direction8 } from '../lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../shared/types/grid';
 import { allPokemonList, availablePokemon } from '../../../shared/config/pokemon.config';
 import { PokemonLoaderService } from '../lib/dungeon-player/pokemon-loader.service';
 import { DungeonLoaderService } from '../lib/dungeon-renderer/dungeon-loader.service';
@@ -228,7 +228,7 @@ import { participantsFor } from '../../multiplayer/lib/floor-state';
 import { isEmptyRepair, planEnemyRosterRepair } from '../../multiplayer/lib/enemy-roster';
 import type { SharedEnemyRoster } from '../../multiplayer/lib/enemy-roster';
 import { mplog, sid } from '../../multiplayer/lib/mp-debug';
-import { recallParty } from '../../multiplayer/services/remembered-party';
+import { recallParty } from '../../../shared/lib/net/remembered-party';
 import {
     BOSS_BATTLE_BGM,
     MONSTER_HOUSE_BGM,
@@ -239,7 +239,7 @@ import {
     type ScreenFlashPreset,
 } from '../../../shared/lib/rendering/screen-flash';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
-import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent, manhattan } from '../lib/grid-util';
+import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent, manhattan } from '../../../shared/lib/grid/grid-util';
 import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../lib/item-throw-animation';
 import type { ItemThrowVisual } from '../lib/item-throw-animation';
 import { itemThrowPath } from '../lib/turn-system/item-throw-path';
@@ -373,11 +373,11 @@ import {
     megaFormeFor,
     spriteVariantFor,
     spriteVariantKey,
-} from '../lib/dungeon-player/sprite-variant';
-import type { SpriteVariant } from '../lib/dungeon-player/sprite-variant';
+} from '../../../shared/lib/sprites/sprite-variant';
+import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { PortraitLoaderService } from '../lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import type { StoryTextData, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { MoveReplaceDialogComponent } from '../ui/dialog/move-replace-dialog/move-replace-dialog.component';
 import type { MoveReplaceData } from '../ui/dialog/move-replace-dialog/move-replace-dialog.component';

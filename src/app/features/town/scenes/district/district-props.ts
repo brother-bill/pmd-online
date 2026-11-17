@@ -12,9 +12,9 @@ import {
 } from '../../../dungeon/lib/sheets/animated-prop';
 import { animatedObject } from '../../../../shared/config/animated-objects.config';
 import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
-import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import type { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
-import { chebyshev } from '../../../dungeon/lib/grid-util';
+import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HUB_STATION_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';

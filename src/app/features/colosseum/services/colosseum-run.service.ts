@@ -63,7 +63,7 @@ import type { ConsumableStack } from '../lib/colosseum-consumables';
 import { ColosseumSim } from '../lib/colosseum-sim';
 import { annotateTurn, type ShownEvent } from './colosseum-shown';
 import { orderAction, orderFighter, type ColosseumHop, type HopOrder } from '../lib/colosseum-hop-in';
-import type { GridPosition } from '../../dungeon/lib/turn-system/entity-types';
+import type { GridPosition } from '../../../shared/types/grid';
 import type {
     ColosseumFighterSpec,
     ColosseumKits,

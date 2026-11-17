@@ -3,7 +3,7 @@ import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phas
 import { hasLiveAnimationFrames } from './animation-lifetime';
 import type { Scene } from 'phaser';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
-import type { PokemonManifest } from './pokemon-sprite-manager';
+import type { PokemonManifest } from '../../../../shared/types/sprite-manifest';
 import { HUB_STATION_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 
 /**

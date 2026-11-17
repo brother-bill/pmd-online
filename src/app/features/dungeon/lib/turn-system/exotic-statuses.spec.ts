@@ -42,12 +42,8 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import type { DungeonTurnStore } from './dungeon-turn.store';
-import type {
-    DungeonEntity,
-    EntityStatus,
-    StatusType,
-    TurnEngineContext,
-} from './entity-types';
+import type { DungeonEntity, EntityStatus, TurnEngineContext } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 
 /**
  * G4d — the EXOTIC half of doc 30 §1.1's "not in `StatusType`" list: Napping,

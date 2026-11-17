@@ -9,9 +9,8 @@ import { RemotePeerEntity } from '../lib/turn-system/remote-peer-entity';
 import { StatusEngine } from '../lib/turn-system/status-engine';
 import { TurnEngine } from '../lib/turn-system/turn-engine';
 import { toLogLine, type LogLine, type LogParams } from '../../../shared/lib/log-line/log-line';
-import type {
-    DungeonEntity, EntityStatus, GridPosition, TurnEngineContext,
-} from '../lib/turn-system/entity-types';
+import type { DungeonEntity, EntityStatus, TurnEngineContext } from '../lib/turn-system/entity-types';
+import type { GridPosition } from '../../../shared/types/grid';
 import type { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { randInt } from '../../../shared/lib/util/rng';
 import { ITEM_THROW_LAUNCH_MS } from '../lib/item-throw-animation';

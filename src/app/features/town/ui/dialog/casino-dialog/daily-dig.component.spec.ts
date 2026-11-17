@@ -8,7 +8,7 @@ import { coinPrizeForDayKey, hashString } from '@singularity/pmd-contracts';
 import { DailyDigComponent } from './daily-dig.component';
 import { DailyCycleService } from '../../../services/daily-cycle.service';
 import { TownRecordsService } from '../../../services/town-records.service';
-import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';

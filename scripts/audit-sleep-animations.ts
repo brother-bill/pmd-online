@@ -27,7 +27,7 @@ import { Dex } from '@pkmn/dex';
 import { SLEEP_POSE_ANIMATIONS } from '../src/app/shared/config/sprite-animation-sets.ts';
 import { DUNGEON_SPAWN_TABLES } from '../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { MISSING_SPRITE_DEX_NOS } from '../src/app/shared/config/sprite-coverage.ts';
-import { variantTraits } from '../src/app/features/dungeon/lib/dungeon-player/sprite-variant.ts';
+import { variantTraits } from '../src/app/shared/lib/sprites/sprite-variant.ts';
 
 const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
 const MAX_SPRITE_ID = 1025;

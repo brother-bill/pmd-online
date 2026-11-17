@@ -1,6 +1,6 @@
-import { arrivedFormVariant, megaEligibility, resolveMega } from '../../../../shared/lib/pokemon-data';
-import type { ArrivedFormName, MegaForme } from '../../../../shared/lib/pokemon-data';
-import type { PokemonVariant } from './pokemon-sprite-manager';
+import { arrivedFormVariant, megaEligibility, resolveMega } from '../pokemon-data';
+import type { ArrivedFormName, MegaForme } from '../pokemon-data';
+import type { PokemonVariant } from '../../types/sprite-manifest';
 
 /**
  * Which coat a sprite wears (owner report 2026-09-30: a shiny Brobot

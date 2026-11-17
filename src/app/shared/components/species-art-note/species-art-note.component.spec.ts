@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { SpeciesArtStatus } from '../../../features/dungeon/lib/dungeon-player/species-portrait';
+import type { SpeciesArtStatus } from '../../lib/portraits/species-portrait';
 import { SpeciesArtNoteComponent } from './species-art-note.component';
 import { SpeciesArtCache } from './species-art-cache';
 

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
-import { PortraitLoaderService } from '../../../lib/dungeon-player/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../lib/dungeon-player/species-portrait';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
+import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
 
 /**
  * A species' face for the dungeon HUD (doc 69 §3 [A] and [G]): the leader's

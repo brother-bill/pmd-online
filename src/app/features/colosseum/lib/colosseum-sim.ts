@@ -1,7 +1,7 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { DIRECTION_OFFSETS } from '../../dungeon/lib/grid-util';
-import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import { DIRECTION_OFFSETS } from '../../../shared/lib/grid/grid-util';
+import type { Direction8 } from '../../../shared/types/grid';
 import { mixSeed, withGameplayRng } from '../../../shared/lib/util/rng';
 import { CombatResolver, type CombatResult } from '../../dungeon/lib/turn-system/combat-resolver';
 import { rollConfusedDirection } from '../../dungeon/lib/turn-system/confusion-roll';
@@ -9,13 +9,9 @@ import { EnemyAI } from '../../dungeon/lib/turn-system/enemy-ai';
 import { EntityGrid } from '../../dungeon/lib/turn-system/entity-grid';
 import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import type { LogLine, LogParams } from '../../../shared/lib/log-line/log-line';
-import type {
-    DungeonEntity,
-    EntityAction,
-    GridPosition,
-    StatusType,
-    TurnEngineContext,
-} from '../../dungeon/lib/turn-system/entity-types';
+import type { DungeonEntity, EntityAction, TurnEngineContext } from '../../dungeon/lib/turn-system/entity-types';
+import type { StatusType } from '../../../shared/types/status';
+import type { GridPosition } from '../../../shared/types/grid';
 import { getPMDMove } from '../../../shared/lib/pokemon-data';
 import { PPTracker } from '../../dungeon/lib/turn-system/pp-tracker';
 import {

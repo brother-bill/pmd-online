@@ -1,4 +1,4 @@
-import type { GridPosition } from '../../dungeon/lib/turn-system/entity-types';
+import type { GridPosition } from '../../../shared/types/grid';
 import { formationArea, startTiles } from './colosseum-sim';
 import type { ColosseumSide } from './colosseum-types';
 

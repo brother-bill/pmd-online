@@ -1,5 +1,5 @@
 import { isDevMode } from '@angular/core';
-import { devFlag } from '../../../../shared/lib/util/debug-query';
+import { devFlag } from '../util/debug-query';
 
 /**
  * What one scene entry asked the CDN for, in sprite files.

@@ -1,5 +1,5 @@
-import type { Direction8 } from './pmd-animation-driver';
-import { PMD_DIRECTIONS } from '../grid-util';
+import type { Direction8 } from '../../types/grid';
+import { PMD_DIRECTIONS } from '../grid/grid-util';
 
 export interface SnapPoint { x: number; y: number }
 export type AccessoryAnchor = 'head' | 'body' | 'leftHand' | 'rightHand';

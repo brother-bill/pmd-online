@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PokemonVariant } from './pokemon-sprite-manager';
+import type { PokemonVariant } from '../../types/sprite-manifest';
 import {
     peerSpriteIdentity,
     peerSpriteVariant,

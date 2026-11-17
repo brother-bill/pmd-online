@@ -693,7 +693,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `enterZone` is dev-only. Whatever first lets a player walk into a zone calls
   `canVisit`; do not write a second zone gate, and do not delete this one as
   dead code.
-- Grid math: `features/dungeon/lib/grid-util.ts` (direction tables,
+- Grid math: `shared/lib/grid/grid-util.ts` (direction tables,
   chebyshev/manhattan, deltaToDir). The pathfinder heuristic is octile —
   not chebyshev — leave it.
 - Phaser is a module, never a global: `import Phaser from 'phaser'` for any
@@ -890,7 +890,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   never the dispatch, is deliberate: swallowing the event desynchronizes
   `Key.isDown` when a keyup lands after focus moved.
 - Portraits: `loadSpeciesPortraitUrl` / `loadSpeciesArt`
-  (`features/dungeon/lib/dungeon-player/species-portrait.ts`) for any static
+  (`shared/lib/portraits/species-portrait.ts`) for any static
   species face. They resolve by DEX NUMBER and forme
   (`portraitVariantsFor`, the generated `PORTRAIT_FORMS`), never through
   `getPMDSpriteInfo(...).spriteId`: that is '0000' for the 45 sprite-less

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Direction8 } from './dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../types/grid';
 import { DIR_ORDER, angleToDir8 } from './grid-util';
 import {
     DIR8_HEADINGS,

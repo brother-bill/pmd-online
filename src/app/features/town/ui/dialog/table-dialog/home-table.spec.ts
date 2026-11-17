@@ -8,7 +8,7 @@ import { AssetService } from '../../../../../core/services/asset.service';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { TableSessionService } from '../../../../multiplayer/services/table-session.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
-import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { getFurnitureDef } from '../../../../../shared/config/furniture-registry';
 import { YARD_GAMES } from '../../../../../shared/lib/minigames/yard-games';
 import { personasFor } from '../../../../../shared/config/yard-personas';

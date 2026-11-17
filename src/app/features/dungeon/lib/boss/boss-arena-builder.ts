@@ -1,6 +1,6 @@
 import { Tile } from '../dungeon-mystery';
 import { TerrainType } from '../dungeon-mystery';
-import type { GridPosition } from '../turn-system/entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 import { BALANCE } from '../../../../shared/config/balance.config';
 
 export interface BossArena {

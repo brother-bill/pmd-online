@@ -14,7 +14,7 @@ import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { PartyRejoinService } from './party-rejoin.service';
 import { JOIN_ROOM, PartySessionService, WORLD_ROOM } from './party-session.service';
-import { rememberParty } from './remembered-party';
+import { rememberParty } from '../../../shared/lib/net/remembered-party';
 import { recallWorld, rememberWorld } from '../../../shared/lib/net/remembered-world';
 
 /**

@@ -7,7 +7,7 @@ import {
 } from '../../../services/party-session.service';
 import { DojoSessionService } from '../../../services/dojo-session.service';
 import { TurnCredentialsService } from '../../../services/turn-credentials.service';
-import { normalizeShareCode } from '../../../services/share-code';
+import { normalizeShareCode } from '../../../../../shared/lib/net/share-code';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';

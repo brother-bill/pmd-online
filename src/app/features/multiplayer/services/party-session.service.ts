@@ -145,7 +145,7 @@ import type { KitchenMessage } from '../../restaurant/services/kitchen-transport
 import { parseKitchenMessage } from '../../restaurant/services/kitchen-transport';
 import { KITCHEN_ACTIONS } from '../../restaurant/lib/kitchen/kitchen-protocol';
 import { rankForRp } from '../../dungeon/lib/progression';
-import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../dungeon/lib/heading';
+import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../../shared/lib/grid/heading';
 import { createRosterStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import {
     deriveConnection,
@@ -156,8 +156,8 @@ import {
 } from '../lib/party-status';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
-import { generateShareCode, normalizeShareCode } from './share-code';
-import { forgetParty, recallParty, rememberParty, touchParty } from './remembered-party';
+import { generateShareCode, normalizeShareCode } from '../../../shared/lib/net/share-code';
+import { forgetParty, recallParty, rememberParty, touchParty } from '../../../shared/lib/net/remembered-party';
 import { decodeSparLobby, encodeSparLobby, parseSparAck } from './spar-lobby-link';
 import type { SparAck, SparLinkStamp, SparLobbyMessage } from './spar-lobby-link';
 import type {

@@ -4,7 +4,7 @@
       "count": 1
     },
     "pmd/no-feature-import": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/core/scenes/base/story-staging.ts": {
@@ -29,7 +29,7 @@
   },
   "src/app/core/services/save-slots/save-slots.service.ts": {
     "pmd/no-feature-import": {
-      "count": 4
+      "count": 3
     }
   },
   "src/app/core/services/save/save.service.ts": {
@@ -162,42 +162,12 @@
       "count": 1
     }
   },
-  "src/app/shared/components/dialog/sign-in-dialog/sign-in-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/shared/components/dialog/wardrobe-dialog/wardrobe-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
   "src/app/shared/components/overlays/connection-banner/connection-banner.component.ts": {
     "pmd/no-feature-import": {
       "count": 1
     }
   },
   "src/app/shared/components/region-icon/region-icon.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/components/species-art-note/species-art-cache.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/shared/components/species-art-note/species-art-note.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/shared/config/accessories.config.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/config/item-registry.ts": {
     "pmd/no-feature-import": {
       "count": 1
     }
@@ -217,49 +187,9 @@
       "count": 1
     }
   },
-  "src/app/shared/lib/items/item-target.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/lib/three/grid-world.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/lib/three/pmd-actor-billboards.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/lib/three/pmd-billboard-math.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/shared/lib/three/pmd-sprite-sheets.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
-    }
-  },
   "src/app/shared/lib/transfer/arrival-moves.ts": {
     "pmd/no-feature-import": {
       "count": 2
-    }
-  },
-  "src/app/shared/lib/wardrobe/accessory-preview.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/lib/wardrobe/wardrobe-sources.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
     }
   },
   "src/app/shared/types/dungeon-generation.ts": {

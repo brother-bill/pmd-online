@@ -1,5 +1,5 @@
-import { getPMDSpriteInfo, portraitVariantsFor } from '../../../../shared/lib/pokemon-data';
-import type { ArrivedFormName } from '../../../../shared/lib/pokemon-data';
+import { getPMDSpriteInfo, portraitVariantsFor } from '../pokemon-data';
+import type { ArrivedFormName } from '../pokemon-data';
 import type { PortraitLoaderService, PortraitVariant } from './portrait-loader.service';
 
 /** The slice of `PortraitLoaderService` a static species portrait needs. */

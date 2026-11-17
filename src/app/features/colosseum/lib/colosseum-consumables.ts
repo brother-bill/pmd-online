@@ -1,7 +1,8 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { TYPE_PARTICLE_FALLBACK } from '../../../shared/config/type-particle-fallback';
-import type { GridPosition, StatusType } from '../../dungeon/lib/turn-system/entity-types';
+import type { StatusType } from '../../../shared/types/status';
+import type { GridPosition } from '../../../shared/types/grid';
 import type { ConsumableId, ConsumableTarget, ConsumableUse } from './colosseum-types';
 
 /**

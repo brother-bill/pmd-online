@@ -38,7 +38,7 @@ import {
 import { roomFrame, roomPeers } from './room-frame';
 import type { RoomPeerFilter, WorldActor } from './room-frame';
 import { plotFrame } from './plot-frame';
-import { spriteVariantFor } from '../../dungeon/lib/dungeon-player/sprite-variant';
+import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
 import { buildColliders, followWithFixedZoom } from '../../town/scenes/district/district-plumbing';
 import { interactCells } from '../lib/home-interact';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -143,7 +143,7 @@ import { PMDAnimationDriver } from '../../dungeon/lib/dungeon-player/pmd-animati
 // `idleResident` has named this type since D3 and never imported it — a
 // pre-existing `tsc -p tsconfig.app.json` failure on `main`, fixed here
 // because this ticket edits the file and cannot verify itself around it.
-import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../shared/types/grid';
 import {
     HUB_NPC_ANIMATIONS,
     HUB_PLAYER_ANIMATIONS,

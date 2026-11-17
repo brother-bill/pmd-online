@@ -1,4 +1,4 @@
-import type { Direction8 } from './dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../types/grid';
 import { angleToDir8 } from './grid-util';
 
 /**

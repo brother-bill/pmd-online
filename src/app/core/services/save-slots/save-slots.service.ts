@@ -7,7 +7,7 @@ import { ACT1_CAMPAIGN } from '../../../features/story/lib/campaigns';
 import { DatabaseService } from '../database/database.service';
 import { DungeonRunService } from '../../../features/dungeon/services/dungeon-run.service';
 import { MapPreviewStateService } from '../dev-state/map-preview-state.service';
-import { forgetParty } from '../../../features/multiplayer/services/remembered-party';
+import { forgetParty } from '../../../shared/lib/net/remembered-party';
 import { forgetWorld } from '../../../shared/lib/net/remembered-world';
 import { StoryDevStateService } from '../dev-state/story-dev-state.service';
 import { StoryStateService } from '../../../features/story/services/story-state.service';

@@ -8,7 +8,7 @@ import { atlasSwatch, getSwatchDef, swatchRef } from '../../../shared/config/swa
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { WALKER_BODY_DY } from '../../../shared/class/walker-body';
 import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
-import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../shared/types/grid';
 import type { DistrictDescriptor } from '../../town/scenes/district/district-descriptor';
 import type { ColliderSpec, MapPoint, MapRect, TiledMapJson } from '../../town/scenes/district/district-map';
 import type { DistrictStationDef } from '../../town/scenes/district/district-stations';

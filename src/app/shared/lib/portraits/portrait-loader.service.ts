@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { AssetService } from '../../../../core/services/asset.service';
+import { AssetService } from '../../../core/services/asset.service';
 import { pickPortraitFace } from './portrait-face';
 import type { PortraitCoat, PortraitFace } from './portrait-face';
 

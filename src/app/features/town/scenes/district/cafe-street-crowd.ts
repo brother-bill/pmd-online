@@ -4,7 +4,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { HUB_NPC_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { CutsceneStage, stageDirection } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import type { StageActor } from '../../../dungeon/lib/cutscene/cutscene-stage';
-import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import type { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
 import { freshSeed } from '../../../../shared/lib/util/rng';
 import { customerSpecies } from '../../../restaurant/lib/kitchen/kitchen-machine';

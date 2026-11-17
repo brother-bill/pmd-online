@@ -71,7 +71,7 @@ import { HOME_ZONE_IDS } from './shared/config/terrain-registry';
 import { TOWN_FEATURES } from './features/town/config/town-features';
 import { PERSONA_LINE_SUFFIXES, YARD_PERSONAS } from './shared/config/yard-personas';
 import { ALLY_TACTICS } from './features/dungeon/lib/turn-system/ally-tactics';
-import type { StatusType } from './features/dungeon/lib/turn-system/entity-types';
+import type { StatusType } from './shared/types/status';
 import type { LeaderSwitchRefusal } from './features/dungeon/lib/turn-system/leader-switch';
 import type { EngineRoundDiagnostics } from './features/dungeon/lib/turn-system/turn-engine';
 import { HOME_VISIBILITIES } from './features/home/lib/home-snapshot';

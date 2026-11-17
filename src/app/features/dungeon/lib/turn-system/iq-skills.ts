@@ -1,6 +1,7 @@
 import type { TypeName } from '@pkmn/data';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { DungeonEntity, EntityStats, StatusType } from './entity-types';
+import type { DungeonEntity, EntityStats } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 import { logLine, type AddMessage, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import type { PPTracker } from './pp-tracker';
 import { pick } from '../../../../shared/lib/util/rng';

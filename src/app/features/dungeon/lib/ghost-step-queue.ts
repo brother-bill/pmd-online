@@ -1,9 +1,9 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DungeonConfig } from '../config/dungeon.config';
-import type { Direction8 } from './dungeon-player/pmd-animation-driver';
-import { chebyshev, deltaToDir } from './grid-util';
+import type { Direction8 } from '../../../shared/types/grid';
+import { chebyshev, deltaToDir } from '../../../shared/lib/grid/grid-util';
 import { clampStepDurationMs, walkDurationMs } from './grid-walk';
-import type { GridPosition } from './turn-system/entity-types';
+import type { GridPosition } from '../../../shared/types/grid';
 
 /**
  * A teammate's ghost, walked from the ORDERED step stream (doc 55 §4.9).

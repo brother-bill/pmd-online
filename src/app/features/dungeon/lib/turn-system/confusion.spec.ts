@@ -21,8 +21,8 @@ import type {
     TurnEngineContext,
 } from './entity-types';
 import { DungeonPlayer } from '../dungeon-player/dungeon-player';
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
-import { DIRECTION_OFFSETS } from '../grid-util';
+import type { Direction8 } from '../../../../shared/types/grid';
+import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { pushLog } from '../../../../../testing/log-text';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 

@@ -1,4 +1,5 @@
-import type { DungeonEntity, StatusType } from './entity-types';
+import type { DungeonEntity } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDMove } from '../../../../shared/lib/pokemon-data';
 import { getPMDAbilityMechanic } from '../../../../shared/lib/pokemon-data';

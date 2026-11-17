@@ -1,7 +1,7 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { mixSeed } from '../../../shared/lib/util/rng';
-import type { GridPosition } from '../../dungeon/lib/turn-system/entity-types';
+import type { GridPosition } from '../../../shared/types/grid';
 import {
     ARMY_MEMBER_SOURCES,
     addMember,

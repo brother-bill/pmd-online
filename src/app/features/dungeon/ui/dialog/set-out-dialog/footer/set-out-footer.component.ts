@@ -10,8 +10,8 @@ import {
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PokemonIconComponent } from '../../../../../../shared/components/pokemon-icon/pokemon-icon.component';
-import { PortraitLoaderService } from '../../../../lib/dungeon-player/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../../lib/dungeon-player/species-portrait';
+import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
+import { loadSpeciesPortraitUrl } from '../../../../../../shared/lib/portraits/species-portrait';
 import type { SettingOutMember } from './setting-out';
 
 /**

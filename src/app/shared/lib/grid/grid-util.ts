@@ -1,5 +1,5 @@
-import type { Direction8 } from './dungeon-player/pmd-animation-driver';
-import type { GridPosition } from './turn-system/entity-types';
+import type { Direction8 } from '../../types/grid';
+import type { GridPosition } from '../../types/grid';
 
 /**
  * The one grid geometry module. Seven copies of the direction table and a

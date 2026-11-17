@@ -17,7 +17,7 @@ import type { PeerConnectionView } from '../../../multiplayer/lib/party-status';
 import { PartySidebarComponent } from './party-sidebar.component';
 import { HUD_ICON_PATHS } from './hud-icon.component';
 import { WEATHER_ICONS } from './leader-panel/weather-name';
-import { PortraitLoaderService } from '../../lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { enText } from '../../../../../testing/en-pack';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 

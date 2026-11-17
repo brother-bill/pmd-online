@@ -7,13 +7,14 @@ import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manage
 import type { Subscription } from 'rxjs';
 import { Subject, merge, take, tap } from 'rxjs';
 import { map, withLatestFrom, filter, share, takeUntil } from 'rxjs/operators';
-import type { IDungeonAnimationDriver, Direction8 } from './pmd-animation-driver';
+import type { IDungeonAnimationDriver } from './pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import type { ConfusionRedirect, EntityAction, SwingGate } from '../turn-system/entity-types';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padDirection } from '../../../../shared/lib/input/gamepad-poll';
 import { KeyTapLatch } from '../../../../shared/lib/input/key-tap-latch';
-import { DIRECTION_OFFSETS, angleToDir8, manhattan, pmdDirIndex } from '../grid-util';
+import { DIRECTION_OFFSETS, angleToDir8, manhattan, pmdDirIndex } from '../../../../shared/lib/grid/grid-util';
 import {
     MOVE_TWEEN_GRACE_MS,
     clampStepDurationMs,

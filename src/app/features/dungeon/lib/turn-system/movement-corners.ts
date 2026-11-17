@@ -1,4 +1,5 @@
-import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * Movement corners are blocked by either orthogonal wall, never by secondary

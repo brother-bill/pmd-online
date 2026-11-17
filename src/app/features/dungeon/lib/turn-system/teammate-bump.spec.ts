@@ -10,7 +10,8 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { PlayerEntityAdapter } from './player-entity-adapter';
 import { RemotePeerEntity } from './remote-peer-entity';
-import type { DungeonEntity, EntityAction, GridPosition } from './entity-types';
+import type { DungeonEntity, EntityAction } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * Walking into a teammate PLAYER is a bump, not a swap (owner 2026-11-06).

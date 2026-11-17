@@ -13,7 +13,7 @@ import { TableSessionService } from '../../../../multiplayer/services/table-sess
 import { getPersona } from '../../../../../shared/config/yard-personas';
 import { YARD_GAMES, YARD_GAME_IDS } from '../../../../../shared/lib/minigames/yard-games';
 import type { MinigameArt, MinigameView } from '../../../../../shared/lib/minigames/minigame-def';
-import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';

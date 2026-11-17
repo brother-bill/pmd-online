@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fakePhaserScene } from '../../../../../testing/phaser-scene.fake';
-import type { FakePhaserScene } from '../../../../../testing/phaser-scene.fake';
-import type { PokemonManifest } from './pokemon-sprite-manager';
-import { PokemonSpriteManager } from './pokemon-sprite-manager';
+import { fakePhaserScene } from '../../../../testing/phaser-scene.fake';
+import type { FakePhaserScene } from '../../../../testing/phaser-scene.fake';
+import type { PokemonManifest } from '../../types/sprite-manifest';
+import { PokemonSpriteManager } from '../../../features/dungeon/lib/dungeon-player/pokemon-sprite-manager';
 import { spriteLoadMeter } from './sprite-load-meter';
 import {
     CUTSCENE_WALK_ANIMATIONS,
@@ -11,9 +11,9 @@ import {
     HUB_PLAYER_ANIMATIONS,
     HUB_STATION_ANIMATIONS,
     animationsForMoves,
-} from '../../../../shared/config/sprite-animation-sets';
-import MANIFEST_0025 from '../../../../../testing/fixtures/sprite-0025.manifest.json';
-import FILE_SIZES from '../../../../../testing/fixtures/sprite-0025-sizes.json';
+} from '../../config/sprite-animation-sets';
+import MANIFEST_0025 from '../../../../testing/fixtures/sprite-0025.manifest.json';
+import FILE_SIZES from '../../../../testing/fixtures/sprite-0025-sizes.json';
 
 /**
  * The measurement harness, asserted against REAL numbers and no network.

@@ -8,8 +8,8 @@ import {
     resource,
     signal,
 } from '@angular/core';
-import { PortraitLoaderService } from '../../../../lib/dungeon-player/portrait-loader.service';
-import type { SpeciesPortraitSource } from '../../../../lib/dungeon-player/species-portrait';
+import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
+import type { SpeciesPortraitSource } from '../../../../../../shared/lib/portraits/species-portrait';
 import { onReducedMotionChange, prefersReducedMotion } from '../../../../../../shared/lib/motion/reduced-motion';
 import { SpeciesArtCache } from '../../../../../../shared/components/species-art-note/species-art-cache';
 import { WildlifeTileComponent } from './wildlife-tile.component';

@@ -15,7 +15,7 @@ import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MinimapReveal } from '../../../../shared/config/item-registry';
 import { minimapRevealsFor } from '../../../../shared/config/item-registry';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { chebyshev } from '../../lib/grid-util';
+import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import type { MinimapSize } from '../../../../core/services/ui-settings/dungeon-hud-prefs';
 
 const PIXELS_PER_TILE = 6;

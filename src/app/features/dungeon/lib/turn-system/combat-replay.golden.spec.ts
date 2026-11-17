@@ -13,7 +13,8 @@ import { join } from 'node:path';
 import { CombatResolver } from './combat-resolver';
 import { StatusEngine } from './status-engine';
 import { createEntityStats } from './entity-stats-factory';
-import type { DungeonEntity, StatusType, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 import { seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { pushLog } from '../../../../../testing/log-text';
 

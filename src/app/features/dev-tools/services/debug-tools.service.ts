@@ -21,7 +21,7 @@ import {
     readDevToolToggles,
     writeDevToolToggles,
 } from './dev-tool-toggles';
-import { spriteLoadMeter } from '../../dungeon/lib/dungeon-player/sprite-load-meter';
+import { spriteLoadMeter } from '../../../shared/lib/sprites/sprite-load-meter';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';

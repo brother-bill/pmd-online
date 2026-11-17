@@ -1,12 +1,9 @@
-import type {
-    AnimationMetadata,
-    PokemonManifest,
-} from '../../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
+import type { AnimationMetadata, PokemonManifest } from '../../../../shared/types/sprite-manifest';
 import { isLoopingAnimation } from '../../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
-import { variantTraits } from '../../../dungeon/lib/dungeon-player/sprite-variant';
-import type { SpriteVariantTraits } from '../../../dungeon/lib/dungeon-player/sprite-variant';
-import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
-import { PMD_DIRECTIONS } from '../../../dungeon/lib/grid-util';
+import { variantTraits } from '../../../../shared/lib/sprites/sprite-variant';
+import type { SpriteVariantTraits } from '../../../../shared/lib/sprites/sprite-variant';
+import type { Direction8 } from '../../../../shared/types/grid';
+import { PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import { hasSprite } from '../../../../shared/config/sprite-coverage';
 
 /**
