@@ -2,6 +2,8 @@ import { InputDeviceService, padGlyph } from '../../../../core/services/input/in
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Provider } from '@angular/core';
+import type { HttpRequest } from '@angular/common/http';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { LibGamepadService, LibGamepadButton, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -28,6 +30,7 @@ import {
     HomeEditorControlsHintService,
 } from '../../services/home-editor-controls-hint.service';
 import { enText } from '../../../../../testing/en-pack';
+import { startPmdApiServer, type PmdApiAnswer } from '../../../../../testing/pmd-api-testing';
 import { signal } from '@angular/core';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -2178,7 +2181,12 @@ describe('reconciliation notice', () => {
 });
 
 describe('HomeEditorComponent — my friend plot by keyboard alone (doc 22 §6.4, WCAG 2.1.1)', () => {
-    afterEach(() => vi.unstubAllGlobals());
+    let stopServer: (() => void) | null = null;
+    afterEach(() => {
+        stopServer?.();
+        stopServer = null;
+        TestBed.inject(HttpTestingController).verify();
+    });
 
     it('opens on my deed with the editor key, names whose plot it is, and places with Enter', async () => {
         const puts: unknown[] = [];
@@ -2188,20 +2196,20 @@ describe('HomeEditorComponent — my friend plot by keyboard alone (doc 22 §6.4
             slot: 1, mayDecorate: true, placed, version, updatedAt: '2026-10-16T00:00:00Z',
             owner: { userId: 5, teamName: 'Team 5', alias: 'Calm Eevee #5', aliasAvatar: 'Eevee', leaderSpecies: null, rankTier: 2 },
         });
-        vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-            if (init?.method === 'PUT') {
-                const body = JSON.parse(String(init.body)) as { placed: unknown[] };
+        const respond = (request: HttpRequest<unknown>): PmdApiAnswer => {
+            if (request.method === 'PUT') {
+                const body = JSON.parse(String(request.serializeBody())) as { placed: unknown[] };
                 puts.push(body);
                 placed = body.placed;
                 version++;
-                return new Response(null, { status: 204 });
+                return { status: 204 };
             }
-            if (String(url).endsWith('/plots/mine')) {
-                return Response.json({ deeds: [{ ...row(), host: { ...row().owner, userId: 328 } }], refunds: [] });
+            if (request.url.endsWith('/plots/mine')) {
+                return { body: { deeds: [{ ...row(), host: { ...row().owner, userId: 328 } }], refunds: [] } };
             }
             const empty = (slot: number) => ({ slot, owner: null, mayDecorate: false, placed: [], version: 0, updatedAt: '' });
-            return Response.json({ plots: [empty(0), row(), empty(2)], viewer: { isFriend: true, canBuy: false, ownedSlot: 1 } });
-        }));
+            return { body: { plots: [empty(0), row(), empty(2)], viewer: { isFriend: true, canBuy: false, ownedSlot: 1 } } };
+        };
         const ui = await setup([{ itemId: 'crate', qty: 1 }], {
             open: false,
             providers: [
@@ -2211,6 +2219,7 @@ describe('HomeEditorComponent — my friend plot by keyboard alone (doc 22 §6.4
                 { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, captureException: vi.fn() } },
             ],
         });
+        stopServer = startPmdApiServer(TestBed.inject(HttpTestingController), respond).stop;
         const root: HTMLElement = ui.fixture.nativeElement;
         const hudDock = mountDock();
         await ui.store.loadForView();

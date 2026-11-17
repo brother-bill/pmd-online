@@ -9,7 +9,8 @@ import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { SAVE_SLOT_POINTER_KEY, unfreezeSaveSlotForTests } from '../save-slots/save-slot-pointer';
 import { SyncService } from './sync.service';
 import { LAST_SYNCED_KEY } from './last-synced';
-import { providePmdApiServer, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
+import { answerPmdApiAsSent, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
+import { sentJson } from '../../../../testing/fake-pmd-save';
 
 /**
  * Save slots, as the sync sees them (owner 2026-11-03). Slot 1 talks to
@@ -66,9 +67,10 @@ describe('SyncService save slots', () => {
         TestBed.configureTestingModule({
             providers: [
                 // api-time, through the real HttpClient and generated client.
-                ...providePmdApiServer(({ method, url, body }) => {
-                    calls.push({ url, method, body: body as Record<string, unknown> | null });
-                    const route = routes.get(`${method} ${url.split('?')[0]}`);
+                answerPmdApiAsSent(request => {
+                    const url = request.urlWithParams;
+                    calls.push({ url, method: request.method, body: sentJson(request) as Record<string, unknown> | null });
+                    const route = routes.get(`${request.method} ${url.split('?')[0]}`);
                     return route ? route() : json(200, { blob: null });
                 }),
                 { provide: PAGE_RELOAD, useValue: reload },

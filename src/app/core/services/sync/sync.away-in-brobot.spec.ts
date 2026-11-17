@@ -9,7 +9,7 @@ import { TransferNoticeService } from '../transfer/transfer-notice.service';
 import { SyncService } from './sync.service';
 import { readLastSynced } from './last-synced';
 import { saveContentHash } from './save-content';
-import { providePmdApiServer } from '../../../../testing/pmd-api-testing';
+import { answerPmdApiAsSent } from '../../../../testing/pmd-api-testing';
 
 /**
  * The register sync half of "never in both games" (brobot migration plan §4,
@@ -81,7 +81,7 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
     async function signedInService(): Promise<SyncService> {
         TestBed.configureTestingModule({
             providers: [
-                ...providePmdApiServer(({ method }) => {
+                answerPmdApiAsSent(({ method }) => {
                     methods.push(method);
                     return { body: method === 'GET' ? { blob: null } : putAnswer };
                 }),

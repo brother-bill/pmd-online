@@ -8,7 +8,8 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
 import { BuildVersionService } from '../build-version/build-version.service';
 import { fakeDatabaseService } from '../database/database.testing';
 import type { PmdHome, PmdProfile } from '../database/database.service';
-import { providePmdApiServer } from '../../../../testing/pmd-api-testing';
+import { answerPmdApiAsSent } from '../../../../testing/pmd-api-testing';
+import { sentJson } from '../../../../testing/fake-pmd-save';
 
 /**
  * The unlock audit ledger's flush (owner 2026-09-21).
@@ -88,9 +89,9 @@ function build(
         providers: [
             // api-time's `POST /pmd/unlocks`, through the real HttpClient and
             // generated client. Offline is no answer at all.
-            ...providePmdApiServer(request => {
-                if (!online) throw new TypeError('offline');
-                const body = request.body as RecordUnlocksRequest;
+            answerPmdApiAsSent(request => {
+                if (!online) return 'offline';
+                const body = sentJson(request) as RecordUnlocksRequest;
                 posted.push(body);
                 const settled = body.events.map(event => event.eventId);
                 return { body: response ?? { accepted: settled.length, duplicates: 0, settled } };

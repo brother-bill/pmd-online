@@ -10,8 +10,8 @@ import { SaveService } from '../save/save.service';
 import { LAST_USER_HINT_KEY, LEGACY_TOKEN_STORAGE_KEY, PmdAuthService } from '../auth/pmd-auth.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
-import { provideFakePmdSave } from '../../../../testing/fake-pmd-save';
-import type { PmdApiAnswer, PmdApiRequest } from '../../../../testing/pmd-api-testing';
+import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
+import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { SyncService } from './sync.service';
 
 /**
@@ -110,7 +110,7 @@ describe('SyncService over the cookie session — a reconcile before every first
         cloudGet = cloudHasNewerSave;
     });
 
-    function serve({ method, url }: PmdApiRequest): PmdApiAnswer {
+    function serve({ method, url }: SaveApiRequest): PmdApiAnswer {
         calls.push({ method, url });
         if (method === 'GET' && url.includes('/pmd/save')) return cloudGet();
         return json(200, { savedAt: new Date().toISOString() });

@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HttpRequest } from '@angular/common/http';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -6,6 +8,7 @@ import { MARKET_ERROR_CODES } from '@singularity/pmd-contracts';
 import { MarketService, parseRefusal, refusalLine } from './market.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { MARKET } from '../../../shared/config/balance.config';
+import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-api-testing';
 
 /**
  * Trade Post client (doc 24 §5–§7). Four properties this covers:
@@ -24,6 +27,11 @@ import { MARKET } from '../../../shared/config/balance.config';
  *    a refusal (4xx) is reported as the server's code, not as the courier
  *    being delayed (prod, 2026-09-23: every write was `400
  *    idempotency-required` and the player was told "did not go through").
+ *
+ * api-time is the generated client's HttpClient over the testing backend,
+ * answered as each request is sent (`answerPmdApiAsSent`): `answer` is the
+ * answer for every request, `answerOnce` queues one for the next, and `sent`
+ * is every request as it left.
  */
 
 const listing = {
@@ -65,17 +73,16 @@ const withdrawal = {
     ackedAt: null,
 };
 
-function jsonResponse(body: unknown, ok = true): Response {
-    return {
-        ok,
-        status: ok ? 200 : 500,
-        json: async () => body,
-    } as unknown as Response;
+function jsonResponse(body: unknown, ok = true): PmdApiReply {
+    return { status: ok ? 200 : 500, body };
 }
 
-function errorResponse(status: number, body: unknown): Response {
-    return { ok: false, status, json: async () => body } as unknown as Response;
+function errorResponse(status: number, body: unknown): PmdApiReply {
+    return { status, body };
 }
+
+/** The network failing, as a browser reports it. */
+const OFFLINE: PmdApiReply = 'offline';
 
 // A real RFC 4122 v4 id: the contract's `uuid()` refuses the all-digits placeholder.
 const POKEMON_ID = '11111111-2222-4333-8444-555555555555';
@@ -84,13 +91,25 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 describe('MarketService (doc 24 §5)', () => {
     let market: MarketService;
     let token: string | null;
-    let fetchMock: ReturnType<typeof vi.fn>;
+    /** Every request api-time was sent, in order. */
+    let sent: HttpRequest<unknown>[];
+    /** Answers queued for the next requests, one each, before `always`. */
+    let once: PmdApiReply[];
+    let always: PmdApiReply | null;
+    const answer = (reply: PmdApiReply) => (always = reply);
+    const answerOnce = (reply: PmdApiReply) => once.push(reply);
 
     function configure(): void {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
                 MarketService,
+                answerPmdApiAsSent(request => {
+                    sent.push(request);
+                    const reply = once.shift() ?? always;
+                    if (!reply) throw new Error(`unexpected request ${request.method} ${request.urlWithParams}`);
+                    return reply;
+                }),
                 {
                     provide: PmdAuthService,
                     useValue: {
@@ -108,13 +127,14 @@ describe('MarketService (doc 24 §5)', () => {
     beforeEach(() => {
         localStorage.clear();
         token = 'test-token';
-        fetchMock = vi.fn();
-        vi.stubGlobal('fetch', fetchMock);
+        sent = [];
+        once = [];
+        always = null;
         configure();
     });
 
     afterEach(() => {
-        vi.unstubAllGlobals();
+        TestBed.inject(HttpTestingController).verify();
         vi.restoreAllMocks();
     });
 
@@ -130,7 +150,7 @@ describe('MarketService (doc 24 §5)', () => {
             await market.parcels();
             await market.imports();
             await market.myListings();
-            expect(fetchMock).not.toHaveBeenCalled();
+            expect(sent).toEqual([]);
         });
 
         it('answers guests with the read-only face instead of an error', async () => {
@@ -155,13 +175,13 @@ describe('MarketService (doc 24 §5)', () => {
                 }),
             ).toBeNull();
             expect(await market.acceptParcel(3)).toBeNull();
-            expect(fetchMock).not.toHaveBeenCalled();
+            expect(sent).toEqual([]);
         });
     });
 
     describe('server-preferred reads', () => {
         it('serves the server page and marks it as such', async () => {
-            fetchMock.mockResolvedValue(jsonResponse(serverPage));
+            answer(jsonResponse(serverPage));
             const result = await market.browse();
             expect(result.source).toBe('server');
             expect(result.data.items).toHaveLength(1);
@@ -169,9 +189,9 @@ describe('MarketService (doc 24 §5)', () => {
         });
 
         it('carries the query to the server rather than filtering a stale page', async () => {
-            fetchMock.mockResolvedValue(jsonResponse(serverPage));
+            answer(jsonResponse(serverPage));
             await market.browse({ cursor: 'abc', sort: 'price-asc', itemId: 'stone', kind: 'item' });
-            const url = String(fetchMock.mock.calls[0][0]);
+            const url = sent[0].urlWithParams;
             expect(url).toContain('cursor=abc');
             expect(url).toContain('sort=price-asc');
             expect(url).toContain('itemId=stone');
@@ -179,20 +199,20 @@ describe('MarketService (doc 24 §5)', () => {
         });
 
         it('asks for the first page with no cursor at all, never an offset', async () => {
-            fetchMock.mockResolvedValue(jsonResponse(serverPage));
+            answer(jsonResponse(serverPage));
             await market.browse();
-            const url = String(fetchMock.mock.calls[0][0]);
+            const url = sent[0].urlWithParams;
             expect(url).not.toContain('cursor=');
             expect(url).not.toContain('page=');
             expect(url).toContain('limit=');
         });
 
         it('degrades to the last real page when the server goes away', async () => {
-            fetchMock.mockResolvedValue(jsonResponse(serverPage));
+            answer(jsonResponse(serverPage));
             await market.browse();
 
             vi.spyOn(Date, 'now').mockReturnValue(Date.now() + MARKET.readCacheMs);
-            fetchMock.mockRejectedValue(new Error('offline'));
+            answer(OFFLINE);
             const offline = await market.browse();
             expect(offline.source).toBe('local');
             // The cached goods are the ones the server really served — the
@@ -202,7 +222,7 @@ describe('MarketService (doc 24 §5)', () => {
         });
 
         it('survives a cold start offline with an empty page, not a crash', async () => {
-            fetchMock.mockRejectedValue(new Error('offline'));
+            answer(OFFLINE);
             const result = await market.browse();
             expect(result.source).toBe('local');
             expect(result.data.items).toEqual([]);
@@ -210,14 +230,14 @@ describe('MarketService (doc 24 §5)', () => {
         });
 
         it('degrades on a body that does not match the contract', async () => {
-            fetchMock.mockResolvedValue(jsonResponse({ items: 'not-a-list' }));
+            answer(jsonResponse({ items: 'not-a-list' }));
             const result = await market.browse();
             expect(result.source).toBe('local');
             expect(result.data.items).toEqual([]);
         });
 
         it('degrades on a non-2xx answer', async () => {
-            fetchMock.mockResolvedValue(jsonResponse({}, false));
+            answer(jsonResponse({}, false));
             const result = await market.vault();
             expect(result.source).toBe('local');
             expect(result.data.items).toEqual([]);
@@ -225,48 +245,48 @@ describe('MarketService (doc 24 §5)', () => {
         });
 
         it('a later success clears the delayed-courier state', async () => {
-            fetchMock.mockRejectedValueOnce(new Error('offline'));
+            answerOnce(OFFLINE);
             await market.browse();
             expect(market.degraded()).toBe(true);
 
             vi.spyOn(Date, 'now').mockReturnValue(Date.now() + MARKET.readCacheMs);
-            fetchMock.mockResolvedValue(jsonResponse(serverPage));
+            answer(jsonResponse(serverPage));
             await market.browse();
             expect(market.degraded()).toBe(false);
         });
     });
 
     it('shares the vault across callers, then refetches after a successful mutation', async () => {
-        fetchMock.mockResolvedValue(jsonResponse(serverVault));
+        answer(jsonResponse(serverVault));
         await Promise.all([market.vault(), market.vault(), market.vault(), market.vault()]);
-        expect(fetchMock).toHaveBeenCalledTimes(1);
-        fetchMock.mockResolvedValueOnce(jsonResponse(withdrawal));
+        expect(sent).toHaveLength(1);
+        answerOnce(jsonResponse(withdrawal));
         await market.withdrawItem('reviver_seed', 1);
         await market.vault();
-        expect(fetchMock).toHaveBeenCalledTimes(3);
+        expect(sent).toHaveLength(3);
     });
 
     it('keeps a previously loaded vault visible with local provenance during a cooldown', async () => {
-        fetchMock.mockResolvedValueOnce(jsonResponse(serverVault));
+        answerOnce(jsonResponse(serverVault));
         await market.vault();
         vi.spyOn(Date, 'now').mockReturnValue(Date.now() + MARKET.readCacheMs);
-        fetchMock.mockResolvedValueOnce(new Response('', { status: 429 }));
+        answerOnce({ status: 429, body: '' });
         expect(await market.vault()).toEqual({ data: serverVault, source: 'local' });
         expect(await market.vault()).toEqual({ data: serverVault, source: 'local' });
         expect(market.rateLimited()).toBe(true);
-        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(sent).toHaveLength(2);
     });
 
     describe('writes', () => {
         it('lists a VAULT ROW — the payload is the contract create body, nothing else', async () => {
-            fetchMock.mockResolvedValue(jsonResponse(listing));
+            answer(jsonResponse(listing));
             await market.list({
                 kind: 'item',
                 itemId: 'reviver_seed',
                 qty: 2,
                 priceEach: 1234,
             });
-            const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+            const body = sent[0].body;
             expect(body).toEqual({
                 kind: 'item',
                 itemId: 'reviver_seed',
@@ -276,7 +296,7 @@ describe('MarketService (doc 24 §5)', () => {
         });
 
         it('composes a parcel from vault ids and a player id — no free text', async () => {
-            fetchMock.mockResolvedValue(
+            answer(
                 jsonResponse({
                     id: 3,
                     fromId: 7,
@@ -294,7 +314,7 @@ describe('MarketService (doc 24 §5)', () => {
                 offer: { items: [], pokemonIds: [], poke: 10 },
                 ask: { items: [], pokemonIds: [], poke: 0 },
             });
-            const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+            const body = sent[0].body;
             expect(body).toEqual({
                 toUserId: 9,
                 offer: { items: [], pokemonIds: [], poke: 10 },
@@ -303,7 +323,7 @@ describe('MarketService (doc 24 §5)', () => {
         });
 
         it('never sends a body the contract itself would reject', async () => {
-            fetchMock.mockResolvedValue(jsonResponse(listing));
+            answer(jsonResponse(listing));
             // A Pokémon listing is exactly one Pokémon (CreateListingSchema),
             // so this one is refused HERE rather than at the server.
             const refused = await market.list({
@@ -313,35 +333,34 @@ describe('MarketService (doc 24 §5)', () => {
                 priceEach: 100,
             });
             expect(refused).toBeNull();
-            expect(fetchMock).not.toHaveBeenCalled();
+            expect(sent).toEqual([]);
         });
 
         it('returns the withdrawal ack the save layer de-duplicates on', async () => {
-            fetchMock.mockResolvedValue(jsonResponse(withdrawal));
+            answer(jsonResponse(withdrawal));
             const ack = await market.withdrawItem('reviver_seed', 1);
             expect(ack?.id).toBe(88);
             expect(ack?.payload).toEqual({ kind: 'item', itemId: 'reviver_seed', qty: 1 });
         });
 
         it('reports a refused withdrawal as null instead of throwing', async () => {
-            fetchMock.mockResolvedValue(jsonResponse({ nope: true }));
+            answer(jsonResponse({ nope: true }));
             expect(await market.withdrawPokemon(POKEMON_ID)).toBeNull();
-            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(sent).toHaveLength(1);
         });
 
         it('answers an import trade with the vault the server now holds', async () => {
-            fetchMock.mockResolvedValue(jsonResponse(serverVault));
+            answer(jsonResponse(serverVault));
             const vault = await market.buyImport('reviver_seed', 1);
             expect(vault?.wallet).toBe(250);
-            const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+            const body = sent[0].body;
             expect(body).toEqual({ itemId: 'reviver_seed', qty: 1 });
         });
     });
 
     describe('idempotency keys (doc 24 §5.1)', () => {
-        function keyOf(call: number): string | undefined {
-            const init = fetchMock.mock.calls[call][1] as RequestInit;
-            return (init.headers as Record<string, string>)['Idempotency-Key'];
+        function keyOf(call: number): string | null {
+            return sent[call].headers.get('Idempotency-Key');
         }
 
         /** Every write the client can make, each with a body the contract accepts. */
@@ -369,16 +388,16 @@ describe('MarketService (doc 24 §5)', () => {
         ];
 
         it.each(writes)('%s sends a UUID Idempotency-Key', async (_name, write) => {
-            fetchMock.mockResolvedValue(jsonResponse({}));
+            answer(jsonResponse({}));
             await write(market);
-            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(sent).toHaveLength(1);
             expect(keyOf(0)).toMatch(UUID);
         });
 
         it('reuses the key when the same attempt is retried after the courier failed', async () => {
-            fetchMock.mockRejectedValueOnce(new Error('offline'));
-            fetchMock.mockResolvedValueOnce(errorResponse(503, { statusCode: 503 }));
-            fetchMock.mockResolvedValueOnce(jsonResponse(withdrawal));
+            answerOnce(OFFLINE);
+            answerOnce(errorResponse(503, { statusCode: 503 }));
+            answerOnce(jsonResponse(withdrawal));
             expect(await market.withdrawPoke(100)).toBeNull();
             expect(await market.withdrawPoke(100)).toBeNull();
             expect(await market.withdrawPoke(100)).not.toBeNull();
@@ -388,11 +407,11 @@ describe('MarketService (doc 24 §5)', () => {
         });
 
         it('mints a new key for a new attempt once the server has answered', async () => {
-            fetchMock.mockResolvedValueOnce(jsonResponse(withdrawal));
-            fetchMock.mockResolvedValueOnce(
+            answerOnce(jsonResponse(withdrawal));
+            answerOnce(
                 errorResponse(400, { statusCode: 400, message: 'insufficient-wallet' }),
             );
-            fetchMock.mockResolvedValueOnce(jsonResponse(withdrawal));
+            answerOnce(jsonResponse(withdrawal));
             await market.withdrawPoke(100);
             await market.withdrawPoke(100);
             await market.withdrawPoke(100);
@@ -400,7 +419,7 @@ describe('MarketService (doc 24 §5)', () => {
         });
 
         it('never shares a key between two different writes', async () => {
-            fetchMock.mockRejectedValue(new Error('offline'));
+            answer(OFFLINE);
             await market.withdrawPoke(100);
             await market.withdrawPoke(200);
             await market.withdrawItem('reviver_seed', 1);
@@ -411,34 +430,33 @@ describe('MarketService (doc 24 §5)', () => {
     describe('withdrawal phase two (ack + recovery list)', () => {
         afterEach(() => vi.useRealTimers());
 
-        function keyOf(call: number): string | undefined {
-            const init = fetchMock.mock.calls[call][1] as RequestInit;
-            return (init.headers as Record<string, string>)['Idempotency-Key'];
+        function keyOf(call: number): string | null {
+            return sent[call].headers.get('Idempotency-Key');
         }
 
         it('acks by id with a keyed, bodiless POST', async () => {
-            fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+            answer(jsonResponse({ ok: true }));
             expect(await market.ackWithdrawal(88)).toEqual({ acked: true });
-            const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+            const [{ urlWithParams: url, method, body }] = sent;
             expect(url).toMatch(/\/pmd\/vault\/withdrawals\/88\/ack$/);
-            expect(init.method).toBe('POST');
-            expect(init.body).toBeUndefined();
+            expect(method).toBe('POST');
+            expect(body).toBeNull();
             expect(keyOf(0)).toMatch(UUID);
         });
 
         it('retries an unknown outcome under the same key', async () => {
             vi.useFakeTimers();
-            fetchMock.mockRejectedValueOnce(new Error('offline'));
-            fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true }));
+            answerOnce(OFFLINE);
+            answerOnce(jsonResponse({ ok: true }));
             const acking = market.ackWithdrawal(88);
             await vi.runAllTimersAsync();
             expect(await acking).toEqual({ acked: true });
-            expect(fetchMock).toHaveBeenCalledTimes(2);
+            expect(sent).toHaveLength(2);
             expect(keyOf(0)).toBe(keyOf(1));
         });
 
         it('does not retry a definite refusal, and hands back its code', async () => {
-            fetchMock.mockResolvedValue(
+            answer(
                 errorResponse(404, { statusCode: 404, message: 'withdrawal-gone' }),
             );
             const ack = await market.ackWithdrawal(88);
@@ -446,29 +464,29 @@ describe('MarketService (doc 24 §5)', () => {
                 acked: false,
                 refusal: { status: 404, code: 'withdrawal-gone', raw: 'withdrawal-gone' },
             });
-            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(sent).toHaveLength(1);
         });
 
         it(`stops after ${MARKET.ackAttempts} unanswered tries`, async () => {
             vi.useFakeTimers();
-            fetchMock.mockRejectedValue(new Error('offline'));
+            answer(OFFLINE);
             const acking = market.ackWithdrawal(88);
             await vi.runAllTimersAsync();
             expect(await acking).toEqual({ acked: false, refusal: null });
-            expect(fetchMock).toHaveBeenCalledTimes(MARKET.ackAttempts);
+            expect(sent).toHaveLength(MARKET.ackAttempts);
         });
 
         it('reads the claimed-but-unacked list', async () => {
-            fetchMock.mockResolvedValue(jsonResponse({ rows: [withdrawal] }));
+            answer(jsonResponse({ rows: [withdrawal] }));
             const rows = await market.pendingWithdrawals();
             expect(rows.map(row => row.id)).toEqual([88]);
-            const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+            const [{ urlWithParams: url, method }] = sent;
             expect(url).toMatch(/\/pmd\/vault\/withdrawals$/);
-            expect(init.method).toBe('GET');
+            expect(method).toBe('GET');
         });
 
         it('answers an unreadable list with nothing to recover, never a guess', async () => {
-            fetchMock.mockResolvedValue(jsonResponse({ rows: [{ id: 'nope' }] }));
+            answer(jsonResponse({ rows: [{ id: 'nope' }] }));
             expect(await market.pendingWithdrawals()).toEqual([]);
         });
 
@@ -477,13 +495,13 @@ describe('MarketService (doc 24 §5)', () => {
             configure();
             expect(await market.ackWithdrawal(88)).toEqual({ acked: false, refusal: null });
             expect(await market.pendingWithdrawals()).toEqual([]);
-            expect(fetchMock).not.toHaveBeenCalled();
+            expect(sent).toEqual([]);
         });
     });
 
     describe('refusals', () => {
         it('a 400 with a known code is a refusal, not a delayed courier', async () => {
-            fetchMock.mockResolvedValue(
+            answer(
                 errorResponse(400, { statusCode: 400, message: 'idempotency-required' }),
             );
             expect(await market.withdrawPoke(100)).toBeNull();
@@ -496,7 +514,7 @@ describe('MarketService (doc 24 §5)', () => {
         });
 
         it('reads an object-shaped body too (`{ code }`)', async () => {
-            fetchMock.mockResolvedValue(
+            answer(
                 errorResponse(409, { statusCode: 409, code: 'stall-full', message: 'Conflict' }),
             );
             await market.list({ kind: 'item', itemId: 'reviver_seed', qty: 1, priceEach: 100 });
@@ -505,14 +523,14 @@ describe('MarketService (doc 24 §5)', () => {
         });
 
         it('a 503 is the courier being delayed', async () => {
-            fetchMock.mockResolvedValue(errorResponse(503, { statusCode: 503, message: 'Unavailable' }));
+            answer(errorResponse(503, { statusCode: 503, message: 'Unavailable' }));
             expect(await market.buy(41)).toBeNull();
             expect(market.degraded()).toBe(true);
             expect(market.refusal()).toBeNull();
         });
 
         it('a 503 that names its reason still says it', async () => {
-            fetchMock.mockResolvedValue(
+            answer(
                 errorResponse(503, { statusCode: 503, message: 'market-paused' }),
             );
             await market.buy(41);
@@ -521,17 +539,17 @@ describe('MarketService (doc 24 §5)', () => {
         });
 
         it('a network failure is degraded with no refusal to quote', async () => {
-            fetchMock.mockRejectedValue(new Error('offline'));
+            answer(OFFLINE);
             await market.withdrawPoke(100);
             expect(market.degraded()).toBe(true);
             expect(market.refusal()).toBeNull();
         });
 
         it('forgets the last refusal when the next write starts', async () => {
-            fetchMock.mockResolvedValueOnce(
+            answerOnce(
                 errorResponse(400, { statusCode: 400, message: 'insufficient-wallet' }),
             );
-            fetchMock.mockResolvedValueOnce(jsonResponse(withdrawal));
+            answerOnce(jsonResponse(withdrawal));
             await market.withdrawPoke(100);
             expect(market.refusal()).not.toBeNull();
             await market.withdrawPoke(100);

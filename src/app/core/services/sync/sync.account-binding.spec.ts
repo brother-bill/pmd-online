@@ -7,8 +7,8 @@ import { SaveService } from '../save/save.service';
 import { LAST_USER_HINT_KEY, PmdAuthService } from '../auth/pmd-auth.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
-import { provideFakePmdSave } from '../../../../testing/fake-pmd-save';
-import type { PmdApiAnswer, PmdApiRequest, PmdApiServer } from '../../../../testing/pmd-api-testing';
+import { provideFakePmdSave, type SaveApiRequest, type SaveApiServer } from '../../../../testing/fake-pmd-save';
+import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { readParkedSave, readSaveOwner, writeSaveOwner } from './save-owner';
 import { answeredAccount, isAccountMismatch, isOtherAccount } from './save-account';
 import { SyncService } from './sync.service';
@@ -67,7 +67,7 @@ describe('SyncService: a save request names its account (ticket #4061)', () => {
     /** False: the fake is an api-time from before the field (no `accountId`, no check). */
     let bindsAccounts: boolean;
     /** api-time's save routes; a test may swap in a server of its own. */
-    let serve: PmdApiServer;
+    let serve: SaveApiServer;
 
     const json = (status: number, body: unknown): PmdApiAnswer => ({ status, body });
     const puts = () => calls.filter(call => call.method === 'PUT');
@@ -144,7 +144,7 @@ describe('SyncService: a save request names its account (ticket #4061)', () => {
     });
 
     /** api-time as it is now: every answer names the cookies' account, and a PUT for another is refused. */
-    async function apiTime({ method, url, body: sent }: PmdApiRequest): Promise<PmdApiAnswer> {
+    async function apiTime({ method, url, body: sent }: SaveApiRequest): Promise<PmdApiAnswer> {
         if (!url.includes('/pmd/save')) return json(200, {});
         if (method === 'GET') {
             if (getGate) {

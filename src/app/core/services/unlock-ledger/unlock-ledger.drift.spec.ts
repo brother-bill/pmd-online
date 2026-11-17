@@ -16,7 +16,8 @@ import { BuildVersionService } from '../build-version/build-version.service';
 import { DatabaseService } from '../database/database.service';
 import { fakeDatabaseService } from '../database/database.testing';
 import type { PmdProfile, PmdProgress } from '../database/database.service';
-import { providePmdApiServer } from '../../../../testing/pmd-api-testing';
+import { answerPmdApiAsSent } from '../../../../testing/pmd-api-testing';
+import { sentJson } from '../../../../testing/fake-pmd-save';
 
 /**
  * The client's REAL payloads, judged by the server's own check (Sentry
@@ -258,8 +259,8 @@ describe('unlock ledger drift — the baseline states the home', () => {
         TestBed.configureTestingModule({
             providers: [
                 // api-time's `POST /pmd/unlocks`: it holds everything it is sent.
-                ...providePmdApiServer(request => {
-                    const body = request.body as RecordUnlocksRequest;
+                answerPmdApiAsSent(request => {
+                    const body = sentJson(request) as RecordUnlocksRequest;
                     posted.push(body);
                     const settled = body.events.map(e => e.eventId);
                     return { body: { accepted: settled.length, duplicates: 0, settled } };
