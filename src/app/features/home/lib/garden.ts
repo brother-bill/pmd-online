@@ -22,7 +22,7 @@ import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { CROPS, cropOf } from '../../../shared/config/crops.config';
 import type { CropId } from '../../../shared/config/crops.config';
 import { chance, pick } from '../../../shared/lib/util/rng';
-import { chebyshev } from '../../dungeon/lib/grid-util';
+import { chebyshev } from '../../../shared/lib/grid/grid-util';
 import { EXTERIOR_ID, cellKey, footprintCells, isWallCell, roomBlocked, slotCap } from './placement';
 import { formatDayKey } from '../../../shared/lib/time/day-key';
 import type { Cell, PlacedItem, RoomLayout } from './placement';

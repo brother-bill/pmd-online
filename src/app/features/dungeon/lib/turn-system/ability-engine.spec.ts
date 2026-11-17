@@ -32,7 +32,8 @@ import {
     type AbilityHitHooks,
 } from './ability-engine';
 import { StatusEngine, hasStatus } from './status-engine';
-import type { DungeonEntity, StatusType } from './entity-types';
+import type { DungeonEntity } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 import type { PMDMove } from '../../../../shared/lib/pokemon-data';
 import { pushLog } from '../../../../../testing/log-text';
 

@@ -15,7 +15,8 @@ import { seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { assignSpawnTiles, reservedSpawnTiles } from '../../../multiplayer/lib/mp-spawn';
 import { EntityGrid } from './entity-grid';
 import { EnemySpawner } from './enemy-spawner';
-import type { DungeonEntity, GridPosition } from './entity-types';
+import type { DungeonEntity } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * The opening roster of a party floor is the same on every client

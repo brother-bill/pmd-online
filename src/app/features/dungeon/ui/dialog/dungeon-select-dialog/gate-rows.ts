@@ -7,8 +7,8 @@ import {
     getDungeonById,
     rankBand,
 } from '../../../../../shared/config/dungeon-registry';
-import type { RegionDef, ThreadDef } from '../../../../town/config/regions.config';
-import { placementFor, threadsInRegion } from '../../../../town/config/regions.config';
+import type { RegionDef, ThreadDef } from '../../../../../shared/config/regions/regions.config';
+import { placementFor, threadsInRegion } from '../../../../../shared/config/regions/regions.config';
 import type { LockReason } from '../../../../story/lib/progression/unlock';
 import { lockReasonLabel } from '../../../../story/lib/progression/lock-reason-label';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_NAME } from '../../../../../shared/config/pit-config';

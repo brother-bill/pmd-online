@@ -1,10 +1,10 @@
 import type { Scene } from 'phaser';
 import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import type { PokemonSpriteManager } from '../dungeon-player/pokemon-sprite-manager';
-import { spriteVariantKey } from '../dungeon-player/sprite-variant';
-import type { SpriteVariant } from '../dungeon-player/sprite-variant';
+import { spriteVariantKey } from '../../../../shared/lib/sprites/sprite-variant';
+import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import type { StageGround } from './stage-ground';
 

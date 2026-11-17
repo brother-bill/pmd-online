@@ -1,12 +1,8 @@
 import type { CombatSheet } from '../app/features/multiplayer/lib/protocol';
 import { createEntityStats } from '../app/features/dungeon/lib/turn-system/entity-stats-factory';
-import type {
-    DungeonEntity,
-    EntityStatus,
-    GridPosition,
-    StatusType,
-    TurnEngineContext,
-} from '../app/features/dungeon/lib/turn-system/entity-types';
+import type { DungeonEntity, EntityStatus, TurnEngineContext } from '../app/features/dungeon/lib/turn-system/entity-types';
+import type { StatusType } from '../app/shared/types/status';
+import type { GridPosition } from '../app/shared/types/grid';
 import {
     logLine,
     type LogLine,

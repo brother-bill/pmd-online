@@ -4,7 +4,7 @@ import type {
     CutsceneStage,
     StagePoint,
 } from '../../../dungeon/lib/cutscene/cutscene-stage';
-import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import type {
     StoryLine,

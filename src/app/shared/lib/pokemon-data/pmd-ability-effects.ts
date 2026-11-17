@@ -1,4 +1,4 @@
-import type { StatusType } from '../../../features/dungeon/lib/turn-system/entity-types';
+import type { StatusType } from '../../types/status';
 import type { TypeName } from '@pkmn/data';
 import { BALANCE } from '../../config/balance.config';
 

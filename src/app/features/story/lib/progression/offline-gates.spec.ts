@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { emptyGateSnapshot, evaluateGate } from './gate';
+import { emptyGateSnapshot, evaluateGate } from '../../../../shared/lib/progression-gate/gate';
 import { evaluateUnlocks } from './unlock';
-import { REGIONS, THREADS, allPlacements } from '../../../town/config/regions.config';
+import { REGIONS, THREADS, allPlacements } from '../../../../shared/config/regions/regions.config';
 
 /**
  * Doc 21 §6, OFF-1: **no progression gate may depend on a server answer.**
@@ -39,9 +39,9 @@ function source(relative: string): string {
  * one to the web means adding it here — that is the point.
  */
 const EVALUATOR_SOURCES = {
-    'gate.ts': 'features/story/lib/progression/gate.ts',
+    'gate.ts': 'shared/lib/progression-gate/gate.ts',
     'unlock.ts': 'features/story/lib/progression/unlock.ts',
-    'regions.config.ts': 'features/town/config/regions.config.ts',
+    'regions.config.ts': 'shared/config/regions/regions.config.ts',
     'gate-snapshot.ts': 'features/story/services/gate-snapshot.ts',
     'progression.service.ts': 'features/story/services/progression.service.ts',
     'progress.service.ts': 'core/services/progress/progress.service.ts',

@@ -3,13 +3,14 @@ import type { Scene } from 'phaser';
 import { queueSpriteResource } from './sprite-request-policy';
 import type { SpriteResourceRequest } from './sprite-request-policy';
 import { hasLiveAnimationFrames } from './animation-lifetime';
-import { spriteLoadMeter } from './sprite-load-meter';
+import { spriteLoadMeter } from '../../../../shared/lib/sprites/sprite-load-meter';
 import { ANIMATION_FALLBACKS } from '../../../../shared/config/sprite-animation-sets';
-import type { OffsetData } from './accessory-pose';
-import { PMD_DIRECTIONS, pmdDirIndex } from '../grid-util';
-import { pickSpriteVariant } from './sprite-variant';
-import type { SpriteVariant } from './sprite-variant';
+import type { OffsetData } from '../../../../shared/lib/sprites/accessory-pose';
+import { PMD_DIRECTIONS, pmdDirIndex } from '../../../../shared/lib/grid/grid-util';
+import { pickSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
+import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import type { SpriteFaultReason } from './sprite-fallback';
+import type { PokemonVariant, AnimationMetadata, PokemonManifest } from '../../../../shared/types/sprite-manifest';
 
 /**
  * Does this animation loop on its own? The one rule, shared by the atlas
@@ -19,55 +20,6 @@ import type { SpriteFaultReason } from './sprite-fallback';
  */
 export function isLoopingAnimation(animName: string): boolean {
     return animName === '' || /idle|sleep|breathe/i.test(animName);
-}
-
-/**
- * A manifest variant's metadata, as the CDN writes it.
- *
- * WHAT a variant is — shiny, mega, female, another form — is read off its
- * `name` by `variantTraits` (sprite-variant.ts), never off the flags. This
- * type used to promise camelCase `isShiny`/`isMega` flags no manifest has
- * ever carried, so every shiny and mega lookup found nothing.
- */
-export interface PokemonVariant {
-    /** Manifest key: '0000', '0000/0001' (shiny), '0001/0001' (mega shiny)… */
-    id: string;
-    /** '0000' (the base), 'Shiny', 'Mega_X', 'Mega_X_Shiny', 'Female'… */
-    name: string;
-    path: string;
-    /** The CDN's own flags — unreliable, see `variantTraits`. Not read. */
-    is_shiny?: boolean;
-    is_female?: boolean;
-    is_mega?: boolean;
-    is_gigantamax?: boolean;
-    is_altcolor?: boolean;
-}
-
-export interface AnimationMetadata {
-    frame_width: number;
-    frame_height: number;
-    frame_count: number;
-    durations: number[];
-    available_directions?: string[]; // New field from Python script
-    files: {
-        Anim?: { image: string; json: string };
-        Shadow?: { image: string; json: string };
-        offset_data?: string;
-        Offsets?: { image: string; json: string };
-    };
-}
-
-export interface PokemonManifest {
-    id: string;
-    name: string;
-    default_variant: string;
-    variants: Record<
-        string,
-        {
-            animations: Record<string, AnimationMetadata>;
-            metadata: PokemonVariant;
-        }
-    >;
 }
 
 export class PokemonSpriteManager {

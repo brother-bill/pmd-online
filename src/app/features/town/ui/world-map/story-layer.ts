@@ -1,4 +1,4 @@
-import { getRegion } from '../../config/regions.config';
+import { getRegion } from '../../../../shared/config/regions/regions.config';
 import {
     WORLD_MAP,
     WORLD_MAP_PIT_NODE,

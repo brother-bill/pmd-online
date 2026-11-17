@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { campSolidBoxes, reachGrid, type ObstacleFixture } from '../../../../testing/station-reach';
 import { terrainMapJson, terrainObstacles } from '../../../../testing/home-zone-maps';
-import { PLOT_PROP_COLLIDER_TERRAINS } from '../config/camp-3d-pilot.config';
+import { PLOT_PROP_COLLIDER_TERRAINS } from '../../../shared/config/camp-3d-pilot.config';
 import { campSceneryFor } from '../config/camp-scenery.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { readDistrictMap } from '../../town/scenes/district/district-map';

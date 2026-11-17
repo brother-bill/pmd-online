@@ -4,7 +4,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
 import type { PmdRosterEntry, PmdStoryRecord } from '../../../core/services/database/database.service';
 import { PARTNER_CANDIDATES } from '../config/partner-registry';
-import type { GateSnapshot } from '../lib/progression/gate';
+import type { GateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import type { StoryCampaign } from '../lib/campaign';
 import type {
     StoryCampaignsRecord,

@@ -264,7 +264,7 @@ object layer).
 - **Launch games** — chess (full rules; perft matches published counts to
   depth 3 on five standard positions), Gummi Drop (connect-four with gummi
   sprites), Concentration (seeded portrait pairs, 2–4 seats).
-- **Personas** — `features/town/config/yard-personas.ts`: Munchlax (capture bias),
+- **Personas** — `shared/config/yard-personas.ts`: Munchlax (capture bias),
   Alakazam (depth-3 alpha-beta, node-capped), Bidoof, Chatot, Wobbuffet. Every
   persona move is re-checked against `legal()` before it leaves the harness.
 - **Rewards** — `yardTicketsPerWin` / `yardTicketCapPerDay` in `BALANCE`,

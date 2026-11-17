@@ -12,7 +12,8 @@ import {
 import { DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { TrapType } from '../../../../shared/config/trap-table';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
-import { PMDAnimationDriver, type Direction8 } from './pmd-animation-driver';
+import { PMDAnimationDriver } from './pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import { DungeonPlayer } from './dungeon-player';
 import { EnemyEntity } from '../turn-system/enemy-entity';
 import { PlayerEntityAdapter } from '../turn-system/player-entity-adapter';

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, Injectable, computed, effect, inject, input, signal } from '@angular/core';
 import { AssetService } from '../../../../../core/services/asset.service';
-import { PortraitLoaderService } from '../../../lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { gateThumbSource, type GateThumbSource } from '../../../lib/gate/gate-thumb';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import { RegionIconComponent } from '../../../../../shared/components/region-icon/region-icon.component';

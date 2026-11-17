@@ -5,9 +5,9 @@ import type { GameObjects, Scene } from 'phaser';
 import { PokemonSpriteManager, isLoopingAnimation } from './pokemon-sprite-manager';
 import { selectAccessories } from '../../../../shared/config/accessories.config';
 import { PokemonAccessoryRig } from './pokemon-accessory-rig';
-import type { AccessoryDefinition } from './accessory-pose';
+import type { AccessoryDefinition } from '../../../../shared/lib/sprites/accessory-pose';
 import { hasLiveAnimationFrames, hasLiveTextureFrame } from './animation-lifetime';
-import { PMD_DIRECTIONS, pmdDirIndex } from '../grid-util';
+import { PMD_DIRECTIONS, pmdDirIndex } from '../../../../shared/lib/grid/grid-util';
 import {
     DECOY_ANIMATIONS,
     DUNGEON_ACTOR_ANIMATIONS,
@@ -21,6 +21,7 @@ import {
 } from './sprite-fallback';
 import type { SpriteFaultReason } from './sprite-fallback';
 import { dungeonActorDepth, isDungeonYSorted } from '../dungeon-depth';
+import type { Direction8 } from '../../../../shared/types/grid';
 
 const outdoorTints = new WeakMap<GameObjects.Sprite, LightingRegistration>();
 
@@ -93,16 +94,6 @@ export interface IDungeonAnimationDriver {
 
 /** Opt in to drawing only the supplied manager's resolved species and coat. */
 export type IntendedSpritePolicy = 'intended-only';
-
-export type Direction8 =
-    | 'down'
-    | 'down-right'
-    | 'right'
-    | 'up-right'
-    | 'up'
-    | 'up-left'
-    | 'left'
-    | 'down-left';
 
 /** Tried in order when the requested animation was never loaded. */
 const FALLBACK_ANIMS = ['Idle', 'Walk'];

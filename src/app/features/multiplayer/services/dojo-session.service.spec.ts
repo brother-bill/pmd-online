@@ -16,8 +16,8 @@ import {
 } from '../../../../testing/dojo-seal.fixture';
 import type { SealServer } from '../../../../testing/dojo-seal.fixture';
 import { FakeServerClock } from '../../../../testing/fake-server-clock';
-import { emptyDojoRecord } from '../../restaurant/lib/economy/dojo-tickets';
-import type { PmdDojoRecord } from '../../restaurant/lib/economy/dojo-tickets';
+import { emptyDojoRecord } from '../../../shared/lib/records/dojo-tickets';
+import type { PmdDojoRecord } from '../../../shared/lib/records/dojo-tickets';
 import {
     INTENT_RESEND_INTERVAL_MS,
     INTENT_RESEND_MAX_TRIES,

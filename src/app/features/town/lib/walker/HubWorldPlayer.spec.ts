@@ -6,7 +6,7 @@ import type { Mock } from 'vitest';
 import { AssetService } from '../../../../core/services/asset.service';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
 import { PokemonSpriteManager } from '../../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
-import type { SpriteVariant } from '../../../dungeon/lib/dungeon-player/sprite-variant';
+import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';

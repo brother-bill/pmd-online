@@ -1,5 +1,6 @@
-import type { DungeonEntity, GridPosition } from './entity-types';
-import { chebyshev } from '../grid-util';
+import type { DungeonEntity } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
+import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { isEnemy } from './entity-queries';
 
 function posKey(pos: GridPosition): string {

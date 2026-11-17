@@ -8,7 +8,7 @@ import { fakeDatabaseService } from '../../../core/services/database/database.te
 import { TutorialMemoryRoom } from './tutorial-memory-room';
 import { buildMemoryRoom, type MemoryRoom } from '../lib/tutorial/memory-room';
 import { DungeonConfig, tileToWorld } from '../config/dungeon.config';
-import type { GridPosition } from '../lib/turn-system/entity-types';
+import type { GridPosition } from '../../../shared/types/grid';
 import { of, Subject } from 'rxjs';
 import { AppEvents } from '../../../shared/events';
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';

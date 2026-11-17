@@ -13,7 +13,8 @@ import { StatusEngine, hasStatus, getStatuses, hasAfflictingStatus } from './sta
 import { createEntityStats } from './entity-stats-factory';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { DungeonEntity, StatusType, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 import { pushLog } from '../../../../../testing/log-text';
 
 /**

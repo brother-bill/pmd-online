@@ -37,7 +37,7 @@ export const pmdProfileSchema = {
          *
          * Free-form rather than a typed sub-schema: a declared object costs
          * a profile version for each field it ever grows, and the reader
-         * (`features/home/lib/deed-recovery.ts`) validates the shape anyway
+         * (`shared/lib/save-repair/deed-recovery.ts`) validates the shape anyway
          * before letting it credit anything. `{}` — what a settled purchase
          * writes, since a merge patch cannot delete a key — and absent both
          * mean "no purchase in flight", which is what every pre-v5 save has.
@@ -81,7 +81,7 @@ export const pmdProfileSchema = {
          * v4 (2026-09-10): a second ticket ledger, now DEAD. It spent against
          * `dojoTicketCapPerDay` while the dojo record earned against the same
          * constant, so "one ledger, one cap" was false twice over. Sparring
-         * spends the dojo's balance now (features/restaurant/lib/economy/dojo-tickets) and
+         * spends the dojo's balance now (shared/lib/records/dojo-tickets) and
          * nothing reads this field. Left in place rather than migrated out:
          * removing it would cost a schema version to delete bytes that are
          * already ignored.

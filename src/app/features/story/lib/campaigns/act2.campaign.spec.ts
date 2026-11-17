@@ -2,7 +2,7 @@ import { ACT2_CAMPAIGN, ACT2_GATE, ACT2_MOVEMENTS } from './act2.campaign';
 import { BUILT_IN_STORY_CAMPAIGNS } from './index';
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import { STORY_RUNS } from '../../config/story-runs.config';
-import { evaluateGate, emptyGateSnapshot } from '../progression/gate';
+import { evaluateGate, emptyGateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import {
     isBeatBuilt,
     isCampaignActive,

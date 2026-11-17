@@ -2,11 +2,11 @@ import { pmdTownRecordsSchema } from './database.schema';
 import type { PmdHomeRecord, PmdTownRecords } from './database.service';
 import type { PmdFishingRecord } from '../../../features/fishing/lib/fishing-records';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
-import type { PmdDojoRecord } from '../../../features/restaurant/lib/economy/dojo-tickets';
-import type { PmdDailyRecord } from '../../../features/restaurant/lib/economy/daily-records';
+import type { PmdDojoRecord } from '../../../shared/lib/records/dojo-tickets';
+import type { PmdDailyRecord } from '../../../shared/lib/records/daily-records';
 import type { PmdRestaurantRecord } from '../../../features/restaurant/lib/economy/restaurant-records';
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
-import type { PmdCraftingRecord } from '../../../features/town/lib/crafting/crafting-records';
+import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
 
 /**
  * Every field the `PmdTownRecords` type can carry must be declared in the

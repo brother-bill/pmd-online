@@ -44,14 +44,14 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { emotePortraitIcon } from '../../../multiplayer/lib/emote/emote-portrait';
 import { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
-import { PortraitLoaderService } from '../../../dungeon/lib/dungeon-player/portrait-loader.service';
-import { spriteVariantFor, spriteVariantKey } from '../../../dungeon/lib/dungeon-player/sprite-variant';
+import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
+import { spriteVariantFor, spriteVariantKey } from '../../../../shared/lib/sprites/sprite-variant';
 import { StoryStateService, type StoryCast } from '../../../story/services/story-state.service';
 import { StoryDirectorService } from '../../../story/services/story-director.service';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { HubChatterService } from '../../../story/services/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
-import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import {
     HUB_PLAYER_ANIMATIONS,
     HUB_STATION_ANIMATIONS,
@@ -146,7 +146,7 @@ import { townGhostLabel, visibleTownPeers } from './town-peers';
 import type { GhostLabelView } from './town-peers';
 import { resolveKeeperSwap } from './keeper-swap';
 import type { KeeperSwap } from './keeper-swap';
-import { deltaToDir } from '../../../dungeon/lib/grid-util';
+import { deltaToDir } from '../../../../shared/lib/grid/grid-util';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import { RaidScheduleService } from '../../../dungeon/services/raid-schedule.service';

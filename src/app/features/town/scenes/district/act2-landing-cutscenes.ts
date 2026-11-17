@@ -6,8 +6,8 @@ import type {
     StoryTextResult,
 } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
-import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../../core/scenes/base/story-staging';
-import { overBackdrop } from '../../../../core/scenes/base/story-backdrops';
+import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { overBackdrop } from '../../../story/scenes/story-backdrops';
 
 /**
  * Act 2 on the Landing (doc 68 §2.2, §2.3):

@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { EFFECT_DEPTH_OVER } from '../particle/particle-loader.service';
 import { beamLayout, type BeamLayout } from './beam-layout';
 import { SheetLoaderService } from './sheet-loader.service';
-import type { GridPosition } from '../turn-system/entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /** Beams carry no timing in the dump (doc 30 §3) — this is the game's pick. */
 export const DEFAULT_BEAM_FPS = 12;

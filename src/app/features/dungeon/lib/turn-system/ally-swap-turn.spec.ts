@@ -9,7 +9,8 @@ import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { pushLog } from '../../../../../testing/log-text';
-import type { DungeonEntity, EntityAction, GridPosition } from './entity-types';
+import type { DungeonEntity, EntityAction } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * Swapping places with an ally uses BOTH turns (owner report 2026-11-06).

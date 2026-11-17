@@ -1,6 +1,6 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { castLines, sceneLine, type SceneCastMember, type SceneLine } from '../../../../core/scenes/base/story-staging';
-import { overBackdrop } from '../../../../core/scenes/base/story-backdrops';
+import { castLines, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { overBackdrop } from '../../../story/scenes/story-backdrops';
 import { SALTLIGHT_LAMP, type Act2LandingContext } from './act2-landing-cutscenes';
 
 /**

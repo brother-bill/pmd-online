@@ -5,7 +5,8 @@ vi.mock('phaser', async () =>
 );
 
 import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
-import type { DungeonEntity, GridPosition } from '../lib/turn-system/entity-types';
+import type { DungeonEntity } from '../lib/turn-system/entity-types';
+import type { GridPosition } from '../../../shared/types/grid';
 import { resolvePartyStrike } from '../lib/turn-system/party-strike-resolver';
 import type { CombatSheet, ReplicatedHit } from '../../multiplayer/lib/protocol';
 import {

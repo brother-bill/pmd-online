@@ -12,7 +12,7 @@ import type {
 import type { StoryScript } from '../../lib/story-script';
 import { bounded } from '../../../../core/scenes/base/camera-fade';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { spriteVariantFor } from '../../../dungeon/lib/dungeon-player/sprite-variant';
+import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import type { BeachOffView, BeachStage } from './beach-stage';
 import type { BeachPair } from './beach-plea-cutscene';
 

@@ -2,12 +2,12 @@ import { Injectable, inject } from '@angular/core';
 import { LoggerService } from '../../../core/services/logger/logger.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { FurnitureTransferJournal } from './furniture-transfer.journal';
-import { decideTransferRepair, isPlaced } from '../lib/transfer-recovery';
+import { decideTransferRepair, isPlaced } from '../../../shared/lib/save-repair/transfer-recovery';
 import type {
     PmdFurnitureTransfer,
     PmdFurnitureTransferOutcome,
 } from '../../../core/services/database/database.service';
-import type { TransferRepair } from '../lib/transfer-recovery';
+import type { TransferRepair } from '../../../shared/lib/save-repair/transfer-recovery';
 
 /**
  * Finishes — or reverses — furniture transfers that nobody finished

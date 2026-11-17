@@ -1,6 +1,6 @@
 import { PmdProgressSchema } from '@singularity/pmd-contracts';
 import { DUNGEON_REGISTRY, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
-import { emptyGateSnapshot } from '../../../features/story/lib/progression/gate';
+import { emptyGateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import { evaluateUnlocks } from '../../../features/story/lib/progression/unlock';
 import { backfillUnlockedIds } from './progress.service';
 import { pmdProgressSchema } from '../database/database.schema';

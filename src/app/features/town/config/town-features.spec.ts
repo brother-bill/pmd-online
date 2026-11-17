@@ -1,5 +1,5 @@
-import { emptyGateSnapshot } from '../../story/lib/progression/gate';
-import type { Gate, GateSnapshot } from '../../story/lib/progression/gate';
+import { emptyGateSnapshot } from '../../../shared/lib/progression-gate/gate';
+import type { Gate, GateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import { TOWN_FEATURES, isFeatureRemembered } from './town-features';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';

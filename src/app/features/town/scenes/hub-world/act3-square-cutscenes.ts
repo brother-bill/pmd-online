@@ -1,8 +1,8 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import type { CutsceneAnimationDecl, StageActor } from '../../../dungeon/lib/cutscene/cutscene-stage';
-import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../../core/scenes/base/story-staging';
-import { overBackdrop } from '../../../../core/scenes/base/story-backdrops';
+import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { overBackdrop } from '../../../story/scenes/story-backdrops';
 import { CHIME_POST_STATION, type Act2SquareContext } from './act2-square-cutscenes';
 
 /**

@@ -15,8 +15,8 @@ import {
 import { craftRecipeForEarnedBy } from '../../../config/craft-recipes.config';
 import { accessoryPreview } from '../../../lib/wardrobe/accessory-preview';
 import type { AccessoryPreview } from '../../../lib/wardrobe/accessory-preview';
-import { ACCESSORY_SLOTS } from '../../../../features/dungeon/lib/dungeon-player/accessory-pose';
-import type { AccessoryDefinition } from '../../../../features/dungeon/lib/dungeon-player/accessory-pose';
+import { ACCESSORY_SLOTS } from '../../../lib/sprites/accessory-pose';
+import type { AccessoryDefinition } from '../../../lib/sprites/accessory-pose';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 

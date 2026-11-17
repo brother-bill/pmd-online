@@ -24,7 +24,7 @@ import {
     type MpLogEntry,
     type MpLogRoom,
     type MpRttStats,
-} from '../lib/mp-event-log';
+} from '../../../shared/lib/net/mp-event-log';
 import {
     observePeerConnections,
     type PeerConnectionReport,

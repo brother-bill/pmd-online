@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { HOME_3D, type Home3dQuality } from '../../config/home-3d.config';
+import { HOME_3D, type Home3dQuality } from '../../../../shared/config/home-3d.config';
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { home3dActors, type Home3dActor } from './home-3d-actors';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';

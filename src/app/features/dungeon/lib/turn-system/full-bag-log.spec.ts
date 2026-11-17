@@ -11,7 +11,7 @@ import { DungeonStateManager } from '../dungeon-state';
 import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
-import type { GridPosition } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * "The bag is full" lines say HOW full (ticket #1580): the step-over line

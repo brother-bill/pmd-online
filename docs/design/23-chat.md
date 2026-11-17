@@ -466,7 +466,7 @@ on send and receive, and is pmd-contracts' `filterChatText`, the one list
 the Zosma relay also runs. In Zosma, "nothing is stored" has one exception:
 the hash of a REPORTED line goes into the relay's log, never the line, doc
 50 §11.)* If a wordlist is ever wanted, the
-shape is a `features/multiplayer/lib/chat/chat-filter.ts` module (per-locale lists as data,
+shape is a `shared/lib/chat-filter/chat-filter.ts` module (per-locale lists as data,
 normalized matching, replacement with `▯` glyphs, applied on send and on
 receive so a modified client cannot bypass it for others). It is a content
 file and a two-call insertion; nothing else in this document changes.

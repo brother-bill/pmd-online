@@ -194,7 +194,7 @@ if (![...referenced.keys()].some(key => key.startsWith('dungeon.log.'))) {
  * out of the config so a persona added without its lines fails HERE rather
  * than shipping raw keys into Munchlax's mouth.
  */
-const PERSONA_FILE = join(SRC, 'app/features/town/config/yard-personas.ts');
+const PERSONA_FILE = join(SRC, 'app/shared/config/yard-personas.ts');
 const PERSONA_SUFFIXES = ['name', 'greet', 'tell', 'win', 'lose', 'draw'];
 const personaBases = [
     ...readFileSync(PERSONA_FILE, 'utf-8').matchAll(/keyBase:\s*'([^']+)'/g),
@@ -279,7 +279,7 @@ const LOG_WEATHER_FLAVORS = [
  */
 function statusTypes(): string[] {
     const source = readFileSync(
-        join(SRC, 'app/features/dungeon/lib/turn-system/entity-types.ts'),
+        join(SRC, 'app/shared/types/status.ts'),
         'utf-8',
     );
     const block = source.slice(
@@ -289,7 +289,7 @@ function statusTypes(): string[] {
     const types = [...block.matchAll(/\|\s*'([a-zA-Z]+)'/g)].map(match => match[1]);
     if (types.length < 30) {
         fail(
-            `entity-types.ts yielded only ${types.length} StatusType members — ` +
+            `shared/types/status.ts yielded only ${types.length} StatusType members — ` +
                 'the union reader is stale (did the type move or change shape?)',
         );
     }
@@ -519,7 +519,7 @@ const CONFIG_KEYS: { key: string; from: string }[] = [];
 // `${keyBase}.name` and `${keyBase}.blurb`. Only the `story.*` bases are the
 // story's; the regions' own `dungeon_select.*` bases are not scanned here.
 {
-    const file = 'app/features/town/config/regions.config.ts';
+    const file = 'app/shared/config/regions/regions.config.ts';
     const bases = scrape(file, /keyBase:\s*'(story\.[a-z0-9.-]+)'/g);
     if (bases.length === 0) fail(`${file}: no story road keyBase values found — scraper broken?`);
     for (const base of bases) {

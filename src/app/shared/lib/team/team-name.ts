@@ -1,4 +1,4 @@
-import { filterChatText } from '../../../features/multiplayer/lib/chat/chat-filter';
+import { filterChatText } from '../chat-filter/chat-filter';
 
 /**
  * The rescue team's name (`PmdProfile.teamName`) — the one rule for what a

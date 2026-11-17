@@ -1,7 +1,8 @@
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
-import { DIRECTION_OFFSETS } from '../grid-util';
+import type { Direction8 } from '../../../../shared/types/grid';
+import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { pick } from '../../../../shared/lib/util/rng';
-import type { DungeonEntity, GridPosition } from './entity-types';
+import type { DungeonEntity } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 import { iqNontraitor } from './iq-skills';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import { who } from './log-ref';

@@ -1,5 +1,5 @@
-import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
-import type { SpriteVariant } from '../../dungeon/lib/dungeon-player/sprite-variant';
+import type { Direction8 } from '../../../shared/types/grid';
+import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 
 /**
  * The per-frame vocabulary every 3D walk view reads (doc 58 §1.2): a body,

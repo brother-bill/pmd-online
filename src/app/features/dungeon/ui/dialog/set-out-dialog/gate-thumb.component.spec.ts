@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../../core/services/asset.service';
-import { PortraitLoaderService } from '../../../lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { GateThumbComponent } from './gate-thumb.component';
 
 /** A row's thumbnail (doc 69 G7): decorative, and down the fallback chain while thumbnails are unpublished. */

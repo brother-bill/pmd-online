@@ -3,8 +3,8 @@ import type { StoryLine, StoryTextResult } from '../../story/ui/dialog/story-tex
 import type { StorySpeakerInfo } from '../../story/lib/story-script';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import { bounded } from '../../../core/scenes/base/camera-fade';
-import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryProp, storyPropTextureKey, type StoryBackdrop, type StoryProp } from '../../../core/scenes/base/story-backdrops';
-import type { BackdropPoint, HeldBlack } from '../../../core/scenes/base/story-staging';
+import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryProp, storyPropTextureKey, type StoryBackdrop, type StoryProp } from '../../story/scenes/story-backdrops';
+import type { BackdropPoint, HeldBlack } from '../../story/scenes/story-staging';
 import { stageDirection } from '../lib/cutscene/cutscene-stage';
 import { dungeonActorDepth } from '../lib/dungeon-depth';
 

@@ -80,7 +80,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TownLightingService } from '../../../town/services/town-lighting.service';
 import { openStoryDevPanel } from '../../../story/services/open-story-dev-panel';
 import type { StoryDevTab } from '../../../story/services/story-dev-panel-data';
-import { spriteLoadMeter } from '../../../dungeon/lib/dungeon-player/sprite-load-meter';
+import { spriteLoadMeter } from '../../../../shared/lib/sprites/sprite-load-meter';
 import { SpriteViewerEntryComponent } from '../dialog/sprite-viewer-dialog/sprite-viewer-entry.component';
 import { SaveSlotsDevRowComponent } from '../../../../shared/components/dialog/audio-settings-dialog/save-slots-dev-row.component';
 
