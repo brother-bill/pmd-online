@@ -1,3 +1,4 @@
+import type { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
     MINECRAFT_TRAVEL_ERRORS,
@@ -13,10 +14,12 @@ import type {
     RegisterOrigin,
     RegisteredPokemon,
 } from '@singularity/pmd-contracts';
+import { PmdTransferService } from '@singularity/contracts/angular';
 import { TRANSFER } from '../../../shared/config/balance.config';
 import { arrivalMoves } from '../../../shared/lib/transfer/arrival-moves';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
-import { pmdRequest, type PmdRequestOptions, type PmdRequestResult } from '../../../shared/lib/http/pmd-request';
+import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import type { PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
@@ -121,6 +124,7 @@ export class MinecraftTransferService {
     private readonly auth = inject(PmdAuthService);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
+    private readonly transfers = inject(PmdTransferService);
 
     /** Idempotency keys of writes whose outcome is still unknown, by attempt. */
     private readonly attempts = new Map<string, string>();
@@ -132,7 +136,10 @@ export class MinecraftTransferService {
     async list(): Promise<MinecraftListState> {
         if (!this.auth.isSignedIn()) return { kind: 'signed-out' };
 
-        const answer = await this.request({ path: '/pmd/transfer/minecraft', schema: MinecraftTravelListResponseSchema });
+        const answer = await this.call(
+            context => this.transfers.pmdListMinecraftTravellers('response', false, { context }),
+            MinecraftTravelListResponseSchema,
+        );
         if (!answer.ok) {
             if (answer.status === null) return { kind: 'offline' };
             if (answer.refusal === 'signed-out') return { kind: 'signed-out' };
@@ -160,10 +167,8 @@ export class MinecraftTransferService {
         // Best effort: a push that cannot land leaves the last mirror standing.
         await this.sync.pushSnapshot();
 
-        const answer = await this.post(
-            'send',
-            entry.id,
-            `/pmd/transfer/minecraft/${encodeURIComponent(entry.id)}/send`,
+        const answer = await this.post('send', entry.id, (idempotencyKey, context) =>
+            this.transfers.pmdSendToMinecraft({ registerId: entry.id, idempotencyKey }, 'response', false, { context }),
         );
         if (!answer.ok) return answer;
 
@@ -181,10 +186,9 @@ export class MinecraftTransferService {
         }
         if (!(await this.hasRoomFor(traveller.registerId))) return { ok: false, reason: 'roster-full' };
 
-        const answer = await this.post(
-            'bring',
-            traveller.transferId,
-            `/pmd/transfer/minecraft/arrivals/${encodeURIComponent(traveller.transferId)}/bring`,
+        const transferId = traveller.transferId;
+        const answer = await this.post('bring', transferId, (idempotencyKey, context) =>
+            this.transfers.pmdBringFromMinecraft({ transferId, idempotencyKey }, 'response', false, { context }),
         );
         if (!answer.ok) return answer;
 
@@ -200,10 +204,9 @@ export class MinecraftTransferService {
         }
         if (!(await this.hasRoomFor(traveller.registerId))) return { ok: false, reason: 'roster-full' };
 
-        const answer = await this.post(
-            'cancel',
-            traveller.transferId,
-            `/pmd/transfer/minecraft/${encodeURIComponent(traveller.transferId)}/cancel`,
+        const transferId = traveller.transferId;
+        const answer = await this.post('cancel', transferId, (idempotencyKey, context) =>
+            this.transfers.pmdCancelMinecraftDelivery({ transferId, idempotencyKey }, 'response', false, { context }),
         );
         if (!answer.ok) return answer;
 
@@ -252,10 +255,14 @@ export class MinecraftTransferService {
         return entry;
     }
 
+    /**
+     * One travel write. `send` makes it with the attempt's `Idempotency-Key`
+     * on the context `pmdCall` hands it.
+     */
     private async post(
         action: MinecraftTravelAction,
         subject: string,
-        path: string,
+        send: (idempotencyKey: string, context: HttpContext) => ReturnType<PmdCallSend>,
     ): Promise<{ ok: true; response: MinecraftTravelResponse } | { ok: false; reason: MinecraftRefusal }> {
         if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed-out' };
 
@@ -265,12 +272,8 @@ export class MinecraftTransferService {
             key = newIdempotencyKey();
             this.attempts.set(attempt, key);
         }
-        const answer = await this.request({
-            path,
-            method: 'POST',
-            headers: { 'Idempotency-Key': key },
-            schema: MinecraftTravelResponseSchema,
-        });
+        const idempotencyKey = key;
+        const answer = await this.call(context => send(idempotencyKey, context), MinecraftTravelResponseSchema);
         // No answer, or a 5xx: the server may have done it. Keep the key, so
         // the retry is a replay rather than a second move.
         if (!answer.ok && answer.status === null) return { ok: false, reason: 'offline' };
@@ -288,9 +291,13 @@ export class MinecraftTransferService {
         return { ok: false, reason: minecraftRefusalFromBody(answer.body) };
     }
 
-    /** One api-time call, bounded by `TRANSFER.requestTimeoutMs`, on the player's session. */
-    private request<T>(options: Omit<PmdRequestOptions<T>, 'timeoutMs' | 'session'>): Promise<PmdRequestResult<T>> {
-        return pmdRequest({ ...options, timeoutMs: TRANSFER.requestTimeoutMs, session: this.auth });
+    /**
+     * One call through the generated client (`pmdCall`), bounded by
+     * `TRANSFER.requestTimeoutMs` over the whole call, the session renewal
+     * after a 401 included, on the player's session.
+     */
+    private call<T>(send: PmdCallSend, schema: PmdResponseSchema<T>): Promise<PmdRequestResult<T>> {
+        return pmdCall(send, { schema, timeoutMs: TRANSFER.requestTimeoutMs, session: this.auth });
     }
 }
 

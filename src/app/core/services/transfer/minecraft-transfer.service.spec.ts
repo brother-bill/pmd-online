@@ -1,3 +1,4 @@
+import type { HttpRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MINECRAFT_TRAVEL_ERRORS } from '@singularity/pmd-contracts';
 import type {
@@ -6,6 +7,7 @@ import type {
     RegisteredPokemon,
 } from '@singularity/pmd-contracts';
 import { makeDb } from '../../../../testing/fake-save-db';
+import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { DatabaseService } from '../database/database.service';
 import type { PmdRosterEntry } from '../database/database.service';
@@ -32,7 +34,8 @@ import {
  *  - `available: false` is its own state (the tab hides), distinct from a
  *    failure and from "not linked".
  *
- * Real SaveService over the in-memory collections; `fetch` is the only fake wire.
+ * Real SaveService over the in-memory collections; the only fake wire is a
+ * fake api-time behind HttpClient (`answerPmdApiAsSent`).
  */
 
 const REGISTER_ID = 'a1b2c3d4-e5f6-4789-8abc-def012345678';
@@ -108,14 +111,21 @@ interface Call {
     url: string;
     method: string;
     headers: Record<string, string>;
-    credentials?: RequestCredentials;
+    withCredentials: boolean;
 }
 
-function json(status: number, body: unknown): Response {
-    return new Response(JSON.stringify(body), {
-        status,
-        headers: { 'Content-Type': 'application/json' },
-    });
+/** A request as HttpClient sent it: the URL with its query and every header. */
+function sent(request: HttpRequest<unknown>): Call {
+    return {
+        url: request.urlWithParams,
+        method: request.method,
+        headers: Object.fromEntries(request.headers.keys().map(name => [name, request.headers.get(name) ?? ''])),
+        withCredentials: request.withCredentials,
+    };
+}
+
+function json(status: number, body: unknown): PmdApiReply {
+    return { status, body };
 }
 
 describe('MinecraftTransferService', () => {
@@ -123,8 +133,8 @@ describe('MinecraftTransferService', () => {
     let service: MinecraftTransferService;
     let save: SaveService;
     let calls: Call[];
-    /** The next answers, in order; a function that throws is "offline". */
-    let answers: (() => Response)[];
+    /** The next answers, in order; none left is no route (offline). */
+    let answers: PmdApiReply[];
     let signedIn: boolean;
     let renewed: boolean;
     const sync = { markDirty: vi.fn(), pushSnapshot: vi.fn(async () => true) };
@@ -138,27 +148,12 @@ describe('MinecraftTransferService', () => {
         sync.markDirty.mockClear();
         sync.pushSnapshot.mockClear();
 
-        vi.spyOn(globalThis, 'fetch').mockImplementation(((
-            input: RequestInfo | URL,
-            init?: RequestInit,
-        ) => {
-            calls.push({
-                url: String(input),
-                method: init?.method ?? 'GET',
-                headers: (init?.headers ?? {}) as Record<string, string>,
-                credentials: init?.credentials,
-            });
-            const next = answers.shift();
-            if (!next) return Promise.reject(new TypeError('no route'));
-            try {
-                return Promise.resolve(next());
-            } catch (error) {
-                return Promise.reject(error);
-            }
-        }) as typeof fetch);
-
         TestBed.configureTestingModule({
             providers: [
+                answerPmdApiAsSent(request => {
+                    calls.push(sent(request));
+                    return answers.shift() ?? 'offline';
+                }),
                 SaveService,
                 { provide: DatabaseService, useValue: db.service },
                 { provide: SyncService, useValue: sync },
@@ -179,20 +174,16 @@ describe('MinecraftTransferService', () => {
         vi.restoreAllMocks();
     });
 
-    const offline = () => {
-        throw new TypeError('Failed to fetch');
-    };
+    const offline: PmdApiReply = 'offline';
 
     describe('the list', () => {
         it('is the travellers, with the linked name, once linked', async () => {
-            answers.push(() =>
-                json(200, {
-                    available: true,
-                    linked: true,
-                    minecraftName: 'Steve',
-                    travellers: [traveller()],
-                }),
-            );
+            answers.push(json(200, {
+                available: true,
+                linked: true,
+                minecraftName: 'Steve',
+                travellers: [traveller()],
+            }));
             expect(await service.list()).toEqual({
                 kind: 'linked',
                 minecraftName: 'Steve',
@@ -200,30 +191,26 @@ describe('MinecraftTransferService', () => {
             });
             expect(calls[0].url).toBe('/api/pmd/transfer/minecraft');
             // The cookie session: credentials, and no Authorization header.
-            expect(calls[0].credentials).toBe('include');
+            expect(calls[0].withCredentials).toBe(true);
             expect(new Headers(calls[0].headers).has('Authorization')).toBe(false);
         });
 
         it('is the link prompt when no Minecraft account is linked', async () => {
-            answers.push(() =>
-                json(200, { available: true, linked: false, minecraftName: null, travellers: [] }),
-            );
+            answers.push(json(200, { available: true, linked: false, minecraftName: null, travellers: [] }));
             expect(await service.list()).toEqual({ kind: 'unlinked' });
         });
 
         it('is not-available — not unavailable — when the server has no Minecraft travel', async () => {
-            answers.push(() =>
-                json(200, { available: false, linked: false, minecraftName: null, travellers: [] }),
-            );
+            answers.push(json(200, { available: false, linked: false, minecraftName: null, travellers: [] }));
             expect(await service.list()).toEqual({ kind: 'not-available' });
-            answers.push(() => json(503, { code: MINECRAFT_TRAVEL_ERRORS.notConfigured }));
+            answers.push(json(503, { code: MINECRAFT_TRAVEL_ERRORS.notConfigured }));
             expect(await service.list()).toEqual({ kind: 'not-available' });
         });
 
         it('says unavailable on another 5xx and on a body off the contract', async () => {
-            answers.push(() => json(502, {}));
+            answers.push(json(502, {}));
             expect(await service.list()).toEqual({ kind: 'unavailable' });
-            answers.push(() => json(200, { available: 'yes' }));
+            answers.push(json(200, { available: 'yes' }));
             expect(await service.list()).toEqual({ kind: 'unavailable' });
         });
 
@@ -240,7 +227,7 @@ describe('MinecraftTransferService', () => {
     describe('send', () => {
         it('pushes the save, sends, and removes the entry after the 200', async () => {
             await db.collections.pmdRoster.insert({ ...rosterEntry() });
-            answers.push(() => json(200, response('send')));
+            answers.push(json(200, response('send')));
 
             const outcome = await service.send(REGISTER_ID);
 
@@ -268,9 +255,7 @@ describe('MinecraftTransferService', () => {
 
         it('keeps the entry when the server refuses', async () => {
             await db.collections.pmdRoster.insert({ ...rosterEntry() });
-            answers.push(() =>
-                json(409, { code: MINECRAFT_TRAVEL_ERRORS.refused, refusal: 'unknown-species' }),
-            );
+            answers.push(json(409, { code: MINECRAFT_TRAVEL_ERRORS.refused, refusal: 'unknown-species' }));
             expect(await service.send(REGISTER_ID)).toEqual({ ok: false, reason: 'unknown-species' });
             expect(await save.getRosterCount()).toBe(1);
             expect(sync.markDirty).not.toHaveBeenCalled();
@@ -279,7 +264,7 @@ describe('MinecraftTransferService', () => {
 
     describe('bring', () => {
         it('adds the roster entry from the response: minecraft origin, sealed, the mirror', async () => {
-            answers.push(() => json(200, response('bring')));
+            answers.push(json(200, response('bring')));
             const outcome = await service.bring(traveller());
 
             expect(outcome.ok).toBe(true);
@@ -309,14 +294,9 @@ describe('MinecraftTransferService', () => {
 
         it("copies the form it arrived as from the response's register row onto the entry", async () => {
             const arrivedAs = { id: 'unownb', name: 'Unown-B' };
-            answers.push(() =>
-                json(
-                    200,
-                    response('bring', {
-                        pokemon: registered({ species: 'Unown', dexNo: 201, shiny: false, gender: null, arrivedAs }),
-                    }),
-                ),
-            );
+            answers.push(json(200, response('bring', {
+                pokemon: registered({ species: 'Unown', dexNo: 201, shiny: false, gender: null, arrivedAs }),
+            })));
             // The traveller's own copy is not where it comes from: the answer is.
             const outcome = await service.bring(traveller({ species: 'Unown', dexNo: 201, arrivedAs: null }));
 
@@ -327,7 +307,7 @@ describe('MinecraftTransferService', () => {
         });
 
         it('stores no arrivedAs for a Pokémon shown as itself (null or absent in the answer)', async () => {
-            answers.push(() => json(200, response('bring', { pokemon: registered({ arrivedAs: null }) })));
+            answers.push(json(200, response('bring', { pokemon: registered({ arrivedAs: null }) })));
             await service.bring(traveller({ arrivedAs: { id: 'pikachualolabias', name: 'Pikachu-Alola-Bias' } }));
             const [entry] = await save.getRoster();
             expect(entry).not.toHaveProperty('arrivedAs');
@@ -339,7 +319,7 @@ describe('MinecraftTransferService', () => {
             expect(calls).toHaveLength(0);
 
             await db.collections.pmdRoster.insert({ ...rosterEntry({ origin: 'minecraft' }) });
-            answers.push(() => json(200, { ...response('bring'), replayed: true }));
+            answers.push(json(200, { ...response('bring'), replayed: true }));
             expect((await service.bring(traveller())).ok).toBe(true);
             expect(await save.getRosterCount()).toBe(1);
         });
@@ -347,15 +327,15 @@ describe('MinecraftTransferService', () => {
         it('reuses the Idempotency-Key after an unknown answer, and mints a new one after a definite one', async () => {
             answers.push(offline);
             expect(await service.bring(traveller())).toEqual({ ok: false, reason: 'offline' });
-            answers.push(() => json(502, {}));
+            answers.push(json(502, {}));
             expect(await service.bring(traveller())).toEqual({ ok: false, reason: 'unavailable' });
-            answers.push(() => json(200, response('bring')));
+            answers.push(json(200, response('bring')));
             await service.bring(traveller());
 
             const keys = calls.map(call => call.headers['Idempotency-Key']);
             expect(new Set(keys).size).toBe(1);
 
-            answers.push(() => json(409, { code: MINECRAFT_TRAVEL_ERRORS.inProgress }));
+            answers.push(json(409, { code: MINECRAFT_TRAVEL_ERRORS.inProgress }));
             await service.bring(traveller());
             expect(calls[3].headers['Idempotency-Key']).not.toBe(keys[0]);
         });
@@ -372,15 +352,12 @@ describe('MinecraftTransferService', () => {
     describe('cancel', () => {
         it('puts a sent Pokémon back with the origin it left with', async () => {
             await db.collections.pmdRoster.insert({ ...rosterEntry({ origin: 'wild' }) });
-            answers.push(() => json(200, response('send')));
+            answers.push(json(200, response('send')));
             await service.send(REGISTER_ID);
 
-            answers.push(() =>
-                json(200, response('cancel', { pokemon: registered({ origin: 'recruit' }) })),
-            );
+            answers.push(json(200, response('cancel', { pokemon: registered({ origin: 'recruit' }) })));
             const outcome = await service.cancel(
-                traveller({ state: 'on-the-way', levelCapped: false, level: 100 }),
-            );
+                traveller({ state: 'on-the-way', levelCapped: false, level: 100 }));
 
             expect(outcome.ok).toBe(true);
             expect(calls[1].url).toBe(`/api/pmd/transfer/minecraft/${TRANSFER_ID}/cancel`);
@@ -390,15 +367,13 @@ describe('MinecraftTransferService', () => {
         });
 
         it('takes the register origin for one sent from another device', async () => {
-            answers.push(() =>
-                json(200, response('cancel', { pokemon: registered({ origin: 'starter' }) })),
-            );
+            answers.push(json(200, response('cancel', { pokemon: registered({ origin: 'starter' }) })));
             await service.cancel(traveller({ state: 'on-the-way' }));
             expect((await save.getRoster())[0].origin).toBe('quiz');
         });
 
         it('says so when the server has already picked it up', async () => {
-            answers.push(() => json(409, { code: MINECRAFT_TRAVEL_ERRORS.alreadyClaimed }));
+            answers.push(json(409, { code: MINECRAFT_TRAVEL_ERRORS.alreadyClaimed }));
             expect(await service.cancel(traveller({ state: 'on-the-way' }))).toEqual({
                 ok: false,
                 reason: 'claimed',

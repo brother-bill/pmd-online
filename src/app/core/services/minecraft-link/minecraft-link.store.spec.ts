@@ -1,12 +1,15 @@
+import type { HttpRequest } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-api-testing';
 import { MINECRAFT_LINK } from '../../../shared/config/balance.config';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { MinecraftLinkStore } from './minecraft-link.store';
 
 /**
- * The Options row's Minecraft link, against a fake wire. What has to hold
+ * The Options row's Minecraft link, against a fake api-time behind
+ * HttpClient (`answerPmdApiAsSent`). What has to hold
  * (the brief, mirroring client-time's store):
  *
  *  - reads at 3s or slower, ONLY while the code waits for its proof, and
@@ -49,26 +52,35 @@ interface Call {
     method: string;
     headers: Record<string, string>;
     body: unknown;
-    credentials?: RequestCredentials;
+    withCredentials: boolean;
 }
 
-/** Just the parts of a `Response` the store reads — no stream, so no real clock. */
-function answer(status: number, body: unknown, headers: Record<string, string> = {}) {
-    return () => ({ status, headers: new Headers(headers), json: async () => body }) as unknown as Response;
+/** A request as it went over the wire: the URL with its query, every header, the JSON body. */
+function sent(request: HttpRequest<unknown>): Call {
+    return {
+        url: request.urlWithParams,
+        method: request.method,
+        headers: Object.fromEntries(request.headers.keys().map(name => [name, request.headers.get(name) ?? ''])),
+        body: request.body,
+        withCredentials: request.withCredentials,
+    };
 }
 
-const offline = () => {
-    throw new TypeError('Failed to fetch');
-};
+/** api-time's answer; answered on a microtask, so no real clock. */
+function answer(status: number, body: unknown, headers: Record<string, string> = {}): PmdApiReply {
+    return { status, body, headers };
+}
 
-/** Let the fetch → json chain run out. */
+const offline: PmdApiReply = 'offline';
+
+/** Let the request → answer chain run out. */
 async function settle(): Promise<void> {
     for (let i = 0; i < 20; i++) await Promise.resolve();
 }
 
 describe('MinecraftLinkStore', () => {
     let calls: Call[];
-    let answers: (() => Response)[];
+    let answers: PmdApiReply[];
     let signedIn: ReturnType<typeof signal<boolean>>;
     let accountVersion: ReturnType<typeof signal<number>>;
     let hidden: boolean;
@@ -81,24 +93,13 @@ describe('MinecraftLinkStore', () => {
         signedIn = signal(true);
         accountVersion = signal(1);
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
-        vi.spyOn(globalThis, 'fetch').mockImplementation(((input: RequestInfo | URL, init?: RequestInit) => {
-            calls.push({
-                url: String(input),
-                method: init?.method ?? 'GET',
-                headers: { ...(init?.headers as Record<string, string>) },
-                credentials: init?.credentials,
-                body: typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body,
-            });
-            const next = answers.shift();
-            if (!next) return Promise.reject(new TypeError('no route'));
-            try {
-                return Promise.resolve(next());
-            } catch (error) {
-                return Promise.reject(error);
-            }
-        }) as typeof fetch);
         TestBed.configureTestingModule({
             providers: [
+                // Each request answered with the next queued answer; none left is no route (offline).
+                answerPmdApiAsSent(request => {
+                    calls.push(sent(request));
+                    return answers.shift() ?? offline;
+                }),
                 MinecraftLinkStore,
                 {
                     provide: PmdAuthService,
@@ -119,7 +120,7 @@ describe('MinecraftLinkStore', () => {
         Reflect.deleteProperty(document, 'hidden');
     });
 
-    async function open(first: () => Response = answer(200, unlinked)): Promise<MinecraftLinkStore> {
+    async function open(first: PmdApiReply = answer(200, unlinked)): Promise<MinecraftLinkStore> {
         answers.push(first);
         const store = TestBed.inject(MinecraftLinkStore);
         TestBed.tick();
@@ -144,8 +145,14 @@ describe('MinecraftLinkStore', () => {
 
     it('reads the state with the cookie session on the same-origin api', async () => {
         const store = await open();
+        // The generated client's Accept is the one header: no Authorization, nothing else.
         expect(calls).toEqual([
-            expect.objectContaining({ url: '/api/minecraft/account-link', method: 'GET', headers: {}, credentials: 'include' }),
+            expect.objectContaining({
+                url: '/api/minecraft/account-link',
+                method: 'GET',
+                headers: { Accept: 'application/json' },
+                withCredentials: true,
+            }),
         ]);
         expect(store.phase()).toBe('unlinked');
     });
@@ -173,7 +180,7 @@ describe('MinecraftLinkStore', () => {
         expect(start.method).toBe('POST');
         expect(start.headers['Content-Type']).toBe('application/json');
         expect(start.body).toEqual({ idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
-        expect(start.credentials).toBe('include');
+        expect(start.withCredentials).toBe(true);
         expect(new Headers(start.headers).has('Authorization')).toBe(false);
         expect(store.phase()).toBe('awaitingProof');
         expect(store.code()).toBe(CODE);
@@ -283,7 +290,7 @@ describe('MinecraftLinkStore', () => {
         const store = await openWithCode();
         answers.push(answer(200, unlinked));
         await store.cancel();
-        expect(calls[2]).toEqual(expect.objectContaining({ url: '/api/minecraft/account-link/challenge', method: 'DELETE', body: undefined }));
+        expect(calls[2]).toEqual(expect.objectContaining({ url: '/api/minecraft/account-link/challenge', method: 'DELETE', body: null }));
         expect(store.code()).toBeNull();
         expect(store.phase()).toBe('unlinked');
         expect(store.notice()).toBe('cancelled');

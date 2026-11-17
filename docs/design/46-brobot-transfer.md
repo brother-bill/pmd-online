@@ -190,8 +190,9 @@ because the team dialog builds origin labels from that table.
 - `brobot-transfer.service.spec.ts` — the list states, Bring's roster entry
   and its pre-flight cap refusal, Send back's party refusal and removal, the
   idempotency-key reuse, the link start and the outcome read-back, the keyed
-  refusal map. Real `SaveService` over the in-memory collections; `fetch`
-  mocked.
+  refusal map. Real `SaveService` over the in-memory collections; api-time
+  faked behind HttpClient (`answerPmdApiAsSent`), and `fetch` for the link
+  start, which the generated client has no operation for.
 - `save.away-in-brobot.spec.ts` — the drop rule.
 - `sync.away-in-brobot.spec.ts` — the PUT answer drives it, one notice per
   batch, and the stamp.

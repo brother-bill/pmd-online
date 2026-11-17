@@ -3,13 +3,14 @@ import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { answerPmdApiAsSent, type PmdApiReply } from '../../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 
 /**
  * The Minecraft row in Options, rendered against the real store over a fake
- * wire: each state the brief names shows its words and only its buttons.
+ * api-time behind HttpClient (`answerPmdApiAsSent`): each state the brief names shows its words and only its buttons.
  * The store's own rules (polling, Retry-After, 401) are its spec's.
  */
 
@@ -41,12 +42,12 @@ const confirming = {
     },
 };
 
-function answer(status: number, body: unknown) {
-    return { status, headers: new Headers(), json: async () => body } as unknown as Response;
+function answer(status: number, body: unknown): PmdApiReply {
+    return { status, body };
 }
 
 describe('MinecraftLinkRowComponent', () => {
-    let answers: Response[];
+    let answers: PmdApiReply[];
     let methods: string[];
     let signedIn: ReturnType<typeof signal<boolean>>;
     let confirm: ReturnType<typeof vi.fn>;
@@ -57,14 +58,13 @@ describe('MinecraftLinkRowComponent', () => {
         methods = [];
         signedIn = signal(true);
         confirm = vi.fn(async () => true);
-        vi.spyOn(globalThis, 'fetch').mockImplementation((async (_input: RequestInfo | URL, init?: RequestInit) => {
-            methods.push(init?.method ?? 'GET');
-            const next = answers.shift();
-            if (!next) throw new TypeError('no route');
-            return next;
-        }) as typeof fetch);
         TestBed.configureTestingModule({
             providers: [
+                // Each request answered with the next queued answer; none left is no route (offline).
+                answerPmdApiAsSent(request => {
+                    methods.push(request.method);
+                    return answers.shift() ?? 'offline';
+                }),
                 { provide: TranslationService, useValue: { instant, getCurrentLang: () => 'en' } },
                 { provide: PmdAuthService, useValue: { isSignedIn: signedIn, accountVersion: 1, renewSession: async () => false } },
                 { provide: DialogService, useValue: { confirm } },
