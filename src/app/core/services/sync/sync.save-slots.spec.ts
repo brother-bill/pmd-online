@@ -9,6 +9,7 @@ import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { SAVE_SLOT_POINTER_KEY, unfreezeSaveSlotForTests } from '../save-slots/save-slot-pointer';
 import { SyncService } from './sync.service';
 import { LAST_SYNCED_KEY } from './last-synced';
+import { providePmdApiServer, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 
 /**
  * Save slots, as the sync sees them (owner 2026-11-03). Slot 1 talks to
@@ -41,14 +42,14 @@ interface Call {
 
 describe('SyncService save slots', () => {
     let calls: Call[];
-    let routes: Map<string, () => Response>;
+    let routes: Map<string, () => PmdApiAnswer>;
     let state: PmdSaveBlob;
     let fresh: boolean;
     let recreate: ReturnType<typeof vi.fn>;
     let reload: ReturnType<typeof vi.fn>;
 
-    function json(status: number, body: unknown): Response {
-        return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    function json(status: number, body: unknown): PmdApiAnswer {
+        return { status, body };
     }
 
     const settle = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -64,6 +65,12 @@ describe('SyncService save slots', () => {
     function makeService(): SyncService {
         TestBed.configureTestingModule({
             providers: [
+                // api-time, through the real HttpClient and generated client.
+                ...providePmdApiServer(({ method, url, body }) => {
+                    calls.push({ url, method, body: body as Record<string, unknown> | null });
+                    const route = routes.get(`${method} ${url.split('?')[0]}`);
+                    return route ? route() : json(200, { blob: null });
+                }),
                 { provide: PAGE_RELOAD, useValue: reload },
                 {
                     provide: SaveService,
@@ -113,13 +120,6 @@ describe('SyncService save slots', () => {
         fresh = false;
         recreate = vi.fn(() => Promise.resolve(true));
         reload = vi.fn();
-        vi.spyOn(globalThis, 'fetch').mockImplementation(((input: RequestInfo | URL, init?: RequestInit) => {
-            const url = String(input);
-            const method = init?.method ?? 'GET';
-            calls.push({ url, method, body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null });
-            const route = routes.get(`${method} ${url.split('?')[0]}`);
-            return Promise.resolve(route ? route() : json(200, { blob: null }));
-        }) as typeof fetch);
     });
 
     afterEach(() => {

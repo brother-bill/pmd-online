@@ -7,6 +7,8 @@ import { SaveService } from '../save/save.service';
 import { LAST_USER_HINT_KEY, PmdAuthService } from '../auth/pmd-auth.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
+import { provideFakePmdSave } from '../../../../testing/fake-pmd-save';
+import type { PmdApiAnswer, PmdApiRequest, PmdApiServer } from '../../../../testing/pmd-api-testing';
 import { readParkedSave, readSaveOwner, writeSaveOwner } from './save-owner';
 import { answeredAccount, isAccountMismatch, isOtherAccount } from './save-account';
 import { SyncService } from './sync.service';
@@ -64,9 +66,10 @@ describe('SyncService: a save request names its account (ticket #4061)', () => {
     let getGate: Promise<void> | null;
     /** False: the fake is an api-time from before the field (no `accountId`, no check). */
     let bindsAccounts: boolean;
+    /** api-time's save routes; a test may swap in a server of its own. */
+    let serve: PmdApiServer;
 
-    const json = (status: number, body: unknown) =>
-        new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    const json = (status: number, body: unknown): PmdApiAnswer => ({ status, body });
     const puts = () => calls.filter(call => call.method === 'PUT');
     const stored = () => puts().filter(call => call.status === 200);
 
@@ -76,6 +79,7 @@ describe('SyncService: a save request names its account (ticket #4061)', () => {
             providers: [
                 provideRouter([]),
                 ...provideFakeAuthSession(server),
+                ...provideFakePmdSave(request => serve(request)),
                 { provide: PAGE_RELOAD, useValue: vi.fn() },
                 {
                     provide: SaveService,
@@ -136,40 +140,42 @@ describe('SyncService: a save request names its account (ticket #4061)', () => {
         local = blob('Team A', LOCAL_AT);
         getGate = null;
         bindsAccounts = true;
-        vi.spyOn(globalThis, 'fetch').mockImplementation((async (input: RequestInfo | URL, init?: RequestInit) => {
-            const method = init?.method ?? 'GET';
-            if (!String(input).includes('/pmd/save')) return json(200, {});
-            if (method === 'GET') {
-                if (getGate) {
-                    const gate = getGate;
-                    getGate = null;
-                    await gate;
-                }
-                // Answered under the cookies as they are when it is served.
-                const as = server.user?.id ?? null;
-                const status = as === null ? 401 : 200;
-                calls.push({ method, as, status });
-                if (as === null) return json(401, {});
-                const answer = { blob: clouds.get(as) ?? null, revision: 0 };
-                return json(200, bindsAccounts ? { ...answer, accountId: as } : answer);
-            }
-            const as = server.user?.id ?? null;
-            const body = JSON.parse(String(init?.body)) as PmdSaveBlob & { expectedAccountId?: number };
-            const call: SaveCall = { method, as, team: body.profile.teamName, expected: body.expectedAccountId, status: 200 };
-            calls.push(call);
-            if (as === null) {
-                call.status = 401;
-                return json(401, {});
-            }
-            if (bindsAccounts && body.expectedAccountId !== undefined && body.expectedAccountId !== as) {
-                call.status = 409;
-                return json(409, { code: SAVE_ERRORS.accountMismatch, message: 'another account' });
-            }
-            clouds.set(as, body);
-            const answer = { savedAt: body.savedAt, schemaVersion: body.schemaVersion, blob: null, revision: 0 };
-            return json(200, bindsAccounts ? { ...answer, accountId: as } : answer);
-        }) as typeof fetch);
+        serve = apiTime;
     });
+
+    /** api-time as it is now: every answer names the cookies' account, and a PUT for another is refused. */
+    async function apiTime({ method, url, body: sent }: PmdApiRequest): Promise<PmdApiAnswer> {
+        if (!url.includes('/pmd/save')) return json(200, {});
+        if (method === 'GET') {
+            if (getGate) {
+                const gate = getGate;
+                getGate = null;
+                await gate;
+            }
+            // Answered under the cookies as they are when it is served.
+            const as = server.user?.id ?? null;
+            const status = as === null ? 401 : 200;
+            calls.push({ method, as, status });
+            if (as === null) return json(401, {});
+            const answer = { blob: clouds.get(as) ?? null, revision: 0 };
+            return json(200, bindsAccounts ? { ...answer, accountId: as } : answer);
+        }
+        const as = server.user?.id ?? null;
+        const body = sent as PmdSaveBlob & { expectedAccountId?: number };
+        const call: SaveCall = { method, as, team: body.profile.teamName, expected: body.expectedAccountId, status: 200 };
+        calls.push(call);
+        if (as === null) {
+            call.status = 401;
+            return json(401, {});
+        }
+        if (bindsAccounts && body.expectedAccountId !== undefined && body.expectedAccountId !== as) {
+            call.status = 409;
+            return json(409, { code: SAVE_ERRORS.accountMismatch, message: 'another account' });
+        }
+        clouds.set(as, body);
+        const answer = { savedAt: body.savedAt, schemaVersion: body.schemaVersion, blob: null, revision: 0 };
+        return json(200, bindsAccounts ? { ...answer, accountId: as } : answer);
+    }
 
     afterEach(() => {
         vi.restoreAllMocks();
@@ -244,12 +250,11 @@ describe('SyncService: a save request names its account (ticket #4061)', () => {
             // A server whose save answers name another account while its
             // session names A: the page asks once, then waits for the next
             // checkpoint rather than spinning.
-            vi.mocked(globalThis.fetch).mockImplementation((async (input: RequestInfo | URL, init?: RequestInit) => {
-                const method = init?.method ?? 'GET';
-                if (!String(input).includes('/pmd/save')) return json(200, {});
+            serve = ({ method, url }) => {
+                if (!url.includes('/pmd/save')) return json(200, {});
                 calls.push({ method, as: A.id, status: 200 });
                 return json(200, { blob: null, revision: 0, accountId: B.id });
-            }) as typeof fetch);
+            };
             const recheck = vi.spyOn(auth, 'recheckSession');
             // Something makes this page ask whose session it holds: a new
             // session here, which owes a reconcile.

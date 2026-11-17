@@ -10,6 +10,8 @@ import { SaveService } from '../save/save.service';
 import { LAST_USER_HINT_KEY, LEGACY_TOKEN_STORAGE_KEY, PmdAuthService } from '../auth/pmd-auth.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
+import { provideFakePmdSave } from '../../../../testing/fake-pmd-save';
+import type { PmdApiAnswer, PmdApiRequest } from '../../../../testing/pmd-api-testing';
 import { SyncService } from './sync.service';
 
 /**
@@ -25,7 +27,8 @@ import { SyncService } from './sync.service';
  * wins outright over another device's save, with no prompt.
  *
  * `sync.service.spec.ts` drives a stand-in session and owns WHAT a
- * reconcile decides; this file owns WHEN one is owed.
+ * reconcile decides; this file owns WHEN one is owed. api-time's save routes
+ * answer from the same fake server as the session (`provideFakePmdSave`).
  */
 
 const ACCOUNT = { id: 7, email: 'owner@example.com' };
@@ -54,11 +57,10 @@ interface Call {
 describe('SyncService over the cookie session — a reconcile before every first push', () => {
     let server: FakeAuthServer;
     let calls: Call[];
-    let cloudGet: () => Response;
+    let cloudGet: () => PmdApiAnswer;
     let local: PmdSaveBlob;
 
-    const json = (status: number, body: unknown) =>
-        new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    const json = (status: number, body: unknown): PmdApiAnswer => ({ status, body });
     const saveCalls = () => calls.filter(call => call.url.includes('/pmd/save'));
     const methods = () => saveCalls().map(call => call.method);
     const cloudHasNewerSave = () => json(200, { blob: blob('Team Cloud', CLOUD_AT) });
@@ -68,6 +70,7 @@ describe('SyncService over the cookie session — a reconcile before every first
             providers: [
                 provideRouter([]),
                 ...provideFakeAuthSession(server),
+                ...provideFakePmdSave(serve),
                 { provide: PAGE_RELOAD, useValue: vi.fn() },
                 {
                     provide: SaveService,
@@ -105,14 +108,13 @@ describe('SyncService over the cookie session — a reconcile before every first
         calls = [];
         local = blob('Team Local', LOCAL_AT);
         cloudGet = cloudHasNewerSave;
-        vi.spyOn(globalThis, 'fetch').mockImplementation((async (input: RequestInfo | URL, init?: RequestInit) => {
-            const method = init?.method ?? 'GET';
-            const url = String(input);
-            calls.push({ method, url });
-            if (method === 'GET' && url.includes('/pmd/save')) return cloudGet();
-            return json(200, { savedAt: new Date().toISOString() });
-        }) as typeof fetch);
     });
+
+    function serve({ method, url }: PmdApiRequest): PmdApiAnswer {
+        calls.push({ method, url });
+        if (method === 'GET' && url.includes('/pmd/save')) return cloudGet();
+        return json(200, { savedAt: new Date().toISOString() });
+    }
 
     afterEach(() => {
         vi.restoreAllMocks();

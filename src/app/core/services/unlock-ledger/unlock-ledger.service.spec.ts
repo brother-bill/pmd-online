@@ -8,6 +8,7 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
 import { BuildVersionService } from '../build-version/build-version.service';
 import { fakeDatabaseService } from '../database/database.testing';
 import type { PmdHome, PmdProfile } from '../database/database.service';
+import { providePmdApiServer } from '../../../../testing/pmd-api-testing';
 
 /**
  * The unlock audit ledger's flush (owner 2026-09-21).
@@ -83,21 +84,17 @@ function build(
     // every assertion about dequeuing has to be measured against.
     let response: unknown = null;
 
-    const fetchImpl = async (_url: string, init?: RequestInit): Promise<Response> => {
-        if (!online) throw new TypeError('Failed to fetch');
-        const body = JSON.parse(String(init?.body)) as RecordUnlocksRequest;
-        posted.push(body);
-        const settled = body.events.map(event => event.eventId);
-        return {
-            ok: true,
-            json: async () =>
-                response ?? { accepted: settled.length, duplicates: 0, settled },
-        } as unknown as Response;
-    };
-    Object.defineProperty(globalThis, 'fetch', { value: fetchImpl, configurable: true });
-
     TestBed.configureTestingModule({
         providers: [
+            // api-time's `POST /pmd/unlocks`, through the real HttpClient and
+            // generated client. Offline is no answer at all.
+            ...providePmdApiServer(request => {
+                if (!online) throw new TypeError('offline');
+                const body = request.body as RecordUnlocksRequest;
+                posted.push(body);
+                const settled = body.events.map(event => event.eventId);
+                return { body: response ?? { accepted: settled.length, duplicates: 0, settled } };
+            }),
             { provide: DatabaseService, useValue: fake.service },
             {
                 provide: SaveService,
@@ -132,11 +129,6 @@ function build(
         goOffline: () => (online = false),
     };
 }
-
-const realFetch = globalThis.fetch;
-afterEach(() => {
-    Object.defineProperty(globalThis, 'fetch', { value: realFetch, configurable: true });
-});
 
 describe('UnlockLedgerService.flush', () => {
     it('carries the cold-start baseline in the same batch as the queued rows', async () => {

@@ -6,13 +6,16 @@ import {
     UnlockEventSchema,
 } from '@singularity/pmd-contracts';
 import type { UnlockEvent } from '@singularity/pmd-contracts';
+import { PmdSaveService } from '@singularity/contracts/angular';
+import type { PmdRecordUnlocksRequest } from '@singularity/contracts/angular';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { BuildVersionService } from '../build-version/build-version.service';
 import { StoryDevStateService } from '../dev-state/story-dev-state.service';
 import { SaveService } from '../save/save.service';
 import { UnlockLedgerStore } from './unlock-ledger.store';
 import type { PmdUnlockLedgerRow } from '../database/database.service';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { SAVE_SYNC } from '../../../shared/config/balance.config';
+import { pmdCall } from '../../../shared/lib/http/pmd-call';
 
 /**
  * The unlock audit ledger's flush (owner, 2026-09-21).
@@ -44,6 +47,8 @@ import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 @Injectable({ providedIn: 'root' })
 export class UnlockLedgerService {
     private readonly auth = inject(PmdAuthService);
+    /** api-time's `/pmd/unlocks`, through the generated client. */
+    private readonly api = inject(PmdSaveService);
     private readonly save = inject(SaveService);
     private readonly store = inject(UnlockLedgerStore);
     private readonly build = inject(BuildVersionService);
@@ -152,19 +157,21 @@ export class UnlockLedgerService {
         // here is one we never had to learn about from a round trip.
         if (!body.success) return null;
 
-        try {
-            const res = await pmdApiFetch('/pmd/unlocks', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body.data),
-            }, this.auth);
-            if (!res.ok) return null;
-            const parsed = RecordUnlocksResponseSchema.safeParse(await res.json());
-            return parsed.success ? parsed.data.settled : null;
-        } catch {
-            // Offline. The rows stay queued and the next flush carries them.
-            return null;
-        }
+        const res = await pmdCall(
+            context => this.api.pmdRecordUnlocks(
+                // Parsed against the contract's own schema just above. The
+                // generated model is that schema's OpenAPI view, whose enums
+                // TypeScript reads as nominal (`kind`), hence the cast.
+                { pmdRecordUnlocksRequest: body.data as PmdRecordUnlocksRequest },
+                'response',
+                false,
+                { context },
+            ),
+            { schema: RecordUnlocksResponseSchema, timeoutMs: SAVE_SYNC.unlocksTimeoutMs, session: this.auth },
+        );
+        // Offline, refused or unreadable: the rows stay queued and the next
+        // flush carries them.
+        return res.ok ? res.data.settled : null;
     }
 }
 

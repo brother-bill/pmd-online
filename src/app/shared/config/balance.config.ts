@@ -5600,6 +5600,26 @@ export const BOARD = {
     completeTimeoutMs: 8_000,
 } as const;
 
+/**
+ * Cloud save sync (doc 09 §2): how long this client waits on `/pmd/save`
+ * and on the unlock ledger's flush. Every one of these bounds the WHOLE
+ * call, the session renewal and its one retry included (`pmdCall`).
+ *
+ * They are generous on purpose. A save body runs up to
+ * `SAVE_LIMITS.maxBodyBytes` (3 MiB) both ways, and the cost of a bound
+ * that is too short is a save that never syncs on a slow link, while the
+ * cost of one that is too long is only a checkpoint that waits. A pull that
+ * runs out pushes nothing, the same as any other pull with no answer.
+ */
+export const SAVE_SYNC = {
+    /** `GET /pmd/save`: the reconcile's pull, and a conflict's fresh copy. */
+    pullTimeoutMs: 30_000,
+    /** `PUT /pmd/save`: a checkpoint, a fork or a reconcile's push. */
+    pushTimeoutMs: 60_000,
+    /** `POST /pmd/unlocks`: one batch of the audit ledger. Nothing awaits it. */
+    unlocksTimeoutMs: 20_000,
+} as const;
+
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */
 const MELEE_RANGES: ReadonlySet<PMDMoveRange> = new Set<PMDMoveRange>([
     'front-1',

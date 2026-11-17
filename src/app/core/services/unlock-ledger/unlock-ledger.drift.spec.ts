@@ -16,6 +16,7 @@ import { BuildVersionService } from '../build-version/build-version.service';
 import { DatabaseService } from '../database/database.service';
 import { fakeDatabaseService } from '../database/database.testing';
 import type { PmdProfile, PmdProgress } from '../database/database.service';
+import { providePmdApiServer } from '../../../../testing/pmd-api-testing';
 
 /**
  * The client's REAL payloads, judged by the server's own check (Sentry
@@ -254,41 +255,34 @@ describe('unlock ledger drift — the baseline states the home', () => {
     it('lets an established home-owner buy the next deed without a flag', async () => {
         const db = fakeDatabaseService();
         const posted: RecordUnlocksRequest[] = [];
-        const realFetch = globalThis.fetch;
-        Object.defineProperty(globalThis, 'fetch', {
-            configurable: true,
-            value: async (_url: string, init?: RequestInit) => {
-                const body = JSON.parse(String(init?.body)) as RecordUnlocksRequest;
-                posted.push(body);
-                const settled = body.events.map(e => e.eventId);
-                return { ok: true, json: async () => ({ accepted: settled.length, duplicates: 0, settled }) };
-            },
+        TestBed.configureTestingModule({
+            providers: [
+                // api-time's `POST /pmd/unlocks`: it holds everything it is sent.
+                ...providePmdApiServer(request => {
+                    const body = request.body as RecordUnlocksRequest;
+                    posted.push(body);
+                    const settled = body.events.map(e => e.eventId);
+                    return { body: { accepted: settled.length, duplicates: 0, settled } };
+                }),
+                { provide: DatabaseService, useValue: db.service },
+                {
+                    provide: SaveService,
+                    useValue: { getProfile: async () => profile(), getHome: async () => ({ tier: 2 }) },
+                },
+                { provide: PmdAuthService, useValue: { isSignedIn: () => true, renewSession: async () => false } },
+                { provide: BuildVersionService, useValue: { load: async () => undefined, version: () => 'dev' } },
+            ],
         });
-        try {
-            TestBed.configureTestingModule({
-                providers: [
-                    { provide: DatabaseService, useValue: db.service },
-                    {
-                        provide: SaveService,
-                        useValue: { getProfile: async () => profile(), getHome: async () => ({ tier: 2 }) },
-                    },
-                    { provide: PmdAuthService, useValue: { isSignedIn: () => true, renewSession: async () => false } },
-                    { provide: BuildVersionService, useValue: { load: async () => undefined, version: () => 'dev' } },
-                ],
-            });
-            const store = TestBed.inject(UnlockLedgerStore);
+        const store = TestBed.inject(UnlockLedgerStore);
 
-            at('2026-09-23T00:30:00.000Z');
-            await TestBed.inject(UnlockLedgerService).flush();
-            // `HomeDeedsService.buy`: the row goes in before the tier moves.
-            at('2026-09-23T01:00:00.000Z');
-            await store.record('home-tier', '3', await store.snapshot(profile(), { homeTier: 2 }));
+        at('2026-09-23T00:30:00.000Z');
+        await TestBed.inject(UnlockLedgerService).flush();
+        // `HomeDeedsService.buy`: the row goes in before the tier moves.
+        at('2026-09-23T01:00:00.000Z');
+        await store.record('home-tier', '3', await store.snapshot(profile(), { homeTier: 2 }));
 
-            const rows = db.collections.pmdUnlockLedger.rows;
-            expect(posted[0].events[0].snapshot.homeTier).toBe(2);
-            expect(judged(rows)['home-tier:3']).toBeNull();
-        } finally {
-            Object.defineProperty(globalThis, 'fetch', { configurable: true, value: realFetch });
-        }
+        const rows = db.collections.pmdUnlockLedger.rows;
+        expect(posted[0].events[0].snapshot.homeTier).toBe(2);
+        expect(judged(rows)['home-tier:3']).toBeNull();
     });
 });

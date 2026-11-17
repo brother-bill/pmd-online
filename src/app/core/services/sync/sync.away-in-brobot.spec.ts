@@ -9,6 +9,7 @@ import { TransferNoticeService } from '../transfer/transfer-notice.service';
 import { SyncService } from './sync.service';
 import { readLastSynced } from './last-synced';
 import { saveContentHash } from './save-content';
+import { providePmdApiServer } from '../../../../testing/pmd-api-testing';
 
 /**
  * The register sync half of "never in both games" (brobot migration plan §4,
@@ -80,6 +81,10 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
     async function signedInService(): Promise<SyncService> {
         TestBed.configureTestingModule({
             providers: [
+                ...providePmdApiServer(({ method }) => {
+                    methods.push(method);
+                    return { body: method === 'GET' ? { blob: null } : putAnswer };
+                }),
                 {
                     provide: SaveService,
                     useValue: {
@@ -126,14 +131,6 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
         dropAwayElsewhere.mockClear();
         putAnswer = { savedAt: '2026-09-24T12:00:00.000Z' };
         methods = [];
-        vi.spyOn(globalThis, 'fetch').mockImplementation((async (_input: RequestInfo | URL, init?: RequestInit) => {
-            const method = init?.method ?? 'GET';
-            methods.push(method);
-            return new Response(JSON.stringify(method === 'GET' ? { blob: null } : putAnswer), {
-                status: 200,
-                headers: { 'Content-Type': 'application/json' },
-            });
-        }) as typeof fetch);
     });
 
     afterEach(() => {
