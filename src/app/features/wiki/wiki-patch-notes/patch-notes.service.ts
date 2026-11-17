@@ -1,17 +1,19 @@
 import { Injectable, inject } from '@angular/core';
+import { PmdPatchNotesService } from '@singularity/contracts/angular';
 import { PATCH_NOTE_LIMITS, PatchNotePageSchema } from '@singularity/pmd-contracts';
 import type { PatchNote, PatchNotePage, WikiVoteTally } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { WIKI_COMMENTS } from '../../../shared/config/balance.config';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdCall } from '../../../shared/lib/http/pmd-call';
 
 /**
  * The patch notes transport (`GET /pmd/patch-notes`, api-time #90).
  *
  * The notes are a public mirror of the game's GitHub Releases (the contract's
- * file header says why the mirror exists), so a read needs no session. It
- * still goes with the session cookies (`pmdApiFetch` always sends them), and
- * one thing on a note IS per viewer: its vote tally's `mine`. The wiki
+ * file header says why the mirror exists), so a read needs no session, and
+ * a 401 renews nothing (`pmdCall` with no `session`). It still goes with the
+ * session cookies (the generated client sends them on every call), and one
+ * thing on a note IS per viewer: its vote tally's `mine`. The wiki
  * comments' read rule holds unchanged: a read never throws, and `null` is the
  * one "no answer".
  *
@@ -27,6 +29,7 @@ import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 @Injectable({ providedIn: 'root' })
 export class PatchNotesService {
     private readonly auth = inject(PmdAuthService);
+    private readonly api = inject(PmdPatchNotesService);
 
     private releaseList: Promise<PatchNote[] | null> | null = null;
     /** The first page, once one has been answered, and whose view of it it is. */
@@ -164,23 +167,11 @@ export class PatchNotesService {
     }
 
     private async readPage(cursor: string | null, limit: number): Promise<PatchNotePage | null> {
-        const params = new URLSearchParams({ limit: String(limit) });
-        if (cursor) params.set('cursor', cursor);
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), WIKI_COMMENTS.requestTimeoutMs);
-        try {
-            const res = await pmdApiFetch(`/pmd/patch-notes?${params}`, {
-                method: 'GET',
-                signal: controller.signal,
-            });
-            if (!res.ok) return null;
-            const parsed = PatchNotePageSchema.safeParse(await res.json());
-            return parsed.success ? parsed.data : null;
-        } catch {
-            return null;
-        } finally {
-            clearTimeout(timer);
-        }
+        const result = await pmdCall(
+            ctx => this.api.pmdListPatchNotes({ limit, ...(cursor ? { cursor } : {}) }, 'response', false, { context: ctx }),
+            { schema: PatchNotePageSchema, timeoutMs: WIKI_COMMENTS.requestTimeoutMs },
+        );
+        return result.ok ? result.data : null;
     }
 }
 

@@ -1,4 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
+import type { HttpContext } from '@angular/common/http';
+import { PmdMarketService } from '@singularity/contracts/angular';
+import type { PmdCreateListing, PmdCreateParcel, PmdImportTrade, PmdWithdraw } from '@singularity/contracts/angular';
 import {
     MARKET_ERROR_CODES,
     CreateListingSchema,
@@ -31,7 +34,8 @@ import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { PmdReadService } from '../../../core/services/pmd-read/pmd-read.service';
 import type { PmdReadResult } from '../../../core/services/pmd-read/pmd-read.service';
-import { parsedBy, pmdRequest } from '../../../shared/lib/http/pmd-request';
+import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import { parsedBy } from '../../../shared/lib/http/pmd-request';
 
 /** Where an answer came from — carried through exactly like RaidScheduleService. */
 export type MarketSource = 'server' | 'local';
@@ -153,6 +157,8 @@ function emptyVault(): VaultResponse {
 export class MarketService {
     private readonly auth = inject(PmdAuthService);
     private readonly reads = inject(PmdReadService);
+    /** The generated client for every Trade Post route (`@singularity/contracts/angular`). */
+    private readonly api = inject(PmdMarketService);
     readonly rateLimited = this.reads.rateLimited.asReadonly();
 
     /** Last page the server actually served — the offline face (doc 19 §7). */
@@ -168,7 +174,7 @@ export class MarketService {
      */
     readonly refusal = signal<MarketRefusal | null>(null);
 
-    /** Idempotency keys of writes whose outcome is still unknown, by path + body. */
+    /** Idempotency keys of writes whose outcome is still unknown, by route + body. */
     private readonly attempts = new Map<string, string>();
 
     /**
@@ -189,27 +195,27 @@ export class MarketService {
      * How it failed is reported two ways: a 4xx is a REFUSAL (`refusal`, the
      * server's code) and never sets `degraded`; a network failure or a 5xx is
      * the courier being delayed and does.
+     *
+     * `path` is the route the call POSTs to, which names the attempt (and
+     * the console lines); `send` makes that call through the generated
+     * client, passing the key as its `idempotencyKey`.
      */
     private async request<T>(
         path: string,
-        method: 'POST',
+        send: (idempotencyKey: string) => PmdCallSend,
         parse: (body: unknown) => T | null,
         body?: unknown,
     ): Promise<T | null> {
         this.refusal.set(null);
         if (!this.auth.isSignedIn()) return null;
-        // The attempt's name is the wire body: `pmdRequest` serialises it the same way.
+        // The attempt's name is the wire body: HttpClient serialises it the same way.
         const attempt = `${path}\n${body === undefined ? '' : JSON.stringify(body)}`;
         let key = this.attempts.get(attempt);
         if (!key) {
             key = newIdempotencyKey();
             this.attempts.set(attempt, key);
         }
-        const answer = await pmdRequest({
-            path,
-            method,
-            body,
-            headers: { 'Idempotency-Key': key },
+        const answer = await pmdCall(send(key), {
             schema: parsedBy(parse),
             timeoutMs: MARKET.requestTimeoutMs,
             session: this.auth,
@@ -240,16 +246,24 @@ export class MarketService {
         return null;
     }
 
-    /** A read: GET, parsed by the contract schema, null on any failure. */
-    private async read<T>(path: string, parse: (body: unknown) => T | null): Promise<PmdReadResult<T>> {
-        const result = await this.reads.read(path, parse);
+    /**
+     * A read: GET, parsed by the contract schema, null on any failure. `path`
+     * is the shared read cache's key, the route as requested with its query,
+     * so a write's `invalidate()` still drops it by prefix.
+     */
+    private async read<T>(path: string, send: PmdCallSend, parse: (body: unknown) => T | null): Promise<PmdReadResult<T>> {
+        const result = await this.reads.read(path, send, parse);
         this.degraded.set(result.source === 'local');
         return result;
     }
 
     /** A write with no payload at all — the id is in the path (cancel, accept). */
-    private command<T>(path: string, parse: (body: unknown) => T | null): Promise<T | null> {
-        return this.request(path, 'POST', parse);
+    private command<T>(
+        path: string,
+        parse: (body: unknown) => T | null,
+        send: (idempotencyKey: string) => PmdCallSend,
+    ): Promise<T | null> {
+        return this.request(path, send, parse);
     }
 
     /**
@@ -257,19 +271,29 @@ export class MarketService {
      * schema first, so a body this client has no business sending is refused
      * here rather than at the server — and, more to the point, the only fields
      * that can reach the wire are the ones the contract names.
+     *
+     * `send` is handed what the schema accepted, typed as the generated
+     * client's model of the same body (its enums are the contract's literals).
      */
-    private post<T>(
+    private post<T, B>(
         path: string,
         schema: { safeParse(input: unknown): { success: boolean; data?: unknown } },
         payload: unknown,
         parse: (body: unknown) => T | null,
+        send: (body: B, idempotencyKey: string) => PmdCallSend,
     ): Promise<T | null> {
         const checked = schema.safeParse(payload);
         if (!checked.success) {
             console.warn(`[Market] refusing to send a ${path} body the contract rejects`);
             return Promise.resolve(null);
         }
-        return this.request(path, 'POST', parse, checked.data);
+        const body = checked.data as B;
+        return this.request(path, key => send(body, key), parse, body);
+    }
+
+    /** The generated client's options for one call on `context`. */
+    private static on(context: HttpContext): { context: HttpContext } {
+        return { context };
     }
 
     /** Signed in? The dialog shows the bulletin-board "sign in" affordance when not. */
@@ -297,10 +321,21 @@ export class MarketService {
         if (query.kind) params.set('kind', query.kind);
         if (query.itemId) params.set('itemId', query.itemId);
         if (query.species) params.set('species', query.species);
-        const { data: page, source } = await this.read(`/pmd/market?${params}`, body => {
-            const parsed = MarketPageSchema.safeParse(body);
-            return parsed.success ? parsed.data : null;
-        });
+        const send: PmdCallSend = ctx =>
+            this.api.pmdBrowseMarket(
+                {
+                    limit: MARKET.pageSize,
+                    sort: query.sort ?? 'newest',
+                    cursor: query.cursor || undefined,
+                    kind: query.kind || undefined,
+                    itemId: query.itemId || undefined,
+                    species: query.species || undefined,
+                },
+                'response',
+                false,
+                MarketService.on(ctx),
+            );
+        const { data: page, source } = await this.read(`/pmd/market?${params}`, send, parseMarketPage);
         if (page) {
             this.cachedPage.set(page);
             this.writeCache(page);
@@ -311,17 +346,20 @@ export class MarketService {
 
     /** Buy a listing. Null = refused/offline; the caller narrates, never throws. */
     async buy(listingId: number): Promise<Listing | null> {
-        return this.command(`/pmd/market/listings/${listingId}/buy`, parseListing);
+        return this.command(`/pmd/market/listings/${listingId}/buy`, parseListing, idempotencyKey => ctx =>
+            this.api.pmdBuyListing({ id: listingId, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        );
     }
 
     // ─── My Stall (list / cancel) ───
 
     /** My listings, all statuses (`GET /pmd/market/mine`). */
     async myListings(): Promise<MarketResult<MarketPage>> {
-        const { data: page, source } = await this.read('/pmd/market/mine', body => {
-            const parsed = MarketPageSchema.safeParse(body);
-            return parsed.success ? parsed.data : null;
-        });
+        const { data: page, source } = await this.read(
+            '/pmd/market/mine',
+            ctx => this.api.pmdListMyListings({}, 'response', false, MarketService.on(ctx)),
+            parseMarketPage,
+        );
         return page ? { data: page, source } : { data: emptyPage(), source: 'local' };
     }
 
@@ -331,21 +369,26 @@ export class MarketService {
      * quantity and a price. By construction it cannot carry save contents.
      */
     async list(request: CreateListingRequest): Promise<Listing | null> {
-        return this.post('/pmd/market/listings', CreateListingSchema, request, parseListing);
+        return this.post('/pmd/market/listings', CreateListingSchema, request, parseListing, (body: PmdCreateListing, idempotencyKey) => ctx =>
+            this.api.pmdCreateListing({ pmdCreateListing: body, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        );
     }
 
     async cancelListing(listingId: number): Promise<Listing | null> {
-        return this.command(`/pmd/market/listings/${listingId}/cancel`, parseListing);
+        return this.command(`/pmd/market/listings/${listingId}/cancel`, parseListing, idempotencyKey => ctx =>
+            this.api.pmdCancelListing({ id: listingId, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        );
     }
 
     // ─── Vault (server goods / withdrawal) ───
 
     /** The whole vault (`GET /pmd/vault`): items, Pokémon, wallet, standing. */
     async vault(): Promise<MarketResult<VaultResponse>> {
-        const { data: result, source } = await this.read('/pmd/vault', body => {
-            const parsed = VaultSchema.safeParse(body);
-            return parsed.success ? parsed.data : null;
-        });
+        const { data: result, source } = await this.read(
+            '/pmd/vault',
+            ctx => this.api.pmdGetVault('response', false, MarketService.on(ctx)),
+            parseVault,
+        );
         return result
             ? { data: result, source }
             : { data: emptyVault(), source: 'local' };
@@ -373,10 +416,9 @@ export class MarketService {
     }
 
     private withdraw(payload: unknown): Promise<Withdrawal | null> {
-        return this.post('/pmd/vault/withdraw', WithdrawSchema, payload, body => {
-            const parsed = WithdrawalSchema.safeParse(body);
-            return parsed.success ? parsed.data : null;
-        });
+        return this.post('/pmd/vault/withdraw', WithdrawSchema, payload, parseWithdrawal, (body: PmdWithdraw, idempotencyKey) => ctx =>
+            this.api.pmdWithdrawFromVault({ pmdWithdraw: body, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        );
     }
 
     /**
@@ -393,7 +435,10 @@ export class MarketService {
     async ackWithdrawal(withdrawalId: number): Promise<WithdrawalAck> {
         const path = `/pmd/vault/withdrawals/${withdrawalId}/ack`;
         for (let attempt = 1; ; attempt++) {
-            if (await this.command(path, parseAck)) return { acked: true };
+            const acked = await this.command(path, parseAck, idempotencyKey => ctx =>
+                this.api.pmdAckWithdrawal({ id: withdrawalId, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+            );
+            if (acked) return { acked: true };
             const refusal = this.refusal();
             const definite = refusal !== null && refusal.status < 500;
             if (definite || attempt >= MARKET.ackAttempts || !this.signedIn) {
@@ -411,10 +456,14 @@ export class MarketService {
      * the next entry, never guessed at.
      */
     async pendingWithdrawals(): Promise<Withdrawal[]> {
-        const { data } = await this.read('/pmd/vault/withdrawals', body => {
-            const parsed = WithdrawalsSchema.safeParse(body);
-            return parsed.success ? parsed.data : null;
-        });
+        const { data } = await this.read(
+            '/pmd/vault/withdrawals',
+            ctx => this.api.pmdListUnackedWithdrawals('response', false, MarketService.on(ctx)),
+            body => {
+                const parsed = WithdrawalsSchema.safeParse(body);
+                return parsed.success ? parsed.data : null;
+            },
+        );
         return data?.rows ?? [];
     }
 
@@ -422,10 +471,14 @@ export class MarketService {
 
     /** Today's stall (`GET /pmd/import`) — a public read, rolled from the day key. */
     async imports(): Promise<MarketResult<ImportStockResponse>> {
-        const { data: stall, source } = await this.read('/pmd/import', body => {
-            const parsed = ImportStockSchema.safeParse(body);
-            return parsed.success ? parsed.data : null;
-        });
+        const { data: stall, source } = await this.read(
+            '/pmd/import',
+            ctx => this.api.pmdGetImportStock('response', false, MarketService.on(ctx)),
+            body => {
+                const parsed = ImportStockSchema.safeParse(body);
+                return parsed.success ? parsed.data : null;
+            },
+        );
         return stall
             ? { data: stall, source }
             : { data: { dayKey: '', serverTime: '', rows: [] }, source: 'local' };
@@ -433,22 +486,30 @@ export class MarketService {
 
     /** Buy from the brothers; the goods land in the Vault, never in the bag. */
     async buyImport(itemId: string, qty: number): Promise<VaultResponse | null> {
-        return this.post('/pmd/import/buy', ImportTradeSchema, { itemId, qty }, parseVault);
+        return this.post('/pmd/import/buy', ImportTradeSchema, { itemId, qty }, parseVault, (body: PmdImportTrade, idempotencyKey) => ctx =>
+            this.api.pmdBuyFromImportStall({ pmdImportTrade: body, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        );
     }
 
     /** Sell VAULT items to the brothers (never a bag stack). */
     async sellImport(itemId: string, qty: number): Promise<VaultResponse | null> {
-        return this.post('/pmd/import/sell', ImportTradeSchema, { itemId, qty }, parseVault);
+        return this.post('/pmd/import/sell', ImportTradeSchema, { itemId, qty }, parseVault, (body: PmdImportTrade, idempotencyKey) => ctx =>
+            this.api.pmdSellToImportStall({ pmdImportTrade: body, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        );
     }
 
     // ─── Parcels ───
 
     /** Both sides of the parcel office (`GET /pmd/parcels`). */
     async parcels(): Promise<MarketResult<{ inbox: Parcel[]; outbox: Parcel[] }>> {
-        const { data: list, source } = await this.read('/pmd/parcels', body => {
-            const parsed = ParcelsSchema.safeParse(body);
-            return parsed.success ? parsed.data : null;
-        });
+        const { data: list, source } = await this.read(
+            '/pmd/parcels',
+            ctx => this.api.pmdListParcels('response', false, MarketService.on(ctx)),
+            body => {
+                const parsed = ParcelsSchema.safeParse(body);
+                return parsed.success ? parsed.data : null;
+            },
+        );
         return list
             ? { data: list, source }
             : { data: { inbox: [], outbox: [] }, source: 'local' };
@@ -456,21 +517,29 @@ export class MarketService {
 
     /** Lodge a parcel: vault rows out of MY vault, addressed by player id. */
     async compose(request: CreateParcelRequest): Promise<Parcel | null> {
-        return this.post('/pmd/parcels', CreateParcelSchema, request, parseParcel);
+        return this.post('/pmd/parcels', CreateParcelSchema, request, parseParcel, (body: PmdCreateParcel, idempotencyKey) => ctx =>
+            this.api.pmdLodgeParcel({ pmdCreateParcel: body, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        );
     }
 
     /** Accept an incoming parcel — the goods move into MY Vault, not the save. */
     async acceptParcel(parcelId: number): Promise<Parcel | null> {
-        return this.command(`/pmd/parcels/${parcelId}/accept`, parseParcel);
+        return this.command(`/pmd/parcels/${parcelId}/accept`, parseParcel, idempotencyKey => ctx =>
+            this.api.pmdAcceptParcel({ id: parcelId, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        );
     }
 
     async declineParcel(parcelId: number): Promise<Parcel | null> {
-        return this.command(`/pmd/parcels/${parcelId}/decline`, parseParcel);
+        return this.command(`/pmd/parcels/${parcelId}/decline`, parseParcel, idempotencyKey => ctx =>
+            this.api.pmdDeclineParcel({ id: parcelId, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        );
     }
 
     /** The sender's side of declining: pull a lodged parcel back. */
     async cancelParcel(parcelId: number): Promise<Parcel | null> {
-        return this.command(`/pmd/parcels/${parcelId}/cancel`, parseParcel);
+        return this.command(`/pmd/parcels/${parcelId}/cancel`, parseParcel, idempotencyKey => ctx =>
+            this.api.pmdCancelParcel({ id: parcelId, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        );
     }
 
     // ─── offline face cache ───
@@ -493,6 +562,16 @@ export class MarketService {
             /* storage unavailable — the in-memory cache still serves this session */
         }
     }
+}
+
+function parseMarketPage(body: unknown): MarketPage | null {
+    const parsed = MarketPageSchema.safeParse(body);
+    return parsed.success ? parsed.data : null;
+}
+
+function parseWithdrawal(body: unknown): Withdrawal | null {
+    const parsed = WithdrawalSchema.safeParse(body);
+    return parsed.success ? parsed.data : null;
 }
 
 function parseListing(body: unknown): Listing | null {
