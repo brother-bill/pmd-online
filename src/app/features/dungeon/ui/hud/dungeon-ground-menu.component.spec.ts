@@ -1,4 +1,4 @@
-import { TutorialSkipControlsService } from '../../../story/services/tutorial-skip-controls.service';
+import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
 import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
@@ -56,7 +56,7 @@ function render(
     TestBed.configureTestingModule({
         imports: [DungeonGroundMenuComponent],
         providers: [
-            { provide: TutorialSkipControlsService, useValue: tutorialSkip },
+            { provide: TutorialSkipState, useValue: tutorialSkip },
             { provide: DungeonTurnStore, useValue: {
                 inventory: signal(inventory),
                 // The Items/Throw titles' counter; its live wiring is the bag spec's

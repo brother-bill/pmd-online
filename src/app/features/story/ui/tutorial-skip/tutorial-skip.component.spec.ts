@@ -6,7 +6,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TutorialSkipComponent } from './tutorial-skip.component';
 import { driveInputDevice } from '../../../../../testing/input-device-drive';
-import { TutorialSkipControlsService } from '../../services/tutorial-skip-controls.service';
+import { TutorialSkipState } from '../../services/tutorial-skip-controls.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../../shared/enums/scenes';
@@ -17,7 +17,7 @@ function render() {
     const scene = signal({ scene: { key: Scenes.BeachIntro } });
     const pad = new Subject<{ type: string; action: string }>(), unregisterAction = vi.fn();
     TestBed.configureTestingModule({ imports: [TutorialSkipComponent], providers: [
-        { provide: TutorialSkipControlsService, useValue: { eligible, busy, menuOpen, failed, request,
+        { provide: TutorialSkipState, useValue: { eligible, busy, menuOpen, failed, request,
             openMenu: () => menuOpen.set(true), closeMenu: () => menuOpen.set(false) } },
         { provide: DialogService, useValue: { hasOpenDialogs: dialog } },
         { provide: SceneService, useValue: { currentScene: scene } },

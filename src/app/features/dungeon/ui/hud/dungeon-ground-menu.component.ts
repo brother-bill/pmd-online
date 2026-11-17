@@ -1,4 +1,4 @@
-import { TutorialSkipControlsService } from '../../../story/services/tutorial-skip-controls.service';
+import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
 import {
     afterRenderEffect,
     ChangeDetectionStrategy,
@@ -420,7 +420,7 @@ function groundRow(
     ],
 })
 export class DungeonGroundMenuComponent {
-    protected readonly tutorialSkip = inject(TutorialSkipControlsService);
+    protected readonly tutorialSkip = inject(TutorialSkipState);
     protected skipTutorial(): void { this.closeMenu(); void this.tutorialSkip.request(); }
 
     protected readonly store = inject(DungeonTurnStore);

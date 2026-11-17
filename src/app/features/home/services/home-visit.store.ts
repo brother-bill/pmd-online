@@ -1,5 +1,5 @@
 import type { PlayerCard } from '@singularity/pmd-contracts';
-import { Injectable, Injector, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getModelHome } from '../config/model-homes';
 import { boundHomeSnapshot, sanitizeHomeSnapshot } from '../lib/home-snapshot';
@@ -78,15 +78,8 @@ export interface VisitState {
 export class HomeVisitStore {
     private readonly session = inject(PartySessionService);
     private readonly homes = inject(HomeService);
-    /**
-     * Friend plots are an account read, needed only by a host with someone
-     * on its doorstep; resolved then, so a guest (and every spec of a visit)
-     * never builds an auth client for nothing.
-     */
-    private readonly injector = inject(Injector);
-    private friendPlots(): FriendPlotsService {
-        return this.injector.get(FriendPlotsService);
-    }
+    /** Friend plots are an account read, needed only by a host with someone on its doorstep. */
+    private readonly friendPlots = inject(FriendPlotsService);
 
     private readonly _visit = signal<VisitState | null>(null);
     /** Null means "standing on my own plot" — the only state that can edit. */
@@ -227,7 +220,7 @@ export class HomeVisitStore {
      * good copy rather than taking the signs away from my guests.
      */
     private async plotsForVisitors(): Promise<SnapshotPlots | null> {
-        const plots = this.friendPlots();
+        const plots = this.friendPlots;
         const changed = plots.mineChanged();
         if (changed !== this.seenMineChanged) {
             this.seenMineChanged = changed;

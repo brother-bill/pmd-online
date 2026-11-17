@@ -11,6 +11,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { HomeResidentsService } from './home-residents.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { answerPmdRequest, sentPmdApi } from '../../../../testing/pmd-api-testing';
+import { FriendPlotsService } from './friend-plots.service';
 
 const owner = Object.freeze({ userId: 42, teamName: 'Team Owner', alias: 'Brave Charizard #42', aliasAvatar: 'Charizard', leaderSpecies: null, rankTier: 3 });
 const snapshot = MODEL_HOMES[0].snapshot;
@@ -31,6 +32,7 @@ describe('HomeVisitStore account metadata', () => {
             HomeVisitStore,
             { provide: HomeService, useValue: { fetchVisitHome } },
             { provide: PartySessionService, useValue: { selfId: 'self', updateLocalStatus: vi.fn() } },
+            { provide: FriendPlotsService, useValue: { mineChanged: () => 0, viewerId: () => null, plots: async () => ({ ok: false }) } },
         ] });
         store = TestBed.inject(HomeVisitStore);
     });
@@ -102,6 +104,7 @@ it('the real HomeService cannot install a held authenticated visit after the ses
         { provide: PmdAuthService, useValue: auth },
         { provide: SaveService, useValue: {} }, { provide: HomeResidentsService, useValue: {} },
         { provide: StoryStateService, useValue: {} },
+        { provide: FriendPlotsService, useValue: { mineChanged: () => 0, viewerId: () => null, plots: async () => ({ ok: false }) } },
         { provide: PartySessionService, useValue: { selfId: 'self', updateLocalStatus: vi.fn() } },
     ] });
     const store = TestBed.inject(HomeVisitStore);
