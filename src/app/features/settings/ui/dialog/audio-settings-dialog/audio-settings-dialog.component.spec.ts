@@ -73,7 +73,7 @@ function configureSettings(
         ],
     });
     // The Minecraft row talks to api-time on its own (`minecraft-link-row.component.spec.ts`);
-    // here it would draw on the same fake fetch the account tests script call by call.
+    // here its requests would reach the HttpTestingController the account tests answer call by call.
     TestBed.overrideComponent(AudioSettingsDialogComponent, {
         remove: { imports: [MinecraftLinkRowComponent] },
         add: { imports: [MinecraftLinkRowStubComponent] },

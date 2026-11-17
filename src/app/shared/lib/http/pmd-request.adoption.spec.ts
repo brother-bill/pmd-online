@@ -24,10 +24,10 @@ interface Ceiling {
 const CEILINGS: Readonly<Record<string, Ceiling>> = {
     // Follow-up: the clock measures the round trip around the fetch itself.
     'core/services/clock/server-clock.service.ts': { pmdApiFetch: 1 },
-    'core/services/minecraft-link/minecraft-link.store.ts': { pmdRequest: 1 },
     'core/services/pmd-read/pmd-read.service.ts': { pmdRequest: 1 },
+    // Stays: the Twitch link start (`/auth/twitch/link`, asked as JSON) has
+    // no operation in the generated client.
     'core/services/transfer/brobot-transfer.service.ts': { pmdRequest: 1 },
-    'core/services/transfer/minecraft-transfer.service.ts': { pmdRequest: 1 },
     'features/dev-tools/services/debug-tools.service.ts': { pmdApiFetch: 1 },
     // Stays: the heartbeat's POST carries `keepalive`, which HttpClient's XHR
     // backend cannot send.

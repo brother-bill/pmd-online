@@ -10,6 +10,7 @@ import type {
     TransferResponse,
     TravellingPokemon,
 } from '@singularity/pmd-contracts';
+import { PmdTransferService } from '@singularity/contracts/angular';
 import { TRANSFER } from '../../../shared/config/balance.config';
 import { ARRIVAL_MOVES } from './arrival-moves.token';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
@@ -18,7 +19,12 @@ import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import type { PmdRosterEntry } from '../database/database.service';
 import { TransferNoticeService } from './transfer-notice.service';
-import { pmdRequest, type PmdRequestOptions, type PmdRequestResult } from '../../../shared/lib/http/pmd-request';
+import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import {
+    pmdRequest,
+    type PmdRequestResult,
+    type PmdResponseSchema,
+} from '../../../shared/lib/http/pmd-request';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
@@ -122,6 +128,7 @@ export class BrobotTransferService {
     private readonly sync = inject(SyncService);
     private readonly notices = inject(TransferNoticeService);
     private readonly navigate = inject(PAGE_NAVIGATOR);
+    private readonly transfers = inject(PmdTransferService);
 
     /** Idempotency keys of writes whose outcome is still unknown, by attempt. */
     private readonly attempts = new Map<string, string>();
@@ -132,7 +139,10 @@ export class BrobotTransferService {
     async list(): Promise<TravellingListState> {
         if (!this.auth.isSignedIn()) return { kind: 'signed-out' };
 
-        const answer = await this.request({ path: '/pmd/transfer/brobot', schema: TravellingListResponseSchema });
+        const answer = await this.call(
+            context => this.transfers.pmdListBrobotTravellers('response', false, { context }),
+            TravellingListResponseSchema,
+        );
         if (!answer.ok) {
             if (answer.status === null) return { kind: 'offline' };
             if (answer.refusal === 'signed-out') return { kind: 'signed-out' };
@@ -213,8 +223,9 @@ export class BrobotTransferService {
     /**
      * Start linking a Twitch account (brobot migration plan §3). The game
      * asks api-time for the authorize URL as JSON, with the session cookies
-     * (`pmdRequest`), so a refused session is a 401 here rather than a
-     * page of api-time's, and navigates itself — in
+     * (`pmdRequest`: the generated client has no operation for this route),
+     * so a refused session is a 401 here rather than a page of api-time's,
+     * and navigates itself — in
      * this window, not a popup, and api-time's callback brings the player
      * back to `TWITCH_LINK_RETURN_PATH` with the outcome on the query.
      */
@@ -225,9 +236,11 @@ export class BrobotTransferService {
             origin: window.location.origin,
             returnUrl: TWITCH_LINK_RETURN_PATH,
         });
-        const answer = await this.request({
+        const answer = await pmdRequest({
             path: `/auth/twitch/link?${query.toString()}`,
             headers: { Accept: 'application/json' },
+            timeoutMs: TRANSFER.requestTimeoutMs,
+            session: this.auth,
         });
         if (!answer.ok) {
             if (answer.status === null) return 'offline';
@@ -267,12 +280,13 @@ export class BrobotTransferService {
             key = newIdempotencyKey();
             this.attempts.set(attempt, key);
         }
-        const answer = await this.request({
-            path: `/pmd/transfer/brobot/${encodeURIComponent(brobotId)}/${direction}`,
-            method: 'POST',
-            headers: { 'Idempotency-Key': key },
-            schema: TransferResponseSchema,
-        });
+        const request = { brobotId, idempotencyKey: key };
+        const answer = await this.call(
+            context => direction === 'bring'
+                ? this.transfers.pmdBringFromBrobot(request, 'response', false, { context })
+                : this.transfers.pmdSendBackToBrobot(request, 'response', false, { context }),
+            TransferResponseSchema,
+        );
         // No answer, or a 5xx: the server may have done it. Keep the key, so
         // the retry is a replay rather than a second move.
         if (!answer.ok && answer.status === null) return { ok: false, reason: 'offline' };
@@ -290,9 +304,13 @@ export class BrobotTransferService {
         return { ok: false, reason: refusalFromBody(answer.body) };
     }
 
-    /** One api-time call, bounded by `TRANSFER.requestTimeoutMs`, on the player's session. */
-    private request<T>(options: Omit<PmdRequestOptions<T>, 'timeoutMs' | 'session'>): Promise<PmdRequestResult<T>> {
-        return pmdRequest({ ...options, timeoutMs: TRANSFER.requestTimeoutMs, session: this.auth });
+    /**
+     * One call through the generated client (`pmdCall`), bounded by
+     * `TRANSFER.requestTimeoutMs` over the whole call, the session renewal
+     * after a 401 included, on the player's session.
+     */
+    private call<T>(send: PmdCallSend, schema: PmdResponseSchema<T>): Promise<PmdRequestResult<T>> {
+        return pmdCall(send, { schema, timeoutMs: TRANSFER.requestTimeoutMs, session: this.auth });
     }
 }
 
