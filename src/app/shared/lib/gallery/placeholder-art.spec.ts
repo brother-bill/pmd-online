@@ -6,7 +6,7 @@ import { SWATCH_LIST } from '../../config/swatch-registry';
 import { WARES_ART_CATEGORIES } from '../../../features/town/config/shop.config';
 import { SHADOW_SHEET } from '../../../features/home/lib/furniture-draw';
 import { homeStyleSheets } from '../../../features/home/config/home-style.config';
-import { heroHouseSheets, starterTentSheets } from '../../config/house-registry';
+import { heroHouseSheets, starterTentSheets } from '../../../features/home/config/house-registry';
 import {
     LEDGER_CATEGORY_ORDER,
     furniturePlaceholderRows,

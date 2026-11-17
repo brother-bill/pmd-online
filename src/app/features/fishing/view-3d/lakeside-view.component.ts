@@ -37,7 +37,7 @@ import { SceneService } from '../../../core/services/scene/scene.service';
 import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { View3dTouchService } from '../../../core/services/touch-device/view-3d-touch.service';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
-import { View3dPinchHintComponent } from '../../../shared/components/overlays/view-3d/view-3d-pinch-hint.component';
+import { View3dPinchHintComponent } from '../../home/ui/view-3d-hint/view-3d-pinch-hint.component';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import {
     FISHING_3D,

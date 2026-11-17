@@ -22,16 +22,6 @@
       "count": 8
     }
   },
-  "src/app/core/services/dialog/story-say.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
-    }
-  },
-  "src/app/core/services/gallery/asset-gallery.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 4
-    }
-  },
   "src/app/core/services/issue-report/issue-report.service.ts": {
     "pmd/no-feature-import": {
       "count": 6
@@ -42,11 +32,6 @@
       "count": 2
     }
   },
-  "src/app/core/services/phone-layout/phone-layout.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
   "src/app/core/services/save-slots/save-slots.service.ts": {
     "pmd/no-feature-import": {
       "count": 5
@@ -55,11 +40,6 @@
   "src/app/core/services/save/save.service.ts": {
     "pmd/no-feature-import": {
       "count": 10
-    }
-  },
-  "src/app/core/services/team/team-name.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
     }
   },
   "src/app/features/colosseum/scenes/colosseum.scene.ts": {
@@ -177,16 +157,6 @@
       "count": 2
     }
   },
-  "src/app/shared/components/dialog/evolution-scene-dialog/evolution-scene-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
-    }
-  },
-  "src/app/shared/components/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
-    }
-  },
   "src/app/shared/components/dialog/gifts-dialog/gifts-dialog.component.ts": {
     "pmd/no-feature-import": {
       "count": 1
@@ -207,37 +177,12 @@
       "count": 2
     }
   },
-  "src/app/shared/components/dialog/team-log-dialog/team-log-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 8
-    }
-  },
-  "src/app/shared/components/dialog/team-management-dialog/team-management-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 7
-    }
-  },
-  "src/app/shared/components/dialog/team-name-dialog/team-name-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/components/dialog/terrain-picker-dialog/terrain-picker-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
   "src/app/shared/components/dialog/wardrobe-dialog/wardrobe-dialog.component.ts": {
     "pmd/no-feature-import": {
       "count": 2
     }
   },
   "src/app/shared/components/overlays/connection-banner/connection-banner.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/components/overlays/view-3d/view-3d-hint.component.ts": {
     "pmd/no-feature-import": {
       "count": 1
     }
@@ -267,11 +212,6 @@
       "count": 1
     }
   },
-  "src/app/shared/config/house-registry.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
-    }
-  },
   "src/app/shared/config/item-registry.ts": {
     "pmd/no-feature-import": {
       "count": 1
@@ -280,11 +220,6 @@
   "src/app/shared/config/loading-titles.ts": {
     "pmd/no-feature-import": {
       "count": 2
-    }
-  },
-  "src/app/shared/config/run-display-name.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
     }
   },
   "src/app/shared/config/terrain-registry.ts": {
@@ -327,16 +262,6 @@
       "count": 1
     }
   },
-  "src/app/shared/lib/status/describe-status.ts": {
-    "pmd/no-feature-import": {
-      "count": 5
-    }
-  },
-  "src/app/shared/lib/status/status-name.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
   "src/app/shared/lib/team/team-name.ts": {
     "pmd/no-feature-import": {
       "count": 1
@@ -373,11 +298,6 @@
     }
   },
   "src/app/shared/lib/wardrobe/wardrobe-sources.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/providers/pmd-sound-fx.provider.ts": {
     "pmd/no-feature-import": {
       "count": 1
     }

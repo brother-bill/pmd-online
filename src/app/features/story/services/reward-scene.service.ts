@@ -17,7 +17,7 @@ import type {
 import { StoryScript } from '../lib/story-script';
 import type { StorySpeakerInfo } from '../lib/story-script';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
-import { StorySayService } from '../../../core/services/dialog/story-say.service';
+import { StorySayService } from './story-say.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SceneService } from '../../../core/services/scene/scene.service';

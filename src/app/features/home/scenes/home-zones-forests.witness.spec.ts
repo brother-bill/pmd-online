@@ -4,7 +4,7 @@ import { zoneObstacles } from '../../../../testing/home-zone-maps';
 import { mapReach } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
-import { getHouse } from '../../../shared/config/house-registry';
+import { getHouse } from '../config/house-registry';
 import { FORESTS } from '../config/home-zones/forests';
 import type { MapPoint } from '../../town/scenes/district/district-map';
 import { houseSolidBox } from './base-ground';

@@ -11,7 +11,7 @@ import {
     sanitizeHouseId,
     starterTentFor,
     starterTentSheets,
-} from '../../../shared/config/house-registry';
+} from './house-registry';
 import { STARTER_HOME_FAMILIES, STARTER_HOME_THEMES, starterHomeTheme, starterTerrainFor } from './starter-home.config';
 import { PARTNER_CANDIDATES } from '../../story/config/partner-registry';
 import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../../town/config/friend-areas.config';

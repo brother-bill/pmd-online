@@ -9,8 +9,8 @@ import { storyCampaigns } from '../../story/lib/campaign-registry';
 import { runStoryMoment } from '../../story/lib/story-director';
 import { buildGateSnapshot } from '../../story/services/gate-snapshot';
 import { heroStarterTheme } from './home.service';
-import { drawableHouse, homeStructureFor } from '../../../shared/config/house-registry';
-import type { HouseDef } from '../../../shared/config/house-registry';
+import { drawableHouse, homeStructureFor } from '../config/house-registry';
+import type { HouseDef } from '../config/house-registry';
 import { houseSheetUsable } from '../lib/house-visual';
 import type { SheetEntry } from '../../../shared/lib/rendering/sheet-manifest';
 

@@ -172,8 +172,8 @@ describe('game button text contrast', () => {
     const CAMP_HOST = source('app/features/home/ui/camp-3d/camp-3d-walk-host.component.ts');
     // The camera strip and the dock's 2D/3D switch, one of each for the camp
     // and the house (owner 2026-11-04).
-    const TOOLS = source('app/shared/components/overlays/view-3d/view-3d-camera-tools.component.ts');
-    const TOGGLE = source('app/shared/components/overlays/view-3d/view-3d-toggle.component.ts');
+    const TOOLS = source('app/features/home/ui/view-3d-hint/view-3d-camera-tools.component.ts');
+    const TOGGLE = source('app/features/home/ui/view-3d-hint/view-3d-toggle.component.ts');
     /** A solid `--lib-game-btn-<name>` a component sets on its buttons. */
     const fillOf = (file: string, name: string) => new RegExp(`--lib-game-btn-${name}:\\s*(#[0-9a-f]{6})\\s*;`, 'i').exec(file)?.[1];
     const stageFill = fillOf(TOOLS, 'bg');

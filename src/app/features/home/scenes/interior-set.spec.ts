@@ -28,7 +28,7 @@ import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-re
 import { BALANCE } from '../../../shared/config/balance.config';
 import { HOME_STYLES, homeStyleTrim } from '../config/home-style.config';
 import type { HomeStyleDef } from '../config/home-style.config';
-import { houseForTier } from '../../../shared/config/house-registry';
+import { houseForTier } from '../config/house-registry';
 import { EXTERIOR_ID } from '../lib/placement';
 import { yardGroundCut } from '../lib/yard-ground';
 import { buildInteriorSet, INTERIOR_DEPTHS, yardPaneHouseDepth, type YardGroundArt } from './interior-set';

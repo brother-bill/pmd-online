@@ -8,7 +8,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { logText } from '../../../../../testing/log-text';
 import { DungeonHudToolbarComponent, type HudToolbarButton } from './dungeon-hud-toolbar.component';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
-import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone-layout.service';
+import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 
 /**
  * The HUD view toolbar (doc 69 §3 [E]): since the owner's 2026-11-03

@@ -11,7 +11,7 @@ import { mapReach } from '../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../testing/station-reach';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
-import { HOUSES } from '../../../shared/config/house-registry';
+import { HOUSES } from '../config/house-registry';
 import { CELL_PX } from '../lib/furniture-draw';
 import { EXTERIOR_ID, exteriorSize, validatePlacement } from '../lib/placement';
 import type { PlacedItem, RoomLayout } from '../lib/placement';

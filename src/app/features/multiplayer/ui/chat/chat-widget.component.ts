@@ -66,7 +66,7 @@ import { HudDockItemDirective } from '../../../../shared/components/overlays/hud
 import type { HudDockSide } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
-import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone-layout.service';
+import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone-layout.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/components/dialog/controls-dialog/controls-labels';

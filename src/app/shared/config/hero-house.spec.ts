@@ -13,8 +13,8 @@ import {
     isHeroHouse,
     isTentFamily,
     sanitizeHouseId,
-} from './house-registry';
-import type { HouseDef, HouseId } from './house-registry';
+} from '../../features/home/config/house-registry';
+import type { HouseDef, HouseId } from '../../features/home/config/house-registry';
 import { STARTER_HOME_FAMILIES, STARTER_HOME_THEMES, starterHomeTheme, starterTerrainFor } from '../../features/home/config/starter-home.config';
 import type { StarterHomeTheme } from '../../features/home/config/starter-home.config';
 import { CAMP_IDS } from './terrain-registry';

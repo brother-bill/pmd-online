@@ -48,7 +48,7 @@ import { DungeonItemManager } from '../lib/dungeon-item-manager/dungeon-item-man
 import { DungeonStateManager } from '../lib/dungeon-state';
 import { enableDungeonYSort } from '../lib/dungeon-depth';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { StorySayService } from '../../../core/services/dialog/story-say.service';
+import { StorySayService } from '../../story/services/story-say.service';
 import { JournalService } from '../../../core/services/journal/journal.service';
 import { DialogDungeonGeneratorComponent } from '../ui/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
 import { openSpriteViewer } from '../../dev-tools/services/open-sprite-viewer';
@@ -408,7 +408,7 @@ import type {
 import { devFlag } from '../../dev-tools/lib/debug-query';
 import type { DungeonDevAction, DungeonDevRefusal } from '../../dev-tools/services/dungeon-dev-actions';
 import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
-import { PhoneLayoutService } from '../../../core/services/phone-layout/phone-layout.service';
+import { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
 import { BossFloor, type BossFloorHost } from './boss-floor';
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';

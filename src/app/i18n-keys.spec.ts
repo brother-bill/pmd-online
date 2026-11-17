@@ -82,7 +82,7 @@ import type { RhythmJudgement } from './features/rhythm/lib/rhythm-scoring';
 import type { DojoHazards, DojoItems, DojoMode } from './features/multiplayer/lib/dojo-ruleset';
 import { ROSTER_SORTS } from './shared/lib/roster/roster-query';
 import type { LoadingStatus } from './core/services/scene/scene-loading.service';
-import type { StatusWeather } from './shared/lib/status/describe-status';
+import type { StatusWeather } from './features/dungeon/lib/status/describe-status';
 import { GRAPHICS_MODES } from './shared/lib/graphics/graphics-settings';
 
 /**

@@ -53,7 +53,7 @@ import { dailySpecial } from '../../../restaurant/scenes/daily-special';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { stillFrameName } from '../../../dungeon/lib/sheets/animated-prop';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
-import { TeamLogDialogComponent } from '../../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
+import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { KecleonShopDialogComponent } from '../../ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { TableDialogComponent } from '../../ui/dialog/table-dialog/table-dialog.component';
 import { CasinoDialogComponent } from '../../ui/dialog/casino-dialog/casino-dialog.component';

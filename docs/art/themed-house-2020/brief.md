@@ -70,7 +70,7 @@ Keep the following behavior:
   the free deed picker remains available. `forest` is the existing display and
   invalid-value sanitizer default, not a replacement habitat grant. Luminous Spring
   is not the new-save default.
-- Preserve the [house registry](../../../src/app/shared/config/house-registry.ts)
+- Preserve the [house registry](../../../src/app/features/home/config/house-registry.ts)
   tier clamps, structure choice, interior styles and placement. Tents cannot persist
   as tier-1 structures; dome/hut remain optional tier-2/3 choices with `awaitingArt`.
   Current missing dome/hut art draws no structure; do not describe the old comment

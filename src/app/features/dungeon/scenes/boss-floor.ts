@@ -88,7 +88,7 @@ import type { EnemyCarry } from '../lib/turn-system';
 import type { AssetService } from '../../../core/services/asset.service';
 import type { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import type { DialogService } from '../../../core/services/dialog/dialog.service';
-import type { StorySayService } from '../../../core/services/dialog/story-say.service';
+import type { StorySayService } from '../../story/services/story-say.service';
 import type { DungeonRunService } from '../services/dungeon-run.service';
 import type { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -99,7 +99,7 @@ import type { FloorSyncService } from '../../multiplayer/services/floor-sync.ser
 import type { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { PartyVoteCancelledError, PartyVoteUnsupportedError } from '../../multiplayer/services/party-vote.service';
 import type { PartyVoteService } from '../../multiplayer/services/party-vote.service';
-import type { PhoneLayoutService } from '../../../core/services/phone-layout/phone-layout.service';
+import type { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
 import type { ProgressService } from '../../../core/services/progress/progress.service';
 import type { RegistryService } from '../../../core/services/registry/registry.service';
 import type { SaveService } from '../../../core/services/save/save.service';

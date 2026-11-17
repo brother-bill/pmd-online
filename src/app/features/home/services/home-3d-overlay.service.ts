@@ -3,7 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { HomeStyleId } from '../config/home-style.config';
-import type { HouseDef, HouseId } from '../../../shared/config/house-registry';
+import type { HouseDef, HouseId } from '../config/house-registry';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
 import type { RoomLayout } from '../lib/placement';
 import type { YardGroundCut } from '../lib/yard-ground';

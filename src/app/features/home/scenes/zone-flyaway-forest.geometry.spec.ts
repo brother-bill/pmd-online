@@ -6,7 +6,7 @@ import { mapReach, type ObstacleFixture } from '../../../../testing/station-reac
 import { rosterBodies, type SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
-import { HOUSES, getHouse } from '../../../shared/config/house-registry';
+import { HOUSES, getHouse } from '../config/house-registry';
 import { CELL_PX } from '../lib/furniture-draw';
 import { EXTERIOR_ID, exteriorSize, validatePlacement, type PlacedItem, type RoomLayout } from '../lib/placement';
 import { readDistrictMap, type MapPoint, type MapRect } from '../../town/scenes/district/district-map';

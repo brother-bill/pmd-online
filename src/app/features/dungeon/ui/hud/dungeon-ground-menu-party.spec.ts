@@ -16,7 +16,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
-import { StatusPanelDialogComponent } from '../../../../shared/components/dialog/status-panel-dialog/status-panel-dialog.component';
+import { StatusPanelDialogComponent } from '../dialog/status-panel-dialog/status-panel-dialog.component';
 import { PartyStatusDialogComponent } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { enNode } from '../../../../../testing/en-pack';
 import { AppEvents, EventBus } from '../../../../shared/events';

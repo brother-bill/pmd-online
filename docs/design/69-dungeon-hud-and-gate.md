@@ -110,7 +110,7 @@ world map's graph (doc 41 §2 stands); §9 adds a story layer over it.
 | Ground menu | Tab/Esc/Start/X; pages main, moves, items, throw, party, tactics, more. **No item quick slots** | `dungeon-ground-menu.component.ts:190`, toggles `:1080-1099`, `:1174-1196` |
 | HUD dock | `app-hud-dock`, screen space, bottom-right desktop / top-right touch-landscape | `shared/components/overlays/hud-dock/hud-dock.component.ts` |
 | Touch deck | shoulders, Start, stick, face diamond into `virtual-pad.ts` | `shared/components/overlays/touch-controls/touch-controls.component.ts:39` |
-| Folding | only automatic: `PhoneLayoutService.hudFolded` (phone, cutscene); the chat's resting/idle fade. **No player-facing collapse, no persisted HUD prefs** | `core/services/phone-layout/phone-layout.service.ts:34`; prefs `core/services/ui-settings/ui-settings.service.ts:9-19` |
+| Folding | only automatic: `PhoneLayoutService.hudFolded` (phone, cutscene); the chat's resting/idle fade. **No player-facing collapse, no persisted HUD prefs** | `features/dungeon/services/phone-layout/phone-layout.service.ts:34`; prefs `core/services/ui-settings/ui-settings.service.ts:9-19` |
 
 Input today: arrows/WASD move, Space attacks (`dungeon-player.ts:1252-1260`),
 Z/C/R face (`features/dungeon/config/dungeon.config.ts:52`), Tab/Esc ground menu, hold Q

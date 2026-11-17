@@ -46,7 +46,7 @@ import { DebugAssetGalleryComponent } from './debug-asset-gallery.component';
 import { DebugZoneBrowserComponent } from './debug-zone-browser.component';
 import { DebugGardenPanelComponent } from './debug-garden-panel.component';
 import { zoneDevToolsOpen } from '../../../town/scenes/zone/enter-zone';
-import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
+import { AssetGalleryService } from '../../services/gallery/asset-gallery.service';
 import { environment } from '../../../../../environments/environment';
 import {
     captureRenderGraph,

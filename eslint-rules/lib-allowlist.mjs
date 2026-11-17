@@ -60,7 +60,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
-        'src/app/shared/components/dialog/team-log-dialog/team-log-dialog.component.ts': {
+        'src/app/features/story/ui/dialog/team-log-dialog/team-log-dialog.component.ts': {
             count: 2,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
@@ -170,7 +170,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },
-        'src/app/shared/components/dialog/team-management-dialog/team-management-dialog.component.ts': {
+        'src/app/features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component.ts': {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },

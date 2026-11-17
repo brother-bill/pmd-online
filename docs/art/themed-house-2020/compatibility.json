@@ -18,7 +18,7 @@
   },
   "evidence": [
     {
-      "path": "src/app/shared/config/house-registry.ts",
+      "path": "src/app/features/home/config/house-registry.ts",
       "sha256": "1f146bd4ff8bf15fb7fba9ff5b0a4d300fddb8c718c553f050388864f277b806"
     },
     {

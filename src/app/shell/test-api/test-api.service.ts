@@ -63,7 +63,7 @@ import { DialogService } from '../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../features/town/services/hub-menu.service';
 import { KecleonShopDialogComponent } from '../../features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { StorageDialogComponent } from '../../features/town/ui/dialog/storage-dialog/storage-dialog.component';
-import { TeamManagementDialogComponent } from '../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
+import { TeamManagementDialogComponent } from '../../features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 import { BulletinBoardDialogComponent } from '../../features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PersianBankDialogComponent } from '../../features/town/ui/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { AppraisalDialogComponent } from '../../features/town/ui/dialog/appraisal-dialog/appraisal-dialog.component';
@@ -102,7 +102,7 @@ import { FISHING_JUNK } from '../../features/fishing/config/fishing.config';
 import { COLOSSEUM_RENDERER_STORAGE_KEY } from '../../features/colosseum/config/colosseum-3d.config';
 import { RhythmService } from '../../features/rhythm/services/rhythm.service';
 import type { RhythmLane } from '../../features/rhythm/config/rhythm.config';
-import { TeamLogDialogComponent } from '../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
+import { TeamLogDialogComponent } from '../../features/story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { CasinoDialogComponent } from '../../features/town/ui/dialog/casino-dialog/casino-dialog.component';
 import { FloorSyncService } from '../../features/multiplayer/services/floor-sync.service';
 import { DungeonActionService } from '../../features/dungeon/services/dungeon-action.service';
@@ -135,7 +135,7 @@ import { DailyCycleService } from '../../features/town/services/daily-cycle.serv
 import { ServerClock } from '../../core/services/clock/server-clock.service';
 import { TownRecordsService } from '../../features/town/services/town-records.service';
 import { FeatureGateService } from '../../features/town/services/feature-gate.service';
-import { AssetGalleryService } from '../../core/services/gallery/asset-gallery.service';
+import { AssetGalleryService } from '../../features/dev-tools/services/gallery/asset-gallery.service';
 import type {
     GalleryKind,
     GalleryVerdict,

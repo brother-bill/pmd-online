@@ -10,7 +10,7 @@ import type { StoryTextData } from './story-text-dialog.component';
 import type { PortraitVariant } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
 import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
 import { pickPortraitFace } from '../../../../dungeon/lib/dungeon-player/portrait-face';
-import { StorySayService } from '../../../../../core/services/dialog/story-say.service';
+import { StorySayService } from '../../../services/story-say.service';
 
 /**
  * Playtest, the owner's own session, on the Tiny Woods guardian cutscene:

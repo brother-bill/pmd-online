@@ -9,7 +9,7 @@ import { EFFECT_DEPTH_OVER } from '../../../dungeon/lib/particle/particle-loader
 import type { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import type { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { GALLERY_SHEET_CATEGORY } from '../../../../shared/lib/gallery/asset-gallery';
-import type { GalleryPlayRequest, GalleryStage } from '../../../../core/services/gallery/asset-gallery.service';
+import type { GalleryPlayRequest, GalleryStage } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import type { AssetService } from '../../../../core/services/asset.service';
 import type { GridPosition } from '../../../dungeon/lib/turn-system/entity-types';
 

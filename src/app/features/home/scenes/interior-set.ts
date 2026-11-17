@@ -7,7 +7,7 @@ import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { homeStyleTrim, roomSurfaces } from '../config/home-style.config';
 import type { HomeStyleDef } from '../config/home-style.config';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import type { HouseDef } from '../../../shared/config/house-registry';
+import type { HouseDef } from '../config/house-registry';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
 import { atlasSwatch, isSheetSwatch } from '../../../shared/config/swatch-registry';
 import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-registry';

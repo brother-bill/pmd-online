@@ -8,7 +8,7 @@ import { DungeonActionService } from '../../services/dungeon-action.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
-import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone-layout.service';
+import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { DUNGEON_MOVE_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/components/dialog/controls-dialog/controls-labels';
 import { moveCategoryKey } from '../../../../shared/components/move-details/move-details.component';

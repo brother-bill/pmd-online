@@ -81,7 +81,7 @@ import { home3dModelRegistry } from './home-3d-models';
 import { Home3dScene, type Home3dSceneResident } from './home-3d-scene';
 import { Home3dStageCamera } from './home-3d-stage-camera';
 import { LibGameButtonDirective, type LibIconName } from '@singularity/ngx-ui';
-import { View3dCameraToolsComponent, type View3dCameraTool } from '../../../../shared/components/overlays/view-3d/view-3d-camera-tools.component';
+import { View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
 import { promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
 
 /** The editor's keys the canvas answers to: its four directions and confirm. W/A/S/D are fixed beside them. */

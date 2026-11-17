@@ -25,7 +25,7 @@ import { scopePhaserKeyboardCapture } from '../../lib/input/scope-phaser-keyboar
 import { AudioSettingsDialogComponent } from './audio-settings-dialog/audio-settings-dialog.component';
 import { SaveSlotsService } from '../../../core/services/save-slots/save-slots.service';
 import { saveSlotsStub } from '../../../core/services/save-slots/save-slots.testing';
-import { TeamManagementDialogComponent } from './team-management-dialog/team-management-dialog.component';
+import { TeamManagementDialogComponent } from '../../../features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 
 /**
  * Checkbox keyboard operability (WCAG 2.1.1 Keyboard, 4.1.2 Name/Role/Value).

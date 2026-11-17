@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { HouseDef, HouseDoorPose, HouseVisualDef } from '../../../shared/config/house-registry';
+import type { HouseDef, HouseDoorPose, HouseVisualDef } from '../config/house-registry';
 import { sheetFrameName } from '../../../shared/lib/rendering/sheet-manifest';
 import type { SheetEntry } from '../../../shared/lib/rendering/sheet-manifest';
 

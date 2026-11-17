@@ -236,11 +236,6 @@
     },
     {
         "file": "scripts/validate-story-keys.ts",
-        "find": "join(SRC, 'app', 'shared', 'config', 'furniture-registry.ts')",
-        "replace": "join(SRC, 'app', 'features', 'home', 'config', 'furniture-registry.ts')"
-    },
-    {
-        "file": "scripts/validate-story-keys.ts",
         "find": "join(SRC, 'app', 'shared', 'config', 'emote-registry.ts')",
         "replace": "join(SRC, 'app', 'features', 'multiplayer', 'config', 'emote-registry.ts')"
     },
@@ -278,16 +273,6 @@
         "file": "scripts/generate-recruit-data.ts",
         "find": "    'shared',\n    'lib',\n    'dungeon',\n    'progression',",
         "replace": "    'features',\n    'dungeon',\n    'lib',\n    'progression',"
-    },
-    {
-        "file": "scripts/audit-item-assets.ts",
-        "find": "...[...read('furniture-registry.ts').matchAll(/\\bitemTexture:",
-        "replace": "...[...read('../../features/home/config/furniture-registry.ts').matchAll(/\\bitemTexture:"
-    },
-    {
-        "file": "scripts/audit-item-assets.ts",
-        "find": "            ...read('furniture-registry.ts').matchAll(",
-        "replace": "            ...read('../../features/home/config/furniture-registry.ts').matchAll("
     },
     {
         "file": "scripts/audit-item-assets.ts",

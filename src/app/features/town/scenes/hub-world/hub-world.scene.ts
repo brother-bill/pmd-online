@@ -49,9 +49,9 @@ import { PersianBankDialogComponent } from '../../ui/dialog/persian-bank-dialog/
 import { AppraisalDialogComponent } from '../../ui/dialog/appraisal-dialog/appraisal-dialog.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import type { ConfirmData } from '../../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
-import { TeamLogDialogComponent } from '../../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
-import { openTeamNameDialog } from '../../../../shared/components/dialog/team-name-dialog/team-name-dialog.component';
-import { TeamManagementDialogComponent } from '../../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
+import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
+import { openTeamNameDialog } from '../../ui/dialog/team-name-dialog/team-name-dialog.component';
+import { TeamManagementDialogComponent } from '../../../dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 import { ExpeditionBoardDialogComponent } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import type {
     ExpeditionBoardData,
@@ -186,7 +186,7 @@ import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-lo
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
 import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { emitColumn, fadeSpriteForColumn } from '../../../dungeon/lib/sheets/column-vfx';
-import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
+import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { HubGalleryStage } from './hub-gallery-stage';
 import { playHubGhostMove, updateHubGhostAnimation } from './hub-ghost-animation';
 import {
@@ -245,7 +245,7 @@ import {
 } from '../../../../shared/lib/canvas-text/screen-text-size';
 import type { SceneChatBody } from '../../../multiplayer/lib/chat/scene-chat-layer';
 import { ChatService } from '../../../multiplayer/services/chat.service';
-import { TeamNameService } from '../../../../core/services/team/team-name.service';
+import { TeamNameService } from '../../services/team/team-name.service';
 import { CampsService } from '../../../home/services/camps.service';
 import { campNameKey, campPrice } from '../../../home/config/camps.config';
 import { habitatOf } from '../../../home/lib/camps/camp-housing';

@@ -1,7 +1,7 @@
 import { Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { PlotScene } from './plot.scene';
-import { TerrainPickerDialogComponent } from '../../../shared/components/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
+import { TerrainPickerDialogComponent } from '../ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 
 /**
  * The one free Change of Ground a save on an old ground is owed (owner

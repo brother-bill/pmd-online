@@ -12,8 +12,8 @@ import {
     terrainFor,
 } from '../../../shared/config/terrain-registry';
 import type { BaseTerrainId, TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
-import { homeStructureFor, sanitizeHouseId } from '../../../shared/config/house-registry';
-import type { HouseDef, HouseId, StarterTentId } from '../../../shared/config/house-registry';
+import { homeStructureFor, sanitizeHouseId } from '../config/house-registry';
+import type { HouseDef, HouseId, StarterTentId } from '../config/house-registry';
 import type { StarterHomeTheme } from '../config/starter-home.config';
 
 /**

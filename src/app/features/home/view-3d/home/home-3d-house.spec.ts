@@ -6,7 +6,7 @@ import NIGHT_ATLAS from '../../../../../../docs/art/house-redraw-2015/accepted/H
 import DAY_ATLAS from '../../../../../../docs/art/house-redraw-2015/accepted/House_Normal_V2.None.json';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D } from '../../config/home-3d.config';
-import { getHouse } from '../../../../shared/config/house-registry';
+import { getHouse } from '../../config/house-registry';
 import type { SheetEntry } from '../../../../shared/lib/rendering/sheet-manifest';
 import { resolveHouseVisual, type ResolvedHouseVisual } from '../../lib/house-visual';
 import { EXTERIOR_ID, type RoomLayout } from '../../lib/placement';

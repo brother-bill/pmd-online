@@ -3,7 +3,7 @@ import { DatabaseService } from '../../../../core/services/database/database.ser
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
-import type { StorySaySession } from '../../../../core/services/dialog/story-say.service';
+import type { StorySaySession } from '../../services/story-say.service';
 import { inject } from '@angular/core';
 import Phaser from 'phaser';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -12,7 +12,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
 import { AssetService } from '../../../../core/services/asset.service';
-import { StorySayService } from '../../../../core/services/dialog/story-say.service';
+import { StorySayService } from '../../services/story-say.service';
 import { MusicService } from '../../../../core/services/music/music.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { StoryStateService } from '../../services/story-state.service';

@@ -4,7 +4,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../dungeon/config/dungeon-spawn-tables.generated';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
-import { runDisplayName } from '../../../shared/config/run-display-name';
+import { runDisplayName } from './run-display-name';
 import {
     TUTORIAL_CAST_ID,
     TUTORIAL_CAST_OPTIONS,

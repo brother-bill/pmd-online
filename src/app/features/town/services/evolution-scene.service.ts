@@ -4,7 +4,7 @@ import {
     EvolutionSceneDialogComponent,
     type EvolutionSceneData,
     type EvolutionSceneResult,
-} from '../../../shared/components/dialog/evolution-scene-dialog/evolution-scene-dialog.component';
+} from '../ui/dialog/evolution-scene-dialog/evolution-scene-dialog.component';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { spriteVariantFor } from '../../dungeon/lib/dungeon-player/sprite-variant';

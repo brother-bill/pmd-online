@@ -20,16 +20,16 @@ import { PmdCursorListDirective } from '../../../../shared/components/cursor-lis
 import { Scenes } from '../../../../shared/enums/scenes';
 import { LastRunLogDialogComponent } from '../../../dungeon/ui/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
 import { AudioSettingsDialogComponent } from '../../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
-import { TeamLogDialogComponent } from '../../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
-import { StatusPanelDialogComponent } from '../../../../shared/components/dialog/status-panel-dialog/status-panel-dialog.component';
-import { TeamManagementDialogComponent } from '../../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
+import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
+import { StatusPanelDialogComponent } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
+import { TeamManagementDialogComponent } from '../../../dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 import { WorldRosterDialogComponent } from '../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import { PartyStatusDialogComponent } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
-import { TeamNameDialogComponent } from '../../../../shared/components/dialog/team-name-dialog/team-name-dialog.component';
+import { TeamNameDialogComponent } from '../dialog/team-name-dialog/team-name-dialog.component';
 import { PartySessionService, type WorldSessionState } from '../../../multiplayer/services/party-session.service';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { WorldMapService } from '../../services/world-map.service';
-import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
+import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { environment } from '../../../../../environments/environment';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 

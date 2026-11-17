@@ -7,7 +7,7 @@ import { environment } from '../../../../../environments/environment';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { DebugToolsService } from '../../services/debug-tools.service';
-import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
+import { AssetGalleryService } from '../../services/gallery/asset-gallery.service';
 import { GardenService } from '../../../home/services/garden.service';
 import { HomeDeedsService } from '../../../home/services/home-deeds.service';
 import { HomeEditorStore } from '../../../home/services/home-editor.store';

@@ -64,8 +64,8 @@ import { HomeTerrainService } from '../services/home-terrain.service';
 import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 import { DEFAULT_TERRAIN, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
-import { drawableHouse, houseForTier } from '../../../shared/config/house-registry';
-import type { HouseDef } from '../../../shared/config/house-registry';
+import { drawableHouse, houseForTier } from '../config/house-registry';
+import type { HouseDef } from '../config/house-registry';
 import {
     confirmHouseVisual, houseFrameName, houseSheetUsable, resolveHouseVisual,
 } from '../lib/house-visual';
@@ -112,7 +112,7 @@ import {
 import {
     TerrainPickerDialogComponent,
     type TerrainPickerData,
-} from '../../../shared/components/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
+} from '../ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
 import type { CampSlug } from '../config/camps.config';
 import type { ZoneSceneData } from '../../town/scenes/zone/zone-scene-data';
@@ -205,7 +205,7 @@ import { pickupSfxFor } from '../../../shared/config/pickup-sfx.config';
 import type { WalkPickupFrame } from '../services/walk-frame';
 import { StorageDialogComponent } from '../../town/ui/dialog/storage-dialog/storage-dialog.component';
 import type { StorageDialogData } from '../../town/ui/dialog/storage-dialog/storage-dialog.component';
-import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
+import { TeamLogDialogComponent } from '../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { TableDialogComponent } from '../../town/ui/dialog/table-dialog/table-dialog.component';
 import type { TableDialogData } from '../../town/ui/dialog/table-dialog/table-dialog.component';
 import { CraftingDialogComponent } from '../../town/ui/dialog/crafting-dialog/crafting-dialog.component';
@@ -219,12 +219,12 @@ import type { FriendLotView, FriendPlotsRead } from '../services/friend-plots.se
 import { plotEditTarget } from '../lib/plot-edit-gate';
 import type { PlotEditTarget } from '../lib/plot-edit-gate';
 import type { FriendPlot, FriendPlotsResponse } from '@singularity/pmd-contracts';
-import { FriendPlotSignDialogComponent } from '../../../shared/components/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
+import { FriendPlotSignDialogComponent } from '../ui/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
 import type {
     FriendPlotHost,
     FriendPlotSignData,
     FriendPlotSignResult,
-} from '../../../shared/components/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
+} from '../ui/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
 import { makeWorldTextReadable } from '../../../shared/lib/canvas-text/screen-text-size';
 import { friendCardName } from '../../multiplayer/ui/dialog/friend-action/friend-action.component';
 import {
