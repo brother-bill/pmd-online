@@ -1,8 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
+import { answerPmdApi } from '../../../../testing/pmd-api-testing';
 import { PlayerAliasService } from './player-alias.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
-import { PmdReadService } from '../pmd-read/pmd-read.service';
 
 /**
  * The signed-in player's own pseudonym (owner, 2026-09-22).
@@ -22,71 +24,79 @@ const CARD = {
     rankTier: 3,
 };
 
-function build(signedIn: boolean, read: ReturnType<typeof vi.fn>): PlayerAliasService {
+const CARD_URL = '/api/pmd/players/me';
+
+/**
+ * The real service over the real shared read (`PmdReadService`), answered by
+ * HttpTestingController: what reaches the wire is what the account line asked.
+ */
+function build(signedIn: boolean): { service: PlayerAliasService; http: HttpTestingController } {
     TestBed.resetTestingModule();
+    const user = signal(signedIn ? { id: CARD.userId } : null);
     TestBed.configureTestingModule({
         providers: [
             PlayerAliasService,
-            { provide: PmdAuthService, useValue: { isSignedIn: () => signedIn } },
-            { provide: PmdReadService, useValue: { read } },
+            {
+                provide: PmdAuthService,
+                useValue: { isSignedIn: () => user() !== null, user, accountVersion: 0, renewSession: async () => false },
+            },
         ],
     });
-    return TestBed.inject(PlayerAliasService);
+    return { service: TestBed.inject(PlayerAliasService), http: TestBed.inject(HttpTestingController) };
 }
 
 describe('PlayerAliasService', () => {
-    let read: ReturnType<typeof vi.fn>;
-
-    beforeEach(() => {
-        read = vi.fn(async (_path: string, parse: (body: unknown) => unknown) => ({
-            data: parse(CARD),
-            source: 'server' as const,
-        }));
+    afterEach(() => {
+        TestBed.inject(HttpTestingController).verify();
     });
 
     it('reads the player card and exposes the pseudonym and its portrait', async () => {
-        const service = build(true, read);
+        const { service, http } = build(true);
 
-        await expect(service.load()).resolves.toEqual({
+        const loaded = service.load();
+        const request = answerPmdApi(http, 'GET', CARD_URL, { body: CARD });
+
+        await expect(loaded).resolves.toEqual({
             name: 'Brave Charizard #4821',
             avatar: 'Charizard',
         });
-        expect(read).toHaveBeenCalledWith('/pmd/players/me', expect.any(Function));
+        expect(request.request.withCredentials).toBe(true);
         expect(service.alias()).toEqual({ name: 'Brave Charizard #4821', avatar: 'Charizard' });
     });
 
     it('asks for nothing at all when there is no account', async () => {
-        const service = build(false, read);
+        const { service, http } = build(false);
 
         await expect(service.load()).resolves.toBeNull();
-        expect(read).not.toHaveBeenCalled();
+        http.expectNone(CARD_URL);
         expect(service.alias()).toBeNull();
     });
 
     it('shares one in-flight request between concurrent callers', async () => {
-        const service = build(true, read);
+        const { service, http } = build(true);
 
-        await Promise.all([service.load(), service.load(), service.load()]);
+        const loads = Promise.all([service.load(), service.load(), service.load()]);
+        // `expectOne`: a second request for the card fails here.
+        answerPmdApi(http, 'GET', CARD_URL, { body: CARD });
 
-        expect(read).toHaveBeenCalledTimes(1);
+        await loads;
     });
 
     it('stays null when the card does not match the contract', async () => {
-        const service = build(
-            true,
-            vi.fn(async (_path: string, parse: (body: unknown) => unknown) => ({
-                data: parse({ userId: 'seven' }),
-                source: 'server' as const,
-            })),
-        );
+        const { service, http } = build(true);
 
-        await expect(service.load()).resolves.toBeNull();
+        const loaded = service.load();
+        answerPmdApi(http, 'GET', CARD_URL, { body: { userId: 'seven' } });
+
+        await expect(loaded).resolves.toBeNull();
         expect(service.alias()).toBeNull();
     });
 
     it('forgets the name when the account signs out', async () => {
-        const service = build(true, read);
-        await service.load();
+        const { service, http } = build(true);
+        const loaded = service.load();
+        answerPmdApi(http, 'GET', CARD_URL, { body: CARD });
+        await loaded;
         expect(service.alias()).not.toBeNull();
 
         service.reset();

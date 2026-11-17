@@ -5512,6 +5512,16 @@ export const REGISTRY = {
      * cooldown the request fires on every single walk into the square.
      */
     attestationRetryMs: 900_000,
+    /**
+     * Give up on one register request (a mint, a release, a run or slot ask,
+     * a redemption, the attestation POST) this fast. Before the generated
+     * client none was bounded but by the browser. A request that runs out
+     * reads as no answer: a queued write stays queued, and every one of these
+     * routes is idempotent, so a write that landed after all is answered with
+     * the same row on the replay. A slot ask still gives up at its own, much
+     * shorter offer deadline (`BALANCE.acquisitionSlotWaitMs`).
+     */
+    requestTimeoutMs: 8_000,
 } as const;
 
 /**

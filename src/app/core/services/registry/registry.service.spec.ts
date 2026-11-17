@@ -1,6 +1,9 @@
 import { attestationBytes, fromBase64, toBase64, type AttestationPayload, type RegisteredPokemon } from '@singularity/pmd-contracts';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import type { HttpRequest } from '@angular/common/http';
+import { PmdMarketService, PmdRegisterService } from '@singularity/contracts/angular';
+import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-api-testing';
 import { RegistryService, REGISTRY_ATTESTATION_PUBLIC_KEY } from './registry.service';
 import { SaveService } from '../save/save.service';
 import { DatabaseService } from '../database/database.service';
@@ -43,6 +46,27 @@ interface ServerCall {
     body: Record<string, unknown>;
 }
 
+/**
+ * How api-time answers each request the generated client sends, as sent.
+ * `setup()` installs it behind HttpClient (`answerPmdApiAsSent`), so a case
+ * may swap it before or after building the service, the way it once stubbed
+ * `fetch`. Unset, every route is a 404.
+ */
+type Api = (request: HttpRequest<unknown>) => PmdApiReply | Promise<PmdApiReply>;
+let api: Api;
+beforeEach(() => {
+    api = () => ({ status: 404, body: {} });
+});
+/** Answer every request with `handler` from now on; returns it, for its mock calls. */
+function serve<T extends Api>(handler: T): T {
+    api = handler;
+    return handler;
+}
+/** A spy-able handler, typed for `mockResolvedValue('offline')` and friends. */
+function apiMock(impl: (request: HttpRequest<unknown>) => Promise<PmdApiReply>) {
+    return vi.fn<(request: HttpRequest<unknown>) => Promise<PmdApiReply>>(impl);
+}
+
 function pokemon(id: string, overrides: Partial<RegisteredPokemon> = {}): RegisteredPokemon {
     return {
         id,
@@ -72,16 +96,14 @@ function fakeRegister() {
     let online = true;
     let nextId = 1;
 
-    const fetchImpl = async (url: string, init?: RequestInit): Promise<Response> => {
-        if (!online) throw new TypeError('Failed to fetch');
-        const path = String(url);
-        const headers = (init?.headers ?? {}) as Record<string, string>;
-        const key = headers['Idempotency-Key'] ?? null;
-        const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+    const handler = async (request: HttpRequest<unknown>): Promise<PmdApiReply> => {
+        if (!online) return 'offline';
+        const path = request.url;
+        const key = request.headers.get('Idempotency-Key');
+        const body = (request.body ?? {}) as Record<string, unknown>;
         calls.push({ path, idempotencyKey: key, body });
 
-        const json = (value: unknown) =>
-            ({ ok: true, json: async () => value } as unknown as Response);
+        const json = (value: unknown): PmdApiReply => ({ body: value });
 
         if (
             path.endsWith('/pmd/registry/starter') ||
@@ -116,7 +138,7 @@ function fakeRegister() {
             const id = decodeURIComponent(path.split('/').at(-2)!);
             return json({ pokemon: pokemon(id, { status: 'released' }), alreadyReleased: false });
         }
-        return { ok: false, status: 404, json: async () => ({}) } as unknown as Response;
+        return { status: 404, body: {} };
     };
 
     return {
@@ -125,7 +147,7 @@ function fakeRegister() {
         goOffline: () => (online = false),
         goOnline: () => (online = true),
         install: () => {
-            vi.stubGlobal('fetch', vi.fn(fetchImpl));
+            serve(handler);
         },
         registrationCalls: () => calls.filter(c => /\/(starter|partner|claim)$/.test(c.path)),
         releaseCalls: () => calls.filter(c => c.path.endsWith('/release')),
@@ -174,6 +196,7 @@ function setup(roster: PmdRosterEntry[], opts: {
                 provide: PmdAuthService,
                 useValue: auth,
             },
+            answerPmdApiAsSent(request => api(request)),
         ],
     });
     return {
@@ -222,13 +245,13 @@ async function signedProof(user = 42, expiresIn = 60_000, opts: { holder?: false
     return { key: signer.key, payload, response: await signer.sign(payload), deviceKeys, device, signer };
 }
 
-/** `fetch` answering the holder-key POST with `body`, recording what was sent. */
-function attestationFetch(body: (holderKey: string) => unknown | Promise<unknown>) {
-    return vi.fn(async (url: string, init?: RequestInit) => {
-        expect(String(url)).toMatch(/\/pmd\/registry\/attestation$/);
-        expect(init?.method).toBe('POST');
-        const { holderKey } = JSON.parse(String(init?.body)) as { holderKey: string };
-        return new Response(JSON.stringify(await body(holderKey)));
+/** api-time answering the holder-key POST with `body`, recording what was sent. */
+function attestationApi(body: (holderKey: string) => unknown | Promise<unknown>) {
+    return apiMock(async request => {
+        expect(request.url).toMatch(/\/pmd\/registry\/attestation$/);
+        expect(request.method).toBe('POST');
+        const { holderKey } = request.body as { holderKey: string };
+        return { body: await body(holderKey) };
     });
 }
 
@@ -256,7 +279,6 @@ function queuedMints(count: number) {
 }
 
 describe('RegistryService — registration (doc 28 §1)', () => {
-    afterEach(() => vi.unstubAllGlobals());
 
     it('adopts the register uuid and the seal when the mint lands', async () => {
         const server = fakeRegister();
@@ -268,8 +290,9 @@ describe('RegistryService — registration (doc 28 §1)', () => {
         expect(sealed.id).toBe('uuid-1');
         expect(sealed.registered).toBe(true);
         expect(collections.pmdRoster.rows.map(r => r.id)).toEqual(['uuid-1']);
-        // Local queue identity remains stable across retries.
-        expect(server.registrationCalls()[0].idempotencyKey).toBeTruthy();
+        // No legacy Idempotency-Key: api-time deduplicates a mint by the
+        // acquisition (origin, nature, week), and the queue keeps its key locally.
+        expect(server.registrationCalls()[0].idempotencyKey).toBeNull();
         expect(server.registrationCalls()[0].path).toMatch(/\/pmd\/registry\/partner$/);
         expect(server.registrationCalls()[0].body).toEqual({ species: 'Pikachu' });
     });
@@ -304,7 +327,6 @@ describe('RegistryService — registration (doc 28 §1)', () => {
 });
 
 describe('RegistryService — replaying the queue (doc 28 §5)', () => {
-    afterEach(() => vi.unstubAllGlobals());
 
     it('replays queued mints on the next sync and rewrites the ids', async () => {
         const server = fakeRegister();
@@ -396,7 +418,7 @@ describe('RegistryService — replaying the queue (doc 28 §5)', () => {
  */
 describe('RegistryService — drain pacing (prod 429 loop)', () => {
     afterEach(() => {
-        vi.unstubAllGlobals();
+       
         // The spacing test runs on a fake clock. Restoring it here rather
         // than only on the happy path keeps it out of whichever spec file
         // shares this worker (see CLAUDE.md on `isolate: false`).
@@ -407,17 +429,16 @@ describe('RegistryService — drain pacing (prod 429 loop)', () => {
     function mintingServer() {
         const urls: string[] = [];
         const sentAt: number[] = [];
-        const fetchMock = vi.fn(async (url: string) => {
-            urls.push(String(url));
+        serve(async request => {
+            urls.push(request.url);
             sentAt.push(Date.now());
-            return new Response(
-                JSON.stringify({
+            return {
+                body: {
                     pokemon: pokemon(`uuid-${urls.length}`),
                     alreadyMinted: false,
-                }),
-            );
+                },
+            };
         });
-        vi.stubGlobal('fetch', fetchMock);
         return { urls, sentAt };
     }
 
@@ -425,7 +446,7 @@ describe('RegistryService — drain pacing (prod 429 loop)', () => {
      * Run a drain to completion on the fake clock. The clock only moves when
      * a timer is due, and then exactly to it, so a gap in `sentAt` is the
      * spacing the drain asked for and nothing else. Each pass yields a real
-     * macrotask first, which lets the storage and fetch awaits between the
+     * macrotask first, which lets the storage and request awaits between the
      * sleeps settle without this loop knowing how many there are.
      */
     async function drainOnFakeClock(drain: Promise<unknown>): Promise<void> {
@@ -466,16 +487,10 @@ describe('RegistryService — drain pacing (prod 429 loop)', () => {
 
     it('stops the drain on a 429, honours Retry-After, and does not re-fire on the next hub entry', async () => {
         const urls: string[] = [];
-        vi.stubGlobal(
-            'fetch',
-            vi.fn(async (url: string) => {
-                urls.push(String(url));
-                return new Response('{"statusCode":429}', {
-                    status: 429,
-                    headers: { 'Retry-After': '120' },
-                });
-            }),
-        );
+        serve(async request => {
+            urls.push(request.url);
+            return { status: 429, body: { statusCode: 429 }, headers: { 'Retry-After': '120' } };
+        });
         const queue = queuedMints(3);
         const { registry, save } = setup(queue.map(q => entry({ id: q.body.localId })));
         await save.updateTownRecords({ pendingRegistrations: queue });
@@ -502,13 +517,10 @@ describe('RegistryService — drain pacing (prod 429 loop)', () => {
 
     it('parks a direct, player-initiated write too while the cooldown holds', async () => {
         const urls: string[] = [];
-        vi.stubGlobal(
-            'fetch',
-            vi.fn(async (url: string) => {
-                urls.push(String(url));
-                return new Response('{}', { status: 429 });
-            }),
-        );
+        serve(async request => {
+            urls.push(request.url);
+            return { status: 429, body: {} };
+        });
         const { registry, save } = setup([entry()]);
 
         await registry.register(entry(), 'partner');
@@ -528,10 +540,7 @@ describe('RegistryService — drain pacing (prod 429 loop)', () => {
         [401, 'keeps', 1],
         [503, 'keeps', 1],
     ])('a replayed mint answered %i %s the queue entry', async (status, _verb, left) => {
-        vi.stubGlobal(
-            'fetch',
-            vi.fn(async () => new Response('{}', { status })),
-        );
+        serve(async () => ({ status, body: {} }));
         const queue = queuedMints(1);
         const { registry, save } = setup([entry({ id: 'local-0' })]);
         await save.updateTownRecords({ pendingRegistrations: queue });
@@ -553,13 +562,10 @@ describe('RegistryService — drain pacing (prod 429 loop)', () => {
 
     it('retires a release the register will never accept instead of asking forever', async () => {
         const urls: string[] = [];
-        vi.stubGlobal(
-            'fetch',
-            vi.fn(async (url: string) => {
-                urls.push(String(url));
-                return new Response('{}', { status: 404 });
-            }),
-        );
+        serve(async request => {
+            urls.push(request.url);
+            return { status: 404, body: {} };
+        });
         const { registry, save } = setup([]);
 
         await registry.release([entry({ id: 'uuid-9', registered: true })]);
@@ -580,29 +586,34 @@ describe('RegistryService — drain pacing (prod 429 loop)', () => {
 
     it('invalidates only the register reads a write changed', async () => {
         const urls: string[] = [];
-        vi.stubGlobal(
-            'fetch',
-            vi.fn(async (url: string) => {
-                urls.push(String(url));
-                return String(url).endsWith('/pmd/registry/partner')
-                    ? new Response(
-                          JSON.stringify({ pokemon: pokemon('uuid-1'), alreadyMinted: false }),
-                      )
-                    : new Response('{"ok":true}');
-            }),
-        );
+        serve(async request => {
+            urls.push(request.url);
+            return request.url.endsWith('/pmd/registry/partner')
+                ? { body: { pokemon: pokemon('uuid-1'), alreadyMinted: false } }
+                : { body: { ok: true } };
+        });
         const { registry } = setup([entry()]);
         const reads = TestBed.inject(PmdReadService);
         const count = (suffix: string) => urls.filter(u => u.endsWith(suffix)).length;
+        // Two shared reads through the generated client, keyed by the paths
+        // they request: the Post's vault, and the register's own attestation.
+        const market = TestBed.inject(PmdMarketService);
+        const register = TestBed.inject(PmdRegisterService);
+        const vault = () => reads.read('/pmd/vault', ctx => market.pmdGetVault('response', false, { context: ctx }), body => body);
+        const attestation = () => reads.read(
+            '/pmd/registry/attestation',
+            ctx => register.pmdGetAttestation('response', false, { context: ctx }),
+            body => body,
+        );
 
-        await reads.read('/pmd/vault', body => body);
-        await reads.read('/pmd/registry/attestation', body => body);
+        await vault();
+        await attestation();
         expect(count('/pmd/vault')).toBe(1);
 
         await registry.register(entry(), 'partner');
 
-        await reads.read('/pmd/vault', body => body);
-        await reads.read('/pmd/registry/attestation', body => body);
+        await vault();
+        await attestation();
         // The Post's listings had nothing to do with a mint, and re-fetching
         // them would spend the same budget the write just spent.
         expect(count('/pmd/vault')).toBe(1);
@@ -611,7 +622,6 @@ describe('RegistryService — drain pacing (prod 429 loop)', () => {
 });
 
 describe('RegistryService — release (doc 28 §4)', () => {
-    afterEach(() => vi.unstubAllGlobals());
 
     it('posts only the seals there are to surrender', async () => {
         const server = fakeRegister();
@@ -645,8 +655,10 @@ describe('RegistryService — release (doc 28 §4)', () => {
         await registry.syncPending();
 
         expect(server.releaseCalls()).toHaveLength(1);
-        // The same queue key rides the replay; the backend deduplicates by row id.
-        expect(server.releaseCalls()[0].idempotencyKey).toBe(queued[0].idempotencyKey);
+        // The backend deduplicates by row id: the queue's key names the entry
+        // locally and no longer rides the replay as an Idempotency-Key.
+        expect(server.releaseCalls()[0].idempotencyKey).toBeNull();
+        expect(queued[0].idempotencyKey).toBeTruthy();
         expect((await save.getTownRecords()).pendingReleases).toEqual([]);
     });
 
@@ -667,7 +679,6 @@ describe('RegistryService — release (doc 28 §4)', () => {
 });
 
 describe('RegistryService — held raid prizes (doc 28 §4)', () => {
-    afterEach(() => vi.unstubAllGlobals());
 
     it('holds a prize the roster had no room for, then hands it over', async () => {
         const server = fakeRegister();
@@ -719,7 +730,6 @@ describe('RegistryService — held raid prizes (doc 28 §4)', () => {
 });
 
 describe('RegistryService — presence seal flag (doc 28 §2)', () => {
-    afterEach(() => vi.unstubAllGlobals());
 
     it('is 1 only when the LEADER carries the seal', async () => {
         const server = fakeRegister();
@@ -739,7 +749,6 @@ describe('RegistryService — presence seal flag (doc 28 §2)', () => {
 });
 
 describe('RegistryService — attestation (doc 28 §7)', () => {
-    afterEach(() => vi.unstubAllGlobals());
 
     it('refuses a peer attestation while no public key is published', async () => {
         const server = fakeRegister();
@@ -764,7 +773,7 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
 
     it('reports the missing published key explicitly', async () => {
         const { registry } = setup([]);
-        vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
+        serve(async () => ({ body: {} }));
         await registry.refreshAttestation();
         expect(registry.attestationRejection()).toBe('no-key');
         expect(registry.attestationPayload()).toBeNull();
@@ -781,12 +790,11 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
             holder: { alg: 'Ed25519', key: holderKey },
         });
         let signed: { payload: AttestationPayload; response: { payload: string; sig: string } } | null = null;
-        const fetchMock = attestationFetch(async holderKey => {
+        const apiCalls = serve(attestationApi(async holderKey => {
             const payload = body(holderKey);
             signed = { payload, response: await signer.sign(payload) };
             return signed.response;
-        });
-        vi.stubGlobal('fetch', fetchMock);
+        }));
         const { registry, save, collections, deviceKeys } = setup([entry({ registered: true })], { attestationKey: signer.key });
         const beforeRoster = structuredClone(collections.pmdRoster.rows);
         const beforeProfile = structuredClone(collections.pmdProfile.rows);
@@ -804,9 +812,9 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
         expect((await save.getTownRecords()).attestation).toEqual(response);
         expect(await registry.checkPeerAttestation(response.payload, response.sig)).toEqual({ ok: true, payload });
         expect(await registry.verifyPeerAttestation({ ...payload, registeredCount: 999 }, response.sig)).toBe(false);
-        fetchMock.mockRejectedValue(new TypeError('offline'));
+        apiCalls.mockResolvedValue('offline');
         expect(await registry.refreshAttestation()).toEqual(response);
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(apiCalls).toHaveBeenCalledTimes(1);
         // A forged expired payload must fail signature checking before expiry.
         const expired = { ...payload, expiresAt: new Date(Date.now() - 1).toISOString() };
         expect(await registry.checkPeerAttestation(toBase64(attestationBytes(expired)), response.sig))
@@ -816,9 +824,9 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
         expect(registry.attestationRejection()).toBe('malformed');
         expect(registry.hasAttestation()).toBe(false);
         expect(registry.attestationPayload()).toBeNull();
-        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(apiCalls).toHaveBeenCalledTimes(2);
         await registry.refreshAttestation();
-        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(apiCalls).toHaveBeenCalledTimes(2);
         expect(collections.pmdRoster.rows).toEqual(beforeRoster);
         expect(collections.pmdProfile.rows).toEqual(beforeProfile);
         expect(collections.pmdBag.rows).toEqual([]);
@@ -828,28 +836,25 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
 
     it('shares one in-flight POST and honours a 429 Retry-After on hub re-entry', async () => {
         const { registry } = setup([]);
-        const fetchMock = vi.fn().mockImplementation(async () =>
-            new Response('', { status: 429, headers: { 'Retry-After': '120' } }));
-        vi.stubGlobal('fetch', fetchMock);
+        const apiCalls = serve(apiMock(async () => ({ status: 429, body: null, headers: { 'Retry-After': '120' } })));
         await Promise.all([registry.refreshAttestation(), registry.refreshAttestation()]);
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(apiCalls).toHaveBeenCalledTimes(1);
         await registry.refreshAttestation();
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(apiCalls).toHaveBeenCalledTimes(1);
         expect(registry.hasAttestation()).toBe(false);
         expect(registry.failure()).toEqual({ key: 'story.register.sync.http_error', status: 429 });
     });
 
     it('treats a 404 (holder-key route not deployed) as no attestation, and does not fall back to the GET', async () => {
         const { registry } = setup([], { attestationKey: (await registerSigner()).key });
-        const fetchMock = vi.fn(async () => new Response('', { status: 404 }));
-        vi.stubGlobal('fetch', fetchMock);
+        const apiCalls = serve(apiMock(async () => ({ status: 404, body: null })));
         expect(await registry.refreshAttestation()).toBeNull();
         expect(registry.hasAttestation()).toBe(false);
         expect(registry.failure()).toEqual({ key: 'story.register.sync.http_error', status: 404 });
         expect(await registry.sealMaterial()).toEqual({ ok: false, reason: 'no-attestation' });
         // Not re-asked on every walk into the square.
         await registry.refreshAttestation();
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(apiCalls).toHaveBeenCalledTimes(1);
     });
 
     it('does not re-ask on every hub entry once an answer failed to verify', async () => {
@@ -857,31 +862,27 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
         // fails closed and NOTHING caches — which is how hub entry became an
         // unconditional GET on every single walk into the square. The read
         // cache cannot cover this on its own: a registry write clears it.
-        const fetchMock = vi.fn(
-            async () =>
-                new Response(
-                    JSON.stringify({
-                        payload: {
-                            playerId: 'p1',
-                            registeredCount: 1,
-                            issuedAt: '2026-09-22T09:00:00.000Z',
-                            expiresAt: '2026-09-22T21:00:00.000Z',
-                        },
-                        sig: 'c2ln',
-                    }),
-                ),
-        );
-        vi.stubGlobal('fetch', fetchMock);
+        const apiCalls = serve(apiMock(async () => ({
+            body: {
+                payload: {
+                    playerId: 'p1',
+                    registeredCount: 1,
+                    issuedAt: '2026-09-22T09:00:00.000Z',
+                    expiresAt: '2026-09-22T21:00:00.000Z',
+                },
+                sig: 'c2ln',
+            },
+        })));
         const { registry } = setup([]);
         const reads = TestBed.inject(PmdReadService);
 
         await registry.refreshAttestation();
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(apiCalls).toHaveBeenCalledTimes(1);
         for (let entryNo = 0; entryNo < 3; entryNo++) {
             reads.invalidate();
             await registry.refreshAttestation();
         }
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(apiCalls).toHaveBeenCalledTimes(1);
         expect(registry.hasAttestation()).toBe(false);
     });
 
@@ -897,7 +898,6 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
 });
 
 describe('RegistryService — shipped route contracts', () => {
-    afterEach(() => vi.unstubAllGlobals());
 
     it('persists the quiz nature and sends only the starter contract on replay', async () => {
         const server = fakeRegister();
@@ -1042,10 +1042,7 @@ describe('RegistryService — shipped route contracts', () => {
         ['release', 'story.register.sync.refused_release'],
         ['attestation', 'story.register.sync.http_error'],
     ] as const)('exposes a %s 404 to the Register UI', async (operation, key) => {
-        vi.stubGlobal(
-            'fetch',
-            vi.fn(async () => new Response('{}', { status: 404 })),
-        );
+        serve(async () => ({ status: 404, body: {} }));
         const { registry, save } = setup([entry()]);
         if (operation === 'mint') await registry.register(entry(), 'partner');
         if (operation === 'release') await registry.release([entry({ registered: true })]);
@@ -1069,10 +1066,7 @@ describe('RegistryService — shipped route contracts', () => {
     ])(
         'keeps the local entry unsealed for an invalid or incompatible mint response %#',
         async response => {
-            vi.stubGlobal(
-                'fetch',
-                vi.fn(async () => new Response(JSON.stringify(response))),
-            );
+            serve(async () => ({ body: response }));
             const { registry, save, collections } = setup([entry()]);
             await registry.register(entry(), 'partner');
             expect(collections.pmdRoster.rows[0]).toEqual(entry());
@@ -1097,22 +1091,21 @@ describe('RegistryService — shipped route contracts', () => {
     it('safely replays a partially completed legacy release batch, clearing the failure only on success', async () => {
         let failSecond = true;
         const released = new Set<string>();
-        const fetch = vi.fn(async (url: string) => {
-            const id = url.split('/').at(-2)!;
+        const releaseApi = serve(apiMock(async request => {
+            const id = request.url.split('/').at(-2)!;
             // 503, not 404: this spec is about a batch that is INTERRUPTED and
             // resumes, and a 404 now means "this row will never release",
             // which retires the entry instead of replaying it.
-            if (id === 'uuid-2' && failSecond) return new Response('{}', { status: 503 });
+            if (id === 'uuid-2' && failSecond) return { status: 503, body: {} };
             const alreadyReleased = released.has(id);
             released.add(id);
-            return new Response(
-                JSON.stringify({
+            return {
+                body: {
                     pokemon: pokemon(id, { status: 'released' }),
                     alreadyReleased,
-                }),
-            );
-        });
-        vi.stubGlobal('fetch', fetch);
+                },
+            };
+        }));
         const { registry, save } = setup([]);
         await registry.release([
             entry({ id: 'uuid-1', registered: true }),
@@ -1123,7 +1116,7 @@ describe('RegistryService — shipped route contracts', () => {
         expect(registry.failure()?.status).toBe(503);
         failSecond = false;
         await registry.syncPending();
-        expect(fetch.mock.calls.map(([url]) => url.split('/').at(-2))).toEqual([
+        expect(releaseApi.mock.calls.map(([request]) => request.url.split('/').at(-2))).toEqual([
             'uuid-1',
             'uuid-2',
             'uuid-1',
@@ -1135,10 +1128,7 @@ describe('RegistryService — shipped route contracts', () => {
     });
 
     it('does not dequeue a release on a malformed success response', async () => {
-        vi.stubGlobal(
-            'fetch',
-            vi.fn(async () => new Response('{"released":1}')),
-        );
+        serve(async () => ({ body: { released: 1 } }));
         const { registry, save } = setup([]);
         await registry.release([entry({ id: 'uuid-1', registered: true })]);
         expect((await save.getTownRecords()).pendingReleases).toHaveLength(1);
@@ -1148,14 +1138,14 @@ describe('RegistryService — shipped route contracts', () => {
 
 
 describe('self attestation ownership', () => {
-    afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); TestBed.resetTestingModule(); });
+    afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); TestBed.resetTestingModule(); });
 
     it.each([null, 99])('rejects a genuine cached proof when the local account is %s', async id => {
         const proof = await signedProof();
         const { registry, save, changeAccount } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
         changeAccount(id);
-        vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
+        serve(async () => ({ body: {} }));
         expect(await registry.refreshAttestation()).toBeNull();
         expect(registry.attestationPayload()).toBeNull();
         expect(registry.hasAttestation()).toBe(false);
@@ -1195,10 +1185,9 @@ describe('self attestation ownership', () => {
         const old = deferred<unknown>();
         const next = deferred<unknown>();
         const started = deferred<void>();
-        const read = vi.fn()
-            .mockImplementationOnce(async () => { started.resolve(); return new Response(JSON.stringify(await old.promise)); })
-            .mockImplementationOnce(async () => new Response(JSON.stringify(await next.promise)));
-        vi.stubGlobal('fetch', read);
+        const read = serve(apiMock(async () => ({ status: 404 }))
+            .mockImplementationOnce(async () => { started.resolve(); return { body: await old.promise }; })
+            .mockImplementationOnce(async () => ({ body: await next.promise })));
         const first = registry.refreshAttestation();
         await started.promise;
         changeAccount(99);
@@ -1218,9 +1207,9 @@ describe('self attestation ownership', () => {
         const { registry, save, collections } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         const db = TestBed.inject(DatabaseService);
         const response = deferred<unknown>(); const reading = deferred<void>();
-        vi.stubGlobal('fetch', vi.fn(async () => {
-            reading.resolve(); return new Response(JSON.stringify(await response.promise));
-        }));
+        serve(async () => {
+            reading.resolve(); return { body: await response.promise };
+        });
         const pending = registry.refreshAttestation(); await reading.promise;
         const held = deferred<void>(); const started = deferred<void>();
         const blocker = db.withSaveMutation(db.saveGeneration, () => true, async () => {
@@ -1273,7 +1262,7 @@ describe('self attestation ownership', () => {
         const { registry, save, collections } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         const db = TestBed.inject(DatabaseService);
         await save.getTownRecords();
-        vi.stubGlobal('fetch', attestationFetch(() => proof.response));
+        serve(attestationApi(() => proof.response));
         const held = deferred<void>(); const entered = deferred<void>();
         const upsert = collections.pmdTownRecords.upsert.bind(collections.pmdTownRecords);
         vi.spyOn(collections.pmdTownRecords, 'upsert').mockImplementationOnce(async value => {
@@ -1333,7 +1322,7 @@ describe('self attestation ownership', () => {
         });
         await entered.promise;
         const lookup = vi.spyOn(save, 'getTownRecords');
-        vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
+        serve(async () => ({ status: 404, body: null }));
         const pending = registry.refreshAttestation();
         expect(lookup).not.toHaveBeenCalled();
         expect(registry.hasAttestation()).toBe(false);
@@ -1362,18 +1351,17 @@ describe('self attestation ownership', () => {
 });
 
 describe('RegistryService — device key and holder-bound attestation (doc 62 §10.6 lane 3)', () => {
-    afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); TestBed.resetTestingModule(); });
+    afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); TestBed.resetTestingModule(); });
     /** Move the wall clock only — `new Date()` too, which the verifier reads. */
     const clockAt = (ms: number) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(ms); };
 
     it('mints one non-extractable key, POSTs it, and hands out a signer that verifies under holder.key', async () => {
         const signer = await registerSigner();
-        const fetchMock = attestationFetch(holderKey => signer.sign({
+        serve(attestationApi(holderKey => signer.sign({
             user: 42, teamName: 'Team', rankTier: 1, issuedAt: new Date().toISOString(),
             expiresAt: new Date(Date.now() + 60_000).toISOString(), pokemon: [],
             holder: { alg: 'Ed25519', key: holderKey },
-        }));
-        vi.stubGlobal('fetch', fetchMock);
+        })));
         const { registry, deviceKeys } = setup([], { attestationKey: signer.key });
         expect(await registry.sealMaterial()).toEqual({ ok: false, reason: 'no-key' });
         await registry.refreshAttestation();
@@ -1398,7 +1386,7 @@ describe('RegistryService — device key and holder-bound attestation (doc 62 §
         const proof = await signedProof();
         const { registry, save, deviceKeys, changeAccount } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
-        vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
+        serve(async () => ({ status: 404, body: null }));
         await registry.refreshAttestation();
         expect(registry.hasAttestation()).toBe(true);
         const material = await registry.sealMaterial();
@@ -1434,16 +1422,15 @@ describe('RegistryService — device key and holder-bound attestation (doc 62 §
         const proof = await signedProof(42, 1000);
         const { registry, save } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
-        const fetchMock = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
-        vi.stubGlobal('fetch', fetchMock);
+        const apiCalls = serve(apiMock(async () => 'offline'));
         expect(await registry.refreshAttestation()).toEqual(proof.response);
         expect(await registry.refreshAttestation()).toEqual(proof.response);
-        expect(fetchMock).not.toHaveBeenCalled();
+        expect(apiCalls).not.toHaveBeenCalled();
         expect((await registry.sealMaterial()).ok).toBe(true);
 
         clockAt(Date.parse(proof.payload.expiresAt) + 1);
         expect(await registry.refreshAttestation()).toBeNull();
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(apiCalls).toHaveBeenCalledTimes(1);
         expect(registry.hasAttestation()).toBe(false);
         expect(await registry.sealMaterial()).toEqual({ ok: false, reason: 'no-attestation' });
     });
@@ -1453,12 +1440,11 @@ describe('RegistryService — device key and holder-bound attestation (doc 62 §
         const { registry, save, deviceKeys } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
         deviceKeys.records.clear();
-        const fetchMock = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
-        vi.stubGlobal('fetch', fetchMock);
+        const apiCalls = serve(apiMock(async () => 'offline'));
 
         expect(await registry.refreshAttestation()).toBeNull();
         // A fresh key was minted and asked for; the old holder is not it.
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(apiCalls).toHaveBeenCalledTimes(1);
         expect(deviceKeys.records.get(42)?.publicKey).not.toBe(proof.device.publicKey);
         expect(registry.hasAttestation()).toBe(false);
         expect(await registry.sealMaterial()).toEqual({ ok: false, reason: 'holder-mismatch' });
@@ -1469,11 +1455,10 @@ describe('RegistryService — device key and holder-bound attestation (doc 62 §
         const { registry, save } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
         // The server answering with the GET's shape is no better.
-        const fetchMock = vi.fn(async () => new Response(JSON.stringify(proof.response)));
-        vi.stubGlobal('fetch', fetchMock);
+        const apiCalls = serve(apiMock(async () => ({ body: proof.response })));
 
         expect(await registry.refreshAttestation()).toBeNull();
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(apiCalls).toHaveBeenCalledTimes(1);
         expect(registry.attestationRejection()).toBeNull();
         expect(registry.hasAttestation()).toBe(false);
         expect(await registry.sealMaterial()).toEqual({ ok: false, reason: 'legacy-attestation' });
@@ -1486,9 +1471,9 @@ describe('RegistryService — device key and holder-bound attestation (doc 62 §
         const proof = await signedProof(42, 60_000, { holder: foreign.device.publicKey });
         const { registry, save } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
-        const fetchMock = attestationFetch(holderKey => proof.signer.sign({ ...proof.payload,
+        const apiCalls = attestationApi(holderKey => proof.signer.sign({ ...proof.payload,
             expiresAt: new Date(Date.now() + 60_000).toISOString(), holder: { alg: 'Ed25519', key: holderKey } }));
-        vi.stubGlobal('fetch', fetchMock.mockImplementationOnce(async () => new Response(JSON.stringify(proof.response))));
+        serve(apiCalls.mockImplementationOnce(async () => ({ body: proof.response })));
 
         expect(await registry.refreshAttestation()).toBeNull();
         expect(await registry.sealMaterial()).toEqual({ ok: false, reason: 'holder-mismatch' });
@@ -1498,7 +1483,7 @@ describe('RegistryService — device key and holder-bound attestation (doc 62 §
         clockAt(Date.now() + REGISTRY.attestationRetryMs + 1);
         const ours = await registry.refreshAttestation();
         expect(ours).not.toBeNull();
-        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(apiCalls).toHaveBeenCalledTimes(2);
         const material = await registry.sealMaterial();
         expect(material.ok && material.payload.holder?.key).toBe(proof.device.publicKey);
         expect((await save.getTownRecords()).attestation).toEqual(ours);
@@ -1509,35 +1494,35 @@ describe('RegistryService — device key and holder-bound attestation (doc 62 §
         const { registry, save } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
         let mirror = 'before';
-        const fetchMock = attestationFetch(holderKey => proof.signer.sign({ ...proof.payload,
+        const apiCalls = attestationApi(holderKey => proof.signer.sign({ ...proof.payload,
             pokemon: [{ id: 'p', species: 'Eevee', dexNo: 133, shiny: false, mirrorHash: mirror, level: 5, moves: [] }],
             holder: { alg: 'Ed25519', key: holderKey } }));
-        vi.stubGlobal('fetch', fetchMock);
+        serve(apiCalls);
         expect(await registry.refreshAttestation()).toEqual(proof.response);
-        expect(fetchMock).not.toHaveBeenCalled();
+        expect(apiCalls).not.toHaveBeenCalled();
 
         mirror = 'after-push';
         TestBed.inject(SavePushedEvents).emit();
         await vi.waitFor(() => expect(registry.attestationPayload()?.pokemon[0]?.mirrorHash).toBe('after-push'));
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(apiCalls).toHaveBeenCalledTimes(1);
         // Fresh now, so the next hub entry is a cache hit again.
         await registry.refreshAttestation();
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(apiCalls).toHaveBeenCalledTimes(1);
 
         // A burst of pushes (dialogs push directly) costs one request.
         const events = TestBed.inject(SavePushedEvents);
         events.emit(); events.emit(); events.emit();
-        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+        await vi.waitFor(() => expect(apiCalls).toHaveBeenCalledTimes(2));
         await new Promise(resolve => setTimeout(resolve, 0));
-        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(apiCalls).toHaveBeenCalledTimes(2);
         // It was asked after the whole burst, so it is fresh for all three.
         await registry.refreshAttestation();
-        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(apiCalls).toHaveBeenCalledTimes(2);
 
         // A push whose refresh cannot reach the server keeps the valid one.
-        fetchMock.mockRejectedValue(new TypeError('offline'));
+        apiCalls.mockResolvedValue('offline');
         TestBed.inject(SavePushedEvents).emit();
-        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+        await vi.waitFor(() => expect(apiCalls).toHaveBeenCalledTimes(3));
         await registry.refreshAttestation();
         expect(registry.attestationPayload()?.pokemon[0]?.mirrorHash).toBe('after-push');
     });
@@ -1554,7 +1539,7 @@ describe('RegistryService — device key and holder-bound attestation (doc 62 §
 });
 
 describe('RegistryService — the e2e attestation key (doc 62 §9 lane 7)', () => {
-    afterEach(() => { vi.unstubAllGlobals(); TestBed.resetTestingModule(); });
+    afterEach(() => { TestBed.resetTestingModule(); });
 
     it('is the published key until the suite hands over its own', async () => {
         const { registry } = setup([], { attestationKey: 'published-key' });
@@ -1569,7 +1554,7 @@ describe('RegistryService — the e2e attestation key (doc 62 §9 lane 7)', () =
         // service already exists, as `__pmdTestApi.useRegistryKey` does.
         const proof = await signedProof();
         const { registry } = setup([], { deviceKeys: proof.deviceKeys });
-        vi.stubGlobal('fetch', attestationFetch(() => proof.response));
+        serve(attestationApi(() => proof.response));
         expect(await registry.refreshAttestation()).toBeNull();
         expect(registry.attestationRejection()).toBe('no-key');
 
@@ -1593,8 +1578,7 @@ describe('RegistryService — the e2e attestation key (doc 62 §9 lane 7)', () =
         const { registry } = setup([], { deviceKeys: proof.deviceKeys, sessionReady: session.promise });
         const answer = deferred<unknown>();
         const asked = deferred<void>();
-        const read = vi.fn(async () => { asked.resolve(); return new Response(JSON.stringify(await answer.promise)); });
-        vi.stubGlobal('fetch', read);
+        const read = serve(apiMock(async () => { asked.resolve(); return { body: await answer.promise }; }));
 
         let settled = false;
         const first = registry.attestationSettled().then(() => { settled = true; });
