@@ -22,7 +22,9 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { HomeDirectoryPageSchema, VisitHomeResponseSchema } from '@singularity/pmd-contracts';
 import type { PlayerCard, HomeDirectoryEntry as CanonicalHomeDirectoryEntry } from '@singularity/pmd-contracts';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { PmdHomeService } from '@singularity/contracts/angular';
+import type { PmdHomeUpload } from '@singularity/contracts/angular';
+import { pmdCall } from '../../../shared/lib/http/pmd-call';
 
 /**
  * Async home visiting — the account layer (design doc 22 §6.2, T2c).
@@ -124,6 +126,7 @@ export class HomeService {
     private readonly save = inject(SaveService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly story = inject(StoryStateService);
+    private readonly api = inject(PmdHomeService);
 
     /** Last directory result, so re-opening the sign does not re-fetch. */
     readonly lastDirectory = signal<HomeDirectoryPage | null>(null);
@@ -259,19 +262,20 @@ export class HomeService {
         if (!signedIn) return false;
         const snapshot = await this.buildMine();
         if (!snapshot || snapshot.visibility === 'private' || !ownsSession()) return false;
-        try {
-            const res = await pmdApiFetch('/pmd/homes/mine', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(snapshot),
-            }, this.auth);
-            if (!ownsSession()) return false;
-            if (res.ok) this.lastPublishAt = Date.now();
-            return res.ok;
-        } catch {
-            // Offline is not a failure state for a house that lives locally
-            return false;
-        }
+        // The generated `PmdHomeUpload` flattens the contract's two layouts
+        // (visitor and legacy) into one object, so the snapshot, which is the
+        // visitor layout `sanitizeHomeSnapshot` just checked, is not assignable
+        // to it. api-time validates the body against the real union.
+        const upload = snapshot as unknown as PmdHomeUpload;
+        // Offline is not a failure state for a house that lives locally: any
+        // refusal is a quiet false (pmdCall never throws).
+        const answer = await pmdCall(
+            context => this.api.pmdPutMyHome({ pmdHomeUpload: upload }, 'response', false, { context }),
+            { timeoutMs: BALANCE.homeApiTimeoutMs, session: this.auth },
+        );
+        if (!ownsSession()) return false;
+        if (answer.ok) this.lastPublishAt = Date.now();
+        return answer.ok;
     }
 
     /** `DELETE /pmd/homes/mine` — take the copy down. Best-effort. */
@@ -280,12 +284,11 @@ export class HomeService {
         const signedIn = this.auth.isSignedIn();
         const ownsSession = () => accountVersion === this.auth.accountVersion && signedIn === this.auth.isSignedIn();
         if (!signedIn) return false;
-        try {
-            const res = await pmdApiFetch('/pmd/homes/mine', { method: 'DELETE' }, this.auth);
-            return ownsSession() && res.ok;
-        } catch {
-            return false;
-        }
+        const answer = await pmdCall(
+            context => this.api.pmdDeleteMyHome('response', false, { context }),
+            { timeoutMs: BALANCE.homeApiTimeoutMs, session: this.auth },
+        );
+        return ownsSession() && answer.ok;
     }
 
     // ─── reading (doc 22 §6.2 — @Public, so guests browse) ───
@@ -306,29 +309,29 @@ export class HomeService {
             hasMore: false,
             source: 'local',
         };
-        try {
-            const params = new URLSearchParams({
-                limit: String(BALANCE.homeDirectoryPageSize),
-            });
-            if (cursor) params.set('cursor', cursor);
-            const res = await pmdApiFetch(`/pmd/homes?${params}`);
-            if (!res.ok) {
-                this.lastDirectory.set(offline);
-                return offline;
-            }
-            const body = HomeDirectoryPageSchema.parse(await res.json());
-            const page: HomeDirectoryPage = {
-                entries: [...body.items.map(toDirectoryEntry), ...models],
-                cursor: body.nextCursor,
-                hasMore: body.hasMore,
-                source: 'server',
-            };
-            this.lastDirectory.set(page);
-            return page;
-        } catch {
+        // @Public: no session, so a guest's browse never renews anything.
+        const answer = await pmdCall(
+            context => this.api.pmdListHomes(
+                { limit: BALANCE.homeDirectoryPageSize, ...(cursor ? { cursor } : {}) },
+                'response',
+                false,
+                { context },
+            ),
+            { schema: HomeDirectoryPageSchema, timeoutMs: BALANCE.homeApiTimeoutMs },
+        );
+        if (!answer.ok) {
             this.lastDirectory.set(offline);
             return offline;
         }
+        const body = answer.data;
+        const page: HomeDirectoryPage = {
+            entries: [...body.items.map(toDirectoryEntry), ...models],
+            cursor: body.nextCursor,
+            hasMore: body.hasMore,
+            source: 'server',
+        };
+        this.lastDirectory.set(page);
+        return page;
     }
 
     /**
@@ -346,26 +349,26 @@ export class HomeService {
         const accountVersion = this.auth.accountVersion;
         const signedIn = this.auth.isSignedIn();
         const ownsSession = () => accountVersion === this.auth.accountVersion && signedIn === this.auth.isSignedIn();
-        try {
-            // @Public, but the session (when there is one) is who the server
-            // checks a friends-only home against.
-            const res = await pmdApiFetch(
-                `/pmd/homes/${encodeURIComponent(userId)}`,
-                {},
-                signedIn ? this.auth : undefined,
-            );
-            if (!res.ok || !ownsSession()) return null;
-            const body = await res.json() as { owner?: unknown; layout?: unknown };
-            if (!ownsSession()) return null;
-            // Parse the canonical owner separately: the layout must retain its
-            // client-authored room dimensions until the snapshot sanitiser reads it.
-            const owner = VisitHomeResponseSchema.shape.owner.safeParse(body?.owner);
-            const snapshot = sanitizeHomeSnapshot(body?.layout);
-            if (!owner.success || String(owner.data.userId) !== userId || !snapshot) return null;
-            return { snapshot, owner: Object.freeze(owner.data) };
-        } catch {
-            return null;
-        }
+        // @Public, but the session (when there is one) is who the server
+        // checks a friends-only home against. A guest asks as a guest: no
+        // session, so no renewal on a 401.
+        //
+        // The id goes through as the string it arrived as. The generated
+        // parameter is a number, but the path is built with
+        // `encodeURIComponent(String(id))` either way, and an id that is not
+        // a number is api-time's 404 to give, not a request to drop here.
+        const answer = await pmdCall(
+            context => this.api.pmdVisitHome({ userId: userId as unknown as number }, 'response', false, { context }),
+            { timeoutMs: BALANCE.homeApiTimeoutMs, session: signedIn ? this.auth : undefined },
+        );
+        if (!answer.ok || !ownsSession()) return null;
+        const body = answer.data as { owner?: unknown; layout?: unknown } | null;
+        // Parse the canonical owner separately: the layout must retain its
+        // client-authored room dimensions until the snapshot sanitiser reads it.
+        const owner = VisitHomeResponseSchema.shape.owner.safeParse(body?.owner);
+        const snapshot = sanitizeHomeSnapshot(body?.layout);
+        if (!owner.success || String(owner.data.userId) !== userId || !snapshot) return null;
+        return { snapshot, owner: Object.freeze(owner.data) };
     }
 }
 

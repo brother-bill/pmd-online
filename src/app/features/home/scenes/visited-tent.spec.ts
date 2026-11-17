@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PlotScene } from './plot.scene';
 import { HomeVisitStore } from '../services/home-visit.store';
 import { HomeService } from '../services/home.service';
+import { PmdHomeService } from '@singularity/contracts/angular';
 import { HomeResidentsService } from '../services/home-residents.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
@@ -48,6 +49,8 @@ async function hostCampsite(hero: string | null = 'Pikachu'): Promise<unknown> {
                 provide: StoryStateService,
                 useValue: { cast: async () => hero ? { original: { hero: { species: hero }, partner: { species: 'Eevee' } } } : null },
             },
+            // The host only builds its snapshot here: nothing is published.
+            { provide: PmdHomeService, useValue: {} },
             { provide: HomeService, useClass: HomeService, deps: [] },
         ],
     });
