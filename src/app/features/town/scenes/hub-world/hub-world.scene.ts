@@ -58,11 +58,11 @@ import type {
     ExpeditionBoardResult,
     ExpeditionRow,
 } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
-import { getDungeonById } from '../../../dungeon/config/dungeon-registry';
-import { PIT_ID, PIT_NAME } from '../../../dungeon/config/pit-config';
+import { getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { PIT_ID, PIT_NAME } from '../../../../shared/config/pit-config';
 import { isRegionVisit } from '../../services/world-map.service';
 import { isRegionSceneKey } from '../region/region-scene-keys';
-import { RAID_ID } from '../../../dungeon/config/raid-config';
+import { RAID_ID } from '../../../../shared/config/raid-config';
 import { getStoryQuest } from '../../../story/config/story-quests';
 import {
     REGISTERED_LABEL_KEY,
@@ -204,7 +204,7 @@ import { interactableKey } from '../district/district-interactables';
 import type { SquareV5NightReport } from './square-v5-night';
 import { PlantSwayLayer } from '../../lib/ambient/plant-sway-layer';
 import type { PlantSwayReport, SheetSource } from '../../lib/ambient/plant-sway-layer';
-import { SceneLoadCancelled, SceneLoadVisit } from '../../../dungeon/lib/scene-load-visit';
+import { SceneLoadCancelled, SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
 import type { Rgb } from '../../../../shared/lib/lighting/light-map';
 import { SQUARE_SLEEPER_KEY, SquareSleeper } from './square-sleeper';
 import {
@@ -283,7 +283,7 @@ import { getTownFeature } from '../../config/town-features';
 import type { TownFeatureId } from '../../config/town-features';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
-import type { DungeonDef } from '../../../dungeon/config/dungeon-registry';
+import type { DungeonDef } from '../../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import type { PmdRosterEntry, PmdRunState } from '../../../../core/services/database/database.service';
@@ -309,7 +309,7 @@ import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { followRunIn } from '../district/town-run-follow';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { GateStepInLatch, gateStepInZone } from './gate-step-in';
-import { MapPreviewStateService } from '../../../dev-tools/services/map-preview-state.service';
+import { MapPreviewStateService } from '../../../../core/services/dev-state/map-preview-state.service';
 
 /** The town's notice board — `objects/` key, and how it is drawn (W1). */
 const MISSION_BOARD_KEY = 'Mission_Board.None';

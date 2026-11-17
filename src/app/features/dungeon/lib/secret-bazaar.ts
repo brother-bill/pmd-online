@@ -33,7 +33,7 @@ import {
 import type { BazaarServiceKind } from '../config/secret-bazaar.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
-import { logLine, type LogLine } from './turn-system/log-line';
+import { logLine, type LogLine } from '../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
 
 /**

@@ -18,8 +18,8 @@ import { StoryDirectorService } from '../../../../story/services/story-director.
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
-import { DUNGEON_REGISTRY, dungeonLevel } from '../../../config/dungeon-registry';
-import { PIT_NAME } from '../../../config/pit-config';
+import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../../shared/config/dungeon-registry';
+import { PIT_NAME } from '../../../../../shared/config/pit-config';
 import { availableStoryQuests } from '../../../../story/config/story-quests';
 import { enInstant, enText } from '../../../../../../testing/en-pack';
 import { WorldRosterDialogComponent } from '../../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';

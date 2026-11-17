@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { DungeonStateManager } from './dungeon-state';
-import { setGameplayRng, resetGameplayRng } from './rng';
+import { setGameplayRng, resetGameplayRng } from '../../../shared/lib/util/rng';
 import { POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import type { Tile } from './dungeon-mystery';
 

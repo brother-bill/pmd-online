@@ -1,9 +1,4 @@
 {
-  "src/app/core/boot/front-door-textures.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
   "src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.ts": {
     "pmd/no-feature-import": {
       "count": 12
@@ -14,7 +9,7 @@
       "count": 1
     },
     "pmd/no-feature-import": {
-      "count": 4
+      "count": 2
     }
   },
   "src/app/core/scenes/base/story-staging.ts": {
@@ -35,7 +30,7 @@
       "count": 1
     },
     "pmd/no-feature-import": {
-      "count": 3
+      "count": 1
     }
   },
   "src/app/core/services/asset.service.ts": {
@@ -45,7 +40,7 @@
   },
   "src/app/core/services/database/database.service.ts": {
     "pmd/no-feature-import": {
-      "count": 9
+      "count": 8
     }
   },
   "src/app/core/services/dialog/story-say.service.ts": {
@@ -55,12 +50,7 @@
   },
   "src/app/core/services/gallery/asset-gallery.service.ts": {
     "pmd/no-feature-import": {
-      "count": 5
-    }
-  },
-  "src/app/core/services/grant/item-grant.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
+      "count": 4
     }
   },
   "src/app/core/services/issue-report/issue-report.service.ts": {
@@ -78,29 +68,14 @@
       "count": 1
     }
   },
-  "src/app/core/services/progress/progress.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/core/services/registry/registry.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
   "src/app/core/services/save-slots/save-slots.service.ts": {
     "pmd/no-feature-import": {
-      "count": 7
+      "count": 5
     }
   },
   "src/app/core/services/save/save.service.ts": {
     "pmd/no-feature-import": {
-      "count": 11
-    }
-  },
-  "src/app/core/services/sync/sync.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
+      "count": 10
     }
   },
   "src/app/core/services/team/team-name.service.ts": {
@@ -125,15 +100,10 @@
   },
   "src/app/core/services/test-api/test-api.service.ts": {
     "pmd/no-feature-import": {
-      "count": 93
+      "count": 86
     }
   },
   "src/app/core/services/test-api/zone-water-observation.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/core/services/unlock-ledger/unlock-ledger.service.ts": {
     "pmd/no-feature-import": {
       "count": 1
     }
@@ -288,11 +258,6 @@
       "count": 2
     }
   },
-  "src/app/shared/components/dialog/status-panel-dialog/status-panel-dialog.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
   "src/app/shared/components/dialog/team-log-dialog/team-log-dialog.component.ts": {
     "pmd/no-feature-import": {
       "count": 8
@@ -315,7 +280,7 @@
   },
   "src/app/shared/components/dialog/wardrobe-dialog/wardrobe-dialog.component.ts": {
     "pmd/no-feature-import": {
-      "count": 3
+      "count": 2
     }
   },
   "src/app/shared/components/overlays/connection-banner/connection-banner.component.ts": {
@@ -345,12 +310,12 @@
   },
   "src/app/shared/config/accessories.config.ts": {
     "pmd/no-feature-import": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/shared/config/balance.config.ts": {
     "pmd/no-feature-import": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/shared/config/house-registry.ts": {
@@ -360,30 +325,15 @@
   },
   "src/app/shared/config/item-registry.ts": {
     "pmd/no-feature-import": {
-      "count": 3
+      "count": 1
     }
   },
   "src/app/shared/config/loading-titles.ts": {
     "pmd/no-feature-import": {
-      "count": 4
-    }
-  },
-  "src/app/shared/config/model-registry.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/config/music-registry.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
+      "count": 2
     }
   },
   "src/app/shared/config/run-display-name.ts": {
-    "pmd/no-feature-import": {
-      "count": 4
-    }
-  },
-  "src/app/shared/config/swatch-registry.ts": {
     "pmd/no-feature-import": {
       "count": 1
     }
@@ -395,45 +345,10 @@
   },
   "src/app/shared/events/event-types.ts": {
     "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/shared/lib/gallery/asset-gallery.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/shared/lib/gallery/placeholder-art.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/lib/items/deposit-box.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
-    }
-  },
-  "src/app/shared/lib/items/indefinite-item.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/shared/lib/items/item-icon.ts": {
-    "pmd/no-feature-import": {
       "count": 1
     }
   },
   "src/app/shared/lib/items/item-target.ts": {
-    "pmd/no-feature-import": {
-      "count": 3
-    }
-  },
-  "src/app/shared/lib/items/storage-pools.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/shared/lib/minigames/casino.ts": {
     "pmd/no-feature-import": {
       "count": 1
     }
@@ -443,37 +358,17 @@
       "count": 2
     }
   },
-  "src/app/shared/lib/minigames/concentration.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/lib/minigames/gummi-drop.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/lib/minigames/rock-paper-scissors.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
   "src/app/shared/lib/minigames/whack-a-mole.ts": {
     "pmd/no-feature-import": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/shared/lib/minigames/yard-games.ts": {
     "pmd/no-feature-import": {
-      "count": 3
+      "count": 2
     }
   },
   "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/lib/pokemon-data/pmd-move-power.ts": {
     "pmd/no-feature-import": {
       "count": 1
     }
@@ -485,12 +380,12 @@
   },
   "src/app/shared/lib/status/describe-status.ts": {
     "pmd/no-feature-import": {
-      "count": 8
+      "count": 5
     }
   },
   "src/app/shared/lib/status/status-name.ts": {
     "pmd/no-feature-import": {
-      "count": 3
+      "count": 2
     }
   },
   "src/app/shared/lib/team/team-name.ts": {
@@ -539,11 +434,6 @@
     }
   },
   "src/app/shared/types/dungeon-generation.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/types/dungeon-object-types.ts": {
     "pmd/no-feature-import": {
       "count": 1
     }

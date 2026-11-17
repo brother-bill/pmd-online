@@ -9,7 +9,7 @@ import { ItemUseHandler, type LocalThrowCue } from '../lib/turn-system/item-use-
 import { resolvePartyThrow } from '../lib/turn-system/party-strike-resolver';
 import { RemotePeerEntity } from '../lib/turn-system/remote-peer-entity';
 import { StatusEngine } from '../lib/turn-system/status-engine';
-import { toLogLine, type LogLine, type LogParams } from '../lib/turn-system/log-line';
+import { toLogLine, type LogLine, type LogParams } from '../../../shared/lib/log-line/log-line';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from '../lib/turn-system/entity-types';
 import type { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs, type ItemThrowVisual } from '../lib/item-throw-animation';

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DungeonScene } from './dungeon.scene';
 import type { BossFloor } from './boss-floor';
 import { bossRecruitChance } from '../lib/progression';
-import type { DungeonDef } from '../config/dungeon-registry';
+import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 
 /**
  * The boss revisit offer is rolled from the shared run seed (#1958) — the

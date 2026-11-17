@@ -1,5 +1,5 @@
 import type { Mission } from '@singularity/pmd-contracts';
-import { getDungeonById, missionFloorFor } from '../../../../config/dungeon-registry';
+import { getDungeonById, missionFloorFor } from '../../../../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../../../../shared/config/item-registry';
 import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
 

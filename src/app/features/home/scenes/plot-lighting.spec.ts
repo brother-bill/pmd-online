@@ -3,8 +3,8 @@ import HOUSE_ACCEPTANCE from '../../../../../docs/art/house-redraw-2015/accepted
 import HERO_HOUSE_ENTRIES from '../../../../../docs/art/themed-house-2474/staging/objects/manifest-entries.json';
 import { HOUSES, getHouse, houseForTier } from '../../../shared/config/house-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
-import { sheetFrameName } from '../../dungeon/lib/sheets/sheet-manifest';
-import type { SheetEntry } from '../../dungeon/lib/sheets/sheet-manifest';
+import { sheetFrameName } from '../../../shared/lib/rendering/sheet-manifest';
+import type { SheetEntry } from '../../../shared/lib/rendering/sheet-manifest';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
 import { CAMPS, HOME_ZONE_IDS, TERRAINS, isHomeZone, nearestCamp, terrainFor } from '../../../shared/config/terrain-registry';
 import { BALANCE } from '../../../shared/config/balance.config';

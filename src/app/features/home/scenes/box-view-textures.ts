@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { FurnitureDef } from '../config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { boxViewKey, composeBoxView, composeFloorTop } from '../lib/box-views';
 
 /** Compose once the base picture is loaded; each scene's registry owns its cache. */

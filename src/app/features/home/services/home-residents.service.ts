@@ -3,7 +3,7 @@ import { hashString } from '@singularity/pmd-contracts';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { clampHomeTier } from '../config/home.config';
+import { clampHomeTier } from '../../../shared/config/home.config';
 import { furnitureSetsIn } from '../lib/furniture-sets';
 import { resolveRoomEffects } from '../lib/room-effects';
 import type { RoomLayout } from '../lib/placement';

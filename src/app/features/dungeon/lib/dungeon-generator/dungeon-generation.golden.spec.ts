@@ -1,5 +1,5 @@
 import { DungeonGenerator } from './dungeon-generator';
-import { floorSeedFrom, gameplayRng, seedGameplayRng } from '../rng';
+import { floorSeedFrom, gameplayRng, seedGameplayRng } from '../../../../shared/lib/util/rng';
 
 /**
  * Terrain fingerprint: stable across runs iff generation is deterministic.

@@ -3,7 +3,7 @@ import { TerrainType } from '../dungeon-mystery';
 import type { Tile } from '../dungeon-mystery';
 import { DungeonGenerator, floorGenerationProps, floorHasHiddenStairs } from './dungeon-generator';
 import { isReachableOnFoot } from './floor-reachability';
-import { floorSeedFrom } from '../rng';
+import { floorSeedFrom } from '../../../../shared/lib/util/rng';
 import {
     E2E_FLOOR_DL,
     SECONDARY_TERRAIN_RUN_SEED,

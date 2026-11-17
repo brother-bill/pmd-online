@@ -7,8 +7,8 @@ import {
     PLOT_GRANT_BEAT,
     homeGateSatisfied,
     homeTier,
-} from '../config/home.config';
-import type { HomeTierDef } from '../config/home.config';
+} from '../../../shared/config/home.config';
+import type { HomeTierDef } from '../../../shared/config/home.config';
 import { starterTerrainFor } from '../config/starter-home.config';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';

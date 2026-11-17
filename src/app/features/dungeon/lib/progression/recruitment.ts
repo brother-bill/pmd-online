@@ -17,7 +17,7 @@
  * stream and never `Math.random` — so every client draws the same number.
  */
 import { hashString } from '@singularity/pmd-contracts';
-import { unitHash } from '../rng';
+import { unitHash } from '../../../../shared/lib/util/rng';
 
 /** Per-species EoS recruit data (generated from the FAQ table). */
 export interface PMDRecruitData {

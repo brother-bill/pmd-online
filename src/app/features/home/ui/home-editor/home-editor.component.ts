@@ -23,7 +23,7 @@ import { HomeRendererPreferenceService } from '../../services/home-renderer-pref
 import { HomeEditorControlsHintService } from '../../services/home-editor-controls-hint.service';
 import type { CatalogueRow } from '../../services/home-editor.store';
 import type { FurnitureSetProgress } from '../../lib/furniture-sets';
-import { getFurnitureDef } from '../../config/furniture-registry';
+import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';

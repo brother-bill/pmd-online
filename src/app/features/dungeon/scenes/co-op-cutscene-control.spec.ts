@@ -5,7 +5,7 @@ import { DungeonScene } from './dungeon.scene';
 import type { BossFloor } from './boss-floor';
 import { StoryScript } from '../../story/lib/story-script';
 import type { BossEncounterContext } from './boss-cutscene';
-import { getDungeonById } from '../config/dungeon-registry';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { bossEncounter, GUARDIAN_TEMPLATE_SHORT } from '../config/boss-encounters.config';
 import { PartyVoteService, PartyVoteCancelledError, PartyVoteUnsupportedError } from '../../multiplayer/services/party-vote.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';

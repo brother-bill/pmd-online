@@ -37,7 +37,7 @@ import { EntityGrid } from './entity-grid';
 import { TurnEngine } from './turn-engine';
 import { visibleTiles } from '../visibility';
 import { pushLog } from '../../../../../testing/log-text';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';

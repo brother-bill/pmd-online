@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { DUNGEON_REGISTRY } from '../../dungeon/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { WorldMapService, isRegionVisit } from './world-map.service';
 
 /** The gate's door (doc 69 G1, R2): what each way out of Set Out Exploring resolves to. */

@@ -1,4 +1,4 @@
-import { BALANCE } from '../../../shared/config/balance.config';
+import { BALANCE } from '../../config/balance.config';
 
 export type ScreenFlashPreset = keyof typeof BALANCE.screenFlash;
 

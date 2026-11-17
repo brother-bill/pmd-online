@@ -10,7 +10,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { setReducedMotionOverride } from '../../../../shared/lib/motion/reduced-motion';
-import type { Population } from '../../../multiplayer/lib/presence/population';
+import type { Population } from '../../../../shared/lib/population/population';
 import { HubOnlineBadgeComponent } from './hub-online-badge.component';
 
 const ROWS: Record<string, string> = {

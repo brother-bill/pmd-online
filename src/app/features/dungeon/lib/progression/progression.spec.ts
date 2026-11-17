@@ -9,7 +9,7 @@ import {
     dungeonLevel,
     enemyLevelForFloor,
     recommendedLevel,
-} from '../../config/dungeon-registry';
+} from '../../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../config/dungeon-spawn-tables.generated';
 import { getPMDSpecies } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
 

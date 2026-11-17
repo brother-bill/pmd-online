@@ -3,8 +3,8 @@ import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { translateLine } from '../../../../features/dungeon/lib/turn-system/log-line';
-import type { LogLine } from '../../../../features/dungeon/lib/turn-system/log-line';
+import { translateLine } from '../../../lib/log-line/log-line';
+import type { LogLine } from '../../../lib/log-line/log-line';
 import { describeStatus } from '../../../lib/status/describe-status';
 import type {
     ModifierSource,

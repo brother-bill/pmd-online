@@ -7,12 +7,12 @@ import { bossEncounterScript, bossFirstMetFlag, bossStoryAlsoPlays, bossStoryBea
 import { crewHpScales, type DescentCrewMember } from '../../story/config/story-descents.config';
 import type { BossEncounterScript, BossVisit, EncounterMemory } from '../config/boss-encounters.config';
 import { DungeonConfig, tileToWorld } from '../config/dungeon.config';
-import type { BossScript, DungeonDef } from '../config/dungeon-registry';
+import type { BossScript, DungeonDef } from '../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
-import { PIT_BOSS_INTERVAL, PIT_ID } from '../config/pit-config';
+import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
-import { pickRaidRecruit } from '../config/raid-config';
+import { pickRaidRecruit } from '../../../shared/config/raid-config';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
 import { computeUiScaleVars } from '../../../shared/config/ui-scale.config';
 import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -54,7 +54,7 @@ import type { DungeonLoaderService } from '../lib/dungeon-renderer/dungeon-loade
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
 import type { DungeonStateManager } from '../lib/dungeon-state';
 import { bossRecruitChance, bossRecruitRoll, rankForRp } from '../lib/progression';
-import { floorSeedFrom } from '../lib/rng';
+import { floorSeedFrom } from '../../../shared/lib/util/rng';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import type { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
 import { keeperCastOf } from './cutscene-assets';

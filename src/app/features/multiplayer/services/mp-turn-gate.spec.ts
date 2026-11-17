@@ -10,7 +10,7 @@ import type { PlayerStrike } from '../../dungeon/lib/turn-system/turn-engine';
 import { EntityGrid } from '../../dungeon/lib/turn-system/entity-grid';
 import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity, EntityAction } from '../../dungeon/lib/turn-system/entity-types';
-import { resetGameplayRng, setGameplayRng } from '../../dungeon/lib/rng';
+import { resetGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
 import type { FloorEvent, FloorEventBody, IntentEnvelope } from '../lib/protocol';
 import { FloorSyncService } from './floor-sync.service';
 import { PartySessionService } from './party-session.service';

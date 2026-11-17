@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getFurnitureDef, rotatedFootprint } from '../config/furniture-registry';
+import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
 import { CELL_PX } from '../lib/furniture-draw';
 import { cellKey, exteriorSize, footprintCells, validatePlacement, yardDoorCell } from '../lib/placement';

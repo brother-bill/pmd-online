@@ -1,4 +1,4 @@
-import type { FurnitureCategory } from '../../../features/home/config/furniture-registry';
+import type { FurnitureCategory } from '../../config/furniture-registry';
 import type { GalleryRow } from './asset-gallery';
 
 /**

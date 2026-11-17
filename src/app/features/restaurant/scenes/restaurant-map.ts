@@ -5,7 +5,7 @@ import { blueprintKinds, isChefWay } from '../lib/kitchen/kitchen-grid';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { RESTAURANT_LOBBY_BGM } from '../../../shared/config/music-registry';
 import { atlasSwatch, getSwatchDef, swatchRef } from '../../../shared/config/swatch-registry';
-import { getDungeonById } from '../../dungeon/config/dungeon-registry';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { WALKER_BODY_DY } from '../../../shared/class/walker-body';
 import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type { Direction8 } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';

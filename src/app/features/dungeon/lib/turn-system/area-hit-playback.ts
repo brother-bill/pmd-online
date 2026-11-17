@@ -1,7 +1,7 @@
 import { aoeHitStaggerMs, type TimelineClock } from './attack-timeline';
 import { resultImpactDelayMs, type CombatResult } from './combat-resolver';
 import type { DungeonEntity, EntityStatus, ShownStatStages } from './entity-types';
-import type { LogLine } from './log-line';
+import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 
 /**
  * An area move's hits, played one target at a time (doc 07 §3.5, #3268).

@@ -9,7 +9,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { translateLine } from '../../../lib/turn-system/log-line';
+import { translateLine } from '../../../../../shared/lib/log-line/log-line';
 import type { TurnMessage } from '../../../lib/turn-system/entity-types';
 import { PmdPageCueComponent, injectPageCue } from '../../../../../shared/components/cursor-list/pmd-page-cue.component';
 import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/pmd-pager.directive';

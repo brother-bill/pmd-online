@@ -1,7 +1,7 @@
 import { turnaroundFrame } from './furniture-3d-kind';
 import { boxView } from './box-views';
-import { rotatedFootprint } from '../config/furniture-registry';
-import type { FurnitureDef } from '../config/furniture-registry';
+import { rotatedFootprint } from '../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { quarterTurnAnchor } from './placement';
 import type { PlacedItem } from './placement';
 

@@ -4,14 +4,14 @@ import { ITEM_REGISTRY, WATERING_CAN_ID } from '../../../shared/config/item-regi
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getSwatchDef, unlockedSwatches } from '../../../shared/config/swatch-registry';
 import { emotePrice, getEmoteDef, shopEmotes } from '../../multiplayer/config/emote-registry';
-import { FURNITURE_REGISTRY, getFurnitureDef } from '../../home/config/furniture-registry';
-import { CRAFT_RECIPES, CRAFT_STATIONS, getCraftRecipe } from './craft-recipes.config';
-import type { CraftRecipeDef } from './craft-recipes.config';
-import type { FurnitureCategory } from '../../home/config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { CRAFT_RECIPES, CRAFT_STATIONS, getCraftRecipe } from '../../../shared/config/craft-recipes.config';
+import type { CraftRecipeDef } from '../../../shared/config/craft-recipes.config';
+import type { FurnitureCategory } from '../../../shared/config/furniture-registry';
 import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory, waresAccessories } from '../../../shared/config/accessories.config';
 import type { AccessoryDefinition } from '../../dungeon/lib/dungeon-player/accessory-pose';
 import { ACCESSORY_SLOTS } from '../../dungeon/lib/dungeon-player/accessory-pose';
-import { shuffleInPlace } from '../../dungeon/lib/rng';
+import { shuffleInPlace } from '../../../shared/lib/util/rng';
 
 /**
  * Kecleon shop economy (design doc 08 §3). Prices and shop weights for the

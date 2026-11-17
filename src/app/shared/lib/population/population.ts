@@ -1,5 +1,5 @@
 import { PopulationResponseSchema } from '@singularity/pmd-contracts';
-import { BALANCE } from '../../../../shared/config/balance.config';
+import { BALANCE } from '../../config/balance.config';
 
 /**
  * `GET /api/pmd/population` (#3524), as the client reads it. The wire is

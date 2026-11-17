@@ -1,7 +1,7 @@
 import { getItemDef } from '../../../../shared/config/item-registry';
 import type { EntityAction } from './entity-types';
 import { heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
-import { logLine, type LogLine } from './log-line';
+import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 
 /**
  * The buffered action (co-op ticket 2026-10-06): a menu pick made while no

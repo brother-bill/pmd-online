@@ -3,8 +3,8 @@ import { DestroyRef, Injectable, inject, signal, untracked } from '@angular/core
 import { BALANCE } from '../../../shared/config/balance.config';
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 import { HeartbeatScheduler } from '../lib/presence/heartbeat-scheduler';
-import { parsePopulation } from '../lib/presence/population';
-import type { Population } from '../lib/presence/population';
+import { parsePopulation } from '../../../shared/lib/population/population';
+import type { Population } from '../../../shared/lib/population/population';
 
 /**
  * "1,234 rescue teams · 37 players online" (#3524): `GET /api/pmd/population`,

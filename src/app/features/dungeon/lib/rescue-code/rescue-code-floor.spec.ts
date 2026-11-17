@@ -1,7 +1,7 @@
 import { fingerprintFloor } from '../../../../../testing/floor-fingerprint';
-import { getDungeonById, getDungeonByIndex } from '../../config/dungeon-registry';
+import { getDungeonById, getDungeonByIndex } from '../../../../shared/config/dungeon-registry';
 import { decodeRescueCode, encodeRescueCode, seedFor } from './rescue-code';
-import { gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../rng';
+import { gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../../../../shared/lib/util/rng';
 
 /**
  * The whole promise, end to end: a code minted on one client and typed into

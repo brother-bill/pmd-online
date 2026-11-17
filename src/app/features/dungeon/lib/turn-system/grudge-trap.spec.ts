@@ -9,7 +9,7 @@ vi.mock('phaser', async () =>
 );
 
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { TrapType } from '../../config/trap-table';
+import { TrapType } from '../../../../shared/config/trap-table';
 import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';

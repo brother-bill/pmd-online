@@ -22,7 +22,7 @@ import { quizExit } from './quiz-return';
 import { beachOwed } from '../beach-intro/intro-owed';
 import { StoryStateService } from '../../services/story-state.service';
 import type { PersonalityQuizSceneData, QuizReturn } from './quiz-return';
-import { shuffleInPlace } from '../../../dungeon/lib/rng';
+import { shuffleInPlace } from '../../../../shared/lib/util/rng';
 
 export class PersonalityQuizScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);

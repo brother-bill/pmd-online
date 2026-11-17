@@ -1,6 +1,6 @@
 import Phaser, { Scene } from 'phaser';
 import { Subject } from 'rxjs';
-import { SceneLoadCancelled, SceneLoadVisit } from '../../../features/dungeon/lib/scene-load-visit';
+import { SceneLoadCancelled, SceneLoadVisit } from './scene-load-visit';
 import { inject, isDevMode } from '@angular/core';
 import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
@@ -16,7 +16,7 @@ import { loadingTitleFor, OWN_ENTRANCE } from '../../../shared/config/loading-ti
 import { EventBus } from '../../../shared/events';
 import { claimCanvasTouches } from '../../../shared/lib/input/virtual-pad';
 import { scheduleFrontDoorRelease } from '../../boot/front-door-textures';
-import { sceneIsLive } from '../../../features/town/scenes/district/district-texture-budget';
+import { sceneIsLive } from '../../../shared/lib/rendering/district-texture-budget';
 import type { EventMap } from '../../../shared/events';
 import {
     formatSpriteLoadReport,

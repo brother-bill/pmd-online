@@ -10,7 +10,7 @@ import {
     type FakeSprite,
 } from '../../../../../testing/phaser-scene.fake';
 import { DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { TrapType } from '../../config/trap-table';
+import { TrapType } from '../../../../shared/config/trap-table';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { PMDAnimationDriver, type Direction8 } from './pmd-animation-driver';
 import { DungeonPlayer } from './dungeon-player';

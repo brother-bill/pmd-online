@@ -1,6 +1,6 @@
 import EN from '../../../../../public/i18n/en.json';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../lib/campaigns';
-import { DUNGEON_REGISTRY } from '../../dungeon/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { evaluateUnlocks } from '../lib/progression/unlock';
 import { evaluateGate } from '../lib/progression/gate';
 import { NORTH_STATIONS } from '../../town/scenes/district/guild-grounds-stations';

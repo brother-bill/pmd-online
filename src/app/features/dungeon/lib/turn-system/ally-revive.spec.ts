@@ -13,7 +13,7 @@ import { createEntityStats } from './entity-stats-factory';
 import type { PPTracker } from './pp-tracker';
 import type { DungeonEntity, EntityAction } from './entity-types';
 import { EventBus, AppEvents } from '../../../../shared/events';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 
 /**
  * The Reviver Seed question for a fainted PARTNER, through the real strike

@@ -9,7 +9,7 @@ import { SceneService } from '../../../core/services/scene/scene.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { MapPreviewService } from './map-preview.service';
-import { MapPreviewStateService } from './map-preview-state.service';
+import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 
 /**
  * The map browser's teleport and its no-persistence guarantee (owner,

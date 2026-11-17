@@ -1,15 +1,15 @@
 import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { EventBus, AppEvents } from '../../../../shared/events';
-import { TrapType, TRAP_DEFS } from '../../config/trap-table';
+import { TrapType, TRAP_DEFS } from '../../../../shared/config/trap-table';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data';
-import { pick, randInt } from '../rng';
+import { pick, randInt } from '../../../../shared/lib/util/rng';
 import { CombatResolver } from './combat-resolver';
 import { abilityAnchorsItem, abilityResistsWarp, applyUnburdenOnItemLoss } from './ability-engine';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PPTracker } from './pp-tracker';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
-import { logLine, type LogLine } from './log-line';
+import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import type { StatusEngine } from './status-engine';
 import { resetTravelSpeed } from './travel-speed';
 import { indefiniteItem, indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';

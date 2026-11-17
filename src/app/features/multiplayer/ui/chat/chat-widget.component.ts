@@ -38,7 +38,7 @@ import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.
 import { QUICK_CHAT_GROUPS, quickChatKey } from '../../config/quick-chat.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ChatTranscript, type TranscriptLine } from '../../lib/chat/chat-transcript';
-import { translateLine } from '../../../dungeon/lib/turn-system/log-line';
+import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import type { TurnMessage } from '../../../dungeon/lib/turn-system/entity-types';
 import { CHAT_SELF, worldCarriesChatKind } from '../../lib/chat/chat-protocol';
 import type { ChatEntry } from '../../lib/chat/chat-protocol';

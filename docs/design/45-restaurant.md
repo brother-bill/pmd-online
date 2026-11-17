@@ -1308,7 +1308,7 @@ R4, R5, R7, R8 and R9 are in §17.)_
 | **R7** | HUD, results, payout, records, the gate's tutorial shift | P1 | M | R3, R4, R5 | `src/app/features/restaurant/ui/hud/**`, `src/app/features/restaurant/ui/results/**`, `src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.html`, `src/app/features/restaurant/services/restaurant-records*.ts`, `src/app/features/restaurant/lib/economy/restaurant-records*.ts`, `src/app/core/services/database/database.service.ts` (the `PmdTownRecords` field only), `src/app/features/restaurant/scenes/tutorial/**` |
 | **R8** | Audio, juice and the accessibility pass | P2 | M | R4, R5, R7 | `src/app/shared/config/music-registry.ts`, `src/app/features/restaurant/scenes/fx/**`, `src/app/features/restaurant/ui/announcer/**`, `src/app/features/restaurant/ui/assists/**` (+ one mount line in R7's HUD template — sequential, R7 is merged first) |
 | **R9** | Two-client probe, e2e, the kitchen measure | P2 | S | R6, R7 | `scripts/mp-restaurant.mjs`, `scripts/measure-kitchen.ts`, `package.json` (the two script rows), `e2e/tests/restaurant.spec.ts` |
-| **OP** | Operator art: facade + kitchen sprites + SFX | P3 | M (operator) | — (code half: R2) | operator machine; then `src/app/features/home/config/furniture-registry.ts`, `docs/design/42-art-backlog.md` |
+| **OP** | Operator art: facade + kitchen sprites + SFX | P3 | M (operator) | — (code half: R2) | operator machine; then `src/app/shared/config/furniture-registry.ts`, `docs/design/42-art-backlog.md` |
 
 ### R1 — Kitchen contracts, protocol and the pure machine
 

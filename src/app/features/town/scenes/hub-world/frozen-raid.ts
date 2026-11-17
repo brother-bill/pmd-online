@@ -1,4 +1,4 @@
-import { RAID_FLOORS, RAID_ID } from '../../../dungeon/config/raid-config';
+import { RAID_FLOORS, RAID_ID } from '../../../../shared/config/raid-config';
 import type { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import type { ResolvedRaidWeek } from '../../../dungeon/services/raid-schedule.service';

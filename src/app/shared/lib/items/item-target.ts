@@ -1,7 +1,7 @@
 import { BALANCE } from '../../config/balance.config';
 import type { ItemDef, ItemEffect } from '../../config/item-registry';
-import { logLine, type LogLine } from '../../../features/dungeon/lib/turn-system/log-line';
-import { statLabel } from '../../../features/dungeon/lib/turn-system/stat-label';
+import { logLine, type LogLine } from '../log-line/log-line';
+import { statLabel } from '../log-line/stat-label';
 import { chebyshev } from '../../../features/dungeon/lib/grid-util';
 
 /**

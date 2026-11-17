@@ -19,9 +19,9 @@ import {
     type LogSide,
     type LogTone,
     type Translate,
-} from './log-line';
+} from '../../../../shared/lib/log-line/log-line';
 
-export { LOG_TONE_NAMES, type LogTone } from './log-line';
+export { LOG_TONE_NAMES, type LogTone } from '../../../../shared/lib/log-line/log-line';
 
 /** `dungeon.log.<rest>`: a regex, so the key spec does not read it as a key. */
 const LOG_KEY = /^dungeon\.log\.(.+)$/;

@@ -14,7 +14,7 @@ import {
     sceneIsLive,
     textureRows,
     texturesOnScreen,
-} from '../../features/town/scenes/district/district-texture-budget';
+} from '../../shared/lib/rendering/district-texture-budget';
 
 /**
  * The front door's art leaves once the player is through it (2026-11-04,

@@ -23,7 +23,7 @@
  * Pure and dependency-light: campaign modules, the registry and the region
  * placements. No Angular.
  */
-import { DUNGEON_REGISTRY } from '../../../dungeon/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import { placementFor } from '../../../town/config/regions.config';
 import type { Gate } from '../progression/gate';
 import type { StoryCampaign } from '../campaign';

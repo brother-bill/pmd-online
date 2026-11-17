@@ -3,7 +3,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { HomeService, heroStarterTheme } from './home.service';
 import { StoryStateService } from '../../story/services/story-state.service';
-import { MapPreviewStateService } from '../../dev-tools/services/map-preview-state.service';
+import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 import {
     CAMPS,
     DEFAULT_TERRAIN,

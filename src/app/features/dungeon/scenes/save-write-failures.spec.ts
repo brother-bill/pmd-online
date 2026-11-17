@@ -8,7 +8,7 @@ import { DungeonRunService } from '../services/dungeon-run.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
-import { DUNGEON_REGISTRY } from '../config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { AppEvents } from '../../../shared/events';
 
 /**

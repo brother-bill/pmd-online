@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
-import { BALANCE } from '../../../../shared/config/balance.config';
-import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config';
-import { detectGraphicsDevice, type GraphicsNavigator } from '../../../../shared/lib/graphics/graphics-settings';
+import { BALANCE } from '../../config/balance.config';
+import { UI_PHONE_LAYOUT_QUERY } from '../../config/ui-scale.config';
+import { detectGraphicsDevice, type GraphicsNavigator } from '../graphics/graphics-settings';
 
 /**
  * A texture budget for town-map art, with least-recently-used eviction

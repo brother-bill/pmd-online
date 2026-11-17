@@ -5,7 +5,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { StoryStateService } from './story-state.service';
 import { rankForRp } from '../../dungeon/lib/progression';
-import { DUNGEON_REGISTRY } from '../../dungeon/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { floorEncounterDef } from '../config/story-floor-encounters.config';
 import type { StoryBeatDef, StoryCampaign, StoryClockGate, StoryClockReading, StoryMoment, StorySnapshot } from '../lib/campaign';
 import { duskKey } from '../lib/story-dusk';
@@ -29,8 +29,8 @@ import { evaluateGate } from '../lib/progression/gate';
 // Side-effecting import: registers the campaigns that ship with the game.
 import '../lib/campaigns';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
-import { MapPreviewStateService } from '../../dev-tools/services/map-preview-state.service';
-import { StoryDevStateService } from './story-dev-state.service';
+import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
+import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 
 /** What a moment answered with — the beat to play and what the town may hint. */

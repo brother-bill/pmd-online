@@ -79,7 +79,7 @@ const AS_JSON = process.argv.includes('--json');
 const APP = new URL('../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, APP), 'utf-8');
 
-const FURNITURE_SRC = 'src/app/features/home/config/furniture-registry.ts';
+const FURNITURE_SRC = 'src/app/shared/config/furniture-registry.ts';
 const SWATCH_SRC = 'src/app/shared/config/swatch-registry.ts';
 const DRAW_SRC = 'src/app/features/home/lib/furniture-draw.ts';
 const HOME_STYLE_SRC = 'src/app/features/home/config/home-style.config.ts';

@@ -2,8 +2,8 @@ import type { Mission } from '@singularity/pmd-contracts';
 import { missionResultLabel } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { DungeonDef } from '../config/dungeon-registry';
-import { PIT_NAME } from '../config/pit-config';
+import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import { PIT_NAME } from '../../../shared/config/pit-config';
 import type { PmdMissionDoc } from '../../../core/services/database/database.service';
 import { rescueCodeFrom, rescueJobIdFrom } from '../services/rescue.service';
 

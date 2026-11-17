@@ -6,7 +6,7 @@ import { CombatResolver } from './combat-resolver';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity } from './entity-types';
-import { setGameplayRng, resetGameplayRng } from '../rng';
+import { setGameplayRng, resetGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { logText, logTexts } from '../../../../../testing/log-text';
 

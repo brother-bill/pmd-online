@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FURNITURE_SETS, getFurnitureSet } from '../config/furniture-sets.config';
-import { getFurnitureDef } from '../config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { furnitureSetsIn, setEffects } from './furniture-sets';
 import type { PlacedItem, RoomLayout } from './placement';
 

@@ -1,4 +1,4 @@
-import { BALANCE } from '../../../shared/config/balance.config';
+import { BALANCE } from './balance.config';
 import {
     HOME_TIERS,
     HOME_TIER_COUNT,

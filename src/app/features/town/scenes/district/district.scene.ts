@@ -14,7 +14,7 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
 import type { DistrictWorldArt } from './district-descriptor';
 import {
     districtTextureLedger, districtTexturePrefixes, formatTextureSweep, sweepDistrictTextures, textureRows,
-} from './district-texture-budget';
+} from '../../../../shared/lib/rendering/district-texture-budget';
 import { DistrictLighting, DistrictLightingVisit } from './district-lighting';
 import { TownLightingService } from '../../services/town-lighting.service';
 import type { LightingFrame, LightingProfile, LightingTarget, LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
@@ -23,7 +23,7 @@ import { setPokemonBaseTint } from '../../../dungeon/lib/dungeon-player/pmd-anim
 import { chatBubbleAnchor } from '../../../multiplayer/lib/chat/bubble-anchor';
 import { overheadStackFor, type OverheadStack } from '../../../multiplayer/lib/chat/overhead-stack';
 import type Phaser from 'phaser';
-import { SceneLoadCancelled, SceneLoadVisit } from '../../../dungeon/lib/scene-load-visit';
+import { SceneLoadCancelled, SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
 import { AppearanceService } from '../../../../core/services/appearance/appearance.service';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';

@@ -7,21 +7,21 @@ import {
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import {
     CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds, type CraftStationId,
-} from '../town/config/craft-recipes.config';
+} from '../../shared/config/craft-recipes.config';
 import {
     DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, MIN_DUNGEON_FLOORS,
     bossLevel, dungeonLevel, enemyLevelForFloor, floorsForDungeon, rankBand, recommendedLevel,
-} from '../dungeon/config/dungeon-registry';
+} from '../../shared/config/dungeon-registry';
 import { FACE_IN_PLACE_KEYS } from '../dungeon/config/dungeon.config';
 import { FLOWER_SPECIES_DEFS } from '../../shared/config/flower-genetics';
-import { FURNITURE_REGISTRY } from '../home/config/furniture-registry';
+import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
-import { HOME_TIERS } from '../home/config/home.config';
+import { HOME_TIERS } from '../../shared/config/home.config';
 import { DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS, type InputAction } from '../../shared/config/input-bindings.config';
 import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
 import { ITEM_REGISTRY, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
-import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_SEGMENT_FLOORS } from '../dungeon/config/pit-config';
-import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidBossLevel } from '../dungeon/config/raid-config';
+import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_SEGMENT_FLOORS } from '../../shared/config/pit-config';
+import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidBossLevel } from '../../shared/config/raid-config';
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { REGIONS, THREADS } from '../town/config/regions.config';
 import {
@@ -29,7 +29,7 @@ import {
 } from '../dungeon/lib/rescue-code/rescue-code';
 import { STARTER_HOME_THEMES } from '../home/config/starter-home.config';
 import { STORY_QUESTS } from '../story/config/story-quests';
-import { TRAP_DEFS, TrapType, trapDisplayName } from '../dungeon/config/trap-table';
+import { TRAP_DEFS, TrapType, trapDisplayName } from '../../shared/config/trap-table';
 import { TOWN_FEATURES } from '../town/config/town-features';
 import { STATUS_META, wonderTileCureLists } from '../dungeon/lib/turn-system/status-engine';
 import { isMoveImplemented } from '../dungeon/lib/turn-system/move-support';
@@ -1169,7 +1169,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'exploring', title: 'Dungeons & town',
         summary: 'Build a rescue team, take on expeditions, and return to a town with more to do as you progress.',
         sources: [
-            'src/app/features/dungeon/config/dungeon-registry.ts',
+            'src/app/shared/config/dungeon-registry.ts',
             'src/app/features/town/config/regions.config.ts',
             'src/app/features/town/config/town-features.ts',
             'src/app/features/dungeon/lib/turn-system/turn-engine.ts',
@@ -1311,7 +1311,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ? `${TRAP_COUNTS.traps} traps, and one tile that is a gift rather than a hazard. The count and the table are both read from the trap registry, so neither can fall behind the game.`
             : `${TRAP_COUNTS.traps} traps, and ${TRAP_COUNTS.tiles} tiles that are gifts rather than hazards. The count and the table are both read from the trap registry, so neither can fall behind the game.`,
         sources: [
-            'src/app/features/dungeon/config/trap-table.ts',
+            'src/app/shared/config/trap-table.ts',
             'src/app/features/dungeon/lib/turn-system/trap-effect-handler.ts',
             'src/app/features/dungeon/lib/turn-system/tile-interaction-handler.ts',
             'src/app/shared/config/balance.config.ts',
@@ -1716,7 +1716,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/multiplayer/services/floor-sync.service.ts',
             'src/app/features/multiplayer/services/chat.service.ts',
             'src/app/features/multiplayer/lib/floor-host.ts',
-            'src/app/features/dungeon/lib/rng.ts',
+            'src/app/shared/lib/util/rng.ts',
             'src/app/features/dungeon/lib/turn-system/entity-types.ts',
             'src/app/core/services/database/database.service.ts',
         ],
@@ -1793,9 +1793,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/home/services/home-editor.store.ts',
             'src/app/features/home/services/home-visit.store.ts',
             'src/app/features/home/lib/deed-recovery.ts',
-            'src/app/features/home/config/furniture-registry.ts',
+            'src/app/shared/config/furniture-registry.ts',
             'src/app/shared/config/swatch-registry.ts',
-            'src/app/features/home/config/home.config.ts',
+            'src/app/shared/config/home.config.ts',
             'src/app/features/home/config/starter-home.config.ts',
             'src/app/features/home/config/furniture-sets.config.ts',
             'src/app/shared/config/crops.config.ts',
@@ -1843,7 +1843,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'crafting', title: 'Crafting',
         summary: 'Bring materials home from dungeons, learn recipes, and make tools, furniture and clothes at stations in your house.',
         sources: [
-            'src/app/features/town/config/craft-recipes.config.ts',
+            'src/app/shared/config/craft-recipes.config.ts',
             'src/app/features/town/services/crafting.service.ts',
             'src/app/features/town/lib/crafting/material-haul.ts',
             'src/app/features/town/config/shop.config.ts',

@@ -10,10 +10,10 @@ import { ItemUseHandler, thrownItemRestingAt, type HostThrowSettlement } from '.
 import { resolvePartyThrow } from './party-strike-resolver';
 import { applyCombatSheet, RemotePeerEntity } from './remote-peer-entity';
 import { StatusEngine } from './status-engine';
-import { toLogLine, type LogLine, type LogParams } from './log-line';
+import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
 import type { DungeonTurnStore } from './dungeon-turn.store';
-import { gameplayRng, randInt, seedGameplayRng } from '../rng';
+import { gameplayRng, randInt, seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
 import { FloorHost, type HostThrowOutcome } from '../../../multiplayer/lib/floor-host';
 import { applyEvent, initialFloorState, upsertPeer, type FloorSimState } from '../../../multiplayer/lib/floor-state';

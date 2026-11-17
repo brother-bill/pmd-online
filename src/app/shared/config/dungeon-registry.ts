@@ -11,8 +11,8 @@
  * `node --experimental-strip-types`.
  */
 
-import { BALANCE } from '../../../shared/config/balance.config';
-import { MAX_LEVEL } from '../../../shared/types/pokemon';
+import { BALANCE } from './balance.config';
+import { MAX_LEVEL } from '../types/pokemon';
 
 /** Theme tags drive spawn-table generation (doc 02 §5 rule 1). */
 export type ThemeTag =

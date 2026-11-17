@@ -27,7 +27,7 @@ import type {
     PlaceholderRow,
     SheetLedgerInput,
 } from '../../../shared/lib/gallery/placeholder-art';
-import { FURNITURE_REGISTRY } from '../../../features/home/config/furniture-registry';
+import { FURNITURE_REGISTRY } from '../../../shared/config/furniture-registry';
 import { SWATCH_LIST } from '../../../shared/config/swatch-registry';
 import { SHADOW_SHEET } from '../../../features/home/lib/furniture-draw';
 import { heroHouseSheets, starterTentSheets } from '../../../shared/config/house-registry';

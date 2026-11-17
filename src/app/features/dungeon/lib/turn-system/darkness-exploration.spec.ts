@@ -12,7 +12,7 @@ import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { DarknessLevel } from '../../config/dungeon-registry';
+import type { DarknessLevel } from '../../../../shared/config/dungeon-registry';
 
 /**
  * WHAT A DARK FLOOR LETS THE MINIMAP REMEMBER (doc 30 §1.3).

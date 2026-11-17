@@ -11,7 +11,7 @@ import {
     logLine,
     type LogLine,
     type LogParams,
-} from '../app/features/dungeon/lib/turn-system/log-line';
+} from '../app/shared/lib/log-line/log-line';
 import {
     RemotePeerEntity,
     applyCombatSheet,

@@ -3,7 +3,7 @@ import { STORY_RECORD_VERSION } from '../lib/story-record';
 import { TestBed } from '@angular/core/testing';
 import { StoryDirectorService } from './story-director.service';
 import { StoryStateService } from './story-state.service';
-import { MapPreviewStateService } from '../../dev-tools/services/map-preview-state.service';
+import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
@@ -26,7 +26,7 @@ import { ACT3_EPILOGUE_CAMPAIGN } from '../lib/campaigns/act3-epilogue.campaign'
 import { ACT4_CAMPAIGN } from '../lib/campaigns/act4.campaign';
 import { ACT4_EPILOGUE_CAMPAIGN } from '../lib/campaigns/act4-epilogue.campaign';
 import { PARTY_POST_HANDOVER_BEAT, PARTY_POST_RETURN_BEAT, partyPostKeeper } from '../lib/party-post-keeper';
-import { StoryDevStateService } from './story-dev-state.service';
+import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
 
 /**
  * A profile good enough for the director: the story record plus the two

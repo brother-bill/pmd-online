@@ -6,7 +6,7 @@ import type { MapReach, PromptTarget } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { RosterBody, SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getFurnitureDef } from '../config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { HOUSES } from '../../../shared/config/house-registry';
 import type { HouseDef, HouseId } from '../../../shared/config/house-registry';
 import { CORE } from '../config/home-zones/core';

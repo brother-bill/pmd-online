@@ -18,7 +18,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TownLightingService } from '../../../town/services/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { FRIEND_PLOT_LOT, PLOT_SIGN_ART, friendLotRoom, showHouseFor } from '../../config/friend-plots';
-import { getFurnitureDef } from '../../config/furniture-registry';
+import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../config/home-3d.config';
 import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
 import { CELL_PX } from '../../lib/furniture-draw';

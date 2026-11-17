@@ -1,4 +1,4 @@
-import { getFurnitureDef } from '../config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { swatchEffects } from '../../../shared/config/swatch-registry';
 import { ROOM_EFFECT_FIELDS, type RoomEffects } from '../../../shared/config/room-effects.config';
 import { setEffects } from './furniture-sets';

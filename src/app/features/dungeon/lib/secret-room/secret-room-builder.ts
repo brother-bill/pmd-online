@@ -1,7 +1,7 @@
 import { Tile, TerrainType } from '../dungeon-mystery';
 import type { GridPosition } from '../turn-system/entity-types';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { floorSeedFrom, seedGameplayRng, randInt } from '../rng';
+import { floorSeedFrom, seedGameplayRng, randInt } from '../../../../shared/lib/util/rng';
 
 /**
  * The secret room — where a hidden staircase leads (doc 30 §1.3).

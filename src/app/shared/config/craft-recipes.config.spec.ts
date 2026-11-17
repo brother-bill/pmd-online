@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCESSORIES, isEarnedAccessory } from '../../../shared/config/accessories.config';
+import { ACCESSORIES, isEarnedAccessory } from './accessories.config';
 import {
     CRAFT_RECIPES,
     CRAFT_STATIONS,
@@ -10,12 +10,12 @@ import {
     type CraftRecipeDef,
     type CraftStationId,
 } from './craft-recipes.config';
-import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY, getFurnitureDef } from '../../home/config/furniture-registry';
-import { ITEM_REGISTRY, WATERING_CAN_ID, getItemDef } from '../../../shared/config/item-registry';
-import { WORKSHOP_MATERIALS, scrollWareId, scrollWareRecipe } from './shop.config';
-import { spendPlan } from '../lib/crafting/craft-resolver';
-import NEW_FURNITURE_B from '../../../../../docs/art/new-furniture-2026-10-04-b.json';
-import { landedArt } from '../../../../testing/front-redraw';
+import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY, getFurnitureDef } from './furniture-registry';
+import { ITEM_REGISTRY, WATERING_CAN_ID, getItemDef } from './item-registry';
+import { WORKSHOP_MATERIALS, scrollWareId, scrollWareRecipe } from '../../features/town/config/shop.config';
+import { spendPlan } from '../../features/town/lib/crafting/craft-resolver';
+import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';
+import { landedArt } from '../../../testing/front-redraw';
 
 /**
  * The crafting recipe table (doc 53 §3.1): every id it names is real, and

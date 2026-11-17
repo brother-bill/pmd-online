@@ -4,8 +4,8 @@ import {
     fingerprintHash,
 } from '../../../../../testing/floor-fingerprint';
 import { GENERATOR_VERSION } from './generator-version';
-import { gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../rng';
-import { getDungeonById } from '../../config/dungeon-registry';
+import { gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../../../../shared/lib/util/rng';
+import { getDungeonById } from '../../../../shared/config/dungeon-registry';
 
 /**
  * The generator is PURE, and it is VERSIONED (doc 16 tier 3, the

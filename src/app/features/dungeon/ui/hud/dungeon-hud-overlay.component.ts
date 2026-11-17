@@ -18,7 +18,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { TurnMessage } from '../../lib/turn-system/entity-types';
-import { translateLine } from '../../lib/turn-system/log-line';
+import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import { toneOf } from '../../lib/turn-system/log-tone';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import { locationLabelFor } from '../../../multiplayer/lib/location-label';

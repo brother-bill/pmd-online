@@ -19,7 +19,7 @@
  * Free of Phaser and of Angular: the specs import this directly.
  */
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { hash32, unitHash } from '../rng';
+import { hash32, unitHash } from '../../../../shared/lib/util/rng';
 
 export type DungeonDetour = 'room' | 'bazaar' | 'chamber';
 

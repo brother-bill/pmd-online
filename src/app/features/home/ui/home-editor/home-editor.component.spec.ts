@@ -16,7 +16,7 @@ import { AssetService } from '../../../../core/services/asset.service';
 import { HomeEditorComponent } from './home-editor.component';
 import { HudDockComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock.component';
 import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
-import { getFurnitureDef } from '../../config/furniture-registry';
+import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../services/home-3d-capability';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';

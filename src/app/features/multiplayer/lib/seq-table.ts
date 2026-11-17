@@ -1,6 +1,6 @@
 import type { MinigameDef, MinigameOutcome } from '../../../shared/lib/minigames/minigame-def';
 import { hashSerializable, isLegalMove, moveKey } from '../../../shared/lib/minigames/minigame-def';
-import { withSeededRng } from '../../dungeon/lib/rng';
+import { withSeededRng } from '../../../shared/lib/util/rng';
 import { record } from './intent-seen';
 import { BALANCE } from '../../../shared/config/balance.config';
 

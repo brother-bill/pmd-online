@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AppEvents } from '../app/shared/events/event-types';
 import { EventBus } from '../app/shared/events/event-bus';
-import { gameplayRng, seedGameplayRng } from '../app/features/dungeon/lib/rng';
+import { gameplayRng, seedGameplayRng } from '../app/shared/lib/util/rng';
 import { spriteLoadMeter } from '../app/features/dungeon/lib/dungeon-player/sprite-load-meter';
 import { setVirtualButton, setVirtualPadEnabled, virtualGamepad } from '../app/shared/lib/input/virtual-pad';
 import { prefersReducedMotion, setReducedMotionOverride, systemPrefersReducedMotion } from '../app/shared/lib/motion/reduced-motion';

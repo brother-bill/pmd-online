@@ -1,7 +1,7 @@
 import type { DamageSource } from './defeat-report';
 import type { TypeName } from '@pkmn/data';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { gameplayRng } from '../rng';
+import { gameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { isAdjacent } from '../grid-util';
 import {
@@ -19,7 +19,7 @@ import {
     tickTravelSpeedChanges,
     travelSpeedRestoredKey,
 } from './travel-speed';
-import { logLine, type AddMessage, type LogEntityRef, type LogLine } from './log-line';
+import { logLine, type AddMessage, type LogEntityRef, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import { who } from './log-ref';
 
 /**

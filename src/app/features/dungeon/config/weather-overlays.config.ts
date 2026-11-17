@@ -1,4 +1,4 @@
-import { sheetTextureKey } from '../lib/sheets/sheet-manifest';
+import { sheetTextureKey } from '../../../shared/lib/rendering/sheet-manifest';
 import type { WeatherType } from '../lib/turn-system/dungeon-turn.store';
 
 /**

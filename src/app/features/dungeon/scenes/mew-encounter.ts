@@ -1,5 +1,5 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
-import { mixSeed } from '../lib/rng';
+import { mixSeed } from '../../../shared/lib/util/rng';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import type { BossEncounterContext, CutsceneActor } from './boss-cutscene';
 

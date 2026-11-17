@@ -701,7 +701,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `vi.stubGlobal('Phaser', …)` — a spec's Phaser comes from
   `phaserModuleMock()`, so add what a subject reads THERE.
 - RNG: `chance()/randInt()/pick()/weightedIndex()` in
-  `features/dungeon/lib/rng.ts`; each consumes exactly one seeded draw
+  `shared/lib/util/rng.ts`; each consumes exactly one seeded draw
   (determinism). A seed hash or a fresh stream is `hashString`/`mulberry32`
   from `@singularity/pmd-contracts`, and a (seed, n) sub-seed — a floor, a
   round — is `rng.ts`'s `mixSeed` — never a new private copy. The copies
@@ -838,7 +838,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   Charter feature (`TOWN_FEATURES`: chat, pond, yard, dojo, restaurant …),
   so a door and its Charter row cannot disagree. Story beats in a scene are
   raised through `StoryDirectorService.moment()`.
-- Home tiers: `clampHomeTier()` / `HOME_TIER_COUNT` (`features/home/config/home.config.ts`)
+- Home tiers: `clampHomeTier()` / `HOME_TIER_COUNT` (`shared/config/home.config.ts`)
   before indexing any `*ByTier` table.
 - Unlock ledger: `prizeSource` is passed explicitly by the call site that
   grants a prize — never derived from the roster entry's origin.

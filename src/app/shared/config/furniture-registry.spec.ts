@@ -1,6 +1,6 @@
-import PERSPECTIVE_BASELINE from '../../../../../docs/art/perspective-redraw-2026-10/acceptance/baseline-registry.json';
-import PERSPECTIVE_PICKS from '../../../../../docs/art/perspective-redraw-2026-10/shortlist.json';
-import { BALANCE } from '../../../shared/config/balance.config';
+import PERSPECTIVE_BASELINE from '../../../../docs/art/perspective-redraw-2026-10/acceptance/baseline-registry.json';
+import PERSPECTIVE_PICKS from '../../../../docs/art/perspective-redraw-2026-10/shortlist.json';
+import { BALANCE } from './balance.config';
 import {
     FURNITURE_REGISTRY,
     allowedRotations,
@@ -9,7 +9,7 @@ import {
     nextRotation,
     rotatedFootprint,
 } from './furniture-registry';
-import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
+import { ITEM_REGISTRY } from './item-registry';
 import {
     MAX_SWATCH_FPS,
     SWATCH_LIST,
@@ -17,19 +17,19 @@ import {
     swatchForRef,
     swatchRef,
     unlockedSwatches,
-} from '../../../shared/config/swatch-registry';
-import type { SwatchDef } from '../../../shared/config/swatch-registry';
-import { DUNGEON_REGISTRY } from '../../dungeon/config/dungeon-registry';
-import { WARES_ART_CATEGORIES, waresCategory } from '../../town/config/shop.config';
-import { CRAFT_STATIONS } from '../../town/config/craft-recipes.config';
-import NEW_FURNITURE from '../../../../../docs/art/new-furniture-2026-10-04.json';
-import NEW_FURNITURE_B from '../../../../../docs/art/new-furniture-2026-10-04-b.json';
-import PROJECTION_AUDIT from '../../../../../docs/art/furniture-projection-audit.json';
-import OBJECTS_MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
-import { artSize, propDrawBox, shadowBox, turnedFrame } from '../lib/furniture-draw';
-import { furniture3dKind } from '../lib/furniture-3d-kind';
-import { JUDGED_SIDE_FACE, isBoxCandidate } from '../lib/projection-audit';
-import { FRONT_REDRAWS, landedArt, shippedFrontRedraw } from '../../../../testing/front-redraw';
+} from './swatch-registry';
+import type { SwatchDef } from './swatch-registry';
+import { DUNGEON_REGISTRY } from './dungeon-registry';
+import { WARES_ART_CATEGORIES, waresCategory } from '../../features/town/config/shop.config';
+import { CRAFT_STATIONS } from './craft-recipes.config';
+import NEW_FURNITURE from '../../../../docs/art/new-furniture-2026-10-04.json';
+import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';
+import PROJECTION_AUDIT from '../../../../docs/art/furniture-projection-audit.json';
+import OBJECTS_MANIFEST from '../../../testing/fixtures/objects-manifest.json';
+import { artSize, propDrawBox, shadowBox, turnedFrame } from '../../features/home/lib/furniture-draw';
+import { furniture3dKind } from '../../features/home/lib/furniture-3d-kind';
+import { JUDGED_SIDE_FACE, isBoxCandidate } from '../../features/home/lib/projection-audit';
+import { FRONT_REDRAWS, landedArt, shippedFrontRedraw } from '../../../testing/front-redraw';
 
 describe('furniture registry (doc 22 §5.1/§8)', () => {
     const all = Object.values(FURNITURE_REGISTRY);

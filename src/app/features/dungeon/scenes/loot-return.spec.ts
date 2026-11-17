@@ -17,7 +17,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../core/services/database/database.testing';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
-import { DUNGEON_REGISTRY } from '../config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { AppEvents } from '../../../shared/events';
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 

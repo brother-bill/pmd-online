@@ -9,7 +9,7 @@ vi.mock('phaser', async () =>
 
 import { TestBed } from '@angular/core/testing';
 import { Tile, TerrainType } from '../dungeon-mystery';
-import { TrapType } from '../../config/trap-table';
+import { TrapType } from '../../../../shared/config/trap-table';
 import { DungeonStateManager } from '../dungeon-state';
 import { DungeonTurnStore } from './dungeon-turn.store';
 import { EntityGrid } from './entity-grid';

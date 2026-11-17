@@ -1,4 +1,4 @@
-import { getDungeonById } from '../../../../config/dungeon-registry';
+import { getDungeonById } from '../../../../../../shared/config/dungeon-registry';
 import {
     WILD_TIERS,
     speciesInTier,

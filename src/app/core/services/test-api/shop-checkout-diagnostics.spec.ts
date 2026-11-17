@@ -8,7 +8,7 @@ import { TurnEngine } from '../../../features/dungeon/lib/turn-system/turn-engin
 import { EntityGrid } from '../../../features/dungeon/lib/turn-system/entity-grid';
 import { createEntityStats } from '../../../features/dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity } from '../../../features/dungeon/lib/turn-system/entity-types';
-import { setGameplayRng } from '../../../features/dungeon/lib/rng';
+import { setGameplayRng } from '../../../shared/lib/util/rng';
 import { DungeonPlayer } from '../../../features/dungeon/lib/dungeon-player/dungeon-player';
 import { KeyTapLatch } from '../../../shared/lib/input/key-tap-latch';
 

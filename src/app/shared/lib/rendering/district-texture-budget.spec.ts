@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
-import { BALANCE } from '../../../../shared/config/balance.config';
+import { BALANCE } from '../../config/balance.config';
 import {
     DistrictTextureLedger,
     districtTextureBudgetBytes,

@@ -12,7 +12,7 @@ import {
 } from './raid-config';
 import { raidForWeekKey, parseRaidWeekKey } from '@singularity/pmd-contracts';
 import { DUNGEON_REGISTRY, bandFloorFor } from './dungeon-registry';
-import { DUNGEON_SPAWN_TABLES } from './dungeon-spawn-tables.generated';
+import { DUNGEON_SPAWN_TABLES } from '../../features/dungeon/config/dungeon-spawn-tables.generated';
 
 describe('raid schedule', () => {
     it("walks the source dungeon's whole banded pool across the raid's floors", () => {

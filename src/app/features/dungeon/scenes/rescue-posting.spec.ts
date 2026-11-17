@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { DungeonScene } from './dungeon.scene';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
-import { DUNGEON_REGISTRY } from '../config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import type { RescuePostResult } from '../services/rescue.service';
 
 describe('posting an SOS keeps the satchel', () => {

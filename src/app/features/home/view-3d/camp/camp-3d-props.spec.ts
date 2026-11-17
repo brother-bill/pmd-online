@@ -5,7 +5,7 @@ import type { PlotFacts } from '../../services/camp-3d-walk.service';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
-import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { CELL_PX } from '../../lib/furniture-draw';
 import { flowerLook, plantedFlower, type FlowerState } from '../../lib/garden';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../lib/placement';

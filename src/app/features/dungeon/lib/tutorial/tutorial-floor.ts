@@ -2,7 +2,7 @@ import { FloorLayout, HiddenStairsType, TerrainType } from '../dungeon-mystery';
 import type { FloorProperties, Tile } from '../dungeon-mystery';
 import { isReachableOnFoot } from '../dungeon-generator/floor-reachability';
 import type { GridPoint } from '../dungeon-generator/floor-reachability';
-import { hash32, mixSeed } from '../rng';
+import { hash32, mixSeed } from '../../../../shared/lib/util/rng';
 import { DungeonPathfinder } from '../turn-system/dungeon-pathfinder';
 import { ALLY_SPAWN_OFFSETS, CARDINAL_FIRST_OFFSETS, chebyshev } from '../grid-util';
 

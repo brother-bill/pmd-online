@@ -1,7 +1,7 @@
 import { BALANCE } from '../../config/balance.config';
 import { getItemDef } from '../../config/item-registry';
 import type { MinimapReveal } from '../../config/item-registry';
-import { statLabel } from '../../../features/dungeon/lib/turn-system/stat-label';
+import { statLabel } from '../log-line/stat-label';
 import { STATUS_META } from '../../../features/dungeon/lib/turn-system/status-engine';
 import { createRosterStats } from '../../../features/dungeon/lib/turn-system/entity-stats-factory';
 import {
@@ -12,8 +12,8 @@ import {
 } from '../../../features/dungeon/lib/turn-system/iq-skills';
 import { weatherChipImmune } from '../../../features/dungeon/lib/turn-system/weather-rules';
 import type { EntityStatus } from '../../../features/dungeon/lib/turn-system/entity-types';
-import { logLine } from '../../../features/dungeon/lib/turn-system/log-line';
-import type { LogLine } from '../../../features/dungeon/lib/turn-system/log-line';
+import { logLine } from '../log-line/log-line';
+import type { LogLine } from '../log-line/log-line';
 import {
     DEFAULT_PMD_STAT_STAGES,
     getPMDAbilityDesc,

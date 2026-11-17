@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FURNITURE_REGISTRY, getFurnitureDef } from '../config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
 import { propKey } from './interior-set';
 import { PlotScene } from './plot.scene';

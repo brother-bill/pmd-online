@@ -1,4 +1,4 @@
-import { randInt } from '../../../features/dungeon/lib/rng';
+import { randInt } from '../util/rng';
 import type { MinigameCell, MinigameDef, MinigameOutcome, MinigameView } from './minigame-def';
 
 /**

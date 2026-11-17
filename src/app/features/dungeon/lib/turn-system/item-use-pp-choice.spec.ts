@@ -12,7 +12,7 @@ import { StatusEngine } from './status-engine';
 import { PPTracker } from './pp-tracker';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { DungeonTurnStore } from './dungeon-turn.store';
-import { entityRef, toLogLine, type LogLine, type LogParams } from './log-line';
+import { entityRef, toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 
 /**
  * "Restore which move?" — the engine half (owner, 2026-09-22).

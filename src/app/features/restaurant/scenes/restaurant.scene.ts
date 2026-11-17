@@ -96,7 +96,7 @@ import { KitchenLink } from './kitchen-link';
 import { RestaurantSessionService } from '../services/restaurant-session.service';
 import { framesFlow } from '../services/restaurant-session';
 import { RestaurantLobbyService } from '../services/restaurant-lobby.service';
-import { MapPreviewStateService } from '../../dev-tools/services/map-preview-state.service';
+import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 import { TownLightingService } from '../../town/services/town-lighting.service';
 import { lightingPhaseAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { CafeAmbience } from './ambience/cafe-ambience';

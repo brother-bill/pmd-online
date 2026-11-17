@@ -5,7 +5,7 @@ import { openHubMenu, hubMenuRow } from '../helpers/hub-menu';
 import { controlsUnderDock } from '../helpers/hud-dock';
 import { advanceReadyLine } from '../helpers/tutorial-story';
 import { leanInto, requirePlayerPos, waitForPlayerControl } from '../helpers/walk';
-import { getFurnitureDef } from '../../src/app/features/home/config/furniture-registry';
+import { getFurnitureDef } from '../../src/app/shared/config/furniture-registry';
 
 /**
  * The home editor's 2D/3D toggle (ticket #1583) — its browser seams: the

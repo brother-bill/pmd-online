@@ -10,14 +10,14 @@ vi.mock('phaser', async () =>
 import { TestBed } from '@angular/core/testing';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { TrapType } from '../../config/trap-table';
+import { TrapType } from '../../../../shared/config/trap-table';
 import { createEntityStats } from './entity-stats-factory';
 import { DungeonTurnStore } from './dungeon-turn.store';
 import { ItemUseHandler } from './item-use-handler';
 import { heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { StatusEngine } from './status-engine';
 import { TrapEffectHandler } from './trap-effect-handler';
-import { setGameplayRng } from '../rng';
+import { setGameplayRng } from '../../../../shared/lib/util/rng';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { pushLog } from '../../../../../testing/log-text';
 

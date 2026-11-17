@@ -18,7 +18,7 @@
  * dungeon because the tables are static.
  */
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { getDungeonById, type SpawnEntry } from '../../config/dungeon-registry';
+import { getDungeonById, type SpawnEntry } from '../../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../config/dungeon-spawn-tables.generated';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 

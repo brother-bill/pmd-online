@@ -18,10 +18,10 @@ import {
     trapDisplayName,
     trapObjectKey,
     trapPoolForBand,
-} from '../../config/trap-table';
+} from '../../../../shared/config/trap-table';
 import { OBJECT_CONFIGS } from '../../../../shared/types/dungeon-object-types';
 import { DungeonStateManager } from '../dungeon-state';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { createEntityStats } from './entity-stats-factory';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';

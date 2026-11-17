@@ -56,7 +56,7 @@ main quest" framing is superseded by the owner's 2026-11-03 decision below.
 
 ## Dungeon registry (new data module)
 
-New file: `features/dungeon/config/dungeon-registry.ts` — a single typed array of 104
+New file: `shared/config/dungeon-registry.ts` — a single typed array of 104
 entries, the authoritative source for everything below. This replaces the
 hard-coded `FloorProperties` in `dungeon-generator.ts` (the existing
 `// todo map to ui inputs`) and the debug `availableMaps` list as the source

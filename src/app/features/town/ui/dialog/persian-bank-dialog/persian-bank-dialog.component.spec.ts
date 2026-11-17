@@ -11,7 +11,7 @@ import { HomeService } from '../../../../home/services/home.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
-import { HOME_TIERS } from '../../../../home/config/home.config';
+import { HOME_TIERS } from '../../../../../shared/config/home.config';
 
 /**
  * The west-road deeds (owner, 2026-11-04): "The prices aren't aligned with

@@ -17,7 +17,7 @@ import { HomeRoomsDialogComponent, type HomeRoomsData } from '../ui/dialog/home-
 import { Injector, effect, inject, signal, untracked } from '@angular/core';
 import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { SceneLoadCancelled } from '../../dungeon/lib/scene-load-visit';
+import { SceneLoadCancelled } from '../../../core/scenes/base/scene-load-visit';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { StoryTextDialogComponent, type StoryTextData, type StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { WALKER_BODY_PX, walkerBodyBox } from '../../../shared/class/walker-body';
@@ -61,7 +61,7 @@ import type { MountedAnimLayer } from '../../town/scenes/district/district-anim-
 import { mountAnimLayer } from '../../town/scenes/district/district-anim-layer';
 import { campScenery } from './camp-scenery';
 import { HomeTerrainService } from '../services/home-terrain.service';
-import { MapPreviewStateService } from '../../dev-tools/services/map-preview-state.service';
+import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 import { DEFAULT_TERRAIN, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
 import { drawableHouse, houseForTier } from '../../../shared/config/house-registry';
@@ -150,8 +150,8 @@ import {
     animationsForMoves,
 } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
-import { FURNITURE_REGISTRY, getFurnitureDef } from '../config/furniture-registry';
-import type { FurnitureDef } from '../config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     EXTERIOR_ID,
     TENT_ROOM_ID,

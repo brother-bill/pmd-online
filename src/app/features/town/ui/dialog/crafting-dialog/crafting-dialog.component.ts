@@ -12,8 +12,8 @@ import { ItemIconComponent } from '../../../../../shared/components/item-icon/it
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { wardrobeKey } from '../../../../../shared/config/accessories.config';
-import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../../config/craft-recipes.config';
-import type { CraftOutput, CraftRecipeDef, CraftStationId } from '../../../config/craft-recipes.config';
+import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../../../../shared/config/craft-recipes.config';
+import type { CraftOutput, CraftRecipeDef, CraftStationId } from '../../../../../shared/config/craft-recipes.config';
 import { craftability, craftCounts, recipeNeeds } from '../../../lib/crafting/craft-resolver';
 import type { Craftability } from '../../../lib/crafting/craft-resolver';
 import { CraftingService } from '../../../services/crafting.service';

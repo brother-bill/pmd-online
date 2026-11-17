@@ -25,7 +25,7 @@ import {
     type DungeonDef,
     type SpawnEntry,
     type ThemeTag,
-} from '../src/app/features/dungeon/config/dungeon-registry.ts';
+} from '../src/app/shared/config/dungeon-registry.ts';
 import { hasSprite } from '../src/app/features/dev-tools/config/sprite-coverage.ts';
 import { readFaqSource } from './faq-source.ts';
 

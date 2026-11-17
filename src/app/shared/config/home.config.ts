@@ -1,4 +1,4 @@
-import { BALANCE } from '../../../shared/config/balance.config';
+import { BALANCE } from './balance.config';
 
 /**
  * Home-building tiers (doc 22 §1–§4). Persian sells each deed in order:

@@ -29,7 +29,7 @@ import { PartySessionService } from '../../../../multiplayer/services/party-sess
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { HOME_VISIBILITIES } from '../../../lib/home-snapshot';
 import type { HomeVisibility } from '../../../lib/home-snapshot';
-import { HOME_TIERS, clampHomeTier } from '../../../config/home.config';
+import { HOME_TIERS, clampHomeTier } from '../../../../../shared/config/home.config';
 import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import type { RankBadgeView } from '../../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';

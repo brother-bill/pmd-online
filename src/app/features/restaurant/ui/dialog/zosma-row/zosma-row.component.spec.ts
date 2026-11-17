@@ -11,7 +11,7 @@ import {
 import { WorldDirectoryService } from '../../../../multiplayer/services/world-directory.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { PopulationService } from '../../../../multiplayer/services/population.service';
-import type { Population } from '../../../../multiplayer/lib/presence/population';
+import type { Population } from '../../../../../shared/lib/population/population';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { ZosmaRowComponent } from './zosma-row.component';
 

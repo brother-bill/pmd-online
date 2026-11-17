@@ -16,7 +16,7 @@ import { EntityGrid } from '../turn-system/entity-grid';
 import { createEntityStats } from '../turn-system/entity-stats-factory';
 import { CombatResolver } from '../turn-system/combat-resolver';
 import type { DungeonEntity, TurnEngineContext } from '../turn-system/entity-types';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { TownRecordsService } from '../../../town/services/town-records.service';
 import { emptyDojoRecord } from '../../../restaurant/lib/economy/dojo-tickets';

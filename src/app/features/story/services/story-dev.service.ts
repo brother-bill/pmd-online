@@ -3,7 +3,7 @@ import { buildGameOverview } from './game-overview';
 import type { OverviewSection } from './game-overview';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
-import { DUNGEON_REGISTRY, getDungeonById, recommendedLevel } from '../../dungeon/config/dungeon-registry';
+import { DUNGEON_REGISTRY, getDungeonById, recommendedLevel } from '../../../shared/config/dungeon-registry';
 import { BOSS_ENCOUNTERS, GUARDIAN_TEMPLATE, GUARDIAN_TEMPLATE_SHORT, bossFirstMetFlag } from '../../dungeon/config/boss-encounters.config';
 import { STORY_QUESTS, getStoryQuest, storyQuestToMission } from '../config/story-quests';
 import type { StoryQuestDef } from '../config/story-quests';
@@ -59,9 +59,9 @@ import { JIRACHI_WEEK_LENGTH, jirachiDayBeat, previousGameDay } from '../lib/jir
 import type { JirachiWeekState } from '../lib/jirachi-week';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
-import { MapPreviewStateService } from '../../dev-tools/services/map-preview-state.service';
+import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 import type { MapPreviewSceneKey } from '../../dev-tools/config/map-preview-registry';
-import { StoryDevStateService } from './story-dev-state.service';
+import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
 
 /** Why an action was refused, as the panel says it. */
 export type StoryDevRefusal =

@@ -3,7 +3,7 @@ import { buildSecretRoom } from './secret-room-builder';
 import { DungeonStateManager } from '../dungeon-state';
 import { isReachableOnFoot } from '../dungeon-generator/floor-reachability';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { floorSeedFrom } from '../rng';
+import { floorSeedFrom } from '../../../../shared/lib/util/rng';
 
 /**
  * The secret room (doc 30 §1.3) — where a hidden staircase leads. One safe

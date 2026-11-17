@@ -11,7 +11,7 @@ import {
     rememberFrontDoorSource,
     scheduleFrontDoorRelease,
 } from './front-door-textures';
-import { districtTextureLedger, textureBudgetReport } from '../../features/town/scenes/district/district-texture-budget';
+import { districtTextureLedger, textureBudgetReport } from '../../shared/lib/rendering/district-texture-budget';
 
 vi.mock('phaser', async () => (await import('../../../testing/phaser.mock')).phaserModuleMock());
 

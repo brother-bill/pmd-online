@@ -32,7 +32,7 @@ import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
 import { TownLightingService } from '../../../town/services/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
-import { getFurnitureDef } from '../../config/furniture-registry';
+import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { HOME_3D_WALK } from '../../config/home-3d-walk.config';
 import { HOME_3D } from '../../config/home-3d.config';

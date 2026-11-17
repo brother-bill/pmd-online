@@ -1,4 +1,4 @@
-import { CRAFT_RECIPES } from '../../../features/town/config/craft-recipes.config';
+import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
 import { BALANCE } from '../../config/balance.config';
 import { ITEM_REGISTRY } from '../../config/item-registry';
 import {

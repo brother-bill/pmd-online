@@ -69,7 +69,7 @@ import type { PMDBeamShape } from '../../../shared/lib/pokemon-data';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import type { DojoRuleset } from './dojo-ruleset';
 import type { DungeonMissionPlan } from '../../dungeon/lib/missions/run-missions';
-import type { LogLine } from '../../dungeon/lib/turn-system/log-line';
+import type { LogLine } from '../../../shared/lib/log-line/log-line';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 export interface GridPos {

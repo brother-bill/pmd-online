@@ -23,7 +23,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { DecoyEntity } from './decoy-entity';
 import { EntityGrid } from './entity-grid';
 import { TurnEngine } from './turn-engine';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { DungeonEntity, EntityStatus, StatusType, TurnEngineContext } from './entity-types';
 import { pushLog } from '../../../../../testing/log-text';

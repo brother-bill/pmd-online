@@ -1,6 +1,6 @@
 import { cropOf } from '../../../shared/config/crops.config';
 import { WEEDS_FURNITURE_ID, flowerSpeciesOf } from '../../../shared/config/flower-genetics';
-import type { FurnitureDef } from '../config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { headingToQuarterTurn, quantizeHeading } from '../../dungeon/lib/heading';
 
 /**

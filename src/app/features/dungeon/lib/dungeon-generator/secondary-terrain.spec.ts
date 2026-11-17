@@ -3,9 +3,9 @@ import { TerrainType } from '../dungeon-mystery';
 import type { FloorProperties, Tile } from '../dungeon-mystery';
 import { DungeonGenerator, floorGenerationProps, floorHasHiddenStairs } from './dungeon-generator';
 import { isReachableOnFoot } from './floor-reachability';
-import { floorSeedFrom } from '../rng';
+import { floorSeedFrom } from '../../../../shared/lib/util/rng';
 import { BALANCE, getSecondaryTerrainDensity } from '../../../../shared/config/balance.config';
-import { DUNGEON_REGISTRY } from '../../config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import { secondaryTerrainFor } from '../../config/secondary-terrain.config';
 
 /**

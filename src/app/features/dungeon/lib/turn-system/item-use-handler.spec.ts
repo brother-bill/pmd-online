@@ -15,11 +15,11 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import { logText } from '../../../../../testing/log-text';
-import { entityRef, toLogLine, type LogLine, type LogParams } from './log-line';
+import { entityRef, toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 
 import { resolvePartyItem } from './party-strike-resolver';
 import { applyCombatSheet, RemotePeerEntity } from './remote-peer-entity';
-import { gameplayRng, seedGameplayRng } from '../rng';
+import { gameplayRng, seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { FloorHost } from '../../../multiplayer/lib/floor-host';
 import { initialFloorState, upsertPeer } from '../../../multiplayer/lib/floor-state';

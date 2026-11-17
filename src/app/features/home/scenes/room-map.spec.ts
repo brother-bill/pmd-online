@@ -12,7 +12,7 @@ import {
 import { CELL_PX, WALL_FACE_PX, cellToWorld, worldToCell } from '../lib/furniture-draw';
 import { roomBlocked, roomDoor, tentRoom } from '../lib/placement';
 import type { RoomLayout, PlacedItem } from '../lib/placement';
-import { getFurnitureDef } from '../config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
 

@@ -15,7 +15,7 @@ import {
     type BeamLayerName,
     type SheetCategory,
     type SheetEntry,
-} from './sheet-manifest';
+} from '../../../../shared/lib/rendering/sheet-manifest';
 
 /**
  * The dump carries NO timing for these categories (doc 30 §3), so every

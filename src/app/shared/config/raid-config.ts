@@ -1,8 +1,8 @@
 import { RAID_FLOORS } from '@singularity/pmd-contracts';
 import type { RaidWeek } from '@singularity/pmd-contracts';
 export type { RaidWeek } from '@singularity/pmd-contracts';
-import { MAX_LEVEL } from '../../../shared/types/pokemon';
-import { BALANCE } from '../../../shared/config/balance.config';
+import { MAX_LEVEL } from '../types/pokemon';
+import { BALANCE } from './balance.config';
 import { DUNGEON_REGISTRY, enemyLevelForFloor } from './dungeon-registry';
 import type { DungeonDef } from './dungeon-registry';
 

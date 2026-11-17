@@ -3,8 +3,8 @@ import { DungeonScene } from './dungeon.scene';
 import { BossFloor } from './boss-floor';
 import type { BossEncounterContext } from './boss-cutscene';
 import { bossEncounter, GUARDIAN_TEMPLATE_SHORT } from '../config/boss-encounters.config';
-import { getDungeonById } from '../config/dungeon-registry';
-import { setGameplayRng, resetGameplayRng } from '../lib/rng';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { setGameplayRng, resetGameplayRng } from '../../../shared/lib/util/rng';
 import { of } from 'rxjs';
 
 const proto = DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;

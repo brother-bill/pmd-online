@@ -5,7 +5,7 @@ import { ProgressService } from '../../../core/services/progress/progress.servic
 import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import type { PmdProgress } from '../../../core/services/database/database.service';
-import { getDungeonByIndex } from '../../dungeon/config/dungeon-registry';
+import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 
 /**
  * The web, end to end over the real `ProgressService` and a fake RxDB: a

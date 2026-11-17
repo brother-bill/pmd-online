@@ -4,7 +4,7 @@ import { DungeonScene } from './dungeon.scene';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { RemotePeerEntity } from '../lib/turn-system/remote-peer-entity';
 import type { DungeonEntity, GridPosition } from '../lib/turn-system/entity-types';
-import { logLine } from '../lib/turn-system/log-line';
+import { logLine } from '../../../shared/lib/log-line/log-line';
 
 /**
  * The PMD swap, scene half (doc 10 §3.1, owner report 2026-09-22): the host

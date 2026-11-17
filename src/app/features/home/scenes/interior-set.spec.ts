@@ -19,8 +19,8 @@ import {
     type FakePhaserScene,
 } from '../../../../testing/phaser-scene.fake';
 import OBJECTS_MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
-import { getFurnitureDef } from '../config/furniture-registry';
-import type { FurnitureDef } from '../config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { CELL_PX, WALL_FACE_PX, propDepth } from '../lib/furniture-draw';
 import { roomDoor } from '../lib/placement';
 import type { PlacedItem, RoomLayout } from '../lib/placement';

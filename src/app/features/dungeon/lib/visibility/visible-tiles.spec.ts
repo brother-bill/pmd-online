@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { darkened, darknessForFloor, DUNGEON_REGISTRY } from '../../config/dungeon-registry';
-import type { DarknessLevel } from '../../config/dungeon-registry';
+import { darkened, darknessForFloor, DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
+import type { DarknessLevel } from '../../../../shared/config/dungeon-registry';
 import { HALL_ROOM_INDEX, isVisible, visibleTiles, type VisibilityState } from './visible-tiles';
 
 /**

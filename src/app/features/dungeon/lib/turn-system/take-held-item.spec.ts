@@ -14,7 +14,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { DungeonTurnStore } from './dungeon-turn.store';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import type { DungeonEntity, EntityAction } from './entity-types';
-import { entityRef } from './log-line';
+import { entityRef } from '../../../../shared/lib/log-line/log-line';
 
 /**
  * Take (ticket #3111): a `takeItem` action lifts a party member's held item

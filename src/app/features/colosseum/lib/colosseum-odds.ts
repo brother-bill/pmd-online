@@ -1,4 +1,4 @@
-import { mixSeed } from '../../dungeon/lib/rng';
+import { mixSeed } from '../../../shared/lib/util/rng';
 import { ColosseumSim } from './colosseum-sim';
 import type { ColosseumKits, ColosseumMatchup } from './colosseum-types';
 

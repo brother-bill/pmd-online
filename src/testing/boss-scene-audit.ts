@@ -33,7 +33,7 @@
 
 import { GAME_HEIGHT, gameWidthForViewport } from '../app/core/components/phaser-game/game-aspect';
 import { BALANCE } from '../app/shared/config/balance.config';
-import { DUNGEON_REGISTRY } from '../app/features/dungeon/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../app/shared/config/dungeon-registry';
 import { DungeonConfig, tileToWorld } from '../app/features/dungeon/config/dungeon.config';
 import { computeUiScaleVars, isPhoneLayout } from '../app/shared/config/ui-scale.config';
 import { arenaSlotsAround, buildBossArena } from '../app/features/dungeon/lib/boss/boss-arena-builder';

@@ -1,5 +1,5 @@
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { logLine, type LogEntityRef, type LogLine } from './log-line';
+import { logLine, type LogEntityRef, type LogLine } from '../../../../shared/lib/log-line/log-line';
 
 /**
  * Take (ticket #3111): a party member's held item goes back into the bag,

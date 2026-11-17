@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { randInt } from '../../../dungeon/lib/rng';
+import { randInt } from '../../../../shared/lib/util/rng';
 import type { LightingPhase } from '../../../../shared/lib/lighting/lighting-clock';
 import type { MapPoint } from './district-map';
 

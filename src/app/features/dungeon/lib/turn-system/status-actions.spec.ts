@@ -28,7 +28,7 @@ import { TurnEngine } from './turn-engine';
 import { createEntityStats } from './entity-stats-factory';
 import { addTimedTravelSpeed } from './travel-speed';
 import { pushLog } from '../../../../../testing/log-text';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { DungeonEntity, EntityAction, EntityStatus, StatusType, TurnEngineContext } from './entity-types';
 

@@ -8,7 +8,7 @@ import { SceneService } from '../../../core/services/scene/scene.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { sameSaveContent } from '../../../core/services/sync/save-content';
-import { MapPreviewStateService } from './map-preview-state.service';
+import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 
 /** The slice of a live scene a preview moves through (`BaseScene`). */
 export interface MapPreviewScene {

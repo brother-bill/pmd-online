@@ -10,7 +10,7 @@ import DEEPGREEN from '../../../../testing/fixtures/zone-mt-deepgreen-obstacles.
 import { mapReach } from '../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../testing/station-reach';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getFurnitureDef } from '../config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { HOUSES } from '../../../shared/config/house-registry';
 import { CELL_PX } from '../lib/furniture-draw';
 import { EXTERIOR_ID, exteriorSize, validatePlacement } from '../lib/placement';

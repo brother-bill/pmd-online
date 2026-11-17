@@ -5,7 +5,7 @@ import {
     clampSpawnLevel,
     dungeonLevel,
     enemyLevelForFloor,
-} from './dungeon-registry';
+} from '../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from './dungeon-spawn-tables.generated';
 
 /**

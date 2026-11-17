@@ -26,11 +26,11 @@ import { PmdDialogScrollDirective } from '../../../../../shared/components/dialo
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { GateMapComponent } from '../../../../town/ui/world-map/gate-map.component';
 import { storyLayer, type StoryLayerView } from '../../../../town/ui/world-map/story-layer';
-import type { DungeonDef } from '../../../config/dungeon-registry';
-import { DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
+import type { DungeonDef } from '../../../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
 import { BOARD } from '../../../../../shared/config/balance.config';
-import { PIT_ID } from '../../../config/pit-config';
-import { RAID_ID } from '../../../config/raid-config';
+import { PIT_ID } from '../../../../../shared/config/pit-config';
+import { RAID_ID } from '../../../../../shared/config/raid-config';
 import { REGIONS, dungeonIdsInRegion, getRegion, placementFor } from '../../../../town/config/regions.config';
 import { WORLD_MAP_PIT_NODE, WORLD_MAP_RAID_NODE } from '../../../../town/config/world-map.config';
 import { activeGateEvents, type ActiveGateEvent } from '../../../config/gate-events';

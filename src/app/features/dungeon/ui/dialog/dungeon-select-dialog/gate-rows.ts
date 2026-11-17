@@ -1,4 +1,4 @@
-import type { DungeonDef } from '../../../config/dungeon-registry';
+import type { DungeonDef } from '../../../../../shared/config/dungeon-registry';
 import {
     DUNGEON_REGISTRY,
     bossLevel,
@@ -6,13 +6,13 @@ import {
     enemyLevelForFloor,
     getDungeonById,
     rankBand,
-} from '../../../config/dungeon-registry';
+} from '../../../../../shared/config/dungeon-registry';
 import type { RegionDef, ThreadDef } from '../../../../town/config/regions.config';
 import { placementFor, threadsInRegion } from '../../../../town/config/regions.config';
 import type { LockReason } from '../../../../story/lib/progression/unlock';
 import { lockReasonLabel } from '../../../../story/lib/progression/lock-reason-label';
-import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_NAME } from '../../../config/pit-config';
-import { RAID_FLOORS, RAID_ID, raidBossLevel, raidEnemyLevel } from '../../../config/raid-config';
+import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_NAME } from '../../../../../shared/config/pit-config';
+import { RAID_FLOORS, RAID_ID, raidBossLevel, raidEnemyLevel } from '../../../../../shared/config/raid-config';
 
 /**
  * The dungeon gate's ROW BUILDERS, extracted from the retired

@@ -7,7 +7,7 @@ import {
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { FURNITURE_SETS } from '../config/furniture-sets.config';
-import { getFurnitureDef } from '../config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';
 import type { RoomLayout } from '../lib/placement';
 import en from '../../../../../public/i18n/en.json';

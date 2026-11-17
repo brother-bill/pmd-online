@@ -10,7 +10,7 @@ vi.mock('phaser', async () =>
 import { describe, expect, it } from 'vitest';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { POKE_MONEY_ITEM_ID } from '../../../../shared/config/item-registry';
-import { TrapType } from '../../config/trap-table';
+import { TrapType } from '../../../../shared/config/trap-table';
 import { pushLog, pushLogKeys } from '../../../../../testing/log-text';
 import type { Tile } from '../dungeon-mystery';
 import { DungeonStateManager } from '../dungeon-state';

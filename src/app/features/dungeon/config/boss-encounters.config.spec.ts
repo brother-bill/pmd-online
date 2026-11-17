@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { DUNGEON_REGISTRY, getDungeonById, getDungeonByIndex } from './dungeon-registry';
+import { DUNGEON_REGISTRY, getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import { StoryScript } from '../../story/lib/story-script';
 import { BIDOOF_SAVINGS_CHOICE_ID, playBossIntro } from '../scenes/boss-cutscene';
 import type { BossEncounterContext } from '../scenes/boss-cutscene';

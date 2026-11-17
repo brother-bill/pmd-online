@@ -1,6 +1,6 @@
-import { MapPreviewStateService } from '../../../features/dev-tools/services/map-preview-state.service';
+import { MapPreviewStateService } from '../dev-state/map-preview-state.service';
 import { WorldMapService } from '../../../features/town/services/world-map.service';
-import { StoryDevStateService } from '../../../features/story/services/story-dev-state.service';
+import { StoryDevStateService } from '../dev-state/story-dev-state.service';
 import { StoryDevService } from '../../../features/story/services/story-dev.service';
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import { liveWalker, type SceneWalker } from './live-walker';
@@ -26,7 +26,7 @@ import type { Mission, PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DungeonTurnStore } from '../../../features/dungeon/lib/turn-system/dungeon-turn.store';
 import type { WeatherType } from '../../../features/dungeon/lib/turn-system/dungeon-turn.store';
 import type { EntityAction, StatusType, TurnMessage } from '../../../features/dungeon/lib/turn-system/entity-types';
-import { translateLine } from '../../../features/dungeon/lib/turn-system/log-line';
+import { translateLine } from '../../../shared/lib/log-line/log-line';
 import type { EventBus as EventBusType } from '../../../shared/events/event-bus';
 import type { AppEvents as AppEventsType } from '../../../shared/events/event-types';
 // Same rule as the store above: reach into the FILES, not the turn-system
@@ -40,8 +40,8 @@ import { ProgressService } from '../progress/progress.service';
 import { ProgressionService } from '../../../features/story/services/progression.service';
 import { StoryStateService } from '../../../features/story/services/story-state.service';
 import { DungeonRunService } from '../../../features/dungeon/services/dungeon-run.service';
-import { getDungeonById, getDungeonByIndex } from '../../../features/dungeon/config/dungeon-registry';
-import type { DarknessLevel } from '../../../features/dungeon/config/dungeon-registry';
+import { getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
+import type { DarknessLevel } from '../../../shared/config/dungeon-registry';
 import { sceneHasHubMenu } from '../../../shared/config/scene-registry';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import { DatabaseService } from '../database/database.service';
@@ -50,7 +50,7 @@ import { AssetService } from '../asset.service';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { UiSettingsService } from '../ui-settings/ui-settings.service';
-import { districtTextureLedger, textureBudgetReport } from '../../../features/town/scenes/district/district-texture-budget';
+import { districtTextureLedger, textureBudgetReport } from '../../../shared/lib/rendering/district-texture-budget';
 import { frontDoorResidentBytes } from '../../boot/front-door-textures';
 import { spriteLoadMeter } from '../../../features/dungeon/lib/dungeon-player/sprite-load-meter';
 import { ACCESSORIES } from '../../../shared/config/accessories.config';
@@ -3467,7 +3467,7 @@ export class TestApiService implements TestApiHookSink {
              */
             titleNumbers: async () => {
                 const wiki = await import('../../../features/wiki/wiki.content');
-                const { DUNGEON_REGISTRY } = await import('../../../features/dungeon/config/dungeon-registry');
+                const { DUNGEON_REGISTRY } = await import('../../../shared/config/dungeon-registry');
                 const { allPokemonList } = await import('../../../shared/config/pokemon.config');
                 const { REGIONS } = await import('../../../features/town/config/regions.config');
                 return {

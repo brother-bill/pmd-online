@@ -6,7 +6,7 @@ import {
     rollBite,
     type CatchRollContext,
 } from './fishing-roll';
-import { resetGameplayRng, seedGameplayRng, setGameplayRng } from '../../dungeon/lib/rng';
+import { resetGameplayRng, seedGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
 
 function entry(species: string, dexNo: number, extra: Partial<FishPoolEntry> = {}): FishPoolEntry {
     return { species, dexNo, bst: 300, baseSizeCm: 90, ...extra };

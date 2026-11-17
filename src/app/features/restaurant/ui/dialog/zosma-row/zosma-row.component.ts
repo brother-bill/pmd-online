@@ -18,7 +18,7 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { PopulationService } from '../../../../multiplayer/services/population.service';
-import { populationStats } from '../../../../multiplayer/lib/presence/population';
+import { populationStats } from '../../../../../shared/lib/population/population';
 import { zosmaRowView, type ZosmaRowView } from './zosma-row-view';
 import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 

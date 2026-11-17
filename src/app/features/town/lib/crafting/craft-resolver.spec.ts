@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CraftRecipeDef } from '../../config/craft-recipes.config';
-import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
+import type { CraftRecipeDef } from '../../../../shared/config/craft-recipes.config';
+import { CRAFT_RECIPES } from '../../../../shared/config/craft-recipes.config';
 import { craftability, craftCounts, recipeNeeds, spendPlan } from './craft-resolver';
 
 /** Doc 53 §3.4's refusals and spend order, on a recipe with two inputs and two tools. */

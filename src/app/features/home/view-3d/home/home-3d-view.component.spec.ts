@@ -14,7 +14,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TownLightingService } from '../../../town/services/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
-import { getFurnitureDef, type FurnitureDef } from '../../config/furniture-registry';
+import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import type { PlacedItem, RoomLayout } from '../../lib/placement';
 import { ThreeQualitySettingService } from '../../../../shared/lib/three/three-quality.service';
 import { home3dCursorRect, home3dPiece, home3dPieceTop } from './home-3d-layout';

@@ -1,4 +1,4 @@
-import { FURNITURE_REGISTRY, getFurnitureDef } from '../config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { WEEDS_FURNITURE_ID, isFlowerRow } from '../../../shared/config/flower-genetics';
 import { CROPS } from '../../../shared/config/crops.config';
 import { headingPose, isGardenPiece, placementCoord, quantizeTile, snapPlacementCoord } from './placement-pose';

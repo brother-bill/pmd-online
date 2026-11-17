@@ -13,7 +13,7 @@ import { AppEvents, EventBus } from '../../../../shared/events';
 import { COLUMN_LIFT_TILES } from '../../../../shared/config/column-vfx.config';
 import { Tile, TerrainType } from '../dungeon-mystery';
 import { DungeonStateManager } from '../dungeon-state';
-import { setGameplayRng, resetGameplayRng } from '../rng';
+import { setGameplayRng, resetGameplayRng } from '../../../../shared/lib/util/rng';
 import { EntityGrid } from './entity-grid';
 import { ItemUseHandler } from './item-use-handler';
 import { TileInteractionHandler } from './tile-interaction-handler';

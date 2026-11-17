@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { logLine, translateLine, type LogLine } from './log-line';
+import { logLine, translateLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 
 /**
  * The dungeon log speaks the player's language (doc 30 §1.7).

@@ -11,7 +11,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { DungeonRunService } from '../../../services/dungeon-run.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
-import { DUNGEON_REGISTRY, getDungeonById } from '../../../config/dungeon-registry';
+import { DUNGEON_REGISTRY, getDungeonById } from '../../../../../shared/config/dungeon-registry';
 import {
     RESCUE_CODE_ALPHABET,
     RESCUE_CODE_LENGTH,

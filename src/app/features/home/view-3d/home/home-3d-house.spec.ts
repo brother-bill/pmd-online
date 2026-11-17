@@ -7,7 +7,7 @@ import DAY_ATLAS from '../../../../../../docs/art/house-redraw-2015/accepted/Hou
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D } from '../../config/home-3d.config';
 import { getHouse } from '../../../../shared/config/house-registry';
-import type { SheetEntry } from '../../../dungeon/lib/sheets/sheet-manifest';
+import type { SheetEntry } from '../../../../shared/lib/rendering/sheet-manifest';
 import { resolveHouseVisual, type ResolvedHouseVisual } from '../../lib/house-visual';
 import { EXTERIOR_ID, type RoomLayout } from '../../lib/placement';
 import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';

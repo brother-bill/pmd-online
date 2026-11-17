@@ -3,14 +3,14 @@ import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { MakeRoomDialogComponent, type MakeRoomData } from './make-room-dialog.component';
-import { SaveService } from '../../../../../core/services/save/save.service';
-import { SyncService } from '../../../../../core/services/sync/sync.service';
-import { DatabaseService } from '../../../../../core/services/database/database.service';
-import { fakeDatabaseService } from '../../../../../core/services/database/database.testing';
-import { rankForRp } from '../../../lib/progression';
-import { BALANCE } from '../../../../../shared/config/balance.config';
-import { ITEM_REGISTRY } from '../../../../../shared/config/item-registry';
-import { enText } from '../../../../../../testing/en-pack';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { SyncService } from '../../../../core/services/sync/sync.service';
+import { DatabaseService } from '../../../../core/services/database/database.service';
+import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
+import { rankForRp } from '../../../../features/dungeon/lib/progression';
+import { BALANCE } from '../../../config/balance.config';
+import { ITEM_REGISTRY } from '../../../config/item-registry';
+import { enText } from '../../../../../testing/en-pack';
 
 /**
  * The make-room panel, rendered against the REAL en.json — so a dropped

@@ -1,7 +1,7 @@
 import type { TypeName } from '@pkmn/data';
-import type { DungeonDef } from '../../../config/dungeon-registry';
-import { recommendedLevel } from '../../../config/dungeon-registry';
-import { RAID_DUNGEON_LEVEL } from '../../../config/raid-config';
+import type { DungeonDef } from '../../../../../shared/config/dungeon-registry';
+import { recommendedLevel } from '../../../../../shared/config/dungeon-registry';
+import { RAID_DUNGEON_LEVEL } from '../../../../../shared/config/raid-config';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { previewLevelSync } from '../../../lib/dojo/level-sync';
 import { firstClearLevelCap } from '../../../lib/progression/first-clear-cap';

@@ -174,7 +174,7 @@ import {
     missionCredits,
     shopTheftRpPenalty,
 } from './expedition-settlement';
-import { freshSeed, gameplayRng, gameplaySeedForFloor, randInt, resetGameplayRng, seedGameplayRng, withSeededRng } from '../lib/rng';
+import { freshSeed, gameplayRng, gameplaySeedForFloor, randInt, resetGameplayRng, seedGameplayRng, withSeededRng } from '../../../shared/lib/util/rng';
 import type { Mission } from '@singularity/pmd-contracts';
 import {
     deliveryItemsLeftHome,
@@ -190,8 +190,8 @@ import {
 } from '../lib/missions/run-missions';
 import { missionForPickup } from '../lib/missions/mission-status';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../../core/services/database/database.service';
-import type { DungeonDef } from '../config/dungeon-registry';
-import { darknessForFloor, getDungeonById, missionFloorFor, weatherPoolFor } from '../config/dungeon-registry';
+import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import { darknessForFloor, getDungeonById, missionFloorFor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
 import { descentFloorNote } from '../../story/config/story-descents.config';
 import { DungeonActionService } from '../services/dungeon-action.service';
 import { UnstuckService } from '../services/unstuck.service';
@@ -237,7 +237,7 @@ import {
 import {
     applyScreenFlash,
     type ScreenFlashPreset,
-} from '../lib/screen-flash';
+} from '../../../shared/lib/rendering/screen-flash';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent, manhattan } from '../lib/grid-util';
 import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../lib/item-throw-animation';
@@ -280,8 +280,8 @@ import type { StairsVotePayload } from '../../multiplayer/services/party-session
 import { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../multiplayer/services/floor-sync.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
-import { PIT_ENTRY_LEVEL, PIT_ID } from '../config/pit-config';
-import { RAID_ID } from '../config/raid-config';
+import { PIT_ENTRY_LEVEL, PIT_ID } from '../../../shared/config/pit-config';
+import { RAID_ID } from '../../../shared/config/raid-config';
 import { DOJO_TRAP_POOL, dojoHeadCount } from '../../town/config/dojo.config';
 import type { DojoBout } from '../../town/config/dojo.config';
 import { buildDojoArena } from '../lib/dojo/dojo-arena-builder';
@@ -353,7 +353,7 @@ import {
     trapBandForDl,
     trapObjectKey,
     trapPoolForBand,
-} from '../config/trap-table';
+} from '../../../shared/config/trap-table';
 import {
     CUTSCENE_WALK_ANIMATIONS,
     DUNGEON_ACTOR_ANIMATIONS,

@@ -26,8 +26,8 @@
  * raw. `craft-recipes.config.spec.ts` holds every row to it.
  */
 
-import { BALANCE } from '../../../shared/config/balance.config';
-import type { ThemeTag } from '../../dungeon/config/dungeon-registry';
+import { BALANCE } from './balance.config';
+import type { ThemeTag } from './dungeon-registry';
 
 /** A crafting station (doc 53 §4.2). The Crafting Table is `table`. */
 export type CraftStationId = 'table' | 'anvil' | 'sewing' | 'loom' | 'spinning' | 'potter';

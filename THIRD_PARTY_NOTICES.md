@@ -125,7 +125,7 @@ The credit here is given anyway.
 
 | Art | Made with | Pieces | Where it is |
 |---|---|---|---|
-| Furniture: the 2026-10-04 collection (fifteen themed sets, extras and large pieces), its second batch, the crafted pieces and the long rug | PixelLab, styled from PMDO objects | 154 | `objects/` on the CDN, listed in `src/app/features/home/config/furniture-registry.ts` |
+| Furniture: the 2026-10-04 collection (fifteen themed sets, extras and large pieces), its second batch, the crafted pieces and the long rug | PixelLab, styled from PMDO objects | 154 | `objects/` on the CDN, listed in `src/app/shared/config/furniture-registry.ts` |
 | Furniture that used to draw a labeled square (aquarium, bed, bookshelf, lamps, paintings, window and 24 more) | PixelLab, styled from PMDO objects | 30 | `objects/` |
 | Crafting stations (workbench, anvil, spinning wheel, loom, sewing machine, potter's wheel, tool rack) | PixelLab | 7 | `objects/` |
 | Starter tents, one per starter species | PixelLab | 16 | `objects/Tent_*` |

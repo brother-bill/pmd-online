@@ -18,7 +18,7 @@ import { Scenes } from '../../../shared/enums/scenes';
 import { DOJO_DEFAULT_RULESET } from '../lib/dojo-ruleset';
 import { emptyDojoRecord } from '../../restaurant/lib/economy/dojo-tickets';
 import { buildDojoArena } from '../../dungeon/lib/dojo/dojo-arena-builder';
-import { resetGameplayRng } from '../../dungeon/lib/rng';
+import { resetGameplayRng } from '../../../shared/lib/util/rng';
 import { RegistryService } from '../../../core/services/registry/registry.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SealAccount, sealLeader, sealServer } from '../../../../testing/dojo-seal.fixture';

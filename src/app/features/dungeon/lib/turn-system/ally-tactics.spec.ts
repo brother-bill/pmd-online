@@ -13,7 +13,7 @@ import { TurnEngine } from './turn-engine';
 import { DungeonTurnStore } from './dungeon-turn.store';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
-import { seedGameplayRng } from '../rng';
+import { seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ALLY_TACTICS, DEFAULT_ALLY_TACTIC, allyTacticRules, isAllyTactic } from './ally-tactics';
 import type { AllyTactic } from './ally-tactics';

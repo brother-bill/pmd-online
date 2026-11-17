@@ -35,7 +35,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../src/app/shared/config/item-registry.ts';
 import type { ItemDef } from '../src/app/shared/config/item-registry.ts';
-import { getFurnitureDef } from '../src/app/features/home/config/furniture-registry.ts';
+import { getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TARGET = join(

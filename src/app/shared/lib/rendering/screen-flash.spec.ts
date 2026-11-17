@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applyScreenFlash, type ScreenFlashPreset } from './screen-flash';
-import { BALANCE } from '../../../shared/config/balance.config';
+import { BALANCE } from '../../config/balance.config';
 
 const PRESETS = Object.keys(BALANCE.screenFlash) as ScreenFlashPreset[];
 

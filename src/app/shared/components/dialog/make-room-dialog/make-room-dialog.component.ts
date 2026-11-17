@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
-import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
-import { SaveService } from '../../../../../core/services/save/save.service';
-import { SyncService } from '../../../../../core/services/sync/sync.service';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { SyncService } from '../../../../core/services/sync/sync.service';
 import {
     bagSlotsUsed,
     planGrants,
@@ -12,16 +12,16 @@ import {
     storageShortfall,
     storageUsed,
     type GrantSpace,
-} from '../../../../../core/services/grant/grant-space';
+} from '../../../../core/services/grant/grant-space';
 import {
     STORAGE_POOLS,
     copiesFreeing,
     storagePoolFor,
     type StoragePool,
-} from '../../../../../shared/lib/items/storage-pools';
-import { describeItem, getItemDef } from '../../../../../shared/config/item-registry';
-import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
-import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
+} from '../../../lib/items/storage-pools';
+import { describeItem, getItemDef } from '../../../config/item-registry';
+import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
+import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** One item waiting to be taken. `key` is how the caller identifies it back. */

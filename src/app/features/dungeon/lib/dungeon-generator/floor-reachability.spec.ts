@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Tile, TerrainType } from '../dungeon-mystery';
 import { carveGroundPath, isReachableOnFoot } from './floor-reachability';
 import { DungeonGenerator, floorGenerationProps } from './dungeon-generator';
-import { floorSeedFrom } from '../rng';
-import { DUNGEON_REGISTRY, dungeonLevel } from '../../config/dungeon-registry';
+import { floorSeedFrom } from '../../../../shared/lib/util/rng';
+import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../shared/config/dungeon-registry';
 
 /** Build a tile grid from rows of characters: '.' ground, '#' wall, '~' water, 'v' chasm. */
 function grid(rows: string[]): Tile[][] {

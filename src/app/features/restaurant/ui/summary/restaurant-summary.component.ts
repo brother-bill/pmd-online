@@ -4,7 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
-import { getFurnitureDef } from '../../../home/config/furniture-registry';
+import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { accessoryKey, milestoneKey, questKey } from './restaurant-summary.model';
 import type { RestaurantSummaryData, RestaurantSummaryDay } from './restaurant-summary.model';

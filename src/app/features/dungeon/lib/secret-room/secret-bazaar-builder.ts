@@ -3,7 +3,7 @@ import type { GridPosition } from '../turn-system/entity-types';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { BAZAAR_STALLS } from '../../config/secret-bazaar.config';
 import type { BazaarServiceKind } from '../../config/secret-bazaar.config';
-import { floorSeedFrom, seedGameplayRng, randInt } from '../rng';
+import { floorSeedFrom, seedGameplayRng, randInt } from '../../../../shared/lib/util/rng';
 import type { SecretRoom } from './secret-room-builder';
 
 /**

@@ -2,7 +2,7 @@ import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { getPMDMove, calcPMDTypeEffectiveness, moveDamageRule, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../../shared/config/balance.config';
-import { chance, shuffleInPlace, weightedIndex } from '../rng';
+import { chance, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
 import { chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../grid-util';
 import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
 import type {

@@ -21,7 +21,7 @@ import { AppEvents, EventBus } from '../../../shared/events';
 import { getItemDef } from '../../../shared/config/item-registry';
 import type { DungeonStateManager } from './dungeon-state';
 import type { DungeonTurnStore, UnpaidItem } from './turn-system/dungeon-turn.store';
-import type { AddMessage } from './turn-system/log-line';
+import type { AddMessage } from '../../../shared/lib/log-line/log-line';
 
 /** What the pay-up sheet came back with. */
 export type ShopCheckoutChoice = 'pay' | 'put-back' | 'steal';

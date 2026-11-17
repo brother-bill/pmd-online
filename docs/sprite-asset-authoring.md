@@ -87,7 +87,7 @@ checked locally; there is no repo-verified `custom/TileDtef` import command.
 [DungeonLoaderService](../src/app/features/dungeon/lib/dungeon-renderer/dungeon-loader.service.ts)
 HEAD-checks both `tilesets/<Name>/dungeon-atlas.png` and `.json`, then calls
 `load.atlas`. A new theme needs a consuming `tileset` entry in
-[dungeon-registry.ts](../src/app/features/dungeon/config/dungeon-registry.ts).
+[dungeon-registry.ts](../src/app/shared/config/dungeon-registry.ts).
 Home floor/wall swatches are a separate consumer in
 [swatch-registry.ts](../src/app/shared/config/swatch-registry.ts) and
 [interior-set.ts](../src/app/features/home/scenes/interior-set.ts): atlas swatches
@@ -137,7 +137,7 @@ a second ground shadow into furniture: the current
 draws one for pieces that cast shadows.
 
 Object atlas contracts are in
-[sheet-manifest.ts](../src/app/features/dungeon/lib/sheets/sheet-manifest.ts):
+[sheet-manifest.ts](../src/app/shared/lib/rendering/sheet-manifest.ts):
 `objects/<Key>.png`, `objects/<Key>.json` and `objects/manifest.json`, with
 row and column padded to three digits in each frame name, e.g.
 `Chair_Wood.None_000_000.png`. Use the helpers `sheetFrameName()` and
@@ -275,7 +275,7 @@ existing props. The override persists in localStorage; clear it later with
 
 ### 3. Connect the existing catalog row
 
-In [furniture-registry.ts](../src/app/features/home/config/furniture-registry.ts),
+In [furniture-registry.ts](../src/app/shared/config/furniture-registry.ts),
 change only this row's helper and texture argument, keeping its existing
 options:
 

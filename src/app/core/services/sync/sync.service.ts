@@ -43,8 +43,8 @@ import { isAccountMismatch, isOtherAccount } from './save-account';
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { CrashReportService } from '../crash-report/crash-report.service';
-import { MapPreviewStateService } from '../../../features/dev-tools/services/map-preview-state.service';
-import { StoryDevStateService } from '../../../features/story/services/story-dev-state.service';
+import { MapPreviewStateService } from '../dev-state/map-preview-state.service';
+import { StoryDevStateService } from '../dev-state/story-dev-state.service';
 import {
     isSuperseded,
     parkRevisionNotice,

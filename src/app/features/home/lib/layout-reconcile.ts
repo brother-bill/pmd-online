@@ -1,5 +1,5 @@
-import { getFurnitureDef } from '../config/furniture-registry';
-import type { FurnitureDef } from '../config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { EXTERIOR_ID, validatePlacement } from './placement';
 import type { PlacedItem, RoomLayout } from './placement';
 import { headingPose } from './placement-pose';

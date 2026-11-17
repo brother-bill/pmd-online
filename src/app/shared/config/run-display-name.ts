@@ -1,7 +1,7 @@
 import type { RaidWeek } from '@singularity/pmd-contracts';
-import { getDungeonById } from '../../features/dungeon/config/dungeon-registry';
-import { PIT_ID, PIT_NAME } from '../../features/dungeon/config/pit-config';
-import { RAID_ID } from '../../features/dungeon/config/raid-config';
+import { getDungeonById } from './dungeon-registry';
+import { PIT_ID, PIT_NAME } from './pit-config';
+import { RAID_ID } from './raid-config';
 import { TUTORIAL_DUNGEON_ID, tutorialDungeonDef } from '../../features/story/config/tutorial.config';
 
 /**

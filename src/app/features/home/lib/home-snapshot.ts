@@ -1,9 +1,9 @@
 import { FRIEND_PLOT_CONFIG, FriendPlotSchema } from '@singularity/pmd-contracts';
 import type { FriendPlot } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { clampHomeTier } from '../config/home.config';
-import { getFurnitureDef } from '../config/furniture-registry';
-import type { FurnitureDef } from '../config/furniture-registry';
+import { clampHomeTier } from '../../../shared/config/home.config';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { sanitizeBaseTerrain } from '../../../shared/config/terrain-registry';
 import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
 import { sanitizeHouseId } from '../../../shared/config/house-registry';

@@ -1,10 +1,10 @@
-import { ObjectFrameType } from '../../../shared/types/dungeon-object-types';
-import type { ObjectConfig } from '../../../shared/types/dungeon-object-types';
-import { animatedObject, type AnimatedObject } from '../../../shared/config/animated-objects.config';
-import { BALANCE } from '../../../shared/config/balance.config';
-import type { RoomEffects } from '../../../shared/config/room-effects.config';
-import type { CraftStationId } from '../../town/config/craft-recipes.config';
-import type { IndefiniteArticle } from '../../../shared/lib/items/indefinite-item';
+import { ObjectFrameType } from '../types/dungeon-object-types';
+import type { ObjectConfig } from '../types/dungeon-object-types';
+import { animatedObject, type AnimatedObject } from './animated-objects.config';
+import { BALANCE } from './balance.config';
+import type { RoomEffects } from './room-effects.config';
+import type { CraftStationId } from './craft-recipes.config';
+import type { IndefiniteArticle } from '../lib/items/indefinite-item';
 
 /**
  * Placeable furniture (design doc 22 §5.1, T2b).

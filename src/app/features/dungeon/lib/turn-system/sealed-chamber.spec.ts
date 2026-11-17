@@ -23,9 +23,9 @@ import {
     sealedStairsIndex,
 } from '../secret-room/dungeon-detour';
 import { buildSecretRoom } from '../secret-room/secret-room-builder';
-import { DEPOSIT_BOX_IDS } from '../../../town/config/deposit-box.config';
+import { DEPOSIT_BOX_IDS } from '../../../../shared/config/deposit-box.config';
 import { chamberTreasure } from '../../../../shared/lib/items/deposit-box';
-import { resetGameplayRng } from '../rng';
+import { resetGameplayRng } from '../../../../shared/lib/util/rng';
 
 /**
  * Sealed chambers and their keys (doc 30 §1.3.3) — the row the audit called

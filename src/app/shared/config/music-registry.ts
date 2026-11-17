@@ -1,4 +1,4 @@
-import type { DungeonDef, ThemeTag } from '../../features/dungeon/config/dungeon-registry';
+import type { DungeonDef, ThemeTag } from './dungeon-registry';
 
 /**
  * BGM mapping over the CDN soundtrack library (`sound/<game>/<slug>.mp3`,

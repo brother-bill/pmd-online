@@ -1,5 +1,5 @@
 import type { StatusType } from '../../../features/dungeon/lib/turn-system/entity-types';
-import type { Translate } from '../../../features/dungeon/lib/turn-system/log-line';
+import type { Translate } from '../log-line/log-line';
 import { STATUS_META } from '../../../features/dungeon/lib/turn-system/status-engine';
 
 /**

@@ -1,4 +1,4 @@
-import { entityRef, type LogEntityRef, type LogSide } from './log-line';
+import { entityRef, type LogEntityRef, type LogSide } from '../../../../shared/lib/log-line/log-line';
 
 /** The flags an entity's side is read from (a live entity or a snapshot). */
 export interface LogSided {

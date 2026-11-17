@@ -18,10 +18,10 @@ import type {
     FlowerSpecies,
     FlowerStage,
 } from '../../../shared/config/flower-genetics';
-import { getFurnitureDef } from '../config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { CROPS, cropOf } from '../../../shared/config/crops.config';
 import type { CropId } from '../../../shared/config/crops.config';
-import { chance, pick } from '../../dungeon/lib/rng';
+import { chance, pick } from '../../../shared/lib/util/rng';
 import { chebyshev } from '../../dungeon/lib/grid-util';
 import { EXTERIOR_ID, cellKey, footprintCells, isWallCell, roomBlocked, slotCap } from './placement';
 import { formatDayKey } from '../../../shared/lib/time/day-key';

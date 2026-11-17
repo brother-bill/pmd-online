@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CRAFT_RECIPES } from '../../town/config/craft-recipes.config';
+import { CRAFT_RECIPES } from '../../../shared/config/craft-recipes.config';
 import { FURNITURE_SETS, getFurnitureSet } from './furniture-sets.config';
-import { getFurnitureDef } from './furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { AMBIENCE_PARTICLE, LIGHT_TINT, MOOD_BEHAVIOUR, ROOM_EFFECT_FIELDS } from '../../../shared/config/room-effects.config';
 import { isCraftGated } from '../../town/config/shop.config';
 

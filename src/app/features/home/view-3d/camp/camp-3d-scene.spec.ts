@@ -5,8 +5,8 @@ import type { PlotFacts, PlotFrame, PlotSceneSource } from '../../services/camp-
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { campPickupsFor } from '../../config/camp-pickups.config';
-import { getFurnitureDef, type FurnitureDef } from '../../config/furniture-registry';
-import { HOME_TIER_COUNT } from '../../config/home.config';
+import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
+import { HOME_TIER_COUNT } from '../../../../shared/config/home.config';
 import { GRAPHICS_PRESET_ORDER, graphicsForQuality, graphicsPreset, type GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { plantedFlower } from '../../lib/garden';
 import { EXTERIOR_ID, exteriorSize, type PlacedItem, type RoomLayout } from '../../lib/placement';

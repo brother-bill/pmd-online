@@ -2,14 +2,14 @@ import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal 
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { PmdRunState } from '../../../../../core/services/database/database.service';
-import { getDungeonById } from '../../../config/dungeon-registry';
+import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { RescueService } from '../../../services/rescue.service';
 import type { RescueJob } from '../../../services/rescue.service';
 import { rescueClaimTime, hasLiveRescueDeadline } from '../../../services/rescue-claim-time';
-import { PIT_ID, PIT_NAME } from '../../../config/pit-config';
+import { PIT_ID, PIT_NAME } from '../../../../../shared/config/pit-config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** One parked expedition, decorated with its rescue-job status. */

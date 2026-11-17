@@ -5,7 +5,7 @@ import { Home3dRoom, home3dPieceMesh } from './home-3d-room';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 
-import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../config/home-3d.config';
 import { HOME_STYLES } from '../../config/home-style.config';
 import { furniture3dKind } from '../../lib/furniture-3d-kind';

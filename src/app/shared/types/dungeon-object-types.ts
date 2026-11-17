@@ -1,6 +1,6 @@
 // dungeon-object-types.ts
 
-import { TRAP_DEFS, trapObjectKey } from '../../features/dungeon/config/trap-table';
+import { TRAP_DEFS, trapObjectKey } from '../config/trap-table';
 
 export enum ObjectFrameType {
     Single = 'single', // Single 24x24 frame

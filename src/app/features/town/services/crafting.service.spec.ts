@@ -10,10 +10,10 @@ import { PendingGrantStore } from '../../../core/services/grant/pending-grant.st
 import { SaveService } from '../../../core/services/save/save.service';
 import { WardrobeOwnershipService } from '../../../core/services/wardrobe/wardrobe-ownership.service';
 import { CraftingService } from './crafting.service';
-import { starterCraftRecipeIds, type CraftRecipeDef } from '../config/craft-recipes.config';
+import { starterCraftRecipeIds, type CraftRecipeDef } from '../../../shared/config/craft-recipes.config';
 import { rankForRp } from '../../dungeon/lib/progression';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { FURNITURE_REGISTRY } from '../../home/config/furniture-registry';
+import { FURNITURE_REGISTRY } from '../../../shared/config/furniture-registry';
 
 /**
  * Doc 53 §3.4 and its ticket: refusals write nothing, the spend is the

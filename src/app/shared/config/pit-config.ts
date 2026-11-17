@@ -1,5 +1,5 @@
 import { PIT_BOSS_INTERVAL } from '@singularity/pmd-contracts';
-import { MAX_LEVEL } from '../../../shared/types/pokemon';
+import { MAX_LEVEL } from '../types/pokemon';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
 import type { DungeonDef } from './dungeon-registry';
 

@@ -7,7 +7,7 @@ import { selectBiome } from '../district/ambience/biome/biome-selection';
 import { parseZoneAmbienceSpec } from '../../lib/zones/zone-ambience-contract';
 import type Phaser from 'phaser';
 import BG_MANIFEST from '../../../../../testing/fixtures/bg-manifest.json';
-import { sheetFrameName, sheetTextureKey } from '../../../dungeon/lib/sheets/sheet-manifest';
+import { sheetFrameName, sheetTextureKey } from '../../../../shared/lib/rendering/sheet-manifest';
 import { bossArenaRoom } from '../../../dungeon/lib/boss/boss-arena-backdrop';
 import { buildBossArena } from '../../../dungeon/lib/boss/boss-arena-builder';
 import { nativeCoverZoneAmbiencePresentation } from '../../lib/zones/zone-ambience-presentation';

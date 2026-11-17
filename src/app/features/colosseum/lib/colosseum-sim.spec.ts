@@ -1,5 +1,5 @@
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
-import { gameplayRng, seedGameplayRng, resetGameplayRng, withSeededRng } from '../../dungeon/lib/rng';
+import { gameplayRng, seedGameplayRng, resetGameplayRng, withSeededRng } from '../../../shared/lib/util/rng';
 import { CombatResolver } from '../../dungeon/lib/turn-system/combat-resolver';
 import { EnemyAI } from '../../dungeon/lib/turn-system/enemy-ai';
 import { RangeResolver } from '../../dungeon/lib/turn-system/range-resolver';

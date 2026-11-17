@@ -1,4 +1,4 @@
-import type { DungeonDef } from '../../dungeon/config/dungeon-registry';
+import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 
 /**
  * The Marowak Dojo — solo mazes against the cast (T5a).

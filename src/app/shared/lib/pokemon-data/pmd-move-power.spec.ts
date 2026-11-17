@@ -6,7 +6,7 @@ import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { assertMovePower, resolveMovePower, rollMagnitude } from './pmd-move-power';
 import { calculatePMDDamage } from './pmd-damage';
 import { DEFAULT_PMD_STAT_STAGES } from './pmd-types';
-import { seedGameplayRng, setGameplayRng } from '../../../features/dungeon/lib/rng';
+import { seedGameplayRng, setGameplayRng } from '../util/rng';
 
 // Audit the entire available dex, a superset of level-up/TM/enemy moves.
 // Walk EVERY generation getPMDMove can reach, including old versions of

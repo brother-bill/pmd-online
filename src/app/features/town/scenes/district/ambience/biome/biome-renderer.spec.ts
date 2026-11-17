@@ -1,10 +1,10 @@
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import BG_MANIFEST from '../../../../../../../testing/fixtures/bg-manifest.json';
-import { setGameplayRng } from '../../../../../dungeon/lib/rng';
+import { setGameplayRng } from '../../../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../../../shared/config/balance.config';
 import type { ZoneAmbienceSpec } from '../../../../lib/zones/zone-ambience-contract';
-import { sheetFrameName, sheetTextureKey } from '../../../../../dungeon/lib/sheets/sheet-manifest';
+import { sheetFrameName, sheetTextureKey } from '../../../../../../shared/lib/rendering/sheet-manifest';
 import { ZoneAmbienceBudget } from '../water/index';
 import { BiomeRenderer } from './index';
 import type { BiomeRendererOptions } from './biome-renderer';

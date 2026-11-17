@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { beamLayout } from './beam-layout';
 import { beamManifestFixture } from '../../../../../testing/sheet-manifest.fixture';
-import { beamLayerPresent } from './sheet-manifest';
+import { beamLayerPresent } from '../../../../shared/lib/rendering/sheet-manifest';
 
 /**
  * Beam composition geometry (design doc 30 §3.3): Tail on the source tile,

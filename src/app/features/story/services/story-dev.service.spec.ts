@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
-import { DUNGEON_REGISTRY, getDungeonById } from '../../dungeon/config/dungeon-registry';
+import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon-registry';
 import { Scenes } from '../../../shared/enums/scenes';
 import { EventBus } from '../../../shared/events/event-bus';
 import { AppEvents } from '../../../shared/events/event-types';
@@ -23,7 +23,7 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { FeatureGateService } from '../../town/services/feature-gate.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
 import { StoryDevService } from './story-dev.service';
-import { StoryDevStateService } from './story-dev-state.service';
+import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
 
 /**
  * Play in the story browser: the save written, then the REAL scene code

@@ -1,5 +1,5 @@
 import { BOSS_ARENAS } from './boss-arenas.config';
-import { getDungeonById } from './dungeon-registry';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { ZONE_REGISTRY } from '../../town/config/zone-registry';
 
 describe('boss arena mappings', () => {

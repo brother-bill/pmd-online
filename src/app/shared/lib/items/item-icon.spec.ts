@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
 import { realFramesPerRow } from '../../../../testing/objects-manifest-stills';
-import { FURNITURE_REGISTRY } from '../../../features/home/config/furniture-registry';
+import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
 import { getItemDef } from '../../config/item-registry';
 import { SWATCH_LIST } from '../../config/swatch-registry';
 import { hasItemIcon, itemIconChain } from './item-icon';

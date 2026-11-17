@@ -1,7 +1,7 @@
 import type { Mission } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../../testing/en-pack';
-import { DUNGEON_REGISTRY } from '../../../../config/dungeon-registry';
+import { DUNGEON_REGISTRY } from '../../../../../../shared/config/dungeon-registry';
 import {
     hasNotices,
     placeRequests,

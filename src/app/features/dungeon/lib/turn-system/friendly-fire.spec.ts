@@ -13,7 +13,7 @@ import { EntityGrid } from './entity-grid';
 import { EnemyAI } from './enemy-ai';
 import { hitsAllySide } from './move-support';
 import { createEntityStats, createKecleonStats } from './entity-stats-factory';
-import { setGameplayRng, resetGameplayRng } from '../rng';
+import { setGameplayRng, resetGameplayRng } from '../../../../shared/lib/util/rng';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { RemotePeerEntity } from './remote-peer-entity';
 import { areHostile, isEnemy } from './entity-queries';

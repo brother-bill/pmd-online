@@ -19,11 +19,11 @@ import {
     resetTravelSpeed,
     tickTravelSpeedChanges,
 } from './travel-speed';
-import { resetGameplayRng, setGameplayRng } from '../rng';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { logTexts, pushLog } from '../../../../../testing/log-text';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
-import type { LogLine } from './log-line';
+import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 
 /**
  * Timed travel speed (owner playtest 2026-10-06): "X is moving too slowly to
