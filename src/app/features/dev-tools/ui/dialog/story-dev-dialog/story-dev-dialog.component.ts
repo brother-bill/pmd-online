@@ -2,23 +2,23 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { STORY_DEV_REFUSALS, StoryDevService } from '../../../services/story-dev.service';
-import type { StoryDevRefusal } from '../../../services/story-dev.service';
-import { StoryDevCoverageService } from '../../../services/story-dev-coverage.service';
+import { STORY_DEV_REFUSALS, StoryDevService } from '../../../../story/services/story-dev.service';
+import type { StoryDevRefusal } from '../../../../story/services/story-dev.service';
+import { StoryDevCoverageService } from '../../../../story/services/story-dev-coverage.service';
 import type { StoryDevPanelData, StoryDevTab } from '../../../services/story-dev-panel-data';
-import type { OverviewAction, OverviewRow, OverviewSection } from '../../../services/game-overview';
-import { MapBrowserDialogComponent } from '../../../../dev-tools/ui/dialog/map-browser-dialog/map-browser-dialog.component';
-import { STORY_QUESTS } from '../../../config/story-quests';
+import type { OverviewAction, OverviewRow, OverviewSection } from '../../../../story/services/game-overview';
+import { MapBrowserDialogComponent } from '../map-browser-dialog/map-browser-dialog.component';
+import { STORY_QUESTS } from '../../../../story/config/story-quests';
 import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
-import { storyCampaigns } from '../../../lib/campaign-registry';
-import { coverageExport, coverageMarkdown } from '../../../lib/story-dev/story-dev-catalog';
-import type { CoverageItem, DialogEntry, StoryPointRow } from '../../../lib/story-dev/story-dev-catalog';
-import { pointForBeat, pointForFlag } from '../../../lib/story-dev/story-dev-arrival';
-import { beatChain, writtenBeatIds } from '../../../lib/story-dev/story-timeline';
+import { storyCampaigns } from '../../../../story/lib/campaign-registry';
+import { coverageExport, coverageMarkdown } from '../../../../story/lib/story-dev/story-dev-catalog';
+import type { CoverageItem, DialogEntry, StoryPointRow } from '../../../../story/lib/story-dev/story-dev-catalog';
+import { pointForBeat, pointForFlag } from '../../../../story/lib/story-dev/story-dev-arrival';
+import { beatChain, writtenBeatIds } from '../../../../story/lib/story-dev/story-timeline';
 import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 import { StoryScriptReaderComponent } from './story-script-reader.component';
-import { JIRACHI_WEEK_LENGTH } from '../../../lib/jirachi-week';
-import type { JirachiWait, JirachiWeekState } from '../../../lib/jirachi-week';
+import { JIRACHI_WEEK_LENGTH } from '../../../../story/lib/jirachi-week';
+import type { JirachiWait, JirachiWeekState } from '../../../../story/lib/jirachi-week';
 
 /** One act's points, as the Story tab lists them. */
 interface PointSection {

@@ -44,14 +44,14 @@ import {
     ZAPDOS_FIRST,
 } from '../../../dungeon/scenes/keeper-scenes.act1';
 import { MEW_QUESTIONS, mewQuestionKey } from '../../../dungeon/scenes/mew-encounter';
-import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../config/tutorial-lines';
-import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../config/tutorial.config';
-import { STORY_QUESTS } from '../../config/story-quests';
+import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
+import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../story/config/tutorial.config';
+import { STORY_QUESTS } from '../../../story/config/story-quests';
 import { JIRACHI_WEEK_LINES } from '../../../town/scenes/hub-world/jirachi-week-cutscene';
 import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../../town/scenes/hub-world/act2-square-cutscenes';
 import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../../town/scenes/district/act2-landing-cutscenes';
 import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../../town/scenes/district/act2-cafe-cutscene';
-import type { SceneCastMember, SceneLine } from '../../scenes/story-staging';
+import type { SceneCastMember, SceneLine } from '../../../story/scenes/story-staging';
 import {
     AZELF_FIRST,
     AZELF_REVISIT,
@@ -84,8 +84,8 @@ import { ACT2_WELL_LINES, WELL_REPLY_CHOICE } from '../../../town/scenes/hub-wor
 import { ACT2_FESTIVAL_CAST, ACT2_FESTIVAL_LINES, BLANK_LANTERN_CHOICE } from '../../../town/scenes/district/act2-festival-cutscene';
 import { ACT2_DINNER_CAST, ACT2_DINNER_LINES } from '../../../town/scenes/hub-world/act2-kecleon-dinner';
 import { ACT2_SALTLIGHT_EPILOGUE_CAST, ACT2_SALTLIGHT_EPILOGUE_LINES } from '../../../town/scenes/district/act2-saltlight-epilogue';
-import { KECLEON_DINNER_BEAT, SALTLIGHT_EPILOGUE_BEAT } from '../campaigns/act2-epilogue.campaign';
-import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../config/story-runs.config';
+import { KECLEON_DINNER_BEAT, SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
+import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../../story/config/story-runs.config';
 import {
     ARCEUS_FIRST,
     ARCEUS_REVISIT,
@@ -153,7 +153,7 @@ import {
 } from '../../../town/scenes/hub-world/act3-square-cutscenes';
 import { ACT3_SOUL_DEW_CAST, ACT3_SOUL_DEW_LINES, SOUL_DEW_BEAT } from '../../../town/scenes/district/act3-soul-dew-cutscene';
 import type { JirachiLine } from '../../../town/scenes/hub-world/jirachi-week-cutscene';
-import type { StoryStep } from './story-timeline';
+import type { StoryStep } from '../../../story/lib/story-dev/story-timeline';
 
 // ─── the shape ───
 

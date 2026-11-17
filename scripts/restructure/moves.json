@@ -586,5 +586,11 @@
     ["src/app/features/story/lib/party-post-keeper.spec.ts", "src/app/shared/lib/party-post-keeper/party-post-keeper.spec.ts"],
     ["src/app/features/town/lib/walker/HubWorldPlayer.ts", "src/app/core/scenes/hub-props/HubWorldPlayer.ts"],
     ["src/app/features/town/lib/walker/HubWorldPlayer.spec.ts", "src/app/core/scenes/hub-props/HubWorldPlayer.spec.ts"],
-    ["src/app/features/town/services/run-provisions.ts", "src/app/core/services/town-ledger/run-provisions.ts"]
+    ["src/app/features/town/services/run-provisions.ts", "src/app/core/services/town-ledger/run-provisions.ts"],
+    ["src/app/features/story/lib/story-dev/story-script-catalog.ts", "src/app/features/dev-tools/lib/story-script/story-script-catalog.ts"],
+    ["src/app/features/story/lib/story-dev/story-script-catalog.spec.ts", "src/app/features/dev-tools/lib/story-script/story-script-catalog.spec.ts"],
+    ["src/app/features/story/ui/dialog/story-dev-dialog", "src/app/features/dev-tools/ui/dialog/story-dev-dialog"],
+    ["src/app/features/story/services/open-story-dev-panel.ts", "src/app/features/dev-tools/services/open-story-dev-panel.ts"],
+    ["src/app/features/story/services/story-dev-panel-data.ts", "src/app/features/dev-tools/services/story-dev-panel-data.ts"],
+    ["src/app/features/story/ui/story-dev", "src/app/features/dev-tools/ui/story-dev"]
 ]

@@ -166,7 +166,7 @@ export const LIB_ALLOWLIST = {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/features/story/ui/dialog/story-dev-dialog/story-dev-dialog.component.scss': {
+        'src/app/features/dev-tools/ui/dialog/story-dev-dialog/story-dev-dialog.component.scss': {
             count: 1,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },

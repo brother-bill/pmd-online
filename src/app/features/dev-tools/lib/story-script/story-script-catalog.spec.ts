@@ -2,15 +2,15 @@ import { ACT3_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { ACT4_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { describe, expect, it } from 'vitest';
 import { enNode } from '../../../../../testing/en-pack';
-import '../campaigns';
-import { storyCampaigns } from '../campaign-registry';
+import '../../../story/lib/campaigns';
+import { storyCampaigns } from '../../../story/lib/campaign-registry';
 import { keeperSceneKeys } from '../../../dungeon/scenes/keeper-scene';
 import { ACT1_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act1';
 import { ACT2_KEEPER_SCENES, TEAM_RASCAL_CHASE } from '../../../dungeon/scenes/keeper-scenes.act2';
 import { BIDOOF_SAVINGS_CHOICE_ID } from '../../../dungeon/scenes/boss-cutscene';
 import { MOLTRES_QUARREL_CHOICE_ID } from '../../../dungeon/scenes/moltres-encounter';
 import { BELL_CHOICE_ID } from '../../../town/scenes/hub-world/vignette-bell-cutscene';
-import { PLEA_CHOICE_ID } from '../../scenes/beach-intro/beach-plea-cutscene';
+import { PLEA_CHOICE_ID } from '../../../story/scenes/beach-intro/beach-plea-cutscene';
 import { BOSS_ENCOUNTERS } from '../../../dungeon/config/boss-encounters.config';
 import {
     STORY_SCRIPT,
@@ -23,7 +23,7 @@ import {
     scriptRows,
 } from './story-script-catalog';
 import type { ScriptEntry, ScriptScene } from './story-script-catalog';
-import type { StoryStep } from './story-timeline';
+import type { StoryStep } from '../../../story/lib/story-dev/story-timeline';
 
 const scenes: ScriptScene[] = STORY_SCRIPT.flatMap(section => [...section.scenes]);
 

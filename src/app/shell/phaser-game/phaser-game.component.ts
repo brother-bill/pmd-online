@@ -46,7 +46,7 @@ import { PartyRejoinBannerComponent } from '../../features/multiplayer/ui/party-
 import { TransferNoticeBannerComponent } from '../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
 import { GiftPromptComponent } from '../../features/town/ui/gift-prompt/gift-prompt.component';
 import { MapPreviewBannerComponent } from '../../features/dev-tools/ui/map-preview/map-preview-banner.component';
-import { StoryDevBannerComponent } from '../../features/story/ui/story-dev/story-dev-banner.component';
+import { StoryDevBannerComponent } from '../../features/dev-tools/ui/story-dev/story-dev-banner.component';
 import { PondOverlayComponent } from '../../features/fishing/ui/pond/pond-overlay.component';
 import { PondOverlayService } from '../../features/fishing/services/pond-overlay.service';
 import { Home3dWalkHostComponent } from '../../features/home/ui/home-3d/home-3d-walk-host.component';

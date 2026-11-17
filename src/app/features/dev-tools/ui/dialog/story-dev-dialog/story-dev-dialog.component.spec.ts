@@ -4,15 +4,15 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { enInstant } from '../../../../../../testing/en-pack';
-import '../../../lib/campaigns';
-import { StoryDevService } from '../../../services/story-dev.service';
+import '../../../../story/lib/campaigns';
+import { StoryDevService } from '../../../../story/services/story-dev.service';
 import type {
     StoryDevChangeReport,
     StoryDevProgress,
     StoryDevRefusal,
-} from '../../../services/story-dev.service';
-import type { StoryPointRow } from '../../../lib/story-dev/story-dev-catalog';
-import type { StoryStep } from '../../../lib/story-dev/story-timeline';
+} from '../../../../story/services/story-dev.service';
+import type { StoryPointRow } from '../../../../story/lib/story-dev/story-dev-catalog';
+import type { StoryStep } from '../../../../story/lib/story-dev/story-timeline';
 import { STORY_DEV_LEGEND, StoryDevDialogComponent } from './story-dev-dialog.component';
 
 /**

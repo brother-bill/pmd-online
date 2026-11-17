@@ -336,7 +336,7 @@
       "count": 2
     }
   },
-  "src/app/features/story/lib/story-dev/story-script-catalog.ts": {
+  "src/app/features/dev-tools/lib/story-script/story-script-catalog.ts": {
     "pmd/feature-order": {
       "count": 23
     }
@@ -404,7 +404,7 @@
       "count": 1
     }
   },
-  "src/app/features/story/ui/dialog/story-dev-dialog/story-dev-dialog.component.ts": {
+  "src/app/features/dev-tools/ui/dialog/story-dev-dialog/story-dev-dialog.component.ts": {
     "pmd/feature-order": {
       "count": 1
     }

@@ -1999,7 +1999,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
             'src/app/features/dungeon/ui/hud/dungeon-move-wheel.component.ts',
             'src/app/features/town/ui/gift-prompt/gift-prompt.component.ts',
             'src/app/features/multiplayer/ui/party-rejoin/party-rejoin-banner.component.ts',
-            'src/app/features/story/ui/story-dev/story-dev-banner.component.ts',
+            'src/app/features/dev-tools/ui/story-dev/story-dev-banner.component.ts',
             'src/app/shared/components/overlays/app-update/app-update-prompt.component.ts',
             'src/app/features/dev-tools/ui/map-preview/map-preview-banner.component.ts',
             'src/app/shared/components/overlays/transfer-notice/transfer-notice-banner.component.ts',

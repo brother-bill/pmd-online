@@ -4,14 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
-import { StoryDevService } from '../../services/story-dev.service';
+import { StoryDevService } from '../../../story/services/story-dev.service';
 import type {
     StoryDevChangeReport,
     StoryDevOutcome,
     StoryDevProgress,
-} from '../../services/story-dev.service';
-import type { ArrivalExpectation } from '../../lib/story-dev/story-dev-arrival';
-import type { StoryPointRow } from '../../lib/story-dev/story-dev-catalog';
+} from '../../../story/services/story-dev.service';
+import type { ArrivalExpectation } from '../../../story/lib/story-dev/story-dev-arrival';
+import type { StoryPointRow } from '../../../story/lib/story-dev/story-dev-catalog';
 import { STORY_DEV_BANNER_COLLAPSED_KEY, StoryDevBannerComponent } from './story-dev-banner.component';
 
 /**
