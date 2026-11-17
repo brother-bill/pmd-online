@@ -1,5 +1,5 @@
-import { GROUND_TIMBER } from '../../lib/yard-ground';
-import type { YardRect } from '../../lib/yard-ground';
+import { GROUND_TIMBER } from '../../../../shared/lib/home-draw/yard-ground';
+import type { YardRect } from '../../../../shared/lib/home-draw/yard-ground';
 import { home3dBoxPixels, home3dBoxSourceInset, home3dBoxTexture, home3dFiveFaceBoxGeometry } from './home-3d-box';
 import * as THREE from 'three';
 

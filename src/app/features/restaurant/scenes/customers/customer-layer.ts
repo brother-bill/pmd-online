@@ -7,7 +7,7 @@ import { CutsceneStage, stageDirection } from '../../../dungeon/lib/cutscene/cut
 import type { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
 import type { CustomerMember, CustomerState, KitchenState } from '../../lib/kitchen/kitchen-machine';
 import type { AssetService } from '../../../../core/services/asset.service';
-import { DISTRICT_DEPTHS, sortMonByFeet } from '../../../town/scenes/district/district-plumbing';
+import { DISTRICT_DEPTHS, sortMonByFeet } from '../../../../core/scenes/district-kit/district-plumbing';
 import { applyLooks } from '../cosmetics';
 import type { KitchenLayer, KitchenLayerContext } from '../kitchen-layers';
 import { cellCentre, unitsToWorld } from '../restaurant-map';

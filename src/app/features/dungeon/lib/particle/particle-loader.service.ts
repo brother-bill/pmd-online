@@ -1,7 +1,7 @@
 import { Injectable, inject, isDevMode } from '@angular/core';
 import Phaser from 'phaser';
 import { AssetService } from '../../../../core/services/asset.service';
-import { DungeonConfig } from '../../config/dungeon.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 
 /**
  * Pokémon sprites render at depth 10, shadows at 9 (PMDAnimationDriver).

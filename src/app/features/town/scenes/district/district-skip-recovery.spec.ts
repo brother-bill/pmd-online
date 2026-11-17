@@ -3,7 +3,7 @@ import { Injector, signal } from '@angular/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestEventEmitter } from '../../../../../testing/phaser.mock';
 import { DistrictScene } from './district.scene';
-import { DistrictLightingVisit } from './district-lighting';
+import { DistrictLightingVisit } from '../../../../core/scenes/district-kit/district-lighting';
 import { Subject } from 'rxjs';
 import { Scenes } from '../../../../shared/enums/scenes';
 vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());

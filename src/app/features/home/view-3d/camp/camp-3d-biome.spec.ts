@@ -3,13 +3,13 @@ import { join } from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { readDistrictMap } from '../../../town/scenes/district/district-map';
+import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_TERRAINS } from '../../../../shared/config/camp-3d-pilot.config';
 import { CAMP_BIOMES, campBiome } from '../../config/camp-biome.config';
 import { campSceneryFor } from '../../config/camp-scenery.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
-import { CELL_PX } from '../../lib/furniture-draw';
+import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { readGrayPng } from '../../../../../testing/gray-png';
 import { terrainMapJson, terrainObstacles } from '../../../../../testing/home-zone-maps';

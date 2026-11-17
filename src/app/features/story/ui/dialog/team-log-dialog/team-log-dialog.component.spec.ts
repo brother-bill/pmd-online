@@ -10,7 +10,7 @@ import { HubChatterService } from '../../../services/hub-chatter.service';
 import type { OverheardLine } from '../../../services/hub-chatter.service';
 import { TownRecordsService } from '../../../../town/services/town-records.service';
 import { bloomKey, emptyGardenRecord } from '../../../../home/lib/garden';
-import type { PmdGardenRecord } from '../../../../home/lib/garden';
+import type { PmdGardenRecord } from '../../../../../shared/types/records/garden';
 import { enText } from '../../../../../../testing/en-pack';
 import { StoryDirectorService } from '../../../services/story-director.service';
 import type { StoryJournalRow } from '../../../lib/story-journal';

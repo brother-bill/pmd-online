@@ -14,7 +14,7 @@ import {
     underColosseum,
 } from './colosseum-building';
 import type { ColosseumBuildingHost } from './colosseum-building';
-import { DISTRICT_LIGHTING_DEPTHS, WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
+import { DISTRICT_LIGHTING_DEPTHS, WALKER_FEET_DY, districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
 import { walkerBodyBox } from '../../../../shared/class/walker-body';
 import { Scenes } from '../../../../shared/enums/scenes';

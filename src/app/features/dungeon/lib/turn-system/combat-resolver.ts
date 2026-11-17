@@ -17,7 +17,7 @@ import {
 } from '../../../../shared/lib/pokemon-data';
 import type { PMDBeamShape, PMDDamageResult, PMDMove, PMDVfxAnchor } from '../../../../shared/lib/pokemon-data';
 import { applyEnemyDamageTuning } from '../../../../shared/config/balance.config';
-import { DungeonConfig } from '../../config/dungeon.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import type { CombatEvent, DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';

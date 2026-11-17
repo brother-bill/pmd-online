@@ -6,7 +6,7 @@ import { SLEEP_POSE_ANIMATIONS } from '../../../../shared/config/sprite-animatio
 import { addWorldText } from '../../../../shared/lib/canvas-text/canvas-text';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
 import type { SpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
-import { DISTRICT_DEPTHS, sortMonByFeet } from '../district/district-plumbing';
+import { DISTRICT_DEPTHS, sortMonByFeet } from '../../../../core/scenes/district-kit/district-plumbing';
 import { interactableKey } from '../district/district-interactables';
 import type { DistrictInteractable } from '../district/district-interactables';
 import { HUB_DESCRIPTOR } from './square-stations';

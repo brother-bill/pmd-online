@@ -1,7 +1,7 @@
 import { DebugToolsService } from '../../../dev-tools/services/debug-tools.service';
 import { signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
-import { TutorialSkipControlsService } from '../../../story/services/tutorial-skip-controls.service';
+import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
@@ -93,7 +93,7 @@ function harness(options: {
             getBag: async () => options.bag ?? [{ itemId: 'oran-berry', qty: 1 }],
             getParty: async () => PARTY,
         } },
-        { provide: TutorialSkipControlsService, useValue: options.tutorialSkip ?? { eligible: () => false, busy: () => false, request: vi.fn(async () => undefined) } },
+        { provide: TutorialSkipState, useValue: options.tutorialSkip ?? { eligible: () => false, busy: () => false, request: vi.fn(async () => undefined) } },
         { provide: JournalService, useValue: { openJournal: options.openJournal ?? vi.fn(async () => undefined) } },
         { provide: HubMenuService, useValue: {
             setOpen: vi.fn(), sceneAllows: () => true, ...options.hubMenu,

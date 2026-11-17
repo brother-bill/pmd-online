@@ -1,5 +1,5 @@
-import { FloorLayout, HiddenStairsType, TerrainType } from '../dungeon-mystery';
-import type { FloorProperties, Tile } from '../dungeon-mystery';
+import { FloorLayout, HiddenStairsType, TerrainType } from '../../../../shared/lib/floor-generator';
+import type { FloorProperties, Tile } from '../../../../shared/lib/floor-generator';
 import { isReachableOnFoot } from '../dungeon-generator/floor-reachability';
 import type { GridPoint } from '../dungeon-generator/floor-reachability';
 import { hash32, mixSeed } from '../../../../shared/lib/util/rng';

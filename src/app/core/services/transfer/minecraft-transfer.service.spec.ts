@@ -20,6 +20,7 @@ import {
     minecraftSendBlock,
     rosterOriginFor,
 } from './minecraft-transfer.service';
+import { provideArrivalMoves } from '../../../features/dungeon/services/arrival-moves.provider';
 
 /**
  * Travelling Pokémon, PMD ⇄ Minecraft, the client half. What has to hold:
@@ -154,6 +155,8 @@ describe('MinecraftTransferService', () => {
                     calls.push(sent(request));
                     return answers.shift() ?? 'offline';
                 }),
+                // The moveset rule the app provides: the dungeon's.
+                provideArrivalMoves(),
                 SaveService,
                 { provide: DatabaseService, useValue: db.service },
                 { provide: SyncService, useValue: sync },

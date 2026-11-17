@@ -3,7 +3,7 @@ import { roomDoor, roomBlocked, unreachableCells, validatePlacement } from './pl
 import type { RoomLayout } from './placement';
 import { roomColliders, roomMap, safeRoomCell } from '../../../features/home/scenes/room-map';
 import { yardOrigin } from '../../../features/home/scenes/base-ground';
-import { CELL_PX } from '../../../features/home/lib/furniture-draw';
+import { CELL_PX } from '../home-draw/furniture-draw';
 
 const cabin = {
     id: 'main', w: 8, h: 6,

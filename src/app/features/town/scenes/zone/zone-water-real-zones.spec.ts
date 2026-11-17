@@ -12,13 +12,13 @@ import { rosterBodies, type SpriteFrameSizes } from '../../../../../testing/spri
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
-import type { ZoneAmbienceDependencies, ZoneAmbienceSpec, ZoneWaterRegion } from '../../lib/zones/zone-ambience-contract';
-import { parseZoneAmbienceSpec } from '../../lib/zones/zone-ambience-contract';
-import { readDistrictMap } from '../district/district-map';
-import { pointInWaterPolygon, rasterWaterRegions, type RasterWaterRegion } from '../district/ambience/water/water-regions';
-import { WaterRenderer, ZoneAmbienceBudget } from '../district/ambience/water/water-renderer';
+import type { ZoneAmbienceDependencies, ZoneAmbienceSpec, ZoneWaterRegion } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
+import { parseZoneAmbienceSpec } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
+import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
+import { pointInWaterPolygon, rasterWaterRegions, type RasterWaterRegion } from '../../../../core/scenes/district-kit/ambience/water/water-regions';
+import { WaterRenderer, ZoneAmbienceBudget } from '../../../../core/scenes/district-kit/ambience/water/water-renderer';
 import { zoneMapAvailable } from './zone-content';
-import { zoneDescriptor } from './zone-descriptor';
+import { zoneDescriptor } from '../../../../core/scenes/district-kit/zone-descriptor';
 
 // The two shipped water sidecars, held against the unchanged native art they
 // were traced on (doc 61-zone-ambience-proof). Every pixel claim below reads

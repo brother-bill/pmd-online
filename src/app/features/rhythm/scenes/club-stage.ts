@@ -15,7 +15,7 @@ import {
     SHADOW_DEPTH_GAP,
     WALKER_FEET_DY,
     districtActorDepth,
-} from '../../town/scenes/district/district-plumbing';
+} from '../../../core/scenes/district-kit/district-plumbing';
 import { wrap01 } from '../../../shared/lib/lights/rgb-rig';
 
 /**

@@ -43,7 +43,7 @@ blocked; `GroundObjects` with `triggerType` 2 are exits, 1 are interactables;
 
 `~/pokemon-assets/scripts/sheet/rsground-to-tiled.py` converts one map into
 the Tiled JSON our outdoor scenes read (the shape of `public/maps/*.json`, read
-by `features/town/scenes/district/district-map.ts`; corrected 2026-10-12: this said
+by `core/scenes/district-kit/district-map.ts`; corrected 2026-10-12: this said
 `plot.json`, which W5a deleted, 883bba9e, #119): an image below the
 player, `obstacles` rects (greedy-merged at 8 px — do not coarsen to 24 or
 one-tile paths close), `Exits`, `Stations` (interactables + markers), `NPCs`

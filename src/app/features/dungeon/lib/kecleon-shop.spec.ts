@@ -33,7 +33,7 @@ import type { ShopCheckoutChoice, ShopCheckoutSheet } from './kecleon-shop';
 import type { UnpaidItem } from './turn-system/dungeon-turn.store';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 import type { DungeonEntity, TurnEngineContext } from './turn-system/entity-types';
-import type { Tile } from './dungeon-mystery';
+import type { Tile } from '../../../shared/lib/floor-generator';
 
 /**
  * G3 (doc 30 §1.3) — the in-dungeon Kecleon shop, end to end at the level

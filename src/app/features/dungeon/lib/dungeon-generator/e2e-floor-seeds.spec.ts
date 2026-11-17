@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TerrainType } from '../dungeon-mystery';
-import type { Tile } from '../dungeon-mystery';
+import { TerrainType } from '../../../../shared/lib/floor-generator';
+import type { Tile } from '../../../../shared/lib/floor-generator';
 import { DungeonGenerator, floorGenerationProps, floorHasHiddenStairs } from './dungeon-generator';
 import { isReachableOnFoot } from './floor-reachability';
 import { floorSeedFrom } from '../../../../shared/lib/util/rng';

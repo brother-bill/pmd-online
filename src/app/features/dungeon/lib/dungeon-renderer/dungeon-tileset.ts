@@ -1,4 +1,4 @@
-import { DungeonConfig } from '../../config/dungeon.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import type { Scene } from 'phaser';
 
 interface AnimationData {

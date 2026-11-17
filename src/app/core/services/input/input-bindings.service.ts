@@ -165,6 +165,7 @@ export class InputBindingsService {
             inject(EnvironmentInjector),
         );
         inject(DestroyRef).onDestroy(() => injector.destroy());
+        // eslint-disable-next-line pmd/no-injector-get -- a child injector this constructor created
         this.lib = injector.get(LibGamepadBindingsService);
     }
 

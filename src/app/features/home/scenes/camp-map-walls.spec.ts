@@ -5,7 +5,7 @@ import { terrainMapJson, terrainObstacles } from '../../../../testing/home-zone-
 import { PLOT_PROP_COLLIDER_TERRAINS } from '../../../shared/config/camp-3d-pilot.config';
 import { campSceneryFor } from '../config/camp-scenery.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
-import { readDistrictMap } from '../../town/scenes/district/district-map';
+import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
 
 /**
  * No invisible walls on a solid-prop camp (owner playtest 2026-11-04: on

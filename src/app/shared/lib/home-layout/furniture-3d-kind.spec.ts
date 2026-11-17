@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
 import type { FurnitureLayer } from '../../config/furniture-registry';
 import OBJECTS_MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
-import { artSize, feetOffset } from '../../../features/home/lib/furniture-draw';
+import { artSize, feetOffset } from '../home-draw/furniture-draw';
 import { furniture3dKind, turnaroundFrame } from './furniture-3d-kind';
 import type { Furniture3dRow } from './furniture-3d-kind';
 

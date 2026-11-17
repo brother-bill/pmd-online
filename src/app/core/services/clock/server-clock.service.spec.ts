@@ -38,9 +38,22 @@ describe('ServerClock (#1453)', () => {
     let fetchMock: ReturnType<typeof vi.fn>;
     let visibility: DocumentVisibilityState;
 
+    /** The clock as the app runs it: built, and started (`provideGameClock()`). */
     function clock(): ServerClock {
-        return TestBed.inject(ServerClock);
+        const built = TestBed.inject(ServerClock);
+        built.start();
+        return built;
     }
+
+    it('arms no listener or timer when it is only built', () => {
+        const listen = vi.spyOn(window, 'addEventListener');
+        const interval = vi.spyOn(globalThis, 'setInterval');
+        TestBed.inject(ServerClock).now();
+        expect(listen).not.toHaveBeenCalledWith('focus', expect.anything());
+        expect(interval).not.toHaveBeenCalled();
+        listen.mockRestore();
+        interval.mockRestore();
+    });
 
     function setVisibility(state: DocumentVisibilityState): void {
         visibility = state;

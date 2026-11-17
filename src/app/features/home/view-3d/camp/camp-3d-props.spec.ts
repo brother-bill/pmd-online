@@ -6,7 +6,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
 import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
-import { CELL_PX } from '../../lib/furniture-draw';
+import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { flowerLook, plantedFlower, type FlowerState } from '../../lib/garden';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';

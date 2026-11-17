@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { gameplayRng, seedGameplayRng } from '../../../../shared/lib/util/rng';
-import { nearestWithin } from './district-map';
+import { nearestWithin } from '../../../../core/scenes/district-kit/district-map';
 import type { DistrictStationDef } from './district-stations';
 import { NORTH_STATIONS } from './guild-grounds-stations';
 import { SOUTH_STATIONS } from './landing-stations';

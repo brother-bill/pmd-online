@@ -7,10 +7,10 @@ import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock
 import { LightingSpriteFixture, canvasFixture, sceneFixture, textureFixture } from '../../../../shared/lib/lighting/lighting-test-fixtures';
 import { lightingCache } from '../../../../shared/lib/lighting/lighting-textures';
 import type { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
-import { belowTextureKey } from '../district/district-descriptor';
-import { DistrictLighting } from '../district/district-lighting';
-import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from '../district/district-plumbing';
-import { addPaintingFrame } from '../district/district-painting-frame';
+import { belowTextureKey } from '../../../../core/scenes/district-kit/district-descriptor';
+import { DistrictLighting } from '../../../../core/scenes/district-kit/district-lighting';
+import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
+import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-painting-frame';
 import {
     OPEN_AIR_SQUARE_STATIONS, SQUARE_BUILDINGS, SQUARE_LIGHTING, SQUARE_WINDOW_SEEDS, SquareGuildLight,
 } from './square-lighting';

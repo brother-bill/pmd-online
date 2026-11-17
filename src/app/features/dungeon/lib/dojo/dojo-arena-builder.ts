@@ -1,4 +1,4 @@
-import { Tile, TerrainType } from '../dungeon-mystery';
+import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { chance, floorSeedFrom, seedGameplayRng } from '../../../../shared/lib/util/rng';

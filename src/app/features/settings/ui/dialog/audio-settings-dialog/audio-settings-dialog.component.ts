@@ -683,6 +683,7 @@ export class AudioSettingsDialogComponent {
     private readonly soundFx = inject(LibSoundFxService);
     protected readonly auth = inject(PmdAuthService);
     private readonly injector = inject(Injector);
+    private readonly brobot = inject(BrobotTransferService);
     private readonly dialogs = inject(DialogService);
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
@@ -802,7 +803,7 @@ export class AudioSettingsDialogComponent {
         this.linkNotice.set('');
         let navigating = false;
         try {
-            const outcome = await this.injector.get(BrobotTransferService).startTwitchLink();
+            const outcome = await this.brobot.startTwitchLink();
             if (!this.isCurrentAccount(action)) return;
             navigating = outcome === 'navigating';
             if (outcome !== 'navigating') this.linkNotice.set(this.t(linkStartKey(outcome)));

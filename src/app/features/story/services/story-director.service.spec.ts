@@ -18,7 +18,7 @@ import { defineCampaign } from '../lib/campaign';
 import { MAX_BEAT_DEFERRALS } from '../lib/story-director';
 import { Scenes } from '../../../shared/enums/scenes';
 import { beachOwed } from '../scenes/beach-intro/intro-owed';
-import { ServerClock } from '../../../core/services/clock/server-clock.service';
+import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
 import { ACT2_CAMPAIGN } from '../lib/campaigns/act2.campaign';
 import { ACT2_EPILOGUE_CAMPAIGN } from '../lib/campaigns/act2-epilogue.campaign';
 import { ACT3_CAMPAIGN } from '../lib/campaigns/act3.campaign';
@@ -521,8 +521,8 @@ describe("Act 2 key scenes and Jirachi's Week (doc 68 §2.6, §3.7, §3.8)", () 
         // As if shipped: these tests are about how Act 2 plays once released.
         registerStoryCampaign({ ...ACT2_CAMPAIGN, released: true });
         const clock = { today: '2026-11-03', trusted: true };
-        TestBed.overrideProvider(ServerClock, {
-            useValue: { gameDay: () => clock.today, trusted: () => clock.trusted },
+        TestBed.overrideProvider(GAME_CLOCK, {
+            useValue: { gameDay: () => clock.today, trusted: () => clock.trusted, now: () => new Date() },
         });
         return { ...configure(profile), clock };
     }
@@ -601,7 +601,7 @@ describe('Act 2 Movements 0 to 2 on the dev story path (doc 68 §2.2 to §2.4, �
         clearStoryCampaigns();
         registerStoryCampaign({ ...ACT2_CAMPAIGN, released });
         const clock = { today: '2026-11-03', trusted: true };
-        TestBed.overrideProvider(ServerClock, { useValue: { gameDay: () => clock.today, trusted: () => clock.trusted } });
+        TestBed.overrideProvider(GAME_CLOCK, { useValue: { gameDay: () => clock.today, trusted: () => clock.trusted, now: () => new Date() } });
         TestBed.overrideProvider(StoryDevStateService, { useValue: { active: () => active, applying: () => false } });
         const ctx = configure({
             rankPoints: 0,
@@ -684,7 +684,7 @@ describe('Act 2 whole, on the dev story slot with the offline clock (doc 68 §2,
         clearStoryCampaigns();
         registerStoryCampaign({ ...ACT2_CAMPAIGN, released: false });
         const clock = { today: '2026-11-03', trusted: false };
-        TestBed.overrideProvider(ServerClock, { useValue: { gameDay: () => clock.today, trusted: () => clock.trusted } });
+        TestBed.overrideProvider(GAME_CLOCK, { useValue: { gameDay: () => clock.today, trusted: () => clock.trusted, now: () => new Date() } });
         TestBed.overrideProvider(StoryDevStateService, { useValue: { active: () => true, applying: () => false } });
         return { ...configure({ rankPoints: 0, storyFlags: {}, story }), clock };
     }
@@ -812,7 +812,7 @@ describe('Act 3 whole, offline, with the next-dusk wait (doc 70 §3 to §10.1, �
         registerStoryCampaign(ACT3_CAMPAIGN);
         registerStoryCampaign(ACT3_EPILOGUE_CAMPAIGN);
         const clock = { now: at, today: '2026-11-03', trusted: false };
-        TestBed.overrideProvider(ServerClock, {
+        TestBed.overrideProvider(GAME_CLOCK, {
             useValue: { gameDay: () => clock.today, trusted: () => clock.trusted, now: () => clock.now },
         });
         TestBed.overrideProvider(StoryDevStateService, { useValue: { active: () => true, applying: () => false } });
@@ -998,7 +998,7 @@ describe('Act 4 whole, offline, with the next-game-day wait (doc 71 §3 to §10,
         registerStoryCampaign(ACT4_CAMPAIGN);
         registerStoryCampaign(ACT4_EPILOGUE_CAMPAIGN);
         const clock = { now: new Date(Date.UTC(2026, 10, 3, 17)), today: '2026-11-03' };
-        TestBed.overrideProvider(ServerClock, {
+        TestBed.overrideProvider(GAME_CLOCK, {
             useValue: { gameDay: () => clock.today, trusted: () => false, now: () => clock.now },
         });
         TestBed.overrideProvider(StoryDevStateService, { useValue: { active: () => true, applying: () => false } });

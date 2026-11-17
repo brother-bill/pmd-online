@@ -5,6 +5,7 @@ import type { HomeSnapshot } from '../lib/home-snapshot';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { HomeService } from './home.service';
 import { HomeVisitStore } from './home-visit.store';
+import { FriendPlotsService } from './friend-plots.service';
 
 /**
  * `HomeVisitStore.operation()`: which visit owns the plot (doc 22 §6).
@@ -52,6 +53,7 @@ function store() {
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: HomeService, useValue: homes },
+            { provide: FriendPlotsService, useValue: { mineChanged: () => 0, viewerId: () => null, plots: async () => ({ ok: false }) } },
             { provide: HomeVisitStore, useClass: HomeVisitStore, deps: [] },
         ],
     });

@@ -8,6 +8,7 @@ import { SaveService } from './save.service';
 import { DatabaseService, saveCollections } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
+import { startPmdAuth } from '../auth/pmd-auth.providers';
 
 addRxPlugin(RxDBMigrationSchemaPlugin);
 let opened: RxDatabase | undefined;
@@ -25,7 +26,7 @@ async function harness() {
         database: opened, ready: Promise.resolve(), saveEpoch: signal(0), saveOperations: Promise.resolve(),
     }) as DatabaseService;
     TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: db }, ...provideFakeAuthSession(server)] });
-    const auth = TestBed.inject(PmdAuthService); auth.start(); await auth.sessionReady;
+    const auth = TestBed.inject(PmdAuthService); TestBed.runInInjectionContext(startPmdAuth); await auth.sessionReady;
     expect(auth.isSignedIn()).toBe(true);
     const account = auth.accountVersion;
     const save = TestBed.inject(SaveService);

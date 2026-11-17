@@ -38,7 +38,7 @@ import {
     type PanelLevelUp,
 } from './hud-focus';
 import { AppEvents, EventBus } from '../../../../shared/events';
-import type { LevelUpSummary } from '../../lib/progression/level-up-summary';
+import type { LevelUpSummary } from '../../../../shared/types/level-up';
 import { DungeonStatusPanelComponent } from './dungeon-status-panel.component';
 import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
 import { DungeonMinimapComponent } from './dungeon-minimap.component';

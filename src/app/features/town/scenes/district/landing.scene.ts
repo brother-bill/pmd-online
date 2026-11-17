@@ -3,9 +3,9 @@ import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from './district.scene';
 import type { AmbientNpcSet, DistrictPropSet } from './district-props';
 import { mountAmbientNpcs, mountMapDecorations } from './district-props';
-import type { MountedAnimLayer } from './district-anim-layer';
+import type { MountedAnimLayer } from '../../../../core/scenes/district-kit/district-anim-layer';
 import { createLandingPierDeck, mountLandingSea, prepareLandingPier } from './landing-lighting';
-import { districtArtVisit } from './district-lighting';
+import { districtArtVisit } from '../../../../core/scenes/district-kit/district-lighting';
 import type { DistrictStationDef } from './district-stations';
 import type { SouthStationKey } from './landing-stations';
 import type { DistrictPoi } from './district-poi';
@@ -16,15 +16,15 @@ import {
     SOUTH_SEA_PROPS,
     SOUTH_STATIONS,
 } from './landing-stations';
-import { DISTRICT_DEPTHS } from './district-plumbing';
+import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 import { GraypatchWash } from '../../../story/lib/graypatch-wash';
-import { belowTextureKey } from './district-descriptor';
+import { belowTextureKey } from '../../../../core/scenes/district-kit/district-descriptor';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { FishingService } from '../../../fishing/services/fishing.service';
 import { PondOverlayService } from '../../../fishing/services/pond-overlay.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { FeatureGateService } from '../../services/feature-gate.service';
-import { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
 import { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';

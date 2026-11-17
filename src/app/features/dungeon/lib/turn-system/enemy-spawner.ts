@@ -1,7 +1,7 @@
 import type { Scene } from 'phaser';
 import { manhattan } from '../../../../shared/lib/grid/grid-util';
-import type { Tile } from '../dungeon-mystery';
-import { TerrainType } from '../dungeon-mystery';
+import type { Tile } from '../../../../shared/lib/floor-generator';
+import { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';

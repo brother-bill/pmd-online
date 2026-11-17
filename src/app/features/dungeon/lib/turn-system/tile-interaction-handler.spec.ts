@@ -12,7 +12,7 @@ import { AppEvents, EventBus } from '../../../../shared/events';
 import { POKE_MONEY_ITEM_ID } from '../../../../shared/config/item-registry';
 import { TrapType } from '../../../../shared/config/trap-table';
 import { pushLog, pushLogKeys } from '../../../../../testing/log-text';
-import type { Tile } from '../dungeon-mystery';
+import type { Tile } from '../../../../shared/lib/floor-generator';
 import { DungeonStateManager } from '../dungeon-state';
 import type { DungeonTurnStore, UnpaidItem } from './dungeon-turn.store';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';

@@ -1,9 +1,9 @@
 import { SQUARE_LIGHTING } from './square-lighting';
-import { belowTextureKey } from '../district/district-descriptor';
-import type { DistrictDescriptor, DistrictExit } from '../district/district-descriptor';
+import { belowTextureKey } from '../../../../core/scenes/district-kit/district-descriptor';
+import type { DistrictDescriptor, DistrictExit } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictStationDef } from '../district/district-stations';
-import type { MapPoint, MapRect } from '../district/district-map';
-import type { PaintedWaterSpec } from '../district/district-painted-water';
+import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
+import type { PaintedWaterSpec } from '../../../../core/scenes/district-kit/district-painted-water';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { HUB_BGM } from '../../../../shared/config/music-registry';
 import type { ColumnEvent } from '../../../../shared/config/column-vfx.config';

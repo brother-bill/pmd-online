@@ -1,4 +1,4 @@
-import { monDepth, SHADOW_DEPTH_GAP } from '../../../town/scenes/district/district-plumbing';
+import { monDepth, SHADOW_DEPTH_GAP } from '../../../../core/scenes/district-kit/district-plumbing';
 import { standOnCell } from '../restaurant-map';
 import { applyCustomerShadow, customerShadow, SEATED_SHADOW, tableDepth, WALKING_SHADOW, type ShadowTarget } from './seated-shadow';
 import { TABLE_FOOD_DEPTH_LIFT } from './table-tops';

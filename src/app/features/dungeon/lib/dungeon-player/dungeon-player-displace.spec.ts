@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DungeonPlayer } from './dungeon-player';
-import { DungeonConfig, tileToWorld } from '../../config/dungeon.config';
+import { tileToWorld } from '../../config/dungeon.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { clampStepDurationMs, walkDurationMs } from '../grid-walk';
 
 /**

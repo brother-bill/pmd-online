@@ -5,7 +5,7 @@ import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { isHeatHolder, vesselStage } from '../../lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
 import type { KitchenIntent } from '../../lib/kitchen/kitchen-protocol';
-import { DISTRICT_DEPTHS } from '../../../town/scenes/district/district-plumbing';
+import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 import type { KitchenLayer, KitchenLayerContext } from '../kitchen-layers';
 import { ROOM_CELL_PX, cellCentre } from '../restaurant-map';
 import { VESSEL_SIGNALS, kitchenFxCues, stoveNumbers } from './fx-cues';

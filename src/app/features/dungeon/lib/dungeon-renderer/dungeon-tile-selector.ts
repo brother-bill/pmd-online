@@ -1,4 +1,4 @@
-import type { Tile } from '../dungeon-mystery';
+import type { Tile } from '../../../../shared/lib/floor-generator';
 
 export const DmaNeighbor = {
     SOUTH: 0x01,

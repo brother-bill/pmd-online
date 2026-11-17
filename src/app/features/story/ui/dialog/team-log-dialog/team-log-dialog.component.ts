@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Injector, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -418,7 +418,7 @@ export class TeamLogDialogComponent {
 
     /** The Story page's rows (doc 68 §3.6), read once when the dialog opens. */
     protected readonly journal = signal<StoryJournalRow[]>([]);
-    private readonly injector = inject(Injector);
+    private readonly director = inject(StoryDirectorService);
 
     /** Charter rows — the whole registry, evaluated (config-driven). */
     protected readonly rows = signal<TownFeatureState[]>([]);
@@ -456,17 +456,10 @@ export class TeamLogDialogComponent {
     >([]);
 
     constructor() {
-        // The director is resolved lazily: a spec (or a build) without the
-        // story services still gets a Team Log, with an empty Story page.
-        try {
-            void this.injector
-                .get(StoryDirectorService)
-                .journal()
-                .then(rows => this.journal.set(rows))
-                .catch(this.crashReports.reportRejection('team-log/journal'));
-        } catch {
-            this.journal.set([]);
-        }
+        void this.director
+            .journal()
+            .then(rows => this.journal.set(rows))
+            .catch(this.crashReports.reportRejection('team-log/journal'));
         // Both reads are fire-and-forget: a failed one leaves its section
         // empty and is reported, never an unhandled rejection.
         void this.gates

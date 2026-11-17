@@ -6,7 +6,7 @@ vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 
-import { Tile, TerrainType } from '../dungeon-mystery';
+import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
 import { DungeonStateManager } from '../dungeon-state';
 import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';

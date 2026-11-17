@@ -6,7 +6,8 @@ import { StoryScript } from '../../story/lib/story-script';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { TUTORIAL_LINES } from '../../story/config/tutorial-lines';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
-import { tileToWorld, DungeonConfig } from '../config/dungeon.config';
+import { tileToWorld } from '../config/dungeon.config';
+import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 function deferred<T>() {

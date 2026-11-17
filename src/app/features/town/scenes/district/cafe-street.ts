@@ -1,7 +1,7 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { randInt } from '../../../../shared/lib/util/rng';
 import type { LightingPhase } from '../../../../shared/lib/lighting/lighting-clock';
-import type { MapPoint } from './district-map';
+import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
 
 /**
  * Spinda's Café from the street while nobody is cooking (owner 2026-11-06):

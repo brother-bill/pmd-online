@@ -1,7 +1,7 @@
-import type { GroundSurfaceTile } from '../../town/scenes/district/district-ground-surfaces';
-import { GROUND_TIMBER_TEXTURE, groundTimberReady } from '../../town/scenes/district/district-ground-surfaces-renderer';
+import type { GroundSurfaceTile } from '../../../core/scenes/district-kit/district-ground-surfaces';
+import { GROUND_TIMBER_TEXTURE, groundTimberReady } from '../../../core/scenes/district-kit/district-ground-surfaces-renderer';
 import type { LightingRegistration } from '../../../shared/lib/lighting/lighting.types';
-import { boxViewKey } from '../lib/box-views';
+import { boxViewKey } from '../../../shared/lib/home-draw/box-views';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { homeStyleTrim, roomSurfaces } from '../config/home-style.config';
@@ -26,7 +26,7 @@ import {
     quarterTurnBox,
     worldToCell,
     type RoomOrigin,
-} from '../lib/furniture-draw';
+} from '../../../shared/lib/home-draw/furniture-draw';
 import { roomDoor, surfaceHostAt } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { resolveRoomEffects } from '../lib/room-effects';
@@ -35,9 +35,9 @@ import {
     yardMarginBands,
     yardPaneRect,
     type YardGroundCut,
-} from '../lib/yard-ground';
+} from '../../../shared/lib/home-draw/yard-ground';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
-import { registerDistrictArt } from '../../town/scenes/district/district-lighting';
+import { registerDistrictArt } from '../../../core/scenes/district-kit/district-lighting';
 import type { HouseVisualMounts } from './house-visual-controller';
 import { drawPlacedItem, type ShadowArt } from './placed-props';
 import { plotStructureTarget } from './plot-lighting';
@@ -269,7 +269,7 @@ export function yardPaneHouseDepth(doorRow: number): number {
 }
 
 /**
- * Geometry moved to `features/home/lib/furniture-draw.ts` when D2 gave art a
+ * Geometry moved to `shared/lib/home-draw/furniture-draw.ts` when D2 gave art a
  * size of its own; re-exported here because half the app imports the pair
  * from this file and a scene file is the wrong place for a pure function.
  */

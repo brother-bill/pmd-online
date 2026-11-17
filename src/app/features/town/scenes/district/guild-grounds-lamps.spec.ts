@@ -6,7 +6,7 @@ import type { ObstacleFixture } from '../../../../../testing/station-reach';
 import { rosterBodies } from '../../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../../testing/sprite-frames';
 import { colosseumBuildingLayout } from './colosseum-building';
-import { districtPropDepth } from './district-plumbing';
+import { districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import { GUILD_GROUNDS_LAMPS, GUILD_GROUNDS_LAMP_LAYOUTS, GUILD_LAMP_SHEETS } from './guild-grounds-lamps';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
 

@@ -12,7 +12,7 @@ import type {
 } from '@singularity/pmd-contracts';
 import { PmdTransferService } from '@singularity/contracts/angular';
 import { TRANSFER } from '../../../shared/config/balance.config';
-import { arrivalMoves } from '../../../shared/lib/transfer/arrival-moves';
+import { ARRIVAL_MOVES } from './arrival-moves.token';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
@@ -123,6 +123,7 @@ export type LinkStartOutcome = 'navigating' | 'signed-out' | 'offline' | 'unavai
 @Injectable({ providedIn: 'root' })
 export class BrobotTransferService {
     private readonly auth = inject(PmdAuthService);
+    private readonly arrivalMoves = inject(ARRIVAL_MOVES);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly notices = inject(TransferNoticeService);
@@ -172,7 +173,7 @@ export class BrobotTransferService {
 
         const row = answer.response.pokemon;
         const level = row.mirror?.level ?? answer.response.travelling.pmdLevel;
-        const moves = await arrivalMoves(
+        const moves = await this.arrivalMoves(
             row.species,
             level,
             row.mirror?.moves ?? answer.response.travelling.moves,

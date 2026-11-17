@@ -1,9 +1,9 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { CELL_PX } from '../../lib/furniture-draw';
+import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { exteriorSize } from '../../../../shared/lib/home-layout/placement';
 import { yardOrigin } from '../../scenes/base-ground';
-import type { MapPoint, MapRect } from '../../../town/scenes/district/district-map';
+import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 
 /**
  * The camp's ground as a height over every painting px (ticket #3303,

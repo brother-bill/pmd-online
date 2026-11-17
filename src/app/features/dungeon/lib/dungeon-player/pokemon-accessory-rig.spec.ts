@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import type Phaser from 'phaser';
 import { vi } from 'vitest';
 import { ACCESSORIES } from '../../../../shared/config/accessories.config';
-import { DISTRICT_DEPTHS, districtActorDepth, districtPropDepth } from '../../../town/scenes/district/district-plumbing';
+import { DISTRICT_DEPTHS, districtActorDepth, districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import { dungeonActorDepth, dungeonPropDepth } from '../dungeon-depth';
 import { PokemonAccessoryRig, accessoryDepth } from './pokemon-accessory-rig';
 import type { OffsetData } from '../../../../shared/lib/sprites/accessory-pose';

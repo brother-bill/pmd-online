@@ -5,7 +5,7 @@ import POSE_BODIES from '../../../../../testing/fixtures/sprite-pose-bodies.json
 import OBJECTS from '../../../../../testing/fixtures/objects-manifest.json';
 import { bodyBox, boxesOverlap } from '../../../../../testing/sprite-pose-bodies';
 import type { BodyPose, SpritePoseBodies } from '../../../../../testing/sprite-pose-bodies';
-import type { MapRect } from '../district/district-map';
+import type { MapRect } from '../../../../core/scenes/district-kit/district-map';
 import { SQUARE_JIRACHI_STONE, SQUARE_LAYOUT, squareV5Layout } from './square-layout';
 import type { SquareLayout } from './square-layout';
 import { SQUARE_TOWNSFOLK, townsfolkLook } from './square-pois';

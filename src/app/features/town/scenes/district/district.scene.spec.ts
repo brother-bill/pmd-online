@@ -14,8 +14,8 @@ import {
     promptPosition,
     readDistrictMap,
     type TiledMapJson,
-} from './district-map';
-import { belowTextureKey, mountDistrictMap, type DistrictDescriptor } from './district-descriptor';
+} from '../../../../core/scenes/district-kit/district-map';
+import { belowTextureKey, mountDistrictMap, type DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import { CAMPS, HOME_ZONES, TERRAINS } from '../../../../shared/config/terrain-registry';
 import { terrainMapJson } from '../../../../../testing/home-zone-maps';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
@@ -31,8 +31,8 @@ import {
     monDepth,
     sortMonByFeet,
     installDistrictViewportFit,
-} from './district-plumbing';
-import { addPaintingFrame } from './district-painting-frame';
+} from '../../../../core/scenes/district-kit/district-plumbing';
+import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-painting-frame';
 import {
     SWAP_BODY_PX,
     keeperSwapTargets,
@@ -1367,9 +1367,9 @@ it('does not record for a replacement body or turn the retired body back', async
 });
 
 // ─── admission hooks: between the mount and everything the map stages ───
-import { DistrictLighting, DistrictLightingVisit } from './district-lighting';
+import { DistrictLighting, DistrictLightingVisit } from '../../../../core/scenes/district-kit/district-lighting';
 import { TestEventEmitter } from '../../../../../testing/phaser.mock';
-import type { MountedDistrictMap } from './district-descriptor';
+import type { MountedDistrictMap } from '../../../../core/scenes/district-kit/district-descriptor';
 
 /**
  * `DistrictScene.onCreate` over the real Guild Grounds mount, recording the

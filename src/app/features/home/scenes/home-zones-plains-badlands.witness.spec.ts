@@ -4,9 +4,9 @@ import { zoneMapJson, zoneObstacles } from '../../../../testing/home-zone-maps';
 import { mapReach } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
-import { PLAINS_BADLANDS } from '../config/home-zones/plains-badlands';
-import { readDistrictMap } from '../../town/scenes/district/district-map';
-import type { MapPoint } from '../../town/scenes/district/district-map';
+import { PLAINS_BADLANDS } from '../../../shared/config/home-zone-rows/plains-badlands';
+import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
+import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 
 /**
  * The plains and badlands homes' painted hazards (#2613).

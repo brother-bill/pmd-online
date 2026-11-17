@@ -14,7 +14,7 @@ import {
     type SheetWeatherSpec,
 } from '../../config/weather-overlays.config';
 import { sheetFrameName } from '../../../../shared/lib/rendering/sheet-manifest';
-import { SheetLoaderService } from '../sheets/sheet-loader.service';
+import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
 import BG_MANIFEST from '../../../../../testing/fixtures/bg-manifest.json';
 import type { WeatherType } from '../turn-system/dungeon-turn.store';

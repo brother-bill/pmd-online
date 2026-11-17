@@ -5,7 +5,7 @@ import type { FacadeHost } from './restaurant-facade';
 import NORTH_OBSTACLES from '../../../../../testing/fixtures/north-obstacles.json';
 import MAP from '../../../../../../public/maps/north.json';
 import type { ObstacleFixture } from '../../../../../testing/station-reach';
-import { WALKER_FEET_DY } from './district-plumbing';
+import { WALKER_FEET_DY } from '../../../../core/scenes/district-kit/district-plumbing';
 import {
     RestaurantFacade,
     RESTAURANT_FACADE,

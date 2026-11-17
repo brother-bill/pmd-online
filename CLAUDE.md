@@ -663,9 +663,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   The back edges that predate the rule are counted in
   `eslint-suppressions.json` and only shrink.
 - `src/app/core/` and `src/app/shared/` are the platform: what several
-  features use. They do not import a feature (`pmd/no-feature-import`; the
-  existing imports are counted in `eslint-suppressions.json` and only
-  shrink).
+  features use. They do not import a feature (`pmd/no-feature-import`, no
+  exceptions left).
 - A feature's dialog goes in `ui/dialog/`: the dialog audits sweep that
   folder and no other feature folder.
 - `src/app/shell/` is the composition root: the files that know every
@@ -684,6 +683,20 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `import()`: fix the direction. Move the shared piece to a file both sides
   import, have the lower service expose a method the upper one calls, or
   provide it from the shell.
+- A class declares what it depends on with `inject()`. `injector.get()` is
+  a lint error under `core/`, `shared/` and `features/`
+  (`pmd/no-injector-get`). When a class must build without a heavy service
+  (a menu that only lists who is online, a platform piece that needs
+  something a feature owns), give it a seam: a narrow `InjectionToken` with
+  a default that is safe to use, and a `provideX()` beside the real thing
+  that `app.config.ts` calls. `GAME_CLOCK`, `PARTY_ROSTER`, `RUN_MEAL`,
+  `UI_TEXT` and `ARRIVAL_MOVES` are the pattern
+  (`scripts/restructure/README.md`, "Dependencies are declared").
+  `shell/app-seams.spec.ts` fails when a `provideX()` is defined and not
+  called in `app.config.ts`.
+- A service that needs timers, listeners or a request to do its job arms
+  them in `start()`, which its provider calls at boot (`ServerClock`,
+  `PmdAuthService`), not in its constructor.
 - Moving files: `scripts/restructure/README.md` (the move tool, the path
   checks to run after it).
 

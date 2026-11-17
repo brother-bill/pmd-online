@@ -2,7 +2,7 @@ import type { Scene, GameObjects } from 'phaser';
 import type { ZoneRegistryEntry } from '../../../../../../shared/config/zones/zone-registry';
 import { BALANCE } from '../../../../../../shared/config/balance.config';
 import { PMD_INFO, PMD_GOLD } from '../../../../../../shared/config/ui-colours.config';
-import type { ZoneAmbiencePolygon } from '../../../../lib/zones/zone-ambience-contract';
+import type { ZoneAmbiencePolygon } from '../../../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { proposeWater } from './water-proposal';
 import type { WaterProposalOptions, WaterProposalResult } from './water-proposal';
 

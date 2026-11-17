@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Tile, TerrainType } from '../dungeon-mystery';
+import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
 import { carveGroundPath, isReachableOnFoot } from './floor-reachability';
 import { DungeonGenerator, floorGenerationProps } from './dungeon-generator';
 import { floorSeedFrom } from '../../../../shared/lib/util/rng';

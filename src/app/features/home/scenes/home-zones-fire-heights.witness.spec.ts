@@ -4,9 +4,9 @@ import { zoneMapJson, zoneObstacles } from '../../../../testing/home-zone-maps';
 import { mapReach } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
-import { FIRE_HEIGHTS } from '../config/home-zones/fire-heights';
-import { readDistrictMap } from '../../town/scenes/district/district-map';
-import type { MapPoint } from '../../town/scenes/district/district-map';
+import { FIRE_HEIGHTS } from '../../../shared/config/home-zone-rows/fire-heights';
+import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
+import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 
 /**
  * The painted hazards of the volcano and high-ground homes (#2613), held

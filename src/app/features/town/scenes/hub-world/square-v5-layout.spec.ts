@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { squareV5ContractJson } from '../../../../../testing/square-v5-contract.fixture';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { DISTRICT_DEPTHS, monDepth } from '../district/district-plumbing';
+import { DISTRICT_DEPTHS, monDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import { SQUARE_TOWNSFOLK } from './square-pois';
 import { SQUARE_LAYOUT, pickSquareLayout, squareV4Layout, squareV5Layout } from './square-layout';
 import { parseSquareV5Contract } from './square-v5-contract';

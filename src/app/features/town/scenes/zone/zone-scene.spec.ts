@@ -5,11 +5,11 @@ import type { ZoneRegistryEntry } from '../../../../shared/config/zones/zone-reg
 import { Scenes } from '../../../../shared/enums/scenes';
 import { FOREST_BGM, SPRING_BGM } from '../../../../shared/config/music-registry';
 import { locationKeyFor, presenceForScene } from '../../../../shared/config/scene-registry';
-import { readDistrictMap } from '../district/district-map';
-import type { TiledMapJson } from '../district/district-map';
-import { arrivalPoint } from '../district/district-descriptor';
+import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
+import type { TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
+import { arrivalPoint } from '../../../../core/scenes/district-kit/district-descriptor';
 import { mapReach } from '../../../../../testing/station-reach';
-import { zoneDescriptor, zoneMusic, ZONE_ZOOM } from './zone-descriptor';
+import { zoneDescriptor, zoneMusic, ZONE_ZOOM } from '../../../../core/scenes/district-kit/zone-descriptor';
 import { zoneContent } from './zone-content';
 
 const row = ROW as ZoneRegistryEntry;

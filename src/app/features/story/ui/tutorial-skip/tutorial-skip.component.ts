@@ -4,7 +4,7 @@ import { afterRenderEffect, ChangeDetectionStrategy, Component, DestroyRef, inje
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { TutorialSkipControlsService } from '../../services/tutorial-skip-controls.service';
+import { TutorialSkipState } from '../../services/tutorial-skip-controls.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -67,7 +67,7 @@ const PAD = { menu: 'tutorialSkipMenu', select: 'tutorialSkipSelect', back: 'tut
     `,
 })
 export class TutorialSkipComponent {
-    protected readonly controls = inject(TutorialSkipControlsService);
+    protected readonly controls = inject(TutorialSkipState);
     protected readonly dialogs = inject(DialogService);
     private readonly document = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

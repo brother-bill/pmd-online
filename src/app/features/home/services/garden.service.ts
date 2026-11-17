@@ -23,7 +23,8 @@ import {
     rollGarden,
     speciesComplete,
 } from '../lib/garden';
-import type { GardenEvent, PmdGardenRecord } from '../lib/garden';
+import type { GardenEvent } from '../../../shared/types/records/garden';
+import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { resetGardenRoom } from '../lib/garden-debug';
 import { freshSeed } from '../../../shared/lib/util/rng';

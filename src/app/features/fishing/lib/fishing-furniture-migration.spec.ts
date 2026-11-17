@@ -1,11 +1,7 @@
 import { FISHING_JUNK, FISHING_PRIZES } from '../config/fishing.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
-import {
-    emptyFishingRecord,
-    fishingPrizeGrantId,
-    furnitureOwed,
-    type PmdFishingRecord,
-} from './fishing-records';
+import { emptyFishingRecord, fishingPrizeGrantId, furnitureOwed } from './fishing-records';
+import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
 
 /**
  * The backfill for saves made while the pond sold objects and handed over

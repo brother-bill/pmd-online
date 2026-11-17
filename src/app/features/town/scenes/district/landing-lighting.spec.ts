@@ -9,11 +9,11 @@ import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { TestEventEmitter } from '../../../../../testing/phaser.mock';
 import { SOUTH_DESCRIPTOR, SOUTH_SEA_PROPS, LANDING_LIGHTING, LANDING_OPENINGS, PIER_DECK, pierPlankFrame } from './landing-stations';
 import { createLandingPierDeck, mountLandingSea, prepareLandingPier } from './landing-lighting';
-import { DistrictLighting } from './district-lighting';
-import { animLayerTextureKey } from './district-anim-layer';
-import { belowTextureKey } from './district-descriptor';
-import { readDistrictMap, type TiledMapJson } from './district-map';
-import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from './district-plumbing';
+import { DistrictLighting } from '../../../../core/scenes/district-kit/district-lighting';
+import { animLayerTextureKey } from '../../../../core/scenes/district-kit/district-anim-layer';
+import { belowTextureKey } from '../../../../core/scenes/district-kit/district-descriptor';
+import { readDistrictMap, type TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
+import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 import { newYorkTime } from '../../../../../testing/civil-time';
 
 vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());

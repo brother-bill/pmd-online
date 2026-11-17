@@ -31,7 +31,7 @@ are correct.
 | Number | Value | What it governs |
 | --- | --- | --- |
 | **Authoring grid** | 24 px / cell | The size you generate at. It is the dump's own grid — 54 of the 93 sheets in `objects/manifest.json` are 24² — so a new prop sits beside the existing ones without a style break. Doc 31 §3. |
-| **Placement cell** | 16 px / cell | `CELL_PX` in `features/home/lib/furniture-draw.ts`. One `footprint` cell = 16 **world** px. The plot/interior scene zooms on top of this; do not author at the zoomed size. |
+| **Placement cell** | 16 px / cell | `CELL_PX` in `shared/lib/home-draw/furniture-draw.ts`. One `footprint` cell = 16 **world** px. The plot/interior scene zooms on top of this; do not author at the zoomed size. |
 | **Draw box** | `art` (world px) | What `propDrawBox()` stretches the sheet to. Defaults to `footprint × 16`, so a 24-grid sheet lands at 2/3 scale, exactly as every dump prop already does. Declare `art` only to make a piece read as **tall**. |
 
 **The overhang rule, in half-cells.** The draw box's **width** is always

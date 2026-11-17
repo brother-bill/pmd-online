@@ -1,5 +1,5 @@
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
-import { GROUND_TIMBER } from '../../lib/yard-ground';
+import { GROUND_TIMBER } from '../../../../shared/lib/home-draw/yard-ground';
 import { PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
 import { home3dActors } from './home-3d-actors';
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
@@ -14,7 +14,7 @@ import { HOME_3D_WALK, home3dWalkFollowX } from '../../config/home-3d-walk.confi
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
-import { yardGroundCut } from '../../lib/yard-ground';
+import { yardGroundCut } from '../../../../shared/lib/home-draw/yard-ground';
 import type { Home3dArt, Home3dImageArt } from './home-3d-art';
 import { Home3dCursor } from './home-3d-cursor';
 import {

@@ -16,7 +16,8 @@ import { CROPS } from '../../../shared/config/crops.config';
 import { resolveHomeInteract } from '../lib/home-interact';
 import { WATERING_CAN_ID } from '../../../shared/config/item-registry';
 import { emptyGardenRecord, rollGarden } from '../lib/garden';
-import type { FlowerState, PmdGardenRecord } from '../lib/garden';
+import type { FlowerState } from '../lib/garden';
+import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 // Persist by value, like a real reload; no shared references can hide a lost write.

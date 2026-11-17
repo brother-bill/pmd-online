@@ -15,11 +15,11 @@ import { HOUSES, getHouse } from '../config/house-registry';
 import type { HouseDef } from '../config/house-registry';
 import { terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
-import { CELL_PX } from '../lib/furniture-draw';
+import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { HOME_TIER_COUNT } from '../../../shared/config/home.config';
 import { cellKey, exteriorSize, yardDoorCell } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
-import type { MapPoint, MapRect } from '../../town/scenes/district/district-map';
+import type { MapPoint, MapRect } from '../../../core/scenes/district-kit/district-map';
 import { blockedYardCells, houseSolidBox, yardOrigin } from './base-ground';
 import {
     houseColliderBoxes,

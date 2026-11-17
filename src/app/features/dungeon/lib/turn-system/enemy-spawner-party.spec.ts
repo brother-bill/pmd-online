@@ -8,7 +8,7 @@ vi.mock('phaser', async () =>
 
 import type { Scene } from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { Tile, TerrainType } from '../dungeon-mystery';
+import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import { seedGameplayRng } from '../../../../shared/lib/util/rng';

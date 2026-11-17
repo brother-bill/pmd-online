@@ -5,8 +5,8 @@ import { MainMenuScene } from '../../../../shell/scenes/main-menu/main-menu.scen
 import { Scenes } from '../../../../shared/enums/scenes';
 import { HubWorldScene } from './hub-world.scene';
 import { HUB_DESCRIPTOR } from './square-stations';
-import { arrivalPoint } from '../district/district-descriptor';
-import type { DistrictMapData } from '../district/district-map';
+import { arrivalPoint } from '../../../../core/scenes/district-kit/district-descriptor';
+import type { DistrictMapData } from '../../../../core/scenes/district-kit/district-map';
 
 describe('home start and square arrival', () => {
     it.each([true, false])('cold Play routes home=%s and registers the square', async atHome => {

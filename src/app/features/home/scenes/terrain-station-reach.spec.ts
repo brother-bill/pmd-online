@@ -10,7 +10,7 @@ import { PLOT_PROP_COLLIDER_TERRAINS } from '../../../shared/config/camp-3d-pilo
 import { TERRAINS } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { getHouse } from '../config/house-registry';
-import { CELL_PX } from '../lib/furniture-draw';
+import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { exteriorSize } from '../../../shared/lib/home-layout/placement';
 import { blockedYardCells, yardOrigin } from './base-ground';
 

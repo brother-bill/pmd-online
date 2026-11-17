@@ -29,7 +29,7 @@ import {
     type CampSpot,
     type CampRect,
 } from '../../../home/lib/camps/camp-layout';
-import { DISTRICT_DEPTHS, sortMonByFeet } from '../district/district-plumbing';
+import { DISTRICT_DEPTHS, sortMonByFeet } from '../../../../core/scenes/district-kit/district-plumbing';
 import { liveDisplayHeight, sleeperLetter } from '../hub-world/square-sleeper';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { CAMP_CHATTER_LINES } from '../../../../shared/lib/camp-housing/camps.config';

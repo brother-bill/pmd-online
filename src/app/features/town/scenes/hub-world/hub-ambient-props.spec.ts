@@ -3,7 +3,7 @@ import OBSTACLES from '../../../../../testing/fixtures/hub-obstacles.json';
 import MANIFEST from '../../../../../testing/fixtures/objects-manifest.json';
 import SQUARE from '../../../../../../public/maps/square.json';
 import { ANIMATED_OBJECTS } from '../../../../shared/config/animated-objects.config';
-import { DISTRICT_DEPTHS } from '../district/district-plumbing';
+import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 import {
     AMBIENT_DEPTH,
     HUB_AMBIENT_PROPS,

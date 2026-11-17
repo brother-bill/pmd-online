@@ -4,7 +4,7 @@ import { mixTint } from '../../../../shared/lib/lighting/lighting-clock';
 import { acquireWindowTexture } from '../../../../shared/lib/lighting/lighting-textures';
 import { composeLightingTint } from '../../../../shared/lib/lighting/town-lighting';
 import type { LightingFrame, LightingProfile, WindowSeed } from '../../../../shared/lib/lighting/lighting.types';
-import { DISTRICT_LIGHTING_DEPTHS } from './district-plumbing';
+import { DISTRICT_LIGHTING_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 
 /** Inspected north-v3.png, native 912×696: the guild's tree house (the four
  * openings), and Voltorb's stone dome by the appraisal counter, which shipped

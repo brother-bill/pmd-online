@@ -8,7 +8,7 @@ import {
     rotatedFootprint,
 } from '../../../shared/config/furniture-registry';
 import type { RgbaImage } from '../../../shared/lib/wardrobe/wardrobe-art';
-import { artSize, feetOffset } from './furniture-draw';
+import { artSize, feetOffset } from '../../../shared/lib/home-draw/furniture-draw';
 import {
     BOX_BY_NAME,
     BOX_CUT_REJECTED,

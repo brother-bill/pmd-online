@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
-import type { SheetLoaderService } from '../../../dungeon/lib/sheets/sheet-loader.service';
+import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { objectSheetFor } from '../district/district-props';
-import { districtPropDepth } from '../district/district-plumbing';
+import { districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 
 /**
  * The Old Well in the square (doc 68 §2.2, §2.6, §3.2 item 7): drawn in the

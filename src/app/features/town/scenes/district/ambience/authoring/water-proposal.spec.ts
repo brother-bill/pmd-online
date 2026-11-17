@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { proposeWater } from './water-proposal';
 import type { WaterProposalOptions } from './water-proposal';
-import { parseZoneAmbienceSpec } from '../../../../lib/zones/zone-ambience-contract';
+import { parseZoneAmbienceSpec } from '../../../../../../shared/lib/zone-ambience/zone-ambience-contract';
 
 const options: WaterProposalOptions = { mask: { hue: [180, 210], minSaturation: 0.8, minLightness: 0.3, maxLightness: 0.7, erode: 0, minRegionPx: 1 } };
 function pixels(rows: string[]) {

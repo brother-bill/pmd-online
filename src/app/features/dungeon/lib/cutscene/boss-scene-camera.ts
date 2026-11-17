@@ -38,7 +38,7 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { CameraFraming, Cover, FramingTuning, FramingView, Rect } from './cutscene-framing';
 import { easeInOut, frameCast, frameSettled, frameSpeaker, legibleMinZoom } from './cutscene-framing';
-import { DungeonConfig } from '../../config/dungeon.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 
 /** The slice of a Phaser camera this drives (structural, for the spec). */
 export interface SceneCamera {

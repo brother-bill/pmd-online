@@ -22,7 +22,7 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { registerHooks, stripTypeScriptTypes } from 'node:module';
-import type { TiledMapJson } from '../src/app/features/town/scenes/district/district-map.ts';
+import type { TiledMapJson } from '../src/app/core/scenes/district-kit/district-map.ts';
 // The shared yard contract reaches native enums. Keep the existing strip-only CLI
 // working: transform app TS at this script boundary, never alter app compiler options.
 const appSource = new URL('../src/', import.meta.url).href;
@@ -36,8 +36,8 @@ registerHooks({
 // This reader now shares the support contract with the app's extensionless imports.
 await import(new URL('./ts-extension-resolver.mjs', import.meta.url).href);
 const { collidersFrom, edgeFacing, exitRectsFrom, objectsFrom, readDistrictMap } =
-    await import('../src/app/features/town/scenes/district/district-map.ts');
-const { safeGroundSurfaces, supportedGroundColliders } = await import('../src/app/features/town/scenes/district/district-ground-surfaces.ts');
+    await import('../src/app/core/scenes/district-kit/district-map.ts');
+const { safeGroundSurfaces, supportedGroundColliders } = await import('../src/app/core/scenes/district-kit/district-ground-surfaces.ts');
 
 /**
  * Where each map's JSON lives. Every one of them is in-repo since W1 brought

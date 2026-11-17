@@ -1,6 +1,6 @@
 import type { SquareTownsfolk } from './square-pois';
 import type { SquarePresenceMap } from './square-presence';
-import type { MapPoint, MapRect } from '../district/district-map';
+import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 
 /**
  * Who stands in a contract-built square (v4, v5): the shipped square's whole

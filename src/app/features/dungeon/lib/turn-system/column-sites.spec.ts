@@ -11,7 +11,7 @@ vi.mock('phaser', async () =>
 import { describe, expect, it } from 'vitest';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { COLUMN_LIFT_TILES } from '../../../../shared/config/column-vfx.config';
-import { Tile, TerrainType } from '../dungeon-mystery';
+import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
 import { DungeonStateManager } from '../dungeon-state';
 import { setGameplayRng, resetGameplayRng } from '../../../../shared/lib/util/rng';
 import { EntityGrid } from './entity-grid';

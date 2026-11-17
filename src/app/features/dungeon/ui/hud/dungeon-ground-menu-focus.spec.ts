@@ -14,7 +14,7 @@ import { DungeonActionService } from '../../services/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
-import { PartySessionService } from '../../../multiplayer/services/party-session.service';
+import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
 import { enNode } from '../../../../../testing/en-pack';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
@@ -75,7 +75,7 @@ async function render() {
             { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             // Solo: the Party page lists no online teammates.
-            { provide: PartySessionService, useValue: { isActive: () => false, peers: () => [] } },
+            { provide: PARTY_ROSTER, useValue: { isActive: () => false, peers: () => [] } },
             { provide: TranslationService, useValue: translations },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
