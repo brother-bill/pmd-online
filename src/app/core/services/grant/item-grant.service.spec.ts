@@ -1,3 +1,4 @@
+import { HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { addRxPlugin, createRxDatabase, randomToken } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
@@ -699,10 +700,6 @@ describe('skip-owned grants across actual background session rejection', () => {
     addRxPlugin(RxDBMigrationSchemaPlugin);
 
     it.each(['decline', 'delivery'] as const)('keeps an owed grant queued after refresh401 retires a held %s', async action => {
-        let rejectRefresh!: (response: Response) => void;
-        const refresh = new Promise<Response>(resolve => { rejectRefresh = resolve; });
-        const fetchMock = vi.fn(() => refresh);
-        vi.stubGlobal('fetch', fetchMock);
         // The cookie session, signed in until the server refuses to renew it
         // in the background: that refusal ends it without an explicit sign-out,
         // so accountVersion stays where it was.
@@ -735,6 +732,9 @@ describe('skip-owned grants across actual background session rejection', () => {
                     return { closed: from(Promise.resolve({ declined: [id] })) };
                 } } },
             ] });
+            // The session ends on its own, so nothing here asks api-time
+            // anything: `http.verify()` below fails a request that went out.
+            const http = TestBed.inject(HttpTestingController);
             const auth = TestBed.inject(PmdAuthService), epoch = auth.accountVersion;
             expect(auth.isSignedIn()).toBe(true);
             const save = TestBed.inject(SaveService), store = TestBed.inject(PendingGrantStore);
@@ -766,7 +766,6 @@ describe('skip-owned grants across actual background session rejection', () => {
                 ? grants['resolveHomeless']()
                 : grants.grant({ id, itemId: 'oran_berry', qty: 2 });
             await waiting;
-            rejectRefresh(new Response(null, { status: 401 }));
             signedIn.set(false);
             await auth.sessionReady;
             expect(auth.isSignedIn()).toBe(false);
@@ -797,11 +796,10 @@ describe('skip-owned grants across actual background session rejection', () => {
             expect((await save.getBag()).find(row => row.itemId === 'oran_berry')?.qty).toBe(2);
             expect(await grants.grant({ id, itemId: 'oran_berry', qty: 2 })).toBe('already-granted');
             expect((await save.getBag()).find(row => row.itemId === 'oran_berry')?.qty).toBe(2);
+            http.verify();
         } finally {
-            rejectRefresh(new Response(null, { status: 401 }));
             await database.remove();
             TestBed.resetTestingModule();
-            vi.unstubAllGlobals();
             localStorage.clear();
         }
     });
