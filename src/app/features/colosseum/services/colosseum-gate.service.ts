@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
+import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 
 /**
  * Who may see Marowak's Colosseum yet (doc 64 §10).
@@ -14,7 +14,7 @@ import { DebugToolsService } from '../../dev-tools/services/debug-tools.service'
  */
 @Injectable({ providedIn: 'root' })
 export class ColosseumGateService {
-    private readonly tools = inject(DebugToolsService);
+    private readonly tools = inject(DEV_TOOLS);
     private readonly testOpen = signal(false);
 
     /** May this session see the Colosseum's ways in? */

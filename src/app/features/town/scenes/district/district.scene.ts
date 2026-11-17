@@ -157,7 +157,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { TownRunFollow, claimRunStartSlot } from './town-run-follow';
 import type { Subscription } from 'rxjs';
 import { RosterIdentityService } from '../../../../core/services/save/roster-identity.service';
-import { DebugToolsService } from '../../../dev-tools/services/debug-tools.service';
+import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { markDistrictStage } from './district-timing';
 
 /** One walk-up target for the `[E]` prompt. */
@@ -241,7 +241,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected readonly musicService = inject(MusicService);
     protected readonly session = inject(PartySessionService);
     protected readonly hubMenu = inject(HubMenuService);
-    private readonly debugTools = inject(DebugToolsService);
+    private readonly debugTools = inject(DEV_TOOLS);
     /**
      * The dungeon gate's world map (doc 41). A design-space overlay rather
      * than a dialog, so it is not in `hasOpenDialogs()` — every gate below

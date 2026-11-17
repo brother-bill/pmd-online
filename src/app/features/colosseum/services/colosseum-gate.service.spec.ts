@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
+import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { ColosseumGateService } from './colosseum-gate.service';
 
 describe('ColosseumGateService: the launch switch', () => {
@@ -11,7 +11,7 @@ describe('ColosseumGateService: the launch switch', () => {
     beforeEach(() => {
         devSettings = false;
         TestBed.configureTestingModule({
-            providers: [{ provide: DebugToolsService, useValue: { canUseDevTools: () => devSettings } }],
+            providers: [{ provide: DEV_TOOLS, useValue: { canUseDevTools: () => devSettings } }],
         });
     });
 

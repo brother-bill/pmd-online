@@ -10,7 +10,7 @@ import { DungeonTurnStore } from '../../dungeon/lib/turn-system/dungeon-turn.sto
 import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
-import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
+import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { HomeDeedsService } from '../../home/services/home-deeds.service';
@@ -214,7 +214,7 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
-            { provide: DebugToolsService, useValue: { canUseDevTools: () => true } },
+            { provide: DEV_TOOLS, useValue: { canUseDevTools: () => true } },
             { provide: CrashReportService, useValue: crashReports },
             { provide: SceneService, useValue: { getCurrentScene: () => scene } },
             { provide: SyncService, useValue: { buildSaveBlob: async () => ({ profile: {}, roster: [], savedAt: 'now' }) } },

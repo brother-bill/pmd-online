@@ -1,4 +1,4 @@
-import { DebugToolsService } from '../../../dev-tools/services/debug-tools.service';
+import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
@@ -87,7 +87,7 @@ function harness(options: {
     const pad = options.pad ?? new Subject<{ type: string; action: string }>();
     TestBed.configureTestingModule({ providers: [
         // A player's menu: the developer gate shut, so no Dev tools row.
-        { provide: DebugToolsService, useValue: { canUseDevTools: () => options.devTools ?? false, openHub: vi.fn(() => true) } },
+        { provide: DEV_TOOLS, useValue: { canUseDevTools: () => options.devTools ?? false, openHub: vi.fn(() => true) } },
         { provide: SaveService, useValue: {
             getProfile: async () => ({ teamName: 'Team', rankPoints: options.rankPoints ?? 0 }),
             getBag: async () => options.bag ?? [{ itemId: 'oran-berry', qty: 1 }],
@@ -510,7 +510,7 @@ describe('hub menu — the main page', () => {
             expect(mainLabels(root)).toEqual([...MAIN_LABELS, 'devTools.open']);
             root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-dev-tools"]')!.click();
             fixture.detectChanges();
-            expect(TestBed.inject(DebugToolsService).openHub).toHaveBeenCalledOnce();
+            expect(TestBed.inject(DEV_TOOLS).openHub).toHaveBeenCalledOnce();
             expect(root.querySelector('.ground-menu')).toBeNull();
         } finally {
             fixture.destroy();

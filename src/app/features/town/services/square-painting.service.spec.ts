@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
+import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { AssetService } from '../../../core/services/asset.service';
 import { SQUARE_V5_BASE_KEY, SquarePaintingService, readV5Base } from './square-painting.service';
 import { squareV5ContractJson } from '../../../../testing/square-v5-contract.fixture';
@@ -44,7 +44,7 @@ function make(): SquarePaintingService {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
-            { provide: DebugToolsService, useValue: { canUseDevTools: () => gateOpen } },
+            { provide: DEV_TOOLS, useValue: { canUseDevTools: () => gateOpen } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
         ],
     });

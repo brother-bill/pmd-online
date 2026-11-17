@@ -23,7 +23,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { AudioSettingsDialogComponent } from '../../../settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
-import { DebugToolsService } from '../../../dev-tools/services/debug-tools.service';
+import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { openStatusPanel } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
@@ -595,7 +595,7 @@ export class HubMenuComponent {
     protected readonly tutorialSkip = inject(TutorialSkipState);
     private readonly sceneService = inject(SceneService);
     private readonly dialogService = inject(DialogService);
-    protected readonly devTools = inject(DebugToolsService);
+    protected readonly devTools = inject(DEV_TOOLS);
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
     private readonly worldConfig = inject(WorldConfigService);

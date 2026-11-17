@@ -43,7 +43,7 @@ import type {
 import { StoryTextDialogComponent } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
-import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
+import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
@@ -209,7 +209,7 @@ const ELAPSED_TICK_MS = 1_000;
  */
 @Injectable({ providedIn: 'root' })
 export class StoryDevService {
-    private readonly tools = inject(DebugToolsService);
+    private readonly tools = inject(DEV_TOOLS);
     private readonly crashReports = inject(CrashReportService);
     private readonly state = inject(StoryDevStateService);
     private readonly mapPreview = inject(MapPreviewStateService);

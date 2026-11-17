@@ -33,7 +33,7 @@ import { kitchenRunId } from '../lib/kitchen/kitchen-protocol';
 import { parseKitchenIntent, parseRestaurantCheckpoint, parseTickInput } from '../lib/kitchen/kitchen-parse';
 import { KitchenAutopilot } from '../lib/kitchen/kitchen-autopilot';
 import { botWonCheckpoint } from '../lib/kitchen/kitchen-bot';
-import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
+import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import {
     CAFE_DEV_DAYS,
     devRunCheckpoint,
@@ -399,7 +399,7 @@ export class RestaurantScene extends DistrictScene {
     private readonly zosmaKitchen = inject(ZosmaCafeKitchenService);
     private readonly featureGate = inject(FeatureGateService);
     /** Dev tools → Café's gate (`cafeDevAction`); `DistrictScene` keeps its own private one. */
-    private readonly devTools = inject(DebugToolsService);
+    private readonly devTools = inject(DEV_TOOLS);
     /** The hub clock's phase reads through the player's profile, so always-daytime keeps the café's day crowd. */
     private readonly townProfile = this.townClock.profile({});
 

@@ -11,6 +11,7 @@ import {
     signal,
     untracked, type Provider } from '@angular/core';
 import { COLLIDER_MARKERS } from '../../../core/scenes/base/collider-markers';
+import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { environment } from '../../../../environments/environment';
 import { devFlag } from '../../../shared/lib/util/debug-query';
 import { setMpLogConsole } from '../../multiplayer/lib/mp-debug';
@@ -341,4 +342,9 @@ export function provideColliderMarkers(): Provider {
             return () => tools.isOn('colliderMarkers');
         },
     };
+}
+
+/** The developer tools are this service. Provided once, in `app.config.ts`. */
+export function provideDevTools(): Provider {
+    return { provide: DEV_TOOLS, useExisting: DebugToolsService };
 }

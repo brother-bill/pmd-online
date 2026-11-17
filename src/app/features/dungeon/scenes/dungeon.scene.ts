@@ -407,7 +407,7 @@ import type {
 } from '../../multiplayer/ui/dialog/spar-result-dialog/spar-result-dialog.component';
 import { devFlag } from '../../../shared/lib/util/debug-query';
 import type { DungeonDevAction, DungeonDevRefusal } from '../services/dungeon-dev-actions';
-import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
+import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
 import { BossFloor, type BossFloorHost } from './boss-floor';
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
@@ -581,7 +581,7 @@ export class DungeonScene extends BaseScene {
     private readonly rescue = inject(RescueService);
     private readonly rescueCodes = inject(RescueCodeService);
     private readonly testApi = inject(TestApiHooks);
-    private readonly debugTools = inject(DebugToolsService);
+    private readonly debugTools = inject(DEV_TOOLS);
     private readonly townRecords = inject(TownRecordsService);
     private readonly musicService = inject(MusicService);
     private readonly uiSettings = inject(UiSettingsService);
