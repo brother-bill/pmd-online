@@ -9,7 +9,7 @@ import { TRADE_ACTIONS } from '../lib/trade-protocol';
 import type { TradeMessage } from '../lib/trade-protocol';
 import { connectTimeMs, joinFailureCategory } from '../lib/connection-diagnostics';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
-import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, isDevMode, signal, untracked, type Provider } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, isDevMode, signal, untracked, type Provider } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { environment } from '../../../../environments/environment';
 import { distinctUntilChanged, map } from 'rxjs';
@@ -699,8 +699,9 @@ export class PartySessionService {
     private readonly openWorldRoom = inject(WORLD_ROOM);
     /** The run: told when a party appears or empties, read for the dungeon we are away in. */
     private readonly run = inject(DungeonRunService);
-    /** For the one read a world needs from the run (the away id), resolved when it is needed. */
-    private readonly injector = inject(Injector);
+    /** Answers a teammate asking which missions this save can take (doc 55). */
+    private readonly missionPlans = inject(MissionPlanAnswerService);
+    private readonly crashReports = inject(CrashReportService);
     /** The multiplayer event log (doc 51 §5): both rooms record into it. */
     private readonly eventLog = inject(MpEventLogService);
     /** api-time's TURN credentials (doc 52 §2.4); null means STUN-only. */
@@ -1348,8 +1349,7 @@ export class PartySessionService {
             // Answered here, not by a scene (doc 55 ticket 4): a member in a
             // district, the café or a home answers exactly as one in the
             // square, because a silence caps the whole party (§5.1).
-            void this.injector
-                .get(MissionPlanAnswerService)
+            void this.missionPlans
                 .answer(request.dungeonId)
                 .then(({ missions, cleared }) => {
                     if (!isCurrentRoom()) return;
@@ -1359,8 +1359,7 @@ export class PartySessionService {
                     );
                 })
                 .catch(error =>
-                    this.injector
-                        .get(CrashReportService)
+                    this.crashReports
                         .reportRejection('PartySessionService.missionPlanAnswer')(error),
                 );
         };
