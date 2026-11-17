@@ -1,6 +1,5 @@
 import { migrateStoryRecord } from '../lib/story-record';
 import { Injectable, inject } from '@angular/core';
-import { gameDayKey } from '@singularity/pmd-contracts';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { StoryStateService } from './story-state.service';

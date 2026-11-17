@@ -297,6 +297,7 @@ export class DebugToolsService {
         if (this.testApiLoad) return;
         const load = this.loadTestApiChunk().then(token => {
             if (this.destroyed) return;
+            // eslint-disable-next-line pmd/no-injector-get -- the token is the loaded chunk's, handed in as a value
             const api = this.injector.get(token);
             api.install();
             this.testApiHooks.attach(api);

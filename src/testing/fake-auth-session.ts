@@ -2,10 +2,8 @@ import type { Provider } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
 import { AUTH_CONFIG, provideSessionEndpoints } from '@singularity/ngx-auth';
-import { inject } from '@angular/core';
 import { NEVER, of, throwError } from 'rxjs';
 import type { Observable } from 'rxjs';
-import { PmdAuthService } from '../app/core/services/auth/pmd-auth.service';
 import { pmdSessionEndpoints } from '../app/core/services/auth/pmd-auth.providers';
 
 /**
