@@ -7,7 +7,8 @@ import type { HttpTestingController, TestRequest } from '@angular/common/http/te
  * Each helper finds the ONE request with that method and URL (the URL as
  * sent, query included: `/api/pmd/save?slot=1`), fails the spec when there
  * is none or more than one, answers it and returns it for a look at what was
- * sent (`request.body`, `request.context`).
+ * sent (`request.body`, `request.context`). The one exception is
+ * {@link answerEachPmdApi}, for a request nobody can name the moment of.
  */
 
 export type PmdApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -25,17 +26,48 @@ export function answerPmdApi(
     http: HttpTestingController,
     method: PmdApiMethod,
     url: string,
-    { status = 200, body = null, headers }: PmdApiAnswer = {},
+    answer: PmdApiAnswer = {},
 ): TestRequest {
     const request = http.expectOne({ method, url });
-    request.flush(body as Parameters<TestRequest['flush']>[0], { status, statusText: statusText(status), headers });
+    reply(request, answer);
     return request;
+}
+
+/**
+ * Every `method url` request open right now, each answered by `answer`
+ * (`'offline'` for the network error), oldest first. For a service that asks
+ * on its own clock (a poll, an effect, a boot), where a spec cannot say "now
+ * there is one": none open is no failure, and the spec counts what it got.
+ * A request its caller already cancelled (its timeout ran out) is no longer
+ * open: it is dropped, not answered or returned.
+ */
+export function answerEachPmdApi(
+    http: HttpTestingController,
+    method: PmdApiMethod,
+    url: string,
+    answer: PmdApiAnswer | 'offline' | ((request: TestRequest) => PmdApiAnswer | 'offline'),
+): TestRequest[] {
+    const requests = http.match({ method, url }).filter(request => !request.cancelled);
+    for (const request of requests) {
+        const given = typeof answer === 'function' ? answer(request) : answer;
+        if (given === 'offline') unreachable(request);
+        else reply(request, given);
+    }
+    return requests;
+}
+
+function reply(request: TestRequest, { status = 200, body = null, headers }: PmdApiAnswer): void {
+    request.flush(body as Parameters<TestRequest['flush']>[0], { status, statusText: statusText(status), headers });
+}
+
+function unreachable(request: TestRequest): void {
+    request.error(new ProgressEvent('error'), { status: 0, statusText: '' });
 }
 
 /** `method url` never reaches api-time: the network error a browser reports, status 0. */
 export function failPmdApiOffline(http: HttpTestingController, method: PmdApiMethod, url: string): TestRequest {
     const request = http.expectOne({ method, url });
-    request.error(new ProgressEvent('error'), { status: 0, statusText: '' });
+    unreachable(request);
     return request;
 }
 

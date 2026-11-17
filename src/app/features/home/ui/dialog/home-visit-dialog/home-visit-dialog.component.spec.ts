@@ -1,4 +1,5 @@
 import { onTestFinished } from 'vitest';
+import { HttpTestingController, type TestRequest } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NEVER, Subject } from 'rxjs';
@@ -12,6 +13,7 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { HomeVisitDialogComponent } from './home-visit-dialog.component';
 import type { PlayerCard } from '@singularity/pmd-contracts';
 import { environment } from '../../../../../../environments/environment';
+import { answerEachPmdApi, type PmdApiAnswer } from '../../../../../../testing/pmd-api-testing';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
 import { HomeResidentsService } from '../../../services/home-residents.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -95,11 +97,13 @@ describe('home-visit dialog accessible name', () => {
 });
 
 /**
- * The Friends tab (doc 19 §4) against the REAL FriendsService over a stubbed
- * fetch: the canonical lists, the canonical routes, real 204s.
+ * The Friends tab (doc 19 §4) against the REAL FriendsService over the
+ * generated client and Angular's testing backend: the canonical lists, the
+ * canonical routes, real 204s. The deeds (`FriendPlotsService`) are still a
+ * stubbed fetch.
  */
 describe('home-visit dialog Friends tab', () => {
-    const base = `${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd/friends`;
+    const base = '/api/pmd/friends';
     const card = (userId: number, extra: Partial<PlayerCard> = {}): PlayerCard => ({
         userId, teamName: `Team ${userId}`, alias: `Calm Eevee #${userId}`, aliasAvatar: 'Eevee',
         leaderSpecies: 'Eevee', rankTier: 3, ...extra,
@@ -111,14 +115,46 @@ describe('home-visit dialog Friends tab', () => {
     let signedIn: ReturnType<typeof signal<boolean>>;
     let lists: { friends: unknown[]; incoming: unknown[]; outgoing: unknown[] };
     let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
+    let http: HttpTestingController;
+    /** How api-time answers the two friend list reads: the lists as they stand, the network error, or not yet. */
+    let friendReads: 'lists' | 'offline' | 'hold';
+    /** api-time's answers to the next friends mutations, in order; a 204 once none is left. */
+    let mutationAnswers: (PmdApiAnswer | 'hold')[];
+    /** Every friends mutation sent: send, accept, decline, remove. */
+    let friendMutations: { method: string; url: string; body: unknown }[];
+    /** Friends requests held open (`'hold'`), oldest first, for a test to answer. */
+    let held: TestRequest[];
     let directory: unknown[];
     let peers: ReturnType<typeof signal<unknown[]>>;
     let visit: ReturnType<typeof signal<unknown>>;
     let closed: unknown[];
     let deeds: unknown[];
 
+    /** api-time answering every friends request that is out, as `friendReads` and `mutationAnswers` say. */
+    function serveFriends(): void {
+        const reads = [
+            { url: base, body: () => ({ friends: lists.friends }) },
+            { url: `${base}/requests`, body: () => ({ incoming: lists.incoming, outgoing: lists.outgoing }) },
+        ];
+        for (const read of reads) {
+            if (friendReads === 'hold') held.push(...http.match({ method: 'GET', url: read.url }));
+            else answerEachPmdApi(http, 'GET', read.url, friendReads === 'offline' ? 'offline' : () => ({ body: read.body() }));
+        }
+        for (const sent of http.match(request => request.method !== 'GET' && request.url.startsWith(base))) {
+            friendMutations.push({ method: sent.request.method, url: sent.request.urlWithParams, body: sent.request.body });
+            const answer = mutationAnswers.shift() ?? { status: 204 };
+            if (answer === 'hold') held.push(sent);
+            else sent.flush(answer.body ?? null, { status: answer.status ?? 200, statusText: 'answered' });
+        }
+    }
+
+    function unreachable(request: TestRequest): void {
+        request.error(new ProgressEvent('error'), { status: 0, statusText: '' });
+    }
+
     async function settle(): Promise<void> {
         for (let i = 0; i < 8; i++) {
+            serveFriends();
             await new Promise(done => setTimeout(done, 0));
             TestBed.inject(ApplicationRef).tick();
         }
@@ -135,7 +171,11 @@ describe('home-visit dialog Friends tab', () => {
     const cards = () => qa('.rows .card');
     const actionButtons = () => qa('.row-actions button');
     const notice = () => q('.notice[role="status"]')!.textContent!.trim();
-    const deletes = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE');
+    /** Every DELETE sent: a deed's (fetch) and a friend's (the generated client). */
+    const deletes = () => [
+        ...fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => String(url)),
+        ...friendMutations.filter(sent => sent.method === 'DELETE').map(sent => sent.url),
+    ];
 
     async function friendsTab(): Promise<void> {
         tab('friends').click();
@@ -157,12 +197,14 @@ describe('home-visit dialog Friends tab', () => {
         peers = signal([]);
         visit = signal(null);
         deeds = [];
+        friendReads = 'lists';
+        mutationAnswers = [];
+        friendMutations = [];
+        held = [];
         fetchMock = vi.fn<typeof fetch>(async (url, init) => {
             if (init?.method) return new Response(null, { status: 204 });
             if (String(url).endsWith('/pmd/plots/mine')) return Response.json({ deeds, refunds: [] });
-            return String(url).endsWith('/requests')
-                ? Response.json({ incoming: lists.incoming, outgoing: lists.outgoing })
-                : Response.json({ friends: lists.friends });
+            return Response.json({});
         });
         vi.stubGlobal('fetch', fetchMock);
         TestBed.configureTestingModule({
@@ -195,10 +237,12 @@ describe('home-visit dialog Friends tab', () => {
                 },
             ],
         });
+        http = TestBed.inject(HttpTestingController);
     });
 
     afterEach(() => {
         TestBed.inject(DialogService).closeAll();
+        http.verify();
         pad.complete();
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
@@ -320,7 +364,7 @@ describe('home-visit dialog Friends tab', () => {
             await settle();
             answer.resolve(true);
             await settle();
-            expect(deletes().map(([url]) => url)).toEqual([`${plotsBase}/homes/328/plots/1/deed`]);
+            expect(deletes()).toEqual([`${plotsBase}/homes/328/plots/1/deed`]);
             expect(notice()).toBe('story.home.plots.done.given-up');
             expect(qa('.deed')).toHaveLength(1);
         });
@@ -357,7 +401,7 @@ describe('home-visit dialog Friends tab', () => {
         lists = { ...lists, incoming: [], friends: [...lists.friends, { ...card(2), since: '2026-10-15' }] };
         accept.click();
         await settle();
-        expect(fetchMock).toHaveBeenCalledWith(`${base}/requests/41/accept`, expect.objectContaining({ method: 'POST' }));
+        expect(friendMutations).toContainEqual(expect.objectContaining({ method: 'POST', url: `${base}/requests/41/accept` }));
         expect(notice()).toBe('story.friends.outcome.success');
         expect(cards().map(node => node.querySelector('.card-name')!.textContent!.trim())).toEqual(['Team 328', 'Team 2', 'Team 3']);
     });
@@ -371,7 +415,7 @@ describe('home-visit dialog Friends tab', () => {
         lists = { ...lists, incoming: [] };
         actionButtons()[1].click();
         await settle();
-        expect(fetchMock).toHaveBeenCalledWith(`${base}/requests/41/decline`, expect.objectContaining({ method: 'POST' }));
+        expect(friendMutations).toContainEqual(expect.objectContaining({ method: 'POST', url: `${base}/requests/41/decline` }));
         expect(cards()).toHaveLength(2);
     });
 
@@ -424,7 +468,7 @@ describe('home-visit dialog Friends tab', () => {
             lists = { ...lists, friends: [] };
             answer.resolve(true);
             await settle();
-            expect(deletes().map(([url]) => url)).toEqual([`${base}/328`]);
+            expect(deletes()).toEqual([`${base}/328`]);
             expect(notice()).toBe('story.friends.outcome.success');
             expect(cards().map(node => node.querySelector('.card-name')!.textContent!.trim())).toEqual(['Team 2', 'Team 3']);
             expect(q('.rows')!.contains(document.activeElement)).toBe(true);
@@ -453,10 +497,9 @@ describe('home-visit dialog Friends tab', () => {
         });
 
         it('an account switch while the DELETE is in flight announces nothing and moves no focus', async () => {
-            let release!: (response: Response) => void;
             (await removeButton()).click();
             await settle();
-            fetchMock.mockImplementationOnce(() => new Promise<Response>(done => { release = done; }));
+            mutationAnswers.push('hold');
             answer.resolve(true);
             await settle();
             expect(deletes()).toHaveLength(1);
@@ -466,7 +509,7 @@ describe('home-visit dialog Friends tab', () => {
             document.body.append(elsewhere);
             onTestFinished(() => elsewhere.remove());
             elsewhere.focus();
-            release(Response.json({ code: 'not-friends' }, { status: 409 }));
+            held.splice(0).forEach(request => request.flush({ code: 'not-friends' }, { status: 409, statusText: 'Conflict' }));
             await settle();
             expect(notice()).toBe('');
             expect(document.activeElement).toBe(elsewhere);
@@ -493,7 +536,7 @@ describe('home-visit dialog Friends tab', () => {
         it('a failed DELETE keeps the friend and a usable Remove, and says why', async () => {
             (await removeButton()).click();
             await settle();
-            fetchMock.mockResolvedValueOnce(Response.json({ code: 'not-friends' }, { status: 409 }));
+            mutationAnswers.push({ status: 409, body: { code: 'not-friends' } });
             answer.resolve(true);
             await settle();
             expect(notice()).toBe('story.friends.outcome.not-friends');
@@ -528,21 +571,23 @@ describe('home-visit dialog Friends tab', () => {
         // Every pending read fails together: the friend lists AND the deeds.
         const releases: (() => void)[] = [];
         fetchMock.mockImplementation(() => new Promise<Response>((_, fail) => { releases.push(() => fail(new Error('offline'))); }));
+        friendReads = 'hold';
         open();
         await settle();
         await friendsTab();
         expect(q('.row.empty')!.textContent!.trim()).toBe('story.home.visit.friends.loading');
         expect(q('.deeds .quiet')!.textContent!.trim()).toBe('story.home.plots.deeds.loading');
         releases.forEach(release => release());
+        held.splice(0).forEach(unreachable);
+        friendReads = 'offline';
         await settle();
         expect(q('.row.empty')!.textContent!.trim()).toBe('story.friends.outcome.offline');
         expect(q('.deeds .quiet')!.textContent!.trim()).toBe('story.home.plots.outcome.offline');
         expect(q('.deeds-retry')).toBeTruthy();
 
         lists = { friends: [], incoming: [], outgoing: [] };
-        fetchMock.mockImplementation(async url => String(url).endsWith('/requests')
-            ? Response.json({ incoming: [], outgoing: [] })
-            : Response.json({ friends: [] }));
+        fetchMock.mockImplementation(async () => Response.json({ friends: [] }));
+        friendReads = 'lists';
         q('.retry')!.click();
         await settle();
         expect(q('.row.empty')!.textContent!.trim()).toBe('story.home.visit.friends.none');
@@ -555,7 +600,10 @@ describe('home-visit dialog Friends tab', () => {
         await settle();
         await friendsTab();
         fetchMock.mockRejectedValue(new Error('offline'));
-        await TestBed.inject(FriendsService).refresh();
+        friendReads = 'offline';
+        const refresh = TestBed.inject(FriendsService).refresh();
+        serveFriends();
+        await refresh;
         await settle();
         expect(cards()).toHaveLength(3);
         expect(qa('.quiet').map(node => node.textContent!.trim())).toContain('story.home.visit.friends.stale');
@@ -590,9 +638,7 @@ describe('home-visit dialog Friends tab', () => {
         expect(await actionsFor(2)).toEqual(['story.friends.action.add-name|Team 9']);
         actionButtons()[0].click();
         await settle();
-        expect(fetchMock).toHaveBeenCalledWith(`${base}/requests`, expect.objectContaining({
-            method: 'POST', body: JSON.stringify({ toUserId: 9 }),
-        }));
+        expect(friendMutations).toContainEqual({ method: 'POST', url: `${base}/requests`, body: { toUserId: 9 } });
         expect(notice()).toBe('story.friends.outcome.success');
 
         tab('model').click();

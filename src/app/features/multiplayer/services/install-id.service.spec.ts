@@ -1,7 +1,9 @@
+import { HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { answerEachPmdApi } from '../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
@@ -18,21 +20,31 @@ interface Call {
     credentials: RequestCredentials | undefined;
 }
 
-/** One "boot": a fresh service over the given save database, with fetch answering `ok`. */
+/** The boot `settle()` answers for: its calls, and api-time's answer to each. */
+let api: { http: HttpTestingController; calls: Call[]; ok: boolean | (() => boolean) } | null = null;
+
+/** Answer every `POST /api/pmd/installs` that is out: 201 when `ok`, 503 when not, offline when undefined. */
+function answerInstalls(): void {
+    if (!api) return;
+    const { calls, ok } = api;
+    answerEachPmdApi(api.http, 'POST', '/api/pmd/installs', ({ request }) => {
+        // The cookie session, signed in or not: never an Authorization header.
+        expect(request.headers.has('Authorization')).toBe(false);
+        calls.push({
+            url: request.urlWithParams,
+            body: request.body as Call['body'],
+            credentials: request.withCredentials ? 'include' : undefined,
+        });
+        const answer = typeof ok === 'function' ? ok() : ok;
+        if (answer === undefined) return 'offline';
+        return { status: answer ? 201 : 503, body: {} };
+    });
+}
+
+/** One "boot": a fresh service over the given save database, with api-time answering `ok`. */
 function boot(opts: { db: ReturnType<typeof fakeDatabaseService>; ok?: boolean | (() => boolean); signedIn?: boolean }) {
     const calls: Call[] = [];
     const ok = opts.ok ?? true;
-    vi.stubGlobal(
-        'fetch',
-        vi.fn(async (url: string, init: RequestInit) => {
-            // The cookie session, signed in or not: never an Authorization header.
-            expect(new Headers(init.headers).has('Authorization')).toBe(false);
-            calls.push({ url, body: JSON.parse(String(init.body)), credentials: init.credentials });
-            const answer = typeof ok === 'function' ? ok() : ok;
-            if (answer === undefined) throw new TypeError('Failed to fetch');
-            return new Response('{}', { status: answer ? 201 : 503 });
-        }),
-    );
     const signedIn = signal(opts.signedIn ?? false);
     const version = signal(1);
     const auth = {
@@ -42,6 +54,8 @@ function boot(opts: { db: ReturnType<typeof fakeDatabaseService>; ok?: boolean |
         },
         renewSession: async () => false,
     };
+    // The boot before this one left nothing unanswered.
+    api?.http.verify();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
@@ -52,13 +66,15 @@ function boot(opts: { db: ReturnType<typeof fakeDatabaseService>; ok?: boolean |
         ],
     });
     const service = TestBed.inject(InstallIdService);
+    api = { http: TestBed.inject(HttpTestingController), calls, ok };
     return { service, calls, signedIn, version };
 }
 
-/** Let the first-save subscription's ensure() and any effect run to the end. */
+/** Let the first-save subscription's ensure() and any effect run to the end, api-time answering as it goes. */
 async function settle(): Promise<void> {
     for (let i = 0; i < 5; i += 1) {
         TestBed.tick();
+        answerInstalls();
         await new Promise(resolve => setTimeout(resolve, 0));
     }
 }
@@ -69,7 +85,8 @@ function installRow(db: ReturnType<typeof fakeDatabaseService>): Row | undefined
 
 describe('InstallIdService (#3524)', () => {
     afterEach(() => {
-        vi.unstubAllGlobals();
+        api?.http.verify();
+        api = null;
         TestBed.resetTestingModule();
     });
 
@@ -132,7 +149,9 @@ describe('InstallIdService (#3524)', () => {
     it('two callers at once mint one id and post once', async () => {
         const db = fakeDatabaseService();
         const { service, calls } = boot({ db });
-        const [a, b] = await Promise.all([service.ensure(), service.ensure()]);
+        const both = Promise.all([service.ensure(), service.ensure()]);
+        await settle();
+        const [a, b] = await both;
         expect(a).toBe(b);
         expect(db.collections.pmdInstall.rows).toHaveLength(1);
         expect(calls).toHaveLength(1);

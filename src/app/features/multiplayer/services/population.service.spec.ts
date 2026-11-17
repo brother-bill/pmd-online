@@ -1,5 +1,7 @@
+import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { answerEachPmdApi, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PopulationService } from './population.service';
 
@@ -14,27 +16,35 @@ function setVisibility(state: 'visible' | 'hidden'): void {
 }
 
 describe('PopulationService (#3524)', () => {
-    let answer: () => Response | Promise<Response>;
+    /** What api-time answers the next read with. */
+    let answer: PmdApiAnswer | 'offline';
     let reads: number;
+    let http: HttpTestingController;
+
+    /**
+     * Answer every read that is out, then let `ms` pass on the clock and
+     * answer what that sent too: api-time answering at once, as it does for
+     * the poll. Any request but `GET /api/pmd/population` fails `verify`.
+     */
+    async function elapse(ms: number): Promise<void> {
+        for (const step of [0, ms]) {
+            await vi.advanceTimersByTimeAsync(step);
+            reads += answerEachPmdApi(http, 'GET', '/api/pmd/population', answer).length;
+            await vi.advanceTimersByTimeAsync(0);
+        }
+    }
 
     beforeEach(() => {
         vi.useFakeTimers();
         setVisibility('visible');
         reads = 0;
-        answer = () => Response.json(WIRE);
-        vi.stubGlobal(
-            'fetch',
-            vi.fn(async (url: string) => {
-                expect(url).toBe('/api/pmd/population');
-                reads += 1;
-                return answer();
-            }),
-        );
+        answer = { body: WIRE };
+        http = TestBed.inject(HttpTestingController);
     });
 
     afterEach(() => {
+        http.verify();
         TestBed.resetTestingModule();
-        vi.unstubAllGlobals();
         vi.useRealTimers();
         // Back to jsdom's own getter: specs share this document.
         delete (document as { visibilityState?: unknown }).visibilityState;
@@ -42,18 +52,18 @@ describe('PopulationService (#3524)', () => {
 
     it('reads nothing until something watches, then at once and every minute', async () => {
         const service = TestBed.inject(PopulationService);
-        await vi.advanceTimersByTimeAsync(5 * populationPollMs);
+        await elapse(5 * populationPollMs);
         expect(reads).toBe(0);
 
         const stop = service.watch();
-        await vi.advanceTimersByTimeAsync(0);
+        await elapse(0);
         expect(reads).toBe(1);
         expect(service.population()).toEqual({ rescueTeams: 1234, online: 37 });
-        await vi.advanceTimersByTimeAsync(populationPollMs);
+        await elapse(populationPollMs);
         expect(reads).toBe(2);
 
         stop();
-        await vi.advanceTimersByTimeAsync(5 * populationPollMs);
+        await elapse(5 * populationPollMs);
         expect(reads).toBe(2);
     });
 
@@ -61,65 +71,63 @@ describe('PopulationService (#3524)', () => {
         const service = TestBed.inject(PopulationService);
         const a = service.watch();
         const b = service.watch();
-        await vi.advanceTimersByTimeAsync(populationPollMs);
+        await elapse(populationPollMs);
         expect(reads).toBe(2);
         a();
         a();
-        await vi.advanceTimersByTimeAsync(populationPollMs);
+        await elapse(populationPollMs);
         expect(reads).toBe(3);
         b();
-        await vi.advanceTimersByTimeAsync(populationPollMs);
+        await elapse(populationPollMs);
         expect(reads).toBe(3);
     });
 
     it('stops while the tab is hidden and reads again the moment it is shown', async () => {
         const service = TestBed.inject(PopulationService);
         service.watch();
-        await vi.advanceTimersByTimeAsync(0);
+        await elapse(0);
         setVisibility('hidden');
-        await vi.advanceTimersByTimeAsync(10 * populationPollMs);
+        await elapse(10 * populationPollMs);
         expect(reads).toBe(1);
         setVisibility('visible');
-        await vi.advanceTimersByTimeAsync(0);
+        await elapse(0);
         expect(reads).toBe(2);
     });
 
     it('keeps the last good count through a failure or a malformed body', async () => {
         const service = TestBed.inject(PopulationService);
         service.watch();
-        await vi.advanceTimersByTimeAsync(0);
-        answer = () => new Response('{}', { status: 503 });
-        await vi.advanceTimersByTimeAsync(populationPollMs);
-        answer = () => Response.json({ totalTrainers: 'many' });
-        await vi.advanceTimersByTimeAsync(populationPollMs);
-        answer = () => {
-            throw new TypeError('Failed to fetch');
-        };
-        await vi.advanceTimersByTimeAsync(populationPollMs);
+        await elapse(0);
+        answer = { status: 503, body: {} };
+        await elapse(populationPollMs);
+        answer = { body: { totalTrainers: 'many' } };
+        await elapse(populationPollMs);
+        answer = 'offline';
+        await elapse(populationPollMs);
         expect(reads).toBe(4);
         expect(service.population()).toEqual({ rescueTeams: 1234, online: 37 });
     });
 
     it('a second watcher reads at once while there is no count yet, and only then', async () => {
-        answer = () => new Response('', { status: 404 });
+        answer = { status: 404, body: '' };
         const service = TestBed.inject(PopulationService);
         service.watch();
-        await vi.advanceTimersByTimeAsync(0);
-        answer = () => Response.json(WIRE);
+        await elapse(0);
+        answer = { body: WIRE };
         service.watch();
-        await vi.advanceTimersByTimeAsync(0);
+        await elapse(0);
         expect(reads).toBe(2);
         expect(service.population()).not.toBeNull();
         service.watch();
-        await vi.advanceTimersByTimeAsync(0);
+        await elapse(0);
         expect(reads).toBe(2);
     });
 
     it('is null before any count has come back', async () => {
-        answer = () => new Response('', { status: 404 });
+        answer = { status: 404, body: '' };
         const service = TestBed.inject(PopulationService);
         service.watch();
-        await vi.advanceTimersByTimeAsync(0);
+        await elapse(0);
         expect(service.population()).toBeNull();
     });
 });
