@@ -1,5 +1,6 @@
-import { chebyshev } from '../grid-util';
-import type { DungeonEntity, GridPosition } from './entity-types';
+import { chebyshev } from '../../../../shared/lib/grid/grid-util';
+import type { DungeonEntity } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * The order the party's followers take their step in: FRONT TO BACK.

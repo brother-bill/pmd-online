@@ -11,7 +11,7 @@ import { AssetService } from '../../../../core/services/asset.service';
 import { AssetGalleryService } from '../../services/gallery/asset-gallery.service';
 import { ITEM_REGISTRY, describeItem } from '../../../../shared/config/item-registry';
 import { STATUS_META } from '../../../dungeon/lib/turn-system/status-engine';
-import type { StatusType } from '../../../dungeon/lib/turn-system/entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 import { OBJECT_CONFIGS } from '../../../../shared/types/dungeon-object-types';
 import {
     BOSS_BATTLE_BGM,

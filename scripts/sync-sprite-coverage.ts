@@ -3,7 +3,7 @@
  *
  * HEADs every sprite manifest 1..1025 on the CDN (same audit as
  * audit-sprite-coverage.ts) and REWRITES
- * src/app/features/dev-tools/config/sprite-coverage.ts with the fresh missing set.
+ * src/app/shared/config/sprite-coverage.ts with the fresh missing set.
  *
  * Run AFTER uploading new sprites (see docs/asset-pipeline.md):
  *   pnpm sync:sprite-coverage
@@ -84,7 +84,7 @@ export function hasSprite(dexNo: number): boolean {
 }
 `;
 
-const target = join(dirname(fileURLToPath(import.meta.url)), '../src/app/features/dev-tools/config/sprite-coverage.ts');
+const target = join(dirname(fileURLToPath(import.meta.url)), '../src/app/shared/config/sprite-coverage.ts');
 writeFileSync(target, file);
 console.log(`${present}/${MAX_SPRITE_ID} sprites present; ${missing.length} missing.`);
 console.log(`Rewrote ${target}`);

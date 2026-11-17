@@ -4,7 +4,7 @@ import type {
     PeerDiagnostics,
     RelaySocketState,
 } from '../../../lib/connection-diagnostics';
-import type { MpLogEntry } from '../../../lib/mp-event-log';
+import type { MpLogEntry } from '../../../../../shared/lib/net/mp-event-log';
 
 export interface ConnectionReportMember {
     peerId: string;

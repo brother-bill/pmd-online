@@ -1,4 +1,4 @@
-import { emptyGateSnapshot } from './progression/gate';
+import { emptyGateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import type { StorySnapshot } from './campaign';
 import { ACT2_CAMPAIGN } from './campaigns/act2.campaign';
 import { squareWeather, weatherOnDay } from './square-weather';

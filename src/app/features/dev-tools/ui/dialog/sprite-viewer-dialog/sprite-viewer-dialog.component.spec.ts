@@ -11,7 +11,7 @@ import { AssetService } from '../../../../../core/services/asset.service';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../../../shared/enums/scenes';
 import { AppEvents, EventBus } from '../../../../../shared/events';
-import type { PokemonManifest } from '../../../../dungeon/lib/dungeon-player/pokemon-sprite-manager';
+import type { PokemonManifest } from '../../../../../shared/types/sprite-manifest';
 import type {
     SheetSize,
     SpriteViewerLoadResult,

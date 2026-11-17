@@ -1,4 +1,4 @@
-import { HOME_3D } from '../../config/home-3d.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import {
     DIALOG_PAGE_ACTIONS,
     DIALOG_TAB_ACTIONS,

@@ -15,12 +15,9 @@ import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
 // learn it" row and this file's refusal ask one function (doc 03 §5).
 import { applyLevelUpsWithSummary, bankedLevel, canLearnMove, isLevelCapped, xpForLevel } from '../progression';
 import type { DownedTeammate, DungeonTurnStore } from './dungeon-turn.store';
-import type {
-    DungeonEntity,
-    GridPosition,
-    StatusType,
-    TurnEngineContext,
-} from './entity-types';
+import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
+import type { GridPosition } from '../../../../shared/types/grid';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
 import { isEmbargoed, isMuzzled, statusBeamKey } from './status-engine';
@@ -34,7 +31,7 @@ import {
 } from './iq-skills';
 import { chance, pick } from '../../../../shared/lib/util/rng';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
-import { DIRECTION_OFFSETS } from '../grid-util';
+import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { itemThrowPath, thrownItemRest } from './item-throw-path';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
@@ -42,7 +39,7 @@ import { CombatResolver } from './combat-resolver';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import type { PeerItemFlight, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import { who } from './log-ref';
 
 

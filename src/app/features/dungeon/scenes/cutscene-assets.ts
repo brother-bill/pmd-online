@@ -1,6 +1,6 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { bossEncounter } from '../config/boss-encounters.config';
-import type { PortraitLoaderService } from '../lib/dungeon-player/portrait-loader.service';
+import type { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 
 /**

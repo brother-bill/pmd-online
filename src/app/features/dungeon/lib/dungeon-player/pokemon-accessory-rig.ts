@@ -2,8 +2,8 @@ import type Phaser from 'phaser';
 import { ACCESSORIES, ACCESSORY_PALETTE } from '../../../../shared/config/accessories.config';
 import { registerOutdoorPokemon } from '../../../../shared/lib/lighting/town-lighting';
 import type { LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
-import { accessoryFrame, resolveAccessoryPose } from './accessory-pose';
-import type { AccessoryDefinition, AccessoryFrame, AccessoryPose, OffsetData } from './accessory-pose';
+import { accessoryFrame, resolveAccessoryPose } from '../../../../shared/lib/sprites/accessory-pose';
+import type { AccessoryDefinition, AccessoryFrame, AccessoryPose, OffsetData } from '../../../../shared/lib/sprites/accessory-pose';
 
 const TEXTURE_KEY = 'pmd-accessories-v1';
 

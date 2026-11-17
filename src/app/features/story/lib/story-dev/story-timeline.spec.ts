@@ -3,8 +3,8 @@ import type { StoryCampaign } from '../campaign';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../campaigns';
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import { evaluateUnlocks } from '../progression/unlock';
-import { emptyGateSnapshot, evaluateGate } from '../progression/gate';
-import type { GateSnapshot } from '../progression/gate';
+import { emptyGateSnapshot, evaluateGate } from '../../../../shared/lib/progression-gate/gate';
+import type { GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import { isCampaignActive } from '../campaign';
 import { storyBeatEffects } from './story-dev-catalog';
 import {

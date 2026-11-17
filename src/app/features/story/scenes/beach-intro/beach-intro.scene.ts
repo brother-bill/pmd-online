@@ -23,7 +23,7 @@ import {
     atGameCivilHour,
 } from '../../../town/services/town-lighting.service';
 import { PokemonLoaderService } from '../../../dungeon/lib/dungeon-player/pokemon-loader.service';
-import { PortraitLoaderService } from '../../../dungeon/lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { CutsceneDirector } from '../../../dungeon/lib/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import { StoryScript } from '../../lib/story-script';

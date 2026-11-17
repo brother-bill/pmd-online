@@ -27,8 +27,8 @@ import type {
     PmdHoverDetailAction,
 } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
-import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../../dungeon/lib/dungeon-player/species-portrait';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
+import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
 import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';

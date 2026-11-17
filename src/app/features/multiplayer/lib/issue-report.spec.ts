@@ -17,7 +17,7 @@ import {
     type IssueReportIntentDelivery,
     type IssueReportLogFacts,
 } from './issue-report';
-import { PeerAliases, payloadFacts, type MpLogEntry } from './mp-event-log';
+import { PeerAliases, payloadFacts, type MpLogEntry } from '../../../shared/lib/net/mp-event-log';
 
 /**
  * The issue report's summary (doc 51 §6): anonymised by construction. A

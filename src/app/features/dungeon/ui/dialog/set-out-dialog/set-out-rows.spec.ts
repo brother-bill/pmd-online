@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../testing/en-pack';
 import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
 import { GATE_EVENTS } from '../../../config/gate-events';
-import { REGIONS, type RegionDef } from '../../../../town/config/regions.config';
+import { REGIONS, type RegionDef } from '../../../../../shared/config/regions/regions.config';
 import { CAMPAIGN_ROUTE, routeActStates } from '../../../../story/lib/campaigns/campaign-route';
 import type { GateRowContext } from '../dungeon-select-dialog/gate-rows';
 import { requestCounts } from './detail/place-requests';

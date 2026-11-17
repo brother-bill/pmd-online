@@ -1,11 +1,11 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { SquareWeather } from '../../../story/lib/square-weather';
-import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import type { CutsceneAnimationDecl, StageActor } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { bounded } from '../../../../core/scenes/base/camera-fade';
-import { castLines, sceneLine, type BackdropPoint, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../../core/scenes/base/story-staging';
-import { BACKDROP_LOAD_TIMEOUT_MS, overBackdrop, placeStoryActor } from '../../../../core/scenes/base/story-backdrops';
+import { castLines, sceneLine, type BackdropPoint, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { BACKDROP_LOAD_TIMEOUT_MS, overBackdrop, placeStoryActor } from '../../../story/scenes/story-backdrops';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 
 /**

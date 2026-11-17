@@ -43,7 +43,7 @@
  * - missing the whole round still pays the bronze band if you hit ONE mole,
  *   and costs nothing either way — the daily is free.
  */
-import { DAILY_DIG, type DailyDigConfig, type DailyDigTier } from '../../../features/town/config/daily-dig.config';
+import { DAILY_DIG, type DailyDigConfig, type DailyDigTier } from '../../config/daily-dig.config';
 import { chance, randInt, withSeededRng } from '../util/rng';
 
 /** What popped up. Dugtrio is the rarer, three-headed, higher-scoring one. */

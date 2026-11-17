@@ -1,5 +1,5 @@
 import type { DamageSource } from './defeat-report';
-import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import type { TypeName } from '@pkmn/data';
 import type { PMDStatStages } from '../../../../shared/lib/pokemon-data';
 import type { TerrainTraversal } from './terrain-traversal';
@@ -7,116 +7,8 @@ import type { AllyTactic } from './ally-tactics';
 import type { LogLine, LogParams } from '../../../../shared/lib/log-line/log-line';
 import type { AppEvents, EventMap } from '../../../../shared/events/event-types';
 import type { CombatResult } from './combat-resolver';
-
-export interface GridPosition {
-    x: number;
-    y: number;
-}
-
-/**
- * The status conditions the engine models (design doc 07 §1, doc 30 §1.1).
- *
- * The first block is the AFFLICTION half — things done TO an entity. The
- * second is the DEFENSIVE half (G4a): states an entity puts on ITSELF, which
- * is why `STATUS_META[...].beneficial` exists — "is this Pokémon statused?"
- * means the afflictions only, and asking it of the whole array would make a
- * Reflect read as a debuff to the AI and the HUD. The third is the UTILITY
- * half (G4b): afflictions again, but ones that need to remember WHO did them
- * (or WHAT was locked), which is what `EntityStatus.data` carries. The fourth
- * (G4c) is the four the DEX could already describe — their volatiles were
- * mapped by nothing, so `move-support.ts` hid their moves; see `mapDexStatus`
- * for why that switch stays a whitelist now that they are in it.
- *
- * The fifth (G4d) is the EXOTIC half of doc 30 §1.1's "not in StatusType"
- * list: states with no dex volatile to whitelist, so each needed its own
- * producer as well as its own state. Three ride a dex volatile after all
- * (`nightmare`, `foresight`, `magnetrise` — they were simply unmapped), one
- * is a move the resolver branches by name (Rest → `napping`), and the rest
- * are produced by ITEMS and ABILITIES this ticket wired: a Blinker Seed, an
- * Invisify Orb, Grimy Food, Run Away and Stench. Two of doc 30's ten are
- * still absent on purpose — see `UNMODELLED_STATUSES` in the wiki for which
- * and why.
- *
- * The sixth is the three G4d's audit of the shipped move descriptions named
- * and left unbuilt: Whiffer, Sleepless and Embargo. Each has a MOVE for a
- * producer — Embargo off its dex volatile, the other two off
- * `MOVE_INFLICTED_STATUSES` in move-support.ts, because Smokescreen's dex
- * entry is a stat drop, Uproar's is an attack and Worry Seed's is an
- * ability swap, and none of those is what Explorers of Sky does.
- */
-export type StatusType =
-    | 'sleep'
-    | 'poison'
-    | 'badPoison'
-    | 'burn'
-    | 'paralysis'
-    | 'freeze'
-    | 'confusion'
-    | 'yawn'
-    | 'cringe'
-    | 'recharging'
-    | 'petrified'
-    /**
-     * Held in place (Bind, Wrap, Sand Tomb, Spider Web, Arena Trap …): cannot
-     * WALK. Attacks, moves, items and throws all still work (EoS).
-     */
-    | 'immobilized'
-    /** Protect family: no damage and no move-inflicted status, 1-2 turns. */
-    | 'protect'
-    /** Physical damage taken is halved. */
-    | 'reflect'
-    /** Special damage taken is halved. */
-    | 'lightScreen'
-    /** No NEW major status may be applied. */
-    | 'safeguard'
-    /** Foes cannot lower the holder's stat stages. */
-    | 'mist'
-    /** Leech Seed: HP bleeds to the seeder while it stays close (`sourceId`). */
-    | 'leechSeed'
-    /** Ghost Curse: a timed bleed the caster paid its own HP to lay. */
-    | 'curse'
-    /** Taunt: damaging moves only — every status move is refused. */
-    | 'taunt'
-    /** Encore: forced to repeat `data.moveName` until it expires. */
-    | 'encore'
-    /** Infatuation: an opposite-gender foe skips half its turns (`sourceId`). */
-    | 'infatuation'
-    /** Ingrain: rooted to the tile — cannot walk or be warped, regains HP. */
-    | 'ingrain'
-    /** Perish Song: a countdown every hearer shares; at zero, it faints. */
-    | 'perishSong'
-    /** Torment: whatever the holder last cast is refused — never twice running. */
-    | 'torment'
-    /** Disable: one named move (`data.moveName`) sealed for a few turns. */
-    | 'disable'
-    /** Napping (Rest): asleep, and wakes whole — full HP, nothing wrong. */
-    | 'napping'
-    /** Nightmare: asleep and bleeding; it does not wake until the dream ends. */
-    | 'nightmare'
-    /** Blinker: sees one tile around itself, and no map at all. */
-    | 'blinker'
-    /** Terrified: too frightened to attack — status moves only. */
-    | 'terrified'
-    /** Muzzled: cannot eat. Belly keeps falling; the bag's food is no answer. */
-    | 'muzzled'
-    /** Exposed: a Ghost that has been seen — no more walking through walls. */
-    | 'exposed'
-    /** Invisible: enemies cannot pick this one as a target. */
-    | 'invisible'
-    /** Magnet Rise: levitating — Ground-type moves pass underneath. */
-    | 'magnetRise'
-    /** Whiffer (Smokescreen): the holder's moves and swings mostly miss. */
-    | 'whiffer'
-    /** Sleepless (Uproar, Worry Seed): cannot fall asleep or grow drowsy. */
-    | 'sleepless'
-    /** Embargo: cannot use or throw items. Held items keep working. */
-    | 'embargo'
-    /** Counter (EoS): a physical move's damage goes back at its user. */
-    | 'counter'
-    /** Mirror Coat (EoS): an adjacent foe's special move comes back at it. */
-    | 'mirrorCoat'
-    /** Metal Burst (EoS): half of any adjacent hit goes back at the attacker. */
-    | 'metalBurst';
+import type { GridPosition } from '../../../../shared/types/grid';
+import type { StatusType } from '../../../../shared/types/status';
 
 /**
  * One timed travel-speed change (`EntityStats.travelSpeedChanges`). Plain

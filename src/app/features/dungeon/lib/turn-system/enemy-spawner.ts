@@ -1,5 +1,5 @@
 import type { Scene } from 'phaser';
-import { manhattan } from '../grid-util';
+import { manhattan } from '../../../../shared/lib/grid/grid-util';
 import type { Tile } from '../dungeon-mystery';
 import { TerrainType } from '../dungeon-mystery';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
@@ -7,7 +7,8 @@ import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import type { EntityGrid } from './entity-grid';
 import { EnemyEntity } from './enemy-entity';
-import type { DungeonEntity, GridPosition } from './entity-types';
+import type { DungeonEntity } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 import { createEntityStats, createKecleonStats, getDefaultMoveset } from './entity-stats-factory';
 import { chance, randInt, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
 import { isKecleonShopEnemy } from '../../config/kecleon-shop.config';

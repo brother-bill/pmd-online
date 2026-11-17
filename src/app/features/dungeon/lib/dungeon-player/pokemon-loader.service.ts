@@ -1,8 +1,8 @@
 // pokemon-loader.service.ts
 import { Injectable, inject } from '@angular/core';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
-import { spriteVariantKey } from './sprite-variant';
-import type { SpriteVariant } from './sprite-variant';
+import { spriteVariantKey } from '../../../../shared/lib/sprites/sprite-variant';
+import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { AssetService } from '../../../../core/services/asset.service';
 
 /**

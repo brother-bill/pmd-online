@@ -2,7 +2,7 @@ import type { KeeperBeat, KeeperChoice, KeeperCondition, KeeperLine, KeeperScene
 import { CONFESSION_REPLY_CHOICE_ID, FIRST_VOW_CHOICE_ID } from './keeper-scenes.act2';
 import { DARKRAI_VERDICT_CHOICE_ID, SECOND_VOW_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from './keeper-scenes.act3';
 import { BOSS_ENDING_BGM } from '../../../shared/config/music-registry';
-import type { StoryProp } from '../../../core/scenes/base/story-backdrops';
+import type { StoryProp } from '../../story/scenes/story-backdrops';
 
 /**
  * Act 4's Keeper scenes (doc 71 §4 to §6), Movements 1 to 3: Calyrex at the

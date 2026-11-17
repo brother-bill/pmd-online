@@ -1,7 +1,7 @@
 import { ANIMATION_FALLBACKS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
-import type { AnimationMetadata, PokemonManifest } from './pokemon-sprite-manager';
-import { pickSpriteVariant, type SpriteVariant } from './sprite-variant';
+import type { AnimationMetadata, PokemonManifest } from '../../../../shared/types/sprite-manifest';
+import { pickSpriteVariant, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 
 /**
  * One Pokémon's standing sprite for the DOM (the evolution scene): the

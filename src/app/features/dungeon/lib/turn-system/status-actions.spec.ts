@@ -30,7 +30,8 @@ import { addTimedTravelSpeed } from './travel-speed';
 import { pushLog } from '../../../../../testing/log-text';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { DungeonEntity, EntityAction, EntityStatus, StatusType, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 
 /**
  * What each status still lets its holder do (owner playtest 2026-10-06): a

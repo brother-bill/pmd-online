@@ -40,7 +40,7 @@ import { PmdRowMenuComponent } from '../../../../../shared/components/menu/pmd-r
 import type { PmdRowMenuItem } from '../../../../../shared/components/menu/pmd-row-menu/pmd-row-menu.component';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import type { PendingPrize } from '../../../../../shared/lib/registry/registry-types';
-import { PortraitLoaderService } from '../../../lib/dungeon-player/portrait-loader.service';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import { arrivedAsLine } from '../../../../../shared/components/species-art-note/arrived-as-line';
 import { SpeciesArtNoteComponent } from '../../../../../shared/components/species-art-note/species-art-note.component';

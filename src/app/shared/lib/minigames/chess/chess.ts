@@ -1,5 +1,5 @@
-import { CHESS_SETS } from '../../../../features/town/config/yard-chess-sets';
-import type { ChessPieceKind } from '../../../../features/town/config/yard-chess-sets';
+import { CHESS_SETS } from '../../../config/yard-chess-sets';
+import type { ChessPieceKind } from '../../../config/yard-chess-sets';
 import type {
     MinigameCell,
     MinigameDef,

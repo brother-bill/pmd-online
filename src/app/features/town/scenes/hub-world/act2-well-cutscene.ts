@@ -1,5 +1,5 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { castLines, lightScene, sceneLine, type SceneLine } from '../../../../core/scenes/base/story-staging';
+import { castLines, lightScene, sceneLine, type SceneLine } from '../../../story/scenes/story-staging';
 import type { StagePoint } from '../../../dungeon/lib/cutscene/cutscene-stage';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 

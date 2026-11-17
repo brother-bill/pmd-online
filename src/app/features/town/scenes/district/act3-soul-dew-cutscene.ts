@@ -1,5 +1,5 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { castLines, sceneLine, type SceneCastMember, type SceneLine } from '../../../../core/scenes/base/story-staging';
+import { castLines, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import type { Act2CafeContext } from './act2-cafe-cutscene';
 
 /**

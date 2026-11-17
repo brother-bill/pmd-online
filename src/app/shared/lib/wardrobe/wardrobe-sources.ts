@@ -1,4 +1,4 @@
-import type { AccessorySlot } from '../../../features/dungeon/lib/dungeon-player/accessory-pose';
+import type { AccessorySlot } from '../sprites/accessory-pose';
 import type { CropRect } from './wardrobe-art';
 
 /**

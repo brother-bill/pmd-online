@@ -1,6 +1,6 @@
 import { EventBus, AppEvents, type EventMap } from '../../../../shared/events';
 import { areHostile, isEnemy } from './entity-queries';
-import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev, dirToDelta, manhattan } from '../grid-util';
+import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev, dirToDelta, manhattan } from '../../../../shared/lib/grid/grid-util';
 import { isDevMode } from '@angular/core';
 import {
     calculatePMDDamage,
@@ -19,13 +19,8 @@ import type { PMDBeamShape, PMDDamageResult, PMDMove, PMDVfxAnchor } from '../..
 import { applyEnemyDamageTuning } from '../../../../shared/config/balance.config';
 import { DungeonConfig } from '../../config/dungeon.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import type {
-    CombatEvent,
-    DungeonEntity,
-    EntityAction,
-    StatusType,
-    TurnEngineContext,
-} from './entity-types';
+import type { CombatEvent, DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 import { logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
 import {

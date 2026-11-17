@@ -1,6 +1,6 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { DarknessLevel } from '../../../../shared/config/dungeon-registry';
-import type { GridPosition } from '../turn-system/entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * WHAT THE LEADER CAN SEE ON A DARK FLOOR, AS ONE PURE FUNCTION (doc 30 §1.3).

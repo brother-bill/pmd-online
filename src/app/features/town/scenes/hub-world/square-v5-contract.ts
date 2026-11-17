@@ -2,7 +2,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { parseColour } from '../../lib/ambient/ambient-anims';
 import type { LampLightDef } from '../../../../shared/lib/lighting/lamp-lights';
 import { isRecord } from '../../../../shared/lib/util/is-record';
-import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 import type { MapPoint } from '../district/district-map';
 import { parseSquareV4Contract } from './square-v4-contract';
 import type { SquareV4Contract } from './square-v4-contract';

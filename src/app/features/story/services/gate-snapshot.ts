@@ -9,7 +9,7 @@
  * be broken: the snapshot, not the evaluator.
  */
 
-import type { GateSnapshot } from '../lib/progression/gate';
+import type { GateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import type { PmdProfile } from '../../../core/services/database/database.service';
 import { rankForRp } from '../../dungeon/lib/progression';
 

@@ -27,7 +27,7 @@
  * This file is pure (no Phaser) so the CDN audit
  * (`scripts/audit-sprite-atlases.ts`) and the unit spec share one rule.
  */
-import { PMD_DIRECTIONS, pmdDirIndex } from '../grid-util';
+import { PMD_DIRECTIONS, pmdDirIndex } from '../../../../shared/lib/grid/grid-util';
 
 /** The part of a manifest animation entry the grid is built from. */
 export interface AtlasGridSpec {

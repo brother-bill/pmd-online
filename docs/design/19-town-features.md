@@ -151,7 +151,7 @@ export interface TownFeatureDef {
 `FeatureGateService.isRemembered(id)` evaluates `unlock` with the doc 21 Gate
 evaluator. Doc 21's M-B milestone owns that evaluator; if M-B has not landed
 when the first feature ships, the foundation ticket (§9, T0) delivers
-`features/story/lib/progression/gate.ts` with the `beat` / `cleared` / `rank` /
+`shared/lib/progression-gate/gate.ts` with the `beat` / `cleared` / `rank` /
 `all` / `any` kinds and M-B extends it rather than writing a second one.
 
 ### 3.1 The ladder (recommended anchors — data, not law)

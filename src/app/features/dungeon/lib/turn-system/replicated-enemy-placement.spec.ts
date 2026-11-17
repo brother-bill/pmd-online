@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest';
 import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
-import type { DungeonEntity, GridPosition } from './entity-types';
+import type { DungeonEntity } from './entity-types';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /**
  * A copied enemy the host placed (doc 51 §3 C).

@@ -4,10 +4,8 @@ import { DungeonScene } from './dungeon.scene';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
 import { RemotePeerEntity } from '../lib/turn-system/remote-peer-entity';
-import type {
-    DungeonEntity,
-    GridPosition,
-} from '../lib/turn-system/entity-types';
+import type { DungeonEntity } from '../lib/turn-system/entity-types';
+import type { GridPosition } from '../../../shared/types/grid';
 
 /**
  * Co-op race: the guest has optimistically committed a local walk into a

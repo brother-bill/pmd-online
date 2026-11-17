@@ -11,7 +11,7 @@ vi.mock('phaser', async () =>
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { gameplayRng, seedGameplayRng, withSeededRng } from '../../../../shared/lib/util/rng';
-import { DIRECTION_OFFSETS } from '../grid-util';
+import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { rollConfusedDirection } from './confusion-roll';
 import { applyCombatSheet, RemotePeerEntity } from './remote-peer-entity';
 import {

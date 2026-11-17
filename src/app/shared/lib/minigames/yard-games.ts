@@ -1,5 +1,5 @@
-import { getPersona } from '../../../features/town/config/yard-personas';
-import type { YardPersona } from '../../../features/town/config/yard-personas';
+import { getPersona } from '../../config/yard-personas';
+import type { YardPersona } from '../../config/yard-personas';
 import { gameplayRng, withSeededRng } from '../util/rng';
 import { CHESS } from './chess/chess';
 import { CONCENTRATION } from './concentration';

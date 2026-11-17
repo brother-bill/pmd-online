@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { STATUS_META } from '../turn-system/status-engine';
-import type { EntityStatus, StatusType } from '../turn-system/entity-types';
+import type { EntityStatus } from '../turn-system/entity-types';
+import type { StatusType } from '../../../../shared/types/status';
 import { DEFAULT_PMD_STAT_STAGES, stageToMultiplier } from '../../../../shared/lib/pokemon-data';
 import {
     BASE_STATS,
