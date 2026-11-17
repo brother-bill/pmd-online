@@ -1,5 +1,5 @@
 import type { PlacedItem } from '../lib/placement';
-import { hasPlotPropColliders } from './camp-3d-pilot.config';
+import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 
 /**

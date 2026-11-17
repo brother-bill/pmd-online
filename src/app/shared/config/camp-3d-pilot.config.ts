@@ -1,4 +1,4 @@
-import type { TerrainId } from '../../../shared/config/terrain-registry';
+import type { TerrainId } from './terrain-registry';
 
 /**
  * The camps whose OUTDOOR plot offers the 3D view (ticket #3303, the camp

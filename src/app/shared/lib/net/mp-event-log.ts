@@ -21,7 +21,7 @@
  *    payloads, and are dropped.
  */
 
-import { isRecord } from '../../../shared/lib/util/is-record';
+import { isRecord } from '../util/is-record';
 
 export type MpLogRoom = 'party' | 'world';
 export type MpLogDir = 'send' | 'recv' | 'sys';

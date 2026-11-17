@@ -1,5 +1,5 @@
 import { WorldIdSchema } from '@singularity/pmd-contracts';
-import { BALANCE } from '../../../shared/config/balance.config';
+import { BALANCE } from '../../config/balance.config';
 
 /**
  * The Zosma world a reload goes back to (doc 50 §7a.6), next to

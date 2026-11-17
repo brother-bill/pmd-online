@@ -12,7 +12,7 @@ import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/po
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
-import { DAILY_DIG } from '../../../config/daily-dig.config';
+import { DAILY_DIG } from '../../../../../shared/config/daily-dig.config';
 import { digSchedule, tierTargets } from '../../../../../shared/lib/minigames/whack-a-mole';
 import { enText } from '../../../../../../testing/en-pack';
 

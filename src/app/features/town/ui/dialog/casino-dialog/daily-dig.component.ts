@@ -15,7 +15,7 @@ import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/po
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { TownRecordsService } from '../../../services/town-records.service';
-import { DAILY_DIG, DAILY_DIG_UI } from '../../../config/daily-dig.config';
+import { DAILY_DIG, DAILY_DIG_UI } from '../../../../../shared/config/daily-dig.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
 import { loadSpeciesPortraitUrl } from '../../../../dungeon/lib/dungeon-player/species-portrait';

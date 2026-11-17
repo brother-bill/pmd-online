@@ -1,4 +1,4 @@
-import { HOME_3D } from '../../../features/home/config/home-3d.config';
+import { HOME_3D } from '../../config/home-3d.config';
 import type { SpriteVariant } from '../../../features/dungeon/lib/dungeon-player/sprite-variant';
 import type { PmdBillboard } from './pmd-billboard';
 

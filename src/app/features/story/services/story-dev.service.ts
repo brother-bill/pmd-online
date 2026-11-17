@@ -14,7 +14,7 @@ import { EventBus } from '../../../shared/events/event-bus';
 import { AppEvents } from '../../../shared/events/event-types';
 import { evaluateUnlocks } from '../lib/progression/unlock';
 import { xpForLevel } from '../../dungeon/lib/progression/xp-engine';
-import { rankForRp } from '../../dungeon/lib/progression/rank-engine';
+import { rankForRp } from '../../../shared/lib/rank/rank-engine';
 import { emptyGateSnapshot } from '../lib/progression/gate';
 import type { GateSnapshot } from '../lib/progression/gate';
 import { TEAM_NAMED_FLAG } from '../../../shared/lib/team/team-name';

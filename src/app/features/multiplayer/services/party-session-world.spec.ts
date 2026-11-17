@@ -15,7 +15,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { PartyRejoinService } from './party-rejoin.service';
 import { JOIN_ROOM, PartySessionService, WORLD_ROOM } from './party-session.service';
 import { rememberParty } from './remembered-party';
-import { recallWorld, rememberWorld } from './remembered-world';
+import { recallWorld, rememberWorld } from '../../../shared/lib/net/remembered-world';
 
 /**
  * `PartySessionService` holding a Zosma world room AND a party room at once

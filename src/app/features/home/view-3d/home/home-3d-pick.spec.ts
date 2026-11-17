@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import type { FurnitureDef } from '../../../../shared/config/furniture-registry';
-import { HOME_3D } from '../../config/home-3d.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../lib/placement';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';

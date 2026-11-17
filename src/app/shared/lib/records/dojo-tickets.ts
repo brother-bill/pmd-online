@@ -1,5 +1,5 @@
 import { gameDayKey, healGameDayStamp } from '@singularity/pmd-contracts';
-import { BALANCE } from '../../../../shared/config/balance.config';
+import { BALANCE } from '../../config/balance.config';
 
 /**
  * The Marowak Dojo's tickets (design doc 25 §5) — ONE ledger, one cap, one

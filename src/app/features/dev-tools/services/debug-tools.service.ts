@@ -12,7 +12,7 @@ import {
     untracked,
 } from '@angular/core';
 import { environment } from '../../../../environments/environment';
-import { devFlag } from '../lib/debug-query';
+import { devFlag } from '../../../shared/lib/util/debug-query';
 import { setMpLogConsole } from '../../multiplayer/lib/mp-debug';
 import {
     type DevToolToggle,

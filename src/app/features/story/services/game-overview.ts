@@ -23,7 +23,7 @@ import { ZONE_ACCESS } from '../../town/config/zone-access.config';
 import { TOWNSFOLK_BY_SPECIES, TOWNSFOLK_ROWS } from '../../town/config/townsfolk.config';
 import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from '../../town/config/daily-visitor';
 import { RPS_OPPONENTS } from '../../town/config/rps-opponents';
-import { YARD_PERSONAS } from '../../town/config/yard-personas';
+import { YARD_PERSONAS } from '../../../shared/config/yard-personas';
 import { DOJO_BOUTS } from '../../town/config/dojo.config';
 import { YARD_GAMES } from '../../../shared/lib/minigames/yard-games';
 import { PIT_NAME } from '../../../shared/config/pit-config';

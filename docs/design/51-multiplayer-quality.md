@@ -456,7 +456,7 @@ broken, with a message about story progress in the middle of a co-op run.
 
 **The log (ticket 8).**
 
-- A pure bounded ring buffer (`features/multiplayer/lib/mp-event-log.ts`) owned
+- A pure bounded ring buffer (`shared/lib/net/mp-event-log.ts`) owned
   by a root `MpEventLogService`, with a capacity of `BALANCE.mpEventLogCap`
   (512).
 - Entries: `{ t (ms since the session began), room: 'party' | 'world', dir:

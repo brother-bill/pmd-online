@@ -7,10 +7,10 @@ import {
     tiersCrossed,
 } from './rank-engine';
 import { RANK_TIER_RP, rankTierForRp } from '@singularity/pmd-contracts';
-import { RANK_TIERS } from '../../../../shared/config/rank.config';
-import { getItemDef } from '../../../../shared/config/item-registry';
-import { BALANCE } from '../../../../shared/config/balance.config';
-import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../shared/config/dungeon-registry';
+import { RANK_TIERS } from '../../config/rank.config';
+import { getItemDef } from '../../config/item-registry';
+import { BALANCE } from '../../config/balance.config';
+import { DUNGEON_REGISTRY, dungeonLevel } from '../../config/dungeon-registry';
 
 describe('rank engine (doc 04)', () => {
     it('maps RP to the canon tier thresholds', () => {

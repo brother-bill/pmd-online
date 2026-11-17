@@ -46,7 +46,7 @@ fifth hit in an unbroken streak adds a point up to +2. A whack at an empty hole
 costs the streak and nothing else — a speed game that subtracts for a
 mis-aimed keyboard press is punishing the input method. A mole that goes down
 un-whacked also breaks the streak. Every number is in
-`src/app/features/town/config/daily-dig.config.ts`.
+`src/app/shared/config/daily-dig.config.ts`.
 
 **Payout.** The bands are SHARES of the board rather than fixed scores, because
 the board is drawn: a day is 12-20 moles worth 12-33 points (measured over
@@ -83,7 +83,7 @@ client decides is a reward a client always wins, so the server rolled it and
 the save mirrored the row. A skill round cannot be traded that way — the server
 cannot see which moles were hit — so scoring, pricing, the play-once bound and
 the pay-once bound are all in the save now
-(`features/restaurant/lib/economy/daily-records.ts`, `TownRecordsService.recordDailyDig`).
+(`shared/lib/records/daily-records.ts`, `TownRecordsService.recordDailyDig`).
 `DailyCycleService.claimCoinFlip` is gone; the route and its contract are
 untouched and still deployed, and nothing on this side calls them. What the
 server still decides is *which day it is*, which is what makes the day roll

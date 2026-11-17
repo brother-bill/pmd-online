@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { HOME_3D } from '../../config/home-3d.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import type { Home3dImageArt } from './home-3d-art';
 import { home3dShell, type Home3dCells, type Home3dCursorRect, type Home3dPiece, type Home3dRoomShape } from './home-3d-layout';

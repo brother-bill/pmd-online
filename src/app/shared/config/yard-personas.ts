@@ -1,6 +1,6 @@
-import { BALANCE } from '../../../shared/config/balance.config';
-import type { ChessMove, ChessState } from '../../../shared/lib/minigames/chess/chess';
-import { boardMoves } from '../../../shared/lib/minigames/chess/chess';
+import { BALANCE } from './balance.config';
+import type { ChessMove, ChessState } from '../lib/minigames/chess/chess';
+import { boardMoves } from '../lib/minigames/chess/chess';
 import {
     BISHOP,
     KNIGHT,
@@ -11,12 +11,12 @@ import {
     inCheck,
     kindOf,
     makeMove,
-} from '../../../shared/lib/minigames/chess/chess-rules';
-import type { ConcentrationState, ConcentrationMove } from '../../../shared/lib/minigames/concentration';
-import { CONCENTRATION } from '../../../shared/lib/minigames/concentration';
-import type { GummiDropMove, GummiDropState } from '../../../shared/lib/minigames/gummi-drop';
-import { GUMMI_DROP, GUMMI_DROP_COLS, gummiThreats } from '../../../shared/lib/minigames/gummi-drop';
-import type { MinigameDef } from '../../../shared/lib/minigames/minigame-def';
+} from '../lib/minigames/chess/chess-rules';
+import type { ConcentrationState, ConcentrationMove } from '../lib/minigames/concentration';
+import { CONCENTRATION } from '../lib/minigames/concentration';
+import type { GummiDropMove, GummiDropState } from '../lib/minigames/gummi-drop';
+import { GUMMI_DROP, GUMMI_DROP_COLS, gummiThreats } from '../lib/minigames/gummi-drop';
+import type { MinigameDef } from '../lib/minigames/minigame-def';
 
 /**
  * Play Yard personas (design doc 26 §4) — the townsfolk who will sit down

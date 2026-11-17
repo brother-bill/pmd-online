@@ -1,5 +1,5 @@
 import { parseDayKey } from '@singularity/pmd-contracts';
-import { formatDayKey } from '../../../../shared/lib/time/day-key';
+import { formatDayKey } from '../time/day-key';
 
 /**
  * How long a daily board job can be turned in: on the game day of the board

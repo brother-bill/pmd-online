@@ -69,7 +69,7 @@ import type { BazaarServiceKind } from './features/dungeon/config/secret-bazaar.
 import type { SwatchSection } from './shared/config/swatch-registry';
 import { HOME_ZONE_IDS } from './shared/config/terrain-registry';
 import { TOWN_FEATURES } from './features/town/config/town-features';
-import { PERSONA_LINE_SUFFIXES, YARD_PERSONAS } from './features/town/config/yard-personas';
+import { PERSONA_LINE_SUFFIXES, YARD_PERSONAS } from './shared/config/yard-personas';
 import { ALLY_TACTICS } from './features/dungeon/lib/turn-system/ally-tactics';
 import type { StatusType } from './features/dungeon/lib/turn-system/entity-types';
 import type { LeaderSwitchRefusal } from './features/dungeon/lib/turn-system/leader-switch';

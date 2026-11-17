@@ -1,4 +1,4 @@
-import { HOME_3D } from '../../config/home-3d.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { furniture3dKind } from '../../lib/furniture-3d-kind';
 import {

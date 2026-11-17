@@ -4,7 +4,7 @@ import { home3dBoxPixels, home3dBoxSourceInset, home3dBoxTexture, home3dFiveFace
 import * as THREE from 'three';
 
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { HOME_3D } from '../../config/home-3d.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { home3dTurnaroundArt } from './home-3d-art';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';

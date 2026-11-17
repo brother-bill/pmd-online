@@ -1,4 +1,4 @@
-import { BALANCE } from '../../../shared/config/balance.config';
+import { BALANCE } from '../../config/balance.config';
 import { forgetWorld, recallWorld, rememberWorld } from './remembered-world';
 
 /**

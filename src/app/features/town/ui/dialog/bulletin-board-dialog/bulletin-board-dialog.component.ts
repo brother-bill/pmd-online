@@ -67,9 +67,9 @@ import { PmdCursorListDirective } from '../../../../../shared/components/cursor-
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
-import { missionBoardView } from '../../../../dungeon/lib/missions/mission-status';
+import { missionBoardView } from '../../../../../shared/lib/mission-ledger/mission-status';
 import { claimRewardScene } from '../../../../dungeon/lib/missions/claim-reward-scene';
-import { isBoardClaimOpen } from '../../../../dungeon/lib/missions/board-claim-window';
+import { isBoardClaimOpen } from '../../../../../shared/lib/mission-ledger/board-claim-window';
 import { RewardSceneService } from '../../../../story/services/reward-scene.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx-ui';

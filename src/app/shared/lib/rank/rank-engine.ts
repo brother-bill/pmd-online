@@ -1,7 +1,7 @@
 import { rankTierForRp } from '@singularity/pmd-contracts';
-import type { RankTier } from '../../../../shared/config/rank.config';
-import { RANK_TIERS, RP_AWARDS } from '../../../../shared/config/rank.config';
-import { BALANCE } from '../../../../shared/config/balance.config';
+import type { RankTier } from '../../config/rank.config';
+import { RANK_TIERS, RP_AWARDS } from '../../config/rank.config';
+import { BALANCE } from '../../config/balance.config';
 
 /**
  * The tier reached with `rp` cumulative rank points — the server's own

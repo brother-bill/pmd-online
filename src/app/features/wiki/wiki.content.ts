@@ -1670,7 +1670,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Rank is a second track beside your Pokémon’s levels. It buys bag space, storage, better recruiting and a bigger stall at the Trade Post.',
         sources: [
             'src/app/shared/config/rank.config.ts',
-            'src/app/features/dungeon/lib/progression/rank-engine.ts',
+            'src/app/shared/lib/rank/rank-engine.ts',
             'src/app/features/dungeon/lib/missions/run-missions.ts',
             'src/app/features/story/config/story-quests.ts',
             'src/app/features/dungeon/lib/rescue-code/rescue-code.ts',
@@ -1792,7 +1792,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/features/home/services/home-editor.store.ts',
             'src/app/features/home/services/home-visit.store.ts',
-            'src/app/features/home/lib/deed-recovery.ts',
+            'src/app/shared/lib/save-repair/deed-recovery.ts',
             'src/app/shared/config/furniture-registry.ts',
             'src/app/shared/config/swatch-registry.ts',
             'src/app/shared/config/home.config.ts',

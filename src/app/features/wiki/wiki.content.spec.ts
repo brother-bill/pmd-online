@@ -22,7 +22,7 @@ import { calculatePMDDamage } from '../../shared/lib/pokemon-data/pmd-damage';
 import { BALANCE } from '../../shared/config/balance.config';
 import { ITEM_REGISTRY, canZoomDungeon, minimapRevealsFor } from '../../shared/config/item-registry';
 import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidEnemyLevel, raidBossLevel } from '../../shared/config/raid-config';
-import { bossDropItem } from '../dungeon/lib/progression/rank-engine';
+import { bossDropItem } from '../../shared/lib/rank/rank-engine';
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { REGIONS, THREADS } from '../town/config/regions.config';

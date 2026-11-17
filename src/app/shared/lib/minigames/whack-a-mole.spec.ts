@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAILY_DIG, type DailyDigConfig } from '../../../features/town/config/daily-dig.config';
+import { DAILY_DIG, type DailyDigConfig } from '../../config/daily-dig.config';
 import {
     WhackMachine,
     boardValue,

@@ -7,7 +7,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import {
     PLOT_PROP_COLLIDER_TERRAINS,
     hasPlotPropColliders,
-} from '../config/camp-3d-pilot.config';
+} from '../../../shared/config/camp-3d-pilot.config';
 import { campDressingItems } from '../config/camp-dressing.config';
 import { FRIEND_PLOT_SIGNS, friendPlotKey } from '../config/friend-plots';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';

@@ -1,6 +1,6 @@
 import { Injectable, isDevMode } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { devFlag } from '../../features/dev-tools/lib/debug-query';
+import { devFlag } from '../../shared/lib/util/debug-query';
 
 /**
  * localStorage key holding the asset-base override (doc 30 §3.4). Set with

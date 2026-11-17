@@ -19,7 +19,7 @@ import type { PlacedItem, RoomLayout } from '../../lib/placement';
 import { ThreeQualitySettingService } from '../../../../shared/lib/three/three-quality.service';
 import { home3dCursorRect, home3dPiece, home3dPieceTop } from './home-3d-layout';
 import { Home3dScene } from './home-3d-scene';
-import { HOME_3D } from '../../config/home-3d.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { home3dFrameDistance } from './home-3d-frame';

@@ -71,7 +71,7 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
 - **Claim window** (api-time #549, 2026-11-10): the server accepts a
   completion only for today's game day board or yesterday's, and answers 400
   otherwise. The client holds the same window
-  (`features/dungeon/lib/missions/board-claim-window.ts`): an accepted or finished job
+  (`shared/lib/mission-ledger/board-claim-window.ts`): an accepted or finished job
   whose window closed comes off the list when the board opens (the player is
   told how many went), and a turn-in waits for the server's answer before
   paying. A 400 expires the job and pays nothing; a first completion shows the

@@ -194,7 +194,7 @@ if (![...referenced.keys()].some(key => key.startsWith('dungeon.log.'))) {
  * out of the config so a persona added without its lines fails HERE rather
  * than shipping raw keys into Munchlax's mouth.
  */
-const PERSONA_FILE = join(SRC, 'app/features/town/config/yard-personas.ts');
+const PERSONA_FILE = join(SRC, 'app/shared/config/yard-personas.ts');
 const PERSONA_SUFFIXES = ['name', 'greet', 'tell', 'win', 'lose', 'draw'];
 const personaBases = [
     ...readFileSync(PERSONA_FILE, 'utf-8').matchAll(/keyBase:\s*'([^']+)'/g),

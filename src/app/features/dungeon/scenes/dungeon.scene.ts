@@ -188,7 +188,7 @@ import {
     isRunObjectiveDone,
     unfinishedFloorObjectives,
 } from '../lib/missions/run-missions';
-import { missionForPickup } from '../lib/missions/mission-status';
+import { missionForPickup } from '../../../shared/lib/mission-ledger/mission-status';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../../core/services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { darknessForFloor, getDungeonById, missionFloorFor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
@@ -307,7 +307,7 @@ import { secondaryTerrainFor } from '../config/secondary-terrain.config';
 import { applyLevelSync } from '../lib/dojo/level-sync';
 import { TownRecordsService } from '../../town/services/town-records.service';
 import type { DojoTicketCredit } from '../../town/services/town-records.service';
-import { sparOutcome } from '../../restaurant/lib/economy/dojo-tickets';
+import { sparOutcome } from '../../../shared/lib/records/dojo-tickets';
 import { DojoResultsDialogComponent } from '../../town/ui/dialog/dojo-dialog/dojo-results-dialog.component';
 import type { DojoResultsData } from '../../town/ui/dialog/dojo-dialog/dojo-results-dialog.component';
 import { ExpeditionResultsDialogComponent } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
@@ -405,7 +405,7 @@ import type {
     SparResultChoice,
     SparResultData,
 } from '../../multiplayer/ui/dialog/spar-result-dialog/spar-result-dialog.component';
-import { devFlag } from '../../dev-tools/lib/debug-query';
+import { devFlag } from '../../../shared/lib/util/debug-query';
 import type { DungeonDevAction, DungeonDevRefusal } from '../../dev-tools/services/dungeon-dev-actions';
 import { DebugToolsService } from '../../dev-tools/services/debug-tools.service';
 import { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';

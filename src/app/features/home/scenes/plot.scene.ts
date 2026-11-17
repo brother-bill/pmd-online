@@ -85,7 +85,7 @@ import type { LotCamp } from './lot-camp-view';
 import { campDressingItems } from '../config/camp-dressing.config';
 import { drawPlacedItem } from './placed-props';
 import { plotPropColliders } from './plot-prop-colliders';
-import { hasPlotPropColliders } from '../config/camp-3d-pilot.config';
+import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
 import { releaseCollider } from '../../town/scenes/district/collider-swap';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';

@@ -32,7 +32,7 @@ import { DIR_ORDER } from '../../dungeon/lib/grid-util';
 import { DETOUR_WIRE_CODE } from '../../dungeon/lib/secret-room/dungeon-detour';
 import { trapDef } from '../../../shared/config/trap-table';
 import { STATUS_META } from '../../dungeon/lib/turn-system/status-engine';
-import { filterChatText } from './chat/chat-filter';
+import { filterChatText } from '../../../shared/lib/chat-filter/chat-filter';
 import { TEAM_NAME_MAX_LENGTH } from '../../../shared/lib/team/team-name';
 import type { MinigameOutcome } from '../../../shared/lib/minigames/minigame-def';
 import type { DojoMatchState } from './dojo-match';

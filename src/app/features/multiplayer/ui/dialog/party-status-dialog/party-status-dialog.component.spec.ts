@@ -13,7 +13,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { FloorSyncService } from '../../../services/floor-sync.service';
 import { MpEventLogService } from '../../../services/mp-event-log.service';
 import type { FloorRoundDiagnostics } from '../../../lib/connection-diagnostics';
-import type { MpLogEntry } from '../../../lib/mp-event-log';
+import type { MpLogEntry } from '../../../../../shared/lib/net/mp-event-log';
 import { IssueReportDialogComponent } from '../../../../../shared/components/dialog/issue-report-dialog/issue-report-dialog.component';
 import { PortraitLoaderService } from '../../../../dungeon/lib/dungeon-player/portrait-loader.service';
 import {

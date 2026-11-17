@@ -36,10 +36,10 @@ import { BuildVersionService } from '../../../core/services/build-version/build-
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { WorldTicketService } from './world-ticket.service';
 import { WorldConfigService } from './world-config.service';
-import { forgetWorld, rememberWorld } from './remembered-world';
+import { forgetWorld, rememberWorld } from '../../../shared/lib/net/remembered-world';
 import { MpEventLogService } from './mp-event-log.service';
-import { payloadBytes } from '../lib/mp-event-log';
-import { ReceiveBudgets } from '../lib/receive-budget';
+import { payloadBytes } from '../../../shared/lib/net/mp-event-log';
+import { ReceiveBudgets } from '../../../shared/lib/net/receive-budget';
 import { TurnCredentialsService } from './turn-credentials.service';
 
 /**

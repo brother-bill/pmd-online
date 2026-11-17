@@ -67,7 +67,7 @@ import { EmoteService } from '../../../../multiplayer/services/emote.service';
 import type { ShopKind, ShopStockEntry, WaresCategory } from '../../../config/shop.config';
 import { isPlaceholderFurniture } from '../../../../../shared/config/furniture-registry';
 import { CraftingService } from '../../../services/crafting.service';
-import { isFurniturePlaced, ownedCopies } from '../../../../home/lib/transfer-recovery';
+import { isFurniturePlaced, ownedCopies } from '../../../../../shared/lib/save-repair/transfer-recovery';
 import { rankForRp } from '../../../../dungeon/lib/progression';
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';

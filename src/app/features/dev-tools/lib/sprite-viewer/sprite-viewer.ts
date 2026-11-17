@@ -7,7 +7,7 @@ import { variantTraits } from '../../../dungeon/lib/dungeon-player/sprite-varian
 import type { SpriteVariantTraits } from '../../../dungeon/lib/dungeon-player/sprite-variant';
 import type { Direction8 } from '../../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import { PMD_DIRECTIONS } from '../../../dungeon/lib/grid-util';
-import { hasSprite } from '../../config/sprite-coverage';
+import { hasSprite } from '../../../../shared/config/sprite-coverage';
 
 /**
  * The sprite viewer's model (owner request 2026-11-14: "select any pokemon
