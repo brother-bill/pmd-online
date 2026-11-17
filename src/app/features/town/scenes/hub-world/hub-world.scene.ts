@@ -296,7 +296,7 @@ import { GiftService } from '../../../../core/services/grant/gift.service';
 import {
     openGiftsDialog,
     type GiftsDialogData,
-} from '../../../../shared/components/dialog/gifts-dialog/gifts-dialog.component';
+} from '../../ui/dialog/gifts-dialog/gifts-dialog.component';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { townPeerLabelMark } from '../district/town-peers';
 import type { GhostLabelView } from '../district/town-peers';

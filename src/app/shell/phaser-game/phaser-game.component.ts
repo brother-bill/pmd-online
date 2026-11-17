@@ -36,7 +36,7 @@ import { TouchDeviceService } from '../../core/services/touch-device/touch-devic
 import { GAME_HEIGHT, PORTRAIT_FILL_SCENES, gameWidthForBox, gameWidthForViewport } from '../../core/components/phaser-game/game-aspect';
 import { TOUCH_DEVICE_QUERY } from '../../core/services/touch-device/touch-device.service';
 import { DungeonMoveWheelComponent } from '../../features/dungeon/ui/hud/dungeon-move-wheel.component';
-import { TouchControlsComponent } from '../../shared/components/overlays/touch-controls/touch-controls.component';
+import { TouchControlsComponent } from '../../features/dungeon/ui/touch-controls/touch-controls.component';
 import { ChatWidgetComponent } from '../../features/multiplayer/ui/chat/chat-widget.component';
 import { DebugMenuComponent } from '../../features/dev-tools/ui/debug-menu/debug-menu.component';
 import { HudDockComponent } from '../../shared/components/overlays/hud-dock/hud-dock.component';
@@ -44,7 +44,7 @@ import { RestaurantCompactHudComponent } from '../../features/restaurant/ui/hud/
 import { EmoteWheelComponent } from '../../features/multiplayer/ui/emote-wheel/emote-wheel.component';
 import { PartyRejoinBannerComponent } from '../../features/multiplayer/ui/party-rejoin/party-rejoin-banner.component';
 import { TransferNoticeBannerComponent } from '../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
-import { GiftPromptComponent } from '../../shared/components/overlays/gift-prompt/gift-prompt.component';
+import { GiftPromptComponent } from '../../features/town/ui/gift-prompt/gift-prompt.component';
 import { MapPreviewBannerComponent } from '../../features/dev-tools/ui/map-preview/map-preview-banner.component';
 import { StoryDevBannerComponent } from '../../features/story/ui/story-dev/story-dev-banner.component';
 import { PondOverlayComponent } from '../../features/fishing/ui/pond/pond-overlay.component';
@@ -67,7 +67,7 @@ import { MENU_BORDER_PATH } from '../../shared/config/menu-border.config';
 import { TitleVideoService } from '../../core/services/title-video/title-video.service';
 import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
 import { provideSpriteFallback } from '../../features/dungeon/lib/dungeon-player/sprite-fallback';
-import { IssueReportShortcutComponent } from '../../shared/components/overlays/issue-report-shortcut/issue-report-shortcut.component';
+import { IssueReportShortcutComponent } from '../../features/settings/ui/issue-report-shortcut/issue-report-shortcut.component';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
 import { ChatService } from '../../features/multiplayer/services/chat.service';

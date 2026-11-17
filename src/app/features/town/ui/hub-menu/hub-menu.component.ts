@@ -17,12 +17,12 @@ import { LibGameButtonDirective, LibGamepadService, LibGamepadButton, LibKeyActi
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
-import { JournalService } from '../../../../core/services/journal/journal.service';
+import { JournalService } from '../../../wiki/services/journal/journal.service';
 import { HubMenuService } from '../../services/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
-import { AudioSettingsDialogComponent } from '../../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { AudioSettingsDialogComponent } from '../../../settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { DebugToolsService } from '../../../dev-tools/services/debug-tools.service';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { openStatusPanel } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';

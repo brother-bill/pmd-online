@@ -42,7 +42,7 @@ import { PmdCursorListDirective } from '../../../../shared/components/cursor-lis
 import { PmdCursorRailComponent } from '../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { HomeResidentsDialogComponent } from '../dialog/home-residents-dialog/home-residents-dialog.component';
-import { openControlsDialog } from '../../../../shared/components/dialog/controls-dialog/controls-dialog.component';
+import { openControlsDialog } from '../../../settings/ui/dialog/controls-dialog/controls-dialog.component';
 import { AutoScrollOverflowDirective } from '../../../../shared/directives/auto-scroll-overflow.directive';
 
 type Pane = 'cursor' | 'palette' | 'swatches' | 'sets';

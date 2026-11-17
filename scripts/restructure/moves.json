@@ -380,5 +380,19 @@
     ["src/app/features/town/config/regions.config.ts", "src/app/shared/config/regions/regions.config.ts"],
     ["src/app/features/town/config/regions.config.spec.ts", "src/app/shared/config/regions/regions.config.spec.ts"],
     ["src/app/features/dungeon/lib/gate/gate.ts", "src/app/shared/lib/progression-gate/gate.ts"],
-    ["src/app/features/dungeon/lib/gate/gate.spec.ts", "src/app/shared/lib/progression-gate/gate.spec.ts"]
+    ["src/app/features/dungeon/lib/gate/gate.spec.ts", "src/app/shared/lib/progression-gate/gate.spec.ts"],
+    ["src/app/shared/components/dialog/audio-settings-dialog", "src/app/features/settings/ui/dialog/audio-settings-dialog"],
+    ["src/app/shared/components/dialog/controls-dialog", "src/app/features/settings/ui/dialog/controls-dialog"],
+    ["src/app/shared/components/dialog/issue-report-dialog", "src/app/features/settings/ui/dialog/issue-report-dialog"],
+    ["src/app/core/services/save-slots/save-slots.service.ts", "src/app/features/settings/services/save-slots.service.ts"],
+    ["src/app/core/services/save-slots/save-slots.service.spec.ts", "src/app/features/settings/services/save-slots.service.spec.ts"],
+    ["src/app/core/services/save-slots/save-slots.testing.ts", "src/app/features/settings/services/save-slots.testing.ts"],
+    ["src/app/core/services/issue-report", "src/app/features/settings/services/issue-report"],
+    ["src/app/core/services/input/issue-report-input.service.ts", "src/app/features/settings/services/issue-report/issue-report-input.service.ts"],
+    ["src/app/shared/components/overlays/issue-report-shortcut", "src/app/features/settings/ui/issue-report-shortcut"],
+    ["src/app/shared/components/overlays/touch-controls", "src/app/features/dungeon/ui/touch-controls"],
+    ["src/app/core/services/journal", "src/app/features/wiki/services/journal"],
+    ["src/app/shared/components/dialog/journal-dialog", "src/app/features/wiki/ui/dialog/journal-dialog"],
+    ["src/app/shared/components/dialog/gifts-dialog", "src/app/features/town/ui/dialog/gifts-dialog"],
+    ["src/app/shared/components/overlays/gift-prompt", "src/app/features/town/ui/gift-prompt"]
 ]

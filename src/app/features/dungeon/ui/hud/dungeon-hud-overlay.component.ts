@@ -54,7 +54,7 @@ import { DungeonMoveCardsComponent } from './dungeon-move-cards.component';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { HudDividerComponent } from './hud-divider.component';
 import { HudIconComponent } from './hud-icon.component';
-import { keyName } from '../../../../shared/components/dialog/controls-dialog/controls-labels';
+import { keyName } from '../../../settings/ui/dialog/controls-dialog/controls-labels';
 import { LevelUpPanelComponent } from '../level-up-panel/level-up-panel.component';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';

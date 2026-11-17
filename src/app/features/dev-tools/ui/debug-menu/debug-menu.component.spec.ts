@@ -21,7 +21,7 @@ import { StoryStateService } from '../../../story/services/story-state.service';
 import { DebugMenuComponent, HUB_TOGGLES } from './debug-menu.component';
 import { DEV_TOOL_TOGGLES, type DevToolToggle } from '../../services/dev-tool-toggles';
 import { TownLightingService } from '../../../town/services/town-lighting.service';
-import { SaveSlotsService } from '../../../../core/services/save-slots/save-slots.service';
+import { SaveSlotsService } from '../../../settings/services/save-slots.service';
 import { RestaurantRecordsService } from '../../../restaurant/services/restaurant-records.service';
 import type { CafeDevAction, CafeDevRefusal } from '../../services/cafe-dev-actions';
 import { RestaurantSessionService } from '../../../restaurant/services/restaurant-session.service';

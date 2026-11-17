@@ -1219,8 +1219,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/features/town/ui/hub-menu/hub-menu.component.ts',
             'src/app/shared/config/scene-registry.ts',
-            'src/app/shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component.ts',
-            'src/app/shared/components/dialog/controls-dialog/controls-dialog.component.ts',
+            'src/app/features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component.ts',
+            'src/app/features/settings/ui/dialog/controls-dialog/controls-dialog.component.ts',
             'src/app/core/services/input/page-owner.service.ts',
             'docs/design/59-menus-and-entry-points.md',
         ],

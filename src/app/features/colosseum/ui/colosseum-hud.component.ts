@@ -17,7 +17,7 @@ import { LibGameButtonDirective, LibGameScrollStripComponent, LibGamepadService 
 import { ColosseumRunService } from '../services/colosseum-run.service';
 import { ColosseumHudStore, type ColosseumPanel } from '../services/colosseum-hud.store';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { JournalService } from '../../../core/services/journal/journal.service';
+import { JournalService } from '../../wiki/services/journal/journal.service';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { COLOSSEUM_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../../shared/config/input-bindings.config';
@@ -27,7 +27,7 @@ import { FINAL_BOUT } from '../lib/colosseum-opponents';
 import type { ArmyOffer } from '../lib/colosseum-army';
 import type { ArmyRecruitChoice, ArmySettled } from '../lib/colosseum-army-receipt';
 import type { ColosseumFighterSpec, ColosseumSide } from '../lib/colosseum-types';
-import { keyName, padButtonName } from '../../../shared/components/dialog/controls-dialog/controls-labels';
+import { keyName, padButtonName } from '../../settings/ui/dialog/controls-dialog/controls-labels';
 import { ColosseumHopPanelComponent } from './colosseum-hop-panel.component';
 import { ColosseumItemPanelComponent } from './colosseum-item-panel.component';
 import { ColosseumKitPanelComponent } from './colosseum-kit-panel.component';

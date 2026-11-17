@@ -10,7 +10,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { DUNGEON_MOVE_ACTIONS } from '../../../../shared/config/input-bindings.config';
-import { keyName } from '../../../../shared/components/dialog/controls-dialog/controls-labels';
+import { keyName } from '../../../settings/ui/dialog/controls-dialog/controls-labels';
 import { moveCategoryKey } from '../../../../shared/components/move-details/move-details.component';
 import { TypeIconComponent } from '../../../../shared/components/type-icon/type-icon.component';
 import { typeTint, type TypeTint } from '../../../../shared/config/type-colours.config';

@@ -70,7 +70,7 @@ import type { PeerPresence } from '../../multiplayer/services/party-session.serv
 import type { RestaurantStart } from '../services/restaurant-lobby';
 import { checkpointEntriesOf, unlocksOfRecord } from '../services/restaurant-lobby';
 import { RestaurantLobbyDialogComponent } from '../ui/restaurant-lobby/restaurant-lobby-dialog.component';
-import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { AudioSettingsDialogComponent } from '../../settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { RestaurantTitleComponent } from '../ui/title/restaurant-title.component';
 import { titleDataOf } from '../ui/title/restaurant-title.model';
 import type {

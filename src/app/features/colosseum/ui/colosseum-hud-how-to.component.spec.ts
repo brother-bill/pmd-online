@@ -8,7 +8,7 @@ import { ColosseumHudStore, type ColosseumHudActions, type ColosseumWatch } from
 import { ColosseumRunService } from '../services/colosseum-run.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
-import { JOURNAL_DIALOG_LOADER, JournalService } from '../../../core/services/journal/journal.service';
+import { JOURNAL_DIALOG_LOADER, JournalService } from '../../wiki/services/journal/journal.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { ColosseumHudComponent } from './colosseum-hud.component';
 

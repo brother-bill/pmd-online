@@ -8,7 +8,7 @@ import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { COLOSSEUM_CONSUMABLES } from '../lib/colosseum-consumables';
 import type { ConsumableId } from '../lib/colosseum-types';
 import { ItemIconComponent } from '../../../shared/components/item-icon/item-icon.component';
-import { keyName, padButtonName } from '../../../shared/components/dialog/controls-dialog/controls-labels';
+import { keyName, padButtonName } from '../../settings/ui/dialog/controls-dialog/controls-labels';
 import { colosseumT } from './colosseum-hud.model';
 
 /**

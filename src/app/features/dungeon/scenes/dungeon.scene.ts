@@ -49,7 +49,7 @@ import { DungeonStateManager } from '../lib/dungeon-state';
 import { enableDungeonYSort } from '../lib/dungeon-depth';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../story/services/story-say.service';
-import { JournalService } from '../../../core/services/journal/journal.service';
+import { JournalService } from '../../wiki/services/journal/journal.service';
 import { DialogDungeonGeneratorComponent } from '../ui/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
 import { openSpriteViewer } from '../../dev-tools/services/open-sprite-viewer';
 import { inject, signal } from '@angular/core';

@@ -24,7 +24,7 @@ import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../services/home-3d-c
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../../services/home-renderer-preference.service';
 import { FakeHomeSave as FakeSave, FakeEditorPad as FakePad } from '../../../../../testing/home-editor-fakes';
-import { ControlsDialogComponent } from '../../../../shared/components/dialog/controls-dialog/controls-dialog.component';
+import { ControlsDialogComponent } from '../../../settings/ui/dialog/controls-dialog/controls-dialog.component';
 import {
     HOME_EDITOR_CONTROLS_HINT_KEY,
     HomeEditorControlsHintService,
