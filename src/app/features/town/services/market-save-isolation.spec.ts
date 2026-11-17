@@ -17,7 +17,8 @@ import { describe, expect, it } from 'vitest';
  *
  * If a future ticket genuinely needs a new market request, it adds it to
  * MarketService — where the payload shapes below are enforced — rather than
- * fetching a market URL from a component.
+ * fetching a market URL, or calling the generated `PmdMarketService`, from a
+ * component.
  */
 
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
@@ -87,6 +88,15 @@ describe('market ↔ save isolation (doc 24 §5)', () => {
     it('only MarketService talks to the Trade Post routes', () => {
         const callers = FILES.filter(f => MARKET_ROUTE.test(f.source)).map(f => f.name);
         expect(callers).toEqual(['features/town/services/market.service.ts']);
+    });
+
+    it('only MarketService holds the generated Trade Post client', () => {
+        // The routes themselves live in the generated `PmdMarketService`
+        // (`@singularity/contracts/angular`), outside this tree, so the route
+        // scan above sees only the read-cache keys. The client is the other
+        // way to reach the Post, and it has the same one owner.
+        const holders = FILES.filter(f => /\bPmdMarketService\b/.test(f.source)).map(f => f.name);
+        expect(holders).toEqual(['features/town/services/market.service.ts']);
     });
 
     it('MarketService cannot read the save: it injects no save/sync/database service', () => {

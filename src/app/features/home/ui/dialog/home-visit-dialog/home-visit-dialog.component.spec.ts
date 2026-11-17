@@ -1,4 +1,6 @@
 import { onTestFinished } from 'vitest';
+import type { HttpRequest } from '@angular/common/http';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NEVER, Subject } from 'rxjs';
@@ -18,6 +20,13 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { MODEL_HOMES } from '../../../config/model-homes';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
+import {
+    answerPmdRequest,
+    failPmdRequestOffline,
+    sentPmdApi,
+    startPmdApiServer,
+    type PmdApiResponder,
+} from '../../../../../../testing/pmd-api-testing';
 
 /**
  * UI audit 2026-09-11 #2: the road sign was the one dialog left writing
@@ -96,7 +105,9 @@ describe('home-visit dialog accessible name', () => {
 
 /**
  * The Friends tab (doc 19 §4) against the REAL FriendsService over a stubbed
- * fetch: the canonical lists, the canonical routes, real 204s.
+ * fetch: the canonical lists, the canonical routes, real 204s. My deeds is
+ * the real FriendPlotsService, through the generated client: a small
+ * api-time answers `/pmd/plots` and `/pmd/homes/…/plots` (`startPmdApiServer`).
  */
 describe('home-visit dialog Friends tab', () => {
     const base = `${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd/friends`;
@@ -116,6 +127,17 @@ describe('home-visit dialog Friends tab', () => {
     let visit: ReturnType<typeof signal<unknown>>;
     let closed: unknown[];
     let deeds: unknown[];
+    let http: HttpTestingController;
+    /** Every friend-plot request, in order (HttpClient's, as it went over the wire). */
+    let plotRequests: HttpRequest<unknown>[];
+    let stopPlots: (() => void) | null;
+    /** api-time for the plot routes: real 204s for a write, my deed list for a read. */
+    const plotsApi: PmdApiResponder = request => {
+        if (request.method !== 'GET') return { status: 204 };
+        if (request.url.endsWith('/pmd/plots/mine')) return { body: { deeds, refunds: [] } };
+        throw new Error(`unexpected ${request.method} ${request.url}`);
+    };
+    const servePlots = () => { stopPlots = startPmdApiServer(http, plotsApi, plotRequests).stop; };
 
     async function settle(): Promise<void> {
         for (let i = 0; i < 8; i++) {
@@ -136,6 +158,7 @@ describe('home-visit dialog Friends tab', () => {
     const actionButtons = () => qa('.row-actions button');
     const notice = () => q('.notice[role="status"]')!.textContent!.trim();
     const deletes = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE');
+    const plotDeletes = () => plotRequests.filter(request => request.method === 'DELETE');
 
     async function friendsTab(): Promise<void> {
         tab('friends').click();
@@ -157,9 +180,9 @@ describe('home-visit dialog Friends tab', () => {
         peers = signal([]);
         visit = signal(null);
         deeds = [];
+        plotRequests = [];
         fetchMock = vi.fn<typeof fetch>(async (url, init) => {
             if (init?.method) return new Response(null, { status: 204 });
-            if (String(url).endsWith('/pmd/plots/mine')) return Response.json({ deeds, refunds: [] });
             return String(url).endsWith('/requests')
                 ? Response.json({ incoming: lists.incoming, outgoing: lists.outgoing })
                 : Response.json({ friends: lists.friends });
@@ -195,11 +218,16 @@ describe('home-visit dialog Friends tab', () => {
                 },
             ],
         });
+        http = TestBed.inject(HttpTestingController);
+        servePlots();
     });
 
     afterEach(() => {
         TestBed.inject(DialogService).closeAll();
         pad.complete();
+        stopPlots?.();
+        stopPlots = null;
+        http.verify();
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
@@ -229,7 +257,8 @@ describe('home-visit dialog Friends tab', () => {
     });
 
     describe('My deeds', () => {
-        const plotsBase = `${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd`;
+        /** `PmdHomeService`'s base in a spec: the test providers' `/api`. */
+        const plotsBase = '/api/pmd';
         let answer: { resolve: (value: boolean) => void };
         let confirm: ReturnType<typeof vi.spyOn>;
         const deedButtons = (index: number) => [...qa('.deed')[index].querySelectorAll<HTMLElement>('button')];
@@ -285,9 +314,11 @@ describe('home-visit dialog Friends tab', () => {
             }));
             answer.resolve(true);
             await settle();
-            expect(fetchMock).toHaveBeenCalledWith(`${plotsBase}/homes/7/plots/0/layout`, expect.objectContaining({
-                method: 'PUT', body: JSON.stringify({ placed: [], baseVersion: 4 }),
-            }));
+            expect(plotRequests.map(request => ({
+                url: request.urlWithParams, method: request.method, body: request.serializeBody(),
+            }))).toContainEqual({
+                url: `${plotsBase}/homes/7/plots/0/layout`, method: 'PUT', body: JSON.stringify({ placed: [], baseVersion: 4 }),
+            });
             expect(notice()).toBe('story.home.plots.done.packed');
         });
 
@@ -314,13 +345,14 @@ describe('home-visit dialog Friends tab', () => {
             }));
             answer.resolve(false);
             await settle();
+            expect(plotDeletes()).toEqual([]);
             expect(deletes()).toEqual([]);
             deeds = [deeds[1]];
             deedButtons(0)[2].click();
             await settle();
             answer.resolve(true);
             await settle();
-            expect(deletes().map(([url]) => url)).toEqual([`${plotsBase}/homes/328/plots/1/deed`]);
+            expect(plotDeletes().map(request => request.urlWithParams)).toEqual([`${plotsBase}/homes/328/plots/1/deed`]);
             expect(notice()).toBe('story.home.plots.done.given-up');
             expect(qa('.deed')).toHaveLength(1);
         });
@@ -528,12 +560,17 @@ describe('home-visit dialog Friends tab', () => {
         // Every pending read fails together: the friend lists AND the deeds.
         const releases: (() => void)[] = [];
         fetchMock.mockImplementation(() => new Promise<Response>((_, fail) => { releases.push(() => fail(new Error('offline'))); }));
+        // The deed list is held too: nothing answers it until it fails.
+        stopPlots?.();
         open();
         await settle();
         await friendsTab();
+        const heldDeeds = await sentPmdApi(http, 'GET', '/api/pmd/plots/mine');
         expect(q('.row.empty')!.textContent!.trim()).toBe('story.home.visit.friends.loading');
         expect(q('.deeds .quiet')!.textContent!.trim()).toBe('story.home.plots.deeds.loading');
         releases.forEach(release => release());
+        failPmdRequestOffline(heldDeeds);
+        servePlots();
         await settle();
         expect(q('.row.empty')!.textContent!.trim()).toBe('story.friends.outcome.offline');
         expect(q('.deeds .quiet')!.textContent!.trim()).toBe('story.home.plots.outcome.offline');
@@ -649,26 +686,26 @@ describe('friend home visit wire', () => {
     });
 
     afterEach(() => {
-        vi.unstubAllGlobals();
+        TestBed.inject(HttpTestingController).verify();
         TestBed.resetTestingModule();
     });
 
     it('fetches the friend\'s home by id with the cookie session and keeps the canonical owner', async () => {
-        const fetchMock = vi.fn<typeof fetch>(async () => Response.json({
-            owner, layout: MODEL_HOMES[0].snapshot, updatedAt: '2026-10-15T00:00:00.000Z',
-        }));
-        vi.stubGlobal('fetch', fetchMock);
-        const result = await TestBed.inject(HomeService).fetchVisitHome('328');
-        expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/pmd\/homes\/328$/);
-        const init = fetchMock.mock.calls[0][1];
-        expect(init).toEqual(expect.objectContaining({ credentials: 'include' }));
-        expect(new Headers(init?.headers).has('Authorization')).toBe(false);
+        const visiting = TestBed.inject(HomeService).fetchVisitHome('328');
+        const home = answerPmdRequest(await sentPmdApi(TestBed.inject(HttpTestingController), 'GET', '/api/pmd/homes/328'), {
+            body: { owner, layout: MODEL_HOMES[0].snapshot, updatedAt: '2026-10-15T00:00:00.000Z' },
+        });
+        const result = await visiting;
+        expect(home.request.url).toMatch(/\/pmd\/homes\/328$/);
+        expect(home.request.withCredentials).toBe(true);
+        expect(home.request.headers.has('Authorization')).toBe(false);
         expect(result?.owner).toEqual(owner);
         expect(result?.snapshot).not.toBeNull();
     });
 
     it('a 404 stays a generic refusal', async () => {
-        vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
-        expect(await TestBed.inject(HomeService).fetchVisitHome('328')).toBeNull();
+        const visiting = TestBed.inject(HomeService).fetchVisitHome('328');
+        answerPmdRequest(await sentPmdApi(TestBed.inject(HttpTestingController), 'GET', '/api/pmd/homes/328'), { status: 404 });
+        expect(await visiting).toBeNull();
     });
 });

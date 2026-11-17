@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { PmdWikiService } from '@singularity/contracts/angular';
 import {
     GameVersionSchema,
     WIKI_COMMENT_ERRORS,
@@ -15,7 +16,10 @@ import {
     BuildVersionService,
     DEV_BUILD_VERSION,
 } from '../../../core/services/build-version/build-version.service';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdCall } from '../../../shared/lib/http/pmd-call';
+import type { PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import type { PmdRequestRefused } from '../../../shared/lib/http/pmd-request';
+import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
  * Why a write did not happen, in ONE union the UI switches on.
@@ -73,6 +77,7 @@ export type WikiCommentWrite =
 export class WikiCommentsService {
     private readonly auth = inject(PmdAuthService);
     private readonly build = inject(BuildVersionService);
+    private readonly api = inject(PmdWikiService);
 
     /** Does this player have an account to post with? */
     get signedIn(): boolean {
@@ -92,7 +97,14 @@ export class WikiCommentsService {
         cursor: string | null = null,
         patch: string | null = null,
     ): Promise<WikiCommentPage | null> {
-        return this.readPage('/pmd/wiki/comments', cursor, patch ? { patch } : {});
+        return this.readPage(ctx =>
+            this.api.pmdListWikiComments(
+                { ...pageQuery(cursor), ...(patch ? { patch } : {}) },
+                'response',
+                false,
+                { context: ctx },
+            ),
+        );
     }
 
     /**
@@ -100,7 +112,11 @@ export class WikiCommentsService {
      * only its direct answers, which is what makes it read as a conversation.
      */
     listReplies(rootId: string, cursor: string | null = null): Promise<WikiCommentPage | null> {
-        return this.readPage(`/pmd/wiki/comments/${encodeURIComponent(rootId)}/replies`, cursor);
+        return this.readPage(ctx =>
+            this.api.pmdListWikiCommentReplies({ rootId, ...pageQuery(cursor) }, 'response', false, {
+                context: ctx,
+            }),
+        );
     }
 
     // ─── writes ───
@@ -110,20 +126,24 @@ export class WikiCommentsService {
         const refusal = checkBody(body);
         if (refusal) return { ok: false, reason: refusal };
         const gameVersion = this.gameVersion();
-        return this.write('POST', '/pmd/wiki/comments', {
+        const pmdPostWikiComment = {
             body: body.trim(),
             ...(parentId ? { parentId } : {}),
             ...(gameVersion ? { gameVersion } : {}),
-        });
+        };
+        return this.write(ctx =>
+            this.api.pmdPostWikiComment({ pmdPostWikiComment }, 'response', false, { context: ctx }),
+        );
     }
 
     /** Rewrite your own comment; the answer carries the new `editedAt`. */
     async editComment(id: string, body: string): Promise<WikiCommentWrite> {
         const refusal = checkBody(body);
         if (refusal) return { ok: false, reason: refusal };
-        return this.write('PATCH', `/pmd/wiki/comments/${encodeURIComponent(id)}`, {
-            body: body.trim(),
-        });
+        const pmdEditWikiComment = { body: body.trim() };
+        return this.write(ctx =>
+            this.api.pmdEditWikiComment({ id, pmdEditWikiComment }, 'response', false, { context: ctx }),
+        );
     }
 
     /**
@@ -132,7 +152,9 @@ export class WikiCommentsService {
      * the tombstone's `id`/`rootId` say where it was.
      */
     deleteComment(id: string): Promise<WikiCommentWrite> {
-        return this.write('DELETE', `/pmd/wiki/comments/${encodeURIComponent(id)}`);
+        return this.write(ctx =>
+            this.api.pmdDeleteWikiComment({ id }, 'response', false, { context: ctx }),
+        );
     }
 
     /**
@@ -151,65 +173,39 @@ export class WikiCommentsService {
 
     // ─── transport ───
 
-    private async readPage(
-        path: string,
-        cursor: string | null,
-        query: Record<string, string> = {},
-    ): Promise<WikiCommentPage | null> {
-        const params = new URLSearchParams({
-            limit: String(WIKI_COMMENT_LIMITS.pageDefault),
-            ...query,
+    /**
+     * A read through `pmdCall`: the session goes with it, and is renewed on
+     * a 401, only when there is one. A guest's read is one plain request.
+     */
+    private async readPage(send: PmdCallSend): Promise<WikiCommentPage | null> {
+        const result = await pmdCall(send, {
+            schema: WikiCommentPageSchema,
+            timeoutMs: WIKI_COMMENTS.requestTimeoutMs,
+            ...(this.auth.isSignedIn() ? { session: this.auth } : {}),
         });
-        if (cursor) params.set('cursor', cursor);
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), WIKI_COMMENTS.requestTimeoutMs);
-        try {
-            const res = await pmdApiFetch(`${path}?${params}`, {
-                method: 'GET',
-                signal: controller.signal,
-            }, this.auth.isSignedIn() ? this.auth : undefined);
-            if (!res.ok) return null;
-            const parsed = WikiCommentPageSchema.safeParse(await res.json());
-            return parsed.success ? parsed.data : null;
-        } catch {
-            return null;
-        } finally {
-            clearTimeout(timer);
-        }
+        return result.ok ? result.data : null;
     }
 
-    private async write(
-        method: 'POST' | 'PATCH' | 'DELETE',
-        path: string,
-        body?: unknown,
-    ): Promise<WikiCommentWrite> {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), WIKI_COMMENTS.requestTimeoutMs);
-        try {
-            // Refused here rather than at the server, because the player
-            // needs to be told to sign in again.
-            if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed_out' };
-            const res = await pmdApiFetch(path, {
-                method,
-                headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-                body: body === undefined ? undefined : JSON.stringify(body),
-                signal: controller.signal,
-            }, this.auth);
-            if (!res.ok) return { ok: false, reason: await refusalFor(res) };
-            const parsed = WikiCommentSchema.safeParse(await res.json());
-            // A 2xx whose body this build cannot read is still a comment the
-            // server stored, so it is not `offline` — but it cannot be drawn,
-            // and inventing a row from the request would put a comment on
-            // screen that may differ from the one that was saved.
-            return parsed.success
-                ? { ok: true, comment: parsed.data }
-                : { ok: false, reason: 'failed' };
-        } catch {
-            return { ok: false, reason: 'offline' };
-        } finally {
-            clearTimeout(timer);
-        }
+    private async write(send: PmdCallSend): Promise<WikiCommentWrite> {
+        // Refused here rather than at the server, because the player
+        // needs to be told to sign in again.
+        if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed_out' };
+        const result = await pmdCall(send, {
+            schema: WikiCommentSchema,
+            timeoutMs: WIKI_COMMENTS.requestTimeoutMs,
+            session: this.auth,
+        });
+        // A 2xx whose body this build cannot read (`malformed`) is still a
+        // comment the server stored, so it is not `offline` — but it cannot
+        // be drawn, and inventing a row from the request would put a comment
+        // on screen that may differ from the one that was saved.
+        return result.ok ? { ok: true, comment: result.data } : { ok: false, reason: refusalFor(result) };
     }
+}
+
+/** The page size every read asks for, and the cursor when there is one. */
+function pageQuery(cursor: string | null): { limit: number; cursor?: string } {
+    return { limit: WIKI_COMMENT_LIMITS.pageDefault, ...(cursor ? { cursor } : {}) };
 }
 
 /**
@@ -237,20 +233,32 @@ function checkBody(body: string): WikiCommentRefusal | null {
  * a player they hit the 100-comment cap when the server fell over would be a
  * dead end with no action behind it.
  */
-async function refusalFor(res: Response): Promise<WikiCommentRefusal> {
-    if (res.status === 429) return 'throttled';
-    if (res.status === 401) return 'signed_out';
-    let message: unknown;
-    try {
-        message = ((await res.json()) as { message?: unknown } | null)?.message;
-    } catch {
-        return 'failed';
+function refusalFor(result: PmdRequestRefused): WikiCommentRefusal {
+    switch (result.refusal) {
+        case 'rate-limited':
+            return 'throttled';
+        case 'signed-out':
+            return 'signed_out';
+        case 'offline':
+        case 'timeout':
+        case 'aborted':
+            return 'offline';
+        case 'malformed':
+            return 'failed';
+        case 'refused':
+        case 'unavailable':
+            return codeIn(result.body) ?? 'failed';
     }
+}
+
+function codeIn(body: unknown): WikiCommentErrorCode | null {
+    if (!isRecord(body)) return null;
+    const { message } = body;
     const codes: readonly string[] = WIKI_COMMENT_ERROR_CODES;
     for (const part of Array.isArray(message) ? message : [message]) {
         if (typeof part === 'string' && codes.includes(part)) {
             return part as WikiCommentErrorCode;
         }
     }
-    return 'failed';
+    return null;
 }
