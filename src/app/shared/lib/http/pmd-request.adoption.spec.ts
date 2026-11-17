@@ -36,15 +36,9 @@ const CEILINGS: Readonly<Record<string, Ceiling>> = {
     'features/dungeon/services/raid-schedule.service.ts': { pmdRequest: 1 },
     'features/dungeon/services/rescue-thanks.service.ts': { pmdApiFetch: 1 },
     'features/dungeon/services/rescue.service.ts': { pmdRequest: 2 },
-    'features/home/services/friend-plots.service.ts': { pmdApiFetch: 1 },
-    'features/home/services/home.service.ts': { pmdApiFetch: 4 },
     // Stays: the heartbeat's POST carries `keepalive`, which HttpClient's XHR
     // backend cannot send.
     'features/multiplayer/services/presence-heartbeat.service.ts': { pmdApiFetch: 1 },
-    'features/town/services/market.service.ts': { pmdRequest: 1 },
-    'features/wiki/wiki-comments/wiki-comments.service.ts': { pmdApiFetch: 2 },
-    'features/wiki/wiki-patch-notes/patch-notes.service.ts': { pmdApiFetch: 1 },
-    'features/wiki/wiki-votes/wiki-votes.service.ts': { pmdRequest: 1 },
 };
 
 // Split so this file does not count itself.

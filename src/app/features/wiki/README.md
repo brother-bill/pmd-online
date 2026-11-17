@@ -141,8 +141,11 @@ the viewer's vote, `DELETE …/vote` takes it back, and both answer the target's
 tally (`WikiVoteTallySchema`, the viewer's own vote counted in, `mine` for
 which).
 
-- **`WikiVotesService` is the transport**, on `pmdRequest` with
-  `WIKI_COMMENTS.requestTimeoutMs`. It takes a `WikiVoteTarget`,
+- **`WikiVotesService` is the transport**, on the generated client
+  (`PmdWikiService` for a comment, `PmdPatchNotesService` for a note) through
+  `pmdCall`, with `WIKI_COMMENTS.requestTimeoutMs`. So are
+  `WikiCommentsService` and `PatchNotesService`: the comment reads carry the
+  session only when there is one, the patch notes reads never do. It takes a `WikiVoteTarget`,
   `{ kind: 'comment', id }` or `{ kind: 'patch_note', tag }`, so a patch note
   wires the same control in with its own target and nothing else. Every way a
   write ends is a `WikiVoteWrite`: the tally, or a named refusal (the

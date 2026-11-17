@@ -1,8 +1,10 @@
+import type { HttpRequest } from '@angular/common/http';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
 import { FakeHomeSave } from '../../../../testing/home-editor-fakes';
+import { startPmdApiServer, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { FRIEND_PLOT_LOT } from '../config/friend-plots';
 import { EXTERIOR_ID } from '../lib/placement';
 import type { PlotEditTarget } from '../lib/plot-edit-gate';
@@ -29,7 +31,8 @@ import { PlotLoansService } from './plot-loans.service';
  * freeze on a revoke (with Pack up still working), and the live hint.
  */
 
-const base = `${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd`;
+/** `PmdHomeService`'s base in a spec: the test providers' `/api`. */
+const base = '/api/pmd';
 const ME = 5, HOST = 328, SLOT = 1;
 const card = (userId: number) => ({
     userId, teamName: `Team ${userId}`, alias: `Calm Eevee #${userId}`, aliasAvatar: 'Eevee', leaderSpecies: 'Eevee', rankTier: 2,
@@ -44,37 +47,40 @@ class FakePlotServer {
     mayDecorate = true;
     owner: number | null = ME;
     readonly puts: { placed: unknown[]; baseVersion: number }[] = [];
+    /** Every request that reached it, in order. */
+    readonly sent: HttpRequest<unknown>[] = [];
 
-    readonly fetch = vi.fn(async (url: string, init?: RequestInit): Promise<Response> => {
-        const path = String(url).replace(base, '');
-        if (init?.method === 'PUT' && path === `/homes/${HOST}/plots/${SLOT}/layout`) {
-            const body = JSON.parse(String(init.body)) as { placed: ReturnType<typeof piece>[]; baseVersion: number };
+    respond(request: HttpRequest<unknown>): PmdApiAnswer {
+        const path = request.urlWithParams.replace(base, '');
+        if (request.method === 'PUT' && path === `/homes/${HOST}/plots/${SLOT}/layout`) {
+            // As it went over the wire.
+            const body = JSON.parse(String(request.serializeBody())) as { placed: ReturnType<typeof piece>[]; baseVersion: number };
             this.puts.push(body);
-            if (this.owner !== ME) return Response.json({ message: 'not-plot-owner' }, { status: 403 });
-            if (!this.mayDecorate && body.placed.length > 0) return Response.json({ message: 'decoration-forbidden' }, { status: 403 });
-            if (body.baseVersion !== this.version) return Response.json({ message: 'version-conflict' }, { status: 409 });
+            if (this.owner !== ME) return { status: 403, body: { message: 'not-plot-owner' } };
+            if (!this.mayDecorate && body.placed.length > 0) return { status: 403, body: { message: 'decoration-forbidden' } };
+            if (body.baseVersion !== this.version) return { status: 409, body: { message: 'version-conflict' } };
             this.placed = body.placed;
             this.version++;
-            return new Response(null, { status: 204 });
+            return { status: 204 };
         }
-        if (path === `/homes/${HOST}/plots`) {
-            return Response.json({
+        if (request.method === 'GET' && path === `/homes/${HOST}/plots`) {
+            return { body: {
                 plots: [0, 1, 2].map(slot => slot === SLOT ? this.row() : {
                     slot, owner: null, mayDecorate: false, placed: [], version: 0, updatedAt: '2026-10-16T00:00:00Z',
                 }),
                 viewer: { isFriend: true, canBuy: false, ownedSlot: this.owner === ME ? SLOT : null },
-            });
+            } };
         }
-        if (path === '/plots/mine') {
-            return Response.json({
+        if (request.method === 'GET' && path === '/plots/mine') {
+            return { body: {
                 deeds: this.owner === ME
                     ? [{ host: card(HOST), slot: SLOT, mayDecorate: this.mayDecorate, placed: this.placed, version: this.version }]
                     : [],
                 refunds: [],
-            });
+            } };
         }
-        throw new Error(`unexpected ${init?.method ?? 'GET'} ${path}`);
-    });
+        throw new Error(`unexpected ${request.method} ${path}`);
+    }
 
     private row() {
         return {
@@ -86,9 +92,11 @@ class FakePlotServer {
 
 const target = (mayDecorate = true): PlotEditTarget => ({ host: HOST, hostName: 'Team 328', slot: SLOT, mayDecorate });
 
+/** The running stand-in's off switch, for `afterEach`. */
+let stopServer: (() => void) | null = null;
+
 function setup(stock: Record<string, number> = { crate: 3 }) {
     const server = new FakePlotServer();
-    vi.stubGlobal('fetch', server.fetch);
     const save = new FakeHomeSave();
     save.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 12, h: 8, placed: [] }] };
     for (const [itemId, qty] of Object.entries(stock)) save.storage.push({ itemId, qty, lockedQty: 0 });
@@ -114,6 +122,7 @@ function setup(stock: Record<string, number> = { crate: 3 }) {
         ],
     });
     const store = TestBed.inject(HomeEditorStore);
+    stopServer = startPmdApiServer(TestBed.inject(HttpTestingController), request => server.respond(request), server.sent).stop;
     return { server, save, store, updateHome, placeHomeItem, notifyPlotSaved, plots: TestBed.inject(FriendPlotsService) };
 }
 
@@ -127,7 +136,9 @@ const lastLine = (store: HomeEditorStore) => store.announcement()?.key;
 const owned = (store: HomeEditorStore, id: string) => store.catalogue().find(row => row.furnitureId === id)?.owned ?? 0;
 
 afterEach(() => {
-    vi.unstubAllGlobals();
+    stopServer?.();
+    stopServer = null;
+    TestBed.inject(HttpTestingController).verify();
     TestBed.resetTestingModule();
 });
 
@@ -137,7 +148,7 @@ describe('the decorate gate (doc 22 §6.4)', () => {
         await store.loadForView();
         expect(await store.openEditor()).toBe(false);
         expect(lastLine(store)).toBe('story.home.visit.read-only');
-        expect(server.fetch).not.toHaveBeenCalled();
+        expect(server.sent).toEqual([]);
     });
 
     it('opens on my deed, as the lot: clamped to its footprint, at the plot\'s cap, the home set aside', async () => {
@@ -175,7 +186,7 @@ describe('the decorate gate (doc 22 §6.4)', () => {
         await standInMyLot(store, target(false));
         expect(await store.openEditor()).toBe(false);
         expect(lastLine(store)).toBe('story.home.plots.editor.frozen');
-        expect(server.fetch).not.toHaveBeenCalled();
+        expect(server.sent).toEqual([]);
         // Granted on the sign since the view was drawn: the server's answer wins both ways.
         server.mayDecorate = false;
         store.setPlotTarget(target(true));

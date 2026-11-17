@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HttpRequest } from '@angular/common/http';
+import { HttpTestingController } from '@angular/common/http/testing';
+import type { TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WikiDiscussionComponent } from './wiki-discussion.component';
@@ -27,20 +30,16 @@ const NOTE = {
     isPrerelease: false,
 };
 
-function answer(body: unknown): Response {
-    return { ok: true, status: 200, json: async () => body } as Response;
+/** Is this request a patch notes read (the panel's first page or the filter's release walk)? */
+function isNotesRead(request: HttpRequest<unknown>): boolean {
+    return new URL(request.url, 'http://x').pathname.endsWith('/pmd/patch-notes');
 }
 
-/** Is this `fetch` a patch notes read (the panel's first page or the filter's release walk)? */
-function isNotesRead(url: string): boolean {
-    return new URL(url, 'http://x').pathname.endsWith('/pmd/patch-notes');
-}
-
-async function render(notesPage: () => Promise<Response> = async () => answer({ ...emptyPage, items: [NOTE] })) {
-    const fetchMock = vi.fn(async (url: string) =>
-        isNotesRead(url) ? notesPage() : answer(emptyPage),
-    );
-    vi.stubGlobal('fetch', fetchMock);
+/**
+ * `answerNotes` says whether a notes read is answered the moment it is made
+ * (a page with {@link NOTE}), or held until the test calls `landNotes`.
+ */
+async function render({ answerNotes = true } = {}) {
     const listComments = vi.fn(async () => emptyPage);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -54,15 +53,37 @@ async function render(notesPage: () => Promise<Response> = async () => answer({ 
             { provide: PortraitLoaderService, useValue: {} },
         ],
     });
+    const http = TestBed.inject(HttpTestingController);
+    let notesReads = 0;
+    const held: TestRequest[] = [];
+    /** api-time answers every notes read sent so far (or holds it), and any other read with an empty page. */
+    const serve = () => {
+        for (const request of http.match(isNotesRead)) {
+            notesReads++;
+            if (answerNotes) request.flush({ ...emptyPage, items: [NOTE] });
+            else held.push(request);
+        }
+        for (const request of http.match(() => true)) request.flush(emptyPage);
+    };
     const fixture = TestBed.createComponent(WikiDiscussionComponent);
     fixture.detectChanges();
-    await settle(fixture);
+    for (let pass = 0; pass < 2; pass++) {
+        serve();
+        await settle(fixture);
+    }
     const host = fixture.nativeElement as HTMLElement;
     return {
         fixture,
         host,
         listComments,
-        notesReads: () => fetchMock.mock.calls.filter(([url]) => isNotesRead(url)).length,
+        notesReads: () => {
+            serve();
+            return notesReads;
+        },
+        /** The held notes reads land, each with a page with {@link NOTE}. */
+        landNotes: () => {
+            for (const request of held.splice(0)) request.flush({ ...emptyPage, items: [NOTE] });
+        },
         tab: (id: string) => host.querySelector<HTMLElement>(`[role="tab"]#${id}`)!,
         panel: (id: string) =>
             host.querySelector<HTMLElement>(`[role="tabpanel"]#wiki-panel-${id}`)!,
@@ -81,8 +102,8 @@ describe('WikiDiscussionComponent', () => {
     });
     afterEach(() => {
         history.replaceState(null, '', startUrl);
+        TestBed.inject(HttpTestingController).verify();
         TestBed.resetTestingModule();
-        vi.unstubAllGlobals();
     });
 
     it('is a named tab list whose tabs control their panels', async () => {
@@ -244,10 +265,7 @@ describe('WikiDiscussionComponent', () => {
         });
 
         it('holds the outgoing panel’s height until the incoming panel has something to show', async () => {
-            const pending: ((res: Response) => void)[] = [];
-            const { fixture, host, tab, panel } = await render(
-                () => new Promise<Response>(done => pending.push(done)),
-            );
+            const { fixture, host, tab, panel, notesReads, landNotes } = await render({ answerNotes: false });
             const panels = host.querySelector<HTMLElement>('.panels')!;
             vi.spyOn(panels, 'getBoundingClientRect').mockReturnValue({ height: 480 } as DOMRect);
             expect(panels.style.minHeight).toBe('');
@@ -259,7 +277,8 @@ describe('WikiDiscussionComponent', () => {
             expect(panel('patch-notes').textContent).toContain(loading);
             expect(panels.style.minHeight).toBe('480px');
 
-            for (const land of pending) land(answer({ ...emptyPage, items: [NOTE] }));
+            expect(notesReads()).toBeGreaterThan(0);
+            landNotes();
             await settle(fixture);
             expect(panel('patch-notes').querySelectorAll('article')).toHaveLength(1);
             expect(panels.style.minHeight).toBe('');

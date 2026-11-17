@@ -1,13 +1,22 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { SKIP_SESSION_REFRESH } from '@singularity/ngx-auth';
 import { WIKI_COMMENT_ERRORS, WIKI_COMMENT_LIMITS } from '@singularity/pmd-contracts';
 import type { WikiComment } from '@singularity/pmd-contracts';
 import { WikiCommentsService } from './wiki-comments.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { BuildVersionService } from '../../../core/services/build-version/build-version.service';
+import { WIKI_COMMENTS } from '../../../shared/config/balance.config';
+import {
+    answerPmdApi,
+    answerPmdApiUnreadable,
+    failPmdApiOffline,
+} from '../../../../testing/pmd-api-testing';
 
 /**
- * The comment transport, against a stubbed `fetch`.
+ * The comment transport, through the generated client (`PmdWikiService`)
+ * and `pmdCall`, answered by `HttpTestingController`.
  *
  * The three things asserted here are the three the UI cannot check for
  * itself: that a READ works signed out (the wiki's comments are public, and a
@@ -33,15 +42,10 @@ const comment: WikiComment = {
 };
 
 const emptyPage = { items: [], nextCursor: null, hasMore: false };
-
-function answer(body: unknown, init: { status?: number; ok?: boolean } = {}): Response {
-    const status = init.status ?? 200;
-    return {
-        ok: init.ok ?? status < 400,
-        status,
-        json: async () => body,
-    } as Response;
-}
+const LIMIT = `limit=${WIKI_COMMENT_LIMITS.pageDefault}`;
+const LIST = `/api/pmd/wiki/comments?${LIMIT}`;
+const POST = '/api/pmd/wiki/comments';
+const ONE = `/api/pmd/wiki/comments/${comment.id}`;
 
 /**
  * `version` is what `BuildVersionService` reads — `dev` unless a test says
@@ -52,95 +56,141 @@ function build(
     version = 'dev',
 ): {
     service: WikiCommentsService;
-    fetch: ReturnType<typeof vi.fn>;
+    http: HttpTestingController;
+    renewSession: ReturnType<typeof vi.fn>;
 } {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
+    const renewSession = vi.fn(async () => false);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
             {
                 provide: PmdAuthService,
-                useValue: {
-                    isSignedIn: () => signedIn,
-                    renewSession: async () => false,
-                },
+                useValue: { isSignedIn: () => signedIn, renewSession },
             },
             { provide: BuildVersionService, useValue: { version: () => version } },
         ],
     });
-    return { service: TestBed.inject(WikiCommentsService), fetch: fetchMock };
+    return {
+        service: TestBed.inject(WikiCommentsService),
+        http: TestBed.inject(HttpTestingController),
+        renewSession,
+    };
 }
 
+/** Lets a renewal's promise settle and its retry, if any, go out. */
+const flushAsync = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+
 describe('WikiCommentsService', () => {
-    beforeEach(() => vi.useRealTimers());
-    afterEach(() => vi.unstubAllGlobals());
+    afterEach(() => {
+        vi.useRealTimers();
+        TestBed.inject(HttpTestingController).verify();
+    });
 
     describe('reading', () => {
         it('reads the list signed out, and asks for the contract’s page size', async () => {
-            const { service, fetch } = build(false);
-            fetch.mockResolvedValue(answer({ ...emptyPage, items: [comment] }));
+            const { service, http, renewSession } = build(false);
+            const page = service.listComments();
 
-            const page = await service.listComments();
+            const request = answerPmdApi(http, 'GET', LIST, { body: { ...emptyPage, items: [comment] } });
 
-            expect(page?.items[0].authorName).toBe('Jolly Riolu #1337');
-            const [url, init] = fetch.mock.calls[0];
-            expect(url).toBe(`/api/pmd/wiki/comments?limit=${WIKI_COMMENT_LIMITS.pageDefault}`);
-            expect(new Headers(init.headers).has('Authorization')).toBe(false);
+            expect((await page)?.items[0].authorName).toBe('Jolly Riolu #1337');
+            expect(request.request.headers.has('Authorization')).toBe(false);
+            expect(request.request.context.get(SKIP_SESSION_REFRESH)).toBe(true);
+            expect(renewSession).not.toHaveBeenCalled();
+        });
+
+        it('a guest’s 401 renews nothing: one plain request, and no answer', async () => {
+            const { service, http, renewSession } = build(false);
+            const page = service.listComments();
+            answerPmdApi(http, 'GET', LIST, { status: 401, body: { message: 'Unauthorized' } });
+            expect(await page).toBeNull();
+            expect(renewSession).not.toHaveBeenCalled();
         });
 
         it('carries the cookie session when there is one — `isMine` is computed per viewer', async () => {
-            const { service, fetch } = build(true);
-            fetch.mockResolvedValue(answer(emptyPage));
+            const { service, http } = build(true);
+            const page = service.listComments('cursor-2');
 
-            await service.listComments('cursor-2');
+            const request = answerPmdApi(http, 'GET', `/api/pmd/wiki/comments?cursor=cursor-2&${LIMIT}`, {
+                body: emptyPage,
+            });
 
-            const [url, init] = fetch.mock.calls[0];
-            expect(url).toContain('cursor=cursor-2');
-            expect(init.credentials).toBe('include');
-            expect(new Headers(init.headers).has('Authorization')).toBe(false);
+            expect(await page).toEqual(emptyPage);
+            expect(request.request.withCredentials).toBe(true);
+            expect(request.request.headers.has('Authorization')).toBe(false);
+        });
+
+        it('renews a signed-in reader’s session once on a 401 and reads again', async () => {
+            const { service, http, renewSession } = build(true);
+            renewSession.mockResolvedValue(true);
+            const page = service.listComments();
+
+            answerPmdApi(http, 'GET', LIST, { status: 401, body: { message: 'Unauthorized' } });
+            await flushAsync();
+            answerPmdApi(http, 'GET', LIST, { body: { ...emptyPage, items: [comment] } });
+
+            expect((await page)?.items).toEqual([comment]);
+            expect(renewSession).toHaveBeenCalledTimes(1);
         });
 
         it('narrows the list to one patch with ?patch=<tag>, cursor and all', async () => {
-            const { service, fetch } = build(false);
-            fetch.mockResolvedValue(answer(emptyPage));
+            const { service, http } = build(false);
+            const tag = encodeURIComponent('2026.09.04+37431dc');
 
-            await service.listComments(null, '2026.09.04+37431dc');
-            await service.listComments('cursor-2', '2026.09.04+37431dc');
+            const first = service.listComments(null, '2026.09.04+37431dc');
+            answerPmdApi(http, 'GET', `/api/pmd/wiki/comments?patch=${tag}&${LIMIT}`, { body: emptyPage });
+            await first;
 
-            const first = new URL(fetch.mock.calls[0][0], 'http://x');
-            expect(first.searchParams.get('patch')).toBe('2026.09.04+37431dc');
-            const second = new URL(fetch.mock.calls[1][0], 'http://x');
-            expect(second.searchParams.get('patch')).toBe('2026.09.04+37431dc');
-            expect(second.searchParams.get('cursor')).toBe('cursor-2');
+            const second = service.listComments('cursor-2', '2026.09.04+37431dc');
+            answerPmdApi(http, 'GET', `/api/pmd/wiki/comments?patch=${tag}&cursor=cursor-2&${LIMIT}`, {
+                body: emptyPage,
+            });
+            await second;
         });
 
         it('reads one thread by its root', async () => {
-            const { service, fetch } = build(false);
-            fetch.mockResolvedValue(answer(emptyPage));
-            await service.listReplies('root-id');
-            expect(fetch.mock.calls[0][0]).toContain('/pmd/wiki/comments/root-id/replies?');
+            const { service, http } = build(false);
+            const page = service.listReplies('root-id');
+            answerPmdApi(http, 'GET', `/api/pmd/wiki/comments/root-id/replies?${LIMIT}`, { body: emptyPage });
+            expect(await page).toEqual(emptyPage);
         });
 
         it('answers null for every no-answer, rather than half a page', async () => {
-            const { service, fetch } = build(false);
+            const { service, http } = build(false);
 
-            fetch.mockResolvedValue(answer({ statusCode: 500 }, { status: 500 }));
-            expect(await service.listComments()).toBeNull();
+            let page = service.listComments();
+            answerPmdApi(http, 'GET', LIST, { status: 500, body: { statusCode: 500 } });
+            expect(await page).toBeNull();
 
             // A body the contract does not recognise is a deployment skew, and
             // the wiki must degrade to "unavailable", never to half a comment.
-            fetch.mockResolvedValue(answer({ items: [{ id: 1 }] }));
-            expect(await service.listComments()).toBeNull();
+            page = service.listComments();
+            answerPmdApi(http, 'GET', LIST, { body: { items: [{ id: 1 }] } });
+            expect(await page).toBeNull();
 
-            fetch.mockRejectedValue(new Error('offline'));
-            expect(await service.listComments()).toBeNull();
+            page = service.listComments();
+            answerPmdApiUnreadable(http, 'GET', LIST, '<html>edge</html>');
+            expect(await page).toBeNull();
+
+            page = service.listComments();
+            failPmdApiOffline(http, 'GET', LIST);
+            expect(await page).toBeNull();
+        });
+
+        it('gives up after the comments’ own timeout', async () => {
+            vi.useFakeTimers();
+            const { service, http } = build(false);
+            const page = service.listComments();
+            const request = http.expectOne({ method: 'GET', url: LIST });
+            await vi.advanceTimersByTimeAsync(WIKI_COMMENTS.requestTimeoutMs);
+            expect(await page).toBeNull();
+            expect(request.cancelled).toBe(true);
         });
     });
 
     describe('writing', () => {
         it('checks the contract’s body rule before spending a request', async () => {
-            const { service, fetch } = build(true);
+            const { service, http } = build(true);
 
             expect(await service.postComment('   ')).toEqual({ ok: false, reason: 'empty' });
             expect(await service.postComment('x'.repeat(WIKI_COMMENT_LIMITS.bodyMax + 1))).toEqual({
@@ -152,113 +202,122 @@ describe('WikiCommentsService', () => {
                 reason: WIKI_COMMENT_ERRORS.html,
             });
             // …and not at the cost of the things players actually write.
-            fetch.mockResolvedValue(answer(comment));
-            expect((await service.postComment('a < b, and I <3 this game')).ok).toBe(true);
-            expect(fetch).toHaveBeenCalledTimes(1);
+            const write = service.postComment('a < b, and I <3 this game');
+            answerPmdApi(http, 'POST', POST, { body: comment });
+            expect((await write).ok).toBe(true);
+            // `verify()` after the test: that one POST is the only request.
         });
 
         it('sends a reply as its parent’s answer, trimmed', async () => {
-            const { service, fetch } = build(true);
-            fetch.mockResolvedValue(answer(comment));
+            const { service, http } = build(true);
+            const write = service.postComment('  thanks!  ', 'parent-id');
 
-            await service.postComment('  thanks!  ', 'parent-id');
+            const request = answerPmdApi(http, 'POST', POST, { body: comment });
 
-            const [url, init] = fetch.mock.calls[0];
-            expect(url).toBe('/api/pmd/wiki/comments');
-            expect(init.method).toBe('POST');
-            expect(JSON.parse(init.body)).toEqual({ body: 'thanks!', parentId: 'parent-id' });
+            expect(request.request.body).toEqual({ body: 'thanks!', parentId: 'parent-id' });
+            expect(request.request.headers.get('Content-Type')).toBe('application/json');
+            expect(await write).toEqual({ ok: true, comment });
         });
 
         it('sends the build it is running as gameVersion, on a comment and on a reply', async () => {
-            const { service, fetch } = build(true, '2026.09.23+abc1234');
-            fetch.mockResolvedValue(answer(comment));
+            const { service, http } = build(true, '2026.09.23+abc1234');
 
-            await service.postComment('On this build.');
-            await service.postComment('And a reply.', 'parent-id');
-
-            expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+            const first = service.postComment('On this build.');
+            expect(answerPmdApi(http, 'POST', POST, { body: comment }).request.body).toEqual({
                 body: 'On this build.',
                 gameVersion: '2026.09.23+abc1234',
             });
-            expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({
+            await first;
+            const second = service.postComment('And a reply.', 'parent-id');
+            expect(answerPmdApi(http, 'POST', POST, { body: comment }).request.body).toEqual({
                 body: 'And a reply.',
                 parentId: 'parent-id',
                 gameVersion: '2026.09.23+abc1234',
             });
+            await second;
         });
 
         it('omits gameVersion for a dev build, and for a stamp the contract would refuse', async () => {
             for (const version of ['dev', 'not-a-version', '2026.09.23']) {
-                const { service, fetch } = build(true, version);
-                fetch.mockResolvedValue(answer(comment));
-                await service.postComment('Hello.');
-                expect(JSON.parse(fetch.mock.calls[0][1].body), version).toEqual({ body: 'Hello.' });
+                const { service, http } = build(true, version);
+                const write = service.postComment('Hello.');
+                expect(answerPmdApi(http, 'POST', POST, { body: comment }).request.body, version).toEqual({
+                    body: 'Hello.',
+                });
+                await write;
             }
         });
 
         it('refuses to write at all signed out, rather than asking anonymously', async () => {
-            const { service, fetch } = build(false);
+            const { service } = build(false);
             expect(await service.postComment('hello')).toEqual({ ok: false, reason: 'signed_out' });
-            expect(fetch).not.toHaveBeenCalled();
+            // `verify()` after the test: nothing was sent.
         });
 
         it('names the server’s refusal, and only one it knows', async () => {
-            const { service, fetch } = build(true);
+            const { service, http } = build(true);
 
-            fetch.mockResolvedValue(
-                answer({ message: WIKI_COMMENT_ERRORS.capReached }, { status: 403 }),
-            );
-            expect(await service.postComment('one more')).toEqual({
+            let write = service.postComment('one more');
+            answerPmdApi(http, 'POST', POST, { status: 403, body: { message: WIKI_COMMENT_ERRORS.capReached } });
+            expect(await write).toEqual({
                 ok: false,
                 reason: WIKI_COMMENT_ERRORS.capReached,
             });
 
             // The validation pipe answers with an array of messages.
-            fetch.mockResolvedValue(
-                answer(
-                    { message: ['body: ' + WIKI_COMMENT_ERRORS.html, WIKI_COMMENT_ERRORS.html] },
-                    { status: 400 },
-                ),
-            );
-            expect(await service.postComment('plain words')).toEqual({
+            write = service.postComment('plain words');
+            answerPmdApi(http, 'POST', POST, {
+                status: 400,
+                body: { message: ['body: ' + WIKI_COMMENT_ERRORS.html, WIKI_COMMENT_ERRORS.html] },
+            });
+            expect(await write).toEqual({
                 ok: false,
                 reason: WIKI_COMMENT_ERRORS.html,
             });
 
             // Prose is never matched on: an unnamed refusal is `failed`, never
             // a guess at which one it was.
-            fetch.mockResolvedValue(answer({ message: 'Internal server error' }, { status: 500 }));
-            expect(await service.postComment('plain words')).toEqual({
+            write = service.postComment('plain words');
+            answerPmdApi(http, 'POST', POST, { status: 500, body: { message: 'Internal server error' } });
+            expect(await write).toEqual({
                 ok: false,
                 reason: 'failed',
             });
+
+            // …and a refusal with no JSON body at all is `failed` too.
+            write = service.postComment('plain words');
+            answerPmdApi(http, 'POST', POST, { status: 502, body: '<html>Bad gateway</html>' });
+            expect(await write).toEqual({ ok: false, reason: 'failed' });
         });
 
         it('reads the throttle off the status, where it lives', async () => {
-            const { service, fetch } = build(true);
-            fetch.mockResolvedValue(answer({ message: 'ThrottlerException' }, { status: 429 }));
-            expect(await service.postComment('again')).toEqual({ ok: false, reason: 'throttled' });
+            const { service, http } = build(true);
+            const write = service.postComment('again');
+            answerPmdApi(http, 'POST', POST, { status: 429, body: { message: 'ThrottlerException' } });
+            expect(await write).toEqual({ ok: false, reason: 'throttled' });
         });
 
-        it('treats an expired session as signed out rather than as a failure', async () => {
-            const { service, fetch } = build(true);
-            fetch.mockResolvedValue(answer({ message: 'Unauthorized' }, { status: 401 }));
-            expect(await service.postComment('hello')).toEqual({
+        it('treats an expired session as signed out rather than as a failure, after one renewal', async () => {
+            const { service, http, renewSession } = build(true);
+            const write = service.postComment('hello');
+            answerPmdApi(http, 'POST', POST, { status: 401, body: { message: 'Unauthorized' } });
+            expect(await write).toEqual({
                 ok: false,
                 reason: 'signed_out',
             });
+            expect(renewSession).toHaveBeenCalledTimes(1);
         });
 
         it('edits and deletes by id, and takes the tombstone the delete answers with', async () => {
-            const { service, fetch } = build(true);
-            fetch.mockResolvedValue(answer({ ...comment, body: 'fixed' }));
-            expect(await service.editComment(comment.id, 'fixed')).toEqual({
+            const { service, http } = build(true);
+            const edit = service.editComment(comment.id, ' fixed ');
+            const patch = answerPmdApi(http, 'PATCH', ONE, { body: { ...comment, body: 'fixed' } });
+            expect(patch.request.body).toEqual({ body: 'fixed' });
+            expect(await edit).toEqual({
                 ok: true,
                 comment: { ...comment, body: 'fixed' },
             });
-            expect(fetch.mock.calls[0][1].method).toBe('PATCH');
 
-            fetch.mockClear();
             const tombstone = {
                 ...comment,
                 deleted: true,
@@ -267,27 +326,41 @@ describe('WikiCommentsService', () => {
                 authorAvatar: null,
                 isMine: false,
             };
-            fetch.mockResolvedValue(answer(tombstone));
-            expect(await service.deleteComment(comment.id)).toEqual({
+            const remove = service.deleteComment(comment.id);
+            const request = answerPmdApi(http, 'DELETE', ONE, { body: tombstone });
+            expect(request.request.body).toBeNull();
+            expect(await remove).toEqual({
                 ok: true,
                 comment: tombstone,
             });
-            const [url, init] = fetch.mock.calls[0];
-            expect(url).toBe(`/api/pmd/wiki/comments/${comment.id}`);
-            expect(init.method).toBe('DELETE');
-            expect(init.body).toBeUndefined();
         });
 
         it('does not invent a comment from a 2xx it cannot read', async () => {
-            const { service, fetch } = build(true);
-            fetch.mockResolvedValue(answer({ id: 7 }));
-            expect(await service.postComment('hello')).toEqual({ ok: false, reason: 'failed' });
+            const { service, http } = build(true);
+
+            let write = service.postComment('hello');
+            answerPmdApi(http, 'POST', POST, { body: { id: 7 } });
+            expect(await write).toEqual({ ok: false, reason: 'failed' });
+
+            write = service.postComment('hello');
+            answerPmdApiUnreadable(http, 'POST', POST, '<html>edge</html>');
+            expect(await write).toEqual({ ok: false, reason: 'failed' });
         });
 
         it('is offline, not refused, when nothing answered', async () => {
-            const { service, fetch } = build(true);
-            fetch.mockRejectedValue(new Error('network'));
-            expect(await service.postComment('hello')).toEqual({ ok: false, reason: 'offline' });
+            const { service, http } = build(true);
+            const write = service.postComment('hello');
+            failPmdApiOffline(http, 'POST', POST);
+            expect(await write).toEqual({ ok: false, reason: 'offline' });
+        });
+
+        it('is offline when the comments’ own timeout runs out', async () => {
+            vi.useFakeTimers();
+            const { service, http } = build(true);
+            const write = service.postComment('hello');
+            http.expectOne({ method: 'POST', url: POST });
+            await vi.advanceTimersByTimeAsync(WIKI_COMMENTS.requestTimeoutMs);
+            expect(await write).toEqual({ ok: false, reason: 'offline' });
         });
     });
 });
