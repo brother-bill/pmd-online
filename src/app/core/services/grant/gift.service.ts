@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { PmdGiftsService } from '@singularity/contracts/angular';
 import {
     AcceptGiftResponseSchema,
     DeclineGiftResponseSchema,
@@ -11,7 +12,7 @@ import {
     type RegisteredPokemon,
 } from '@singularity/pmd-contracts';
 import { GIFTS } from '../../../shared/config/balance.config';
-import { pmdRequest, type PmdRequestOptions } from '../../../shared/lib/http/pmd-request';
+import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
 import { arrivalMoves } from '../../../shared/lib/transfer/arrival-moves';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
@@ -110,6 +111,8 @@ export class GiftService {
     private readonly sync = inject(SyncService);
     private readonly notices = inject(TransferNoticeService);
     private readonly crashReports = inject(CrashReportService);
+    /** The gift routes, through the generated client (`pmdCall`). */
+    private readonly api = inject(PmdGiftsService);
 
     private readonly _gifts = signal<readonly PlayerGift[]>([]);
     /** The mailbox as last read: `pending` and `declined` gifts, oldest first. */
@@ -161,7 +164,7 @@ export class GiftService {
     async refresh(): Promise<MailboxState> {
         if (!this.auth.isSignedIn()) return this.settle('signed-out', []);
         this._state.set('loading');
-        const answer = await this.request('/pmd/gifts');
+        const answer = await this.request(context => this.api.pmdListGifts('response', false, { context }));
         if (!answer) return this.settle('offline', this._gifts());
         if (answer.status === 401) return this.settle('signed-out', []);
         if (answer.status < 200 || answer.status >= 300) return this.settle('unavailable', this._gifts());
@@ -403,7 +406,7 @@ export class GiftService {
         if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed-out' };
         const body = GiftReplyBodySchema.safeParse(text);
         if (!body.success) return { ok: false, reason: 'reply-invalid' };
-        const answer = await this.post(giftId, 'reply', { record: false, body: { text: body.data } });
+        const answer = await this.post(giftId, 'reply', { record: false, text: body.data });
         if (!answer.ok) return answer;
         const parsed = ReplyToGiftResponseSchema.safeParse(answer.body);
         if (!parsed.success) {
@@ -440,7 +443,7 @@ export class GiftService {
     }
 
     /**
-     * POST an accept, a decline or a reply (`body`, sent as JSON). `record`
+     * POST an accept, a decline or a reply (`text`, sent as JSON). `record`
      * writes the accept to the ledger before it is sent; a definite refusal
      * clears it again, while no answer (offline, a 5xx) keeps it for
      * `recoverAccepts`, because the server may have done it.
@@ -448,14 +451,19 @@ export class GiftService {
     private async post(
         giftId: string,
         action: 'accept' | 'decline' | 'reply',
-        opts: { record: boolean; body?: unknown },
+        opts: { record: boolean; text?: string },
     ): Promise<{ ok: true; body: unknown } | { ok: false; reason: GiftRefusal }> {
         if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed-out' };
         if (opts.record) recordAccept(giftId, this.userId());
-        const answer = await this.request(`/pmd/gifts/${encodeURIComponent(giftId)}/${action}`, {
-            method: 'POST',
-            body: opts.body,
-        });
+        const id = giftId;
+        const send: PmdCallSend =
+            action === 'accept'
+                ? context => this.api.pmdAcceptGift({ id }, 'response', false, { context })
+                : action === 'decline'
+                  ? context => this.api.pmdDeclineGift({ id }, 'response', false, { context })
+                  : context =>
+                        this.api.pmdReplyToGift({ id, pmdReplyToGiftRequest: { text: opts.text ?? '' } }, 'response', false, { context });
+        const answer = await this.request(send);
         if (!answer) return { ok: false, reason: 'offline' };
         if (answer.status >= 500) return { ok: false, reason: 'unavailable' };
         if (answer.status >= 200 && answer.status < 300) return { ok: true, body: answer.body };
@@ -468,8 +476,8 @@ export class GiftService {
     }
 
     /** A request that gives up; null is "no answer" (offline, aborted, DNS, too slow). */
-    private async request(path: string, init: Pick<PmdRequestOptions<unknown>, 'method' | 'body'> = {}): Promise<Answer | null> {
-        const answer = await pmdRequest({ path, ...init, timeoutMs: GIFTS.requestTimeoutMs, session: this.auth });
+    private async request(send: PmdCallSend): Promise<Answer | null> {
+        const answer = await pmdCall(send, { timeoutMs: GIFTS.requestTimeoutMs, session: this.auth });
         if (answer.ok) return { status: answer.status, body: answer.data };
         return answer.status === null ? null : { status: answer.status, body: answer.body };
     }
