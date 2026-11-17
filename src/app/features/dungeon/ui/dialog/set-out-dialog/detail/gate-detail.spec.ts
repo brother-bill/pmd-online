@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../../testing/en-pack';
 import { DUNGEON_REGISTRY } from '../../../../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../../../../shared/config/balance.config';
-import { placementFor } from '../../../../../town/config/regions.config';
+import { placementFor } from '../../../../../../shared/config/regions/regions.config';
 import { dungeonRow, specialRows, regionRow, type GateRowContext } from '../../dungeon-select-dialog/gate-rows';
 import { entryInfo, type GateInfoContext } from '../../dungeon-select-dialog/gate-info';
-import { REGIONS } from '../../../../../town/config/regions.config';
+import { REGIONS } from '../../../../../../shared/config/regions/regions.config';
 import { STORY_QUESTS } from '../../../../../story/config/story-quests';
 import { dungeonBeatHomes, gateDetail, gateDetailIcon } from './gate-detail';
 

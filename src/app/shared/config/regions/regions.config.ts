@@ -44,8 +44,8 @@
  *    (`act2.clash`) is what sends the team up Sky Tower.
  */
 
-import type { Gate } from '../../story/lib/progression/gate';
-import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import type { Gate } from '../../lib/progression-gate/gate';
+import { DUNGEON_REGISTRY } from '../dungeon-registry';
 
 /**
  * The open gate: an `all` over nothing is vacuously true, so this needs no

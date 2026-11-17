@@ -6,7 +6,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { fakeStoryDirector } from '../../../../../testing/fake-story-director';
 import { getTownFeature, isFeatureRemembered } from '../../config/town-features';
 import type { TownFeatureId } from '../../config/town-features';
-import { emptyGateSnapshot } from '../../../story/lib/progression/gate';
+import { emptyGateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 
 /**
  * Arrival on the two painted districts is a story moment: `hub-enter` with

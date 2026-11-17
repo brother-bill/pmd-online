@@ -13,11 +13,11 @@ import {
 import { TranslateModule } from '@ngx-translate/core';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService, type InputDevice } from '../../../../core/services/input/input-device.service';
-import { PartyRejoinService } from '../../../../features/multiplayer/services/party-rejoin.service';
+import { PartyRejoinService } from '../../services/party-rejoin.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
-import { CONNECTION_STATUS_PAD_BUTTON } from '../../../config/connection.config';
-import { Scenes } from '../../../enums/scenes';
-import { ConnectionStatusDialogComponent } from '../../dialog/connection-status-dialog/connection-status-dialog.component';
+import { CONNECTION_STATUS_PAD_BUTTON } from '../../../../shared/config/connection.config';
+import { Scenes } from '../../../../shared/enums/scenes';
+import { ConnectionStatusDialogComponent } from '../../../../shared/components/dialog/connection-status-dialog/connection-status-dialog.component';
 import { ConnectionBannerComponent } from './connection-banner.component';
 
 /**

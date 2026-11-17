@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DungeonScene } from './dungeon.scene';
 import { BossFloor } from './boss-floor';
 import type { StoryMomentAnswer } from '../../story/services/story-director.service';
-import { emptyGateSnapshot } from '../../story/lib/progression/gate';
+import { emptyGateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import type { StoryMoment } from '../../story/lib/campaign';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../../story/lib/campaigns';
 import type { DueStoryBeat } from '../../story/lib/story-director';

@@ -369,5 +369,16 @@
     ["src/app/features/multiplayer/services/share-code.ts", "src/app/shared/lib/net/share-code.ts"],
     ["src/app/features/multiplayer/services/share-code.spec.ts", "src/app/shared/lib/net/share-code.spec.ts"],
     ["src/app/features/multiplayer/services/remembered-party.ts", "src/app/shared/lib/net/remembered-party.ts"],
-    ["src/app/features/multiplayer/services/remembered-party.spec.ts", "src/app/shared/lib/net/remembered-party.spec.ts"]
+    ["src/app/features/multiplayer/services/remembered-party.spec.ts", "src/app/shared/lib/net/remembered-party.spec.ts"],
+    ["src/app/shared/components/overlays/connection-banner", "src/app/features/multiplayer/ui/connection-banner"],
+    ["src/app/core/scenes/base/story-staging.ts", "src/app/features/story/scenes/story-staging.ts"],
+    ["src/app/core/scenes/base/story-staging.spec.ts", "src/app/features/story/scenes/story-staging.spec.ts"],
+    ["src/app/core/scenes/base/story-backdrops.ts", "src/app/features/story/scenes/story-backdrops.ts"],
+    ["src/app/core/scenes/base/story-backdrops.spec.ts", "src/app/features/story/scenes/story-backdrops.spec.ts"],
+    ["src/app/features/story/lib/progression/gate.ts", "src/app/shared/lib/progression-gate/gate.ts"],
+    ["src/app/features/story/lib/progression/gate.spec.ts", "src/app/shared/lib/progression-gate/gate.spec.ts"],
+    ["src/app/features/town/config/regions.config.ts", "src/app/shared/config/regions/regions.config.ts"],
+    ["src/app/features/town/config/regions.config.spec.ts", "src/app/shared/config/regions/regions.config.spec.ts"],
+    ["src/app/features/dungeon/lib/gate/gate.ts", "src/app/shared/lib/progression-gate/gate.ts"],
+    ["src/app/features/dungeon/lib/gate/gate.spec.ts", "src/app/shared/lib/progression-gate/gate.spec.ts"]
 ]

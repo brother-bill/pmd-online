@@ -135,7 +135,7 @@ rail's buttons and the open chat log.
 ### 2.3 Region and story data
 
 - `REGIONS` (10, ids `the-hometown-wilds` … `the-worlds-edge`) and `THREADS`
-  (10 lateral routes): `features/town/config/regions.config.ts:133`, `:288`;
+  (10 lateral routes): `shared/config/regions/regions.config.ts:133`, `:288`;
   `placementFor(id)` `:545`.
 - World-map nodes, edges, node state, emblems:
   `features/town/config/world-map.config.ts:27-176`, `:327`, `:344-371`;

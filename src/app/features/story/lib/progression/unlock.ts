@@ -10,9 +10,9 @@
  * `offline-gates.spec.ts` holds the line.
  */
 
-import { evaluateGate } from './gate';
-import type { Gate, GateSnapshot } from './gate';
-import { REGIONS, THREADS, allPlacements } from '../../../town/config/regions.config';
+import { evaluateGate } from '../../../../shared/lib/progression-gate/gate';
+import type { Gate, GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
+import { REGIONS, THREADS, allPlacements } from '../../../../shared/config/regions/regions.config';
 
 /** What the web evaluates to. All three sets are ids. */
 export interface UnlockState {

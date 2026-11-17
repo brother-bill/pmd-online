@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
-import type { GateSnapshot } from '../../story/lib/progression/gate';
+import type { GateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import { buildGateSnapshot } from '../../story/services/gate-snapshot';
 import {
     TOWN_FEATURES,

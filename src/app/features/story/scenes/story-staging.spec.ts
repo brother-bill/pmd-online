@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { StoryLine } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { StoryScript } from '../../../features/story/lib/story-script';
+import type { StoryLine } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
+import { StoryScript } from '../lib/story-script';
 import { castLines, sceneLine, STORY_LIGHT_TINTS } from './story-staging';
 import {
     ACT2_SQUARE_CAST,
@@ -8,10 +8,10 @@ import {
     RASCAL_CHASE_CHOICE,
     playRascalChaseOffer,
     type Act2SquareContext,
-} from '../../../features/town/scenes/hub-world/act2-square-cutscenes';
-import { ACT2_LANDING_LINES } from '../../../features/town/scenes/district/act2-landing-cutscenes';
-import { ACT2_CAFE_LINES } from '../../../features/town/scenes/district/act2-cafe-cutscene';
-import { CHIME_GUEST } from '../../../features/dungeon/scenes/story-guests';
+} from '../../town/scenes/hub-world/act2-square-cutscenes';
+import { ACT2_LANDING_LINES } from '../../town/scenes/district/act2-landing-cutscenes';
+import { ACT2_CAFE_LINES } from '../../town/scenes/district/act2-cafe-cutscene';
+import { CHIME_GUEST } from '../../dungeon/scenes/story-guests';
 import en from '../../../../../public/i18n/en.json';
 
 const HERO = { species: 'Pikachu', dexNo: 25, name: 'Hero' };

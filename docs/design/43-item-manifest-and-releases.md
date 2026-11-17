@@ -332,7 +332,7 @@ flatten it:
 | emote | a set **derived** from facts on disk ∪ purchases (`deriveOwnedEmotes`) | the `EmoteSource` rule |
 | accessory | **nothing** — every entry is listed to everyone | none |
 
-`UnlockRule` reuses doc 21's `Gate` (`features/story/lib/progression/gate.ts`) rather
+`UnlockRule` reuses doc 21's `Gate` (`shared/lib/progression-gate/gate.ts`) rather
 than inventing a vocabulary:
 
 ```ts

@@ -85,7 +85,7 @@ import {
     playTeamAlakazamAgain,
     CHIME_POST_STATION,
 } from './act2-square-cutscenes';
-import { castLines, lightScene, type StagedLight } from '../../../../core/scenes/base/story-staging';
+import { castLines, lightScene, type StagedLight } from '../../../story/scenes/story-staging';
 import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers } from './act2-shore-cutscenes';
 import { playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
 import { ACT2_DINNER_DEX_NOS, playKecleonDinner } from './act2-kecleon-dinner';

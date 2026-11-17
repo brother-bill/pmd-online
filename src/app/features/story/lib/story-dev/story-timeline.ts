@@ -32,8 +32,8 @@
  * Pure: no Angular, no services, no IO. `story-timeline.spec.ts` holds it
  * against fixture campaigns and against the shipped ones.
  */
-import type { Gate, GateSnapshot } from '../progression/gate';
-import { emptyGateSnapshot, evaluateGate } from '../progression/gate';
+import type { Gate, GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
+import { emptyGateSnapshot, evaluateGate } from '../../../../shared/lib/progression-gate/gate';
 import type { StoryBeatDef, StoryCampaign } from '../campaign';
 import { dueBeats, isBeatExcluded, isCampaignActive, isCampaignComplete } from '../campaign';
 

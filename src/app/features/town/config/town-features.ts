@@ -1,5 +1,5 @@
-import { evaluateGate } from '../../story/lib/progression/gate';
-import type { Gate, GateSnapshot } from '../../story/lib/progression/gate';
+import { evaluateGate } from '../../../shared/lib/progression-gate/gate';
+import type { Gate, GateSnapshot } from '../../../shared/lib/progression-gate/gate';
 
 /**
  * Town-feature registry (doc 19 umbrella; unlock grammar doc 21 §2.1):

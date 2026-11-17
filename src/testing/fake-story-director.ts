@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 
 import type { StoryMomentAnswer } from '../app/features/story/services/story-director.service';
-import { emptyGateSnapshot } from '../app/features/story/lib/progression/gate';
+import { emptyGateSnapshot } from '../app/shared/lib/progression-gate/gate';
 import type { StoryMoment } from '../app/features/story/lib/campaign';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../app/features/story/lib/campaigns';
 import type { DueStoryBeat } from '../app/features/story/lib/story-director';

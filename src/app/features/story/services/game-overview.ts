@@ -13,12 +13,12 @@
  * Developer-only, so English inline. Pure over its input: the service hands
  * in the translator and the story line.
  */
-import type { Gate, GateSnapshot } from '../lib/progression/gate';
-import { emptyGateSnapshot, evaluateGate } from '../lib/progression/gate';
+import type { Gate, GateSnapshot } from '../../../shared/lib/progression-gate/gate';
+import { emptyGateSnapshot, evaluateGate } from '../../../shared/lib/progression-gate/gate';
 import type { StoryCampaign } from '../lib/campaign';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { STORY_QUESTS } from '../config/story-quests';
-import { REGIONS, THREADS, allPlacements } from '../../town/config/regions.config';
+import { REGIONS, THREADS, allPlacements } from '../../../shared/config/regions/regions.config';
 import { ZONE_ACCESS } from '../../town/config/zone-access.config';
 import { TOWNSFOLK_BY_SPECIES, TOWNSFOLK_ROWS } from '../../town/config/townsfolk.config';
 import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from '../../town/config/daily-visitor';

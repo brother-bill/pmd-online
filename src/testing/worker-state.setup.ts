@@ -5,7 +5,7 @@ import { resetGameplayRng } from '../app/shared/lib/util/rng';
 import { spriteLoadMeter } from '../app/shared/lib/sprites/sprite-load-meter';
 import { setVirtualPadEnabled } from '../app/shared/lib/input/virtual-pad';
 import { setReducedMotionOverride } from '../app/shared/lib/motion/reduced-motion';
-import { resetGateWarnings } from '../app/features/story/lib/progression/gate';
+import { resetGateWarnings } from '../app/shared/lib/progression-gate/gate';
 import { clearStoryCampaigns } from '../app/features/story/lib/campaign-registry';
 import { installBuiltInStoryCampaigns } from '../app/features/story/lib/campaigns';
 

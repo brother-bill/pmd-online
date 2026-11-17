@@ -23,7 +23,7 @@ import { ITEM_REGISTRY, WATERING_CAN_ID, describeItem, getItemDef } from '../../
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_SEGMENT_FLOORS } from '../../shared/config/pit-config';
 import { RAID_DUNGEON_LEVEL, RAID_FLOORS, raidBossLevel } from '../../shared/config/raid-config';
 import { RANK_TIERS } from '../../shared/config/rank.config';
-import { REGIONS, THREADS } from '../town/config/regions.config';
+import { REGIONS, THREADS } from '../../shared/config/regions/regions.config';
 import {
     RESCUE_CODE_GROUP_SIZE, RESCUE_CODE_LENGTH,
 } from '../dungeon/lib/rescue-code/rescue-code';
@@ -1170,7 +1170,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Build a rescue team, take on expeditions, and return to a town with more to do as you progress.',
         sources: [
             'src/app/shared/config/dungeon-registry.ts',
-            'src/app/features/town/config/regions.config.ts',
+            'src/app/shared/config/regions/regions.config.ts',
             'src/app/features/town/config/town-features.ts',
             'src/app/features/dungeon/lib/turn-system/turn-engine.ts',
             'src/app/features/dungeon/services/dungeon-run.service.ts',

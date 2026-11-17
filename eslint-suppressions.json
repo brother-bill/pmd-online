@@ -7,11 +7,6 @@
       "count": 1
     }
   },
-  "src/app/core/scenes/base/story-staging.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
   "src/app/core/services/database/database.service.ts": {
     "pmd/no-feature-import": {
       "count": 5
@@ -162,19 +157,9 @@
       "count": 1
     }
   },
-  "src/app/shared/components/overlays/connection-banner/connection-banner.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/shared/components/region-icon/region-icon.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
   "src/app/shared/config/loading-titles.ts": {
     "pmd/no-feature-import": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/shared/config/terrain-registry.ts": {

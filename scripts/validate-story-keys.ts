@@ -519,7 +519,7 @@ const CONFIG_KEYS: { key: string; from: string }[] = [];
 // `${keyBase}.name` and `${keyBase}.blurb`. Only the `story.*` bases are the
 // story's; the regions' own `dungeon_select.*` bases are not scanned here.
 {
-    const file = 'app/features/town/config/regions.config.ts';
+    const file = 'app/shared/config/regions/regions.config.ts';
     const bases = scrape(file, /keyBase:\s*'(story\.[a-z0-9.-]+)'/g);
     if (bases.length === 0) fail(`${file}: no story road keyBase values found — scraper broken?`);
     for (const base of bases) {

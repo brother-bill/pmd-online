@@ -3470,7 +3470,7 @@ export class TestApiService implements TestApiHookSink {
                 const wiki = await import('../../features/wiki/wiki.content');
                 const { DUNGEON_REGISTRY } = await import('../../shared/config/dungeon-registry');
                 const { allPokemonList } = await import('../../shared/config/pokemon.config');
-                const { REGIONS } = await import('../../features/town/config/regions.config');
+                const { REGIONS } = await import('../../shared/config/regions/regions.config');
                 return {
                     dungeons: DUNGEON_REGISTRY.length,
                     regions: REGIONS.length,

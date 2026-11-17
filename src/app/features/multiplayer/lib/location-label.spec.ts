@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
-import { REGIONS } from '../../town/config/regions.config';
+import { REGIONS } from '../../../shared/config/regions/regions.config';
 import { dungeonNameFor, locationLabelFor, locationRegionIcon, type LocationTranslate } from './location-label';
 
 /** Where a party member is, in words (doc 69 §8.1, ticket R1). */

@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
-import type { StoryLine } from '../../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import type { StoryScript } from '../../../features/story/lib/story-script';
+import type { StoryLine } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryScript } from '../lib/story-script';
 
 /**
  * The town-scene staging kit for Act 2 and after (doc 68 §0: "cutscenes use

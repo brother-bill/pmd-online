@@ -684,7 +684,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   a dialog. Content inside `@if` blocks cannot reach projection slots.
   `DialogService.open<T, D, R>` types what `closed` emits — pass `R`,
   never cast `closed`.
-- Progression gates: `evaluateGate` (`features/story/lib/progression/gate.ts`) over a
+- Progression gates: `evaluateGate` (`shared/lib/progression-gate/gate.ts`) over a
   `buildGateSnapshot` of the save. Zone visiting already has its gate:
   `ZoneAccessService.canVisit(slug)` reads `ZONE_ACCESS`
   (`features/town/config/zone-access.config.ts`, one explicit row per registry zone,

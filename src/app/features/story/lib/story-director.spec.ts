@@ -1,6 +1,6 @@
 import { BUILT_IN_STORY_CAMPAIGNS } from './campaigns';
-import { emptyGateSnapshot } from './progression/gate';
-import type { GateSnapshot } from './progression/gate';
+import { emptyGateSnapshot } from '../../../shared/lib/progression-gate/gate';
+import type { GateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import { defineCampaign } from './campaign';
 import type { StoryCampaign, StoryMoment } from './campaign';
 import {
