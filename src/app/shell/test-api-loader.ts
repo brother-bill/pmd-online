@@ -19,7 +19,7 @@ export function provideTestApiLoader(): Provider {
     return {
         provide: TEST_API_LOADER,
         useValue: () => trackTestApiChunkLoad(
-            import('../core/services/test-api/test-api.service').then(module => module.TestApiService),
+            import('./test-api/test-api.service').then(module => module.TestApiService),
         ),
     };
 }

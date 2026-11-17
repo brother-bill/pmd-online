@@ -14,7 +14,7 @@ import {
 import { Clip, image } from './engine.js';
 
 /**
- * The title screen's horizon (src/app/core/scenes/title/title-sky.ts,
+ * The title screen's horizon (src/app/shell/scenes/title/title-sky.ts,
  * TITLE_SKY.hills) — the film's last shot draws the same three ridges so
  * the wash to white hides the cut. title-sky.spec.ts compares the copies.
  */

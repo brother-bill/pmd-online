@@ -46,9 +46,9 @@ type Via = 'transitionTo' | 'transitionToKey' | 'transitionToLazy' | 'restartVis
 
 /** The inventory: every handoff call, by file. This is the PR's list of paths. */
 const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; routes: readonly string[] }[] = [
-    { file: 'core/scenes/main-menu/main-menu.scene.ts', calls: { transitionToKey: 1 },
+    { file: 'shell/scenes/main-menu/main-menu.scene.ts', calls: { transitionToKey: 1 },
         routes: ['Main menu Play → Quiz / Beach / Plot / Square'] },
-    { file: 'core/scenes/title/title.scene.ts', calls: { transitionToKey: 1 },
+    { file: 'shell/scenes/title/title.scene.ts', calls: { transitionToKey: 1 },
         routes: ['Title → Main menu'] },
     { file: 'features/story/scenes/intro/intro.scene.ts', calls: { transitionToKey: 1 },
         routes: ['Intro film → Title (OWN_ENTRANCE: fades up from the white wash, no curtain)'] },
@@ -88,7 +88,7 @@ const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; ro
         routes: ['Dungeon → Square (every run end)', 'Tutorial → Plot (skip home)', 'Tutorial → Plot (home granted)', 'Tutorial → Beach'] },
     { file: 'features/multiplayer/services/spar-arena-entry.service.ts', calls: { transitionTo: 1 },
         routes: ['Any world scene → Dungeon (a spar starts)'] },
-    { file: 'core/services/test-api/test-api.service.ts', calls: { transitionTo: 1 },
+    { file: 'shell/test-api/test-api.service.ts', calls: { transitionTo: 1 },
         routes: ['test API → Dungeon'] },
     { file: 'features/dev-tools/services/map-preview.service.ts', calls: { transitionTo: 1 },
         routes: ['Developer map browser → a map'] },
@@ -101,11 +101,11 @@ const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; ro
 
 /** Bare Phaser handoffs that do not take the curtain, and why each is right not to. */
 const UNCURTAINED: readonly { file: string; method: string; count: number; why: string }[] = [
-    { file: 'core/scenes/boot/boot.scene.ts', method: 'start', count: 1,
+    { file: 'shell/scenes/boot/boot.scene.ts', method: 'start', count: 1,
         why: 'Boot → Preloader: the pre-boot splash in index.html is up.' },
-    { file: 'core/scenes/preloader/preloader.scene.ts', method: 'start', count: 2,
+    { file: 'shell/scenes/preloader/preloader.scene.ts', method: 'start', count: 2,
         why: 'The preloader IS the loading screen; it leaves only once the next screen\'s assets are in.' },
-    { file: 'core/services/test-api/test-api.service.ts', method: 'start', count: 1,
+    { file: 'shell/test-api/test-api.service.ts', method: 'start', count: 1,
         why: '__pmdTestApi.showTitleScreen: the title makes its own entrance (OWN_ENTRANCE).' },
     { file: 'features/dev-tools/services/map-preview.service.ts', method: 'restart', count: 1,
         why: 'Developer map browser re-rendering the map it is on.' },

@@ -179,7 +179,7 @@ film the Post exactly as a signed-out player sees it.
 
 ## Test-API hooks this uses
 
-All in `src/app/core/services/test-api/test-api.service.ts`, behind the same
+All in `src/app/shell/test-api/test-api.service.ts`, behind the same
 dev / `environment.debugHooks` / `?debug` gate as the rest:
 
 - `cameraFly({ fromX, fromY, toX, toY, zoom, fromZoom, ms, ease, refollow })`

@@ -25,7 +25,7 @@ import { spriteLoadMeter } from '../../dungeon/lib/dungeon-player/sprite-load-me
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
-import { TestApiHooks, type TestApiHookSink } from '../../../core/services/test-api/test-api-hooks.service';
+import { TestApiHooks, type TestApiHookSink } from './test-api-hooks.service';
 
 /**
  * The permission that makes an account an admin, as api-time's catalogue

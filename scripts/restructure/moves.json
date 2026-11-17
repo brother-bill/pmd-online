@@ -294,5 +294,15 @@
     ["src/app/features/dungeon/config/pit-config.ts", "src/app/shared/config/pit-config.ts"],
     ["src/app/features/dungeon/config/pit-config.spec.ts", "src/app/shared/config/pit-config.spec.ts"],
     ["src/app/features/home/config/furniture-registry.ts", "src/app/shared/config/furniture-registry.ts"],
-    ["src/app/features/home/config/furniture-registry.spec.ts", "src/app/shared/config/furniture-registry.spec.ts"]
+    ["src/app/features/home/config/furniture-registry.spec.ts", "src/app/shared/config/furniture-registry.spec.ts"],
+    ["src/app/core/services/test-api/test-api-hooks.service.ts", "src/app/features/dev-tools/services/test-api-hooks.service.ts"],
+    ["src/app/core/services/test-api/test-api-hooks.service.spec.ts", "src/app/features/dev-tools/services/test-api-hooks.service.spec.ts"],
+    ["src/app/core/services/test-api", "src/app/shell/test-api"],
+    ["src/app/core/components/phaser-game/base-ui", "src/app/shell/phaser-game/base-ui"],
+    ["src/app/core/scenes/main-menu", "src/app/shell/scenes/main-menu"],
+    ["src/app/core/scenes/title", "src/app/shell/scenes/title"],
+    ["src/app/core/scenes/preloader", "src/app/shell/scenes/preloader"],
+    ["src/app/core/scenes/boot", "src/app/shell/scenes/boot"],
+    ["src/app/shared/class/HubWorldPlayer.ts", "src/app/features/town/lib/walker/HubWorldPlayer.ts"],
+    ["src/app/shared/class/HubWorldPlayer.spec.ts", "src/app/features/town/lib/walker/HubWorldPlayer.spec.ts"]
 ]

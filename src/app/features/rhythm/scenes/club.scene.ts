@@ -41,7 +41,7 @@ import {
     ControlsCardClock,
     controlsCardLines,
 } from './club-controls-card';
-import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
+import { HubWorldPlayer } from '../../town/lib/walker/HubWorldPlayer';
 import { spriteVariantFor } from '../../dungeon/lib/dungeon-player/sprite-variant';
 import { PMDAnimationDriver } from '../../dungeon/lib/dungeon-player/pmd-animation-driver';
 import { PokemonLoaderService } from '../../dungeon/lib/dungeon-player/pokemon-loader.service';

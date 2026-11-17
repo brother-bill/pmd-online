@@ -480,7 +480,7 @@ const dialogFiles = () =>
 describe('UI magnification — the CSS reads the model rather than restating it', () => {
     const globalStyles = read('src/styles.scss');
     const overlayStyles = read(
-        'src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.scss',
+        'src/app/shell/phaser-game/base-ui/base-ui-overlay.component.scss',
     );
 
     it('zooms CDK panes by --ui-magnification itself', () => {
@@ -839,7 +839,7 @@ describe('UI magnification — the CSS reads the model rather than restating it'
 
     it('computes the floor in exactly one place', () => {
         const component = read(
-            'src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.ts',
+            'src/app/shell/phaser-game/base-ui/base-ui-overlay.component.ts',
         );
         // The component publishes what the config computed; it must not clamp,
         // branch on device type, or otherwise reintroduce a per-chain floor.
@@ -1349,7 +1349,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
 
         // The four options and the caption each one puts in the description
         // panel, from the scene that opens the menu.
-        const scene = read('src/app/core/scenes/main-menu/main-menu.scene.ts');
+        const scene = read('src/app/shell/scenes/main-menu/main-menu.scene.ts');
         const descriptions = [...scene.matchAll(/description:\s*'([^']+)'/g)].map(match => match[1]);
         expect(descriptions.length, 'main menu option descriptions').toBe(4);
 
@@ -1979,7 +1979,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
         // host is a stacking context at --pmd-z-hud: in there no z-index
         // could lift it over the chat log.
         expect(read('src/app/shell/phaser-game/phaser-game.component.html')).toContain('<app-debug-menu>');
-        expect(read('src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.html')).not.toContain('app-debug-menu');
+        expect(read('src/app/shell/phaser-game/base-ui/base-ui-overlay.component.html')).not.toContain('app-debug-menu');
     });
 
     it('puts the hub clock on the bottom layer: every other piece of UI paints over it', () => {
@@ -1990,7 +1990,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
 
     it('leaves no literal z-index on a layer over the canvas', () => {
         const layers = [
-            'src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.scss',
+            'src/app/shell/phaser-game/base-ui/base-ui-overlay.component.scss',
             'src/app/features/town/ui/hub-clock/hub-clock.component.ts',
             'src/app/shared/components/overlays/hud-dock/hud-dock.component.ts',
             'src/app/features/multiplayer/ui/chat/chat-widget.component.ts',

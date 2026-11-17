@@ -182,7 +182,7 @@
     {
         "file": "src/app/features/town/services/market-save-isolation.spec.ts",
         "find": "            'features/dev-tools/services/map-preview.service.ts',\n            'core/services/sync/sync.service.ts',\n            'core/services/test-api/test-api.service.ts',\n            'features/story/services/story-dev.service.ts',",
-        "replace": "            'core/services/sync/sync.service.ts',\n            'core/services/test-api/test-api.service.ts',\n            'features/dev-tools/services/map-preview.service.ts',\n            'features/story/services/story-dev.service.ts',"
+        "replace": "            'core/services/sync/sync.service.ts',\n            'features/dev-tools/services/map-preview.service.ts',\n            'features/story/services/story-dev.service.ts',\n            'shell/test-api/test-api.service.ts',"
     },
     {
         "file": "src/app/shared/components/cursor-list/retro-list-sweep.spec.ts",

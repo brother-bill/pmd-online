@@ -87,7 +87,7 @@ const MOVE_CATEGORIES = ['Physical', 'Special', 'Status'];
  */
 function furnitureIds(): string[] {
     const source = readFileSync(
-        join(SRC, 'app', 'shared', 'config', 'furniture-registry.ts'),
+        join(SRC, 'app', 'features', 'home', 'config', 'furniture-registry.ts'),
         'utf-8',
     );
     const ids = [...source.matchAll(/\b(?:prop|placeholder)\(\s*'([a-z0-9_]+)'/g)].map(m => m[1]);

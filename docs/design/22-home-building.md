@@ -75,7 +75,7 @@ the second deed for 2,400 Poké, or once you reach Silver").
 
 The hub map is 944×704 px (`hub-world.scene.ts:244` caches
 `map.widthInPixels`). The player body has `setCollideWorldBounds(true)`
-(`shared/class/HubWorldPlayer.ts:73`, re-applied at `:312` after a leader
+(`features/town/lib/walker/HubWorldPlayer.ts:73`, re-applied at `:312` after a leader
 swap) and nothing calls `physics.world.setBounds`, so the world bound is the
 game size, not the map: the player stops at **x = 0** on the left and walks
 past the map on the right and bottom. The camera is bounded to the background

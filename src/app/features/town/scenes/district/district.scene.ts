@@ -29,7 +29,7 @@ import { LibGamepadButton } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { inject, isDevMode } from '@angular/core';
 import { BaseScene } from '../../../../core/scenes/base/base.scene';
-import { HubWorldPlayer } from '../../../../shared/class/HubWorldPlayer';
+import { HubWorldPlayer } from '../../lib/walker/HubWorldPlayer';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../../../core/services/dialog/story-say.service';

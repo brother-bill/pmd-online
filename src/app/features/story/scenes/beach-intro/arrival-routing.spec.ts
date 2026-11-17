@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Scenes } from '../../../../shared/enums/scenes';
-import { MainMenuScene } from '../../../../core/scenes/main-menu/main-menu.scene';
+import { MainMenuScene } from '../../../../shell/scenes/main-menu/main-menu.scene';
 import { PersonalityQuizScene } from '../personality-quiz/personality-quiz.scene';
 import { TestEventEmitter } from '../../../../../testing/phaser.mock';
 import { INTRO_BEAT, TUTORIAL_BEAT } from './intro-owed';

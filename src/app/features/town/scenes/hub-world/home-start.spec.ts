@@ -1,7 +1,7 @@
 import { TestEventEmitter } from '../../../../../testing/phaser.mock';
 import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
 import { describe, expect, it, vi } from 'vitest';
-import { MainMenuScene } from '../../../../core/scenes/main-menu/main-menu.scene';
+import { MainMenuScene } from '../../../../shell/scenes/main-menu/main-menu.scene';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { HubWorldScene } from './hub-world.scene';
 import { HUB_DESCRIPTOR } from './square-stations';

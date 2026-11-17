@@ -98,7 +98,7 @@ world map's graph (doc 41 §2 stands); §9 adds a story layer over it.
 
 | Piece | Today | Where |
 |---|---|---|
-| Root overlay | `app-dungeon-hud-overlay`, design space inside `.overlay-wrapper`; grid `'leader leader rail' / 'map banner rail'`, rail 260px (200px phone) | `features/dungeon/ui/hud/dungeon-hud-overlay.component.ts:15`, grid `:108-124`; mounted at `core/components/phaser-game/base-ui/base-ui-overlay.component.html:7` |
+| Root overlay | `app-dungeon-hud-overlay`, design space inside `.overlay-wrapper`; grid `'leader leader rail' / 'map banner rail'`, rail 260px (200px phone) | `features/dungeon/ui/hud/dungeon-hud-overlay.component.ts:15`, grid `:108-124`; mounted at `shell/phaser-game/base-ui/base-ui-overlay.component.html:7` |
 | Leader strip | floor plate, name + level, HP meter, belly meter, weather/status chips (icon + text), ally HP pills under it. **No portrait, no EXP bar** | `dungeon-status-panel.component.ts:21`, chips `:49-59`, ally tray `:62-86` |
 | Meter | `app-dungeon-hud-meter`, tones `ok/warn/low/belly`, host `role="img"` + aria-label | `leader-panel/hud-meter.component.ts:37`, tones `:8-18` |
 | Minimap | Angular 2D `<canvas>`, 6px/tile, max 600×400, **top-left** under the strip, no size toggle | `dungeon-minimap.component.ts:126`, consts `:19-21`, markers `:35-45` |

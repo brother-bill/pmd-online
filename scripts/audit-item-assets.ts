@@ -50,7 +50,7 @@ const read = (name: string) => readFileSync(new URL(name, CONFIG), 'utf-8');
 const itemTextures = [
     ...new Set([
         ...[...read('item-registry.ts').matchAll(/\btexture:\s*'([A-Za-z0-9_.]+)'/g)],
-        ...[...read('furniture-registry.ts').matchAll(/\bitemTexture:\s*'([A-Za-z0-9_.]+)'/g)],
+        ...[...read('../../features/home/config/furniture-registry.ts').matchAll(/\bitemTexture:\s*'([A-Za-z0-9_.]+)'/g)],
         ...[...swatchSectionTextures().matchAll(/'([A-Za-z0-9_.]+)'/g)],
         ...[...tmDiscTextures().matchAll(/'([A-Za-z0-9_.]+)'/g)],
     ].map(m => m[1])),
@@ -118,7 +118,7 @@ function swatchSectionTextures(): string {
 const propTextures = [
     ...new Set(
         [
-            ...read('furniture-registry.ts').matchAll(
+            ...read('../../features/home/config/furniture-registry.ts').matchAll(
                 /\b(?:animated)?[Pp]rop\(\s*'[a-z0-9_]+',\s*'([A-Za-z0-9_]+\.(?:None|Flip))'/g,
             ),
         ].map(m => m[1]),

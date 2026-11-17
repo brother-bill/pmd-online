@@ -396,7 +396,7 @@ import { offerRescueReclaim } from '../services/rescue-reclaim';
 import { RescueCodeService } from '../services/rescue-code.service';
 import { RescueCodeDialogComponent } from '../ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import type { RescueCodeDialogData } from '../ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
-import { TestApiHooks } from '../../../core/services/test-api/test-api-hooks.service';
+import { TestApiHooks } from '../../dev-tools/services/test-api-hooks.service';
 import { firstValueFrom } from 'rxjs';
 import type { DialogRef } from '@angular/cdk/dialog';
 import type { DojoMatchResult } from '../../multiplayer/lib/dojo-match';

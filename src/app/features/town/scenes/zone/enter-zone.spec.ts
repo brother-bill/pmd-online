@@ -4,7 +4,7 @@ vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock'
 import MAP from '../../../../../testing/fixtures/zone-test-map.json';
 import { environment } from '../../../../../environments/environment';
 import { Scenes } from '../../../../shared/enums/scenes';
-import { TestApiService } from '../../../../core/services/test-api/test-api.service';
+import { TestApiService } from '../../../../shell/test-api/test-api.service';
 import type { BaseScene } from '../../../../core/scenes/base/base.scene';
 import { enterZone, returnToSquare, zoneDevToolsOpen } from './enter-zone';
 

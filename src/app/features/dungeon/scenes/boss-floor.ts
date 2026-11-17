@@ -105,7 +105,7 @@ import type { RegistryService } from '../../../core/services/registry/registry.s
 import type { SaveService } from '../../../core/services/save/save.service';
 import type { StoryDirectorService } from '../../story/services/story-director.service';
 import type { StoryStateService } from '../../story/services/story-state.service';
-import type { TestApiHooks } from '../../../core/services/test-api/test-api-hooks.service';
+import type { TestApiHooks } from '../../dev-tools/services/test-api-hooks.service';
 import type { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import type {
     BossCutsceneContext,

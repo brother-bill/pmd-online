@@ -16,17 +16,17 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { BootScene } from '../../core/scenes/boot/boot.scene';
-import { PreloaderScene } from '../../core/scenes/preloader/preloader.scene';
+import { BootScene } from '../scenes/boot/boot.scene';
+import { PreloaderScene } from '../scenes/preloader/preloader.scene';
 import { IntroScene } from '../../features/story/scenes/intro/intro.scene';
-import { TitleScene } from '../../core/scenes/title/title.scene';
+import { TitleScene } from '../scenes/title/title.scene';
 import { CommonModule } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { BaseUiOverlayComponent } from '../../core/components/phaser-game/base-ui/base-ui-overlay.component';
+import { BaseUiOverlayComponent } from './base-ui/base-ui-overlay.component';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { map } from 'rxjs/operators';
 import { UiOverlayAssetLoaderService } from '../../core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
-import { MainMenuScene } from '../../core/scenes/main-menu/main-menu.scene';
+import { MainMenuScene } from '../scenes/main-menu/main-menu.scene';
 import { InjectableService } from '../../core/services/injectable/injectable.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../core/services/asset.service';

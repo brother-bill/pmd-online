@@ -214,7 +214,7 @@ describe('UI blips are loaded once, game-globally', () => {
 
     it('the preloader is the one place that queues them', () => {
         const preloader = readFileSync(
-            join(SRC, 'core/scenes/preloader/preloader.scene.ts'),
+            join(SRC, 'shell/scenes/preloader/preloader.scene.ts'),
             'utf8',
         );
         expect(preloader).toContain('queueUiSfx(');

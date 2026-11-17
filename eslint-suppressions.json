@@ -1,9 +1,4 @@
 {
-  "src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.ts": {
-    "pmd/no-feature-import": {
-      "count": 12
-    }
-  },
   "src/app/core/scenes/base/base.scene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -15,22 +10,6 @@
   "src/app/core/scenes/base/story-staging.ts": {
     "pmd/no-feature-import": {
       "count": 2
-    }
-  },
-  "src/app/core/scenes/main-menu/main-menu.scene.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
-    "pmd/no-feature-import": {
-      "count": 6
-    }
-  },
-  "src/app/core/scenes/title/title.scene.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "pmd/no-feature-import": {
-      "count": 1
     }
   },
   "src/app/core/services/asset.service.ts": {
@@ -79,31 +58,6 @@
     }
   },
   "src/app/core/services/team/team-name.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/core/services/test-api/reset-game.spec.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/core/services/test-api/stadium-sprite-diagnostics.ts": {
-    "pmd/no-feature-import": {
-      "count": 1
-    }
-  },
-  "src/app/core/services/test-api/test-api-hooks.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 2
-    }
-  },
-  "src/app/core/services/test-api/test-api.service.ts": {
-    "pmd/no-feature-import": {
-      "count": 86
-    }
-  },
-  "src/app/core/services/test-api/zone-water-observation.ts": {
     "pmd/no-feature-import": {
       "count": 1
     }
@@ -198,6 +152,11 @@
       "count": 2
     }
   },
+  "src/app/features/town/lib/walker/HubWorldPlayer.spec.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
   "src/app/features/town/scenes/district/district-lighting.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 4
@@ -206,16 +165,6 @@
   "src/app/features/town/scenes/district/district.scene.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
-    }
-  },
-  "src/app/shared/class/HubWorldPlayer.spec.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/shared/class/HubWorldPlayer.ts": {
-    "pmd/no-feature-import": {
-      "count": 7
     }
   },
   "src/app/shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component.ts": {
@@ -435,6 +384,21 @@
   },
   "src/app/shared/types/dungeon-generation.ts": {
     "pmd/no-feature-import": {
+      "count": 1
+    }
+  },
+  "src/app/shell/scenes/main-menu/main-menu.scene.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    }
+  },
+  "src/app/shell/scenes/title/title.scene.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "src/app/shell/test-api/reset-game.spec.ts": {
+    "@typescript-eslint/no-floating-promises": {
       "count": 1
     }
   }
