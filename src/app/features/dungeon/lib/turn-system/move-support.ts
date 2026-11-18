@@ -708,9 +708,11 @@ export const NON_GHOST_CURSE_BOOSTS: Record<string, number> = { atk: 1, def: 1, 
  *    PERISH_SONG_MOVE, NAPPING_MOVE), or they inflict a status the dex
  *    does not describe (MOVE_INFLICTED_STATUSES), or they are one of the
  *    self and team moves dungeon moves 1/2 tabled (MOVE_BOOSTS,
- *    TEAM_CURE_MOVES, MOVE_HEALS and the names beside them). Hazards,
- *    side guards, move-callers and the moves in WITHHELD_MOVE_REASONS are
- *    still not modelled → still blocked.
+ *    TEAM_CURE_MOVES, MOVE_HEALS and the names beside them), or they are
+ *    one of dungeon moves 2/2's foe and floor moves (FOE_AND_FLOOR_MOVES:
+ *    the stage swaps, the trades, the floor conditions, the move callers).
+ *    Hazards, side guards and every move in WITHHELD_MOVE_REASONS are still
+ *    not modelled → still blocked.
  *
  * Runtime keeps its own honesty net for legacy saved movesets: an
  * unimplemented status move that still reaches the resolver prints
