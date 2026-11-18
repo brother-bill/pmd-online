@@ -166,7 +166,8 @@ export class TownRecordsService {
     }
 
     /**
-     * Pay a lost maze (owner's call, 2026-09-28: a loss and a draw pay
+     * Pay an outcome that is not a spar game: a lost maze, or the test
+     * API's ticket shortcut (owner's call, 2026-09-28: a loss and a draw pay
      * `dojoTicketsPerLoss`, a win `dojoTicketsPerWin`). Tickets only, under
      * the same daily EARN cap as a maze win; no belt, no clear count, no
      * prize — those are a won maze's, and `recordDojoWin` is their one door.
