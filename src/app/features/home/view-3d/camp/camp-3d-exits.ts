@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import type { PlotExitFact } from '../../services/camp-3d-walk.service';
-import type { CampBiomeTimeOfDay } from '../../config/camp-biome.config';
+import type { CampTimeBlend } from './camp-time-of-day';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CampLightColumn } from './camp-3d-light-column';
 import type { CampWorld } from './camp-world';
@@ -64,8 +64,8 @@ export class CampExits {
         return [...this.washes, ...this.beacons.map(beacon => beacon.mesh)];
     }
 
-    setTime(time: CampBiomeTimeOfDay): void {
-        for (const beacon of this.beacons) beacon.setTime(time);
+    setTime(blend: CampTimeBlend): void {
+        for (const beacon of this.beacons) beacon.setTime(blend);
     }
 
     setClock(seconds: number): void {

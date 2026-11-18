@@ -5,6 +5,8 @@ import {
     pmdDirectionForView,
     pmdFrameAt,
     PMD_DIRECTIONS,
+    rimBacklight,
+    rimTexelStep,
     snappedFrameOrigin,
     texelToScreenPx,
     handTexel,
@@ -38,6 +40,35 @@ import { frameRect, type PmdAnimationSheet, type PmdSpriteSheet } from './pmd-sp
 /** Depth of the whole card: its feet, nudged this far (world units) towards the camera. */
 export const PMD_BILLBOARD_DEPTH_NUDGE = 0.35;
 
+/** A billboard's rim light: its colour (already scaled; black = none) and the whole-texel step towards the light. */
+export interface BillboardRim {
+    readonly color: THREE.Color;
+    readonly step: THREE.Vector2;
+}
+
+const rimRight = new THREE.Vector3();
+const rimUp = new THREE.Vector3();
+const rimBack = new THREE.Vector3();
+
+/**
+ * Point `rim` at a light as `camera` sees it this frame (§5.4): the
+ * light's direction on screen snapped to a texel step (`rimTexelStep`),
+ * and its colour `colour × strength × rimBacklight`, full only with the
+ * light behind the sprite. `lightDir` points towards the light, unit
+ * length. Returns the backlight factor, for a caller scaling a rim of its
+ * own by the same light (the camp's standing cards).
+ */
+export function aimBillboardRim(rim: BillboardRim, lightDir: THREE.Vector3, camera: THREE.Camera, colour: THREE.Color, strength: number): number {
+    camera.updateMatrixWorld();
+    camera.matrixWorld.extractBasis(rimRight, rimUp, rimBack);
+    const step = rimTexelStep(lightDir.dot(rimRight), lightDir.dot(rimUp));
+    rim.step.set(step.x, step.y);
+    // The basis' z points back at the viewer: a light behind the sprite is against it.
+    const backlight = rimBacklight(-lightDir.dot(rimBack));
+    rim.color.copy(colour).multiplyScalar(strength * backlight);
+    return backlight;
+}
+
 export interface BillboardView {
     readonly camera: THREE.PerspectiveCamera;
     /** The drawing buffer, in device pixels. */
@@ -50,7 +81,7 @@ export interface BillboardView {
      * The rim light: its colour (already scaled; black = none) and the
      * whole-texel step towards the light (`rimTexelStep`). Absent, no rim.
      */
-    readonly rim?: { readonly color: THREE.Color; readonly step: THREE.Vector2 };
+    readonly rim?: BillboardRim;
 }
 
 /**

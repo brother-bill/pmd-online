@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
-import type { CampTimeOfDay } from './camp-3d-look';
+import { asCampTimeBlend, mixByTime, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
 
 /**
  * A campfire's fire (owner, 2026-11-04), the camp vertical slice's
@@ -212,8 +212,9 @@ export class CampFire {
         return changed;
     }
 
-    setTimeOfDay(time: CampTimeOfDay): void {
-        this.factor = CAMP_3D.fire.timeFactor[time];
+    /** The light and the glow by time of day, mixed by the blend. */
+    setTimeOfDay(time: CampTimeOfDay | CampTimeBlend): void {
+        this.factor = mixByTime(CAMP_3D.fire.timeFactor, asCampTimeBlend(time));
         this.glow.material.opacity = CAMP_3D.fire.glow.opacity * Math.min(1, this.factor);
     }
 

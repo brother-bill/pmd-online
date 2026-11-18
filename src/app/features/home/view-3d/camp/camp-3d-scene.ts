@@ -18,7 +18,7 @@ import {
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
-import { PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
+import { aimBillboardRim, PmdBillboard, type BillboardRim } from '../../../../shared/lib/three/pmd-billboard';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../../shared/lib/three/pmd-model-library';
 import { PmdSpriteSheets } from '../../../../shared/lib/three/pmd-sprite-sheets';
 import { StageSetCamera, type StageSetPoint } from '../../../../shared/lib/three/stage-set-camera';
@@ -31,9 +31,10 @@ import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-cl
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import { CampGrass } from './camp-3d-grass';
 import { buildCampGround, type CampGround, type CampGroundOptions } from './camp-3d-ground';
-import { CampLook, type CampTimeOfDay } from './camp-3d-look';
+import { CampLook } from './camp-3d-look';
+import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
 import { Camp3dGarden, type Camp3dGardenRestage } from './camp-3d-garden';
-import { foliageUniforms } from './camp-3d-materials';
+import { cardRimUniforms, foliageUniforms } from './camp-3d-materials';
 import type { CampPost } from './camp-3d-post';
 import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
 import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts } from './camp-3d-scenery';
@@ -76,8 +77,8 @@ export interface Camp3dSceneOptions {
     readonly graphics?: GraphicsSettings | ((gpu: string) => GraphicsSettings);
     /** The pixel ratio and fps caps beside them; absent, `DEFAULT_GRAPHICS_LIMITS`. */
     readonly limits?: GraphicsLimits;
-    /** Absent, `CAMP_3D.look.defaultTime` (golden hour). */
-    readonly timeOfDay?: CampTimeOfDay;
+    /** A row or the town clock's blend of the three (`campTimeAtTime`); absent, `CAMP_3D.look.defaultTime` (golden hour). */
+    readonly timeOfDay?: CampTimeOfDay | CampTimeBlend;
     /** Today's garden day, for the flowers' looks. */
     readonly gardenDay?: string;
     /** The furniture rows; absent, the registry. A spec hands in its own. */
@@ -188,6 +189,16 @@ export class Camp3dScene {
     /** Scratch for `keepLensClear`. */
     private readonly lensAt = new THREE.Vector3();
     private readonly tint = new THREE.Color(0xffffff);
+    /** The actors' rim, aimed at the sun or moon every draw (`aimBillboardRim`). */
+    private readonly rim: BillboardRim = { color: new THREE.Color(0, 0, 0), step: new THREE.Vector2(0, 1) };
+    /** The standing cards' rim, the same light at `CAMP_3D.look.cardRim` (`rimCard`). */
+    private readonly cardRim = cardRimUniforms();
+    /** The row the forest's billboards were last baked under, and the mean light then (`CampLook.meanLight`). */
+    private bakedTime: CampTimeOfDay | null = null;
+    private readonly bakedLight = new THREE.Color();
+    /** Scratch: the mean light now, and the billboards' shade from it. */
+    private readonly lightNow = new THREE.Color();
+    private readonly impostorShade = new THREE.Color();
     private readonly uniforms = foliageUniforms();
     private readonly textures: PmdAssetTextures;
     private readonly sprites: PmdSpriteSheets;
@@ -472,13 +483,25 @@ export class Camp3dScene {
         return this.models.stats();
     }
 
-    setTimeOfDay(time: CampTimeOfDay): void {
-        if (this.disposed || time === this.look.time) return;
-        this.applyTime(time);
+    /**
+     * A row, or the town clock's blend of the three. Uniforms only, except
+     * when the nearest row changes: then the forest's billboards are baked
+     * again. A blend no further than `1e-4` from the one drawn is nothing to do.
+     */
+    setTimeOfDay(time: CampTimeOfDay | CampTimeBlend): void {
+        const blend = asCampTimeBlend(time);
+        if (this.disposed || campTimeDistance(blend, this.look.blend) < 1e-4) return;
+        this.applyTime(blend);
     }
 
+    /** The row with the most of the light: the one the billboards were baked under. */
     get timeOfDay(): CampTimeOfDay {
         return this.look.time;
+    }
+
+    /** How much of each row the light is now. */
+    get timeBlend(): CampTimeBlend {
+        return this.look.blend;
     }
 
     setReducedMotion(on: boolean): void {
@@ -612,17 +635,43 @@ export class Camp3dScene {
         ];
     }
 
-    private applyTime(time: CampTimeOfDay): void {
-        this.look.setTime(time);
-        this.renderer.toneMappingExposure = this.look.exposure;
-        this.tint.set(this.look.row.actorTint);
+    private applyTime(time: CampTimeOfDay | CampTimeBlend): void {
+        const look = this.look;
+        look.setTime(time);
+        const blend = look.blend;
+        this.renderer.toneMappingExposure = look.exposure;
+        this.tint.copy(look.actorTint);
         this.snowfall?.setTint(this.tint);
-        for (const water of this.waters) water.setLook(this.look);
-        this.lightColumn?.setTime(time);
-        this.exits.setTime(time);
-        this.props.setFireTime(time);
-        // The billboards were baked under the old light.
-        this.foliage.bakeImpostors(this.renderer, this.look.hemi, this.look.sun, this.look.sunDir);
+        for (const water of this.waters) water.setLook(look);
+        this.lightColumn?.setTime(blend);
+        this.exits.setTime(blend);
+        this.props.setFireTime(blend);
+        this.shownProps?.setFireTime(blend);
+        if (look.time !== this.bakedTime) {
+            // A new nearest row: the billboards baked again, under the light now.
+            this.foliage.bakeImpostors(this.renderer, look.hemi, look.sun, look.sunDir);
+            this.bakedTime = look.time;
+            look.meanLight(this.bakedLight);
+            this.foliage.setImpostorShade(this.impostorShade.setRGB(1, 1, 1));
+            return;
+        }
+        // Between bakes, the billboards shaded by the light now over the light they were baked under.
+        const now = look.meanLight(this.lightNow);
+        const ratio = (a: number, b: number) => (b > 1e-6 ? Math.min(4, a / b) : 1);
+        this.impostorShade.setRGB(ratio(now.r, this.bakedLight.r), ratio(now.g, this.bakedLight.g), ratio(now.b, this.bakedLight.b));
+        this.foliage.setImpostorShade(this.impostorShade);
+    }
+
+    /**
+     * The rim at the sun or moon as this draw's camera sees it: the actors'
+     * (`aimBillboardRim`) and the standing cards', one light at two scales.
+     */
+    private aimRim(): void {
+        const { look } = this;
+        const { actorRim, cardRim } = CAMP_3D.look;
+        const backlight = aimBillboardRim(this.rim, look.sunDir, this.camera, look.rimColour, look.rimStrength * actorRim);
+        this.cardRim.uCardRimStep.value.copy(this.rim.step);
+        this.cardRim.uCardRim.value.copy(look.rimColour).multiplyScalar(look.rimStrength * cardRim * backlight);
     }
 
     private applyGraphics(): void {
@@ -662,6 +711,7 @@ export class Camp3dScene {
             gardenDay,
             defs: this.options.defs,
             models: this.models,
+            rim: this.cardRim,
         });
         props.traverseAll(object => {
             if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return;
@@ -686,7 +736,7 @@ export class Camp3dScene {
         fresh.group.visible = false;
         this.shownProps = shown;
         this.props = fresh;
-        this.props.setFireTime(this.look.time);
+        this.props.setFireTime(this.look.blend);
         this.applyGraphics();
         // The new yard shows once its house and pieces have their models
         // (or their placeholders back): the old one stands until then.
@@ -801,6 +851,7 @@ export class Camp3dScene {
             viewportPx: this.viewport,
             tint: this.tint,
             worldPerTexel: HOME_3D.worldPerTexel,
+            rim: this.rim,
         });
     };
 
@@ -850,6 +901,7 @@ export class Camp3dScene {
         placeOrbitCamera(this.camera, this.pivot, pose);
         this.keepLensClear(dt);
         this.look.follow(this.pivot, this.camera);
+        this.aimRim();
         this.snowfall?.step(this.pivot, seconds);
         this.props.syncPickups(frame?.pickups ?? []);
         this.props.stepHouse(nowMs, this.reducedMotion);

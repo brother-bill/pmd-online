@@ -112,10 +112,9 @@ outdoor plot (B3D-2, #1237).
   the heightmap and the garden day, builds `Camp3dScene` on its own
   canvas, steps the camera input after each drawn frame (`framed`), and
   floats the prompt and chat chips through the drawn camera
-  (`Camp3dScene.plotToCanvas`). It reads the town's lighting phase for the
-  time of day at most every `CAMP_3D.phaseCheckMs` (5 s), through
-  `CAMP_3D.phaseTimes` (dawn and night are `night`, morning and day are
-  `day`, evening and dusk are `golden`).
+  (`Camp3dScene.plotToCanvas`). It reads the town's clock for the time of
+  day every `CAMP_3D.timeCheckMs` (1 s) as a blend of the three rows
+  (`campTimeAtTime`, `CAMP_3D.timeCurve`; §3.4, "Look").
 - **The host** (`features/home/ui/camp-3d/camp-3d-walk-host.component.ts`)
   is mounted from `phaser-game.component.html` while the camp is offered,
   open or interrupted, and holds the view behind one `@defer`. The HUD dock's
@@ -315,10 +314,76 @@ settings"). Every number is in `CAMP_3D` (`features/home/config/camp-3d.config.t
   vertex shader and a rim light are added through `onBeforeCompile`.
   `CampPond` (`camp-3d-water.ts`) uses the lake's waves, ripples and sky,
   extracted to `shared/lib/three/water-shaders.ts`.
-- **Look.** `CampLook` (`camp-3d-look.ts`) has a hemisphere fill and one sun
-  per time of day (`day`, `golden`, `night`), a gradient sky dome, linear fog
-  and ACES tone mapping. Sprites are unlit, so each time of day carries an
-  `actorTint`.
+- **Look.** `CampLook` (`camp-3d-look.ts`) has a hemisphere fill, one
+  directional light, a gradient sky dome, linear fog and ACES tone mapping,
+  set from the biome's three rows (`day`, `golden`, `night`). Sprites are
+  unlit, so each row carries an `actorTint`. Since 2026-11-18:
+  - **A smooth curve on the town's clock.** The light is a BLEND of the
+    rows (`CampTimeBlend`, `camp-time-of-day.ts`). `CAMP_3D.timeCurve` gives
+    the blend at each of the town's lighting keyframes, and between two
+    keyframes it eases on the town's own curve (`lightingSpanAtMinute`,
+    the clock `Home3dScene`'s yard reads through `lightingAtTime`). It is
+    the night until 05:00, warms through the morning (07:00 is 0.6 day, 0.4
+    golden), is the day at 10:00, warms through the afternoon to golden
+    hour at 16:00, is mostly night by dusk at 19:00 (0.4 golden, 0.6 night)
+    and wholly night at 21:00. Colors mix in sRGB, so a half-way dusk is as
+    deep as it looks; intensities, exposure and angles mix linearly, and the
+    light's direction is the weighted, normalized sum. "Always daytime" is
+    the day row; Reduce Motion changes nothing, because the blend is light,
+    not motion. The view reads the clock every second (`timeCheckMs`), and a
+    blend within 1e-4 of the one drawn is skipped.
+  - **What the blend moves.** The sun or moon (direction, color,
+    intensity), the hemisphere, the fog, the sky's uniforms, the exposure,
+    the foliage's `uRim` and `actorTint`. It also moves the fire's light and
+    glow (`timeFactor`), the light columns and exit beacons (`strength`) and
+    the water (light, sky, and its colors eased to the night's). Each mixes
+    its own per-row table (`mixByTime`). All of these are uniforms or light
+    properties, so a blend compiles no program.
+  - **The billboards.** The forest's impostors are baked again only when
+    the nearest row changes (`nearestCampTime`). That happens three times a
+    day: about 06:08, 13:01 and 18:05. Between bakes each impostor's
+    `MeshBasicMaterial.color` is the light now over the light at the bake,
+    per channel (`CampLook.meanLight`: half the hemisphere's sky and ground
+    plus a quarter of the sun, the mean a round tree takes), so a far tree
+    keeps step with the blend for a color uniform.
+  - **The moon.** At night the directional light is the moon: cool
+    (`0x9db4ff`) and higher (46°). On a tier with a shadow map, its shadow
+    is softer and fainter (`shadow.moon`: PCF radius 7 and intensity 0.45,
+    against the sun's 4 and 0.72), eased in with the night's share. Both are
+    uniforms of three's 5-tap Vogel PCF, so the cost is the same. Its rim
+    (`rim`, `rimStrength` 0.5) lights the foliage (`uRim`, as before), the
+    standing cards and the actors. No light is added. The actors' rim is
+    `PmdBillboard`'s one-texel edge (`aimBillboardRim`, shared with the
+    lakeside), aimed at the light every draw at `CAMP_3D.look.actorRim`. The
+    cards' rim is the same edge test on the card's picture
+    (`rimCard`, `camp-3d-materials.ts`: the yard's card pieces, the pickups
+    and the road sign) at `cardRim`, added as light times the albedo. The
+    rims burn at every hour, at each row's strength, as the foliage's
+    always did.
+  - **The grade.** Golden hour is warmer: a lower, more orange sun, the
+    haze (the horizon, which is the fog) warm under a blue zenith, and a
+    warmer bounce. Each biome keeps its identity (the Cave Stop grayer over
+    the slate, the Spring a pale mist, the Snow a rose alpenglow, the Canyon
+    the reddest). Dusk is deeper because it is mostly the night's row,
+    mixed in sRGB. `camp-3d-biome.spec.ts` ("the grade") holds all three:
+    every golden haze between 10° and 45° of hue, the identities, and dusk
+    under half of golden hour's light. The tone mapping stays ACES, reviewed
+    on the rows' own grass, dirt, sprite white and sky (the curves in JS,
+    not screenshots). AgX grayed every row (about −0.1 value and −0.15
+    saturation at the same exposure), so every biome would need a regrade.
+    Neutral kept the authored sky but pushed the grass to saturation
+    0.83-0.93. ACES with the warmer golden row takes the golden horizon from
+    a gray (hue 212°, saturation 0.04) to a warm haze (34°, 0.13).
+  - **Cost per tier** (all four `GRAPHICS` rows and the software row).
+    Draws are unchanged: `camp-3d-scene.spec.ts`'s exact budgets did not
+    move. Shader cost is unchanged except on a standing card with a picture,
+    which takes one more texture fetch and a few ALU per fragment (one
+    program, `camp-card-rim`). The billboards' rim fetch already ran with a
+    black `uRim`, and the impostors' color multiply was always in
+    `MeshBasicMaterial`. Impostor bakes are three a day on every tier
+    (≈0.002 a minute), as with the old phase switch (07:00, 16:00, 21:00).
+    The CPU side is a ~30-color blend once a second, plus one camera-basis
+    read a draw for the rim.
 - **Props.** `Camp3dProps` (`camp-3d-props.ts`) draws the house through
   `Home3dHouseFacade`. The yard's pieces come from `home3dPieces` (the room's
   own layout) and are drawn by `home3dPieceMesh` (the room's own builder),
@@ -1186,7 +1251,7 @@ through `campBiome(terrainId)`:
 | `forest` | `CampFoliage.placeTrees` | `CAMP_3D.forest`'s shape: variants per kind (0 grows none), densities, the view gap; plus optional `palettes` per kind (oaks, conifers, bushes: dark, mid, light hex) |
 | `cover` | `CampFoliage` | `CAMP_3D.cover`'s counts and flower colors; plus the scattered rocks' `rockScale`, `rockColour`, `moss`, `bankFootprint` (a rock or a bush inside the camp stands only where the bank runs that many of its scales out each way, so neither overhangs walked ground) and `viewClear` (no rock or bush within that many units off the camp's edge on the camera's side) |
 | `grass` | `CampGrass` | `share` of `CAMP_3D.grass.tufts` |
-| `look` | `CampLook`, `CampPond.setLook`, the actors' tint | per time of day, `CAMP_3D.look.times`' rows; and the fog's `nearCap` / `nearOfDraw` / `farOfDraw` |
+| `look` | `CampLook`, `CampPond.setLook`, the actors' tint and rim | per time of day, `CAMP_3D.look.times`' rows, blended on the town's clock (§3.4); and the fog's `nearCap` / `nearOfDraw` / `farOfDraw` |
 | `world.pools` | `campWorld` (`waters`, `pondField`), `CampPond` | water inside the camp (§14.4): a painting-px box and a level as a heightmap value; the surface shows where the authored ground is below the level |
 | `water` | `CampPond` | the water's colors, day and night (`CAMP_3D.water` for the Forest and the Cave Stop) |
 | `lightColumn` | `CampLightColumn` (`camp-3d-light-column.ts`), `CampPond.setGlow` | a shaft of light on a painting point, its strength per time of day, and the glow it pools on the water under it; null for none |

@@ -16,6 +16,7 @@ import { terrainMapJson, terrainObstacles } from '../../../../../testing/home-zo
 import { campSolidBoxes, reachGrid } from '../../../../../testing/station-reach';
 import { CampFoliage, hedgeBushes } from './camp-3d-foliage';
 import { CampGrass } from './camp-3d-grass';
+import { CampLook } from './camp-3d-look';
 import { foliageUniforms } from './camp-3d-materials';
 import { campSceneryPlacements, sceneryStandIns } from './camp-3d-scenery';
 import { CampPond } from './camp-3d-water';
@@ -35,6 +36,48 @@ const APP_ROOT = ['.', 'apps/pmd-online']
 
 /** Half a walker's sprite, px, as `camp-3d-scenery.spec.ts` keeps its pieces clear. */
 const WALKER_CLEAR_PX = 16;
+
+describe('CAMP_BIOMES — the grade (2026-11-18)', () => {
+    /** Hue in degrees of a hex colour, read in sRGB. */
+    const hue = (hex: number) => new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).h * 360;
+    const luma = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+
+    it('makes golden hour warm in every camp: its haze (the fog) orange, its sun warmer than the day\'s', () => {
+        for (const [id, biome] of Object.entries(CAMP_BIOMES)) {
+            const { day, golden } = biome!.look.times;
+            const haze = hue(golden.horizon);
+            expect(haze, `${id} golden haze ${haze.toFixed(0)}°`).toBeGreaterThan(10);
+            expect(haze, `${id} golden haze ${haze.toFixed(0)}°`).toBeLessThan(45);
+            expect(new THREE.Color(golden.sun).b, id).toBeLessThan(new THREE.Color(day.sun).b);
+        }
+    });
+
+    it('keeps each camp\'s identity at golden hour: the Spring\'s mist the palest and coolest, the Canyon the reddest', () => {
+        const golden = (id: string) => campBiome(id).look.times.golden;
+        const sat = (hex: number) => new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).s;
+        expect(hue(golden('canyon').horizon)).toBeLessThan(hue(golden('forest').horizon));
+        expect(sat(golden('spring').horizon)).toBeLessThan(sat(golden('forest').horizon));
+        expect(sat(golden('cavestop').horizon)).toBeLessThan(sat(golden('forest').horizon));
+        expect(hue(golden('snow').horizon)).toBeLessThan(hue(golden('forest').horizon));
+    });
+
+    it('makes dusk deep in every camp: under half golden hour\'s light and its sky darker than half way', () => {
+        for (const [id, biome] of Object.entries(CAMP_BIOMES)) {
+            const look = new CampLook(new THREE.Scene(), foliageUniforms(), biome!.look);
+            look.setTime('golden');
+            const golden = luma(look.meanLight()) * look.exposure;
+            const goldenSky = luma(look.horizon);
+            look.setTime(CAMP_3D.timeCurve.dusk);
+            const dusk = luma(look.meanLight()) * look.exposure;
+            expect(dusk / golden, `${id} dusk light`).toBeLessThan(0.5);
+            look.setTime('night');
+            const nightSky = luma(look.horizon);
+            look.setTime(CAMP_3D.timeCurve.dusk);
+            expect(luma(look.horizon), `${id} dusk sky`).toBeLessThan(nightSky + (goldenSky - nightSky) * CAMP_3D.timeCurve.dusk.golden);
+            look.dispose();
+        }
+    });
+});
 
 describe('CAMP_BIOMES', () => {
     it('gives the Forest the pilot\'s own rows, so it draws exactly as before', () => {

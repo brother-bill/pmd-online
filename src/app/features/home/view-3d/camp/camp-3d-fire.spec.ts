@@ -48,6 +48,19 @@ describe('CampFire', () => {
         expect(FIRE_COLOURS.flameGain).toBeLessThanOrEqual(1.5);
     });
 
+    it('burns by the time of day\'s blend: half way into the night, half way between the two factors', () => {
+        const fire = new CampFire(new THREE.Vector3());
+        const { timeFactor, light } = CAMP_3D.fire;
+        fire.setTimeOfDay({ day: 0, golden: 0.5, night: 0.5 });
+        fire.step(0, true);
+        // Reduced motion holds the flicker at 0.9.
+        expect(fire.light.intensity).toBeCloseTo(light.intensity * 0.9 * (timeFactor.golden + timeFactor.night) / 2, 9);
+        fire.setTimeOfDay('day');
+        fire.step(0, true);
+        expect(fire.light.intensity).toBeCloseTo(light.intensity * 0.9 * timeFactor.day, 9);
+        fire.dispose();
+    });
+
     it('flickers its light while motion is allowed', () => {
         const fire = new CampFire(new THREE.Vector3());
         const seen = new Set<number>();

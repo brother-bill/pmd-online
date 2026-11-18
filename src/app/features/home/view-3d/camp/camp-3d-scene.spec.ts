@@ -11,7 +11,7 @@ import { GRAPHICS_PRESET_ORDER, graphicsForQuality, graphicsPreset, type Graphic
 import { plantedFlower } from '../../../../shared/lib/garden/garden';
 import { EXTERIOR_ID, exteriorSize, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
-import { PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
+import { PmdBillboard, type BillboardView } from '../../../../shared/lib/three/pmd-billboard';
 import { CAMP_SCENERY_KINDS, MODEL_REGISTRY, sceneryModelId, type ModelRow } from '../../../../shared/config/model-registry';
 import type { ModelParser } from '../../../../shared/lib/three/pmd-model-library';
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
@@ -20,6 +20,7 @@ import type { Home3dSheetLookup } from '../home/home-3d-art';
 import type { Home3dDefLookup } from '../home/home-3d-layout';
 import { FULL_FOLIAGE } from './camp-3d-foliage';
 import type { CampPost } from './camp-3d-post';
+import type { CardRimUniforms } from './camp-3d-materials';
 import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 
 /** A post chain with no GPU: what the scene asked of it. */
@@ -801,6 +802,75 @@ describe('Camp3dScene — the look', () => {
         // The same time again is nothing to do.
         scene.setTimeOfDay('night');
         expect(gpu.bakes.mock.calls.length).toBe(bakes + 8);
+        scene.dispose();
+    });
+
+    it('blends on uniforms alone, and bakes the billboards again only when the nearest row changes', async () => {
+        const { scene, three } = build();
+        await run(scene, 1);
+        const gpu = HeadlessCamp3dScene.gpu;
+        const variants = CAMP_3D.forest.variants.oaks + CAMP_3D.forest.variants.conifers;
+        const bakes = gpu.bakes.mock.calls.length;
+        const far = three.getObjectByName('camp-3d-tree-far:0') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+        expect(far.material.color.getHex()).toBe(0xffffff);
+        // Golden hour easing toward the night, golden still the nearest: no bake.
+        scene.setTimeOfDay({ day: 0, golden: 0.7, night: 0.3 });
+        expect(scene.timeOfDay).toBe('golden');
+        expect(scene.timeBlend).toEqual({ day: 0, golden: 0.7, night: 0.3 });
+        expect(gpu.bakes.mock.calls.length).toBe(bakes);
+        const { golden, night } = CAMP_3D.look.times;
+        expect(gpu.toneMappingExposure).toBeCloseTo(golden.exposure * 0.7 + night.exposure * 0.3, 9);
+        // The billboards baked under golden hour, dimmed by the light now over the light then.
+        const shade = far.material.color;
+        expect(shade.r).toBeLessThan(1);
+        expect(shade.r).toBeGreaterThan(0.2);
+        // A blend within 1e-4 of the one drawn is nothing to do.
+        scene.setTimeOfDay({ day: 0, golden: 0.70005, night: 0.29995 });
+        expect(scene.timeBlend.golden).toBe(0.7);
+        // Over the line into the night: one bake of every variant, the shade back to white.
+        scene.setTimeOfDay({ day: 0, golden: 0.4, night: 0.6 });
+        expect(scene.timeOfDay).toBe('night');
+        expect(gpu.bakes.mock.calls.length).toBe(bakes + variants);
+        expect(far.material.color.getHex()).toBe(0xffffff);
+        scene.setTimeOfDay('night');
+        expect(gpu.bakes.mock.calls.length).toBe(bakes + variants);
+        expect(far.material.color.r).toBeLessThan(1);
+        scene.dispose();
+    });
+
+    it('puts the moon\'s rim on the actors and the standing cards, aimed at it every draw', async () => {
+        const updates: BillboardView[] = [];
+        const update = PmdBillboard.prototype.update;
+        vi.spyOn(PmdBillboard.prototype, 'update').mockImplementation(function (this: PmdBillboard, nowMs: number, view: BillboardView) {
+            updates.push(view);
+            update.call(this, nowMs, view);
+        });
+        const { scene } = build({ timeOfDay: 'night' });
+        await run(scene, 3);
+        const rim = updates.at(-1)!.rim!;
+        // The moon's colour, cool: blue over red, never black.
+        expect(rim.color.b).toBeGreaterThan(rim.color.r);
+        expect(rim.color.b).toBeGreaterThan(0.05);
+        expect(Math.abs(rim.step.x) + Math.abs(rim.step.y)).toBeGreaterThan(0);
+        const cards = (scene as unknown as { props: { cardMeshes(): readonly THREE.Mesh[] }; cardRim: CardRimUniforms });
+        const material = cards.props.cardMeshes()[0].material as THREE.MeshLambertMaterial;
+        expect(material.customProgramCacheKey()).toBe('camp-card-rim');
+        // The cards' rim is the same light at the cards' scale, stepped the same way.
+        const { actorRim, cardRim } = CAMP_3D.look;
+        expect(cards.cardRim.uCardRim.value.b).toBeCloseTo(rim.color.b * cardRim / actorRim, 6);
+        expect(cards.cardRim.uCardRimStep.value.toArray()).toEqual(rim.step.toArray());
+        scene.dispose();
+    });
+
+    it('keeps the water in step with the blend: its colours half way to the night\'s', async () => {
+        const { scene } = build();
+        await run(scene, 1);
+        const internal = scene as unknown as { waters: { uniforms: Record<string, THREE.IUniform<THREE.Color>> }[] };
+        scene.setTimeOfDay({ day: 0, golden: 0.5, night: 0.5 });
+        const deep = internal.waters[0].uniforms['uDeep'].value;
+        const { water } = CAMP_3D;
+        expect(deep.b).toBeLessThan(new THREE.Color(water.deep).b);
+        expect(deep.b).toBeGreaterThan(new THREE.Color(water.nightDeep).b);
         scene.dispose();
     });
 

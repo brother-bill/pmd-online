@@ -209,3 +209,57 @@ export function grassMaterial(uniforms: FoliageUniforms): THREE.MeshLambertMater
         amp: CAMP_3D.wind.grass, rim: CAMP_3D.wind.rim.grass, key: 'grass',
     });
 }
+
+/**
+ * The rim on the camp's standing cards (the yard's card pieces, the
+ * pickups, the road sign): one scene's colour and texel step, shared by
+ * reference, aimed at the sun or moon every draw (`aimBillboardRim`). Black
+ * is none.
+ */
+export interface CardRimUniforms {
+    readonly uCardRim: THREE.IUniform<THREE.Color>;
+    readonly uCardRimStep: THREE.IUniform<THREE.Vector2>;
+}
+
+export function cardRimUniforms(): CardRimUniforms {
+    return { uCardRim: { value: new THREE.Color(0, 0, 0) }, uCardRimStep: { value: new THREE.Vector2(0, 1) } };
+}
+
+const CARD_RIM_PARS = /* glsl */ `
+uniform vec3 uCardRim;
+uniform vec2 uCardRimStep;
+uniform float uCardFlip;
+`;
+
+/**
+ * The billboards' rim (`BILLBOARD_FRAGMENT`) on a lit card: an opaque texel
+ * whose neighbour one texel towards the light is cut out is on the lit
+ * edge, and takes `uCardRim` as light, times its albedo. `uCardFlip` is -1
+ * on a card drawn mirrored (its picture's x runs right to left on screen).
+ * Only with a picture: a plain stand-in has no edge to light.
+ */
+const CARD_RIM_FRAGMENT = /* glsl */ `
+#ifdef USE_MAP
+    vec2 cardRimAt = vMapUv + uCardRimStep * vec2(uCardFlip, 1.0) / vec2(textureSize(map, 0));
+    float cardRimOpen = 1.0 - step(0.5, texture2D(map, cardRimAt).a);
+    outgoingLight += uCardRim * cardRimOpen * diffuseColor.rgb;
+#endif
+#include <opaque_fragment>
+`;
+
+/**
+ * Give a standing card's Lambert material the camp's rim (`CardRimUniforms`).
+ * Uniforms only, so the light moving costs nothing; one program for every
+ * card. `flip`: the card's own mirroring, its mesh's `scale.x` sign.
+ */
+export function rimCard<M extends THREE.MeshLambertMaterial>(material: M, uniforms: CardRimUniforms, flip: number): M {
+    const cardFlip = { value: flip < 0 ? -1 : 1 };
+    material.onBeforeCompile = shader => {
+        Object.assign(shader.uniforms, uniforms, { uCardFlip: cardFlip });
+        shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', `#include <common>\n${CARD_RIM_PARS}`)
+            .replace('#include <opaque_fragment>', CARD_RIM_FRAGMENT);
+    };
+    material.customProgramCacheKey = () => 'camp-card-rim';
+    return material;
+}

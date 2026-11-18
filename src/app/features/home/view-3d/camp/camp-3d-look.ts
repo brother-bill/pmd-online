@@ -3,23 +3,38 @@ import * as THREE from 'three';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { campBiome, type CampBiome, type CampBiomeTime } from '../../config/camp-biome.config';
 import type { FoliageUniforms } from './camp-3d-materials';
+import {
+    asCampTimeBlend,
+    campTimeBlend,
+    CAMP_TIMES,
+    nearestCampTime,
+    type CampTimeBlend,
+    type CampTimeOfDay,
+} from './camp-time-of-day';
 
 /**
  * The camp's light, sky and air (ticket #3338), the vertical slice's values
  * (`CAMP_3D.look`):
  *
  * - a hemisphere fill (blue-grey sky over warm ground: the COOL SHADOWS come
- *   from it, not from a post effect) and one directional sun that follows
- *   the camera's pivot, carrying the shadow map when a setting has one;
+ *   from it, not from a post effect) and one directional light that follows
+ *   the camera's pivot, carrying the shadow map when a setting has one: the
+ *   sun by day, the moon by night (cool, high, its shadow softer);
  * - a gradient sky dome, `mix(horizon, zenith, h^0.55)` plus the sun's
  *   glow, whose horizon IS the fog colour, so the forest fades into it;
  * - linear fog that closes at the draw distance;
- * - the exposure the renderer's ACES tone mapping uses, per time of day.
+ * - the exposure the renderer's ACES tone mapping uses.
+ *
+ * All of it is a BLEND of the biome's three rows (`setTime`, a
+ * `CampTimeBlend` from the town's clock): colours mixed in sRGB, numbers
+ * linearly, the light's direction as a weighted, normalised sum. Every part
+ * is a light or a uniform, so a blend never builds a program.
  */
 
-export type CampTimeOfDay = keyof typeof CAMP_3D.look.times;
-
-export const CAMP_TIMES: readonly CampTimeOfDay[] = ['day', 'golden', 'night'];
+/** A hex colour's sRGB components, 0..1. */
+function srgb(hex: number): readonly [number, number, number] {
+    return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
+}
 
 const SKY_VERTEX = /* glsl */ `
 varying vec3 vDir;
@@ -68,11 +83,19 @@ export function fogRange(
 
 export class CampLook {
     readonly hemi = new THREE.HemisphereLight();
+    /** The sun by day, the moon by night: the one directional light. */
     readonly sun = new THREE.DirectionalLight();
     readonly fog = new THREE.Fog(0xffffff, 1, 2);
     readonly sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
-    /** Toward the sun, unit length. */
+    /** Toward the sun (or moon), unit length. */
     readonly sunDir = new THREE.Vector3(0, 1, 0);
+    /** The sky's colour at the horizon (the fog's) and overhead, at this blend. */
+    readonly horizon = new THREE.Color();
+    readonly zenith = new THREE.Color();
+    /** What multiplies the actors' unlit sprites. */
+    readonly actorTint = new THREE.Color(0xffffff);
+    /** The rim's colour, before its strength. */
+    readonly rimColour = new THREE.Color();
     private readonly skyUniforms = {
         uZenith: { value: new THREE.Color() },
         uHorizon: { value: new THREE.Color() },
@@ -80,7 +103,13 @@ export class CampLook {
         uSunDir: { value: new THREE.Vector3() },
         uGlow: { value: new THREE.Color() },
     };
-    private current: CampTimeOfDay = CAMP_3D.look.defaultTime;
+    /** Each row's light direction, worked out once. */
+    private readonly rowDirs: Readonly<Record<CampTimeOfDay, THREE.Vector3>>;
+    private current: CampTimeBlend = campTimeBlend(CAMP_3D.look.defaultTime);
+    private nearest: CampTimeOfDay = CAMP_3D.look.defaultTime;
+    private exposureNow = 1;
+    private readonly scratch = new THREE.Color();
+    private rimStrengthNow = 0;
 
     /** `look`: the camp's biome's light and fog (`camp-biome.config.ts`); absent, the Forest's. */
     constructor(
@@ -102,6 +131,8 @@ export class CampLook {
         this.sun.shadow.normalBias = shadow.normalBias;
         this.sun.shadow.radius = shadow.radius;
         this.sun.shadow.intensity = shadow.intensity;
+        const dir = (time: CampTimeOfDay) => sunDirection(look.times[time].elevationDeg, look.times[time].azimuthDeg);
+        this.rowDirs = { day: dir('day'), golden: dir('golden'), night: dir('night') };
 
         this.sky = new THREE.Mesh(
             new THREE.SphereGeometry(sky.radius, 32, 16),
@@ -123,42 +154,88 @@ export class CampLook {
         this.setTime(this.current);
     }
 
+    /** The row with the most of the light now: what the baked billboards were lit by. */
     get time(): CampTimeOfDay {
+        return this.nearest;
+    }
+
+    /** How much of each row the light is now. */
+    get blend(): CampTimeBlend {
         return this.current;
     }
 
-    /** This camp's light at the current time of day. */
-    get row(): CampBiomeTime {
-        return this.look.times[this.current];
-    }
-
-    /** The exposure ACES reads at this time of day. */
+    /** The exposure ACES reads at this blend. */
     get exposure(): number {
-        return this.row.exposure;
+        return this.exposureNow;
     }
 
-    get night(): boolean {
-        return this.current === 'night';
+    /** The rim's strength at this blend (`rimColour` times it is the rim). */
+    get rimStrength(): number {
+        return this.rimStrengthNow;
     }
 
-    setTime(time: CampTimeOfDay): void {
-        this.current = time;
-        const t = this.look.times[time];
-        sunDirection(t.elevationDeg, t.azimuthDeg, this.sunDir);
-        this.sun.color.set(t.sun);
-        this.sun.intensity = t.sunIntensity;
-        this.hemi.color.set(t.hemiSky);
-        this.hemi.groundColor.set(t.hemiGround);
-        this.hemi.intensity = t.hemiIntensity;
-        this.fog.color.set(t.horizon);
+    /** The night's share of the light, 0..1: the moon's. */
+    get nightShare(): number {
+        return this.current.night;
+    }
+
+    /** A row's name (wholly that row) or a blend of the three. */
+    setTime(time: CampTimeOfDay | CampTimeBlend): void {
+        const blend = asCampTimeBlend(time);
+        this.current = blend;
+        this.nearest = nearestCampTime(blend);
+        const rows = this.look.times;
+        const num = (key: keyof CampBiomeTime) => CAMP_TIMES.reduce((sum, t) => sum + rows[t][key] * blend[t], 0);
+        const colour = (key: keyof CampBiomeTime, out: THREE.Color) => {
+            let r = 0, g = 0, b = 0;
+            for (const t of CAMP_TIMES) {
+                const [cr, cg, cb] = srgb(rows[t][key]);
+                r += cr * blend[t];
+                g += cg * blend[t];
+                b += cb * blend[t];
+            }
+            return out.setRGB(r, g, b, THREE.SRGBColorSpace);
+        };
+        this.sunDir.set(0, 0, 0);
+        for (const t of CAMP_TIMES) this.sunDir.addScaledVector(this.rowDirs[t], blend[t]);
+        if (this.sunDir.lengthSq() < 1e-8) this.sunDir.copy(this.rowDirs[this.nearest]);
+        this.sunDir.normalize();
+        colour('sun', this.sun.color);
+        this.sun.intensity = num('sunIntensity');
+        colour('hemiSky', this.hemi.color);
+        colour('hemiGround', this.hemi.groundColor);
+        this.hemi.intensity = num('hemiIntensity');
+        colour('horizon', this.horizon);
+        colour('zenith', this.zenith);
+        this.fog.color.copy(this.horizon);
         const u = this.skyUniforms;
-        u.uHorizon.value.set(t.horizon);
-        u.uZenith.value.set(t.zenith);
-        u.uGround.value.set(t.horizon).multiplyScalar(sky.groundShade);
+        u.uHorizon.value.copy(this.horizon);
+        u.uZenith.value.copy(this.zenith);
+        u.uGround.value.copy(this.horizon).multiplyScalar(sky.groundShade);
         u.uSunDir.value.copy(this.sunDir);
-        u.uGlow.value.set(t.sunGlow);
+        colour('sunGlow', u.uGlow.value);
+        this.exposureNow = num('exposure');
+        colour('actorTint', this.actorTint);
+        colour('rim', this.rimColour);
+        this.rimStrengthNow = num('rimStrength');
         // The slice's rim strengths are relative to golden hour's.
-        this.uniforms.uRim.value.set(t.rim).multiplyScalar(t.rimStrength / this.look.times.golden.rimStrength);
+        this.uniforms.uRim.value.copy(this.rimColour).multiplyScalar(this.rimStrengthNow / rows.golden.rimStrength);
+        // The moon's shadow: softer and fainter, eased in with the night.
+        const { shadow } = CAMP_3D.look;
+        this.sun.shadow.radius = THREE.MathUtils.lerp(shadow.radius, shadow.moon.radius, blend.night);
+        this.sun.shadow.intensity = THREE.MathUtils.lerp(shadow.intensity, shadow.moon.intensity, blend.night);
+    }
+
+    /**
+     * The light a round tree takes on average, linear: half the hemisphere's
+     * sky and ground and a quarter of the sun's (the mean of `max(n·l, 0)`
+     * over a sphere). A baked billboard is shaded by this light now over
+     * this light at its bake, so it keeps step with the blend between bakes.
+     */
+    meanLight(out = new THREE.Color()): THREE.Color {
+        const { hemi, sun } = this;
+        return out.copy(hemi.color).add(hemi.groundColor).multiplyScalar(0.5 * hemi.intensity)
+            .add(this.scratch.copy(sun.color).multiplyScalar(0.25 * sun.intensity));
     }
 
     setDrawDistance(drawDistance: number): void {

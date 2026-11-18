@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { FISHING_3D as F } from '../../../features/fishing/config/fishing-3d.config';
-import { billboardTexelScale, PmdBillboard } from './pmd-billboard';
+import { aimBillboardRim, billboardTexelScale, PmdBillboard } from './pmd-billboard';
 import { snappedFrameOrigin, texelToScreenPx } from './pmd-billboard-math';
 import type { PmdAnimationSheet, PmdSpriteSheet } from './pmd-sprite-sheets';
 
@@ -176,3 +176,30 @@ describe('PmdBillboard linear output (ticket #3338)', () => {
         billboard.dispose();
     });
 });
+
+describe('aimBillboardRim (doc 44 §5.4)', () => {
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    camera.position.set(0, 0, 10);
+    camera.lookAt(0, 0, 0);
+    const colour = new THREE.Color(0.2, 0.4, 1);
+
+    it('steps towards the light as the camera sees it: up and to the left for a light up there', () => {
+        const rim = { color: new THREE.Color(), step: new THREE.Vector2() };
+        aimBillboardRim(rim, new THREE.Vector3(-1, 1, 0).normalize(), camera, colour, 0.5);
+        expect(rim.step.toArray()).toEqual([-1, 1]);
+    });
+
+    it('is full behind the sprite and a trace of it in front, and says by how much', () => {
+        const rim = { color: new THREE.Color(), step: new THREE.Vector2() };
+        // The camera looks down -z: a light at -z is behind the sprite.
+        const behind = aimBillboardRim(rim, new THREE.Vector3(0, 0, -1), camera, colour, 0.5);
+        expect(behind).toBeCloseTo(1, 9);
+        expect(rim.color.b).toBeCloseTo(0.5, 9);
+        const front = aimBillboardRim(rim, new THREE.Vector3(0, 0, 1), camera, colour, 0.5);
+        expect(front).toBeCloseTo(0.35, 9);
+        expect(rim.color.b).toBeCloseTo(0.5 * 0.35, 9);
+        // A light straight ahead or behind lights the top edge.
+        expect(rim.step.toArray()).toEqual([0, 1]);
+    });
+});
+

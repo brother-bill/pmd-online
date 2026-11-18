@@ -118,6 +118,13 @@ export function bakePondHeights(
     return { data, min, range };
 }
 
+/** `out` = the sRGB mix of two hex colours, `t` of the way to `b` (the look's own rule). */
+function mixInto(out: THREE.Color, a: number, b: number, t: number): THREE.Color {
+    const ch = (hex: number, shift: number) => ((hex >> shift) & 255) / 255;
+    const mix = (shift: number) => ch(a, shift) + (ch(b, shift) - ch(a, shift)) * t;
+    return out.setRGB(mix(16), mix(8), mix(0), THREE.SRGBColorSpace);
+}
+
 export class CampPond {
     readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
     private readonly heights: THREE.DataTexture;
@@ -193,19 +200,19 @@ export class CampPond {
         (this.uniforms['uGlowColor'].value as THREE.Color).set(colour).multiplyScalar(strength);
     }
 
-    /** The water's light and sky follow the time of day. */
+    /** The water's light and sky follow the time of day: the look's blend, its colours eased to the night's by the night's share. */
     setLook(look: CampLook): void {
         const water = this.colours;
-        const t = look.row;
         const u = this.uniforms;
+        const night = look.nightShare;
         (u['uLightDir'].value as THREE.Vector3).copy(look.sunDir);
-        (u['uLightColor'].value as THREE.Color).set(t.sun).multiplyScalar(t.sunIntensity / 3);
-        (u['uZenith'].value as THREE.Color).set(t.zenith);
-        (u['uHorizon'].value as THREE.Color).set(t.horizon);
-        (u['uFogColor'].value as THREE.Color).set(t.horizon);
-        (u['uShallow'].value as THREE.Color).set(look.night ? water.nightShallow : water.shallow);
-        (u['uDeep'].value as THREE.Color).set(look.night ? water.nightDeep : water.deep);
-        (u['uFoam'].value as THREE.Color).set(look.night ? water.nightFoam : water.foam);
+        (u['uLightColor'].value as THREE.Color).copy(look.sun.color).multiplyScalar(look.sun.intensity / 3);
+        (u['uZenith'].value as THREE.Color).copy(look.zenith);
+        (u['uHorizon'].value as THREE.Color).copy(look.horizon);
+        (u['uFogColor'].value as THREE.Color).copy(look.horizon);
+        mixInto(u['uShallow'].value as THREE.Color, water.shallow, water.nightShallow, night);
+        mixInto(u['uDeep'].value as THREE.Color, water.deep, water.nightDeep, night);
+        mixInto(u['uFoam'].value as THREE.Color, water.foam, water.nightFoam, night);
     }
 
     setTime(seconds: number): void {

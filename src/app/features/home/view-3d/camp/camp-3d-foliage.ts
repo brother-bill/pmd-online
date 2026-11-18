@@ -604,6 +604,16 @@ export class CampFoliage {
         renderer.setClearColor(previousClear, previousAlpha);
     }
 
+    /**
+     * Shade the baked billboards by `shade` (linear, per channel): the light
+     * now over the light they were baked under (`CampLook.meanLight`), so a
+     * far tree keeps step with the time of day's blend between two bakes at
+     * the cost of a colour uniform. White right after a bake.
+     */
+    setImpostorShade(shade: THREE.Color): void {
+        for (const tree of this.trees) (tree.far.material as THREE.MeshBasicMaterial).color.copy(shade);
+    }
+
     /** Every material the forest draws with (the spec checks they are all opaque). */
     allMaterials(): readonly THREE.Material[] {
         return [...this.materials.all, ...this.trees.map(tree => tree.far.material as THREE.Material)];
