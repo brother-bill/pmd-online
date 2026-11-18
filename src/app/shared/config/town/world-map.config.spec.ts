@@ -9,6 +9,7 @@ import {
     worldMapCurrentRegion,
     worldMapEdges,
     worldMapFit,
+    worldMapFurthestRegion,
     worldMapOffset,
     worldMapRegionState,
 } from './world-map.config';
@@ -196,10 +197,27 @@ describe('world-map node state (doc 41 §5)', () => {
         expect(worldMapRegionState('r', ids, progress(['r'], ['a', 'b']))).toBe('cleared');
     });
 
-    it('current is the furthest arrived region in config order, the root on a fresh save', () => {
-        expect(worldMapCurrentRegion(progress([], []))).toBe(WORLD_MAP_ROOT);
-        expect(worldMapCurrentRegion(progress([WORLD_MAP_ROOT, 'the-sealed-coast'], []))).toBe(
+    it('the furthest region is the last arrived one in config order, the root on a fresh save', () => {
+        expect(worldMapFurthestRegion(progress([], []))).toBe(WORLD_MAP_ROOT);
+        expect(worldMapFurthestRegion(progress([WORLD_MAP_ROOT, 'the-sealed-coast'], []))).toBe(
             'the-sealed-coast',
         );
+    });
+
+    it('current follows the region the player set out to, not the furthest one', () => {
+        const save = progress([WORLD_MAP_ROOT, 'the-sealed-coast'], []);
+        expect(worldMapCurrentRegion(save, WORLD_MAP_ROOT)).toBe(WORLD_MAP_ROOT);
+        expect(worldMapCurrentRegion(save, 'the-sealed-coast')).toBe('the-sealed-coast');
+    });
+
+    it('current falls back to the furthest region when where the player is is unknown', () => {
+        const save = progress([WORLD_MAP_ROOT, 'the-sealed-coast'], []);
+        expect(worldMapCurrentRegion(save)).toBe('the-sealed-coast');
+        expect(worldMapCurrentRegion(save, null)).toBe('the-sealed-coast');
+        // A region the save has not arrived in, or no region at all, is not "here".
+        const shut = REGIONS.find(region => !save.isRegionArrived(region.id))!.id;
+        expect(worldMapCurrentRegion(save, shut)).toBe('the-sealed-coast');
+        expect(worldMapCurrentRegion(save, 'not-a-region')).toBe('the-sealed-coast');
+        expect(worldMapCurrentRegion(progress([], []), null)).toBe(WORLD_MAP_ROOT);
     });
 });

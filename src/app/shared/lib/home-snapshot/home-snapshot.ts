@@ -11,6 +11,8 @@ import type { HouseId } from '../../config/home/house-registry';
 import { sanitizeSwatchRef } from '../../config/swatch-registry';
 import type { SwatchRef } from '../../config/swatch-registry';
 import { RANK_TIERS } from '../../config/rank.config';
+import { selectAccessories } from '../../config/accessories.config';
+import { ACCESSORY_SLOTS } from '../sprites/accessory-pose';
 import { sanitizeFlowerState } from '../garden/garden';
 import { EXTERIOR_ID } from '../home-layout/placement';
 import { headingPose, placementCoord } from './placement-pose';
@@ -34,8 +36,8 @@ import type { PlacedItem, RoomLayout } from '../home-layout/placement';
  * 4 MB of garbage costs us one failed parse.
  *
  * Residents travel as SPECIES, never as roster ids (doc 22 §6.2): a visitor
- * cannot resolve someone else's roster, and a species name is all the picture
- * needs.
+ * cannot resolve someone else's roster, and a species name, its coat and what
+ * it wears are all the picture needs.
  */
 
 /** Who may walk through the house (doc 22 §4). */
@@ -51,6 +53,50 @@ export const HOME_VISIBILITIES: readonly HomeVisibility[] = [
 export interface HomeResidentSnap {
     species: string;
     shiny: boolean;
+    /**
+     * What it wears: catalog ids from `accessories.config.ts`, at most one a
+     * slot, in catalog order. Absent on a bare resident and on every snapshot
+     * from before the field, which therefore load as bare. Ids only, never
+     * art or a URL (MP-1): the sanitiser drops anything this build's catalog
+     * does not ship, as a peer's presence look is read (`parseAccessoryIds`).
+     */
+    accessories?: string[];
+}
+
+/**
+ * The most ids a resident's look may name on the wire: one per slot the
+ * catalog has. A longer list is cut here before it is read.
+ */
+export const MAX_RESIDENT_ACCESSORIES = ACCESSORY_SLOTS.length;
+
+/**
+ * A resident as a snapshot carries it: the species, its coat and its worn
+ * look (`AppearanceService.get(rosterId)`), normalised the way the
+ * sanitiser reads it back, with no `accessories` at all when it wears
+ * nothing. For a host building its own snapshot (`HomeService.buildMine`).
+ */
+export function homeResidentSnap(
+    entry: { species: string; shiny?: boolean | null },
+    accessories: readonly string[] = [],
+): HomeResidentSnap {
+    const worn = selectAccessories(accessories).map(def => def.id);
+    return { species: entry.species, shiny: !!entry.shiny, ...(worn.length > 0 ? { accessories: worn } : {}) };
+}
+
+/**
+ * The snapshot as `PUT /pmd/homes/mine` may carry it: residents without
+ * their looks. api-time's visitor home schema (`PmdHomeSchema` in
+ * `@singularity/pmd-contracts`) holds a resident to exactly
+ * `{ species, shiny }`, so a look would turn the whole upload away. A live
+ * visit (`homeSnap` between peers) carries them; an async visit shows the
+ * residents bare until that schema accepts the field.
+ */
+export function publishableHomeSnapshot(snapshot: HomeSnapshot): HomeSnapshot {
+    if (!snapshot.residents.some(resident => resident.accessories)) return snapshot;
+    return {
+        ...snapshot,
+        residents: snapshot.residents.map(({ species, shiny }) => ({ species, shiny })),
+    };
 }
 
 /**
@@ -274,6 +320,18 @@ function sanitizePlots(value: unknown): SnapshotPlots | undefined {
     return { host, plots: plots.sort((a, b) => a.slot - b.slot) };
 }
 
+/**
+ * A resident's look, read as a peer's presence look is: known catalog ids
+ * only, deduplicated, one a slot. Anything that is not a short list of
+ * strings is bare, never an error — a snapshot from before the field has
+ * none, and loads exactly as it did.
+ */
+function sanitizeResidentAccessories(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    const ids = value.slice(0, MAX_RESIDENT_ACCESSORIES).filter((id): id is string => typeof id === 'string');
+    return selectAccessories(ids).map(def => def.id);
+}
+
 function sanitizeResident(value: unknown): HomeResidentSnap | null {
     if (typeof value === 'string') {
         return value ? { species: value.slice(0, MAX_NAME_LENGTH), shiny: false } : null;
@@ -281,7 +339,8 @@ function sanitizeResident(value: unknown): HomeResidentSnap | null {
     if (typeof value !== 'object' || value === null) return null;
     const raw = value as Record<string, unknown>;
     const species = str(raw['species'], MAX_NAME_LENGTH);
-    return species ? { species, shiny: raw['shiny'] === true } : null;
+    if (!species) return null;
+    return homeResidentSnap({ species, shiny: raw['shiny'] === true }, sanitizeResidentAccessories(raw['accessories']));
 }
 
 /**

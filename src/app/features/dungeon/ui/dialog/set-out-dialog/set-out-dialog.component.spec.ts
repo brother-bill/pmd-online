@@ -70,6 +70,7 @@ describe('SetOutDialogComponent', () => {
     let inWorld = false;
     let missions: { id?: string; status: string; missionJson: unknown }[] = [];
     let storyBeats: Record<string, boolean> = {};
+    let heldNudge: string | null = null;
     const outcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
 
     beforeEach(() => {
@@ -80,6 +81,7 @@ describe('SetOutDialogComponent', () => {
         inWorld = false;
         missions = [];
         storyBeats = {};
+        heldNudge = null;
         localStorage.removeItem('pmd:gate-notices-only');
         outcomes.set(new Map());
         vi.spyOn(Date, 'now').mockImplementation(() => now);
@@ -132,8 +134,20 @@ describe('SetOutDialogComponent', () => {
                     },
                 },
                 { provide: StoryQuestService, useValue: { accept: vi.fn(), notice: () => '' } },
-                { provide: StoryStateService, useValue: { hasBeat: async () => true } },
-                { provide: StoryDirectorService, useValue: { bossBeatAt: async () => null } },
+                {
+                    provide: StoryStateService,
+                    useValue: {
+                        hasBeat: async () => true,
+                        cast: async () => ({
+                            current: { hero: { name: 'Piplup' }, partner: { name: 'Turtwig' } },
+                        }),
+                        storyParams: async () => ({ nib: 'Nib' }),
+                    },
+                },
+                {
+                    provide: StoryDirectorService,
+                    useValue: { bossBeatAt: async () => null, clockHeldNudge: async () => heldNudge },
+                },
                 {
                     provide: RaidScheduleService,
                     useValue: { current: () => week, localWeek: () => week, resolve: async () => week },
@@ -303,6 +317,28 @@ describe('SetOutDialogComponent', () => {
             expect(setOutLayoutFor(614)).toBe('wide');
             expect(setOutLayoutFor(560)).toBe('wide');
             expect(setOutLayoutFor(559)).toBe('narrow');
+        });
+    });
+
+    describe('the clock-held nudge (doc 70 §15.3)', () => {
+        const live = () => pane().querySelector<HTMLElement>('[data-set-out-nudge-live]')!;
+
+        it('shows the Long Walk line, with the Partner named, in a polite live region', async () => {
+            heldNudge = 'story.campaign.nudge.long-walk';
+            await open();
+            expect(live().getAttribute('role')).toBe('status');
+            const banner = live().querySelector('[data-set-out-nudge]');
+            expect(banner?.textContent?.trim()).toBe(
+                enInstant('story.campaign.nudge.long-walk', { partner: 'Turtwig' }),
+            );
+            expect(banner?.textContent).toContain('Turtwig');
+        });
+
+        it('no held beat: the live region stays, empty', async () => {
+            await open();
+            expect(live()).not.toBeNull();
+            expect(live().querySelector('[data-set-out-nudge]')).toBeNull();
+            expect(live().textContent?.trim()).toBe('');
         });
     });
 

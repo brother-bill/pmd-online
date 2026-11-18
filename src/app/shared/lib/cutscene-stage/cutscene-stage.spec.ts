@@ -4,6 +4,7 @@ import { stageGround } from './stage-ground';
 import type { StageGround } from './stage-ground';
 import type { CutsceneAnimationDecl, StageSort } from './cutscene-stage';
 import { PokemonSpriteManager } from '../pokemon-sprite/pokemon-sprite-manager';
+import { PMDAnimationDriver } from '../pokemon-sprite/pmd-animation-driver';
 import type { PokemonLoaderService } from '../pokemon-sprite/pokemon-loader.service';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
 import type { FakePhaserScene } from '../../../../testing/phaser-scene.fake';
@@ -185,6 +186,100 @@ describe('StageActor.fadeTo', () => {
     });
 });
 
+/**
+ * Gives the fake scene what an accessory rig builds with: the shared canvas
+ * atlas and one image per worn piece (the driver spec's stand-ins).
+ */
+function letSceneDrawAccessories(fake: FakePhaserScene): { images: { name: string; destroyed: boolean }[] } {
+    const images: { name: string; destroyed: boolean }[] = [];
+    Object.assign(fake.scene.add, {
+        image: () => {
+            const image = {
+                name: '', destroyed: false, visible: false, depth: 0, cameraFilter: 0,
+                setVisible(visible: boolean) { this.visible = visible; return this; },
+                setName(name: string) { this.name = name; return this; },
+                setOrigin() { return this; }, setPosition() { return this; }, setScale() { return this; },
+                setFlip() { return this; }, setRotation() { return this; },
+                setDepth(depth: number) { this.depth = depth; return this; }, setAlpha() { return this; },
+                setScrollFactor() { return this; }, destroy() { this.destroyed = true; },
+            };
+            images.push(image);
+            return image;
+        },
+    });
+    Object.assign(fake.scene.textures, { createCanvas: () => ({
+        add() {}, refresh() {}, getContext: () => ({ fillStyle: '', fillRect() {} }),
+    }) });
+    return { images };
+}
+
+describe('CutsceneStage accessories (docs/pokemon-accessories.md)', () => {
+    it("dresses an actor in the look it was spawned with, and leaves a bare one bare", async () => {
+        const { fake, stage } = makeStage();
+        const { images } = letSceneDrawAccessories(fake);
+        const hero = (await stage.spawn(CAST, { x: 0, y: 0 }, {
+            variant: { shiny: true },
+            accessories: ['gold-pendant', 'straw-hat', 'not-a-piece'],
+        }))!;
+        const npc = (await stage.spawn(CAST, { x: 0, y: 0 }))!;
+
+        // Catalog order, unknown ids dropped — the driver's own reading.
+        expect(hero.driver.getAccessories()).toEqual(['straw-hat', 'gold-pendant']);
+        expect(hero.driver.accessoryImages()).toHaveLength(2);
+        expect(images.map(image => image.name)).toEqual(['accessory:straw-hat', 'accessory:gold-pendant']);
+        // The look is the actor's, not its species' shared manager's.
+        expect(npc.driver.getAccessories()).toEqual([]);
+        expect(npc.driver.accessoryImages()).toHaveLength(0);
+        expect(stage.actorFrames().map(frame => frame.accessories)).toEqual([['straw-hat', 'gold-pendant'], []]);
+    });
+
+    it('keeps one piece a slot, as the wardrobe does', async () => {
+        const { fake, stage } = makeStage();
+        letSceneDrawAccessories(fake);
+        const actor = (await stage.spawn(CAST, { x: 0, y: 0 }, { accessories: ['ribbon-hat', 'straw-hat'] }))!;
+        expect(actor.driver.getAccessories()).toEqual(['straw-hat']);
+        expect(actor.cast.accessories).toEqual(['straw-hat']);
+    });
+
+    it('takes the worn pieces off with the actor', async () => {
+        const { fake, stage } = makeStage();
+        const { images } = letSceneDrawAccessories(fake);
+        const actor = (await stage.spawn(CAST, { x: 0, y: 0 }, { accessories: ['straw-hat'] }))!;
+        // Phaser emits DESTROY from `destroy()`; the fake sprite only flags it.
+        const destroy = actor.sprite.destroy.bind(actor.sprite);
+        vi.spyOn(actor.sprite, 'destroy').mockImplementation(() => {
+            actor.sprite.emit('destroy');
+            return destroy();
+        });
+        expect(images.map(image => image.destroyed)).toEqual([false]);
+        stage.remove(actor);
+        expect(images.map(image => image.destroyed)).toEqual([true]);
+    });
+
+    it("mounts the rig after the feet sort, so a hat follows this frame's depth", async () => {
+        const sort = vi.fn<StageSort>();
+        const { fake, stage } = makeStage(undefined, sort);
+        letSceneDrawAccessories(fake);
+        const dress = vi.spyOn(PMDAnimationDriver.prototype, 'setAccessories');
+        await stage.spawn(CAST, { x: 0, y: 0 }, { accessories: ['straw-hat'] });
+        expect(sort).toHaveBeenCalled();
+        expect(dress).toHaveBeenCalledWith(['straw-hat']);
+        // Both listen on postupdate, and they run in the order they listened.
+        expect(sort.mock.invocationCallOrder[0]).toBeLessThan(dress.mock.invocationCallOrder[0]);
+        dress.mockRestore();
+    });
+
+    it("ignores a frame's copy of the look", async () => {
+        const { fake, stage } = makeStage();
+        letSceneDrawAccessories(fake);
+        const actor = (await stage.spawn(CAST, { x: 0, y: 0 }, { accessories: ['straw-hat'] }))!;
+        const [frame] = stage.actorFrames();
+        (frame.accessories as string[]).push('gold-pendant');
+        expect(actor.cast.accessories).toEqual(['straw-hat']);
+        expect(stage.actorFrames()[0].accessories).toEqual(['straw-hat']);
+    });
+});
+
 describe('CutsceneStage.actorFrames (ticket #3303, B3D-12)', () => {
     it('lists the cast in spawn order, as copies: id, species, coat, feet, facing, walk and alpha', async () => {
         const { stage } = makeStage();
@@ -193,8 +288,8 @@ describe('CutsceneStage.actorFrames (ticket #3303, B3D-12)', () => {
         await stage.spawn(CAST, { x: 30, y: 40 }, { variant: { shiny: true } });
         npc.setAlpha(0.5);
         expect(stage.actorFrames()).toEqual([
-            { id: '1', species: CAST, variant: {}, x: 10, y: 20, dir: 'left', moving: false, alpha: 0.5 },
-            { id: '2', species: CAST, variant: { shiny: true }, x: 30, y: 40, dir: 'down', moving: false, alpha: 1 },
+            { id: '1', species: CAST, variant: {}, accessories: [], x: 10, y: 20, dir: 'left', moving: false, alpha: 0.5 },
+            { id: '2', species: CAST, variant: { shiny: true }, accessories: [], x: 30, y: 40, dir: 'down', moving: false, alpha: 1 },
         ]);
         // A hidden sprite is not drawn, whatever its alpha.
         npc.sprite.setVisible(false);

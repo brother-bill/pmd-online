@@ -312,7 +312,7 @@ describe('spar series scene lifecycle', () => {
             },
             run: { sparring: () => ({ seed: 7 }) },
             townRecords: {
-                recordDojoOutcome: vi.fn(async () => ({ ticketsEarned: 2, ticketsCapped: 0 })),
+                recordSparOutcome: vi.fn(async () => ({ ticketsEarned: 2, ticketsCapped: 0 })),
             },
             turnEngine: { resetSparCombatant },
             leaveSparArena,
@@ -329,7 +329,7 @@ describe('spar series scene lifecycle', () => {
         const open = s.scene['dialogService'].open as ReturnType<typeof vi.fn>;
         const data = open.mock.lastCall?.[1]?.data as { tickets?: () => unknown };
         return {
-            record: s.scene['townRecords'].recordDojoOutcome as ReturnType<typeof vi.fn>,
+            record: s.scene['townRecords'].recordSparOutcome as ReturnType<typeof vi.fn>,
             sheet: data.tickets?.(),
         };
     }
