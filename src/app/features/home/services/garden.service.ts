@@ -7,9 +7,38 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { HomeEditorStore } from './home-editor.store';
 import { HomeVisitStore } from './home-visit.store';
-import { WATERING_CAN_ID } from '../../../shared/config/item-registry';
-import { flowerSpeciesOf } from '../../../shared/config/flower-genetics';
+import { HomeResidentsService } from './home-residents.service';
+import { getItemDef } from '../../../shared/config/item-registry';
+import {
+    COMPOST_ITEM_ID,
+    HONEY_ITEM_ID,
+    SHOVEL_ITEM_ID,
+    flowerSpeciesOf,
+    isRadiantGenes,
+} from '../../../shared/config/flower-genetics';
 import type { FlowerColour, FlowerSpecies } from '../../../shared/config/flower-genetics';
+import { getPMDSpecies } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
+import {
+    bestWateringCan,
+    gardenHelpers,
+    pruneTendMarks,
+    sanitizeGardenRecord,
+    sanitizeSeedBag,
+    wateringCanAt,
+    withTendMark,
+} from '../../../shared/lib/garden/garden-tend';
+import type { GardenHelpers } from '../../../shared/lib/garden/garden-tend';
+import {
+    bagSeedling,
+    compostFlower,
+    parseSeedBagToken,
+    pickBloom,
+    pullWeeds,
+    seedBagPlacement,
+    seedBagToken,
+    transplantFlower,
+    wateringTargets,
+} from '../../../shared/lib/garden/garden-tools';
 import {
     asFlower,
     asCrop,
@@ -25,7 +54,9 @@ import {
 } from '../../../shared/lib/garden/garden';
 import type { GardenEvent } from '../../../shared/types/records/garden';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
-import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, validatePlacement } from '../../../shared/lib/home-layout/placement';
+import type { Cell, PlacementReason, RoomLayout } from '../../../shared/lib/home-layout/placement';
+import type { GardenSeedBag } from '../../../shared/types/records/garden';
 import { resetGardenRoom } from '../lib/garden-debug';
 import { freshSeed } from '../../../shared/lib/util/rng';
 import { isRecord } from '../../../shared/lib/util/is-record';
@@ -61,6 +92,16 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * lost by being offline, only deferred. `debugAdvanceDay` is exempt: it is
  * `?debug` and the test API, and moving the day is what it is for.
  *
+ * ## v2 verbs (doc 31 §2.4)
+ *
+ * Shovel transplanting, picking, Compost, pulling weeds, seed bags, the can
+ * tiers and a visitor's water are the rules in `garden-tools.ts` and
+ * `garden-tend.ts`; this file only checks the bag, spends or grants, and
+ * writes in the same order `harvest` does (layout first, then the grant, so
+ * the worst case is an item owed, never an item paid twice). A verb whose
+ * item has no `item-registry.ts` row yet answers `unavailable` and changes
+ * nothing.
+ *
  * ## Owner-authoritative (MP-1, doc 22 §6)
  *
  * Every entry point here refuses while visiting. A visitor's `HomeEditorStore`
@@ -82,6 +123,8 @@ export interface GardenRollReport {
     tickets: number;
     /** Species whose set completed — their Wild row is now in Wares. */
     completed: FlowerSpecies[];
+    /** v2: species whose first radiant flower bloomed on this roll. */
+    firstRadiant: FlowerSpecies[];
     /** Rain did the watering on at least one of the days rolled through. */
     rained: boolean;
 }
@@ -93,6 +136,7 @@ const NO_ROLL = (dayKey: string): GardenRollReport => ({
     firstBlooms: [],
     tickets: 0,
     completed: [],
+    firstRadiant: [],
     rained: false,
 });
 
@@ -100,8 +144,34 @@ const NO_ROLL = (dayKey: string): GardenRollReport => ({
 export type WaterRefusal = 'visiting' | 'no-can' | 'not-a-flower' | 'already-watered';
 
 export type WaterResult =
-    | { ok: true; dayKey: string; stage: string }
+    /** `watered`: how many beds drank (more than one with a can that reaches, v2). */
+    | { ok: true; dayKey: string; stage: string; watered: number }
     | { ok: false; reason: WaterRefusal };
+
+/**
+ * Why a v2 garden verb did not happen. Each has a line to say
+ * (`story.home.garden.refused.<reason>`, or the editor's
+ * `story.home.editor.blocked.<reason>` for a placement reason).
+ */
+export type GardenToolRefusal =
+    | 'visiting'
+    | 'no-shovel'
+    | 'no-compost'
+    | 'unavailable'
+    | 'not-a-flower'
+    | 'not-in-bloom'
+    | 'nothing-to-speed'
+    | 'already-composted'
+    | 'not-weeds'
+    | 'not-a-seed'
+    | 'bag-full'
+    | 'no-seed-bag'
+    | 'no-visitor'
+    | PlacementReason;
+
+export type GardenToolResult<T extends object = object> =
+    | ({ ok: true; dayKey: string } & T)
+    | { ok: false; reason: GardenToolRefusal };
 
 /** The `?debug` weather override (`GardenService.debugRain`): the plot's own, always, or never. */
 export type GardenDebugRain = 'seeded' | 'rain' | 'dry';
@@ -133,6 +203,7 @@ export class GardenService {
     private readonly records = inject(TownRecordsService);
     private readonly editor = inject(HomeEditorStore);
     private readonly visits = inject(HomeVisitStore);
+    private readonly residents = inject(HomeResidentsService);
 
     /**
      * The F3 Garden panel's weather (owner request 2026-11-04). Session only,
@@ -143,7 +214,12 @@ export class GardenService {
 
     /** The Ledger as stored, for the Team Log and the Wares shelf. */
     async record(): Promise<PmdGardenRecord> {
-        return this.records.garden();
+        return this.garden();
+    }
+
+    /** The stored record with its v2 fields clamped (a save is as untrusted as a peer). */
+    private async garden(): Promise<PmdGardenRecord> {
+        return sanitizeGardenRecord(await this.records.garden());
     }
 
     /**
@@ -152,7 +228,7 @@ export class GardenService {
      * and while the clock is untrusted, the pointer itself.
      */
     async today(): Promise<string> {
-        return gardenDayKey(await this.records.garden(), await this.reachableDay());
+        return gardenDayKey(await this.garden(), await this.reachableDay());
     }
 
     /**
@@ -164,13 +240,23 @@ export class GardenService {
     private async reachableDay(): Promise<string> {
         const { dayKey } = await this.daily.resolve();
         if (this.clock.trusted()) return dayKey;
-        return (await this.records.garden()).rolledDay ?? dayKey;
+        return (await this.garden()).rolledDay ?? dayKey;
     }
 
-    /** Is there a Watering Can in the bag? The `water` verb's one gate. */
-    async hasWateringCan(): Promise<boolean> {
+    /** The bag's item ids with something in them. */
+    private async bagIds(): Promise<Set<string>> {
         const bag = await this.save.getBag();
-        return bag.some(row => row.itemId === WATERING_CAN_ID && row.qty > 0);
+        return new Set(bag.filter(row => row.qty > 0).map(row => row.itemId));
+    }
+
+    /** Is there a watering can (any tier) in the bag? The `water` verb's one gate. */
+    async hasWateringCan(): Promise<boolean> {
+        return bestWateringCan(await this.bagIds()) >= 0;
+    }
+
+    /** Is there a Shovel in the bag? What digging a flower up whole needs (v2). */
+    async hasShovel(): Promise<boolean> {
+        return (await this.bagIds()).has(SHOVEL_ITEM_ID);
     }
 
     /** Catch up every missed daily boundary before drawing or watering. */
@@ -280,7 +366,9 @@ export class GardenService {
 
     private async waterOnce(roomId: string, instanceId: string): Promise<WaterResult> {
         if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
-        if (!(await this.hasWateringCan())) return { ok: false, reason: 'no-can' };
+        const canIndex = bestWateringCan(await this.bagIds());
+        const can = wateringCanAt(canIndex);
+        if (!can) return { ok: false, reason: 'no-can' };
         // Resolve yesterday before replacing its water stamp with today's.
         const report = await this.rollTo(await this.reachableDay());
         if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
@@ -288,17 +376,272 @@ export class GardenService {
         const room = this.editor.rooms().find(r => r.id === roomId);
         const item = room?.placed.find(p => p.instanceId === instanceId);
         const flower = item ? asFlower(item) ?? asCrop(item) : undefined;
-        if (!flower) return { ok: false, reason: 'not-a-flower' };
+        if (!room || !flower) return { ok: false, reason: 'not-a-flower' };
 
         const dayKey = report.dayKey;
         if (flower.state.wateredDay === dayKey) {
             return { ok: false, reason: 'already-watered' };
         }
-        await this.editor.setFlowerState(roomId, instanceId, {
-            ...flower.state,
-            wateredDay: dayKey,
+        // v2: a can that reaches waters the patch around the bed you face.
+        const targets = wateringTargets(room, instanceId, can.reach)
+            .map(target => ({ target, state: (asFlower(target) ?? asCrop(target))!.state }))
+            .filter(entry => entry.state.wateredDay !== dayKey);
+        for (const { target, state } of targets) {
+            await this.editor.setFlowerState(roomId, target.instanceId, { ...state, wateredDay: dayKey });
+        }
+        // A can that does more than water leaves a mark for tonight's roll.
+        if (can.breedBonus > 0 || can.radiant) {
+            await this.records.mutateGarden(rec => {
+                let tended = sanitizeGardenRecord(rec).tended;
+                for (const { target } of targets) {
+                    tended = withTendMark(tended, target.instanceId, dayKey, mark => ({
+                        ...mark, can: Math.max(mark.can ?? -1, canIndex),
+                    }));
+                }
+                return { rec: { ...rec, tended }, result: null };
+            });
+        }
+        return { ok: true, dayKey, stage: flower.state.stage, watered: targets.length };
+    }
+
+    // ─── v2 verbs (doc 31 §2.4) ───
+
+    /**
+     * A friend's water, applied by the OWNER (MP-1: the visitor never
+     * writes; the party channel hands the owner a request and the owner's
+     * client decides). The flower drinks if it has not yet, and the visitor
+     * is counted on its tend mark either way, which is what raises tonight's
+     * chance (`visitorBreedBonus`). No can check: the can is the visitor's.
+     */
+    waterForVisitor(roomId: string, instanceId: string, visitorId: string): Promise<GardenToolResult<{ visitors: number }>> {
+        return this.serial(async () => {
+            if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
+            if (!visitorId || visitorId.length > 64) return { ok: false, reason: 'no-visitor' };
+            const report = await this.rollTo(await this.reachableDay());
+            const room = this.editor.rooms().find(r => r.id === roomId);
+            const item = room?.placed.find(p => p.instanceId === instanceId);
+            const flower = item ? asFlower(item) : undefined;
+            if (!flower) return { ok: false, reason: 'not-a-flower' };
+            const dayKey = report.dayKey;
+            if (flower.state.wateredDay !== dayKey) {
+                await this.editor.setFlowerState(roomId, instanceId, { ...flower.state, wateredDay: dayKey });
+            }
+            const visitors = await this.records.mutateGarden(rec => {
+                const tended = withTendMark(sanitizeGardenRecord(rec).tended, instanceId, dayKey, mark => ({
+                    ...mark, visitors: [...new Set([...(mark.visitors ?? []), visitorId])].slice(0, 8),
+                }));
+                return { rec: { ...rec, tended }, result: tended[instanceId].visitors?.length ?? 0 };
+            });
+            return { ok: true, dayKey, visitors };
         });
-        return { ok: true, dayKey, stage: flower.state.stage };
+    }
+
+    /**
+     * Dig a flower up with the Shovel and set it down at `cell` in
+     * `toRoomId`, state and all (`transplantFlower`). Without a Shovel the
+     * answer is `no-shovel`, and the scene offers Pick instead.
+     */
+    transplant(fromRoomId: string, instanceId: string, toRoomId: string, cell: Cell): Promise<GardenToolResult> {
+        return this.serial(async () => {
+            if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
+            if (!(await this.hasShovel())) return { ok: false, reason: 'no-shovel' };
+            const report = await this.rollTo(await this.reachableDay());
+            const rooms = this.editor.rooms();
+            const moved = transplantFlower({
+                rooms, fromRoomId, instanceId, toRoomId, to: cell,
+                tier: this.editor.tier(),
+                bucketCount: bucketCount(rooms, toRoomId),
+                blockedGround: toRoomId === EXTERIOR_ID ? this.editor.blockedGround() : undefined,
+            });
+            if (!moved.ok) return moved;
+            await this.editor.applyRooms(moved.rooms);
+            return { ok: true, dayKey: report.dayKey };
+        });
+    }
+
+    /**
+     * Pick a bloom (`pickBloom`): `bloom_<colour>` into the bag, the plant
+     * back to a bud. The layout is written before the grant, as `harvest`
+     * does, and the grant id is the flower and the day, so a retry pays once.
+     */
+    pick(roomId: string, instanceId: string): Promise<GardenToolResult<{ itemId: string }>> {
+        return this.serial(async () => {
+            if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
+            const report = await this.rollTo(await this.reachableDay());
+            const rooms = this.editor.rooms();
+            const room = rooms.find(r => r.id === roomId);
+            const picked = room ? pickBloom(room, instanceId) : ({ ok: false, reason: 'not-a-flower' } as const);
+            if (!picked.ok) return picked;
+            if (!getItemDef(picked.itemId)) return { ok: false, reason: 'unavailable' };
+            await this.editor.applyRooms(rooms.map(r => (r.id === roomId ? picked.room : r)));
+            await this.itemGrants.grant({
+                id: `pick:${instanceId}:${report.dayKey}`, itemId: picked.itemId, qty: 1, source: 'harvest',
+            });
+            return { ok: true, dayKey: report.dayKey, itemId: picked.itemId };
+        });
+    }
+
+    /** Spend one Compost to speed a seed, sprout or bud one stage, once a flower a day. */
+    compost(roomId: string, instanceId: string): Promise<GardenToolResult<{ stage: string }>> {
+        return this.serial(async () => {
+            if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
+            if (!getItemDef(COMPOST_ITEM_ID)) return { ok: false, reason: 'unavailable' };
+            if (!(await this.bagIds()).has(COMPOST_ITEM_ID)) return { ok: false, reason: 'no-compost' };
+            const report = await this.rollTo(await this.reachableDay());
+            const dayKey = report.dayKey;
+            const mark = (await this.garden()).tended?.[instanceId];
+            if (mark?.day === dayKey && mark.composted) return { ok: false, reason: 'already-composted' };
+            const rooms = this.editor.rooms();
+            const room = rooms.find(r => r.id === roomId);
+            const fed = room ? compostFlower(room, instanceId) : ({ ok: false, reason: 'not-a-flower' } as const);
+            if (!fed.ok) return fed;
+            if (!(await this.save.removeFromBag(COMPOST_ITEM_ID, 1))) return { ok: false, reason: 'no-compost' };
+            await this.editor.applyRooms(rooms.map(r => (r.id === roomId ? fed.room : r)));
+            await this.records.mutateGarden(rec => ({
+                rec: {
+                    ...rec,
+                    tended: withTendMark(sanitizeGardenRecord(rec).tended, instanceId, dayKey, m => ({ ...m, composted: true })),
+                },
+                result: null,
+            }));
+            return { ok: true, dayKey, stage: fed.stage };
+        });
+    }
+
+    /**
+     * Pull a weed patch (`pullWeeds`): no tool needed. Plant Fiber, and now
+     * and then a Lucky Clover — granted only once its item row exists.
+     */
+    pullWeeds(roomId: string, instanceId: string): Promise<GardenToolResult<{ items: { itemId: string; qty: number }[] }>> {
+        return this.serial(async () => {
+            if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
+            const report = await this.rollTo(await this.reachableDay());
+            const rec = await this.garden();
+            const rooms = this.editor.rooms();
+            const room = rooms.find(r => r.id === roomId);
+            const pulled = room && rec.seed !== undefined
+                ? pullWeeds(room, instanceId, rec.seed, report.dayKey)
+                : ({ ok: false, reason: 'not-weeds' } as const);
+            if (!pulled.ok) return pulled;
+            await this.editor.applyRooms(rooms.map(r => (r.id === roomId ? pulled.room : r)));
+            const items = pulled.items.filter(entry => !!getItemDef(entry.itemId));
+            for (const entry of items) {
+                await this.itemGrants.grant({
+                    id: `weeds:${instanceId}:${entry.itemId}`, itemId: entry.itemId, qty: entry.qty, source: 'harvest',
+                });
+            }
+            return { ok: true, dayKey: report.dayKey, items };
+        });
+    }
+
+    /** The seed bags this save holds, oldest first. */
+    async seedBags(): Promise<GardenSeedBag[]> {
+        return (await this.garden()).seedBags ?? [];
+    }
+
+    /** Dig a seed up into a seed bag with the Shovel (`bagSeedling`). */
+    bagSeed(roomId: string, instanceId: string): Promise<GardenToolResult<{ bag: GardenSeedBag }>> {
+        return this.serial(async () => {
+            if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
+            if (!(await this.hasShovel())) return { ok: false, reason: 'no-shovel' };
+            const report = await this.rollTo(await this.reachableDay());
+            if (((await this.garden()).seedBags?.length ?? 0) >= BALANCE.gardenV2.seedBagCap) {
+                return { ok: false, reason: 'bag-full' };
+            }
+            const rooms = this.editor.rooms();
+            const room = rooms.find(r => r.id === roomId);
+            const dug = room ? bagSeedling(room, instanceId) : ({ ok: false, reason: 'not-a-flower' } as const);
+            if (!dug.ok) return dug;
+            // Bag first, then the layout: a crash between them leaves a copy, never a lost line.
+            await this.addSeedBag(dug.bag);
+            await this.editor.applyRooms(rooms.map(r => (r.id === roomId ? dug.room : r)));
+            return { ok: true, dayKey: report.dayKey, bag: dug.bag };
+        });
+    }
+
+    /** Plant seed bag `index` at `cell` in `roomId`, as an unwatered seed born today. */
+    plantSeedBag(index: number, roomId: string, cell: Cell): Promise<GardenToolResult> {
+        return this.serial(async () => {
+            if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
+            const report = await this.rollTo(await this.reachableDay());
+            const bag = (await this.garden()).seedBags?.[index];
+            if (!bag) return { ok: false, reason: 'no-seed-bag' };
+            const rooms = this.editor.rooms();
+            const room = rooms.find(r => r.id === roomId);
+            if (!room) return { ok: false, reason: 'out-of-bounds' };
+            const taken = new Set(rooms.flatMap(r => r.placed.map(p => p.instanceId)));
+            let counter = 0;
+            const id = (): string => `${seedBagPlacement(bag, cell, report.dayKey, '').furnitureId}-bag-${report.dayKey}-${counter}`;
+            while (taken.has(id())) counter++;
+            const item = seedBagPlacement(bag, cell, report.dayKey, id());
+            const checked = validatePlacement({
+                room, tier: this.editor.tier(), placedInBucket: bucketCount(rooms, roomId),
+                blockedGround: roomId === EXTERIOR_ID ? this.editor.blockedGround() : undefined,
+            }, item);
+            if (!checked.ok) return { ok: false, reason: checked.reason };
+            // Layout first, then the bag: a crash between them leaves the bag, never a lost line.
+            await this.editor.applyRooms(rooms.map(r => (r.id === roomId ? { ...r, placed: [...r.placed, item] } : r)));
+            await this.takeSeedBagAt(index, bag);
+            return { ok: true, dayKey: report.dayKey };
+        });
+    }
+
+    /**
+     * Take seed bag `index` out of the save as a gift or trade token
+     * (`seedBagToken`), for the parcel or market that carries it. The token
+     * is the whole seed; `receiveSeedBag` is the other end.
+     */
+    giveSeedBag(index: number): Promise<GardenToolResult<{ token: string }>> {
+        return this.serial(async () => {
+            if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
+            const rec = await this.garden();
+            const bag = rec.seedBags?.[index];
+            if (!bag) return { ok: false, reason: 'no-seed-bag' };
+            await this.takeSeedBagAt(index, bag);
+            return { ok: true, dayKey: rec.rolledDay ?? '', token: seedBagToken(bag) };
+        });
+    }
+
+    /** A gifted or traded seed bag arrives (`parseSeedBagToken`); refused when it is not a seed. */
+    receiveSeedBag(token: string): Promise<GardenToolResult<{ bag: GardenSeedBag }>> {
+        return this.serial(async () => {
+            const bag = parseSeedBagToken(token);
+            if (!bag) return { ok: false, reason: 'no-seed-bag' };
+            const rec = await this.garden();
+            if ((rec.seedBags?.length ?? 0) >= BALANCE.gardenV2.seedBagCap) return { ok: false, reason: 'bag-full' };
+            await this.addSeedBag(bag);
+            return { ok: true, dayKey: rec.rolledDay ?? '', bag };
+        });
+    }
+
+    private async addSeedBag(bag: GardenSeedBag): Promise<void> {
+        await this.records.mutateGarden(rec => {
+            const bags = sanitizeGardenRecord(rec).seedBags ?? [];
+            return { rec: { ...rec, seedBags: [...bags, bag].slice(0, BALANCE.gardenV2.seedBagCap) }, result: null };
+        });
+    }
+
+    /** Remove the bag at `index`, but only if it is still the one the caller read. */
+    private async takeSeedBagAt(index: number, expected: GardenSeedBag): Promise<void> {
+        await this.records.mutateGarden(rec => {
+            const bags = [...(sanitizeGardenRecord(rec).seedBags ?? [])];
+            const at = bags[index] && sanitizeSeedBag(bags[index])?.genes === expected.genes &&
+                bags[index].species === expected.species
+                ? index
+                : bags.findIndex(bag => bag.species === expected.species && bag.genes === expected.genes);
+            if (at < 0) return { rec, result: null };
+            bags.splice(at, 1);
+            return { rec: { ...rec, seedBags: bags }, result: null };
+        });
+    }
+
+    /** What the residents do tonight, from who lives here and their types. */
+    private async helpers(): Promise<GardenHelpers> {
+        const residents = await this.residents.residents();
+        return gardenHelpers(residents.map(entry => ({
+            species: entry.species,
+            types: getPMDSpecies(entry.species)?.types ?? [],
+        })));
     }
 
     /**
@@ -312,7 +655,7 @@ export class GardenService {
     private async rollTo(target: string): Promise<GardenRollReport> {
         if (this.visits.readOnly()) return NO_ROLL(target);
 
-        const stored = await this.records.garden();
+        const stored = await this.garden();
         const from = stored.rolledDay ?? target;
         const to = laterDayKey(from, target);
         // Nothing to do: the pointer is already there. The common case by far
@@ -323,6 +666,7 @@ export class GardenService {
         const plotSeed = stored.pendingRoll?.seed ?? stored.seed ?? mintPlotSeed();
         const tier = this.editor.tier();
         const rooms = this.editor.rooms();
+        const helpers = stored.pendingRoll ? undefined : await this.helpers();
 
         const rolled: RoomLayout[] = [];
         const events: GardenEvent[] = [];
@@ -333,6 +677,11 @@ export class GardenService {
                 room, tier, plotSeed, from, to,
                 blockedGround: room.id === 'yard' ? this.editor.blockedGround() : undefined,
                 rain: debugRainOverride(this.debugRain()),
+                // v2 (doc 31 §2.4): tend marks, residents, seasons and weeds.
+                tended: stored.tended,
+                helpers,
+                seasons: true,
+                weeds: true,
             });
             rolled.push(result.room);
             events.push(...result.events);
@@ -357,12 +706,20 @@ export class GardenService {
         // anybody has seen the colour of yet.
         const blooms = pending.events
             .filter(event => event.kind === 'bloomed' && event.colour)
-            .map(event => ({ species: event.species, colour: event.colour!, dayKey: event.dayKey ?? pending.dayKey }))
+            .map(event => ({
+                species: event.species,
+                colour: event.colour!,
+                dayKey: event.dayKey ?? pending.dayKey,
+                radiant: event.radiant === true,
+            }))
             .sort((a, b) => a.dayKey.localeCompare(b.dayKey));
 
         const update = await this.records.mutateGarden(rec => {
-            const ledger = recordBlooms(rec, blooms, pending.dayKey);
+            const ledger = recordBlooms(sanitizeGardenRecord(rec), blooms, pending.dayKey);
             const next = { ...ledger.rec, rolledDay: pending.dayKey, seed: plotSeed };
+            // A tend mark is for one night; the nights rolled have used theirs.
+            const tended = pruneTendMarks(next.tended, pending.dayKey);
+            if (tended) next.tended = tended;
             delete next.pendingRoll;
             return {
                 rec: next,
@@ -378,6 +735,19 @@ export class GardenService {
         // paid for a bloom no ledger remembers, which would pay again.
         if (update.tickets > 0) await this.payTickets(update.tickets);
 
+        // v2: Honey a Combee left. One grant per room and day, so a replayed
+        // journal pays once; nothing until the Honey item row exists.
+        if (getItemDef(HONEY_ITEM_ID)) {
+            for (const event of pending.events.filter(e => e.kind === 'honey')) {
+                await this.itemGrants.grant({
+                    id: `honey:${event.roomId ?? ''}:${event.dayKey ?? pending.dayKey}`,
+                    itemId: HONEY_ITEM_ID,
+                    qty: BALANCE.gardenV2.helpers.honeyQty,
+                    source: 'harvest',
+                });
+            }
+        }
+
         if (pending.dayKey < target) return this.rollTo(target);
         return {
             rolled: true,
@@ -386,6 +756,7 @@ export class GardenService {
             firstBlooms: update.firstBlooms,
             tickets: update.tickets,
             completed: update.completed,
+            firstRadiant: update.firstRadiant,
             rained: pending.rainDays.length > 0,
         };
     }
@@ -434,7 +805,7 @@ export class GardenService {
 
     /** Did it rain on the plot on a given day? (`?debug` and the specs.) */
     async rainedOn(dayKey: string): Promise<boolean> {
-        const rec = await this.records.garden();
+        const rec = await this.garden();
         return rec.seed === undefined ? false : rainedOn(rec.seed, dayKey);
     }
 
@@ -451,6 +822,8 @@ export class GardenService {
         genes: string;
         colour: string;
         stage: string;
+        /** v2: a radiant flower. */
+        radiant: boolean;
         wateredDay: string | null;
         x: number;
         y: number;
@@ -469,6 +842,7 @@ export class GardenService {
                     genes: flower.state.genes,
                     colour: flower.colour,
                     stage: flower.state.stage,
+                    radiant: isRadiantGenes(flower.state.genes),
                     wateredDay: flower.state.wateredDay ?? null,
                     x: item.x,
                     y: item.y,
@@ -490,6 +864,17 @@ export class GardenService {
  */
 function mintPlotSeed(): number {
     return freshSeed({ nonZero: 'one' });
+}
+
+/**
+ * Pieces already in the slot bucket `roomId` counts against: the yard has its
+ * own cap, and every interior room shares one (`PlacementContext.placedInBucket`).
+ */
+function bucketCount(rooms: readonly RoomLayout[], roomId: string): number {
+    const exterior = roomId === EXTERIOR_ID;
+    return rooms
+        .filter(room => (room.id === EXTERIOR_ID) === exterior)
+        .reduce((sum, room) => sum + room.placed.length, 0);
 }
 
 /** The roll's `rain` option for a debug weather choice: undefined keeps the plot's own. */

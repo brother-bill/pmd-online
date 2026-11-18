@@ -154,7 +154,8 @@ with an Object-only build for furniture (ticket D5 makes that the default).
   the market stay untouched.
 - **MP**: owner-authoritative. Visitors see stages (the stage rides the
   snapshot), cannot water (MP-1: visitors never write). A "guests watered
-  your garden" mechanic needs a server intent and is v2.
+  your garden" mechanic is v2 (§2.4): the owner's client applies a
+  visitor's water, so MP-1 still holds and no server intent is needed.
 - **State**: `PlacedItem` gains `state?: { genes, stage, wateredDay, birthDay }`
   and `HomePlacementSchema` + `sanitizePlaced` carry it (clamped, never
   trusted from a peer). RxDB needs no version bump (`rooms[]` is free-form);
@@ -208,6 +209,39 @@ with an Object-only build for furniture (ticket D5 makes that the default).
   dispatcher in `plot.scene.ts` keyed on the row's `interact`.
 - **Yard rendering**: the yard room draws its `placed[]` on the outdoor map
   (today only interiors do), with the hub's ambient-prop depth rules.
+
+### 2.4 Flowers v2 (owner, 2026-11-18)
+
+"Much more robust flower growing", in the Animal Crossing spirit. Rules in
+`shared/lib/garden/garden-tend.ts` and `garden-tools.ts`, all seeded on the
+plot (never `gameplayRng`), every number in `BALANCE.gardenV2`. Decisions and
+the wiring still to do: `docs/handoffs/2026-11-18-flower-growing-v2.md`.
+
+- **A species is one row** (`flower-species.config.ts`): colours, its 27-row
+  table, hybrid, beds and seed stock, seed and Wild rows, how its first seed
+  is found, stage strips and model slots. `FlowerSpecies` is the table's
+  keys; `flower-species.config.spec.ts` fails a row missing any part.
+- **Shovel**: digs a flower up whole (genes, stage, water, birth day), or a
+  seed into a seed bag. **Without one you can only Pick**: the bloom becomes
+  a `bloom_<colour>` item and the plant drops back to a bud that opens again
+  after a watered day.
+- **Watering cans** have tiers: reach (a 3×3 patch) and a breed bonus. The
+  best can also starts the **radiant** chain: a `222` bloom watered with it
+  that breeds or clones gives a radiant seed (genes `'222+'`), a trait drawn
+  with a sparkle (2D) and a gold ring (3D), with its own Ledger entry.
+- **Friends' water** raises tonight's chance (the owner applies it).
+- **Weeds** sprout beside a flower left dry; pulling them pays Plant Fiber
+  and sometimes a Lucky Clover.
+- **Compost** speeds a seed, sprout or bud one stage, once a day.
+- **Residents help**: Grass types water, Bug types pollinate, Combee leaves
+  Honey beside a full bed.
+- **Seasons** shift the breed chance and the weeds, on top of the rain.
+- **Seed bags** keep a bred line off the yard, and travel as a gift token.
+- A capped bonus stack (0.6) keeps breeding a project, never a certainty.
+- Art: twelve new breeds, the 2D stage strips (base plus white petals, five
+  frames) and 19 models in place of 85 (shared seed and sprout, one bloom a
+  species, bud and wilted posed in code):
+  `docs/handoffs/2026-11-18-flower-art-order.md`.
 
 ## 3. Where the art comes from
 
@@ -270,7 +304,7 @@ horizontal strip of square frames, 4–10 frames, `Flip` if mirrorable.
   prompt for each of §7's 44 stand-ins, batched by theme, with the draw-box
   size per row and the exact upload → registry → audit order to land a batch.
 
-Parked: guests watering (needs a server intent), the 47-rule autotiler for
+Parked: the 47-rule autotiler for
 square rooms (doc 22 deferred item), selling blooms (deliberately none).
 
 ## 7. Art ledger

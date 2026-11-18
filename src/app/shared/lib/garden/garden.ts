@@ -7,10 +7,15 @@ import {
     FLOWER_STAGE_DRAW,
     FLOWER_STAGE_LADDER,
     FLOWER_ROW_SEED_GENES,
+    RADIANT_MARK,
     WEEDS_FURNITURE_ID,
     flowerColour,
     flowerSpeciesOf,
+    isFlowerSpecies,
+    isGenotype,
     isHybridColour,
+    isRadiantGenes,
+    lociOf,
     wildRowFor,
 } from '../../config/flower-genetics';
 import type {
@@ -27,7 +32,9 @@ import { EXTERIOR_ID, cellKey, footprintCells, isWallCell, roomBlocked, slotCap 
 import { formatDayKey } from '../time/day-key';
 import type { Cell, PlacedItem, RoomLayout } from '../home-layout/placement';
 import type { PmdGardenRecord } from '../../types/records/garden';
-import type { GardenEvent } from '../../types/records/garden';
+import type { GardenEvent, GardenTendMark } from '../../types/records/garden';
+import { NO_HELPERS, breedChance, seasonModifiers, startsRadiantChain, tendBonus } from './garden-tend';
+import type { GardenHelpers } from './garden-tend';
 
 /**
  * The garden: genes, stages, watering and the day roll (design doc 31 §2.1,
@@ -89,7 +96,10 @@ import type { GardenEvent } from '../../types/records/garden';
  * the shape worth forging.
  */
 export interface FlowerState {
-    /** Three digits, `rYW` — see `flower-genetics.ts` for the encoding. */
+    /**
+     * Three digits, `rYW` — see `flower-genetics.ts` for the encoding — and,
+     * on a radiant flower (v2), `RADIANT_MARK` after them.
+     */
     genes: string;
     stage: FlowerStage;
     /** Garden day key this flower was last watered (or rained on). */
@@ -197,8 +207,8 @@ const CROP_STAGES = new Set<string>(FLOWER_STAGE_LADDER);
  * The gate `sanitizePlaced` calls (doc 31 §2.1: "clamped, never trusted from
  * a peer"), and the same one the editor's hydrate uses on our own save —
  * because a save written by a later build is exactly as unknown as a peer's
- * message. Genes are held to three ASCII digits 0–2 so a genotype can only
- * ever index a table row that exists; a stage outside the union falls back to
+ * message. Genes are held to three ASCII digits 0–2 (plus, v2, the one
+ * radiant mark) so a genotype can only ever index a table row that exists; a stage outside the union falls back to
  * `seed` (the harmless end of the ladder, never `bloom`, which would hand a
  * sender a free ledger entry); day keys are length-bounded strings and are
  * never parsed here.
@@ -220,7 +230,7 @@ export function sanitizeFlowerState(
 
     const genesRaw = typeof raw['genes'] === 'string' ? raw['genes'] : '';
     const genes = crop ? CROP_GENES : genesRaw;
-    if (!/^[0-2]{3}$/.test(genes)) return null;
+    if (!isGenotype(genes)) return null;
 
     const stageRaw = raw['stage'];
     const stage = (typeof stageRaw === 'string' && (crop ? CROP_STAGES : STAGES).has(stageRaw)
@@ -292,6 +302,12 @@ export interface FlowerLook {
      * "this one has been saved" is the most load-bearing damp mark there is.
      */
     damp: boolean;
+    /**
+     * v2: a radiant flower (`RADIANT_MARK` on its genes). Drawn with a
+     * sparkle over the colour tint; the colour itself is unchanged, so the
+     * mark is never carried by colour alone.
+     */
+    radiant: boolean;
 }
 
 /** Mix a colour toward grey — what "desaturated tint" means in one number. */
@@ -328,6 +344,7 @@ export function flowerLook(item: PlacedItem, gardenDay?: string): FlowerLook | n
             !!gardenDay &&
             flower.state.wateredDay === gardenDay,
         damp: !!gardenDay && flower.state.wateredDay === gardenDay,
+        radiant: isRadiantGenes(flower.state.genes),
     };
 }
 
@@ -388,10 +405,11 @@ export function gardenDayKey(rec: PmdGardenRecord, dailyDay: string): string {
 
 // ─── genetics ───
 
-/** Split `'012'` into its three loci. Malformed reads as `[0,0,0]`. */
+/** Split `'012'` (or a radiant `'012+'`) into its three loci. Malformed reads as `[0,0,0]`. */
 export function parseGenes(genes: string): [number, number, number] {
-    if (!/^[0-2]{3}$/.test(genes)) return [0, 0, 0];
-    return [Number(genes[0]), Number(genes[1]), Number(genes[2])];
+    if (!isGenotype(genes)) return [0, 0, 0];
+    const loci = lociOf(genes);
+    return [Number(loci[0]), Number(loci[1]), Number(loci[2])];
 }
 
 export function formatGenes(loci: readonly number[]): string {
@@ -416,7 +434,8 @@ function inheritAllele(dose: number, rng: () => number): number {
 /**
  * Cross two genotypes: one allele per locus from each parent, summed back
  * into a dose. Six draws, always in locus order, so the same seed crosses the
- * same pair the same way.
+ * same pair the same way. The child never inherits the radiant mark: a
+ * radiant seed comes only from the radiant chain (`pollinate`).
  */
 export function crossGenes(a: string, b: string, rng: () => number): string {
     const left = parseGenes(a);
@@ -504,6 +523,17 @@ export interface GardenRollOptions {
      * weather (`rainedOn`), which is the only thing a live roll ever passes.
      */
     rain?: boolean;
+    /**
+     * v2: what tended each flower (`PmdGardenRecord.tended`): the can, the
+     * visitors, the Compost. A mark counts on the night of its own day only.
+     */
+    tended?: Readonly<Record<string, GardenTendMark>>;
+    /** v2: what the residents do (`gardenHelpers`). Absent, nobody helps. */
+    helpers?: GardenHelpers;
+    /** v2: seasonal breed bonus. Off, the roll is D4's to the draw. */
+    seasons?: boolean;
+    /** v2: neglect sprouts weeds. Off, the roll is D4's to the draw. */
+    weeds?: boolean;
 }
 
 /**
@@ -525,6 +555,17 @@ export interface GardenRollOptions {
  *
  * A crop takes step 2 only (`growCrop`), and raises no event: a
  * `GardenEvent` names a flower species, and its `bloomed` feeds the Ledger.
+ *
+ * v2 (doc 31 §2.4) adds, each only when its option is passed, so a roll
+ * without them is D4's draw for draw:
+ *
+ *  0. **Helpers.** Before anything drinks, Grass-type residents water the
+ *     thirstiest flowers that would not drink (`helpers.waters` of them).
+ *  3. **Pollination** reads each parent's tend mark (can, visitors), the Bug
+ *     residents and the season into its chance, and a hybrid-genotype bloom
+ *     watered with a radiant can may give a radiant seed.
+ *  5. **Weeds.** A flower `neglectDays` dry may sprout a weed patch beside it.
+ *  6. **Honey.** A Combee resident beside a room of `honeyBlooms` blooms.
  *
  * Returns the same `room` object when nothing at all moved, so a caller can
  * skip the write (and the sync, and the visitor notify) on the overwhelmingly
@@ -557,6 +598,14 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
         const drank = (state: FlowerState): boolean =>
             (!state.birthDay || state.birthDay <= ending) && (rain || state.wateredDay === ending);
 
+        // (0) v2: the Grass-type residents' round, before anyone drinks.
+        const helpers = options.helpers ?? NO_HELPERS;
+        if (!rain && helpers.waters > 0) {
+            const helped = residentsWater(placed, ending, helpers, drank);
+            placed = helped.placed;
+            events.push(...helped.events);
+        }
+
         // (3) before (2): the parents are the blooms that were already open.
         const bred = pollinate({
             placed,
@@ -564,8 +613,11 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
             tier,
             plotSeed,
             dayKey: next,
+            ending,
             drank,
             blockedGround: options.blockedGround,
+            tended: options.tended,
+            bonus: helpers.breedBonus + (options.seasons ? seasonModifiers(ending).breedBonus : 0),
         });
 
         const grown: PlacedItem[] = [];
@@ -596,6 +648,7 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
                         species: flower.species,
                         colour: flower.colour,
                         stage,
+                        ...(stage === 'bloom' && isRadiantGenes(state.genes) ? { radiant: true } : {}),
                     });
                 }
             }
@@ -645,7 +698,31 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
                 species: child.species,
                 colour: child.colour,
                 cell: { x: child.item.x, y: child.item.y },
+                ...(child.radiant ? { radiant: true } : {}),
             });
+        }
+
+        // (5) v2: neglect, measured against the morning we arrive at.
+        if (options.weeds) {
+            const sprouted = sproutWeeds({
+                placed: grown, room: options.room, tier, plotSeed, dayKey: next,
+                blockedGround: options.blockedGround,
+            });
+            for (const weed of sprouted) {
+                grown.push(weed.item);
+                events.push({
+                    kind: 'weeds',
+                    instanceId: weed.item.instanceId,
+                    species: weed.beside,
+                    cell: { x: weed.item.x, y: weed.item.y },
+                });
+            }
+        }
+
+        // (6) v2: honey beside a full bed.
+        if (helpers.honey) {
+            const honey = honeyLeft(grown, options.room.id, plotSeed, next);
+            if (honey) events.push(honey);
         }
 
         for (let index = eventStart; index < events.length; index++) events[index].dayKey = next;
@@ -723,8 +800,22 @@ interface PollinateOptions {
     plotSeed: number;
     /** The day the children are BORN on (the morning after the pairing). */
     dayKey: string;
+    /** The day that is ENDING: the day a tend mark must be for. */
+    ending: string;
     drank: (state: FlowerState) => boolean;
     blockedGround?: ReadonlySet<string>;
+    /** v2: tend marks, by instance id. */
+    tended?: Readonly<Record<string, GardenTendMark>>;
+    /** v2: the bonus every attempt gets tonight (Bug residents, the season). */
+    bonus: number;
+}
+
+/** One seedling `pollinate` dropped. */
+interface BredChild {
+    item: PlacedItem;
+    species: FlowerSpecies;
+    colour: FlowerColour;
+    radiant: boolean;
 }
 
 /**
@@ -733,9 +824,15 @@ interface PollinateOptions {
  * Parents participate once, including failed attempts. Children start as
  * seeds and cannot participate on their birthday. Every choice uses a private
  * plot/day/parent stream and one draw per helper, independent of combat RNG.
+ *
+ * v2: the chance is the base plus the pair's best tend bonus (can, visitors)
+ * plus `bonus`, through `breedChance`'s cap — the SAME draw, so a garden with
+ * no bonus breeds exactly as it did. The radiant roll is a draw on its own
+ * stream, made only when a parent starts the radiant chain, so it can never
+ * shift what the main stream picks.
  */
-function pollinate(options: PollinateOptions): { item: PlacedItem; species: FlowerSpecies; colour: FlowerColour }[] {
-    const { placed, room, plotSeed, dayKey, drank } = options;
+function pollinate(options: PollinateOptions): BredChild[] {
+    const { placed, room, plotSeed, dayKey, drank, ending, tended } = options;
 
     const parents = placed
         .map(item => asFlower(item))
@@ -746,7 +843,7 @@ function pollinate(options: PollinateOptions): { item: PlacedItem; species: Flow
     const cap = slotCap(options.tier, room.id === EXTERIOR_ID);
     let used = placed.length;
     const taken = new Set<string>(options.blockedGround);
-    const out: { item: PlacedItem; species: FlowerSpecies; colour: FlowerColour }[] = [];
+    const out: BredChild[] = [];
     const usedParents = new Set<string>();
     let counter = 0;
 
@@ -757,7 +854,7 @@ function pollinate(options: PollinateOptions): { item: PlacedItem; species: Flow
             other =>
                 other.item.instanceId !== parent.item.instanceId &&
                 !usedParents.has(other.item.instanceId) &&
-                BALANCE.flowerCrossPollination[parent.species].pollenSpecies.includes(other.species) &&
+                (FLOWER_SPECIES_DEFS[parent.species].pollenSpecies as readonly string[]).includes(other.species) &&
                 flowersTouch(parent.item, other.item),
         );
 
@@ -779,10 +876,28 @@ function pollinate(options: PollinateOptions): { item: PlacedItem; species: Flow
         const cell = pick(cells, rng);
 
         const cloning = partner === parent;
-        if (!chance(cloning ? BALANCE.flowerCloneChance : BALANCE.flowerBreedChance, rng)) continue;
+        const pairBonus = Math.max(
+            tendBonus(tended?.[parent.item.instanceId], ending),
+            cloning ? 0 : tendBonus(tended?.[partner.item.instanceId], ending),
+        );
+        const base = cloning ? BALANCE.flowerCloneChance : BALANCE.flowerBreedChance;
+        if (!chance(breedChance(base, pairBonus + options.bonus), rng)) continue;
 
-        const genes = cloning ? parent.state.genes : crossGenes(parent.state.genes, partner.state.genes, rng);
+        let genes = cloning ? parent.state.genes : crossGenes(parent.state.genes, partner.state.genes, rng);
         const species = parent.species;
+        const chain = [parent, partner].some(p =>
+            startsRadiantChain(p.species, p.state.genes, tended?.[p.item.instanceId], ending),
+        );
+        if (
+            !isRadiantGenes(genes) &&
+            chain &&
+            chance(
+                BALANCE.gardenV2.radiantChance,
+                mulberry32(hashString(`radiant:${plotSeed}:${dayKey}:${parent.item.instanceId}`)),
+            )
+        ) {
+            genes = `${lociOf(genes)}${RADIANT_MARK}`;
+        }
         const furnitureId = FLOWER_SPECIES_ROW[species];
         const item: PlacedItem = {
             // A counter, never Date.now() (doc 22 §4) — and namespaced by the
@@ -798,9 +913,108 @@ function pollinate(options: PollinateOptions): { item: PlacedItem; species: Flow
         };
         taken.add(cellKey(cell.x, cell.y));
         used++;
-        out.push({ item, species, colour: flowerColour(species, genes) });
+        out.push({ item, species, colour: flowerColour(species, genes), radiant: isRadiantGenes(genes) });
     }
     return out;
+}
+
+// ─── v2: residents, weeds, honey ───
+
+/**
+ * The Grass-type residents' watering round for one night: the `waters`
+ * thirstiest flowers that would not drink tonight get a water stamp for the
+ * ending day. Thirstiest first (most dry days), a wilted flower before a
+ * bloom of the same thirst, then instance id, so the choice is stable. No
+ * draw at all: a resident is reliable, which is what makes one worth housing.
+ */
+function residentsWater(
+    placed: PlacedItem[],
+    ending: string,
+    helpers: GardenHelpers,
+    drank: (state: FlowerState) => boolean,
+): { placed: PlacedItem[]; events: GardenEvent[] } {
+    const thirsty = placed
+        .map(item => asFlower(item))
+        .filter((flower): flower is Flower =>
+            !!flower && (!flower.state.birthDay || flower.state.birthDay <= ending) && !drank(flower.state))
+        .sort((a, b) =>
+            (dryDays(b.state, ending) - dryDays(a.state, ending)) ||
+            (Number(b.state.stage === 'wilted') - Number(a.state.stage === 'wilted')) ||
+            a.item.instanceId.localeCompare(b.item.instanceId))
+        .slice(0, helpers.waters);
+    if (thirsty.length === 0) return { placed, events: [] };
+    const by = new Map(thirsty.map((flower, index) => [flower.item.instanceId, helpers.waterers[index]]));
+    const events: GardenEvent[] = thirsty.map(flower => ({
+        kind: 'helped',
+        instanceId: flower.item.instanceId,
+        species: flower.species,
+        colour: flower.colour,
+        by: by.get(flower.item.instanceId),
+    }));
+    return {
+        placed: placed.map(item => by.has(item.instanceId)
+            ? { ...item, state: { ...asFlower(item)!.state, wateredDay: ending } }
+            : item),
+        events,
+    };
+}
+
+/** The one patch of weeds a placement needs (doc 31 §2.1's `Weeds` prop). */
+function weedsAt(instanceId: string, cell: Cell): PlacedItem {
+    return { instanceId, furnitureId: WEEDS_FURNITURE_ID, x: cell.x, y: cell.y, rot: 0, layer: 'floor' };
+}
+
+/**
+ * Neglect (v2): each flower `neglectDays` or more dry as of `dayKey` may
+ * sprout a weed patch on a free cell beside it, `perRoomPerDay` at most,
+ * inside the slot cap. One stream per flower and day, so a weed beside the
+ * gate cannot move because a flower by the pond was watered. The season
+ * scales the chance (winter grows none).
+ */
+function sproutWeeds(options: {
+    placed: PlacedItem[];
+    room: RoomLayout;
+    tier: number;
+    plotSeed: number;
+    dayKey: string;
+    blockedGround?: ReadonlySet<string>;
+}): { item: PlacedItem; beside: FlowerSpecies }[] {
+    const rules = BALANCE.gardenV2.weeds;
+    const odds = rules.chance * seasonModifiers(options.dayKey).weedFactor;
+    if (odds <= 0) return [];
+    const cap = slotCap(options.tier, options.room.id === EXTERIOR_ID);
+    let used = options.placed.length;
+    const taken = new Set<string>(options.blockedGround);
+    const out: { item: PlacedItem; beside: FlowerSpecies }[] = [];
+    const neglected = options.placed
+        .map(item => asFlower(item))
+        .filter((flower): flower is Flower => !!flower && dryDays(flower.state, options.dayKey) >= rules.neglectDays);
+    for (const flower of neglected) {
+        if (used >= cap || out.length >= rules.perRoomPerDay) break;
+        const rng = mulberry32(hashString(`weeds:${options.plotSeed}:${options.dayKey}:${flower.item.instanceId}`));
+        if (!chance(odds, rng)) continue;
+        const cells = breedingCells(options.room, options.placed, flower.item, flower.item, taken);
+        if (cells.length === 0) continue;
+        const cell = pick(cells, rng);
+        taken.add(cellKey(cell.x, cell.y));
+        used++;
+        out.push({ item: weedsAt(`${WEEDS_FURNITURE_ID}-${options.dayKey}-${out.length}`, cell), beside: flower.species });
+    }
+    return out;
+}
+
+/**
+ * Honey (v2): a Combee-line resident leaves Honey beside a room with at
+ * least `honeyBlooms` blooms, with `honeyChance` a night. One stream per
+ * room and day. The event is the receipt; the service grants the item
+ * (`honey:<room>:<day>`, idempotent).
+ */
+function honeyLeft(placed: readonly PlacedItem[], roomId: string, plotSeed: number, dayKey: string): GardenEvent | null {
+    const rules = BALANCE.gardenV2.helpers;
+    const blooms = placed.map(item => asFlower(item)).filter((f): f is Flower => !!f && f.state.stage === 'bloom');
+    if (blooms.length < rules.honeyBlooms) return null;
+    if (!chance(rules.honeyChance, mulberry32(hashString(`honey:${plotSeed}:${dayKey}:${roomId}`)))) return null;
+    return { kind: 'honey', instanceId: blooms[0].item.instanceId, species: blooms[0].species, roomId };
 }
 
 /** Do two placements touch, diagonals included (the 8-neighbourhood)? */
@@ -888,10 +1102,12 @@ export interface LedgerUpdate {
     rec: PmdGardenRecord;
     /** Species-colours entered for the first time, in the order seen. */
     firstBlooms: { species: FlowerSpecies; colour: FlowerColour }[];
-    /** Yard tickets owed for hybrid first blooms. */
+    /** Yard tickets owed for hybrid first blooms (and, v2, first radiant blooms). */
     tickets: number;
     /** Species whose set completed on THIS update (their Wild row unlocks). */
     completed: FlowerSpecies[];
+    /** v2: species whose first radiant flower bloomed on THIS update. */
+    firstRadiant: FlowerSpecies[];
 }
 
 /**
@@ -909,14 +1125,22 @@ export interface LedgerUpdate {
  */
 export function recordBlooms(
     rec: PmdGardenRecord,
-    blooms: readonly { species: FlowerSpecies; colour: FlowerColour; dayKey?: string }[],
+    blooms: readonly { species: FlowerSpecies; colour: FlowerColour; dayKey?: string; radiant?: boolean }[],
     dayKey: string,
 ): LedgerUpdate {
     const firstBloom = { ...rec.firstBloom };
     const firstBlooms: { species: FlowerSpecies; colour: FlowerColour }[] = [];
+    const radiant = { ...(rec.radiant ?? {}) };
+    const firstRadiant: FlowerSpecies[] = [];
     let tickets = 0;
 
     for (const bloom of blooms) {
+        // v2: the radiant Ledger is per species, once ever, like a hybrid.
+        if (bloom.radiant && !radiant[bloom.species]) {
+            radiant[bloom.species] = bloom.dayKey ?? dayKey;
+            firstRadiant.push(bloom.species);
+            tickets += BALANCE.gardenV2.radiantTickets;
+        }
         const key = bloomKey(bloom.species, bloom.colour);
         if (firstBloom[key]) continue;
         firstBloom[key] = bloom.dayKey ?? dayKey;
@@ -935,8 +1159,16 @@ export function recordBlooms(
         completed.push(bloom.species);
     }
 
-    if (firstBlooms.length === 0) return { rec, firstBlooms, tickets: 0, completed };
-    return { rec: { ...rec, firstBloom, wild }, firstBlooms, tickets, completed };
+    if (firstBlooms.length === 0 && firstRadiant.length === 0) {
+        return { rec, firstBlooms, tickets: 0, completed, firstRadiant };
+    }
+    return {
+        rec: { ...rec, firstBloom, wild, ...(firstRadiant.length ? { radiant } : {}) },
+        firstBlooms,
+        tickets,
+        completed,
+        firstRadiant,
+    };
 }
 
 /** Has every colour of a species been bloomed at least once? */
@@ -980,7 +1212,7 @@ export function ledgerRows(rec: PmdGardenRecord): LedgerRow[] {
 /** The Wild rows this save has earned, for the Wares shelf. */
 export function unlockedWildRows(rec: PmdGardenRecord): string[] {
     return rec.wild
-        .filter((species): species is FlowerSpecies => species in FLOWER_SPECIES_DEFS)
+        .filter(isFlowerSpecies)
         .map(wildRowFor)
         .sort();
 }

@@ -8,7 +8,7 @@ import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import type { FlowerState } from '../../../../shared/lib/garden/garden';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
-import { Camp3dGarden, camp3dDampMarks } from './camp-3d-garden';
+import { Camp3dGarden, camp3dDampMarks, camp3dRadiantMarks } from './camp-3d-garden';
 
 /**
  * The camp's live garden (F3 Garden panel, 2026-11-04): the watch that tells
@@ -128,5 +128,27 @@ describe('plotFrame garden', () => {
         });
         expect(frame.garden?.yard).toBe(room);
         expect(frame.garden?.day).toBe(DAY);
+    });
+});
+
+describe('camp3dRadiantMarks (garden v2)', () => {
+    it('rings every radiant flower, watered or not, wider than a damp mark', () => {
+        const radiant = (stage: FlowerState['stage']): FlowerState => ({ ...dry(stage), genes: '222+' });
+        const room = yard(flower('r', 0, radiant('bloom')), flower('plain', 2, watered('bloom')), flower('r2', 4, radiant('seed')));
+        const rings = camp3dRadiantMarks(room, FLAT_YARD_ORIGIN, field);
+        expect(rings.map(ring => ring.instanceId)).toEqual(['r', 'r2']);
+        expect(rings[0].size).toBeGreaterThan(CELL_PX * field.worldPerPx);
+        expect(camp3dRadiantMarks(null, FLAT_YARD_ORIGIN, field)).toEqual([]);
+    });
+
+    it('draws the rings beside the damp marks and redraws both on a restage', () => {
+        const radiant: FlowerState = { ...watered('bloom'), genes: '222+' };
+        const garden = new Camp3dGarden(facts(yard(flower('r', 0, radiant))), field, DAY);
+        expect(garden.markCount()).toBe(1);
+        expect(garden.ringCount()).toBe(1);
+        garden.sync({ yard: yard(flower('p', 0, watered('bloom'))), day: DAY });
+        expect(garden.ringCount()).toBe(0);
+        expect(garden.markCount()).toBe(1);
+        garden.dispose();
     });
 });

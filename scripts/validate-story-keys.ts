@@ -44,13 +44,13 @@ const RESIDENT_LINE_COUNT = 2;
 /** doc 22 §4 / home-snapshot.ts HOME_VISIBILITIES — the visit dialog's chips. */
 const HOME_VISIBILITIES = ['private', 'friends', 'public'];
 /**
- * doc 31 §2.1 / flower-genetics.ts — the garden's three closed unions. Kept
- * in step with them by hand for the reason at the top of this file: importing
- * the app's config here would drag its extensionless relative imports into a
- * node script that cannot resolve them. `flower-genetics.spec.ts` is the
- * other half of the guard, and holds each table to exactly this list.
+ * doc 31 §2.1 / flower-genetics.ts — the garden's colour and stage unions.
+ * Kept in step with them by hand for the reason at the top of this file:
+ * importing the app's config here would drag its extensionless relative
+ * imports into a node script that cannot resolve them. `flower-genetics.spec.ts`
+ * is the other half of the guard. The SPECIES are not listed here: they are
+ * rows in `flower-species.config.ts`, read by `flowerSpeciesRows()` below.
  */
-const FLOWER_SPECIES = ['daisy', 'tulip', 'pansy', 'hibiscus', 'lily'];
 const FLOWER_COLOURS = [
     'white', 'yellow', 'red', 'orange', 'gold', 'purple', 'blue', 'black',
 ];
@@ -101,6 +101,25 @@ function furnitureIds(): string[] {
 }
 
 /**
+ * Flower species and their Wild rows, read out of `flower-species.config.ts`
+ * (doc 31 §2.4: a species is a table row). A regex for `furnitureIds`'
+ * reason. The row format is the contract: each row's `id:` and `wildRow:`
+ * lines, and a count mismatch between them is a loud failure.
+ */
+function flowerSpeciesRows(): { ids: string[]; wildRows: string[] } {
+    const source = readFileSync(join(SRC, 'app', 'shared', 'config', 'flower-species.config.ts'), 'utf-8');
+    const ids = [...source.matchAll(/^\s+id: '([a-z0-9_]+)',$/gm)].map(m => m[1]);
+    const wildRows = [...source.matchAll(/^\s+wildRow: '([a-z0-9_]+)',$/gm)].map(m => m[1]);
+    if (ids.length < 5 || wildRows.length !== ids.length) {
+        fail(
+            `flower-species.config.ts yielded ${ids.length} species and ${wildRows.length} Wild rows — ` +
+                'the row scanner is stale (did `id:` or `wildRow:` change shape?)',
+        );
+    }
+    return { ids, wildRows };
+}
+
+/**
  * Emote ids, read out of the registry's own rows (doc 23 §11).
  *
  * A regex and not an import, for `furnitureIds`' reason: `emote-registry.ts`
@@ -141,6 +160,7 @@ const errors: string[] = [];
 const warnings: string[] = [];
 const fail = (msg: string) => errors.push(msg);
 const warn = (msg: string) => warnings.push(msg);
+const FLOWER_ROWS = flowerSpeciesRows();
 
 // ─── collect referenced keys ───
 
@@ -391,16 +411,17 @@ const VARIANTS = [
     // The garden (doc 31 §2.1, D4). Species, colours and stages are all
     // built from their unions (`flowerSpeciesKey` and friends), so the
     // scanner sees none of them — and the Ledger page would happily render
-    // `story.home.garden.colour.blue` as its own key to a player. Listed by
-    // hand for the same reason the furniture ids are: a sixth species or a
-    // ninth colour cannot ship without a name in three languages.
-    ...FLOWER_SPECIES.map(s => `story.home.garden.species.${s}`),
+    // `story.home.garden.colour.blue` as its own key to a player. Species
+    // come off their rows; colours and stages are listed by hand for the same
+    // reason the furniture ids are. A new species or a ninth colour cannot
+    // ship without a name.
+    ...FLOWER_ROWS.ids.map(s => `story.home.garden.species.${s}`),
     ...FLOWER_COLOURS.map(c => `story.home.garden.colour.${c}`),
     ...FLOWER_STAGES.map(s => `story.home.garden.stage.${s}`),
     // The Wild variants are `animatedProp()` rows, which the furniture
     // scanner deliberately does not match (it reads `prop(`/`placeholder(`),
     // so their display names are enumerated here instead.
-    ...FLOWER_SPECIES.map(s => `story.home.furniture.flowers_${s}_wild`),
+    ...FLOWER_ROWS.wildRows.map(row => `story.home.furniture.${row}`),
     ...PLACEMENT_REASONS.map(r => `story.home.editor.blocked.${r}`),
     ...RESIDENT_REFUSALS.map(r => `story.home.residents.refused.${r}`),
     ...DEED_REFUSALS.map(r => `story.home.deed.refused.${r}`),

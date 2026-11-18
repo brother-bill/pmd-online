@@ -124,7 +124,7 @@ Festival (doc 13 §4, §6 and §10; doc 20's lantern wall) with no code behind i
   `shared/lib/gallery/placeholder-art.ts`, surfaced in the F3 gallery's
   Placeholders tab and the home editor's "no art yet" badge).
 - **Flowers:** five species over the ten shipped bed strips, 19
-  species×color pairs (`BALANCE.flowerCrossPollination`: daisy 4, tulip 4,
+  species×color pairs (`FLOWER_SPECIES_ROWS` in `flower-species.config.ts`: daisy 4, tulip 4,
   pansy 4, hibiscus 3, lily 4), all drawn as `FLOWER_COLOUR_TINT` over the
   species' strip (`garden.ts` `flowerLook()`). `flower-genetics.ts` already
   states the landing plan: "the day the recolors land the tint table becomes
