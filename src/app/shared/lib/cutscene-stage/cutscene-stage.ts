@@ -6,6 +6,7 @@ import type { PokemonSpriteManager } from '../pokemon-sprite/pokemon-sprite-mana
 import { spriteVariantKey } from '../sprites/sprite-variant';
 import type { SpriteVariant } from '../sprites/sprite-variant';
 import { getPMDSpriteInfo } from '../pokemon-data';
+import { selectAccessories } from '../../config/accessories.config';
 import type { StageGround } from './stage-ground';
 
 /**
@@ -75,12 +76,14 @@ export type StageSort = (sprite: Phaser.GameObjects.Sprite, shadow: Phaser.GameO
 
 /**
  * Who a stage actor is, as `CutsceneStage.spawn` cast it: an id unique on
- * its stage, the species as the script named it, and its coat.
+ * its stage, the species as the script named it, its coat, and what it
+ * wears (the catalog ids the driver accepted; empty for a bare actor).
  */
 export interface StageActorCast {
     readonly id: string;
     readonly species: string;
     readonly variant: SpriteVariant;
+    readonly accessories: readonly string[];
 }
 
 /**
@@ -118,7 +121,7 @@ export class StageActor {
         /** Default walk speed in world px/sec. */
         public walkSpeed = 72,
         /** Who it is; absent, an anonymous actor no other renderer keys on. */
-        readonly cast: StageActorCast = { id: '', species: '', variant: {} },
+        readonly cast: StageActorCast = { id: '', species: '', variant: {}, accessories: [] },
         /** The stage's ground, when it has one (`StageFooting`). */
         private readonly ground?: StageGround,
         readonly footing: StageFooting = 'ground',
@@ -135,6 +138,7 @@ export class StageActor {
     frame(): StageActorFrame {
         return {
             ...this.cast,
+            accessories: [...this.cast.accessories],
             x: this.sprite.x,
             y: this.sprite.y,
             dir: this.direction,
@@ -385,6 +389,14 @@ export class CutsceneStage {
      * the player's own (a shiny hero is shiny in their story too), a peer's
      * `peerSpriteVariant` for a stand-in, absent for an NPC.
      *
+     * `opts.accessories` is what it wears: the cast member's saved look
+     * (`AppearanceService.get(rosterId)`) for the player's own hero and
+     * Partner, a peer's presence `accessories` for a stand-in, absent for an
+     * NPC. Unknown ids are dropped and one piece per slot is kept
+     * (`selectAccessories`), as everywhere else a look is drawn. Worn pieces
+     * belong to the actor, not to its species' shared manager, so a bare NPC
+     * of the same species beside it stays bare.
+     *
      * `opts.footing` is how it meets the ground (`StageFooting`): a walker by
      * default, so `at` moves to the nearest spot it can stand on when the
      * stage has ground and `at` is in a wall. It also decides `opts.depth`:
@@ -398,6 +410,7 @@ export class CutsceneStage {
             depth?: number;
             walkSpeed?: number;
             variant?: SpriteVariant;
+            accessories?: readonly string[];
             footing?: StageFooting;
         } = {},
     ): Promise<StageActor | null> {
@@ -407,6 +420,7 @@ export class CutsceneStage {
         const footing = opts.footing ?? 'ground';
         const spot = this.spotFor(at, footing);
         const driver = new PMDAnimationDriver(this.scene, manager);
+        const accessories = selectAccessories(opts.accessories ?? []).map(def => def.id);
         const { sprite, shadow } = driver.initSprites(spot.x, spot.y);
         driver.ensureAnimations();
         driver.setIdle(opts.facing ?? 'down');
@@ -419,13 +433,17 @@ export class CutsceneStage {
             sprite,
             shadow,
             opts.walkSpeed,
-            { id: String(++this.lastId), species, variant: { ...opts.variant } },
+            { id: String(++this.lastId), species, variant: { ...opts.variant }, accessories },
             this.ground,
             footing,
             footing === 'post' ? { ...spot } : undefined,
         );
         if (opts.facing) actor.direction = opts.facing;
         if (sort) actor.followFeet(sort);
+        // After the feet sort: the rig follows the body's depth on
+        // `postupdate`, so it has to listen after the sort that sets it, or a
+        // hat sorts a frame behind its wearer on every row a walk crosses.
+        driver.setAccessories(accessories);
         this.actors.add(actor);
         return actor;
     }

@@ -1,3 +1,4 @@
+import { PmdHomeSchema } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
 import { HOME_TIER_COUNT } from '../../config/home.config';
@@ -10,12 +11,15 @@ import {
 import {
     MAX_NAME_LENGTH,
     MAX_PLACED_PER_ROOM,
+    MAX_RESIDENT_ACCESSORIES,
     MAX_SNAPSHOT_RESIDENTS,
     MAX_SNAPSHOT_ROOMS,
     MAX_TILESET_LENGTH,
     boundHomeSnapshot,
+    homeResidentSnap,
     homeSnapshotBytes,
     normalizeVisibility,
+    publishableHomeSnapshot,
     sanitizeHomeSnapshot,
     sanitizePlaced,
 } from './home-snapshot';
@@ -332,6 +336,77 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
             residents: ['Chansey', '', 7],
         })!;
         expect(out.residents).toEqual([{ species: 'Chansey', shiny: false }]);
+    });
+
+    it("carries a resident's worn look, as catalog ids one a slot", () => {
+        const out = sanitizeHomeSnapshot({
+            ...validSnapshot(),
+            residents: [{ species: 'Bidoof', shiny: true, accessories: ['gold-pendant', 'straw-hat'] }],
+        })!;
+        // Catalog order, whatever order the sender listed them in.
+        expect(out.residents).toEqual([
+            { species: 'Bidoof', shiny: true, accessories: ['straw-hat', 'gold-pendant'] },
+        ]);
+    });
+
+    it('loads a resident from before the look as bare, with no field at all', () => {
+        const out = sanitizeHomeSnapshot(validSnapshot())!;
+        expect(out.residents[0]).toEqual({ species: 'Bidoof', shiny: false });
+        expect('accessories' in out.residents[0]).toBe(false);
+    });
+
+    it.each([
+        ['an unknown id', ['https://evil.example/hat.png', 'not-a-piece']],
+        ['a comma string', 'straw-hat,gold-pendant'],
+        ['a number', 7],
+        ['an object', { hat: 'straw-hat' }],
+        ['non-strings', [7, null, { id: 'straw-hat' }]],
+    ])('draws a resident whose look is %s as bare', (_label, accessories) => {
+        const out = sanitizeHomeSnapshot({
+            ...validSnapshot(),
+            residents: [{ species: 'Bidoof', shiny: false, accessories }],
+        })!;
+        expect(out.residents).toEqual([{ species: 'Bidoof', shiny: false }]);
+    });
+
+    it('keeps one piece a slot and reads no further than a slot each', () => {
+        const out = sanitizeHomeSnapshot({
+            ...validSnapshot(),
+            residents: [{ species: 'Bidoof', shiny: false, accessories: ['ribbon-hat', 'straw-hat', 'ribbon-hat'] }],
+        })!;
+        expect(out.residents[0].accessories).toEqual(['straw-hat']);
+
+        const flood = Array.from({ length: 500 }, () => 'straw-hat');
+        const long = sanitizeHomeSnapshot({
+            ...validSnapshot(),
+            residents: [{ species: 'Bidoof', shiny: false, accessories: [...flood, 'gold-pendant'] }],
+        })!;
+        // The neck piece sits past the bound, so it is never read.
+        expect(long.residents[0].accessories).toEqual(['straw-hat']);
+        expect(MAX_RESIDENT_ACCESSORIES).toBe(3);
+    });
+
+    it('builds a host resident the way the sanitiser reads it back', () => {
+        expect(homeResidentSnap({ species: 'Eevee', shiny: null })).toEqual({ species: 'Eevee', shiny: false });
+        expect(homeResidentSnap({ species: 'Eevee' }, ['unknown'])).toEqual({ species: 'Eevee', shiny: false });
+        const dressed = homeResidentSnap({ species: 'Eevee', shiny: true }, ['gold-pendant', 'ribbon-hat']);
+        expect(dressed).toEqual({ species: 'Eevee', shiny: true, accessories: ['ribbon-hat', 'gold-pendant'] });
+        expect(sanitizeHomeSnapshot({ ...validSnapshot(), residents: [dressed] })!.residents).toEqual([dressed]);
+    });
+
+    it("uploads residents without their looks, which api-time's home schema refuses", () => {
+        const bare = validSnapshot();
+        expect(publishableHomeSnapshot(bare)).toBe(bare);
+        const dressed: HomeSnapshot = {
+            ...bare,
+            residents: [homeResidentSnap({ species: 'Eevee', shiny: true }, ['straw-hat'])],
+        };
+        const upload = publishableHomeSnapshot(dressed);
+        expect(upload.residents).toEqual([{ species: 'Eevee', shiny: true }]);
+        expect(PmdHomeSchema.safeParse(upload).success).toBe(true);
+        expect(PmdHomeSchema.safeParse(dressed).success).toBe(false);
+        // The live snapshot keeps them.
+        expect(dressed.residents[0].accessories).toEqual(['straw-hat']);
     });
 
     it('defaults an unknown tier and visibility to the safe end', () => {
