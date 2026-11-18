@@ -83,6 +83,7 @@ import type {
     PeerVfxHit,
     PeerItemAction,
     PlotDirtyPayload,
+    GardenWaterPayload,
     ReplicatedHit,
     ResolvedStrike,
     RunStartPayload,
@@ -2439,6 +2440,18 @@ export function parsePlotDirty(raw: unknown): PlotDirtyPayload | null {
     const slot = int(raw['slot'], 0, FRIEND_PLOT_CONFIG.maxPlotsPerHome - 1);
     const version = int(raw['version'], 0, Number.MAX_SAFE_INTEGER);
     return slot === null || version === null ? null : { slot, version };
+}
+
+/**
+ * A visitor's `gardenWater` request: a room id and an instance id, each a
+ * bounded non-empty label, nothing else. The owner looks both up in its own
+ * layout, so a forged id waters nothing.
+ */
+export function parseGardenWater(raw: unknown): GardenWaterPayload | null {
+    if (!isRecord(raw)) return null;
+    const roomId = id(raw['roomId']);
+    const instanceId = id(raw['instanceId']);
+    return roomId === null || instanceId === null ? null : { roomId, instanceId };
 }
 
 // ─── party invites (doc 50 §7a.2) ───

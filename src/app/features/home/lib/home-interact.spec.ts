@@ -86,7 +86,8 @@ describe('HOME_INTERACT — the verb table', () => {
                 expect(spec.nameKey).toBeNull();
                 continue;
             }
-            expect(spec.nameKey).toMatch(/^story\.home\.interact\.verb\.[a-z]+$/);
+            // The garden's own verbs (v2's `pull`) are named in the garden's keys.
+            expect(spec.nameKey).toMatch(/^story\.home\.(interact|garden)\.verb\.[a-z]+$/);
         }
     });
 
@@ -102,6 +103,8 @@ describe('HOME_INTERACT — the verb table', () => {
         expect(HOME_INTERACT.craft.visitor).toBe(true);
         // A pickup stamps the OWNER's camp (#3303 step 6).
         expect(HOME_INTERACT.pickup.visitor).toBe(false);
+        // Pulling weeds clears a cell of the OWNER's garden (v2).
+        expect(HOME_INTERACT.pull.visitor).toBe(false);
     });
 
     it('carries the pickup row the camp anchors prompt with (#3303 step 6)', () => {
@@ -420,5 +423,16 @@ describe('crafting stations — the `station:` hook', () => {
         });
         expect(homeCraftingOpening(getFurnitureDef('tool_rack')!, [room([])])).toBeUndefined();
         expect(homeCraftingOpening(getFurnitureDef('chess_table')!, [room([])])).toBeUndefined();
+    });
+});
+
+describe('the weeds pull verb (v2, doc 31 §2.4)', () => {
+    it('offers Pull on both weed patches, to the owner, and refuses a visitor out loud', () => {
+        for (const id of ['weeds', 'weeds_clover']) {
+            const found = resolveHomeInteract(room([at(id, 2, 2)], 'yard'), { x: 2, y: 2 }, OWNER);
+            expect(found).toMatchObject({ kind: 'verb', target: { verb: { verb: 'pull', nameKey: 'story.home.garden.verb.pull' } } });
+            expect(resolveHomeInteract(room([at(id, 2, 2)], 'yard'), { x: 2, y: 2 }, VISITOR))
+                .toMatchObject({ kind: 'refused', lineKey: VISITOR_REFUSAL_KEY });
+        }
     });
 });

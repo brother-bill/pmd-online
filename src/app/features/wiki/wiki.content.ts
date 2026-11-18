@@ -1405,7 +1405,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'flowers', title: 'Growing flowers',
         summary: 'Water flowers, leave room for seedlings, and breed new colors.',
-        sources: ['src/app/shared/lib/garden/garden.ts', 'src/app/shared/config/flower-genetics.ts'],
+        sources: [
+            'src/app/shared/lib/garden/garden.ts',
+            'src/app/shared/config/flower-genetics.ts',
+            'src/app/shared/lib/garden/garden-tools.ts',
+            'src/app/shared/lib/garden/garden-tend.ts',
+        ],
         topics: [
             { title: 'A day in the garden', paragraphs: [
                 'Carry a Watering Can and water each flower once a game day. The day turns at 2 AM US Eastern for everyone.',
@@ -1421,6 +1426,32 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 headings: ['Species', 'Colors', 'Hybrid'],
                 rows: Object.values(FLOWER_SPECIES_DEFS).map(def => [def.id, def.colours.join(', '), def.hybrids.join(', ') || 'None']),
             } },
+            { title: 'Tending a flower', paragraphs: [
+                'Walk up to a flower and press the button. If there is more to do than water, you choose from a list.',
+                'Pick a bloom to keep it. Blooms are crafting materials, sorted by color. The plant goes back to a bud and flowers again after a watered day.',
+                'A Shovel digs a flower up whole, genes and all, so you can plant it somewhere else. Without one, the decoration editor will not move a flower.',
+                'With a Shovel, a seed can go into a seed bag instead. The bag keeps its genes until you plant it. The Team Log lists your seed bags.',
+                'Compost helps a seed, sprout or bud grow one step. Each flower takes one a day. Compost does not water.',
+            ] },
+            { title: 'Watering cans', paragraphs: [
+                'The plain can waters one flower. A Copper can also waters the flowers around it and helps breeding a little.',
+                'A Gold can helps breeding more, and it is the only way to start a radiant flower.',
+            ] },
+            { title: 'Weeds', paragraphs: [
+                'A flower left dry for days can sprout weeds next to it. Weeds take up space but do not spread.',
+                'Pull weeds for Plant Fiber. Some patches hide a four-leaf clover, and you can see which ones before you pull.',
+            ] },
+            { title: 'Friends, residents and seasons', paragraphs: [
+                'A friend visiting your camp can water your flowers with their own can. Care from friends helps those flowers breed that night.',
+                'Residents help in their own way. Grass types water a thirsty flower at night. Bug types help flowers breed. Combee leave honey beside a garden in bloom.',
+                'Spring helps breeding and winter slows it. Summer brings more weeds and winter none. Autumn hides more clovers.',
+                'No mix of help pushes the breeding chance past a set limit.',
+            ] },
+            { title: 'Radiant flowers', paragraphs: [
+                'Radiant is a sparkle, not a color. A flower with the hybrid genes, watered with the Gold can, can give a radiant seed when it breeds or copies itself.',
+                'A radiant flower that copies itself stays radiant. A cross never passes it on.',
+                'The first radiant bloom of each species pays Play Yard tickets once, and the Garden Ledger marks it.',
+            ] },
             { title: 'Rewards', paragraphs: [
                 `The Garden Ledger records each first bloom. A hybrid’s first bloom pays ${BALANCE.flowerHybridTickets} Play Yard tickets. Every color of a species unlocks its Wild variant at Wares.`,
             ] },

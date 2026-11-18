@@ -6,7 +6,8 @@ import type { WalkPickupFrame } from '../../services/walk-frame';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { dressingHasFire } from '../../config/camp-dressing.config';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
-import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
+import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/furniture-registry';
+import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { pickupModelId } from '../../../../shared/config/model-registry';
@@ -34,6 +35,7 @@ import {
 } from '../home/home-3d-layout';
 import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../home/home-3d-room';
 import { CampFire } from './camp-3d-fire';
+import { dressFlowerModel, type PetalsMaterialSource } from './camp-3d-flower';
 import type { CampTimeOfDay } from './camp-3d-look';
 import type { CampHeightfield } from './camp-heightfield';
 
@@ -70,6 +72,8 @@ export interface Camp3dModelSlot {
      * a model's front faces +Z at 0, and `rot × 90` is a pre-doc-73 layout's.
      */
     readonly heading: number;
+    /** The footprint in whole cells at the quarter-turn: a flower bed stands one plant on each. */
+    readonly cells: { readonly w: number; readonly h: number };
 }
 
 /** How a standing model was asked for: its slots in order, where it stands, and whether it is still wanted. */
@@ -160,7 +164,11 @@ function yardModelSlot(
     if (!id || !def) return null;
     const footprint = footprintSize(def, item);
     const centre = field.toWorld(origin.x + (item.x + footprint.w / 2) * CELL_PX, origin.y + (item.y + footprint.h / 2) * CELL_PX);
-    return { id, x: centre.x, y: centre.y, z: centre.z, rot: item.rot, heading: poseHeading(item) };
+    return {
+        id, x: centre.x, y: centre.y, z: centre.z, rot: item.rot, heading: poseHeading(item),
+        // Whole cells, at the nearest quarter-turn: a bed stands one plant on each.
+        cells: rotatedFootprint(def, item.rot),
+    };
 }
 
 /**
@@ -281,7 +289,9 @@ export function liftCardNormals(geometry: THREE.BufferGeometry): void {
  *   model the placeholder stands, as it always did. `settled()` says when
  *   every first ask has been answered.
  * - Yard pieces are the room's cards, boxes and floor decals. A flower is
- *   tinted and sized by `flowerLook`.
+ *   tinted and sized by `flowerLook`; a flower's model has its petals
+ *   tinted, its head posed for a bud or a wilt and one plant on each cell
+ *   of its bed (`dressFlowerModel`).
  * - Ground pickups (`PlotFrame.pickups`, synced every draw) are their
  *   material's `item/` picture on a standing card, feet on the node.
  * - The house is the authored facade (one unlit plane for both sheets), or
@@ -317,6 +327,23 @@ export class Camp3dProps {
     /** The placeholders held out of the group meanwhile. */
     private readonly held = new Set<THREE.Object3D>();
     private disposed = false;
+    /**
+     * The tinted petals materials (`dressFlowerModel`), one per source
+     * material and colour, shared by every flower that wears it. The props
+     * own these copies, so `dispose` frees them; the sources stay the
+     * library's.
+     */
+    private readonly petals = new Map<string, THREE.Material>();
+    private readonly petalsMaterial: PetalsMaterialSource = (source, tint) => {
+        const key = `${source.uuid}:${tint}`;
+        let material = this.petals.get(key);
+        if (!material) {
+            material = source.clone();
+            (material as THREE.MeshStandardMaterial).color?.multiply(new THREE.Color(tint));
+            this.petals.set(key, material);
+        }
+        return material;
+    };
 
     constructor(
         facts: PlotFacts,
@@ -353,7 +380,12 @@ export class Camp3dProps {
                 this.swapIn(model.id, mesh, standing => {
                     standing.position.set(model.x, model.y, model.z);
                     standing.rotation.y = headingYaw(model.heading);
-                    if (flower) standing.userData['flower'] = flower.stage;
+                    if (flower) {
+                        standing.userData['flower'] = flower.stage;
+                        // The petals tinted, the head posed for a bud or a
+                        // wilt, one plant a cell (`dressFlowerModel`).
+                        dressFlowerModel(standing, flower, flowerSpeciesOf(piece.furnitureId), model.cells, this.petalsMaterial);
+                    }
                 }, undefined, true);
             }
         }
@@ -565,6 +597,8 @@ export class Camp3dProps {
         for (const placeholder of this.held) disposeObject(placeholder);
         this.held.clear();
         this.shadows?.dispose();
+        for (const material of this.petals.values()) material.dispose();
+        this.petals.clear();
         for (const fire of this.fires) fire.dispose();
         this.fires.length = 0;
         disposeObject(this.group);

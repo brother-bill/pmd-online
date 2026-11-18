@@ -16,8 +16,8 @@ import type { PeerPresence } from '../../multiplayer/services/party-session.serv
 import type { HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
 import { FriendPlotsService } from './friend-plots.service';
 import type { FriendPlotsRead } from './friend-plots.service';
-import { parsePlotDirty } from '../../multiplayer/lib/parse';
-import type { PlotDirtyPayload } from '../../multiplayer/lib/protocol';
+import { parseGardenWater, parsePlotDirty } from '../../multiplayer/lib/parse';
+import type { GardenWaterPayload, PlotDirtyPayload } from '../../multiplayer/lib/protocol';
 
 /**
  * Two peers, in memory, over the `floor-sim.spec.ts` pattern (doc 22 §11):
@@ -66,12 +66,21 @@ class Bus {
         this.hints.push({ from, to, body });
         this.inboxes.get(to)?.deliverHint(from, JSON.parse(JSON.stringify(body)));
     }
+
+    /** Every `gardenWater` request, likewise addressed (v2). */
+    readonly waters: { from: string; to: string; body: unknown }[] = [];
+
+    water(from: string, to: string, body: unknown): void {
+        this.waters.push({ from, to, body });
+        this.inboxes.get(to)?.deliverWater(from, JSON.parse(JSON.stringify(body)));
+    }
 }
 
 /** A `PartySessionService` with the same surface and none of the network. */
 class FakeSession {
     onHomeSnap?: (payload: unknown, fromPeerId: string) => void;
     onPlotDirty?: (payload: PlotDirtyPayload, fromPeerId: string) => void;
+    onGardenWater?: (payload: GardenWaterPayload, fromPeerId: string) => void;
     private status: Record<string, unknown> = { location: 'hub', homeOwner: '' };
 
     constructor(
@@ -121,6 +130,17 @@ class FakeSession {
     deliverHint(fromPeerId: string, payload: unknown): void {
         const hint = parsePlotDirty(payload);
         if (hint) this.onPlotDirty?.(hint, fromPeerId);
+    }
+
+    sendGardenWater(payload: GardenWaterPayload, toPeerId: string): boolean {
+        this.bus.water(this.selfId, toPeerId, payload);
+        return true;
+    }
+
+    /** Parsed first, as the real session does. */
+    deliverWater(fromPeerId: string, payload: unknown): void {
+        const request = parseGardenWater(payload);
+        if (request) this.onGardenWater?.(request, fromPeerId);
     }
 
     /** Simulate quitting the game: presence stops, peers stop seeing us. */
@@ -617,6 +637,55 @@ describe('two-peer home visiting (doc 22 §6.1, T2c acceptance)', () => {
             await visitor.store.begin({ kind: 'async', userId: '1', teamName: 'Owner Team' });
             visitor.store.notifyPlotSaved(0, 5);
             expect(bus.hints).toEqual([]);
+        });
+    });
+
+    describe('a friend\'s water (v2, doc 31 §2.4)', () => {
+        let now: number;
+        let granted: [string, string, string][];
+
+        beforeEach(() => {
+            now = 1_000_000;
+            vi.spyOn(Date, 'now').mockImplementation(() => now);
+            granted = [];
+            for (const peer of [owner, visitor, bystander]) {
+                peer.session.onGardenWater = (payload, from) =>
+                    (peer.store as unknown as {
+                        receiveGardenWater(p: GardenWaterPayload, f: string): void;
+                    }).receiveGardenWater(payload, from);
+            }
+            owner.store.setVisitorWaterHandler((roomId, instanceId, visitorId) => granted.push([roomId, instanceId, visitorId]));
+        });
+
+        it('a visitor on the plot asks its owner, and only its owner, to water', async () => {
+            const visit = visitor.store.begin({ kind: 'live', peerId: owner.id, teamName: 'Owner Team' });
+            await hostTick(owner);
+            await visit;
+            expect(visitor.store.sendGardenWater('yard', 'flowers_town_1-1')).toBe(true);
+            expect(bus.waters).toEqual([{ from: visitor.id, to: owner.id, body: { roomId: 'yard', instanceId: 'flowers_town_1-1' } }]);
+            expect(granted).toEqual([['yard', 'flowers_town_1-1', visitor.id]]);
+        });
+
+        it('takes one request a visitor per window, and none from a peer who is not on the plot or is garbage', async () => {
+            const visit = visitor.store.begin({ kind: 'live', peerId: owner.id, teamName: 'Owner Team' });
+            await hostTick(owner);
+            await visit;
+            visitor.store.sendGardenWater('yard', 'a');
+            visitor.store.sendGardenWater('yard', 'b');
+            expect(granted).toHaveLength(1);
+            now += BALANCE.gardenV2.visitorWaterMinMs;
+            visitor.store.sendGardenWater('yard', 'b');
+            expect(granted).toHaveLength(2);
+
+            bystander.session.sendGardenWater({ roomId: 'yard', instanceId: 'a' }, owner.id);
+            visitor.session.sendGardenWater({ roomId: '', instanceId: 'a' } as never, owner.id);
+            expect(granted).toHaveLength(2);
+        });
+
+        it('an async visit has nobody to ask', async () => {
+            await visitor.store.begin({ kind: 'async', userId: '1', teamName: 'Owner Team' });
+            expect(visitor.store.sendGardenWater('yard', 'a')).toBe(false);
+            expect(bus.waters).toEqual([]);
         });
     });
 });

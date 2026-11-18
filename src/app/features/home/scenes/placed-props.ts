@@ -21,6 +21,16 @@ import {
 } from '../../../shared/lib/home-draw/furniture-draw';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { flowerLook } from '../../../shared/lib/garden/garden';
+import type { FlowerLook } from '../../../shared/lib/garden/garden';
+import {
+    FLOWER_STRIP_FRAME_COUNT,
+    flowerStripBox,
+    flowerStripFrame,
+    flowerStripFrameName,
+    flowerStripHasPetals,
+    flowerStripKeysFor,
+    radiantSparkleSpot,
+} from '../lib/flower-strip';
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import { registerDistrictArt } from '../../../core/scenes/district-kit/district-lighting';
 
@@ -156,6 +166,17 @@ export function drawPlacedItem(
     // come out of `flowerLook`, which is pure — this file only paints them.
     const look = flowerLook(item, options.gardenDay);
 
+    // A flower on its species' stage strips (v2, the art order's §2): the
+    // stage's frame of the base strip as drawn, and the same frame of the
+    // white petals strip tinted with the flower's colour over it. The base
+    // is never tinted, so a red rose has green leaves. Until the base strip
+    // has loaded, the bed falls through to its own row art below.
+    const strip = look ? flowerStripKeysFor(item.furnitureId) : null;
+    if (look && strip && scene.textures.exists(strip.base)) {
+        out.push(...drawFlowerStrip(options, def, item, look, strip, depth));
+        return out;
+    }
+
     const animated = def.animated ? options.animatedProp?.(def) : null;
     if (animated) {
         const scale = look?.scale ?? 1;
@@ -182,6 +203,9 @@ export function drawPlacedItem(
         registerDistrictArt(scene, { sprite, kind: 'actor' });
         out.push(sprite);
         if (look?.damp) out.push(...drawWaterMark(options, box, depth, look.glint));
+        if (look?.radiant) {
+            out.push(drawRadiantSparkle(scene, radiantSparkleSpot(box), depth));
+        }
         return out;
     }
 
@@ -271,6 +295,79 @@ export function drawPlacedItem(
     if (look?.damp) out.push(...drawWaterMark(options, box, depth, look.glint));
     return out;
 }
+
+/**
+ * One flower drawn from its stage strips: the base frame, the tinted petals
+ * frame over it (seed and sprout have none), the water mark, and the radiant
+ * sparkle. Both frames share one feet-anchored box (`flowerStripBox`), so the
+ * petals land on the stem they were drawn for.
+ */
+function drawFlowerStrip(
+    options: PlacedPropOptions,
+    def: FurnitureDef,
+    item: PlacedItem,
+    look: FlowerLook,
+    strip: { base: string; petals: string },
+    depth: number,
+): Phaser.GameObjects.GameObject[] {
+    const { scene } = options;
+    const box = flowerStripBox(def, item, options.origin);
+    const frame = flowerStripFrameName(flowerStripFrame(look.stage));
+    const out: Phaser.GameObjects.GameObject[] = [];
+    const layer = (key: string, tint: number | null, at: number): void => {
+        ensureFlowerStripFrames(scene.textures.get(key));
+        const image = scene.add
+            .image(box.x, box.y, key, frame)
+            .setOrigin(0.5, 1)
+            .setDisplaySize(box.size, box.size)
+            .setDepth(at);
+        if (tint !== null) image.setTint(tint);
+        // The semantic tint is captured before outdoor lighting composes it.
+        registerDistrictArt(scene, { sprite: image, kind: 'actor' });
+        out.push(image);
+    };
+    layer(strip.base, null, depth);
+    if (flowerStripHasPetals(look.stage) && scene.textures.exists(strip.petals)) {
+        layer(strip.petals, look.tint, depth + 0.0005);
+    }
+    const markBox = { x: box.x, y: box.y, w: box.size, h: box.size, feet: box.feet };
+    if (look.damp) out.push(...drawWaterMark(options, markBox, depth, look.glint));
+    if (look.radiant) out.push(drawRadiantSparkle(scene, radiantSparkleSpot(markBox), depth));
+    return out;
+}
+
+/** Cut a stage strip's five frames once per texture (`flowerStripFrameName`). */
+export function ensureFlowerStripFrames(texture: Phaser.Textures.Texture): void {
+    const base = texture.get();
+    const frames = FLOWER_STRIP_FRAME_COUNT;
+    const w = base.cutWidth / frames;
+    for (let frame = 0; frame < frames; frame++) {
+        const name = flowerStripFrameName(frame);
+        if (!texture.has(name)) texture.add(name, base.sourceIndex, base.cutX + frame * w, base.cutY, w, base.cutHeight);
+    }
+}
+
+/**
+ * The radiant mark in 2D (v2): a small gold four-point star over the flower
+ * head. It is a SHAPE, so a radiant flower never differs by colour alone
+ * (WCAG 1.4.1), and it is still, so there is nothing for reduced motion to
+ * stop. Named for `__pmdTestApi.sceneSprites('garden-radiant')`.
+ */
+function drawRadiantSparkle(
+    scene: Phaser.Scene,
+    spot: { x: number; y: number; size: number },
+    depth: number,
+): Phaser.GameObjects.GameObject {
+    return scene.add
+        .star(spot.x, spot.y, 4, spot.size * 0.18, spot.size * 0.5, RADIANT_SPARKLE_FILL)
+        .setStrokeStyle(0.5, RADIANT_SPARKLE_EDGE)
+        .setName(RADIANT_MARK_NAME)
+        .setDepth(depth + 0.002);
+}
+
+const RADIANT_SPARKLE_FILL = 0xffe27a;
+const RADIANT_SPARKLE_EDGE = 0x8a5a12;
+const RADIANT_MARK_NAME = 'garden-radiant';
 
 /**
  * The "this one drank today" mark, in its two sizes.

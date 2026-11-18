@@ -61,6 +61,7 @@ import type { GardenSeedBag } from '../../../shared/types/records/garden';
 import { resetGardenRoom } from '../lib/garden-debug';
 import { freshSeed } from '../../../shared/lib/util/rng';
 import { isRecord } from '../../../shared/lib/util/is-record';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 
 /**
  * The garden's day roll and its watering can (design doc 31 §2.1, ticket D4)
@@ -205,6 +206,17 @@ export class GardenService {
     private readonly editor = inject(HomeEditorStore);
     private readonly visits = inject(HomeVisitStore);
     private readonly residents = inject(HomeResidentsService);
+    private readonly crashReports = inject(CrashReportService);
+
+    constructor() {
+        // A friend's water (v2): the visit store hears the party message and
+        // hands each accepted request here. A plain hand-off, no listener of
+        // this service's own: the wire is armed by `HomeVisitStore.installHost`.
+        this.visits.setVisitorWaterHandler((roomId, instanceId, visitorId) => {
+            void this.waterForVisitor(roomId, instanceId, visitorId)
+                .catch(this.crashReports.reportRejection('GardenService.waterForVisitor'));
+        });
+    }
 
     /**
      * The F3 Garden panel's weather (owner request 2026-11-04). Session only,
@@ -258,6 +270,11 @@ export class GardenService {
     /** Is there a Shovel in the bag? What digging a flower up whole needs (v2). */
     async hasShovel(): Promise<boolean> {
         return (await this.bagIds()).has(SHOVEL_ITEM_ID);
+    }
+
+    /** Is there Compost in the bag (and a row for it)? What the Compost verb needs (v2). */
+    async hasCompost(): Promise<boolean> {
+        return !!getItemDef(COMPOST_ITEM_ID) && (await this.bagIds()).has(COMPOST_ITEM_ID);
     }
 
     /** Catch up every missed daily boundary before drawing or watering. */

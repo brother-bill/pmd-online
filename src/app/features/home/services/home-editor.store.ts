@@ -27,7 +27,7 @@ import {
     swatchRef,
 } from '../../../shared/config/swatch-registry';
 import type { SwatchDef, SwatchRef } from '../../../shared/config/swatch-registry';
-import { isFlowerRow } from '../../../shared/config/flower-genetics';
+import { SHOVEL_ITEM_ID, isFlowerRow } from '../../../shared/config/flower-genetics';
 import { initialFlowerState, sanitizeFlowerState } from '../../../shared/lib/garden/garden';
 import { headingPose, isGardenPiece, placementCoord, quantizeTile } from '../../../shared/lib/home-snapshot/placement-pose';
 import { headingToQuarterTurn, normalizeHeading } from '../../../shared/lib/grid/heading';
@@ -254,6 +254,16 @@ export class HomeEditorStore {
      * the piece where it was.
      */
     private readonly _lifted = signal<Placement | null>(null);
+    /**
+     * Does the bag hold a Shovel (v2)? Read with the palette
+     * (`refreshCatalogue`), because `lift` is sync: moving a flower whole
+     * takes a Shovel, and without one a flower is refused (Pick it, or Store
+     * it, instead). With one, the lift below already keeps the flower's
+     * state, which IS the transplant.
+     */
+    private readonly _hasShovel = signal(false);
+    readonly hasShovel = this._hasShovel.asReadonly();
+
     /** Is the piece in hand one lifted off the floor (a move), not a palette take? */
     readonly lifting = computed(() => this._lifted() !== null);
     readonly heldFurnitureId = this._held.asReadonly();
@@ -843,6 +853,10 @@ export class HomeEditorStore {
             return false;
         }
         const def = getFurnitureDef(target.furnitureId);
+        if (isFlowerRow(target.furnitureId) && !this._hasShovel()) {
+            this.refuse('story.home.garden.refused.no-shovel');
+            return false;
+        }
         if (this.carriesLoad(room, target)) {
             this.refuse('story.home.editor.lift-loaded', def?.nameKey);
             return false;
@@ -1684,6 +1698,7 @@ export class HomeEditorStore {
         for (const entry of bag) {
             counts.set(entry.itemId, (counts.get(entry.itemId) ?? 0) + entry.qty);
         }
+        this._hasShovel.set(bag.some(entry => entry.itemId === SHOVEL_ITEM_ID && entry.qty > 0));
         // The loan (doc 22 §6.4): what stands on a friend's plot is still in
         // the storeroom, and is not free to place twice. A plot editor counts
         // its own deed from the working copy, which is newer than the list.

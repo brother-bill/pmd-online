@@ -4025,6 +4025,12 @@ export const BALANCE = {
          */
         visitorBreedBonus: 0.1,
         visitorBonusMax: 2,
+        /**
+         * The owner takes at most one `gardenWater` request per visitor in
+         * this window (a party message, doc 31 §2.4); a flood is dropped,
+         * never queued. The water itself is once a flower a day anyway.
+         */
+        visitorWaterMinMs: 1000,
         /** No stack of bonuses takes a breed or clone roll past this. */
         breedChanceCap: 0.6,
         /**

@@ -213,6 +213,22 @@ export interface PlotDirtyPayload {
 }
 
 /**
+ * A visitor watered a flower on the plot they are visiting live (v2, doc 31
+ * §2.4), told to the OWNER only — party-only, targeted, and never on Zosma's
+ * `WORLD_ACTIONS`. A REQUEST, not a write (MP-1): the owner's client checks
+ * the sender is standing on its plot and that the bed is a flower, then
+ * waters it and counts the friend (`GardenService.waterForVisitor`). The id
+ * is inside Trystero's 12-byte cap.
+ */
+export const GARDEN_WATER_ACTION = 'gardenWater';
+
+export interface GardenWaterPayload {
+    [key: string]: string;
+    roomId: string;
+    instanceId: string;
+}
+
+/**
  * Sparring opener (design doc 25 §6), broadcast runStart-style rather than
  * as a seq-numbered floor event: every seat needs the seed, ruleset and
  * seat order BEFORE the arena floor exists, exactly like a shared-seed run

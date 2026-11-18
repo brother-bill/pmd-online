@@ -88,7 +88,7 @@ export type FurnitureCategory =
  * `CampPickupsService.available()`. It is in the union so its name and its
  * visitor rule live in `HOME_INTERACT` beside the others.
  */
-export type InteractVerb = 'sit' | 'sleep' | 'read' | 'chest' | 'water' | 'play' | 'craft' | 'pickup';
+export type InteractVerb = 'sit' | 'sleep' | 'read' | 'chest' | 'water' | 'play' | 'craft' | 'pickup' | 'pull';
 
 /**
  * Price band (doc 22 §9) — the numbers themselves live in BALANCE.
@@ -827,8 +827,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // dies to a `Weeds` prop"). It is a real placement, not a deletion: the
     // slot stays yours and the yard keeps its shape, so what you come home to
     // is a patch that needs clearing rather than a gap where a flower used to
-    // be. `shopWeight: 0` — nobody sells weeds — and it is the one `plants`
-    // row with no `water` verb, because watering weeds is not a mechanic.
+    // be. `shopWeight: 0` — nobody sells weeds. Its verb is `pull` (v2), not
+    // `water`, because watering weeds is not a mechanic: pulling clears the
+    // cell and pays Plant Fiber (`GardenService.pullWeeds`).
     //
     // Art: the dump has no weed sheet; `Weeds_Patch.None` is the PixelLab
     // patch of 2026-10-04.
@@ -838,6 +839,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'floor',
         rotations: 1,
         walkable: true,
+        interact: 'pull',
         outdoors: true,
         category: 'plants',
         size: 'decor',
@@ -851,6 +853,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // 2026-11-18): neglect sprouts one instead of plain weeds with
     // `BALANCE.gardenV2.weeds.luckyCloverChance`, and pulling it pays a Lucky
     // Clover. Its own art, so a player can see which patch is worth pulling.
+    // The same `pull` verb as the plain patch.
     // Art: `Weeds_Clover.None`, PixelLab, a 32×32 frame drawn at half size on
     // one cell like the weeds beside it; it stands three px above the frame's
     // bottom edge.
@@ -861,6 +864,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'floor',
         rotations: 1,
         walkable: true,
+        interact: 'pull',
         outdoors: true,
         category: 'plants',
         size: 'decor',

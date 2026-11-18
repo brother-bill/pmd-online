@@ -392,6 +392,20 @@ export const CAMP_3D = {
      * on 2026-11-04: the garden's damp marks (`camp-3d-garden.ts`), one
      * instanced draw for every flower watered today, kept from GTAO.
      */
+    /**
+     * A flower model's poses (the art order's §3): every species ships one
+     * bloom model, and its bud and wilt are that model with its `head` node
+     * posed. A bud scales the head toward its pivot; a wilt tips it forward
+     * (toward +Z, the camera) by `wiltDegrees`. A species whose plant has
+     * several heads under one pivot (`clusterSpecies`) tips by
+     * `wiltDegreesCluster`, so the heads do not swing through the leaves.
+     */
+    flowerPose: {
+        budHeadScale: 0.4,
+        wiltDegrees: 35,
+        wiltDegreesCluster: 15,
+        clusterSpecies: ['daisy', 'cosmos', 'pansy', 'gracidea', 'windflower', 'tulip', 'lavender'],
+    },
     drawBudget: {
         full: { main: 72, shadow: 41, ao: 18 },
         light: { main: 72, shadow: 0, ao: 0 },
