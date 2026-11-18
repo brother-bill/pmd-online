@@ -28,11 +28,14 @@ describe('ammunition auto-aim', () => {
         // The ammunition ladder, cheapest to dearest (catalogue pass
         // 2026-09-20 added the two ENDS: Geo Pebble and Golden Thorn).
         expect([...ammunition].map(item => item.id).sort()).toEqual([
+            'cacnea_spike',
+            'corsola_twig',
             'geo_pebble',
             'golden_thorn',
             'gravelerock',
             'iron_thorn',
             'silver_spike',
+            'stick',
         ]);
         // Poké is a currency pile and a Blast Seed is eaten as well as
         // thrown — neither is throw-ONLY, which is what this derivation is.

@@ -658,6 +658,7 @@ export const NOT_A_BOX: Readonly<Record<string, string>> = {
     sign: 'a sign on a post',
     sign_crossroads: 'a signpost',
     mission_board: 'a board on posts',
+    outlaw_board: 'a board on posts',
     cafe_menu_board: 'an easel board',
 };
 
@@ -844,6 +845,11 @@ export const BOX_CUT_REJECTED: Readonly<Record<string, string>> = {
     // front-on card instead (Winter_Present_Front, 2026-10-16).
     winter_present: 'the only cut found is the base line: the front-on gift and its bow would lie flat, so it stays a card',
     market_stall: 'an awning on posts over an open counter: no line runs across, and a box would close the stall',
+    // Crafting v2 (2026-11-18), judged on its box-cut panel.
+    gummi_jar_shelf: 'the cut is the upper shelf board: the top row of jars would lie flat as the top',
+    treasure_chest_deluxe: 'no cut found: drawn corner-on, with no straight line across the lid',
+    kecleon_wares_crate: 'no cut found: drawn corner-on, the top and the side meeting in a shade step',
+    apple_display: 'no cut found: the apples heap over the rim, so no line runs across',
 };
 
 // ─── the report ───

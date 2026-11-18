@@ -989,9 +989,9 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'golden_thorn', name: 'Golden Thorn', category: 'throwable', texture: 'Thorn_Yellow.None', buyPrice: 200, sellPrice: 50, effect: { kind: 'damage', amount: 35 }, throwable: { damage: 35, pierce: true, range: 10 }, shopWeight: 2, floorLoot: true, stackable: true }),
         // Crafting v2 (doc 53 §15): the cheap straight throws a workshop
         // makes by the handful. Not floor loot, so no floor seed changes.
-        def({ id: 'stick', name: 'Stick', category: 'throwable', texture: 'Stick.None', buyPrice: 10, sellPrice: 2, effect: { kind: 'damage', amount: 4 }, throwable: { damage: 4 }, shopWeight: 4, stackable: true }),
-        def({ id: 'corsola_twig', name: 'Corsola Twig', category: 'throwable', texture: 'Corsola_Twig.None', buyPrice: 30, sellPrice: 6, effect: { kind: 'damage', amount: 8 }, throwable: { damage: 8 }, shopWeight: 3, stackable: true }),
-        def({ id: 'cacnea_spike', name: 'Cacnea Spike', category: 'throwable', texture: 'Cacnea_Spike.None', buyPrice: 40, sellPrice: 8, effect: { kind: 'damage', amount: 12 }, throwable: { damage: 12 }, shopWeight: 3, stackable: true }),
+        def({ id: 'stick', name: 'Stick', category: 'throwable', texture: 'Stick.None', buyPrice: 10, sellPrice: 2, effect: { kind: 'damage', amount: 4 }, throwable: { damage: 4, range: 10 }, shopWeight: 4, stackable: true }),
+        def({ id: 'corsola_twig', name: 'Corsola Twig', category: 'throwable', texture: 'Corsola_Twig.None', buyPrice: 30, sellPrice: 6, effect: { kind: 'damage', amount: 8 }, throwable: { damage: 8, range: 10 }, shopWeight: 3, stackable: true }),
+        def({ id: 'cacnea_spike', name: 'Cacnea Spike', category: 'throwable', texture: 'Cacnea_Spike.None', buyPrice: 40, sellPrice: 8, effect: { kind: 'damage', amount: 12 }, throwable: { damage: 12, range: 10 }, shopWeight: 3, stackable: true }),
 
         // ─── TMs (single-use, learnset-checked) ───
         // Generated from TM_LIST above — the disc colour is the move's

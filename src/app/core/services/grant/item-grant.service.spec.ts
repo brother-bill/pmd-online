@@ -174,7 +174,7 @@ describe('ItemGrantService — a grant that fits', () => {
     it('never bypasses the bag cap — a full bag plus full storage does NOT overfill', async () => {
         const h = setup({
             bag: fill(TIER1.bagSlots, 'filler'),
-            storage: [{ itemId: 'stone', qty: TIER1.storageCap }],
+            storage: [{ itemId: 'rubble', qty: TIER1.storageCap }],
         });
 
         await expect(h.grants.grant({ id: 'g', itemId: 'reviver_seed' })).resolves.toBe('pending');
@@ -235,7 +235,7 @@ describe('ItemGrantService — base items go to storage first (doc 53 §1.5)', (
 describe('ItemGrantService — the dead end', () => {
     const full = () => ({
         bag: fill(TIER1.bagSlots, 'filler'),
-        storage: [{ itemId: 'stone', qty: TIER1.storageCap }],
+        storage: [{ itemId: 'rubble', qty: TIER1.storageCap }],
     });
 
     it('asks the player to make room, and delivers once they have', async () => {
@@ -266,7 +266,7 @@ describe('ItemGrantService — the dead end', () => {
         const answers: Answer[] = [];
         const h = setup(full(), answers);
         answers.push(async () => {
-            await h.save.consumeFromStorage('stone', 1);
+            await h.save.consumeFromStorage('rubble', 1);
             return TAKE;
         });
 
@@ -351,7 +351,7 @@ describe('ItemGrantService — exactly once', () => {
     it('a reload mid-grant re-offers the reward instead of losing it', async () => {
         const h = setup({
             bag: fill(TIER1.bagSlots, 'filler'),
-            storage: [{ itemId: 'stone', qty: TIER1.storageCap }],
+            storage: [{ itemId: 'rubble', qty: TIER1.storageCap }],
         });
 
         // The cutscene handed it over; there was no room and the player
@@ -511,7 +511,7 @@ describe('ItemGrantService — drain', () => {
             bag: fill(TIER1.bagSlots, 'filler'),
             storage: [
                 { itemId: chair, qty: TIER1.storageCap - 4 },
-                { itemId: 'stone', qty: 4 },
+                { itemId: 'rubble', qty: 4 },
                 { itemId: 'oran_berry', qty: 0, lockedQty: TIER1.storageCap - 4 },
             ],
             pendingGrants: [
@@ -555,7 +555,7 @@ describe('ItemGrantService — drain', () => {
         const h = setup(
             {
                 bag: fill(TIER1.bagSlots, 'filler'),
-                storage: [{ itemId: 'stone', qty: TIER1.storageCap }],
+                storage: [{ itemId: 'rubble', qty: TIER1.storageCap }],
                 pendingGrants: [
                     { id: 'a', itemId: 'reviver_seed', qty: 1, status: 'queued', createdAt: '2026-09-12T00:00:00.000Z' },
                     { id: 'b', itemId: 'joy_ribbon', qty: 1, status: 'queued', createdAt: '2026-09-12T00:00:01.000Z' },
@@ -577,7 +577,7 @@ describe('ItemGrantService — drain', () => {
         const h = setup(
             {
                 bag: fill(TIER1.bagSlots - 1, 'filler'),
-                storage: [{ itemId: 'stone', qty: TIER1.storageCap }],
+                storage: [{ itemId: 'rubble', qty: TIER1.storageCap }],
                 pendingGrants: [
                     { id: 'a', itemId: 'reviver_seed', qty: 1, status: 'queued', createdAt: '2026-09-12T00:00:00.000Z' },
                     { id: 'b', itemId: 'joy_ribbon', qty: 1, status: 'queued', createdAt: '2026-09-12T00:00:01.000Z' },
@@ -601,7 +601,7 @@ describe('SaveService.returnLootToBag — a haul coming home', () => {
         // place: one fits the bag, one fits storage, the third has nowhere.
         const h = setup({
             bag: fill(TIER1.bagSlots - 1, 'filler'),
-            storage: [{ itemId: 'stone', qty: TIER1.storageCap - 4 }],
+            storage: [{ itemId: 'rubble', qty: TIER1.storageCap - 4 }],
         });
 
         const split = await h.save.returnLootToBag(
@@ -628,7 +628,7 @@ describe('SaveService.returnLootToBag — a haul coming home', () => {
     it('re-running the same expedition key cannot duplicate the haul', async () => {
         const h = setup({
             bag: fill(TIER1.bagSlots, 'filler'),
-            storage: [{ itemId: 'stone', qty: TIER1.storageCap }],
+            storage: [{ itemId: 'rubble', qty: TIER1.storageCap }],
         });
         const haul = [{ itemId: 'joy_ribbon', qty: 1 }];
 
@@ -642,7 +642,7 @@ describe('SaveService.returnLootToBag — a haul coming home', () => {
     it('a second expedition owes its own surplus — the key is per run', async () => {
         const h = setup({
             bag: fill(TIER1.bagSlots, 'filler'),
-            storage: [{ itemId: 'stone', qty: TIER1.storageCap }],
+            storage: [{ itemId: 'rubble', qty: TIER1.storageCap }],
         });
         const haul = [{ itemId: 'joy_ribbon', qty: 1 }];
 
