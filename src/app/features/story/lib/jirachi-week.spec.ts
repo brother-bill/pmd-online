@@ -1,7 +1,7 @@
 import { ACT2_CAMPAIGN } from './campaigns/act2.campaign';
 import { emptyGateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import type { StorySnapshot } from './campaign';
-import { playableBeats } from './campaign';
+import { isBeatBuilt, playableBeats } from './campaign';
 import {
     JIRACHI_DAY_BEATS,
     gameDaysBetween,
@@ -26,6 +26,14 @@ describe("Jirachi's Week (doc 68 §2.6)", () => {
         expect(JIRACHI_DAY_BEATS).toHaveLength(7);
         expect(jirachiDayOf('act2.jirachi-day-5')).toBe(5);
         expect(jirachiDayOf('act2.ho-oh')).toBeNull();
+    });
+
+    it('declares and builds every day in Act 2, so no day waits on a missing scene', () => {
+        for (const id of JIRACHI_DAY_BEATS) {
+            const beat = ACT2_CAMPAIGN.beats.find(candidate => candidate.id === id);
+            expect(beat, id).toBeDefined();
+            expect(beat && isBeatBuilt(beat), id).toBe(true);
+        }
     });
 
     it('does not start before Act 1 is complete', () => {

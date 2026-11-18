@@ -99,8 +99,10 @@ import { ServerClock } from '../../../../core/services/clock/server-clock.servic
  * Everything that makes an outdoor map work — the painting, the colliders,
  * the camera, the walker, the `[E]` prompt, the exits, presence and ghosts,
  * the story-scene host and the chatter layer — is `DistrictScene`'s. What is
- * in this file is what the Guild Grounds IS: nine stations, 29 neighbours,
- * 48 flower beds, and the way home.
+ * in this file is what the Guild Grounds IS: its stations
+ * (`NORTH_STATIONS`), 29 neighbours, 40 flower beds and 8 stump chairs, and
+ * the way home (the two roads PMDO drew west and north are closed with log
+ * piles, `guild-grounds-pois.ts`).
  */
 export class GuildGroundsScene extends DistrictScene {
     private readonly groundsClock = inject(TownLightingService);
@@ -118,7 +120,11 @@ export class GuildGroundsScene extends DistrictScene {
     private readonly serverClock = inject(ServerClock);
 
     private stationProps: { destroy(): void }[] = [];
-    /** Placeholder table props, destroyed once the real stump art lands. */
+    /**
+     * The Play Yard's primitive tables (`decorateStation`). `createSetDressing`
+     * swaps each for PMDO's stump table if that sheet has loaded by the time
+     * the map's decorations are up; one that failed keeps its primitive.
+     */
     private readonly tableStandIns = new Map<NorthStationKey, TableProp>();
     private decorations?: DistrictPropSet;
     private cafeBaskets?: DistrictPropSet;
@@ -417,8 +423,9 @@ export class GuildGroundsScene extends DistrictScene {
 
     /**
      * The table primitive is a STAND-IN only: `createSetDressing` swaps in
-     * PMDO's own stump table once that sheet lands, and a sheet that never
-     * lands must still leave something to walk up to (doc 26 §2's whole
+     * PMDO's own stump table when that sheet has loaded with the map's
+     * decorations, and a sheet that failed must still leave something to
+     * walk up to (doc 26 §2's whole
      * reason for drawing a placeholder at all).
      */
     protected override decorateStation(station: DistrictStationDef, point: MapPoint): void {

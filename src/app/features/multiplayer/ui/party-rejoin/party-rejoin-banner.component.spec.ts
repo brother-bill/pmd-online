@@ -8,7 +8,7 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { InputDeviceService, type InputDevice } from '../../../../core/services/input/input-device.service';
+import { InputDeviceService, padGlyph, type InputDevice, type PadFamily } from '../../../../core/services/input/input-device.service';
 import { PartyRejoinService, type RejoinStatus } from '../../services/party-rejoin.service';
 import { PartySessionService } from '../../services/party-session.service';
 import type { PresenceLocation } from '../../../../shared/config/scene-registry';
@@ -39,6 +39,7 @@ async function setup(status: RejoinStatus = 'empty') {
     const pad = new Subject<LibGamepadButtonEvent>();
     const dialogsOpen = signal(false);
     const device = signal<InputDevice>('keyboard');
+    const family = signal<PadFamily>('xbox');
     let location: PresenceLocation = 'hub';
     const registerAction = vi.fn();
     const unregisterAction = vi.fn();
@@ -52,7 +53,7 @@ async function setup(status: RejoinStatus = 'empty') {
             },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
             { provide: DialogService, useValue: { hasOpenDialogs: dialogsOpen } },
-            { provide: InputDeviceService, useValue: { device } },
+            { provide: InputDeviceService, useValue: { device, padGlyph: (button: number) => padGlyph(button, family()) } },
             {
                 provide: LibGamepadService,
                 useValue: { registerAction, unregisterAction, buttonEvents: () => pad.asObservable() },
@@ -84,6 +85,7 @@ async function setup(status: RejoinStatus = 'empty') {
         press,
         dialogsOpen,
         device,
+        family,
         unregisterAction,
         goTo: (next: PresenceLocation) => (location = next),
     };
@@ -181,6 +183,18 @@ describe('PartyRejoinBannerComponent', () => {
         expect(glyphs.map(g => g.textContent)).toEqual(['Ⓨ', 'Ⓧ']);
         // Decoration: the accessible names stay "Try again" and "Dismiss".
         expect(glyphs.every(g => g.getAttribute('aria-hidden') === 'true')).toBe(true);
+    });
+
+    it('prints the buttons of the pad in hand, and follows a switch of pads', async () => {
+        const { root, device, family, fixture } = await setup('empty');
+        device.set('gamepad');
+        family.set('playstation');
+        fixture.detectChanges();
+        const glyphs = () => [...root.querySelectorAll('.glyph')].map(g => g.textContent);
+        expect(glyphs()).toEqual(['△', '□']);
+        family.set('nintendo');
+        fixture.detectChanges();
+        expect(glyphs()).toEqual(['Ⓧ', 'Ⓨ']);
     });
 
     it('lets go of its pad actions when it goes', async () => {

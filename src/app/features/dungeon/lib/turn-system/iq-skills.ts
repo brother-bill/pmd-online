@@ -1,5 +1,6 @@
 import type { TypeName } from '@pkmn/data';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { DEPOSIT_BOXES } from '../../../../shared/config/deposit-box.config';
 import type { DungeonEntity, EntityStats } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import { logLine, type AddMessage, type LogLine } from '../../../../shared/lib/log-line/log-line';
@@ -20,7 +21,8 @@ import { who } from './log-ref';
  * owner's own resolution path, exactly like the ability contact effects, and
  * needs no protocol event. Wild enemies carry no IQ.
  *
- * WIRED (59/63). Build-time stat skills (Brick Tough, All-Terrain Hiker,
+ * WIRED (59 of the 62; the other 3 are ALREADY COVERED below). Build-time
+ * stat skills (Brick Tough, All-Terrain Hiker,
  * Aggressor/Defender, Time Tripper, Absolute Mover — walls-phase) via
  * applyIqStatSkills; combat hooks in combat-resolver (Critical Dodger, Quick
  * Dodger, Clutch Performer, Concentrator, Sure-Hit Attacker, Sharp Shooter,
@@ -36,10 +38,22 @@ import { who } from './log-ref';
  * buy/sell prices via hagglerActiveFor); tile-interaction (Trap Seer, Trap
  * Buster); ally-AI in enemy-ai
  * (Efficiency Expert, Exp. Go-Getter, Weak-Type Picker, Dedicated Traveler,
- * Trap Avoider + Lava Evader — movement-only hazard-avoid overlay); throwing in
- * item-use-handler (Power Pitcher, Pierce Hurler, Gap Prober). Predicates below;
+ * Trap Avoider + Lava Evader — movement-only hazard-avoid overlay, Escapist —
+ * low-HP retreat); throwing in item-use-handler (Power Pitcher, Pierce Hurler,
+ * Gap Prober, Item Catcher — catches any throw it is the first body for);
+ * items (Nature Gifter — the leader's eaten berry or seed reaches the allies
+ * who need it, Item Master — an ally uses its own held item, a held Reviver
+ * Seed included; Collector — a KO may leave a tier-1 deposit box, in
+ * turn-engine's defeat pipeline). Predicates below;
  * each is `active()`-gated so a no-IQ entity (all wild enemies) is unaffected and
  * draws no RNG (golden combat stays stable).
+ *
+ * The five item and retreat skills were the last inert ones (2026-11-18). Three
+ * are the closest effect on what this game has, not Explorers of Sky's exact
+ * rule: defeated foes carry and drop nothing here, so Collector's "more boxes
+ * from beaten foes" starts from a base rate of none; nothing throws items AT
+ * the party, so Item Catcher is about the party's own throws; and held berries
+ * do nothing on their own, so Item Master is what makes an ally use one.
  *
  * ALREADY COVERED (3) — unlocking them changes nothing because nothing was
  * missing. Course Checker / Exclusive Move-User / Status Checker: the EnemyAI
@@ -47,12 +61,6 @@ import { who } from './log-ref';
  * real move over the basic attack, and already skip a status move aimed at an
  * already-statused target. These are NOT gaps and the wiki no longer counts
  * them as such.
- *
- * NOT WIRED (4) — no subsystem in this game to act on: Escapist (the FAQ's own
- * text is "no real effect"); Collector (no deposit-box drops); Item Master (no
- * ally-item-use AI); Item Catcher (no enemy throws items AT the party, and a
- * teammate catches a plain throw without it — `isCatchableThrow`).
- * (iqNatureGifter has a predicate but awaits party-wide seed effects.)
  *
  * House Avoider IS wired (2026-07-19): armed-house tiles join the ally hazard
  * avoider via context.isArmedMonsterHouseAt.
@@ -387,7 +395,14 @@ export function hagglerActiveFor(
     return hasIqSkill(iq ?? 0, iqGroupFor(dexNo, eggGroups), 'Haggler');
 }
 
-/** Nature Gifter [Leader] — thrown/eaten Seeds & Berries reach the whole party. */
+/**
+ * Nature Gifter [Leader] — a berry or seed the leader EATS also works on every
+ * ally standing on the floor, when the effect is one a teammate may be handed
+ * (`isSupportiveEffect`: HP, a cure, PP) and that ally needs it
+ * (`ItemUseHandler.shareNatureGift`). A seed that harms (Sleep, Stun, Blast)
+ * stays the eater's alone. Local allies only: a teammate's Pokémon is its
+ * owner's to heal, and a throw is still how you reach one.
+ */
 export function iqNatureGifter(leader: DungeonEntity): boolean {
     return active(leader, 'Nature Gifter');
 }
@@ -548,4 +563,63 @@ export function iqDedicatedTraveler(entity: DungeonEntity): boolean {
 /** Wary Fighter — after a miss, the holder backs off a square on its next turn. */
 export function iqWaryFighter(entity: DungeonEntity): boolean {
     return active(entity, 'Wary Fighter');
+}
+
+/**
+ * Escapist — a holder at low HP breaks off from every foe it can see, exactly
+ * as the "Get away from here" order makes an ally do (`ally-tactics.ts`'s
+ * `flee`), and a cornered one still fights. It reads the holder's own HP,
+ * never a stored flag, so a heal ends the retreat on the next turn. Allies and
+ * enemies alike in principle; wild enemies carry no IQ, so in practice it is
+ * the party's.
+ */
+export const ESCAPIST_HP_FRACTION = 0.25;
+export function iqEscapistFleeing(entity: DungeonEntity): boolean {
+    return (
+        active(entity, 'Escapist') &&
+        entity.stats.hp > 0 &&
+        entity.stats.hp <= Math.ceil(entity.stats.maxHp * ESCAPIST_HP_FRACTION)
+    );
+}
+
+// ── Item skills ─────────────────────────────────────────────────────────────
+
+/**
+ * Item Catcher — the holder catches ANY item thrown at it, the ones that go
+ * off on whoever they hit included (a Blast Seed, a Sleep Seed, an Iron
+ * Thorn), and it goes in the bag rather than off in its face. A teammate
+ * catches an item that does nothing on hit with or without the skill
+ * (`isCatchableThrow`); the skill is what widens that to everything.
+ */
+export function iqItemCatcher(entity: DungeonEntity): boolean {
+    return active(entity, 'Item Catcher');
+}
+
+/**
+ * Item Master [Ally] — an AI ally uses the item it is HOLDING when it needs
+ * it: a held healing berry when its HP falls to this fraction or below, a
+ * held cure when it has a condition the item cures, a Leppa Berry when a move
+ * is out of PP, and a held Reviver Seed when it faints, without the prompt the
+ * bag's seed asks (`TurnEngine.useHeldItemIfNeeded`, `defeatEntity`). The
+ * leader's pockets are the Treasure Bag, so the skill does nothing for them.
+ */
+export const ITEM_MASTER_HEAL_HP_FRACTION = 0.5;
+export function iqItemMaster(entity: DungeonEntity): boolean {
+    return !entity.isPlayer && !entity.isRemotePeer && active(entity, 'Item Master');
+}
+
+/**
+ * Collector — a foe the holder knocks out may leave a deposit box on its
+ * tile. Defeated foes drop nothing in this game otherwise, so this is the
+ * Explorers of Sky skill's "more boxes from beaten foes" with a base rate of
+ * none. Only the TIER-1 boxes, which are the ones floor loot already carries:
+ * the better tiers stay behind sealed chambers' Keys (`chamberTreasure`).
+ * Rolled by the KO'ing Pokémon's owner only, so one client draws and the drop
+ * replicates as an ordinary floor item.
+ */
+export const COLLECTOR_BOX_DROP_CHANCE = 0.04;
+/** The boxes Collector can turn up: the tier-1 three, picked evenly. */
+export const COLLECTOR_BOXES: readonly string[] = DEPOSIT_BOXES.filter(box => box.tier === 1).map(box => box.id);
+export function iqCollector(entity: DungeonEntity): boolean {
+    return active(entity, 'Collector');
 }

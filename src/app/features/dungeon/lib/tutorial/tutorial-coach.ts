@@ -2,7 +2,7 @@ import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../../shared/con
 import { TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
 import type { TutorialTipId } from '../../../story/config/tutorial-lines';
 import { padGlyph } from '../../../../core/services/input/input-device.service';
-import type { InputDevice } from '../../../../core/services/input/input-device.service';
+import type { InputDevice, PadFamily } from '../../../../core/services/input/input-device.service';
 
 /** Scene-owned observations; enemiesNear counts living enemies within DANGER_RANGE_TILES. */
 export interface TutorialSnapshot {
@@ -91,10 +91,19 @@ export class TutorialCoach {
  * (`InputDeviceService.device()`). A line that names a control gets its
  * glyph as `{{button}}`: the first key `DungeonPlayer` binds, or the pad
  * button drawn by `padGlyph`, which is also the touch deck's (it plays as a
- * pad), so nothing here spells a binding out.
+ * pad), so nothing here spells a binding out. A hardware pad's button is
+ * printed the way `family` (`InputDeviceService.padFamily()`) prints it;
+ * the touch deck's is always the Xbox letter it shows.
  */
-export function tutorialTipLine(tip: TutorialTipId, device: InputDevice): { key: string; params: Record<string, string> } {
+export function tutorialTipLine(
+    tip: TutorialTipId,
+    device: InputDevice,
+    family: PadFamily = 'xbox',
+): { key: string; params: Record<string, string> } {
     if (tip !== 'facing') return { key: TUTORIAL_TIPS[tip], params: {} };
-    const button = device === 'keyboard' ? FACE_IN_PLACE_KEYS[0] : padGlyph(FACE_IN_PLACE_BUTTON);
+    const button =
+        device === 'keyboard'
+            ? FACE_IN_PLACE_KEYS[0]
+            : padGlyph(FACE_IN_PLACE_BUTTON, device === 'gamepad' ? family : 'xbox');
     return { key: TUTORIAL_TIPS.facing[device], params: { button } };
 }

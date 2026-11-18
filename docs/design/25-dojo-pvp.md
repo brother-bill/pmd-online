@@ -528,12 +528,24 @@ throws to farm and nobody is punished for losing to a friend. Records
 **As built (2026-09-28).** Each client pays ITSELF per game, when the
 host's `matchEnded` reaches it: `DungeonScene.paySparGame`
 (`dungeon.scene.ts:2125`) reads the result from our side with `sparOutcome`
-and calls `TownRecordsService.recordDojoOutcome` (`town-records.service.ts:157`),
-once per `seed:game`. A spectator is paid nothing, and the result sheet
-shows what the ledger granted (or what the cap withheld) with the same
-`story.dojo.results.tickets*` lines the maze results use. The
-`sparring.wins/losses/draws` record is still not built. Nothing here is a
-`Gate` input; the Charter page shows belts, never spar records.
+and calls `TownRecordsService.recordSparOutcome`, once per `seed:game`. A
+spectator is paid nothing, and the result sheet shows what the ledger
+granted (or what the cap withheld) with the same
+`story.dojo.results.tickets*` lines the maze results use. A lost maze pays
+through `recordDojoOutcome` instead, which counts no spar game.
+
+**The record (2026-11-18).** `recordSparOutcome` pays the tickets and counts
+the game in the same `mutateTownRecords` write: `PmdDojoRecord.spar`
+(`{ wins, losses, draws }`, `shared/lib/records/dojo-tickets.ts`,
+`recordSparGame`). The tally counts every game played, including one the
+daily cap paid nothing for. It lives in `pmdTownRecords.dojo`, an opaque
+object in the RxDB schema, so no schema version moved, and it rides the
+save blob's opaque `townRecords` to the other devices. A save from before
+it has no `spar`, and `sparTally` reads that, or any count that is not a
+whole number, as 0. A forfeit counts nothing for the fighter who walked
+out, since that fighter's callback is dropped first. The dojo dialog's Spar
+tab shows it (§6). Nothing here is a `Gate` input; the Charter page shows
+belts, never spar records.
 
 ---
 
@@ -703,8 +715,20 @@ three panels:
   first. Guests can spar — it is the party layer — and the panel says
   nothing about signing in.
 - **Belts & Prizes** — belts as a progress list; the prize wall
-  (`dojoPrizes[]`) with ticket costs; the sparring record, labeled
-  *claimed*.
+  (`dojoPrizes[]`) with ticket costs.
+
+**As built (2026-11-18).** The seat list, ruleset picker and *Spar* button
+shipped in Play Together's Spar tab (`app-spar-lobby` in
+`features/multiplayer/ui/dialog/party-dialog/`), not here: sparring needs
+the party that dialog gathers, and the town feature does not import the
+multiplayer one (`pmd/feature-order`). The dojo's Spar tab, which had said
+only "The mats are empty." since T5a, now shows this save's spar record
+(§4.6) as three labeled counts, wins, losses and draws, under one line that
+sends the player to Play Together's Spar tab, plus a note that the record
+is *claimed*, not ranked (`story.dojo.spar.*`). A save with no games says
+so in one line. The tab holds nothing pressable, so focus stays on the tab
+strip. Belts & Prizes lists the belts and the first-clear prizes; the prize
+wall with ticket costs is not built.
 
 **In-match HUD.** `party-sidebar.component.ts` already renders per-peer
 chips with HP and round state; in arena mode it groups chips under **team
@@ -808,8 +832,8 @@ thread; the dojo only inherits the belt.
   a new golden pins damage at capped level for one matchup.
 - **Ticket cap** holds across a device-clock change (same test shape as
   doc 21's token day-caps).
-- **Offline**: a maze plays with the network down; the Spar tab says the
-  mats are empty in one authored line.
+- **Offline**: a maze plays with the network down; the Spar tab shows the
+  local spar record, which needs no network.
 - **e2e** (deploy-time, not fleet): open the dojo via
   `openHubStation('dojo')`, enter `marowak-first`, win with the test-api
   `useMove` hook, see tickets on the Prizes tab.
@@ -827,7 +851,7 @@ thread; the dojo only inherits the belt.
 - [ ] Sidebar team grouping, round counter, results dialog variant
 - [x] Tickets shared across solo and sparring under one day-key cap; records marked *claimed* — shipped (`shared/lib/records/dojo-tickets.ts` over `localDayKey`). A loss and a draw pay `dojoTicketsPerLoss` since 2026-09-28, and a spar game pays its fighters (§4.6, §5.3)
 - [ ] §8 accessibility list verified on keyboard, pad and touch
-- [ ] Offline face: mazes fully playable, Spar tab degrades to one line
+- [ ] Offline face: mazes fully playable, Spar tab shows the local spar record (`dojo-dialog.component.spec.ts` pins the tab; the offline walk is not verified)
 
 ---
 
@@ -847,6 +871,7 @@ thread; the dojo only inherits the belt.
 **Build.** §2 (mode + ladder + rewards), §3 (builder), §6's Mazes and
 Belts & Prizes panels, §7's scene and keys. The Spar tab ships as a single
 authored line ("The mats are empty.") behind the tab so T5b has a home.
+(Retired 2026-11-18: the tab shows the spar record, §6.)
 
 **Acceptance criteria**
 

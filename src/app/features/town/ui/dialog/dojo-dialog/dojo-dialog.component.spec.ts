@@ -111,3 +111,85 @@ describe('DojoDialogComponent on a short screen', { timeout: 20_000 }, () => {
         expect(el.querySelector('.mazes-bar')!.classList).not.toContain('compact');
     });
 });
+
+/**
+ * The Spar tab: this save's spar record and the one line that says where
+ * sparring starts (Play Together's Spar tab). It used to be one dead line,
+ * "The mats are empty.", while sparring shipped elsewhere.
+ */
+describe('DojoDialogComponent Spar tab', { timeout: 20_000 }, () => {
+    async function renderSpar(dojo: Record<string, unknown>): Promise<HTMLElement> {
+        const media = new FakeMediaMatcher({ [UI_SHORT_SCREEN_QUERY]: false });
+        await TestBed.configureTestingModule({
+            imports: [DojoDialogComponent],
+            providers: [
+                media.provider(),
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: TranslationService, useValue: transStub },
+                {
+                    provide: DialogService,
+                    useValue: { open: vi.fn(), drivesInput: () => false, inputPane: () => null },
+                },
+                {
+                    provide: TownRecordsService,
+                    useValue: {
+                        dojo: async () => dojo,
+                        dojoTicketsRemainingToday: async () => 10,
+                    },
+                },
+            ],
+        }).compileComponents();
+        const fixture = TestBed.createComponent(DojoDialogComponent);
+        document.body.appendChild(fixture.nativeElement as HTMLElement);
+        onTestFinished(() => (fixture.nativeElement as HTMLElement).remove());
+        fixture.detectChanges();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const el = fixture.nativeElement as HTMLElement;
+        const sparTab = [...el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(tab =>
+            tab.textContent!.includes(enText('story.dojo.tab.spar')),
+        )!;
+        sparTab.click();
+        fixture.detectChanges();
+        return el;
+    }
+
+    /** Each tally's label → its count, as a screen reader pairs them. */
+    function tallies(el: HTMLElement): Record<string, string> {
+        return Object.fromEntries(
+            [...el.querySelectorAll('.spar-record .tally')].map(row => [
+                row.querySelector('dt')!.textContent!.trim(),
+                row.querySelector('dd')!.textContent!.trim(),
+            ]),
+        );
+    }
+
+    it('shows the record and where sparring starts, never the old dead line', async () => {
+        const el = await renderSpar({
+            tickets: 2,
+            clears: {},
+            belts: [],
+            spar: { wins: 3, losses: 1, draws: 2 },
+        });
+        const panel = el.querySelector('[role="tabpanel"]')!;
+        expect(panel.textContent).toContain(enText('story.dojo.spar.start'));
+        expect(panel.textContent).toContain(enText('story.dojo.spar.claimed'));
+        expect(panel.textContent).not.toContain('The mats are empty.');
+        expect(tallies(el)).toEqual({
+            [enText('story.dojo.spar.wins')]: '3',
+            [enText('story.dojo.spar.losses')]: '1',
+            [enText('story.dojo.spar.draws')]: '2',
+        });
+        // The list is named by its heading.
+        const list = el.querySelector('.spar-record')!;
+        expect(document.getElementById(list.getAttribute('aria-labelledby')!)!.textContent).toContain(
+            enText('story.dojo.spar.record'),
+        );
+        expect(el.querySelector('.lede.empty')).toBeNull();
+    });
+
+    it('reads an old save with no spar record as no games, and says so', async () => {
+        const el = await renderSpar({ tickets: 0, clears: {}, belts: [] });
+        expect(Object.values(tallies(el))).toEqual(['0', '0', '0']);
+        expect(el.querySelector('.lede.empty')!.textContent).toContain(enText('story.dojo.spar.empty'));
+    });
+});

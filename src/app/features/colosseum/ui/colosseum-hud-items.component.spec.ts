@@ -37,7 +37,7 @@ function mount(): { fixture: ComponentFixture<ColosseumHudComponent>; store: Col
         imports: [ColosseumHudComponent, TranslateModule.forRoot()],
         providers: [
             { provide: TranslationService, useValue: enTranslation() },
-            { provide: InputDeviceService, useValue: { device: signal('keyboard').asReadonly() } },
+            { provide: InputDeviceService, useValue: { device: signal('keyboard').asReadonly(), padFamily: signal('xbox').asReadonly() } },
             {
                 provide: ColosseumRunService,
                 useValue: { receipt: signal(null), money: signal(500), nextMatchup: () => null, phase: () => null, book: () => 'open', refusal: () => null },
