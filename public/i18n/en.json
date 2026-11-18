@@ -5145,7 +5145,46 @@
                     "died": "Where a flower stood there is a patch of weeds. It went too long dry.",
                     "hybrid": "A rare bloom, and the first of its kind here. Word travels: there are tickets waiting for you at the Play Yard.",
                     "set-complete": "That is every color of one flower, all of them grown here. Sudowoodo will have the wild strain on the shelf now.",
-                    "quiet": "The garden is exactly as you left it. Nothing drank last night, so nothing has moved."
+                    "quiet": "The garden is exactly as you left it. Nothing drank last night, so nothing has moved.",
+                    "helped": "{{name}} watered a thirsty bed for you in the night.",
+                    "weeds": "Weeds came up beside a dry flower. Pull them, and water what is left.",
+                    "honey": "Combee left a little honey beside the flower bed.",
+                    "radiant": "A radiant bloom opened! Its petals catch the light. There are tickets waiting for you at the Play Yard."
+                },
+                "verb": {
+                    "dig": "Dig up",
+                    "pick": "Pick",
+                    "compost": "Compost",
+                    "pull": "Pull weeds",
+                    "bag": "Put in a seed bag",
+                    "plant": "Plant a seed bag"
+                },
+                "done": {
+                    "dig": "You dig it up, roots and all, and set it down again.",
+                    "pick": "You pick the bloom. The stem will flower again after a day with water.",
+                    "compost": "You work Compost into the soil. It will grow faster.",
+                    "pull": "You pull the weeds and keep the fiber.",
+                    "clover": "A four-leaf clover was hiding in the weeds!",
+                    "bag": "You tuck the seed into a seed bag. It keeps the genes it was bred with.",
+                    "plant": "You plant the seed from the bag.",
+                    "visitor": "{{name}} watered your flower. Care from friends helps flowers breed.",
+                    "received": "A seed bag arrived. Its seed keeps the genes it was bred with."
+                },
+                "radiant": "Radiant",
+                "refused": {
+                    "visiting": "This is not your garden to tend.",
+                    "no-shovel": "Moving a flower takes a Shovel. Without one, you can pick the bloom instead.",
+                    "no-compost": "You need Compost for that.",
+                    "unavailable": "You cannot do that here yet.",
+                    "not-a-flower": "There is no flower here.",
+                    "not-in-bloom": "There is no open bloom to pick.",
+                    "nothing-to-speed": "Compost will not help this one. A bloom is done growing, and a wilted flower needs water.",
+                    "already-composted": "This one has had its Compost today.",
+                    "not-weeds": "There are no weeds here.",
+                    "not-a-seed": "Only a seed fits in a seed bag. Dig up a grown flower to move it.",
+                    "bag-full": "Your seed bags are full. Plant one first.",
+                    "no-seed-bag": "There is no seed bag to plant.",
+                    "no-visitor": "Nobody is here to water it."
                 }
             },
             "terrain": {

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GardenService } from './garden.service';
 import { HomeEditorStore } from './home-editor.store';
 import { HomeVisitStore } from './home-visit.store';
+import { HomeResidentsService } from './home-residents.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { DailyCycleService } from '../../../core/services/daily-cycle/daily-cycle.service';
@@ -40,6 +41,8 @@ describe('GardenService daily watering and save recovery', () => {
     let failAfterLayout: boolean;
     let garden: GardenService;
     let applyRooms: ReturnType<typeof vi.fn>;
+    let residents: { species: string }[];
+    let extraBag: string[];
 
     function configure(): void {
         TestBed.resetTestingModule();
@@ -60,6 +63,7 @@ describe('GardenService daily watering and save recovery', () => {
             { provide: SaveService, useValue: {
                 getBag: async () => [
                     ...(hasCan ? [{ itemId: WATERING_CAN_ID, qty: 1 }] : []),
+                    ...extraBag.map(itemId => ({ itemId, qty: 1 })),
                     ...(revivers ? [{ itemId: 'reviver_seed', qty: revivers }] : []),
                 ],
                 getBagCap: async () => 16,
@@ -90,6 +94,7 @@ describe('GardenService daily watering and save recovery', () => {
                 },
             } },
             { provide: HomeVisitStore, useValue: { readOnly: () => visiting } },
+            { provide: HomeResidentsService, useValue: { residents: async () => residents } },
             { provide: HomeEditorStore, useValue: {
                 rooms: () => rooms, tier: () => 4, blockedGround: () => new Set(), applyRooms,
                 setFlowerState: async (roomId: string, id: string, state: FlowerState) => {
@@ -125,6 +130,8 @@ describe('GardenService daily watering and save recovery', () => {
         trusted = true;
         paid = 0;
         failAfterLayout = false;
+        residents = [];
+        extraBag = [];
         configure();
     });
     afterEach(() => TestBed.resetTestingModule());
@@ -287,7 +294,7 @@ describe('GardenService daily watering and save recovery', () => {
             hasCan = false;
             expect(await garden.water('yard', 'a')).toEqual({ ok: false, reason: 'no-can' });
             hasCan = true;
-            expect(await garden.water('yard', 'a')).toEqual({ ok: true, dayKey: day, stage: 'seed' });
+            expect(await garden.water('yard', 'a')).toEqual({ ok: true, dayKey: day, stage: 'seed', watered: 1 });
             expect(rooms[0].placed[0].state?.wateredDay).toBe(day);
         });
     });
@@ -318,7 +325,7 @@ describe('GardenService daily watering and save recovery', () => {
         it('still waters, on the pointer day, while the clock is untrusted', async () => {
             trusted = false;
             day = '2026-09-16';
-            expect(await garden.water('yard', 'a')).toEqual({ ok: true, dayKey: '2026-09-15', stage: 'bloom' });
+            expect(await garden.water('yard', 'a')).toEqual({ ok: true, dayKey: '2026-09-15', stage: 'bloom', watered: 1 });
             expect(rooms[0].placed[0].state?.wateredDay).toBe('2026-09-15');
             expect(await garden.water('yard', 'a')).toEqual({ ok: false, reason: 'already-watered' });
             expect(rec.rolledDay).toBe('2026-09-15');
@@ -433,6 +440,123 @@ describe('GardenService daily watering and save recovery', () => {
             report = await garden.debugAdvanceDay();
             expect(report.rained).toBe(true);
             expect(rooms[0].placed[0].state?.stage).toBe('sprout');
+        });
+    });
+    describe('garden v2 (doc 31 §2.4)', () => {
+        const tulipAt = (instanceId: string, x: number, y: number, state: Partial<FlowerState> = {}) => ({
+            instanceId, furnitureId: 'flowers_town_3', x, y, rot: 0 as const, layer: 'floor' as const,
+            state: { genes: '111', stage: 'bloom' as const, birthDay: day, ...state },
+        });
+
+        it('waters the whole patch with a can that reaches, and marks it for tonight', async () => {
+            hasCan = false;
+            extraBag = [BALANCE.gardenV2.wateringCans[2].itemId];
+            rooms[0].placed.push(tulipAt('b', 3, 2), tulipAt('far', 7, 3));
+            expect(await garden.water('yard', 'a')).toEqual({ ok: true, dayKey: day, stage: 'bloom', watered: 2 });
+            expect(rooms[0].placed.map(p => p.state?.wateredDay)).toEqual([day, day, undefined]);
+            expect(rec.tended).toEqual({ a: { day, can: 2 }, b: { day, can: 2 } });
+        });
+
+        it('leaves no mark for the plain can, which only waters', async () => {
+            expect(await garden.water('yard', 'a')).toMatchObject({ ok: true, watered: 1 });
+            expect(rec.tended).toBeUndefined();
+        });
+
+        it('counts a friend\'s water once per friend, and refuses on a visit', async () => {
+            expect(await garden.waterForVisitor('yard', 'a', 'friend-1')).toEqual({ ok: true, dayKey: day, visitors: 1 });
+            expect(await garden.waterForVisitor('yard', 'a', 'friend-1')).toEqual({ ok: true, dayKey: day, visitors: 1 });
+            expect(await garden.waterForVisitor('yard', 'a', 'friend-2')).toEqual({ ok: true, dayKey: day, visitors: 2 });
+            expect(rooms[0].placed[0].state?.wateredDay).toBe(day);
+            expect(await garden.waterForVisitor('yard', 'a', '')).toEqual({ ok: false, reason: 'no-visitor' });
+            visiting = true;
+            expect(await garden.waterForVisitor('yard', 'a', 'friend-3')).toEqual({ ok: false, reason: 'visiting' });
+        });
+
+        it('drops tend marks once their night has rolled', async () => {
+            await garden.waterForVisitor('yard', 'a', 'friend-1');
+            day = '2026-09-16';
+            await garden.rollToToday();
+            expect(rec.tended).toEqual({});
+        });
+
+        it('moves a flower whole with a Shovel, and only with one', async () => {
+            rooms[0].placed[0].state = { genes: '222', stage: 'bud', birthDay: '2026-09-01', wateredDay: day };
+            expect(await garden.transplant('yard', 'a', 'yard', { x: 5, y: 2 })).toEqual({ ok: false, reason: 'no-shovel' });
+            extraBag = ['shovel'];
+            expect(await garden.transplant('yard', 'a', 'yard', { x: 5, y: 2 })).toEqual({ ok: true, dayKey: day });
+            expect(rooms[0].placed[0]).toMatchObject({ instanceId: 'a', x: 5, y: 2 });
+            expect(rooms[0].placed[0].state).toEqual({ genes: '222', stage: 'bud', birthDay: '2026-09-01', wateredDay: day });
+        });
+
+        it('will not pick a bloom into an item the bag has no row for, and changes nothing', async () => {
+            const before = copy(rooms);
+            expect(await garden.pick('yard', 'a')).toEqual({ ok: false, reason: 'unavailable' });
+            expect(rooms).toEqual(before);
+            expect(grant).not.toHaveBeenCalled();
+            rooms[0].placed[0].state = { genes: '111', stage: 'bud', birthDay: day };
+            expect(await garden.pick('yard', 'a')).toEqual({ ok: false, reason: 'not-in-bloom' });
+        });
+
+        it('pulls weeds for Plant Fiber, layout first', async () => {
+            rooms[0].placed.push({ instanceId: 'w', furnitureId: 'weeds', x: 5, y: 1, rot: 0, layer: 'floor' });
+            // Materials go to storage, which this stand-in save does not model.
+            grant.mockImplementation(async () => {
+                writes.push('grant');
+                return 'storage';
+            });
+            const pulled = await garden.pullWeeds('yard', 'w');
+            expect(pulled).toMatchObject({ ok: true, dayKey: day });
+            expect(rooms[0].placed.map(p => p.instanceId)).toEqual(['a']);
+            expect(grant).toHaveBeenCalledWith({
+                id: 'weeds:w:plant_fiber', itemId: 'plant_fiber', qty: BALANCE.gardenV2.weeds.fiberYield, source: 'harvest',
+            });
+            expect(writes.indexOf('layout')).toBeLessThan(writes.indexOf('grant'));
+            expect(await garden.pullWeeds('yard', 'a')).toEqual({ ok: false, reason: 'not-weeds' });
+        });
+
+        it('refuses Compost until the item exists', async () => {
+            expect(await garden.compost('yard', 'a')).toEqual({ ok: false, reason: 'unavailable' });
+        });
+
+        it('bags a seed with the Shovel, plants it again, and gifts it as a token', async () => {
+            rooms[0].placed[0].state = { genes: '222+', stage: 'seed', birthDay: day };
+            expect(await garden.bagSeed('yard', 'a')).toEqual({ ok: false, reason: 'no-shovel' });
+            extraBag = ['shovel'];
+            expect(await garden.bagSeed('yard', 'a')).toEqual({ ok: true, dayKey: day, bag: { species: 'tulip', genes: '222+' } });
+            expect(rooms[0].placed).toEqual([]);
+            expect(await garden.seedBags()).toEqual([{ species: 'tulip', genes: '222+' }]);
+
+            expect(await garden.plantSeedBag(0, 'yard', { x: 4, y: 2 })).toEqual({ ok: true, dayKey: day });
+            expect(rooms[0].placed).toHaveLength(1);
+            expect(rooms[0].placed[0]).toMatchObject({ furnitureId: 'flowers_town_3', x: 4, y: 2 });
+            expect(rooms[0].placed[0].state).toEqual({ genes: '222+', stage: 'seed', birthDay: day });
+            expect(await garden.seedBags()).toEqual([]);
+            expect(await garden.plantSeedBag(0, 'yard', { x: 1, y: 1 })).toEqual({ ok: false, reason: 'no-seed-bag' });
+
+            expect(await garden.receiveSeedBag('pansy:222')).toMatchObject({ ok: true, bag: { species: 'pansy', genes: '222' } });
+            expect(await garden.receiveSeedBag('rose:111')).toEqual({ ok: false, reason: 'no-seed-bag' });
+            expect(await garden.giveSeedBag(0)).toMatchObject({ ok: true, token: 'pansy:222' });
+            expect(await garden.seedBags()).toEqual([]);
+        });
+
+        it('refuses to plant a seed bag where the editor would', async () => {
+            await garden.receiveSeedBag('daisy:111');
+            expect(await garden.plantSeedBag(0, 'yard', { x: 2, y: 1 })).toEqual({ ok: false, reason: 'occupied' });
+            expect(await garden.seedBags()).toHaveLength(1);
+        });
+
+        it('sends a Grass-type resident to water a thirsty bed overnight', async () => {
+            residents = [{ species: 'Oddish' }];
+            rooms[0].placed[0].state = { genes: '111', stage: 'bud', birthDay: '2026-09-10', wateredDay: '2026-09-12' };
+            day = '2026-09-16';
+            const report = await garden.rollToToday();
+            expect(report.events.find(e => e.kind === 'helped')).toMatchObject({ instanceId: 'a', by: 'Oddish' });
+            expect(rooms[0].placed.find(p => p.instanceId === 'a')?.state?.stage).toBe('bloom');
+        });
+
+        it('reads a save through the v2 clamp', async () => {
+            rec = { ...rec, seedBags: [{ species: 'pansy', genes: '999' }, { species: 'daisy', genes: '012' }] } as typeof rec;
+            expect(await garden.seedBags()).toEqual([{ species: 'daisy', genes: '012' }]);
         });
     });
 });

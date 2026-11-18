@@ -1,89 +1,7 @@
 import type { PMDMoveRange } from '../lib/pokemon-data';
-import type { FlowerColour, FlowerSpecies, FlowerSpeciesDef } from './flower-genetics';
+import type { FlowerStage } from './flower-genetics';
 import type { ThemeTag } from './dungeon-registry';
 import type { ReceiveBudgetTable } from '../lib/net/receive-budget';
-
-// ─── the five tables ───
-//
-// Row order is r (outer), then y, then w, so each block of three is "the same
-// pigment pair at each suppressor dose" and the leading `..0` white in every
-// block is visible at a glance.
-
-/** Daisy — the red-leaning species: carrying both pigments shows red. */
-const DAISY_TABLE: Record<string, FlowerColour> = {
-    '000': 'white', '001': 'white',  '002': 'white',
-    '010': 'white', '011': 'yellow', '012': 'yellow',
-    '020': 'white', '021': 'yellow', '022': 'yellow',
-    '100': 'white', '101': 'red',    '102': 'red',
-    '110': 'white', '111': 'red',    '112': 'red',
-    '120': 'white', '121': 'red',    '122': 'red',
-    '200': 'white', '201': 'red',    '202': 'red',
-    '210': 'white', '211': 'red',    '212': 'red',
-    '220': 'white', '221': 'red',    '222': 'gold',
-};
-
-/** Tulip — the yellow-leaning species: both pigments shows yellow. */
-const TULIP_TABLE: Record<string, FlowerColour> = {
-    '000': 'white', '001': 'white',  '002': 'white',
-    '010': 'white', '011': 'yellow', '012': 'yellow',
-    '020': 'white', '021': 'yellow', '022': 'yellow',
-    '100': 'white', '101': 'red',    '102': 'red',
-    '110': 'white', '111': 'yellow', '112': 'yellow',
-    '120': 'white', '121': 'yellow', '122': 'yellow',
-    '200': 'white', '201': 'red',    '202': 'red',
-    '210': 'white', '211': 'yellow', '212': 'yellow',
-    '220': 'white', '221': 'yellow', '222': 'purple',
-};
-
-/**
- * Pansy — the DOSE-sensitive species: carrying both pigments shows red until
- * the yellow locus is homozygous, and then yellow takes it. This is the one
- * table where a single allele changes the answer, which is what makes a pansy
- * bed worth watching across generations.
- */
-const PANSY_TABLE: Record<string, FlowerColour> = {
-    '000': 'white', '001': 'white',  '002': 'white',
-    '010': 'white', '011': 'yellow', '012': 'yellow',
-    '020': 'white', '021': 'yellow', '022': 'yellow',
-    '100': 'white', '101': 'red',    '102': 'red',
-    '110': 'white', '111': 'red',    '112': 'red',
-    '120': 'white', '121': 'yellow', '122': 'yellow',
-    '200': 'white', '201': 'red',    '202': 'red',
-    '210': 'white', '211': 'red',    '212': 'red',
-    '220': 'white', '221': 'yellow', '222': 'blue',
-};
-
-/**
- * Hibiscus — the BLENDING species, and the only one with three colours and no
- * hybrid. Yellow pigment alone reads orange on this flower (there is no pale
- * hibiscus in the dump's art), so its set is red / orange / white: the short
- * set, finishable in a couple of generations, which is the one that teaches a
- * player what "a full species set" means before they commit to a blue pansy.
- */
-const HIBISCUS_TABLE: Record<string, FlowerColour> = {
-    '000': 'white', '001': 'white',  '002': 'white',
-    '010': 'white', '011': 'orange', '012': 'orange',
-    '020': 'white', '021': 'orange', '022': 'orange',
-    '100': 'white', '101': 'red',    '102': 'red',
-    '110': 'white', '111': 'orange', '112': 'orange',
-    '120': 'white', '121': 'orange', '122': 'orange',
-    '200': 'white', '201': 'red',    '202': 'red',
-    '210': 'white', '211': 'orange', '212': 'orange',
-    '220': 'white', '221': 'orange', '222': 'orange',
-};
-
-/** Lily — red-leaning like the daisy, and the doc's named black hybrid. */
-const LILY_TABLE: Record<string, FlowerColour> = {
-    '000': 'white', '001': 'white',  '002': 'white',
-    '010': 'white', '011': 'yellow', '012': 'yellow',
-    '020': 'white', '021': 'yellow', '022': 'yellow',
-    '100': 'white', '101': 'red',    '102': 'red',
-    '110': 'white', '111': 'red',    '112': 'red',
-    '120': 'white', '121': 'red',    '122': 'red',
-    '200': 'white', '201': 'red',    '202': 'red',
-    '210': 'white', '211': 'red',    '212': 'red',
-    '220': 'white', '221': 'red',    '222': 'black',
-};
 
 // ─── one walking pace, two movement systems ───
 //
@@ -4015,7 +3933,7 @@ export const BALANCE = {
      * A FIXTURE, not balance — nothing in play reads it — but it lives on the
      * one tuning surface anyway, because the numbers that matter about it are
      * garden numbers: two species so a cross is possible at all
-     * (`flowerCrossPollination` is same-species only), three of each so a bed
+     * (a species' `pollenSpecies` is itself only, `flower-species.config.ts`), three of each so a bed
      * has partners left after one pairing consumes two, and six in total so
      * it still fits beside the two beds a camp seeds inside the tier-4 yard's
      * 12 `homeExteriorSlotsByTier` slots.
@@ -4029,44 +3947,6 @@ export const BALANCE = {
         { furnitureId: 'flowers_town_1', count: 3 },
         { furnitureId: 'flowers_town_3', count: 3 },
     ] as readonly { furnitureId: string; count: number }[],
-    /** Same-species crosses inherit one allele per parent at each locus. */
-    flowerCrossPollination: {
-        daisy: {
-            id: 'daisy',
-            pollenSpecies: ['daisy'],
-            colours: ['white', 'yellow', 'red', 'gold'],
-            hybrids: ['gold'],
-            table: DAISY_TABLE,
-        },
-        tulip: {
-            id: 'tulip',
-            pollenSpecies: ['tulip'],
-            colours: ['white', 'yellow', 'red', 'purple'],
-            hybrids: ['purple'],
-            table: TULIP_TABLE,
-        },
-        pansy: {
-            id: 'pansy',
-            pollenSpecies: ['pansy'],
-            colours: ['white', 'yellow', 'red', 'blue'],
-            hybrids: ['blue'],
-            table: PANSY_TABLE,
-        },
-        hibiscus: {
-            id: 'hibiscus',
-            pollenSpecies: ['hibiscus'],
-            colours: ['white', 'red', 'orange'],
-            hybrids: [],
-            table: HIBISCUS_TABLE,
-        },
-        lily: {
-            id: 'lily',
-            pollenSpecies: ['lily'],
-            colours: ['white', 'yellow', 'red', 'black'],
-            hybrids: ['black'],
-            table: LILY_TABLE,
-        },
-    } as Record<FlowerSpecies, FlowerSpeciesDef>,
     /**
      * Dry days a bloom survives before it wilts, and how many before it dies.
      *
@@ -4101,6 +3981,96 @@ export const BALANCE = {
      * balance knob's clothes.
      */
     flowerHybridTickets: 5,
+    /**
+     * Garden v2 (doc 31 §2.4, owner 2026-11-18: "much more robust flower
+     * growing"). Every number the v2 rules read; the rules are
+     * `shared/lib/garden/garden-tend.ts` and `garden-tools.ts`, and every
+     * draw they make is on the plot's own stream, never `gameplayRng`.
+     */
+    gardenV2: {
+        /**
+         * Where a picked bloom's plant drops back to. A bud is a stem that
+         * opens again after ONE watered day, so picking costs a day of
+         * colour, never the plant. Moving a plant whole takes a Shovel.
+         */
+        pickRegrowStage: 'bud' as FlowerStage,
+        /**
+         * The watering cans, worst to best (the bag's best one is used).
+         * `reach` is a Chebyshev radius in cells around the flower you face,
+         * so 1 waters a 3×3 patch. `breedBonus` adds to that flower's breed
+         * (or clone) chance tonight. A `radiant` can is the first link of the
+         * radiant chain (`radiantChance`). Only the first row has an item
+         * row today; the other two are the wiring ticket's.
+         */
+        wateringCans: [
+            { itemId: 'watering_can', reach: 0, breedBonus: 0, radiant: false },
+            { itemId: 'watering_can_copper', reach: 1, breedBonus: 0.05, radiant: false },
+            { itemId: 'watering_can_gold', reach: 1, breedBonus: 0.1, radiant: true },
+        ],
+        /**
+         * Friends who water your flowers (a visitor's water, applied by the
+         * owner). Each distinct visitor adds this to that flower's chance
+         * tonight, up to `visitorBonusMax` visitors.
+         */
+        visitorBreedBonus: 0.1,
+        visitorBonusMax: 2,
+        /** No stack of bonuses takes a breed or clone roll past this. */
+        breedChanceCap: 0.6,
+        /**
+         * The radiant chain: a bloom of a species' hybrid genotype (`222`),
+         * watered with a radiant can, that breeds or clones that night gives
+         * a radiant seed with this chance. Clones of a radiant stay radiant.
+         */
+        radiantChance: 0.2,
+        /** Yard tickets for a species' first radiant bloom, once ever. */
+        radiantTickets: 10,
+        /**
+         * Neglect. A flower dry for `neglectDays` may sprout a weed patch on a
+         * free cell beside it (`chance` a flower a night, at most
+         * `perRoomPerDay` a room). Pulling one pays `fiberYield` Plant Fiber
+         * and, with `luckyCloverChance`, a Lucky Clover.
+         */
+        weeds: {
+            neglectDays: 2,
+            chance: 0.2,
+            perRoomPerDay: 1,
+            fiberYield: 2,
+            luckyCloverChance: 0.05,
+        },
+        /** Rungs one Compost climbs at once. A flower takes one a day. */
+        compostStages: 1,
+        /**
+         * Residents who help (in character for Mystery Dungeon). A Grass-type
+         * resident waters `grassWatersEach` thirsty flowers a night (driest
+         * first), a Bug-type pollinates (+`bugBreedBonus` to every roll),
+         * each counted up to its `Max`. A Combee line resident leaves Honey
+         * beside a room with `honeyBlooms` blooms, with `honeyChance` a night.
+         */
+        helpers: {
+            grassWatersEach: 1,
+            grassMax: 2,
+            bugBreedBonus: 0.05,
+            bugMax: 2,
+            honeySpecies: ['combee', 'vespiquen'],
+            honeyBlooms: 4,
+            honeyChance: 0.5,
+            honeyQty: 1,
+        },
+        /**
+         * Seasons, by the game day's month (northern; the game day is New
+         * York's). On top of the rain, never instead of it: spring breeds a
+         * little more, summer grows more weeds, autumn turns up more clover,
+         * and winter breeds a little less and grows no weeds.
+         */
+        seasons: {
+            spring: { months: [3, 4, 5], breedBonus: 0.05, weedFactor: 1, cloverFactor: 1 },
+            summer: { months: [6, 7, 8], breedBonus: 0, weedFactor: 1.5, cloverFactor: 1 },
+            autumn: { months: [9, 10, 11], breedBonus: 0, weedFactor: 1, cloverFactor: 2 },
+            winter: { months: [12, 1, 2], breedBonus: -0.05, weedFactor: 0, cloverFactor: 1 },
+        },
+        /** Seed bags a save keeps (dug-up seeds, gifts), so a bred line is never lost to a full yard. */
+        seedBagCap: 24,
+    },
     /**
      * Crop beds (doc 58 §4.2, item 4): the one place the home pays a combat
      * item, by the owner's amendment of doc 31's cosmetic-only rule.
