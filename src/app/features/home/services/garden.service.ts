@@ -123,8 +123,8 @@ export interface GardenRollReport {
     tickets: number;
     /** Species whose set completed — their Wild row is now in Wares. */
     completed: FlowerSpecies[];
-    /** v2: species whose first radiant flower bloomed on this roll. */
-    firstRadiant: FlowerSpecies[];
+    /** v2: species whose first radiant flower bloomed on this roll (absent = none). */
+    firstRadiant?: FlowerSpecies[];
     /** Rain did the watering on at least one of the days rolled through. */
     rained: boolean;
 }

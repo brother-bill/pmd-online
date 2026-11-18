@@ -77,7 +77,7 @@ answers `unavailable` and changes nothing, so nothing half-works in play.
    `if (report.events.some(e => e.kind === 'weeds')) lines.push('story.home.garden.roll.weeds');`,
    a `helped` line (`roll.helped` with `{ name: <display name of event.by> }`),
    `if (report.events.some(e => e.kind === 'honey')) lines.push('story.home.garden.roll.honey');`,
-   and `if (report.firstRadiant.length > 0) lines.push('story.home.garden.roll.radiant');`.
+   and `if (report.firstRadiant?.length) lines.push('story.home.garden.roll.radiant');`.
 2. **Walk-up verbs** (`features/home/lib/home-interact.ts` +
    `plot.scene.ts`'s water handler near `this.garden.water(...)`): on a
    flower bed offer, in order, **Water** (today), **Pick** when its stage is
