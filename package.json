@@ -5,13 +5,14 @@
     "license": "GPL-3.0-only",
     "scripts": {
         "dev": "ng serve --port 4201 --host 0.0.0.0",
-        "build": "pnpm run check:libraries && NODE_OPTIONS=\"--max-old-space-size=4096 ${NODE_OPTIONS:-}\" ng build && node scripts/boot-js.mjs",
+        "build": "pnpm run check:libraries && NODE_OPTIONS=\"--max-old-space-size=4096 ${NODE_OPTIONS:-}\" ng build && node scripts/boot-js.mjs && node scripts/no-eval.mjs",
         "check:boot-js": "node scripts/boot-js.mjs",
+        "check:no-eval": "node scripts/no-eval.mjs",
         "lint": "NODE_OPTIONS=\"--max-old-space-size=6144 ${NODE_OPTIONS:-}\" eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ && node scripts/american-spelling/check.mjs && node scripts/check-import-cycles.mjs && node --test eslint-rules/*.test.mjs scripts/american-spelling/*.test.mjs",
         "lint:spelling": "node scripts/american-spelling/check.mjs",
         "fix:spelling": "node scripts/american-spelling/check.mjs --fix",
         "typecheck": "pnpm run check:libraries && pnpm run check:libraries:e2e && pnpm run check:libraries:scripts && export NODE_OPTIONS=\"--max-old-space-size=4096 ${NODE_OPTIONS:-}\" && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-app.tsbuildinfo -p tsconfig.app.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-spec.tsbuildinfo -p tsconfig.spec.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-editor.tsbuildinfo -p tsconfig.editor.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-e2e.tsbuildinfo -p e2e/tsconfig.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-scripts.tsbuildinfo -p scripts/tsconfig.json",
-        "test": "pnpm run check:libraries && pnpm run test:library-resolution && pnpm run test:e2e-config && pnpm run test:ng-test && pnpm run test:boot-js && NODE_OPTIONS=\"--max-old-space-size=6144 ${NODE_OPTIONS:-}\" node scripts/ng-test.mjs --watch=false",
+        "test": "pnpm run check:libraries && pnpm run test:library-resolution && pnpm run test:e2e-config && pnpm run test:ng-test && pnpm run test:boot-js && pnpm run test:no-eval && NODE_OPTIONS=\"--max-old-space-size=6144 ${NODE_OPTIONS:-}\" node scripts/ng-test.mjs --watch=false",
         "test:goldens:update": "pnpm run check:libraries && UPDATE_GOLDENS=1 NODE_OPTIONS=\"--max-old-space-size=6144 ${NODE_OPTIONS:-}\" node scripts/ng-test.mjs --watch=false",
         "test:dir": "pnpm run check:libraries:scripts && sh -c 'if [ \"$1\" = scripts ]; then shift; node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs --test \"$@\" scripts/*.spec.ts scripts/assets/*.spec.ts; else vitest run --config vitest.dir.config.ts \"$@\"; fi' --",
         "sim:colosseum": "node scripts/colosseum-sim.mjs",
@@ -87,7 +88,8 @@
         "test:library-resolution": "node --test scripts/library-resolution.test.mjs",
         "test:e2e-config": "node --test scripts/e2e-build.test.mjs scripts/e2e-serve.test.mjs scripts/playwright-ci-policy.test.mjs",
         "test:ng-test": "node --test scripts/ng-test.test.mjs",
-        "test:boot-js": "node --test scripts/boot-js.test.mjs"
+        "test:boot-js": "node --test scripts/boot-js.test.mjs",
+        "test:no-eval": "node --test scripts/no-eval.test.mjs"
     },
     "dependencies": {
         "@angular/aria": "catalog:",

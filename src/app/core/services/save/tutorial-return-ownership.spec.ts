@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { addRxPlugin, createRxDatabase, randomToken, type RxDatabase } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
-import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
+import { validatedSaveStorage } from '../database/save-validation';
 import { SaveService } from './save.service';
 import { DatabaseService, saveCollections } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -20,7 +20,7 @@ async function harness() {
     // answers what `refresh(status)` says.
     const server: FakeAuthServer = { user: { id: 7, email: 'local@example.test', name: 'Local' }, refreshStatus: 401 };
     opened = await createRxDatabase({ name: `return_${randomToken(10)}`,
-        storage: wrappedValidateAjvStorage({ storage: getRxStorageMemory() }), multiInstance: false });
+        storage: validatedSaveStorage(getRxStorageMemory()), multiInstance: false });
     await opened.addCollections(saveCollections({ info: () => {} }));
     const db = Object.assign(Object.create(DatabaseService.prototype), {
         database: opened, ready: Promise.resolve(), saveEpoch: signal(0), saveOperations: Promise.resolve(),

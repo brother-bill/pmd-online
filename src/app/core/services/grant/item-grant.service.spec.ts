@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { addRxPlugin, createRxDatabase, randomToken } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
-import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
+import { validatedSaveStorage } from '../database/save-validation';
 import { saveCollections, tutorialSkipCompletedFlag, tutorialSkipGrantId } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { TestBed } from '@angular/core/testing';
@@ -713,7 +713,7 @@ describe('skip-owned grants across actual background session rejection', () => {
         };
         const database = await createRxDatabase({
             name: 'skip_session_' + randomToken(10),
-            storage: wrappedValidateAjvStorage({ storage: getRxStorageMemory() }),
+            storage: validatedSaveStorage(getRxStorageMemory()),
             multiInstance: false,
         });
         try {

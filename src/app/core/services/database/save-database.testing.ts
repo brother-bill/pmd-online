@@ -1,8 +1,8 @@
 import { Subject } from 'rxjs';
 import type { RxStorage, RxStorageInstance } from 'rxdb';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
-import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
 import type { SaveDatabaseLock } from './open-save-database';
+import { validatedSaveStorage } from './save-validation';
 
 /**
  * A real RxDB storage for specs that need the database ITSELF — migrations,
@@ -27,14 +27,14 @@ import type { SaveDatabaseLock } from './open-save-database';
  *   storage a distinct `name`, which is what lets one process hold both
  *   (RxDB refuses a second database on the same storage name + db name).
  *
- * The same ajv validation wrapper the app uses goes on top, so a fixture that
- * the schema would reject is rejected here too.
+ * The same validation wrapper the app uses (`validatedSaveStorage`) goes on
+ * top, so a fixture that the schema would reject is rejected here too.
  *
  * Because the state is process-wide, every spec must use its own database
  * name — `uniqueDbName`.
  */
 export function saveTestStorage(tab = 'a'): RxStorage<unknown, unknown> {
-    return wrappedValidateAjvStorage({ storage: dexieLikeMemoryStorage(tab) }) as RxStorage<unknown, unknown>;
+    return validatedSaveStorage(dexieLikeMemoryStorage(tab)) as RxStorage<unknown, unknown>;
 }
 
 const GUARDED = new Set([
@@ -130,7 +130,7 @@ export function inProcessLock(): SaveDatabaseLock & { held: string[] } {
  * another spec in this worker has registered it.
  */
 export function unopenableStorage(): RxStorage<unknown, unknown> {
-    return wrappedValidateAjvStorage({ storage: rawUnopenableStorage() }) as RxStorage<unknown, unknown>;
+    return validatedSaveStorage(rawUnopenableStorage()) as RxStorage<unknown, unknown>;
 }
 
 function rawUnopenableStorage(): RxStorage<unknown, unknown> {

@@ -4,7 +4,7 @@ import { from, map, switchMap, type Observable } from 'rxjs';
 import type { RxDatabase, RxCollection, RxCollectionCreator, RxStorage } from 'rxdb';
 import { addRxPlugin, removeRxDatabase } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
-import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
+import { validatedSaveStorage } from './save-validation';
 import { pmdBagMigrations, pmdBagSchema, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdTradeSchema, pmdInstallSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
 import type {
     PendingPrize,
@@ -964,11 +964,11 @@ export class DatabaseService {
      * reaches it (`save-database-closed.ts`).
      */
     private readonly storage = closedSaveGuard(
-        wrappedValidateAjvStorage({
-            storage: getRxStorageDexie({
+        validatedSaveStorage(
+            getRxStorageDexie({
                 onCreate: dexie => watchSaveConnection(dexie, via => this.saveConnectionClosed(via)),
             }),
-        }) as RxStorage<unknown, unknown>,
+        ) as RxStorage<unknown, unknown>,
         () => this.closedSave.isClosed(),
     );
     private resolveReady!: () => void;

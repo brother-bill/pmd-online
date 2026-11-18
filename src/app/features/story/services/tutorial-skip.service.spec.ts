@@ -8,7 +8,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { addRxPlugin, createRxDatabase, randomToken, type RxDatabase } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
-import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
+import { validatedSaveStorage } from '../../../core/services/database/save-validation';
 import { DatabaseService, saveCollections, tutorialSkipCompletedFlag, tutorialSkipGrantId, TUTORIAL_SKIP_ACTIVITY, type TutorialSkipSettlement } from '../../../core/services/database/database.service';
 import { HomeDeedsService } from '../../home/services/home-deeds.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
@@ -22,7 +22,7 @@ import { PmdSaveBlobSchema } from '@singularity/pmd-contracts';
 
 addRxPlugin(RxDBMigrationSchemaPlugin);
 let opened: RxDatabase | undefined;
-const storage = wrappedValidateAjvStorage({ storage: getRxStorageMemory() });
+const storage = validatedSaveStorage(getRxStorageMemory());
 const logger = { info: () => {} };
 const manifest = (patch: Partial<TutorialSkipSettlement> = {}): TutorialSkipSettlement => ({
     id: crypto.randomUUID(), runInstanceId: crypto.randomUUID(), money: 7,
