@@ -71,7 +71,7 @@ export const ACT2_EPILOGUE_CAMPAIGN = defineCampaign({
         },
         {
             // A2-5e: Ampharos and Lanturn light the lighthouse for one night
-            // (`act2-saltlight-epilogue.ts`), told over black from the Landing.
+            // (`act2-saltlight-epilogue.ts`), told over its painting from the Landing.
             id: SALTLIGHT_EPILOGUE_BEAT,
             home: { kind: 'district', id: Scenes.DistrictSouth },
             pushAt: [],

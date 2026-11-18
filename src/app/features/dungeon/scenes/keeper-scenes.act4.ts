@@ -21,7 +21,8 @@ import type { StoryProp } from '../../story/scenes/story-backdrops';
  * (`storyKeeperRow`), and the `*_REVISIT` once that beat has played. Keys
  * live under `story.act4.<keeper>.*`.
  *
- * The crossing (A4-1b) is narrated over black inside Calyrex's outro, with
+ * The crossing (A4-1b) is narrated over plain black inside Calyrex's outro
+ * (the cold open's format, on purpose: nothing named, nothing shown), with
  * the engine's `{ black }`, `{ pause }` and `{ prompt }` directions
  * (`keeper-scene.ts`). The chain-snap staging (doc 71 §15 item 6: an
  * overlay that breaks, a palette swap, slower text) is not built: the snap
@@ -426,7 +427,7 @@ const THIRD_VOW: KeeperChoice = {
  * Loyal Three, the descent's crew, `story-descents.config.ts`), then Phase 2
  * scripted in the outro: Azelf's question, the Partner in the chains, the
  * unbinding, the lake trio, "Keep it.", the farewell and Vow 3 (local), the
- * bell, and the credits (A4-6a) over black.
+ * bell, and the credits (A4-6a) over the guild hall painting.
  *
  * Phase 1 is played together; everything after it reads this client's own
  * save, so each player hears their own Partner's words (doc 71 §16.1). The

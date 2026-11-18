@@ -13,8 +13,8 @@ import { SALTLIGHT_LAMP, type Act2LandingContext } from './act2-landing-cutscene
  * Like A2-1a (`playSaltlight`), it is told from the Landing over the
  * `saltlight-dusk` painting rather than on Saltlight's own map
  * (`SaltlightScene`, `region-saltlight`, which draws the lamp lit once this
- * beat has played): the same lamp colour, flaring in the dark, and this time
- * it stays up while the black lifts.
+ * beat has played): the same lamp colour, flaring over the lighthouse, and
+ * this time it stays up while the painting lifts.
  * Every line is a key in `ACT2_SALTLIGHT_EPILOGUE_LINES` (the Script tab
  * imports it).
  */
@@ -54,7 +54,7 @@ function linesFor(ctx: Act2LandingContext): (table: readonly SceneLine[]) => Sto
     return castLines(ctx.script, ACT2_SALTLIGHT_EPILOGUE_CAST, ctx.speciesName);
 }
 
-/** The scene, over black: the lamp comes up, holds past the second bell, and the black lifts. */
+/** The scene, over the painting: the lamp comes up, holds past the second bell, and the painting lifts. */
 export async function playSaltlightEpilogue(ctx: Act2LandingContext): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT2_SALTLIGHT_EPILOGUE_LINES;

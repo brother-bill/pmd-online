@@ -16,8 +16,7 @@ import { overBackdrop } from '../../../story/scenes/story-backdrops';
  *   claims credit, Manaphy claims credit, and the Partner says the flat line.
  * - A2-1a "Saltlight": the lighthouse up the coast. The beat's home is the
  *   Landing, where the team looks up the coast from, so the scene is told
- *   there over the `saltlight-dusk` painting (`story-backdrops.ts`; doc
- *   68 §0: "a black screen with narrated subtitles is acceptable"), not on
+ *   there over the `saltlight-dusk` painting (`story-backdrops.ts`), not on
  *   Saltlight's own map (`SaltlightScene`, `region-saltlight`): Lanturn
  *   lights the lamp at dusk, it goes out by the second bell, and the
  *   beasts' hook is a rainbow over Faraway.

@@ -73,6 +73,7 @@
         "score:redraw-candidates": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/score-redraw-candidates.ts",
         "audit:furniture-projection": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-furniture-projection.ts",
         "audit:rank-badges": "node --experimental-strip-types scripts/audit-rank-badges.ts",
+        "audit:story-backdrops": "node --experimental-strip-types scripts/audit-story-backdrops.ts",
         "audit:move-vfx": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-move-vfx.ts",
         "generate:recruit-data": "node --experimental-strip-types scripts/generate-recruit-data.ts",
         "generate:iq-data": "node --experimental-strip-types scripts/generate-iq-data.ts",

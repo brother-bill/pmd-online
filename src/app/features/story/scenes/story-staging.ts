@@ -5,7 +5,7 @@ import type { StoryScript } from '../lib/story-script';
 /**
  * The town-scene staging kit for Act 2 and after (doc 68 §0: "cutscenes use
  * what we have": the day cycle, fades to black over ambient sound, and a
- * black screen with narrated subtitles where art is missing).
+ * painting of the place with narrated subtitles where there is no map).
  *
  * Three pieces, each used by more than one scene:
  *
@@ -19,9 +19,10 @@ import type { StoryScript } from '../lib/story-script';
  * - **Lanterns** (`floatLanterns`): paper lanterns drifting out over water,
  *   the festival scene helper (doc 61 §5 item 18, doc 68 A2-4b).
  * - **Black** (`overBlack`): the screen held black (with a light that can
- *   flare in it) while the dialog box narrates, for a place with no map yet
- *   or a beat told in the dark; with `backdrop`, a painting of the place
- *   over the black (`story-backdrops.ts`, `overBackdrop`).
+ *   flare in it) while the dialog box narrates, with a painting of the place
+ *   over the black (`backdrop`; scenes call `overBackdrop` in
+ *   `story-backdrops.ts`, and the black alone shows only while a painting
+ *   fails to load).
  *
  * Every visual here is a full-screen layer with scroll factor 0, sized
  * twice the camera so any zoom covers the view, and every one has a
@@ -227,10 +228,27 @@ export interface HeldBlack {
 }
 
 /**
- * Hold the screen black for a narrated beat (doc 68 §0: "a black screen
- * with narrated subtitles is acceptable" where art is missing). Resolves
- * once the black is fully up; the dialog box is DOM, so it stays readable
- * over it.
+ * The image scale that covers `camera`'s view with `image` at a whole number
+ * of canvas pixels per image pixel. A scroll-factor-0 object is still drawn
+ * through the camera's zoom, so the whole number is the scale times the
+ * zoom; the scale is that number over the zoom.
+ */
+export function wholePixelCoverScale(
+    camera: { width: number; height: number; zoom: number },
+    image: { width: number; height: number },
+): number {
+    const zoom = camera.zoom || 1;
+    const cover = Math.max(camera.width / image.width, camera.height / image.height);
+    // The epsilon keeps an exact fit (1920 / 320 = 6) from rounding up to 7.
+    return Math.max(1, Math.ceil(cover - 1e-6)) / zoom;
+}
+
+/**
+ * Hold the screen black for a narrated beat, and with `opts.backdrop` the
+ * place's painting over the black. Scenes reach it through `overBackdrop`
+ * (`story-backdrops.ts`), so the plain black shows only while a painting
+ * fails to load. Resolves once the black is fully up; the dialog box is DOM,
+ * so it stays readable over it.
  */
 export async function overBlack(
     scene: Phaser.Scene,
@@ -246,15 +264,15 @@ export async function overBlack(
             .setAlpha(0);
     const black = sheet(0x000000, STORY_LIGHT_DEPTH + 10);
     // A painted place over the black (`story-backdrops.ts`), when its
-    // texture is loaded: cover-scaled to the camera's view of the world,
-    // under the flares so a lighthouse can still flare in it.
+    // texture is loaded, under the flares so a lighthouse can still flare in
+    // it. It covers the view at a WHOLE number of canvas pixels per painting
+    // pixel (the smallest that covers: 6 at 16:9, a little more on a wider
+    // screen), so no painting pixel is drawn fractionally; the game samples
+    // NEAREST (`pixelArt: true`), so there is no smoothing either.
     const backdrop = opts.backdrop && scene.textures?.exists(opts.backdrop)
         ? scene.add.image(camera.width / 2, camera.height / 2, opts.backdrop).setScrollFactor(0).setDepth(STORY_LIGHT_DEPTH + 10.5).setAlpha(0)
         : undefined;
-    if (backdrop) {
-        const zoom = camera.zoom || 1;
-        backdrop.setScale(Math.max(camera.width / zoom / backdrop.width, camera.height / zoom / backdrop.height));
-    }
+    if (backdrop) backdrop.setScale(wholePixelCoverScale(camera, backdrop));
     const glows: Phaser.GameObjects.Rectangle[] = [];
     const placed: BackdropPlaceable[] = [];
     // Painting pixels to the screen-space position a scroll-factor-0 object

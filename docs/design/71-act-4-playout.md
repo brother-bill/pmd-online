@@ -1697,8 +1697,10 @@ subtree. The act card is `story.campaign.act4.card.*`.
 1. **A4-0a is trimmed** to the map, the margin note and the road: there is
    no guest-ally support, so "Come with us" to "Yes. Come." waits for it.
    Tyranitar and Starly speak in portraits; nobody is staged on the stone.
-2. **Harrowfield, Lastlight and the masks are told over black** (no region
-   maps). **Hold it for me** is told in the square at night, to the night
+2. **Harrowfield, Lastlight and the masks are told from the square** (no
+   region maps then): over black when decided, over the `harrowfield` and
+   `lastlight` paintings since the art passes (all on the CDN since
+   2026-11-18). **Hold it for me** is told in the square at night, to the night
    theme.
 3. **Glastrier and Spectrier speak as Calyrex's cast** in its Keeper scene,
    either side of it. The shrine carrot is the beat `act4.harrowfield`
@@ -1730,12 +1732,14 @@ subtree. The act card is `story.campaign.act4.card.*`.
     Landing pond under the night grade, to the festival's night track; the
     walk and the epilogue's post play in the square by day; the well and
     the Return's first half at dusk; three seats, Names, Evensong and the
-    Return's hill over black.
+    Return's hill over paintings (`hill-dusk`, `guild-hall`,
+    `partner-town-dusk`; over black when decided).
 14. **Pecharunt's scene carries Movement 5's end and the credits** in one
     Keeper scene: the outro is Phase 2, the unbinding, the trio, "Keep it."
     and the farewell; the outro choice is Vow 3; the `after` block is the
     bell (a fade to white, the ring, a held pause), then the credits over
-    black to "Ending Theme" and "Epilogue Theme". Three new Keeper-scene
+    the guild hall painting (over black when decided) to "Ending Theme" and
+    "Epilogue Theme". Three new Keeper-scene
     directions: `white`, `music` and `sfx`. "Don't Ever Forget…" rises at
     the unbinding; the farewell is silent.
 15. **Mercy is HP, not turns**: a `kind` answer makes that friend 70% of its

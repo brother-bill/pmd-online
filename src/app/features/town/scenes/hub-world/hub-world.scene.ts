@@ -3020,7 +3020,7 @@ export class HubWorldScene extends DistrictScene {
                     return beat;
                 }
                 case 'act2.clash':
-                    // A2-3d (doc 68 §2.5): told over black; the weathers stop.
+                    // A2-3d (doc 68 §2.5): told over the Sealed Coast painting; the weathers stop.
                     await this.playAct2Square(null, ctx => playClash(ctx), script, ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS);
                     await this.recordStoryBeat(due, beat);
                     return beat;
@@ -3186,7 +3186,7 @@ export class HubWorldScene extends DistrictScene {
                     await this.recordStoryBeat(due, beat);
                     return beat;
                 case 'act4.harrowfield':
-                    // A4-1a, over black: the shrine carrot (Calyrex reads the beat).
+                    // A4-1a, over the Harrowfield painting: the shrine carrot (Calyrex reads the beat).
                     await this.playAct2Square(null, ctx => playHarrowfield(ctx), script, ACT4_SQUARE_DEX_NOS);
                     await this.recordStoryBeat(due, beat);
                     return beat;
@@ -3196,7 +3196,7 @@ export class HubWorldScene extends DistrictScene {
                     await this.recordStoryBeat(due, beat);
                     return beat;
                 case 'act4.lastlight':
-                    // A4-2a, over black: the farthest lamp, Kirlia's board.
+                    // A4-2a, over the Lastlight painting: the farthest lamp, Kirlia's board.
                     await this.playAct2Square(null, ctx => playLastlight(ctx), script, ACT4_SQUARE_DEX_NOS);
                     await this.recordStoryBeat(due, beat);
                     return beat;

@@ -33,7 +33,7 @@
  * requires either, so the act still needs one of the two dungeons.
  *
  * **Built** (part 1, 2026-11-03): Movements 0 to 3. The square plays A3-0a,
- * A3-0b, Halfturn over black, the refusal, the Long Walk, the empty post, the
+ * A3-0b, Halfturn over its painting, the refusal, the Long Walk, the empty post, the
  * stash, the offer to climb to the waystation and Nib's name
  * (`act3-square-cutscenes.ts`); the café the Soul Dew
  * (`act3-soul-dew-cutscene.ts`); the boss floors Dialga, Palkia and Phione
@@ -294,8 +294,8 @@ export const ACT3_CAMPAIGN = defineCampaign({
         // ─── Movement 1: Time and Space ───
         {
             // A3-1a (E, trimmable): Lapras ferries the team across to
-            // Halfturn. No Halfturn map yet (doc 70 §14 item 2): told over
-            // black from the square, the entry after A3-0b.
+            // Halfturn, told over the Halfturn painting from the square, the
+            // entry after A3-0b (doc 70 §14 item 2).
             id: B.halfturn,
             requires: beat(B.briefing),
             home: { kind: 'hub' },
@@ -338,7 +338,7 @@ export const ACT3_CAMPAIGN = defineCampaign({
         {
             // A3-2a (S, core, key, PERSONAL): the offer at the top of the
             // tower, and the refusal in the Partner's words (`refusal`).
-            // Staged from the square over black at dusk (no summit set).
+            // Staged from the square over the door-of-dusk painting (no summit set).
             id: B.offer,
             requires: M1_DONE,
             home: { kind: 'hub' },
@@ -476,8 +476,8 @@ export const ACT3_CAMPAIGN = defineCampaign({
         // ─── Movement 7: The Road North ───
         {
             // A3-7a (E, core, key): the Observatory, `north-dragon`. The
-            // anchor the Northern Reach and the zone table already read. No
-            // Observatory map (§14.1): staged over black from the square.
+            // anchor the Northern Reach and the zone table already read.
+            // Staged from the square over the Observatory painting (§14.1).
             id: 'act3.the-road-north',
             requires: M6_DONE,
             home: { kind: 'hub' },

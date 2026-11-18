@@ -1146,21 +1146,28 @@ _Tee-hee._, Azelf's _Hah._, Mewtwo's _…_, Chime's chime).
 
 ### §14.1 Part 1 as built: what is still owed (TODO, 2026-11-03)
 
-Movements 0 to 3 are built (§19). Where art or a map is missing they are
-staged over black or on the square. Owed, for part 2 or an art pass:
+Movements 0 to 3 are built (§19). Where a map is missing they are staged
+on the square or over a painting of the place (`STORY_BACKDROPS`, doc 68
+§3.2; all fifteen paintings on the CDN since 2026-11-18, so none of the
+beats below plays over plain black any more). Owed, for part 2 or an art
+pass:
 
-- **Halfturn map** (item 2): A3-1a plays over black from the square.
+- **Halfturn map** (item 2): A3-1a plays from the square over the
+  `halfturn` painting. Halfturn has had a walkable region map since the
+  art pass (`HalfturnScene`, doc 68 §3.2); moving the beat's home onto it
+  is still owed.
 - **Square stutter** (item 3): A3-0a plays a scripted tint flicker and two
   shakes. The two Kecleon stations are NOT moved (a "?" and a "!" over them
   instead), the pond lantern is narrated, and the rare repeat stutter until
   A3-2a is not built.
-- **Door of dusk** (item 4) and the summit set: A3-2a plays over black with an
-  amber flare. No Palkia arrival animation; the evening song cue
+- **Door of dusk** (item 4) and the summit set: A3-2a plays over the
+  `door-of-dusk` painting (the door is painted in) with an amber flare; no
+  walkable summit set. No Palkia arrival animation; the evening song cue
   ("Goodnight") is not wired.
 - **Choice in the Partner's voice** (item 5): built with the existing choice
   box, the Partner as the prompt's speaker (portrait and name).
-- **Hideout set and stash panel** (item 7): A3-3b and A3-4a play over black;
-  the labels are narrated lines.
+- **Hideout set and stash panel** (item 7): A3-3b and A3-4a play over the
+  `hideout` painting; no walkable set, and the labels are narrated lines.
 - **Chime as a boss** (item 8): a one-floor story run (`skyreach-bell`, Sky
   Tower's tileset) ends in Chime's Keeper scene. No chain-glow overlay and no
   Heal Bell moveset override: Chime fights with its default moves.
@@ -1216,17 +1223,19 @@ Settled:
   the stairs of The Nightmare floor 6, waved at with any emote or by the
   Partner. Never required.
 
-Still owed (everything below is staged over black or on the square):
+Still owed (everything below is staged on the square or over a painting):
 
 - **Inverted graypatch** (item 11): Giratina's arena is not inverted or
   rotated; the narrator describes it and the hanging things, the door
   included. Since art pass 2 (2026-11-04) the intro plays over the
-  `inverted-world` painting (doc 68 §3.2), the door hanging in it.
-- **Sky of wells** (item 12): told by the narrator; no sky layer, no online
-  pulses.
+  `inverted-world` painting (doc 68 §3.2), the door hanging in it: wired in
+  `GIRATINA_FIRST` (`{ black: true, backdrop: 'inverted-world' }`), and
+  on the CDN since 2026-11-18. The arena itself is still not inverted.
+- **Sky of wells** (item 12): told by the narrator over the `sky-of-wells`
+  painting (A3-7e); no sky layer in play, no online pulses.
 - **Vow UI** (item 13): Vow 2 is a Keeper choice (`vow-2`), as Vow 1 is.
-- **Observatory map** (item 2): A3-7a plays over black from the square with a
-  cold flare; A3-7c under a dawn grade on the square. Cubchoo and Deino are
+- **Observatory map** (item 2): A3-7a plays from the square over the
+  `observatory` painting with a cold flare; A3-7c under a dawn grade on the square. Cubchoo and Deino are
   narrated. **Since art pass 2 (2026-11-04)** the Observatory is a walkable
   region map (`ObservatoryScene`, the Northern Reach's Visit;
   `feature/region/observatory.png`, drawn after the A3-7a backdrop) with
@@ -1234,7 +1243,7 @@ Still owed (everything below is staged over black or on the square):
   the square (moving their home onto the map is the next step).
 - **The summit** (A3-7d, A3-7e): Kyurem's scene narrates Alakazam and
   Tyranitar (no cast staged on the boss floor). A3-7e plays on the next
-  square entry over black and gray. "Silenced mid-sentence" (item 14) is
+  square entry over the `sky-of-wells` painting and gray. "Silenced mid-sentence" (item 14) is
   approximated: Alakazam's unfinished line ("…how I feel about") is shown
   again under the ▯▯▯ nameplate, then a gray flare; there is no typewriter
   cut, no sprite fade. The act card is the held dialog over the square, not a
@@ -1242,7 +1251,8 @@ Still owed (everything below is staged over black or on the square):
 - **Board** (item 15): no notice-with-a-choice or pay action. Charizard's
   letter is read at the board and the charter settled at Persian's bank, as
   square scenes.
-- **Return jobs** (A3-4b): not board missions; a montage over black.
+- **Return jobs** (A3-4b): not board missions; a montage over the
+  `pond-morning` painting.
 - **Quick Chat, sound** (items 17, 18): no new sound; the blizzard, wind and
   backwards roar are text.
 
@@ -1432,7 +1442,9 @@ Act 4's payoffs are in doc 71 §18.
 - **A3-0b requires A3-0a.** If A3-0a is trimmed, A3-0b needs only the act's
   gate.
 - **A3-1a, A3-2a, A3-2b, A3-3b and A3-4a are square scenes** (hub beats),
-  told over black or under an evening tint, because their sets do not exist.
+  told over a painting of the place or under an evening tint, because their
+  sets do not exist (over black when this was decided; the paintings since
+  art pass 1 and the 2026-11-18 upload).
   A3-2a is therefore always played on the player's own save. `personal: true`
   is declared anyway, and enforced on every guest path (§17 Q2).
 - **The refusal's middle option is left out** on a save with no
@@ -1474,8 +1486,8 @@ Act 4's payoffs are in doc 71 §18.
   A3-7e's own gate requires them too. Key scenes still count when witnessed
   as a guest; A3-2a stays personal.
 - **A3-4b, A3-4e, A3-7a, A3-7c, A3-7e and both epilogue beats are square
-  scenes** (hub beats), told over black or under a night or dawn grade,
-  because their sets do not exist (§14.1). A3-7e is the square entry after
+  scenes** (hub beats), told over a painting or under a night or dawn
+  grade, because their sets do not exist (§14.1). A3-7e is the square entry after
   Kyurem with priority above everything else, and opens the act card.
 - **A3-4c is the guild desk's** (`station` home, never pushed to the square).
 - **The act card's last line** points at Act 4 ("Act 4 is waiting. Talk to
@@ -1579,7 +1591,7 @@ shipped `en.json` lines that are NOT in the doc, by key, for review.
 
 - `act3.refrain.after.1`: On the Dungeon Gate, the Riven Hours light up.
 
-**A3-1a, Halfturn (told over black)**
+**A3-1a, Halfturn (told over the `halfturn` painting)**
 
 - `act3.halfturn.open.1`: Lapras carries the team across the river to Halfturn. The ferry reaches the far bank before it has left the near one, and Lapras sighs.
 - `act3.halfturn.board.1`: On Halfturn's notice board, a Bronzor has pinned up its measurements. It is still looking for the second that went missing.
@@ -1617,7 +1629,7 @@ shipped `en.json` lines that are NOT in the doc, by key, for review.
 - `keeper.phione.revisit.challenge.1`: More waves!
 - `keeper.phione.revisit.outro.1`: Fi. Keep two this time.
 
-**A3-2a, the Hour Before (told over black)**
+**A3-2a, the Hour Before (told over the `door-of-dusk` painting)**
 
 - `act3.offer.open.1`: The top of Temporal Tower, at dusk. Dialga is there. Then the air folds, and Palkia is there too. Each of them holds a glow: Dialga a stopped clock face of light, Palkia a fold of a lane, cobbles and a doorstep, hanging in the air.
 - `act3.offer.door.1`: Dialga winds. Palkia opens its hands. Between them a doorway of dusk light opens, and through it is a town at thirteen minutes past six: rooftops, the lane, the blue step, and above them a tower of Chimecho.
@@ -1638,7 +1650,7 @@ shipped `en.json` lines that are NOT in the doc, by key, for review.
 - `act3.empty-post.open.1`: Morning. For the first time since you came to town, there is no Chimecho at the party post. The slip box is empty. The town has gathered, which it never does.
 - `act3.empty-post.nib.0`: Nib drifts down from the post's roof.
 
-**A3-3b, the stash (told over black)**
+**A3-3b, the stash (told over the `hideout` painting)**
 
 - `act3.stash.open.1`: Nib leads you through the back lanes, by day this time, to a door behind the old mill.
 - `act3.stash.open.2`: Inside: shelves, floor to ceiling. Every stolen thing, and every one labeled in Nib's round handwriting.
