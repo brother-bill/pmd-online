@@ -122,6 +122,25 @@ describe('move support classifier', () => {
         }
     });
 
+    it('withholds every status move it does not perform with a one-line reason (dungeon moves 2/2)', () => {
+        // Every target this time, the foe-facing and floor-wide ones too.
+        const unexplained: string[] = [];
+        let withheld = 0;
+        let status = 0;
+        for (const move of pmdGenerations.get(9).moves) {
+            if (move.category !== 'Status') continue;
+            status++;
+            if (isMoveImplemented(move.name)) continue;
+            withheld++;
+            if (!WITHHELD_MOVE_REASONS[move.name]) unexplained.push(move.name);
+        }
+        expect(unexplained).toEqual([]);
+        // The counts the handoff reports: 211 of 268 performed, 57 withheld.
+        expect(status).toBe(268);
+        expect(withheld).toBe(57);
+        expect(Object.keys(WITHHELD_MOVE_REASONS)).toHaveLength(57);
+    });
+
     it('withholds every other self or team move with a one-line reason', () => {
         // Showdown's user-and-team targets. A move here is either performed
         // or named in WITHHELD_MOVE_REASONS, so the gap is never silent.
@@ -143,12 +162,10 @@ describe('move support classifier', () => {
 
     it('blocks status moves with unmodelled mechanics', () => {
         // What is STILL missing after G4d (doc 30 §1.1) and dungeon moves
-        // 1/2: hazards, side guards, a hop with collision (Splash), and the
-        // two conditions left in the wiki's unmodelled list. `mapDexStatus` stays a whitelist and not a
-        // passthrough for exactly these: Imprison's volatile is as readable
-        // as Torment's was, and nothing in the engine acts on it. Mean Look
-        // carries no volatile at all and still does nothing here — a move
-        // with no mapped effect is blocked, not silently offered.
+        // 1/2 and 2/2: hazards, side guards, a hop with collision (Splash),
+        // and the conditions left in the wiki's unmodelled list. Each has a
+        // row in WITHHELD_MOVE_REASONS; a move with no mapped effect is
+        // blocked, not silently offered.
         //
         // Magnet Rise used to head this list and is now on the one below:
         // its volatile is mapped, which is the whole of what "unhide a move"
@@ -157,8 +174,6 @@ describe('move support classifier', () => {
         for (const m of [
             'Stealth Rock',
             'Splash',
-            'Imprison',
-            'Mean Look',
             'Transform',
             // The guard-the-SIDE family is deliberately not folded into
             // Protect: PMD has no side to guard (DEFENSIVE_STATUS_MOVES).
@@ -175,7 +190,7 @@ describe('move support classifier', () => {
     });
 
     it('filterImplementedMoves preserves order and drops the rest', () => {
-        expect(filterImplementedMoves(['Growl', 'Imprison', 'Tackle', 'Fissure'])).toEqual([
+        expect(filterImplementedMoves(['Growl', 'Splash', 'Tackle', 'Fissure'])).toEqual([
             'Growl',
             'Tackle',
             'Fissure',

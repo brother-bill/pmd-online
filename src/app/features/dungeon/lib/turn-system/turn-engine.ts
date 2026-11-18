@@ -2442,7 +2442,7 @@ export class TurnEngine implements TurnEngineContext {
         // a turn is a single step, so per-step damage bled ~1 HP per tile.
         // Floor conditions (dungeon moves 2/2) run down beside the weather.
         for (const ended of this.store.tickFloorConditions?.() ?? []) {
-            this.addMessage('dungeon.log.floor.ended', { condition: floorConditionLabel(ended) });
+            this.addMessage('dungeon.log.condition.ended', { condition: floorConditionLabel(ended) });
         }
 
         const weatherTick = this.store.tickWeather();
@@ -6851,7 +6851,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!condition) return;
         if (TOGGLED_CONDITIONS.has(condition) && this.getFloorConditions().includes(condition)) {
             this.store.clearFloorCondition(condition);
-            this.addMessage('dungeon.log.floor.ended', { condition: floorConditionLabel(condition) });
+            this.addMessage('dungeon.log.condition.ended', { condition: floorConditionLabel(condition) });
             return;
         }
         this.store.setFloorCondition(
@@ -6859,7 +6859,7 @@ export class TurnEngine implements TurnEngineContext {
             BALANCE.floorConditionTurns[condition],
             TERRAINS.has(condition) ? [...TERRAINS] : [],
         );
-        this.addMessage('dungeon.log.floor.began', { condition: floorConditionLabel(condition) });
+        this.addMessage('dungeon.log.condition.began', { condition: floorConditionLabel(condition) });
     }
 
     private async checkSpeedMove(moveName: string, entity: DungeonEntity): Promise<void> {

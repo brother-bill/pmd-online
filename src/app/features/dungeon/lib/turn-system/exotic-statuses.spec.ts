@@ -152,7 +152,10 @@ describe('the three dex volatiles that were simply unmapped', () => {
         // Smokescreen's is Whiffer, not Blinker, and it comes off the move
         // table rather than a volatile (the dex's is a stat drop).
         expect(MOVE_INFLICTED_STATUSES['Smokescreen']).toBe('whiffer');
-        expect(mapDexStatus('healblock')).toBeNull();
+        // Dungeon moves 2/2 mapped Heal Block's volatile; Imprison's stays
+        // unmapped, because EoS lays a Paused on the enemy instead.
+        expect(mapDexStatus('healblock')).toBe('healBlock');
+        expect(mapDexStatus('imprison')).toBeNull();
     });
 });
 

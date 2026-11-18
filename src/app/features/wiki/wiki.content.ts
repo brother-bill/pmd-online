@@ -1457,7 +1457,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Every move has its own PP. The regular attack is free and always available.',
                 'With no PP anywhere, you Struggle, as in the main series.',
                 'A Seal Trap shuts your moves for a while, leaving you the regular attack. The move menu shows those as sealed.',
-                'Taunt refuses status moves, Torment refuses whatever you used last, Disable seals one named move, and Encore locks you into repeating one. All four are refusals the engine prints, not options grayed out in the menu — the menu has only one “sealed” marker and it means the trap.',
+                'Taunt refuses status moves, Torment refuses whatever you used last, Disable seals one named move, Heal Block refuses healing moves, and Encore locks you into repeating one. The move menu, the move wheel and the move cards gray each shut move and say which condition shut it, so you learn it before you cast, not from the log after.',
                 'Charging moves take a turn to wind up and recharging moves cost you the turn after. Both are modeled.',
             ] },
         ],

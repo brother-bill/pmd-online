@@ -35,6 +35,11 @@ const AWAITING_TRANSLATION: ReadonlySet<StatusType> = new Set<StatusType>([
     'sureShot',
     'luckyChant',
     'followMe',
+    // Dungeon moves 2/2.
+    'paused',
+    'healBlock',
+    'gastroAcid',
+    'destinyBond',
 ]);
 
 function resolve(pack: Pack, key: string): unknown {
@@ -50,7 +55,7 @@ const TYPES = Object.keys(STATUS_META) as StatusType[];
 
 describe('status names', () => {
     it('covers every status in STATUS_META', () => {
-        expect(TYPES).toHaveLength(47);
+        expect(TYPES).toHaveLength(51);
         expect([...STATUS_NAME_TYPES].sort()).toEqual([...TYPES].sort());
     });
 

@@ -272,6 +272,7 @@ const STATUS_TYPES = members<StatusType>()([
     'invisible', 'magnetRise', 'whiffer', 'sleepless', 'embargo',
     'counter', 'mirrorCoat', 'metalBurst',
     'enduring', 'focusEnergy', 'aquaRing', 'wish', 'sureShot', 'luckyChant', 'followMe',
+    'paused', 'healBlock', 'gastroAcid', 'destinyBond',
 ]);
 const STATION_TAGS = members<StationTag | HudStage>()([
     'crate', 'board', 'pan', 'pot', 'stove', 'press', 'sink', 'rack', 'bin',
