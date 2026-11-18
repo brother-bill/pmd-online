@@ -162,7 +162,8 @@ const PAD_VISIT = 'pmdSetOutVisit';
  * world map is its Map view, not a second destination.
  *
  * ```
- * [K] header: signpost, title, List | Map, [M] requests taken/8, the frame's X
+ * [K] header: signpost, title, List | Map, [M] requests taken/8, the frame's X;
+ *     under it, the banner of a beat a real-time clock holds (`clockHeldNudge`)
  * [N] rail (tabs) │ [O] list, or the map │ [P] detail (one scroller)
  * [Q] footer: setting out, Invite, Play Together, Back, Enter
  * ```
@@ -271,6 +272,15 @@ const PAD_VISIT = 'pmdSetOutVisit';
                         }}</span>
                     </p>
                 </lib-game-scroll-strip>
+            </div>
+            <!-- The beat a real-time clock holds (doc 70 §15.3, the Long Walk
+                 waiting for dusk): the director's nudge, so the wait is on
+                 screen. The live region is always there and empty until the
+                 nudge arrives, so a screen reader hears it once, politely. -->
+            <div class="gate-nudge-live" pmdDialogHeader role="status" data-set-out-nudge-live>
+                @if (clockNudge(); as nudge) {
+                <p class="gate-nudge" data-set-out-nudge>{{ t(nudge.key, nudge.params) }}</p>
+                }
             </div>
 
             <div class="gate" [attr.data-page]="page()">
@@ -493,6 +503,22 @@ const PAD_VISIT = 'pmdSetOutVisit';
                 margin: 0 calc(var(--pmd-frame-close-size, 28px) + var(--ui-space-2)) var(--ui-space-2) 0;
             }
 
+            /* Under the title line, clear of the X like it. */
+            .gate-nudge-live {
+                margin-right: calc(var(--pmd-frame-close-size, 28px) + var(--ui-space-2));
+            }
+
+            .gate-nudge {
+                margin: 0 0 var(--ui-space-2);
+                padding: var(--ui-space-1, 2px) var(--ui-space-3);
+                border-left: 3px solid var(--pmd-gold);
+                border-radius: var(--ui-radius-sm);
+                background: color-mix(in srgb, var(--pmd-gold) 12%, transparent);
+                color: var(--pmd-gold-bright);
+                font-size: 0.75rem;
+                line-height: 1.3;
+            }
+
             .gate-head-strip {
                 flex: 1 1 auto;
                 --lib-game-scroll-strip-gap: var(--ui-space-4);
@@ -686,6 +712,11 @@ const PAD_VISIT = 'pmdSetOutVisit';
 
             :host([data-short]) .gate-head {
                 margin-bottom: var(--ui-space-1);
+            }
+
+            :host([data-short]) .gate-nudge {
+                margin-bottom: var(--ui-space-1);
+                font-size: 0.6875rem;
             }
 
             :host([data-short]) .title {
@@ -947,6 +978,8 @@ export class SetOutDialogComponent {
     protected readonly bagSummary = signal('');
     protected readonly acceptingStoryQuests = signal(false);
     protected readonly storyNotice = signal('');
+    /** The nudge of a beat its real-time clock holds (the gate's banner), or null. */
+    protected readonly clockNudge = signal<{ key: string; params: Record<string, string> } | null>(null);
     /** The detail overflows below what is shown (the "More below" cue). */
     protected readonly detailMore = signal(false);
 
@@ -1450,6 +1483,7 @@ export class SetOutDialogComponent {
         void this.progression.refresh();
         void this.loadStoryDungeons();
         void this.loadStoryDescents();
+        void this.loadClockNudge();
         void this.loadRouteBeats();
         void this.loadBagSummary();
         void this.save.getParty().then(party => this.party.set(party));
@@ -1892,6 +1926,30 @@ export class SetOutDialogComponent {
             this.storyDescents.set(out);
         } catch {
             // Without it the tiles say the full depth, as before.
+        }
+    }
+
+    /**
+     * The banner over the gate while a real-time clock holds a story beat
+     * (doc 70 §15.3: the Long Walk waits for the next dusk). The director
+     * says which nudge; the params are the story's own (`{{partner}}`,
+     * `{{player}}`, `{{nib}}`), so the line reads as it would in a scene.
+     */
+    private async loadClockNudge(): Promise<void> {
+        try {
+            const key = await this.director.clockHeldNudge();
+            if (!key) return;
+            const [cast, extra] = await Promise.all([this.story.cast(), this.story.storyParams()]);
+            this.clockNudge.set({
+                key,
+                params: {
+                    player: cast?.current.hero.name ?? '',
+                    partner: cast?.current.partner.name ?? '',
+                    ...extra,
+                },
+            });
+        } catch {
+            // No banner: the beat still plays at dusk.
         }
     }
 
