@@ -46,6 +46,7 @@ import type { ArmyEndReason, BoutOutcome } from './features/colosseum/lib/coloss
 import type { ColosseumSide, KitRarity } from './features/colosseum/lib/colosseum-types';
 import { KIT_EVENT_EFFECTS, KIT_TEMPLATES, KIT_TYPE_ITEMS } from './features/colosseum/lib/colosseum-kit';
 import { CONSUMABLE_IDS } from './features/colosseum/lib/colosseum-consumables';
+import { DUNGEON_REGISTRY } from './shared/config/dungeon-registry';
 import { EMOTE_REGISTRY, type EmoteKind } from './shared/config/emotes/emote-registry';
 import { FLOWER_COLOURS, FLOWER_SPECIES } from './shared/config/flower-genetics';
 import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './shared/config/furniture-registry';
@@ -319,6 +320,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.status.state.*': one(STATUS_TYPES),
     // status-name.ts's statusNameKey: the HUD chip's name.
     'dungeon.status.name.*': one(STATUS_TYPES),
+    // dungeon-registry.ts's dungeonNameKey: every registry dungeon's name.
+    'dungeon.name.*': one(DUNGEON_REGISTRY.map(dungeon => dungeon.id)),
     // The leader panel's weather chip (leader-panel/leader-panel-text.ts).
     'dungeon.hud.weather.*': one(STATUS_WEATHERS),
     // A way out's compass word for screen readers (district-exit-signs.ts `exitDirectionKey`).

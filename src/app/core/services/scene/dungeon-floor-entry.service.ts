@@ -26,13 +26,16 @@ export class DungeonFloorEntryService {
         return curtain?.target === Scenes.Dungeon ? curtain : null;
     });
 
-    /** Title the curtain for a floor; loading counts toward its reading hold. */
-    begin(dungeonName: string, floor: number): void {
+    /**
+     * Title the curtain for a floor; loading counts toward its reading hold.
+     * `dungeonId` finds the region icon, since the name is the player's language.
+     */
+    begin(dungeonName: string, floor: number, dungeonId?: string): void {
         this.loading.begin(Scenes.Dungeon, {
             title: {
                 place: { text: dungeonName },
                 detail: { key: 'story.dungeon.floorCard.floor', params: { floor } },
-                regionId: dungeonCardRegion(dungeonName),
+                regionId: dungeonCardRegion(dungeonName, dungeonId),
             },
             holdMs: BALANCE.floorCardHoldMs,
         });

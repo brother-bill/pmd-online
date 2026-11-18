@@ -2,7 +2,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 import { missionResultLabel } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import { dungeonName, type DungeonDef, type DungeonNameTranslate } from '../../../shared/config/dungeon-registry';
 import { PIT_NAME } from '../../../shared/config/pit-config';
 import type { PmdMissionDoc } from '../../../core/services/database/database.service';
 import { rescueCodeFrom, rescueJobIdFrom } from '../services/rescue.service';
@@ -30,11 +30,12 @@ export interface ReturnedItemRow {
  * pit is named by its own title; a def-less run falls back to prose.
  */
 export function initialExpeditionResults(
-    def: Pick<DungeonDef, 'displayName'> | null | undefined,
+    def: Pick<DungeonDef, 'displayName' | 'nameKey'> | null | undefined,
     isPit: boolean,
+    translate: DungeonNameTranslate = key => key,
 ): ExpeditionResultsData {
     return {
-        dungeonName: isPit ? PIT_NAME : (def?.displayName ?? 'the dungeon'),
+        dungeonName: isPit ? PIT_NAME : (def ? dungeonName(translate, def) : 'the dungeon'),
         outcome: 'clear',
         firstClear: false,
         moneyEarned: 0,

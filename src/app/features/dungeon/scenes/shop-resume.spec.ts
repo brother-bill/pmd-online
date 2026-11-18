@@ -35,6 +35,7 @@ describe('shop state across save/resume', () => {
             dungeonState: { getLootedTiles: () => [] },
             snapshotPartyVitals: () => [],
             auth: { isSignedIn: () => true },
+            nameText: (key: string) => key,
             dialogService: { confirm: async () => true },
             pickRescueReward: async () => null,
             saveService: { getProfile: async () => ({ teamName: 'Rescuers' }) },

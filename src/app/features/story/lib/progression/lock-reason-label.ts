@@ -1,4 +1,4 @@
-import { getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { dungeonNameById } from '../../../../shared/config/dungeon-registry';
 import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import { REGIONS } from '../../../../shared/config/regions/regions.config';
 import type { LockReason } from './unlock';
@@ -30,7 +30,7 @@ export function lockReasonLabel(reason: LockReason | null, t: LockReasonTranslat
 function lockReasonSentence(reason: LockReason, t: LockReasonTranslate): string {
     switch (reason.kind) {
         case 'cleared': {
-            const dungeon = getDungeonById(reason.dungeonId ?? '')?.displayName ?? '???';
+            const dungeon = dungeonNameById(t, reason.dungeonId ?? '') ?? '???';
             return (reason.times ?? 1) > 1
                 ? t('dungeon_select.lock.cleared_times', { dungeon, times: reason.times! })
                 : t('dungeon_select.lock.cleared', { dungeon });

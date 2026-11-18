@@ -106,7 +106,17 @@ export interface DungeonDef {
     id: string;
     /** 1..104, unlock order. */
     index: number;
+    /**
+     * The name in English: the en.json row of `nameKey`, and the words a
+     * def with no key (a raid, a story run, the dojo) is called by. A
+     * player-facing reader goes through `dungeonName`, never this field.
+     */
     displayName: string;
+    /**
+     * The pack key of the name, `dungeon.name.<id>` (`dungeonNameKey`). Every
+     * registry row has one; a copy that renames itself (a raid) drops it.
+     */
+    nameKey?: string;
     /** One of the CDN tileset names (tilesets/<name>/dungeon-atlas.*). */
     tileset: string;
     /** Regular floors before the boss floor — see floorsForDungeon. */
@@ -459,6 +469,32 @@ export function getDungeonById(id: string): DungeonDef | undefined {
     return DUNGEON_REGISTRY.find(d => d.id === id);
 }
 
+// ─── Names (doc 69 D14) ───
+
+/** The pack key of a registry dungeon's name. */
+export function dungeonNameKey(id: string): string {
+    return `dungeon.name.${id}`;
+}
+
+/** `TranslationService.instant`, narrowed to a bare key. */
+export type DungeonNameTranslate = (key: string) => string;
+
+/**
+ * A dungeon's name in the player's language. A def without a key, or a key
+ * the loaded pack has no row for (a spec with no pack), says `displayName`.
+ */
+export function dungeonName(translate: DungeonNameTranslate, dungeon: Pick<DungeonDef, 'displayName' | 'nameKey'>): string {
+    if (!dungeon.nameKey) return dungeon.displayName;
+    const text = translate(dungeon.nameKey);
+    return text && text !== dungeon.nameKey ? text : dungeon.displayName;
+}
+
+/** `dungeonName` of a registry id, or null for an id this build does not know. */
+export function dungeonNameById(translate: DungeonNameTranslate, id: string): string | null {
+    const dungeon = getDungeonById(id);
+    return dungeon ? dungeonName(translate, dungeon) : null;
+}
+
 function def(
     index: number,
     displayName: string,
@@ -472,13 +508,15 @@ function def(
     const boss: BossDef = { species, dexNo };
     if (count) boss.count = count;
     if (script) boss.script = script;
+    const id = displayName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
     return {
-        id: displayName
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-|-$/g, ''),
+        id,
         index,
         displayName,
+        nameKey: dungeonNameKey(id),
         tileset,
         floors: floorsForDungeon(index),
         boss,
@@ -500,9 +538,9 @@ export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(10, 'Surrounded Sea', 'SurroundedSea', 'Lugia', 249, ['water']),
     def(11, 'Mt. Faraway', 'MtFaraway2', 'Ho-Oh', 250, ['ice', 'mountain']),
     def(12, 'Purity Forest', 'PurityForest2', 'Celebi', 251, ['forest']),
-    def(13, 'Aegis Cave — Rock', 'RockAegisCave', 'Regirock', 377, ['rock', 'cave']),
-    def(14, 'Aegis Cave — Ice', 'IceAegisCave', 'Regice', 378, ['ice', 'cave']),
-    def(15, 'Aegis Cave — Steel', 'SteelAegisCave', 'Registeel', 379, ['steel', 'cave']),
+    def(13, 'Aegis Cave: Rock', 'RockAegisCave', 'Regirock', 377, ['rock', 'cave']),
+    def(14, 'Aegis Cave: Ice', 'IceAegisCave', 'Regice', 378, ['ice', 'cave']),
+    def(15, 'Aegis Cave: Steel', 'SteelAegisCave', 'Registeel', 379, ['steel', 'cave']),
     def(16, 'Pitfall Valley', 'PitfallValley1', 'Latias', 380, ['sky']),
     def(17, 'Northern Range', 'NorthernRange1', 'Latios', 381, ['sky', 'mountain']),
     def(18, 'Stormy Sea', 'StormySea1', 'Kyogre', 382, ['water']),

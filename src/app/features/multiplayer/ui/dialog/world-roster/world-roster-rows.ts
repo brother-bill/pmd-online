@@ -1,5 +1,5 @@
 import type { WorldRosterEntry } from '@singularity/pmd-contracts';
-import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
+import { dungeonNameById, type DungeonNameTranslate } from '../../../../../shared/config/dungeon-registry';
 import { getRegion } from '../../../../../shared/config/regions/regions.config';
 import { locationKeyFor, PRESENCE_LOCATIONS } from '../../../../../shared/config/scene-registry';
 import { partyTagMark, type PartyTagMark } from '../../../config/party-tag.config';
@@ -69,6 +69,8 @@ export interface WorldRosterInput {
      * in a friend area still reads as home until the relay names zone rooms.
      */
     presenceOf?: (worldId: string) => WorldRosterPresence | undefined;
+    /** The pack, for an away row's dungeon name (`dungeonName`); English without it. */
+    translate?: DungeonNameTranslate;
 }
 
 /**
@@ -83,7 +85,7 @@ export function buildWorldRosterRows(input: WorldRosterInput): WorldRosterRow[] 
         return {
             id: entry.id,
             alias: entry.alias,
-            where: whereOf(entry, input.presenceOf?.(entry.id)),
+            where: whereOf(entry, input.presenceOf?.(entry.id), input.translate ?? (key => key)),
             tag: partyTagMark(entry.pt),
             isSelf,
             yourParty,
@@ -96,12 +98,12 @@ export function buildWorldRosterRows(input: WorldRosterInput): WorldRosterRow[] 
     return rows.sort((a, b) => rank(a) - rank(b) || a.alias.localeCompare(b.alias) || a.id.localeCompare(b.id));
 }
 
-function whereOf(entry: WorldRosterEntry, presence: WorldRosterPresence | undefined): WorldRosterWhere {
+function whereOf(entry: WorldRosterEntry, presence: WorldRosterPresence | undefined, translate: DungeonNameTranslate): WorldRosterWhere {
     // Read as a plain string so a wider `WorldRoomKey` (`region:<id>`) needs no edit here.
     const room: string | null = entry.room;
     if (room !== null) return { kind: 'room', room };
     if (entry.away !== undefined) {
-        return { kind: 'away', dungeonName: getDungeonById(entry.away)?.displayName ?? null };
+        return { kind: 'away', dungeonName: dungeonNameById(translate, entry.away) };
     }
     if (presence?.location === 'zone') return { kind: 'zone', placeKey: presence.placeKey || null };
     return { kind: 'home' };

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal 
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { PmdRunState } from '../../../../../core/services/database/database.service';
-import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
+import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -164,7 +164,7 @@ export class ExpeditionBoardDialogComponent {
 
     protected displayName(state: PmdRunState): string {
         if (state.dungeonId === PIT_ID) return PIT_NAME;
-        return getDungeonById(state.dungeonId)?.displayName ?? state.dungeonId;
+        return dungeonNameById(key => String(this.trans.instant(key)), state.dungeonId) ?? state.dungeonId;
     }
 
     protected pitLeaderLevel(state: PmdRunState): number {

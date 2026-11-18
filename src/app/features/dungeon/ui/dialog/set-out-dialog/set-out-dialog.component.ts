@@ -27,7 +27,7 @@ import { AutoScrollOverflowDirective } from '../../../../../shared/directives/au
 import { GateMapComponent } from '../../../../town/ui/world-map/gate-map.component';
 import { storyLayer, type StoryLayerView } from '../../../../town/ui/world-map/story-layer';
 import type { DungeonDef } from '../../../../../shared/config/dungeon-registry';
-import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonName } from '../../../../../shared/config/dungeon-registry';
 import { BOARD } from '../../../../../shared/config/balance.config';
 import { PIT_ID } from '../../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../../shared/config/raid-config';
@@ -390,7 +390,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
                                     [glyph]="glyphFor(row)" />
                                 <span class="place-text">
                                     @if (row.kind === 'dungeon') {
-                                    <span class="name">{{ row.unlocked ? row.def.displayName : '???' }}</span>
+                                    <span class="name">{{ row.unlocked ? nameOf(row.def) : '???' }}</span>
                                     <span class="line">{{ dungeonLine(item) }}</span>
                                     } @else {
                                     <span class="name">{{ row.label }}</span>
@@ -997,6 +997,11 @@ export class SetOutDialogComponent {
 
     private readonly translate = (key: string, params?: Record<string, string | number>): string =>
         this.t(key, params);
+
+    /** A dungeon row's name in the player's language. */
+    protected nameOf(def: DungeonDef): string {
+        return dungeonName(this.translate, def);
+    }
 
     // ─── rows (gate-rows.ts) ───
 

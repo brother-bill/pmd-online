@@ -220,9 +220,9 @@ Rules used to build this table:
 | 10 | Surrounded Sea © | `SurroundedSea` | Lugia | 249 |
 | 11 | Mt. Faraway © | `MtFaraway2` | Ho-Oh | 250 |
 | 12 | Purity Forest © | `PurityForest2` | Celebi | 251 |
-| 13 | Aegis Cave — Rock © | `RockAegisCave` | Regirock | 377 |
-| 14 | Aegis Cave — Ice © | `IceAegisCave` | Regice | 378 |
-| 15 | Aegis Cave — Steel © | `SteelAegisCave` | Registeel | 379 |
+| 13 | Aegis Cave: Rock © | `RockAegisCave` | Regirock | 377 |
+| 14 | Aegis Cave: Ice © | `IceAegisCave` | Regice | 378 |
+| 15 | Aegis Cave: Steel © | `SteelAegisCave` | Registeel | 379 |
 | 16 | Pitfall Valley © | `PitfallValley1` | Latias | 380 |
 | 17 | Northern Range © | `NorthernRange1` | Latios | 381 |
 | 18 | Stormy Sea © | `StormySea1` | Kyogre | 382 |

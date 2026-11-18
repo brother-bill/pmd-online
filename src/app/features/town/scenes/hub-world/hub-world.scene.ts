@@ -58,7 +58,7 @@ import type {
     ExpeditionBoardResult,
     ExpeditionRow,
 } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
-import { getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { dungeonName, getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../../shared/config/pit-config';
 import { isRegionVisit } from '../../services/world-map.service';
 import { isRegionSceneKey } from '../region/region-scene-keys';
@@ -4265,7 +4265,7 @@ export class HubWorldScene extends DistrictScene {
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === def.id);
         if (parked) {
             await this.sayStory([
-                `You already have an expedition waiting in ${def.displayName} — returning to it.`,
+                `You already have an expedition waiting in ${dungeonName(key => String(this.trans.instant(key)), def)} — returning to it.`,
             ]);
             void this.launchFrozenRun(def, parked);
             return;

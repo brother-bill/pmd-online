@@ -79,6 +79,8 @@ export function raidDungeonDef(week: RaidWeek): DungeonDef | undefined {
     return {
         ...source,
         displayName: `${week.boss} Raid`,
+        // Its own name, not the source dungeon's (`dungeonName` reads `displayName`).
+        nameKey: undefined,
         floors: RAID_FLOORS,
         boss: { species: week.boss, dexNo: week.dexNo },
     };

@@ -2391,6 +2391,7 @@ export class ClubScene extends BaseScene {
                 runDisplayName(
                     dungeonId,
                     (this.raidSchedule.current() ?? this.raidSchedule.localWeek()).raid,
+                    key => String(this.trans.instant(key)),
                 ),
             leaveToFollow: arrival => this.transitionToKey(Scenes.HubWorld, arrival),
         });

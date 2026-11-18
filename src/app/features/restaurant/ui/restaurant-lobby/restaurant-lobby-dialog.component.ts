@@ -15,7 +15,7 @@ import {
     dishUnlocked,
 } from '../../services/restaurant-lobby';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { dungeonNameById } from '../../../../shared/config/dungeon-registry';
 import type { DishDef } from '../../../../shared/config/cafe/recipes.config';
 import type { BlueprintDef } from '../../config/restaurant/blueprints';
 import type { KitchenAssists, KitchenRunSetup } from '../../lib/kitchen/kitchen-machine';
@@ -618,7 +618,7 @@ export class RestaurantLobbyDialogComponent {
     }
 
     protected paletteName(id: string): string {
-        return getDungeonById(id)?.displayName ?? id;
+        return dungeonNameById(key => this.t(key), id) ?? id;
     }
 
     protected layoutOpen(blueprint: BlueprintDef): boolean {

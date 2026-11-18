@@ -194,7 +194,7 @@ import {
 import { missionForPickup } from '../../../shared/lib/mission-ledger/mission-status';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../../core/services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
-import { darknessForFloor, getDungeonById, missionFloorFor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
+import { darknessForFloor, dungeonName, getDungeonById, missionFloorFor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
 import { descentFloorNote } from '../../story/config/story-descents.config';
 import { DungeonActionService } from '../services/dungeon-action.service';
 import { UnstuckService } from '../services/unstuck.service';
@@ -602,6 +602,8 @@ export class DungeonScene extends BaseScene {
     private readonly storyDirector = inject(StoryDirectorService);
     private readonly guildRegistry = inject(RegistryService);
     private readonly trans = inject(TranslationService);
+    /** The pack's word for a bare key, for `dungeonName`. */
+    private readonly nameText = (key: string): string => String(this.trans.instant(key));
 
     private readonly chat = inject(ChatService);
     private readonly heldInput = inject(HeldInputService);
@@ -2851,7 +2853,7 @@ export class DungeonScene extends BaseScene {
             // The name heads the hub's "Last Expedition" page once this run
             // closes (`DungeonRunService.recordLastRun`); a dojo bout has no
             // def and no name.
-            this.dungeonTurnStore.startDungeon(this.run.dungeon()?.displayName ?? null);
+            this.dungeonTurnStore.startDungeon(this.runDungeonName() ?? null);
             const resume = this.run.consumeResume();
             if (resume) {
                 // Quicksave resume (doc 05 §4): saved floor/belly/loot, not the bag
@@ -5440,7 +5442,7 @@ export class DungeonScene extends BaseScene {
         // End-of-run credits, filled by the branches below and shown
         // BEFORE the hub transition so it never races the hub's own
         // dialog queue (expedition board, story cutscenes)
-        const results = initialExpeditionResults(def, this.run.isPit());
+        const results = initialExpeditionResults(def, this.run.isPit(), this.nameText);
         // "How the dungeon was cleared": party end-state, captured
         // BEFORE cleanupTurnSystem tears the entities down
         results.party = this.collectPartySummary();
@@ -9780,7 +9782,7 @@ export class DungeonScene extends BaseScene {
         const wantsRescue = await this.dialogService.confirm({
             title: 'Send an SOS?',
             body:
-                `Your team collapsed on B${floor}F of ${def.displayName}. ` +
+                `Your team collapsed on B${floor}F of ${dungeonName(this.nameText, def)}. ` +
                 (online
                     ? 'Post a rescue job so another player can save you? '
                     : 'Send out a rescue code so a friend can come and get you? ') +
@@ -11155,7 +11157,7 @@ export class DungeonScene extends BaseScene {
             if (segmentMap && segmentMap !== this.currentMapName) {
                 this.currentMapName = segmentMap;
                 this.dungeonTurnStore.addMessage('dungeon.log.floor.pit-shift', {
-                    dungeon: this.run.dungeon()?.displayName ?? '',
+                    dungeon: this.runDungeonName() ?? '',
                 });
             }
         }
@@ -11227,13 +11229,20 @@ export class DungeonScene extends BaseScene {
         return true;
     }
 
+    /** The run's dungeon by name in the player's language; null with no def (a dojo bout). */
+    private runDungeonName(): string | null {
+        const def = this.run.dungeon();
+        return def ? dungeonName(this.nameText, def) : null;
+    }
+
     private beginFloorEntry(floor: number): void {
         if (this.run.isDojo() || this.run.isTutorial?.()) return;
         // A guest's story credit is its share of the run's floors (doc 68 §3.8).
         this.run.notePresentOnFloor?.(floor);
         this.floorEntry.begin(
-            this.run.dungeon()?.displayName ?? this.currentMapName,
+            this.runDungeonName() ?? this.currentMapName,
             floor,
+            this.run.dungeon()?.id,
         );
     }
 
@@ -11259,7 +11268,7 @@ export class DungeonScene extends BaseScene {
         // A dojo bout is one mat, not a depth — nothing to announce.
         if (this.dojoArena || this.run.dojoBout() || this.run.isTutorial?.()) return;
         EventBus.emit(AppEvents.FLOOR_CARD, {
-            dungeonName: this.run.dungeon()?.displayName ?? this.currentMapName,
+            dungeonName: this.runDungeonName() ?? this.currentMapName,
             floor: this.builtFloorNumber,
         });
     }

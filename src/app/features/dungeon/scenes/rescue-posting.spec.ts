@@ -16,7 +16,7 @@ describe('posting an SOS keeps the satchel', () => {
         const consumeFromStorage = vi.fn();
         const open = vi.fn();
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
-            auth: { isSignedIn: () => true }, dungeonTurnStore: store,
+            auth: { isSignedIn: () => true }, dungeonTurnStore: store, nameText: (key: string) => key,
             dialogService: { confirm: async () => true, open },
             run: { runSeed: () => 123, restedBellyBonus: () => 0, cafeMealOn: () => null },
             rescue: { post }, db: { saveRunState },
@@ -45,7 +45,7 @@ describe('posting an SOS keeps the satchel', () => {
         const saveRunState = vi.fn();
         const open = vi.fn(() => ({ closed: of(undefined) }));
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
-            auth: { isSignedIn: () => true }, dungeonTurnStore: store,
+            auth: { isSignedIn: () => true }, dungeonTurnStore: store, nameText: (key: string) => key,
             dialogService: { confirm: async () => true, open },
             run: { runSeed: () => 123, restedBellyBonus: () => 0, cafeMealOn: () => null },
             rescue: { post: vi.fn().mockResolvedValue(posted) }, db: { saveRunState },

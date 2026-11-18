@@ -17,7 +17,7 @@ import type { EffectRef } from '@angular/core';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
 import { MARKET_CONFIG, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
-import { getDungeonById, missionFloorFor } from '../../../../../shared/config/dungeon-registry';
+import { dungeonNameById, getDungeonById, missionFloorFor } from '../../../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdMissionDoc, PmdRunState } from '../../../../../core/services/database/database.service';
@@ -1252,7 +1252,7 @@ export class BulletinBoardDialogComponent {
     protected expeditionName(state: PmdRunState): string {
         return state.dungeonId === PIT_ID
             ? PIT_NAME
-            : (getDungeonById(state.dungeonId)?.displayName ?? state.dungeonId);
+            : (dungeonNameById(key => this.t(key), state.dungeonId) ?? state.dungeonId);
     }
 
     /** Close the board and reopen the frozen-run review (hub listens). */
@@ -1785,7 +1785,7 @@ export class BulletinBoardDialogComponent {
     }
 
     protected dungeonName(id: string): string {
-        return getDungeonById(id)?.displayName ?? id;
+        return dungeonNameById(key => this.t(key), id) ?? id;
     }
 
     /** "B3F": the floor the job is staged on in that dungeon (`missionFloorFor`). */

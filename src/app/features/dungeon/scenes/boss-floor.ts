@@ -8,7 +8,7 @@ import { crewHpScales, type DescentCrewMember } from '../../story/config/story-d
 import type { BossEncounterScript, BossVisit, EncounterMemory } from '../config/boss-encounters.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
-import type { BossScript, DungeonDef } from '../../../shared/config/dungeon-registry';
+import { dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
@@ -657,15 +657,16 @@ export class BossFloor {
         if (!def) return;
 
         const count = def.boss.count ?? 1;
+        const name = dungeonName(key => String(this.host.trans.instant(key)), def);
         const lines =
             count > 1
                 ? [
-                      `You've reached the heart of ${def.displayName}...`,
+                      `You've reached the heart of ${name}...`,
                       `${def.boss.species}: "This is OUR territory!"`,
                       `${count} ${def.boss.species} block your way!`,
                   ]
                 : [
-                      `A mighty presence fills ${def.displayName}...`,
+                      `A mighty presence fills ${name}...`,
                       `${def.boss.species} looms before you!`,
                       `${def.boss.species}'s eyes lock onto your team. Battle!`,
                   ];

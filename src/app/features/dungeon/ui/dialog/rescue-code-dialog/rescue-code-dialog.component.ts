@@ -21,7 +21,7 @@ import type {
     RescueCodeRejection,
     RescueCodeResultOf,
 } from '../../../services/rescue-code.service';
-import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonName, type DungeonDef } from '../../../../../shared/config/dungeon-registry';
 import {
     RESCUE_CODE_ALPHABET,
     RESCUE_CODE_LENGTH,
@@ -239,7 +239,7 @@ const KEYS_PER_ROW = 8;
                     </button>
                     <span class="pick-value" aria-live="polite">{{
                         t('story.rescue_code.mission.dungeon_value', {
-                            dungeon: dungeon.displayName,
+                            dungeon: nameOf(dungeon),
                             position: shareIndex() + 1,
                             total: shareable().length,
                         })
@@ -254,7 +254,7 @@ const KEYS_PER_ROW = 8;
                 </div>
                 <div class="field-row">
                     <label class="sr-only" for="pmd-rescue-share-out">{{
-                        t('story.rescue_code.mission.code_label', { dungeon: dungeon.displayName })
+                        t('story.rescue_code.mission.code_label', { dungeon: nameOf(dungeon) })
                     }}</label>
                     <input
                         id="pmd-rescue-share-out"
@@ -568,7 +568,7 @@ export class RescueCodeDialogComponent {
         const reading = this.reading();
         if (!reading) return this.t('story.rescue_code.progress', { count: typed.length, length: RESCUE_CODE_LENGTH });
         if (!reading.ok) return this.rejection(reading);
-        const dungeon = reading.dungeon.displayName;
+        const dungeon = this.nameOf(reading.dungeon);
         switch (reading.code.kind) {
             case 'sos':
                 return reading.speciesName
@@ -584,7 +584,7 @@ export class RescueCodeDialogComponent {
                 return this.t('story.rescue_code.reading.thank_you', { dungeon });
             case 'mission':
                 return this.t('story.rescue_code.mission.reading', {
-                    dungeon: reading.dungeon.displayName,
+                    dungeon: this.nameOf(reading.dungeon),
                 });
         }
     });
@@ -593,6 +593,11 @@ export class RescueCodeDialogComponent {
     protected t(key: string, params?: Record<string, string | number>): string {
         const value: unknown = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
+    }
+
+    /** A dungeon's name in the player's language. */
+    protected nameOf(def: DungeonDef): string {
+        return dungeonName(key => this.t(key), def);
     }
 
     /** An outbox row's place line: who (if the code named them), where, which floor. */
@@ -675,7 +680,7 @@ export class RescueCodeDialogComponent {
         const dungeon = this.shareDungeon();
         this.shareNotice.set(
             dungeon
-                ? this.t('story.rescue_code.mission.rerolled', { dungeon: dungeon.displayName })
+                ? this.t('story.rescue_code.mission.rerolled', { dungeon: this.nameOf(dungeon) })
                 : '',
         );
     }
@@ -710,7 +715,7 @@ export class RescueCodeDialogComponent {
                     this.dialogRef.close({
                         action: 'accepted',
                         dungeonId: reading.dungeon.id,
-                        dungeonName: reading.dungeon.displayName,
+                        dungeonName: this.nameOf(reading.dungeon),
                     });
                     return;
                 }
@@ -723,7 +728,7 @@ export class RescueCodeDialogComponent {
                     this.dialogRef.close({
                         action: 'revived',
                         dungeonId: reading.dungeon.id,
-                        dungeonName: reading.dungeon.displayName,
+                        dungeonName: this.nameOf(reading.dungeon),
                     });
                     return;
                 }
@@ -760,7 +765,7 @@ export class RescueCodeDialogComponent {
         line: WritableSignal<string>,
     ): Promise<void> {
         if (this.starting()) return;
-        const dungeon = reading.dungeon.displayName;
+        const dungeon = this.nameOf(reading.dungeon);
         this.starting.set(true);
         line.set(this.t('story.rescue_code.mission.starting', { dungeon }));
         try {

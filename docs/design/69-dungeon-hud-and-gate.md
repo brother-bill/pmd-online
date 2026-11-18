@@ -939,7 +939,7 @@ foregrounded is an art ticket for later (§11 G7).
 | D11 | **Dungeon input group** | `INPUT_ACTIONS` `dungeon` group | 1-4, Shift+1-8, M/P/L/J, F6 |
 | D12 | Per-dungeon **recruit** and **monster house** flags | `DungeonDef` optional `recruit?: 'yes'|'boss'|'no'`, `monsterHouse?: number`; the generator reads the latter. Until then the chips use the global rules | flag chips (accurate per dungeon) |
 | D13 | **Quick-slot pinning** (v2) | a save field (needs a schema bump) or a per-device pref | pinned [I] |
-| D14 | Dungeon **name i18n** | `DungeonDef.displayName` is English only. Not required (doc 68: English only for new acts); noted | es/ja gate |
+| D14 | Dungeon **name i18n** | `DungeonDef.nameKey` (`dungeon.name.<id>`) read through `dungeonName` / `dungeonNameById` (`dungeon-registry.ts`). **Keyed 2026-11-18**: every registry dungeon has its en row; es and ja wait for the translation pass, and a def with no key (a raid, a story run, the dojo) still says `displayName` | es/ja gate |
 | D15 | A **"seen" dex** | not needed: the reveal is tied to the clear (Owner rule). Noted because a later "seen in the wild" reveal would need it | none |
 | D16 | **Story descent length** ("Story: N of M floors", doc 71 §15 items 3 and 4) | `storyDescentFor(dungeonId, beat)` in `story-descents.config.ts` (the floors) and the director's `bossBeatAt(dungeonId)` (whether the descent applies now); the full depth is the registry's `floors + 1`. **Built 2026-11-04** (G11): the detail pane's Floors tile and the Story row say both while a descent applies (eight Act 4 dungeons; the Silent Chasm's is 40 of 99), the full depth hidden until the first clear | Story tab, [P] Depth tile |
 
