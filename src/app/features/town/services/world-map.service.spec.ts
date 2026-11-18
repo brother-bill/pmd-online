@@ -3,7 +3,10 @@ import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
-import { WorldMapService, isRegionVisit } from './world-map.service';
+import { PIT_ID } from '../../../shared/config/pit-config';
+import { placementFor } from '../../../shared/config/regions/regions.config';
+import { WorldMapHereService } from './world-map-here.service';
+import { WorldMapService, isRegionVisit, setOutRegion } from './world-map.service';
 
 /** The gate's door (doc 69 G1, R2): what each way out of Set Out Exploring resolves to. */
 describe('WorldMapService.openGate', () => {
@@ -47,5 +50,71 @@ describe('WorldMapService.openGate', () => {
         expect(await first).toBeUndefined();
         expect(await second).toBeUndefined();
         expect(service.isOpen()).toBe(false);
+    });
+});
+
+/** "You are here" (doc 41 §9 W4): the region each way out of the gate sets out to. */
+describe('WorldMapService stamps where the player set out to', () => {
+    let closed: Subject<unknown>;
+    let service: WorldMapService;
+    let here: WorldMapHereService;
+
+    beforeEach(() => {
+        closed = new Subject();
+        const open = vi.fn(() => ({ closed, close: () => closed.next(undefined) }));
+        TestBed.configureTestingModule({ providers: [{ provide: DialogService, useValue: { open } }] });
+        service = TestBed.inject(WorldMapService);
+        here = TestBed.inject(WorldMapHereService);
+    });
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    const placed = DUNGEON_REGISTRY.find(def => placementFor(def.id)?.regionId === 'the-sealed-coast')!;
+
+    it('is unknown until the first set-out', () => {
+        expect(here.region()).toBeNull();
+    });
+
+    it('a place stamps the region it stands in, a visit its region', async () => {
+        let pending = service.openGate();
+        closed.next(placed);
+        await pending;
+        expect(here.region()).toBe('the-sealed-coast');
+
+        pending = service.openGate();
+        closed.next({ kind: 'visit', regionId: 'the-hometown-wilds', sceneKey: 'HometownMap' });
+        await pending;
+        expect(here.region()).toBe('the-hometown-wilds');
+    });
+
+    it('backing out, the Pit or a raid leaves the last region as it was', async () => {
+        let pending = service.openGate();
+        closed.next(placed);
+        await pending;
+
+        pending = service.openGate();
+        service.close();
+        await pending;
+        expect(here.region()).toBe('the-sealed-coast');
+
+        pending = service.openGate();
+        closed.next({ id: PIT_ID });
+        await pending;
+        expect(here.region()).toBe('the-sealed-coast');
+    });
+
+    it('setOutRegion reads the region off each kind of answer', () => {
+        expect(setOutRegion(placed)).toBe('the-sealed-coast');
+        expect(setOutRegion({ kind: 'visit', regionId: 'the-sealed-coast', sceneKey: 'SaltlightScene' })).toBe(
+            'the-sealed-coast',
+        );
+        expect(setOutRegion(undefined)).toBeNull();
+    });
+
+    it('a name that is not a region is never stamped', () => {
+        here.setOutTo('the-sealed-coast');
+        here.setOutTo('not-a-region');
+        here.setOutTo(null);
+        expect(here.region()).toBe('the-sealed-coast');
     });
 });

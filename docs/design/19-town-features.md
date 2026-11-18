@@ -354,7 +354,7 @@ Each networked door opens onto something authored, not a spinner.
 | Pond | fully local; the daily *contest species* comes from the same day-key function as the daily visitor, so it is identical offline |
 | Plot | fully local; the directory tab reads "The road is quiet today." and shows the three authored *model homes* (which double as the tutorial) |
 | Yard | every table plays against an NPC (Munchlax, and the doc 20 cast at their own tables) with the same ticket rate |
-| Dojo | solo mazes are the primary path and the only RPG-reward path; the sparring desk says the mats are empty |
+| Dojo | solo mazes are the primary path and the only RPG-reward path; the Spar tab shows the local spar record (doc 25 §4.6) |
 | Post | the market tab reads a cached copy if there is one, else Pelipper's authored "the courier is delayed" line; parcels queue locally and send on the next successful sync; **selling and buying are never simulated offline** (a sale that evaporates is worse than no sale, per the coin-flip precedent in ticket #153) |
 
 ---
@@ -389,7 +389,7 @@ Two things doc 09 §3 did not have to worry about and these features do:
 - **Throttling.** The `pmd` controller applies no throttler today (`PUT /pmd/save` is unlimited per user). Every social route adds a named `UserThrottlerGuard` limit; the market ones are the strictest (doc 24 §5).
 - **`@Public()` content routes.** Doc 21 §4.2's fix (`board`/`raid`/`day`) extends to the home directory's read side and the market's read side, so guests can browse.
 
-**Assets** — the honest cost, per doc 21 §5: the CDN's 145 dungeon atlases, 950 sprites and 89 `objects/` PNGs contain **no furniture, no fishing rod, no chessboard, no dojo mats**. Doc 22 §8 carries the furniture pipeline (it dominates the schedule); docs 25–27 are designed to need at most a handful of props each and to ship with placeholder primitives behind a `?debug`-visible label, the way the guild interior does. Music already exists for all of it: `blue_rescue_team/1-10-rescue-team-base` (home), `1-24-makuhita-dojo` (dojo), the `friend-area-pond` line (pond).
+**Assets** — the honest cost, per doc 21 §5: the CDN's 145 dungeon atlases, 950 sprites and 89 `objects/` PNGs contain **no furniture, no fishing rod, no chessboard, no dojo mats**. Doc 22 §8 carries the furniture pipeline (it dominates the schedule); docs 25–27 are designed to need at most a handful of props each and to ship with placeholder primitives behind a `?debug`-visible label, the way the guild interior once did (it plays in a hosted Explorers painting since 2026-11-18). Music already exists for all of it: `blue_rescue_team/1-10-rescue-team-base` (home), `1-24-makuhita-dojo` (dojo), the `friend-area-pond` line (pond).
 
 ---
 

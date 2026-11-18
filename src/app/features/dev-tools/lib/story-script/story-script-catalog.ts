@@ -1250,7 +1250,7 @@ const ACT2: ScriptSection = {
         {
             id: 'act2-saltlight',
             title: 'Saltlight',
-            where: 'The Landing, the visit after the sea sound; told over black, there is no Saltlight map yet (A2-1a; act2-landing-cutscenes.ts).',
+            where: 'The Landing, the visit after the sea sound; told over the Saltlight dusk painting (A2-1a; act2-landing-cutscenes.ts).',
             beatId: 'act2.saltlight',
             entries: [
                 stage('The screen goes black.'),
@@ -1493,7 +1493,7 @@ const ACT2: ScriptSection = {
         {
             id: 'act2-epilogue-kecleon-dinner',
             title: "Epilogue: the Kecleon brothers' dinner",
-            where: 'The square at dusk, the first entry after the act card (A2-5e, the epilogue campaign; act2-kecleon-dinner.ts). Plays for every save until the Kecleon board quest exists.',
+            where: 'The square at dusk, the first entry after the act card (A2-5e, the epilogue campaign; act2-kecleon-dinner.ts). Only for a save that has opened the trade post (square.post-intro, standing in for the Kecleon board quest), and never once A3-0a has played.',
             beatId: KECLEON_DINNER_BEAT,
             entries: [
                 stage('Dusk. The camera on the green Kecleon shop; one table between the two shops.'),
@@ -1508,7 +1508,7 @@ const ACT2: ScriptSection = {
         {
             id: 'act2-epilogue-ampharos',
             title: 'Epilogue: Ampharos goes to Saltlight',
-            where: 'The Landing, on arrival after the act card, told over black (A2-5e, the epilogue campaign; act2-saltlight-epilogue.ts). Saltlight has no map yet; never pushed, the square nudges.',
+            where: 'The Landing, on arrival after the act card, told over the Saltlight dusk painting (A2-5e, the epilogue campaign; act2-saltlight-epilogue.ts). Never pushed, the square nudges.',
             beatId: SALTLIGHT_EPILOGUE_BEAT,
             entries: [
                 stage('Black. Saltlight at dusk, up the coast.'),

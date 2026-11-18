@@ -6,6 +6,7 @@ import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@si
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { Home3dOverlayService } from '../../../../home/services/home-3d-overlay.service';
 import {
     CAMP_3D_CAMERA_ACTIONS,
@@ -299,6 +300,8 @@ export class ControlsDialogComponent {
     private readonly dialogService = inject(DialogService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly trans = inject(TranslationService);
+    /** Whose printing a pad route is named in: the pad in hand (`padFamily`). */
+    private readonly inputDevice = inject(InputDeviceService);
     private readonly document = inject(DOCUMENT);
 
     protected readonly groupLabelKeys = GROUP_LABEL_KEYS;
@@ -407,7 +410,7 @@ export class ControlsDialogComponent {
     }
 
     protected buttonsText(action: InputAction): string {
-        const names = this.bindings.buttonsFor(action).map(button => padButtonName(button, this.t.bind(this)));
+        const names = this.bindings.buttonsFor(action).map(button => padButtonName(button, this.t.bind(this), this.inputDevice.padFamily()));
         if (names.length === 0) return this.t('story.controls.none');
         return names.join(', ');
     }
@@ -488,7 +491,7 @@ export class ControlsDialogComponent {
         const routeName =
             'key' in route
                 ? keyName(route.key, this.t.bind(this))
-                : padButtonName(route.button, this.t.bind(this));
+                : padButtonName(route.button, this.t.bind(this), this.inputDevice.padFamily());
         const conflict = findBindingConflict(this.bindings.bindings(), action, route);
         if (conflict) {
             this.notice.set(

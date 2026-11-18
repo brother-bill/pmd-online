@@ -71,9 +71,6 @@ const any = (...of: Gate[]): Gate => ({ kind: 'any', of });
 /** The act's own gate: Act 2 finished (its completion beat, stamped after the old well). */
 export const ACT3_GATE: Gate = beat('act2.complete');
 
-/** A3-0a waits for the Kecleon brothers' dinner, the Act 2 epilogue's first square scene. */
-export const ACT3_SQUARE_SKIPS_AFTER = 'act2.epilogue.kecleon-dinner';
-
 /** Beat ids the scenes write (the square, the café, the story run). */
 export const ACT3_BEATS = {
     squareSkips: 'act3.square-skips',
@@ -270,9 +267,11 @@ export const ACT3_CAMPAIGN = defineCampaign({
         {
             // A3-0a (E, trimmable): the day cycle stutters, the two Kecleon
             // shops stand side by side for four seconds. The first square
-            // visit after the Act 2 epilogue's dinner.
+            // visit after the act card, or after the Act 2 epilogue's dinner
+            // when that is due too: the dinner outranks this beat, and only
+            // a Kecleon customer gets it (`act2-epilogue.campaign.ts`). The
+            // brothers' lines read whether it played.
             id: B.squareSkips,
-            requires: beat(ACT3_SQUARE_SKIPS_AFTER),
             home: { kind: 'hub' },
             patience: 0,
             priority: 92,
@@ -280,8 +279,8 @@ export const ACT3_CAMPAIGN = defineCampaign({
         },
         {
             // A3-0b (E, core, key): Alakazam names the Refrain and points east.
-            // After A3-0a, the same day (if A3-0a is trimmed, this requires
-            // the dinner instead).
+            // After A3-0a, the same day (if A3-0a is trimmed, this needs
+            // only the act's own gate).
             id: B.briefing,
             requires: beat(B.squareSkips),
             home: { kind: 'hub' },

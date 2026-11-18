@@ -3,6 +3,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { fakeStoryDirector } from '../../../../../testing/fake-story-director';
 import { BeachIntroScene } from './beach-intro.scene';
 import { INTRO_BEAT } from './intro-owed';
+import { BEACH_BACKDROP_KEY, BEACH_STAGE, BEACH_STAGE_FRAME } from './beach-stage';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CutsceneStage } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
@@ -251,5 +252,59 @@ describe('BeachIntroScene skip ownership', () => {
         expect((scene as BeachIntroScene).returnToDebugHub()).toBe(true);
         expect(order).toEqual([Scenes.HubWorld]);
         expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, {});
+    });
+});
+
+/**
+ * The backdrop: the Explorers beach's stage window at its native pixels, or,
+ * when the painting failed to load, a plain dark fill and nothing else (no
+ * stand-in room, no label). Driven on a prototype stand-in with the texture
+ * manager and the factory faked.
+ */
+describe('BeachIntroScene backdrop', () => {
+    function backdropScene(loaded: boolean) {
+        const frames = new Map<string, number[]>();
+        const texture = {
+            has: (name: string) => frames.has(name),
+            add: vi.fn((name: string, _source: number, ...rect: number[]) => { frames.set(name, rect); }),
+            firstFrame: '__BASE',
+        };
+        const made: { kind: string; args: unknown[] }[] = [];
+        const object = (kind: string, args: unknown[]) => {
+            made.push({ kind, args });
+            const chain = { setOrigin: () => chain, setDepth: () => chain };
+            return chain;
+        };
+        const scene = Object.assign(Object.create(BeachIntroScene.prototype), {
+            textures: { exists: () => loaded, get: () => texture },
+            add: {
+                image: (...args: unknown[]) => object('image', args),
+                rectangle: (...args: unknown[]) => object('rectangle', args),
+                text: (...args: unknown[]) => object('text', args),
+            },
+        });
+        const addBackdrop = (BeachIntroScene.prototype as unknown as { addBackdrop: () => unknown }).addBackdrop;
+        return { result: addBackdrop.call(scene), made, frames };
+    }
+
+    it('draws the stage window of the painting, cut at the crop, 1:1 from the stage origin', () => {
+        const { result, made, frames } = backdropScene(true);
+        expect(result).not.toBeNull();
+        expect(frames.get(BEACH_STAGE_FRAME)).toEqual([
+            BEACH_STAGE.backdrop.crop.x, BEACH_STAGE.backdrop.crop.y, BEACH_STAGE.width, BEACH_STAGE.height,
+        ]);
+        expect(made).toEqual([{ kind: 'image', args: [0, 0, BEACH_BACKDROP_KEY, BEACH_STAGE_FRAME] }]);
+    });
+
+    it('a painting that failed to load leaves a plain dark fill over the stage, and nothing on it', () => {
+        const { result, made, frames } = backdropScene(false);
+        expect(result).toBeNull();
+        expect(frames.size).toBe(0);
+        expect(made).toHaveLength(1);
+        expect(made[0].kind).toBe('rectangle');
+        const [x, y, width, height, fill] = made[0].args as number[];
+        expect([x, y, width, height]).toEqual([0, 0, BEACH_STAGE.width, BEACH_STAGE.height]);
+        // Dark: every channel well under a quarter.
+        expect([(fill >> 16) & 0xff, (fill >> 8) & 0xff, fill & 0xff].every(channel => channel < 0x40)).toBe(true);
     });
 });

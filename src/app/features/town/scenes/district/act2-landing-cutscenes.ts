@@ -14,12 +14,13 @@ import { overBackdrop } from '../../../story/scenes/story-backdrops';
  *
  * - A2-0a "The sea sound": the first visit after Lugia, at dawn. Whiscash
  *   claims credit, Manaphy claims credit, and the Partner says the flat line.
- * - A2-1a "Saltlight": the lighthouse up the coast. There is no Saltlight
- *   map (doc 68 §3.2 TODO), so the Landing is where the team looks up the
- *   coast from, and the scene is told over black (doc 68 §0: "a black
- *   screen with narrated subtitles is acceptable"): Lanturn lights the lamp
- *   at dusk, it goes out by the second bell, and the beasts' hook is a
- *   rainbow over Faraway.
+ * - A2-1a "Saltlight": the lighthouse up the coast. The beat's home is the
+ *   Landing, where the team looks up the coast from, so the scene is told
+ *   there over the `saltlight-dusk` painting (`story-backdrops.ts`; doc
+ *   68 §0: "a black screen with narrated subtitles is acceptable"), not on
+ *   Saltlight's own map (`SaltlightScene`, `region-saltlight`): Lanturn
+ *   lights the lamp at dusk, it goes out by the second bell, and the
+ *   beasts' hook is a rainbow over Faraway.
  *
  * Whiscash and Manaphy are the Landing's own station NPCs (the pond pier,
  * the spring plinth); they are reacted over, never staged twice. Every
@@ -123,7 +124,7 @@ export async function playSeaSound(ctx: Act2LandingContext): Promise<void> {
     }
 }
 
-/** A2-1a: Saltlight, told over black (no map yet, doc 68 §3.2). */
+/** A2-1a: Saltlight, told from the Landing over the `saltlight-dusk` painting. */
 export async function playSaltlight(ctx: Act2LandingContext): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT2_LANDING_LINES.saltlight;

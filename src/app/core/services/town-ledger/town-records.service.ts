@@ -11,6 +11,7 @@ import {
     dojoTicketsFor,
     earnDojoTickets,
     emptyDojoRecord,
+    recordSparGame,
     spendDojoTickets,
     refundDojoTickets,
     ticketsEarnableToday,
@@ -165,23 +166,38 @@ export class TownRecordsService {
     }
 
     /**
-     * Pay a bout that was NOT a won maze: a lost maze, or any spar game —
-     * won, lost or drawn — from one fighter's side (owner's call,
-     * 2026-09-28: a loss and a draw pay `dojoTicketsPerLoss`, a win
-     * `dojoTicketsPerWin`). Tickets only, under the same daily EARN cap as
-     * a maze win; no belt, no clear count, no prize — those are a won
-     * maze's, and `recordDojoWin` is their one door.
+     * Pay an outcome that is not a spar game: a lost maze, or the test
+     * API's ticket shortcut (owner's call, 2026-09-28: a loss and a draw pay
+     * `dojoTicketsPerLoss`, a win `dojoTicketsPerWin`). Tickets only, under
+     * the same daily EARN cap as a maze win; no belt, no clear count, no
+     * prize — those are a won maze's, and `recordDojoWin` is their one door.
+     * A spar game is `recordSparOutcome`'s, which pays the same way and
+     * also counts the game.
      *
      * A forfeit never reaches here: walking off the mat is not a loss, and
      * the callers are what keep it that way.
      */
     async recordDojoOutcome(outcome: DojoOutcome): Promise<DojoTicketCredit> {
+        return this.creditDojoOutcome(outcome, false);
+    }
+
+    /**
+     * Pay one spar game from one fighter's side, and count it on the spar
+     * record (doc 25 §4.6) in the same write. The tally counts every game
+     * played, whatever the daily ticket cap withheld. Same forfeit rule as
+     * `recordDojoOutcome`: walking out is neither a loss nor a game.
+     */
+    async recordSparOutcome(outcome: DojoOutcome): Promise<DojoTicketCredit> {
+        return this.creditDojoOutcome(outcome, true);
+    }
+
+    private creditDojoOutcome(outcome: DojoOutcome, spar: boolean): Promise<DojoTicketCredit> {
         const now = this.clock.now();
         return this.save.mutateTownRecords(current => {
             const dojo = dojoRecordForDay(storedDojo(current), now);
             const award = earnDojoTickets(dojo, dojoTicketsFor(outcome), now);
             return {
-                patch: { dojo: award.record },
+                patch: { dojo: spar ? recordSparGame(award.record, outcome) : award.record },
                 result: {
                     ticketsEarned: award.granted,
                     ticketsCapped: award.capped,
