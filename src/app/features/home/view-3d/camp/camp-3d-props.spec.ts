@@ -361,7 +361,7 @@ const PICKUPS = [
 describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
     it('names a slot per placement: the flower at its look\'s stage, the crop at its rung, a standing row its own, a decal none', () => {
         const look = flowerLook(flower, DAY)!;
-        expect(camp3dPieceModelId(flower, look, defs)).toBe('flower_daisy_sprout');
+        expect(camp3dPieceModelId(flower, look, defs)).toBe('flower_sprout');
         expect(asCrop(crop)!.state.stage).toBe(initialFlowerState('crop_bed_reviver', DAY)!.stage);
         expect(camp3dPieceModelId(crop, null, defs)).toBe('crop_reviver_seed');
         expect(camp3dPieceModelId(bench, null, defs)).toBe('bench');
@@ -411,7 +411,7 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
         props.syncPickups(PICKUPS);
         await settle();
         expect([...models.asked].sort()).toEqual([
-            'bench', 'crop_reviver_seed', 'flower_daisy_sprout', 'house_house', 'pickup_twigs', 'pickup_wood',
+            'bench', 'crop_reviver_seed', 'flower_sprout', 'house_house', 'pickup_twigs', 'pickup_wood',
         ]);
         expect(props.counts()).toMatchObject({ pieces: 5, house: true, pickups: 2, models: 0, modelMeshes: 0 });
         expect(props.modelObjects()).toEqual([]);
@@ -420,7 +420,7 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
 
     it('swaps a shipped slot\'s model in on the placeholder\'s feet, turned by the placement, and frees the placeholder', async () => {
         const field = campTestField();
-        const models = modelSource({ bench: () => fakeModel(3), flower_daisy_sprout: () => fakeModel(1) });
+        const models = modelSource({ bench: () => fakeModel(3), flower_sprout: () => fakeModel(1) });
         const props = new Camp3dProps(facts({ yard: MODEL_YARD }), field, textures(), { sheets, gardenDay: DAY, defs, models });
         const placeholder = props.pieceMeshes().find(mesh => mesh.userData['instanceId'] === bench.instanceId)!;
         const freed = [vi.spyOn(placeholder.geometry, 'dispose'), vi.spyOn(placeholder.material as THREE.Material, 'dispose')];
@@ -433,7 +433,7 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
         expect(model.position.y).toBeCloseTo(flatHeight, 12);
         expect(model.rotation.y).toBeCloseTo(-Math.PI / 2, 12);
         // A flower's model carries the stage it was asked for.
-        expect(props.modelObjects().find(object => object.userData['model'] === 'flower_daisy_sprout')!.userData['flower']).toBe('sprout');
+        expect(props.modelObjects().find(object => object.userData['model'] === 'flower_sprout')!.userData['flower']).toBe('sprout');
         expect(placeholder.parent).toBeNull();
         for (const spy of freed) expect(spy).toHaveBeenCalled();
         expect(props.pieceMeshes()).not.toContain(placeholder);

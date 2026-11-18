@@ -75,6 +75,7 @@ import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import {
+    GARDEN_CAN_IDS,
     ITEM_REGISTRY,
     WATERING_CAN_ID,
     describeItem,
@@ -2136,16 +2137,19 @@ export class KecleonShopDialogComponent {
         // open, so a piece granted elsewhere (a café milestone in another
         // tab, a cloud restore) is current after any trade.
         await this.wardrobe.load();
-        // Owning the can is what takes it off the shelf, so this is read from
-        // the bag AND the storeroom — a can put away in Kangaskhan's box is
-        // still a can you own (doc 31 §2.1's "one-time buy").
+        // Owning a can is what takes it off the shelf (and puts the next one
+        // up on it), so this is read from the bag AND the storeroom — a can
+        // put away in Kangaskhan's box is still a can you own (doc 31 §2.1's
+        // "one-time buy").
         const stored = await this.save.getStorage();
-        const ownsWateringCan =
-            bag.some(entry => entry.itemId === WATERING_CAN_ID && entry.qty > 0) ||
-            stored.some(entry => entry.itemId === WATERING_CAN_ID && entry.qty > 0);
+        const holds = (itemId: string) =>
+            bag.some(entry => entry.itemId === itemId && entry.qty > 0) ||
+            stored.some(entry => entry.itemId === itemId && entry.qty > 0);
+        const ownsWateringCan = holds(WATERING_CAN_ID);
+        const ownedCans = GARDEN_CAN_IDS.filter(holds);
         const record = await this.records.garden();
         this.garden.set(
-            gardenShelf({ ownsWateringCan, wildRows: unlockedWildRows(record) }),
+            gardenShelf({ ownsWateringCan, ownedCans, wildRows: unlockedWildRows(record) }),
         );
         // The workshop's one-time rows read the same two places, and a
         // station a third: a placed station left the bag for the room, and

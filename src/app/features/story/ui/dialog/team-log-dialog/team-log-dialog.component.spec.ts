@@ -10,6 +10,7 @@ import { HubChatterService } from '../../../services/hub-chatter.service';
 import type { OverheardLine } from '../../../services/hub-chatter.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { bloomKey, emptyGardenRecord } from '../../../../../shared/lib/garden/garden';
+import { FLOWER_SPECIES_DEFS } from '../../../../../shared/config/flower-genetics';
 import type { PmdGardenRecord } from '../../../../../shared/types/records/garden';
 import { enText } from '../../../../../../testing/en-pack';
 import { StoryDirectorService } from '../../../services/story-director.service';
@@ -169,11 +170,13 @@ describe('TeamLogDialogComponent', () => {
         (el.querySelectorAll('[role="tablist"] [role="tab"]')[1] as HTMLButtonElement).click();
         fixture.detectChanges();
 
-        // Five species headings, and nineteen rows — the whole catalogue,
+        // A heading a species and a row a species-colour (17 and 66 since
+        // the art order's twelve new breeds, 2026-11-18) — the whole catalogue,
         // not just what has been grown. A collection page that hid its gaps
         // could not tell a player what is left (the fish record's rule).
-        expect(el.querySelectorAll('.garden-species').length).toBe(5);
-        expect(el.querySelectorAll('.garden-row').length).toBe(19);
+        const species = Object.values(FLOWER_SPECIES_DEFS);
+        expect(el.querySelectorAll('.garden-species').length).toBe(species.length);
+        expect(el.querySelectorAll('.garden-row').length).toBe(species.reduce((sum, def) => sum + def.colours.length, 0));
 
         const found = [...el.querySelectorAll('.garden-row')].filter(row =>
             row.textContent?.includes(enText('story.home.garden.ledger.found')),
@@ -184,9 +187,10 @@ describe('TeamLogDialogComponent', () => {
         expect(found[0].textContent).toContain(enText('story.home.garden.colour.red'));
         expect(found[0].textContent).toContain('2026-09-14');
 
-        // The four hybrids are marked as rare, and none of them is found.
+        // Every hybrid is marked as rare (one a species that has one), and
+        // none of them is found.
         const rare = [...el.querySelectorAll('.garden-hybrid')];
-        expect(rare.length).toBe(4);
+        expect(rare.length).toBe(species.reduce((sum, def) => sum + def.hybrids.length, 0));
         // Nothing is a full set yet, so no species wears the completion mark.
         expect(el.querySelector('.garden-complete')).toBeNull();
     });

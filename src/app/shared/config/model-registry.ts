@@ -79,6 +79,17 @@ function shipped(id: string, size: number, base: number): ModelRow {
 }
 
 /**
+ * A flower's model (art order §3): authored as one plant, its pivot at the
+ * stem's base (y = 0) and its footprint inside 1 × 1 units, so the row
+ * halves it to one cell (`CAMP_3D.worldPerPx` is 0.5 a 16 px cell) and
+ * lifts it by nothing. Measured off the desktop tiers on 2026-11-18: every
+ * file's lowest point is at y = 0, and the widest is 1.0 across.
+ */
+function flowerShipped(id: string): ModelRow {
+    return { path: `models/${id}.glb`, scale: 0.5, yOffset: 0, status: 'shipped', tiered: true };
+}
+
+/**
  * A starter tent's model (owner 2026-11-04: "my mudkip tent"): every
  * starter's tent stands at the same size on the same door, the 2D tent's
  * 80 px art (2.5 world units) at a touch under its width, so the next
@@ -290,32 +301,28 @@ export const MODEL_REGISTRY = {
     'tent_totodile': placeholder('tent_totodile'),
     'tent_treecko': placeholder('tent_treecko'),
     'tent_turtwig': placeholder('tent_turtwig'),
-    // The flower beds, one a species and stage.
-    'flower_daisy_seed': placeholder('flower_daisy_seed'),
-    'flower_daisy_sprout': placeholder('flower_daisy_sprout'),
-    'flower_daisy_bud': placeholder('flower_daisy_bud'),
-    'flower_daisy_bloom': placeholder('flower_daisy_bloom'),
-    'flower_daisy_wilted': placeholder('flower_daisy_wilted'),
-    'flower_tulip_seed': placeholder('flower_tulip_seed'),
-    'flower_tulip_sprout': placeholder('flower_tulip_sprout'),
-    'flower_tulip_bud': placeholder('flower_tulip_bud'),
-    'flower_tulip_bloom': placeholder('flower_tulip_bloom'),
-    'flower_tulip_wilted': placeholder('flower_tulip_wilted'),
-    'flower_pansy_seed': placeholder('flower_pansy_seed'),
-    'flower_pansy_sprout': placeholder('flower_pansy_sprout'),
-    'flower_pansy_bud': placeholder('flower_pansy_bud'),
-    'flower_pansy_bloom': placeholder('flower_pansy_bloom'),
-    'flower_pansy_wilted': placeholder('flower_pansy_wilted'),
-    'flower_hibiscus_seed': placeholder('flower_hibiscus_seed'),
-    'flower_hibiscus_sprout': placeholder('flower_hibiscus_sprout'),
-    'flower_hibiscus_bud': placeholder('flower_hibiscus_bud'),
-    'flower_hibiscus_bloom': placeholder('flower_hibiscus_bloom'),
-    'flower_hibiscus_wilted': placeholder('flower_hibiscus_wilted'),
-    'flower_lily_seed': placeholder('flower_lily_seed'),
-    'flower_lily_sprout': placeholder('flower_lily_sprout'),
-    'flower_lily_bud': placeholder('flower_lily_bud'),
-    'flower_lily_bloom': placeholder('flower_lily_bloom'),
-    'flower_lily_wilted': placeholder('flower_lily_wilted'),
+    // The flowers (art order §3, Tripo 2026-11-18): the seed mound and the
+    // sprout every species shares, then one bloom a species (its bud and
+    // wilt are that model posed, `flowerModelId`).
+    'flower_seed': flowerShipped('flower_seed'),
+    'flower_sprout': flowerShipped('flower_sprout'),
+    'flower_daisy_bloom': flowerShipped('flower_daisy_bloom'),
+    'flower_tulip_bloom': flowerShipped('flower_tulip_bloom'),
+    'flower_pansy_bloom': flowerShipped('flower_pansy_bloom'),
+    'flower_hibiscus_bloom': flowerShipped('flower_hibiscus_bloom'),
+    'flower_lily_bloom': flowerShipped('flower_lily_bloom'),
+    'flower_rose_bloom': flowerShipped('flower_rose_bloom'),
+    'flower_sunflower_bloom': flowerShipped('flower_sunflower_bloom'),
+    'flower_cosmos_bloom': flowerShipped('flower_cosmos_bloom'),
+    'flower_hyacinth_bloom': flowerShipped('flower_hyacinth_bloom'),
+    'flower_mum_bloom': flowerShipped('flower_mum_bloom'),
+    'flower_windflower_bloom': flowerShipped('flower_windflower_bloom'),
+    'flower_lavender_bloom': flowerShipped('flower_lavender_bloom'),
+    'flower_bellflower_bloom': flowerShipped('flower_bellflower_bloom'),
+    'flower_orchid_bloom': flowerShipped('flower_orchid_bloom'),
+    'flower_poppy_bloom': flowerShipped('flower_poppy_bloom'),
+    'flower_lotus_bloom': flowerShipped('flower_lotus_bloom'),
+    'flower_gracidea_bloom': flowerShipped('flower_gracidea_bloom'),
     // The crop beds, one a crop and stage (a crop never wilts).
     'crop_reviver_seed': placeholder('crop_reviver_seed'),
     'crop_reviver_sprout': placeholder('crop_reviver_sprout'),
@@ -402,9 +409,16 @@ export function yardModelId(furnitureId: string): string {
     return furnitureId;
 }
 
-/** A flower bed's slot at one stage of its look (`flowerLook().stage`): `flower_<species>_<stage>`. */
+/**
+ * A flower bed's slot at one stage of its look (`flowerLook().stage`, art
+ * order §3): the shared `flower_seed` or `flower_sprout`, and the species'
+ * `flower_<species>_bloom` for a bud, a bloom or a wilt. The camp renderer
+ * poses the bloom model for the other two (its `head` node scaled down for a
+ * bud, tipped forward for a wilt) and tints its `petals` mesh.
+ */
 export function flowerModelId(species: FlowerSpecies, stage: FlowerStage): string {
-    return `flower_${species}_${stage}`;
+    if (stage === 'seed' || stage === 'sprout') return `flower_${stage}`;
+    return `flower_${species}_bloom`;
 }
 
 /** A crop bed's slot at one stage (`asCrop().state.stage`): `crop_<crop>_<stage>`. */
@@ -452,7 +466,7 @@ export function pickupModelId(itemId: string): string {
 /**
  * Does this furniture row stand in a yard as a model of its own? An
  * outdoor row on the object layer: a floor or rug row is a decal flat on
- * the ground, and a flower or crop bed has a slot per stage instead.
+ * the ground, and a flower or crop bed has its stage's slot instead.
  */
 export function hasYardModel(def: Pick<FurnitureDef, 'id' | 'layer' | 'outdoors' | 'yardOnly'>): boolean {
     return (def.outdoors === true || def.yardOnly === true) && def.layer === 'object' && !isFlowerRow(def.id) && !cropOf(def.id);
@@ -461,10 +475,10 @@ export function hasYardModel(def: Pick<FurnitureDef, 'id' | 'layer' | 'outdoors'
 /** Every flower stage a slot exists for: the ladder and the wilt. */
 export const FLOWER_MODEL_STAGES: readonly FlowerStage[] = [...FLOWER_STAGE_LADDER, 'wilted'];
 
-/** The flower and crop families' ids, for the spec's completeness check. */
+/** The flower and crop families' ids, each once, for the spec's completeness check. */
 export function gardenModelIds(): string[] {
-    return [
+    return [...new Set([
         ...FLOWER_SPECIES.flatMap(species => FLOWER_MODEL_STAGES.map(stage => flowerModelId(species, stage))),
         ...(Object.keys(CROPS) as CropId[]).flatMap(crop => FLOWER_STAGE_LADDER.map(stage => cropModelId(crop, stage))),
-    ];
+    ])];
 }

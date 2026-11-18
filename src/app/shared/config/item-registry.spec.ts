@@ -1,5 +1,6 @@
 import {
     FLOOR_LOOT_POOL,
+    GARDEN_CAN_IDS,
     ITEM_REGISTRY,
     LINK_BOX_ITEM_ID,
     WATERING_CAN_ID,
@@ -9,6 +10,15 @@ import {
     minimapRevealsFor,
 } from './item-registry';
 import { BALANCE } from './balance.config';
+import {
+    COMPOST_ITEM_ID,
+    FLOWER_COLOURS,
+    HONEY_ITEM_ID,
+    LUCKY_CLOVER_ITEM_ID,
+    SHOVEL_ITEM_ID,
+    WEED_FIBER_ITEM_ID,
+    bloomItemId,
+} from './flower-genetics';
 import { ITEM_CONFIGS } from '../types/dungeon-item-types';
 import { SHOP_PRICING, dailyShopStock } from './shops/shop.config';
 import { dungeonShopStock } from './shops/kecleon-shop.config';
@@ -180,11 +190,28 @@ describe('crafting materials and tools (doc 53 §1)', () => {
     const tools = Object.values(ITEM_REGISTRY).filter(item => item.category === 'tool');
     const crafting = new Set([...materials, ...tools].map(item => item.id));
 
-    it('carries the 22 materials and 16 crafting tools, plus the Watering Can', () => {
-        // 19 since doc 53 §1, and crafting v2's stone, paper and dye.
-        expect(materials).toHaveLength(22);
-        expect(tools).toHaveLength(17);
+    it('carries the 35 materials and 16 crafting tools, plus the three Watering Cans', () => {
+        // 19 since doc 53 §1, crafting v2's stone, paper and dye, and the
+        // garden's ten blooms, Compost, Lucky Clover and Honey (doc 31 v2).
+        expect(materials).toHaveLength(35);
+        expect(tools).toHaveLength(19);
         expect(ITEM_REGISTRY[WATERING_CAN_ID].category).toBe('tool');
+        expect(GARDEN_CAN_IDS).toEqual(['watering_can_copper', 'watering_can_gold']);
+        for (const id of GARDEN_CAN_IDS) expect(ITEM_REGISTRY[id]?.category, id).toBe('tool');
+    });
+
+    it('has a bloom row for every flower colour, and a row for every item the garden grants (doc 31 v2)', () => {
+        for (const colour of FLOWER_COLOURS) {
+            const def = ITEM_REGISTRY[bloomItemId(colour)];
+            expect(def?.category, colour).toBe('material');
+            expect(def?.texture, colour).toBe(`Bloom_${colour[0].toUpperCase()}${colour.slice(1)}.None`);
+        }
+        expect(Object.keys(ITEM_REGISTRY).filter(id => id.startsWith('bloom_'))).toHaveLength(FLOWER_COLOURS.length);
+        for (const id of [COMPOST_ITEM_ID, LUCKY_CLOVER_ITEM_ID, HONEY_ITEM_ID, WEED_FIBER_ITEM_ID]) {
+            expect(ITEM_REGISTRY[id]?.category, id).toBe('material');
+        }
+        expect(ITEM_REGISTRY[SHOVEL_ITEM_ID]?.category).toBe('tool');
+        for (const can of BALANCE.gardenV2.wateringCans) expect(ITEM_REGISTRY[can.itemId]?.category, can.itemId).toBe('tool');
     });
 
     it('stacks materials and never tools', () => {
@@ -198,11 +225,16 @@ describe('crafting materials and tools (doc 53 §1)', () => {
             expect(bands, item.id).toContainEqual({ buy: item.buyPrice, sell: item.sellPrice });
         }
         for (const item of tools) {
-            if (item.id === WATERING_CAN_ID) continue;
+            if (item.id === WATERING_CAN_ID || GARDEN_CAN_IDS.includes(item.id)) continue;
             expect({ buy: item.buyPrice, sell: item.sellPrice }, item.id).toEqual(BALANCE.crafting.toolPrice);
         }
-        // The can is a one-time garden buy, and nothing buys it back.
+        // The can is a one-time garden buy, and nothing buys it back. The
+        // better cans are priced in BALANCE.gardenV2 and do sell back.
         expect(ITEM_REGISTRY[WATERING_CAN_ID].sellPrice).toBe(0);
+        const prices: Readonly<Record<string, { buy: number; sell: number }>> = BALANCE.gardenV2.canPrice;
+        for (const id of GARDEN_CAN_IDS) {
+            expect({ buy: ITEM_REGISTRY[id].buyPrice, sell: ITEM_REGISTRY[id].sellPrice }, id).toEqual(prices[id]);
+        }
     });
 
     it('is never in a daily roll, a dungeon stall or the floor loot pool', () => {
@@ -225,8 +257,16 @@ describe('crafting materials and tools (doc 53 §1)', () => {
     });
 
     it('says in the Info pane that a station or a plot is where they are used', () => {
-        for (const item of materials) expect(describeItem(item.id), item.id).toContain('crafting station');
+        for (const item of materials) {
+            // Compost is the one material spent at a flower, not a station.
+            if (item.id === COMPOST_ITEM_ID) continue;
+            expect(describeItem(item.id), item.id).toContain('crafting station');
+        }
+        expect(describeItem(COMPOST_ITEM_ID)).toContain('one stage');
         for (const item of tools) expect(describeItem(item.id), item.id).toContain('never used up');
+        for (const id of [WATERING_CAN_ID, ...GARDEN_CAN_IDS, SHOVEL_ITEM_ID]) {
+            expect(describeItem(id), id).toContain('garden');
+        }
     });
 });
 

@@ -1627,6 +1627,72 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "Flower stage strips (2026-11-18): a base strip and a petal strip for each of the seventeen flowers, seed to wilted"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "34"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/Flower_* on the CDN, listed in docs/handoffs/2026-11-18-flower-art-order.md"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Item icons for flowers v2 (2026-11-18): ten picked blooms, compost, lucky clover, a honey jar, the copper and gold watering cans and a seed bag"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "16"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "item/ on the CDN"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "Spinda's Café furniture, kitchen stations and stove"
                                 }
                             ],
@@ -1903,6 +1969,39 @@ export const CREDITS: CreditsData = {
                                     "value": [
                                         {
                                             "text": "models/house_tent_mudkip.*.glb"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The flowers (2026-11-18): the seed mound and the sprout every flower shares, and one bloom for each of the seventeen flowers"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Tripo3D, from each flower's own PixelLab stage strips"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "19"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "models/flower_*.glb, listed in src/app/shared/config/model-registry.ts"
                                         }
                                     ]
                                 }

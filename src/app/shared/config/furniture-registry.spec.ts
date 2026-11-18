@@ -129,9 +129,10 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         // thirteen pieces they make (doc 53 §10). Doc 58's Reviver crop bed
         // (H58-G1) now uses its landed crop sprite (H58-GA). Crafting v2
         // (2026-11-18) added the art order's 33 pieces, the sixteen starter
-        // tents, the juice press and the signal tile.
+        // tents, the juice press and the signal tile. The flower art order
+        // (2026-11-18) added the twelve new breeds' 36 beds.
         const real = all.filter(def => !def.placeholder);
-        expect(real.length).toBe(310);
+        expect(real.length).toBe(346);
         expect(all.filter(def => def.placeholder).map(def => def.id)).toEqual([]);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',

@@ -50,7 +50,9 @@
  * A still row is drawn from its WHOLE image (`load.image`, however many
  * frames the manifest thinks it has — `Fireplace.None` is a 2-frame strip
  * drawn as one picture today); an `animated` row from its strip's first
- * frame, which is what `SheetLoaderService` puts on screen. A row with a
+ * frame, which is what `SheetLoaderService` puts on screen; and a bed on a
+ * flower stage strip (`FLOWER_STAGE_STRIP_SHEETS`) from its bloom frame,
+ * the stage the garden draws it at when it is grown. A row with a
  * `rotatedTexture` has that PNG read by the same rules, judged as its rot-1
  * view and drawn on the sheet at rot 1 and 3.
  *
@@ -69,6 +71,8 @@ import { join } from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { FURNITURE_REGISTRY, allowedRotations } from '../src/app/shared/config/furniture-registry.ts';
 import type { FurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
+import { FLOWER_STAGE_STRIP_SHEETS } from '../src/app/shared/config/flower-genetics.ts';
+import { FLOWER_STRIP_FRAMES } from '../src/app/shared/config/flower-species.config.ts';
 import { composeBoxView, composeFloorTop, floorTopExtension } from '../src/app/shared/lib/home-draw/box-views.ts';
 import { CELL_PX, floorTopDrawBox, propDrawBox } from '../src/app/shared/lib/home-draw/furniture-draw.ts';
 import { furniture3dKind } from '../src/app/shared/lib/home-layout/furniture-3d-kind.ts';
@@ -171,6 +175,11 @@ async function readPng(sheet: ManifestSheet): Promise<RgbaImage | null> {
 
 /** The part of the PNG the game draws for this row (see the header). */
 function drawnFrame(def: FurnitureDef, sheet: ManifestSheet, image: RgbaImage) {
+    if (FLOWER_STAGE_STRIP_SHEETS.has(sheet.key)) {
+        // A flower's stage strip is judged as its bloom: one frame a stage.
+        const x = FLOWER_STRIP_FRAMES.indexOf('bloom') * sheet.frame_width;
+        return { x, y: 0, w: sheet.frame_width, h: Math.min(sheet.frame_height, image.height) };
+    }
     return def.animated
         ? { x: 0, y: 0, w: Math.min(sheet.frame_width, image.width), h: Math.min(sheet.frame_height, image.height) }
         : { x: 0, y: 0, w: image.width, h: image.height };

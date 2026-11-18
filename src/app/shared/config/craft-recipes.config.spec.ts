@@ -49,15 +49,17 @@ describe('craft-recipes.config', () => {
 
     it('ships the refining steps, every crafting tool, the crafted stations and v2\'s power-ups', () => {
         const refining = CRAFT_RECIPES.filter(recipe => getItemDef(recipe.output.id)?.category === 'material');
-        // Six steps, v2's second way to string (from plant fiber), and its
-        // paper and dye.
+        // Six steps, v2's second way to string (from plant fiber), its
+        // paper and dye, and the garden's Compost (doc 31 v2).
         expect(refining.map(recipe => recipe.id).sort())
-            .toEqual(['cloth', 'dye', 'glass', 'iron_ingot', 'nails', 'paper', 'plank', 'string', 'string_fiber']);
+            .toEqual(['cloth', 'compost', 'dye', 'glass', 'iron_ingot', 'nails', 'paper', 'plank', 'string', 'string_fiber']);
+        // The sixteen crafting tools and the two better watering cans; the
+        // plain can is bought, never made.
         const tools = Object.values(ITEM_REGISTRY)
             .filter(def => def.category === 'tool' && def.id !== WATERING_CAN_ID)
             .map(def => def.id)
             .sort();
-        expect(tools).toHaveLength(16);
+        expect(tools).toHaveLength(18);
         const made = CRAFT_RECIPES.filter(recipe => getItemDef(recipe.output.id)?.category === 'tool');
         expect(made.map(recipe => recipe.output.id).sort()).toEqual(tools);
         // Every crafted furniture row has its recipe, and the Crafting Table
@@ -346,6 +348,28 @@ describe('craft-recipes.config', () => {
         // made from bought wood and fiber, so the check is not vacuous.
         expect(buyable).toBeGreaterThanOrEqual(5);
     });
+    it('makes the garden\'s better cans from the can below, and Compost three at a time (doc 31 v2)', () => {
+        expect(getCraftRecipe('watering_can_copper')).toMatchObject({
+            station: 'table', learn: 'scroll',
+            inputs: [{ itemId: 'copper_ore', qty: 3 }], tools: ['watering_can', 'hammer'],
+            output: { kind: 'item', id: 'watering_can_copper', qty: 1 },
+        });
+        expect(getCraftRecipe('watering_can_gold')).toMatchObject({
+            station: 'table', learn: 'scroll',
+            inputs: [{ itemId: 'gold_nugget', qty: 2 }], tools: ['watering_can_copper', 'hammer'],
+            output: { kind: 'item', id: 'watering_can_gold', qty: 1 },
+        });
+        expect(getCraftRecipe('compost')).toMatchObject({
+            station: 'table', learn: 'scroll',
+            inputs: [{ itemId: 'plant_fiber', qty: 3 }, { itemId: 'oran_berry', qty: 1 }],
+            output: { kind: 'item', id: 'compost', qty: 3 },
+        });
+        // The flower recipes still waiting on their art make nothing yet, and
+        // the Flower Crown keeps the fiber and twigs it was crafted from.
+        for (const id of ['bouquet', 'wreath', 'lucky_charm']) expect(getCraftRecipe(id), id).toBeUndefined();
+        expect(getCraftRecipe('flower_crown')?.output).toEqual({ kind: 'accessory', id: 'flower-crown', qty: 1 });
+    });
+
     describe('v2 (doc 53 §15)', () => {
         it('fills every station with a trade of its own, about sixty recipes or more in all', () => {
             expect(CRAFT_RECIPES.length).toBeGreaterThanOrEqual(60);

@@ -9,8 +9,9 @@
  *
  * The rows are the refining steps, the sixteen tools, the five crafted
  * stations plus the Tool Rack (doc 53 §4.2), the craft-only furniture and
- * wardrobe pieces (doc 53 §10), the Wares pieces crafting took over, and
- * v2's power-ups, statues, decorations and Wardrobe pieces (doc 53 §15).
+ * wardrobe pieces (doc 53 §10), the Wares pieces crafting took over, v2's
+ * power-ups, statues, decorations and Wardrobe pieces (doc 53 §15), and the
+ * garden's two better watering cans and Compost (doc 31 v2).
  * What tab a recipe sits under in the dialog is derived from its output
  * (`craftCategory` in `shared/lib/craft-resolver/craft-catalog.ts`), so no
  * row names one.
@@ -192,6 +193,22 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     tool('recipe_scroll', [{ itemId: 'plant_fiber', qty: 4 }, { itemId: 'feather', qty: 1 }], []),
     tool('blueprint', [{ itemId: 'plant_fiber', qty: 4 }, { itemId: 'feather', qty: 1 }], ['ruler']),
     tool('toolbox', [{ itemId: 'plank', qty: 3 }, { itemId: 'nails', qty: 4 }], ['hammer', 'saw']),
+
+    // ─── the garden (doc 31 v2, 2026-11-18) ───
+    // The better cans are made from the can below them, which the recipe
+    // needs but never spends (tools are never spent, doc 53 §1.1), so the
+    // old can stays in the bag. Compost is made three at a time, the berry
+    // being any junk berry the pond turns up; the Oran is the common one.
+    tool('watering_can_copper', [{ itemId: 'copper_ore', qty: 3 }], ['watering_can', 'hammer']),
+    tool('watering_can_gold', [{ itemId: 'gold_nugget', qty: 2 }], ['watering_can_copper', 'hammer']),
+    {
+        id: 'compost',
+        station: 'table',
+        inputs: [{ itemId: 'plant_fiber', qty: 3 }, { itemId: 'oran_berry', qty: 1 }],
+        output: item('compost', 3),
+        learn: 'scroll',
+        themeTags: recipeThemes([{ itemId: 'plant_fiber', qty: 3 }, { itemId: 'oran_berry', qty: 1 }]),
+    },
 
     // ─── stations (doc 53 §4.2) ───
     // Wheel → loom → machine is the textile chain: each needs what the one

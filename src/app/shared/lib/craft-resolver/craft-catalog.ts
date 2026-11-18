@@ -9,7 +9,7 @@ import {
 import type { ThemeTag } from '../../config/dungeon-registry';
 import { FISHING_JUNK } from '../../config/fishing/fishing.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
-import { getItemDef, type ItemCategoryId } from '../../config/item-registry';
+import { GARDEN_CAN_IDS, WATERING_CAN_ID, getItemDef, type ItemCategoryId } from '../../config/item-registry';
 import { WORKSHOP_MATERIALS, WORKSHOP_TOOLS } from '../../config/shops/shop.config';
 
 /**
@@ -71,7 +71,7 @@ export function isNeverCraftable(itemId: string): boolean {
  * - `fishing`  — the pond's flotsam (doc 53 §2.2)
  * - `workshop` — Kecleon's workshop shelf (doc 53 §2.3)
  * - `craft`    — made at one of these stations
- * - `shop`     — Kecleon's everyday counter
+ * - `shop`     — Kecleon's everyday counter, or its garden shelf (the cans)
  * - `dungeon`  — picked up on a dungeon floor
  */
 export type MaterialSource =
@@ -105,7 +105,9 @@ export function materialSources(itemId: string): MaterialSource[] {
     if (WORKSHOP_MATERIALS.includes(itemId) || WORKSHOP_TOOLS.includes(itemId)) sources.push({ kind: 'workshop' });
     const def = getItemDef(itemId);
     const counter = def !== undefined && def.shopWeight > 0 && !['furniture', 'tm', 'material', 'tool'].includes(def.category);
-    if (counter) sources.push({ kind: 'shop' });
+    // The watering cans are never in a roll: the Wares counter's garden
+    // shelf always offers the next one up (`gardenShelf`).
+    if (counter || itemId === WATERING_CAN_ID || GARDEN_CAN_IDS.includes(itemId)) sources.push({ kind: 'shop' });
     if (def?.floorLoot) sources.push({ kind: 'dungeon' });
     return sources;
 }

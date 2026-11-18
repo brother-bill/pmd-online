@@ -3,6 +3,7 @@ import type { IndefiniteArticle } from '../lib/items/indefinite-item';
 import type { TypeName } from '@pkmn/data';
 import { BALANCE } from './balance.config';
 import { DEPOSIT_BOXES } from './deposit-box.config';
+import { COMPOST_ITEM_ID, SHOVEL_ITEM_ID } from './flower-genetics';
 import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from './furniture-registry';
 import { SWATCH_LIST, getSwatchDef, swatchPrice, swatchTexture } from './swatch-registry';
 
@@ -549,6 +550,24 @@ const MATERIAL: Record<string, { name: string; texture: string; band: MaterialBa
     stone: { name: 'Stone', texture: 'Mat_Stone.None', band: 'common', article: 'some' },
     paper: { name: 'Paper', texture: 'Mat_Paper.None', band: 'uncommon', article: 'some' },
     dye: { name: 'Dye', texture: 'Mat_Dye.None', band: 'uncommon', article: 'some' },
+    // Garden v2 (doc 31 §2.4, 2026-11-18). A picked bloom is
+    // `bloom_<colour>` (`bloomItemId`), one row a `FLOWER_COLOURS` colour,
+    // and is what the flower recipes spend. Compost is spent at a flower, not
+    // a station; the Lucky Clover is a weed patch's rare find and Honey a
+    // Combee resident's gift.
+    bloom_white: { name: 'White Bloom', texture: 'Bloom_White.None', band: 'common' },
+    bloom_yellow: { name: 'Yellow Bloom', texture: 'Bloom_Yellow.None', band: 'common' },
+    bloom_red: { name: 'Red Bloom', texture: 'Bloom_Red.None', band: 'common' },
+    bloom_orange: { name: 'Orange Bloom', texture: 'Bloom_Orange.None', band: 'common' },
+    bloom_gold: { name: 'Gold Bloom', texture: 'Bloom_Gold.None', band: 'common' },
+    bloom_purple: { name: 'Purple Bloom', texture: 'Bloom_Purple.None', band: 'common' },
+    bloom_blue: { name: 'Blue Bloom', texture: 'Bloom_Blue.None', band: 'common' },
+    bloom_black: { name: 'Black Bloom', texture: 'Bloom_Black.None', band: 'common' },
+    bloom_pink: { name: 'Pink Bloom', texture: 'Bloom_Pink.None', band: 'common' },
+    bloom_green: { name: 'Green Bloom', texture: 'Bloom_Green.None', band: 'common' },
+    compost: { name: 'Compost', texture: 'Compost.None', band: 'uncommon', article: 'some' },
+    lucky_clover: { name: 'Lucky Clover', texture: 'Lucky_Clover.None', band: 'rare' },
+    honey: { name: 'Honey', texture: 'Honey_Jar.None', band: 'uncommon', article: 'some' },
 };
 const MATERIAL_DEFS: ItemDef[] = Object.entries(MATERIAL).map(([id, { name, texture, band, article }]) =>
     def({
@@ -671,6 +690,27 @@ const SWATCH_DEFS: ItemDef[] = SWATCH_LIST.map(s => {
 export const WATERING_CAN_ID = 'watering_can';
 
 /**
+ * The two better cans (doc 31 v2, `BALANCE.gardenV2.wateringCans`): Copper
+ * waters a 3×3 patch and lifts tonight's breed chance, Gold lifts it more
+ * and starts the radiant chain. Tools like the plain can, matched by id, and
+ * reached two ways: the garden shelf offers each once the can below it is
+ * owned (`gardenShelf`), and the Crafting Table makes each from the can
+ * below it, which the recipe needs but does not spend. Unlike the plain can
+ * they sell back, for more than the ore a crafted one spends.
+ */
+export const GARDEN_CAN_IDS: readonly string[] = BALANCE.gardenV2.wateringCans
+    .map(can => can.itemId)
+    .filter(id => id !== WATERING_CAN_ID);
+
+/** The Info pane's line for a garden tool, by id. */
+const GARDEN_TOOL_TEXT: Readonly<Record<string, string>> = {
+    [WATERING_CAN_ID]: 'A garden tool. It lets you water the flowers on your plot, and it is never used up.',
+    watering_can_copper: 'A garden tool. It waters a flower and the ones around it, and the flowers it waters are a little likelier to breed tonight. It is never used up.',
+    watering_can_gold: 'A garden tool. Flowers it waters are likelier still to breed tonight, and a hybrid it waters may give a radiant seed. It is never used up.',
+    [SHOVEL_ITEM_ID]: 'A garden and crafting tool. It digs a flower up whole, so you can plant it somewhere else. It is never used up.',
+};
+
+/**
  * The Key (doc 30 §1.3.3) — one id, named here because three systems reach
  * for it: the tile handler spends it at a sealed staircase, the floor loot
  * pool carries it, and the wiki quotes its drop rate.
@@ -698,6 +738,28 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
             texture: 'Bottle_Gray.None',
             buyPrice: 400,
             sellPrice: 0,
+            effect: { kind: 'none' },
+            shopWeight: 0,
+            stackable: false,
+        }),
+        def({
+            id: 'watering_can_copper',
+            name: 'Copper Watering Can',
+            category: 'tool',
+            texture: 'Watering_Can_Copper.None',
+            buyPrice: BALANCE.gardenV2.canPrice.watering_can_copper.buy,
+            sellPrice: BALANCE.gardenV2.canPrice.watering_can_copper.sell,
+            effect: { kind: 'none' },
+            shopWeight: 0,
+            stackable: false,
+        }),
+        def({
+            id: 'watering_can_gold',
+            name: 'Gold Watering Can',
+            category: 'tool',
+            texture: 'Watering_Can_Gold.None',
+            buyPrice: BALANCE.gardenV2.canPrice.watering_can_gold.buy,
+            sellPrice: BALANCE.gardenV2.canPrice.watering_can_gold.sell,
             effect: { kind: 'none' },
             shopWeight: 0,
             stackable: false,
@@ -1277,12 +1339,9 @@ export function describeItem(itemId: string): string {
     if (def.category === 'furniture') return describeFurnitureItem(itemId);
     // The same holds for crafting stock and tools (doc 53 §1): they are spent
     // or used at a station or a plot, never from the bag.
+    if (def.id === COMPOST_ITEM_ID) return 'Garden compost. Spread it on a seed, sprout or bud to grow it one stage. A flower takes one a day.';
     if (def.category === 'material') return 'A crafting material. It is spent at a crafting station, not used from the bag.';
-    if (def.category === 'tool') {
-        return def.id === WATERING_CAN_ID
-            ? 'A garden tool. It lets you water the flowers on your plot, and it is never used up.'
-            : 'A crafting tool. It is kept, never used up.';
-    }
+    if (def.category === 'tool') return GARDEN_TOOL_TEXT[def.id] ?? 'A crafting tool. It is kept, never used up.';
     const parts: string[] = [describeItemEffect(def.effect)];
 
     const t = def.throwable;

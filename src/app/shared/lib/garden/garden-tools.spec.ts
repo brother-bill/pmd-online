@@ -164,7 +164,7 @@ describe('seed bags', () => {
         for (const bag of [{ species: 'pansy' as const, genes: '222' }, { species: 'daisy' as const, genes: '012+' }]) {
             expect(parseSeedBagToken(seedBagToken(bag))).toEqual(bag);
         }
-        for (const bad of ['', 'pansy', 'pansy:', 'pansy:333', 'rose:111', ':111', 'toString:111', 7, null, `daisy:${'1'.repeat(60)}`]) {
+        for (const bad of ['', 'pansy', 'pansy:', 'pansy:333', 'bramble:111', ':111', 'toString:111', 7, null, `daisy:${'1'.repeat(60)}`]) {
             expect(parseSeedBagToken(bad), String(bad)).toBeNull();
         }
     });

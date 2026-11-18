@@ -3974,8 +3974,9 @@ export const BALANCE = {
      * "first bloom of each hybrid pays dojo/yard tickets").
      *
      * Paid once per species-colour, ever, off the Garden Ledger's own
-     * idempotence — so this is a one-off finder's fee for four hybrids in the
-     * whole game, not an income. Deliberately uncapped by
+     * idempotence — so this is a one-off finder's fee, one a species with a
+     * hybrid (fifteen of the seventeen since 2026-11-18), not an income.
+     * Deliberately uncapped by
      * `yardTicketCapPerDay`: that cap paces a repeatable activity, and a cap
      * that could silently eat a once-per-save reward would be a bug wearing a
      * balance knob's clothes.
@@ -3999,14 +4000,24 @@ export const BALANCE = {
          * `reach` is a Chebyshev radius in cells around the flower you face,
          * so 1 waters a 3×3 patch. `breedBonus` adds to that flower's breed
          * (or clone) chance tonight. A `radiant` can is the first link of the
-         * radiant chain (`radiantChance`). Only the first row has an item
-         * row today; the other two are the wiring ticket's.
+         * radiant chain (`radiantChance`). Each row's item is a `tool` in
+         * `item-registry.ts`; the two better cans are priced below.
          */
         wateringCans: [
             { itemId: 'watering_can', reach: 0, breedBonus: 0, radiant: false },
             { itemId: 'watering_can_copper', reach: 1, breedBonus: 0.05, radiant: false },
             { itemId: 'watering_can_gold', reach: 1, breedBonus: 0.1, radiant: true },
         ],
+        /**
+         * What the two better cans cost on the garden shelf (`gardenShelf`,
+         * each offered once the can below it is owned) and what the counter
+         * pays back. A crafted can sells for more than the ore it spends
+         * (doc 53 §7's first invariant): 3 Copper Ore and 2 Gold Nuggets.
+         */
+        canPrice: {
+            watering_can_copper: { buy: 1500, sell: 300 },
+            watering_can_gold: { buy: 4000, sell: 800 },
+        },
         /**
          * Friends who water your flowers (a visitor's water, applied by the
          * owner). Each distinct visitor adds this to that flower's chance
