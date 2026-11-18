@@ -442,9 +442,9 @@ export class DungeonGroundMenuComponent {
      * One translator for the whole menu. The sticky-item copy
      * (`story.bag.sticky.*`) and the party orders (`story.party.*`) are both
      * keyed because they are UI text a player reads in three languages. The
-     * combat-log lines around them are still inline English — that is the
-     * documented gap (CLAUDE.md), not a new one: a keyed line here does not
-     * make `addMessage` callers keyed.
+     * combat-log lines around them are keyed on their own (`addMessage` takes
+     * a `dungeon.log.*` key, resolved by the HUD at render), so nothing here
+     * translates a log line.
      */
     private readonly trans = inject(TranslationService);
     private readonly doc = inject(DOCUMENT);

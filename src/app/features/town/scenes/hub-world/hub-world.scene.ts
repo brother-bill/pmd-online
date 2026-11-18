@@ -1093,9 +1093,9 @@ export class HubWorldScene extends DistrictScene {
 
     /**
      * A town-feature station (doc 19): forgotten places answer in the
-     * keeper's voice and stay shut; remembered ones open a keyed
-     * "coming soon" placeholder — the sibling feature tickets swap in the
-     * real dialog here and change nothing else.
+     * keeper's voice and stay shut; a remembered one opens its keyed
+     * `.soon` notice. Only the plot sign comes here now, and its notice is
+     * Chansey's directions to the plot at the end of the west road.
      */
     private async openTownStation(id: TownFeatureId): Promise<void> {
         const def = getTownFeature(id);

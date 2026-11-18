@@ -280,11 +280,8 @@
         }
     },
     "world_map": {
-        "title": "ワールドマップ",
         "list": "ワールドマップ、全{{total}}か所",
-        "close": "マップを閉じる",
         "loading": "マップを読み込み中…",
-        "routes": "ルート{{count}}本",
         "node_name": "、{{name}}。{{details}}",
         "short": {
             "pit": "ピット",
@@ -293,12 +290,6 @@
         "state": {
             "current": "現在地",
             "cleared": "すべてのダンジョンを踏破"
-        },
-        "hint": {
-            "open": "Enter/A：開く",
-            "back": "Esc/B：戻る",
-            "move": "矢印/十字キー：移動",
-            "road": "Tab：道なりに移動"
         }
     },
     "story": {

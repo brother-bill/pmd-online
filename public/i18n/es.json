@@ -280,11 +280,8 @@
         }
     },
     "world_map": {
-        "title": "Mapa del mundo",
         "list": "Mapa del mundo, {{total}} lugares",
-        "close": "Cerrar el mapa",
         "loading": "Cargando el mapa…",
-        "routes": "{{count}} ruta(s)",
         "node_name": ", {{name}}. {{details}}",
         "short": {
             "pit": "Pozo",
@@ -293,12 +290,6 @@
         "state": {
             "current": "Estás aquí",
             "cleared": "Todas las mazmorras superadas"
-        },
-        "hint": {
-            "open": "Intro/A: abrir",
-            "back": "Esc/B: volver",
-            "move": "Flechas/cruceta: mover",
-            "road": "Tab: por el camino"
         }
     },
     "story": {
