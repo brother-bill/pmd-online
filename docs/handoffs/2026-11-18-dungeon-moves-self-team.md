@@ -48,7 +48,7 @@ Its HTML pages answer 403, so they were read through its MediaWiki API.
   adjacent. Team cures and heals are scored by who they reach. Healing Wish
   is declined, and Aurora Veil outside Hail/Snow too.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - Laser Focus and Rage Powder are the EoS states of Focus Energy and Follow Me
   (Rescue Team DX and Gates to Infinity made them those). Rage Powder keeps
