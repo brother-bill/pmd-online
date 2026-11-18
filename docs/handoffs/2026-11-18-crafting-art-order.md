@@ -136,3 +136,63 @@ and then the recipes.
   §15-priced recipe a crystal haul's worth for one seed.
 - Plain series throwables: Stick, Corsola Twig and Cacnea Spike (rows 51
   to 53).
+
+
+## Art delivered (operator, 2026-11-18)
+
+Every row above now has art. The pieces were drawn by PixelLab against the
+style references named in each row, then cropped to their content, so the
+sizes below are the real ones and replace the sizes proposed above. Read the
+footprint off the real width: up to about 28 px is one tile wide, wider is
+two (the Outlaw Board is three).
+
+Furniture, live on the CDN with a sheet JSON and a row in the live
+`objects/manifest.json` (474 sheets):
+
+| Key | Size |
+|---|---|
+| `objects/Apple_Display.None.png` | 33×37 |
+| `objects/Chimecho_Bell_Stand.None.png` | 22×35 |
+| `objects/Dojo_Dummy.None.png` | 31×36 |
+| `objects/Expedition_Map_Wall.None.png` | 42×31 |
+| `objects/Explorer_Campfire_Set.None.png` | 42×39 |
+| `objects/Guild_Banner_Wigglytuff.None.png` | 34×36 |
+| `objects/Guild_Lantern.None.png` | 20×38 |
+| `objects/Gummi_Jar_Shelf.None.png` | 38×33 |
+| `objects/Kangaskhan_Rock.None.png` | 33×38 |
+| `objects/Kecleon_Wares_Crate.None.png` | 32×35 |
+| `objects/Outlaw_Board.None.png` | 61×57 |
+| `objects/Pelipper_Post_Box.None.png` | 31×32 |
+| `objects/Spinda_Juice_Bar.None.png` | 38×39 |
+| `objects/Statue_Chatot.None.png` | 23×39 |
+| `objects/Statue_Chikorita.None.png` | 23×35 |
+| `objects/Statue_Cyndaquil.None.png` | 27×31 |
+| `objects/Statue_Eevee.None.png` | 24×33 |
+| `objects/Statue_Groudon.None.png` | 34×38 |
+| `objects/Statue_Jirachi.None.png` | 30×32 |
+| `objects/Statue_Lugia.None.png` | 39×36 |
+| `objects/Statue_Manaphy.None.png` | 28×33 |
+| `objects/Statue_Pikachu.None.png` | 28×34 |
+| `objects/Statue_Piplup.None.png` | 22×30 |
+| `objects/Statue_Riolu.None.png` | 24×35 |
+| `objects/Statue_Totodile.None.png` | 22×34 |
+| `objects/Statue_Wigglytuff.None.png` | 25×39 |
+| `objects/Treasure_Chest_Deluxe.None.png` | 32×32 |
+| `objects/Trophy_Bronze.None.png` | 28×34 |
+| `objects/Trophy_Diamond.None.png` | 28×33 |
+| `objects/Trophy_Gold.None.png` | 30×34 |
+| `objects/Trophy_Master.None.png` | 30×39 |
+| `objects/Trophy_Silver.None.png` | 28×34 |
+| `objects/Wonder_Tile_Plinth.None.png` | 28×32 |
+
+`objects/Statue_Eevee.None.png` is an extra, not in the order: a stone Eevee
+with a red scarf, to sit with the starter statues.
+
+Bag icons, live on the CDN, 16×16: `item/Berry_Snack.None.png`, `item/Cacnea_Spike.None.png`, `item/Corsola_Twig.None.png`, `item/Drink_Guard.None.png`, `item/Drink_Power.None.png`, `item/Drink_Swift.None.png`, `item/Mat_Dye.None.png`, `item/Mat_Paper.None.png`, `item/Mat_Stone.None.png`, `item/Meal_Box.None.png`, `item/Stick.None.png`.
+
+Wardrobe sources, committed under `docs/art/wardrobe-src/`, 16×16:
+`Wear_Defense_Scarf.None.png`, `Wear_Explorer_Hat.None.png`, `Wear_Guild_Badge.None.png`, `Wear_Insomniscope.None.png`, `Wear_Pecha_Scarf.None.png`, `Wear_Power_Band.None.png`, `Wear_Ribbon_Bow.None.png`, `Wear_Special_Band.None.png`, `Wear_XRay_Specs.None.png`, `Wear_Zinc_Band.None.png`. Run `pnpm run convert:wardrobe-art`
+when wiring them.
+
+The frozen `src/testing/fixtures/objects-manifest.json` does not hold the new
+sheets yet: `pnpm run emit:objects-manifest` refreshes it.
