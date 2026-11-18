@@ -6160,6 +6160,27 @@
                 "waiting": "Party room {{code}} is open. Waiting for another player to connect…",
                 "connected": "Connected to party {{code}}: another player is linked."
             },
+            "dialog": {
+                "label": "Play together",
+                "title": "Play Together",
+                "tabs-aria": "Play together sections",
+                "tab-party": "Party",
+                "tab-spar": "Spar",
+                "unavailable": "Multiplayer is unavailable right now. The game is fully playable solo.",
+                "code-label": "Party code:",
+                "share-hint": "Share it with up to {{count}} friends, then enter any dungeon through the gate.",
+                "you": "You",
+                "waiting-teammates": "Waiting for teammates…",
+                "leave": "Leave party",
+                "create": "Create a party",
+                "code-field": "Party code",
+                "code-placeholder": "e.g. QK7PW3",
+                "join": "Join",
+                "created": "Party created! Code: {{code}}",
+                "no-signaling": "Could not reach the signaling network.",
+                "bad-code": "Codes are 6 letters/numbers, e.g. QK7PW3.",
+                "left": "Left the party."
+            },
             "desync": {
                 "title": "The floor went out of sync",
                 "body": "Your game and your party’s stopped agreeing about this floor, and it could not be repaired automatically. Rejoin reloads the game and reconnects you to your party, on the floor they are on.",
@@ -6297,6 +6318,50 @@
                 }
             },
             "controls": {
+                "title": "Controls",
+                "referenceAria": "Control reference",
+                "ref": {
+                    "move": {
+                        "label": "Move",
+                        "keyboard": "Arrow keys / WASD",
+                        "gamepad": "Left stick / d-pad",
+                        "touch": "On-screen stick"
+                    },
+                    "attack": {
+                        "label": "Attack",
+                        "keyboard": "Space",
+                        "gamepad": "Ⓐ",
+                        "touch": "A"
+                    },
+                    "quickMoves": {
+                        "label": "Quick moves",
+                        "keyboard": "Hold Q → direction",
+                        "gamepad": "Hold LT / RT → stick / d-pad / Ⓐ Ⓑ Ⓧ Ⓨ",
+                        "touch": "L / R → tap a move"
+                    },
+                    "menu": {
+                        "label": "Menu / Items",
+                        "keyboard": "Tab / Esc",
+                        "gamepad": "START / Ⓧ",
+                        "touch": "Menu / X"
+                    },
+                    "aim": {
+                        "label": "Aim / target",
+                        "keyboard": "Hold Z / C / R",
+                        "gamepad": "Ⓨ",
+                        "touch": "Y"
+                    },
+                    "run": {
+                        "label": "Run",
+                        "keyboard": "Shift / B",
+                        "gamepad": "Ⓑ",
+                        "touch": "B"
+                    },
+                    "history": {
+                        "label": "Message history",
+                        "keyboard": "T"
+                    }
+                },
                 "change": "Change controls…"
             },
             "version": {
@@ -6325,6 +6390,10 @@
                 "timeHint": "Pins the town’s light to an hour (New York time) on this device only, to check dusk and night. Live clock follows the real time again; a reload does too."
             },
             "audio": {
+                "title": "Audio",
+                "master": "Master",
+                "music": "Music",
+                "sfx": "Sound Effects",
                 "rhythmTiming": "Rhythm timing",
                 "rhythmTimingHint": "For the Stadium. If the arrows reach the line before you hear the beat (Bluetooth headphones, a TV), raise this.",
                 "rhythmTimingValue": "{{ms}} ms"
@@ -8760,6 +8829,52 @@
             }
         },
         "rescue_code": {
+            "title": "Rescue codes",
+            "handout_label": "Your rescue code",
+            "copy": "Copy",
+            "entry_title": "Type a code",
+            "entry_label": "Rescue code",
+            "use_code": "Use code",
+            "intro": "A rescue code is {{length}} letters and numbers. Paste it, type it, or use the pad below.",
+            "progress": "{{count}} of {{length}}…",
+            "reading": {
+                "sos": "A team is down on floor {{floor}} of {{dungeon}}. Take the job and their floors will match yours exactly.",
+                "sos_named": "{{species}}'s team is down on floor {{floor}} of {{dungeon}}. Take the job and their floors will match yours exactly.",
+                "a_ok": "Good news from {{dungeon}}: someone reached your team. Use the code to bring them home.",
+                "thank_you": "A thank-you from {{dungeon}}. They made it home."
+            },
+            "pad": {
+                "aria": "Rescue code glyphs",
+                "add": "Add {{glyph}}",
+                "back": "Back",
+                "clear": "Clear",
+                "use": "Use",
+                "done": "Done"
+            },
+            "accept": {
+                "wrong_kind": "That code is not a call for help.",
+                "own_run": "That's your own team's code. Someone else has to come and get you.",
+                "locked": "You haven't reached that dungeon yet, so you can't set out for it.",
+                "duplicate": "You already took that rescue on.",
+                "full": "Your job board is full. Finish or abandon one first.",
+                "expedition": "You have a pending expedition. Finish or abandon it before taking new jobs."
+            },
+            "redeem": {
+                "wrong_kind": "That is not an all-clear code.",
+                "no_match": "No frozen run here matches that code. Check it's the reply to YOUR rescue call."
+            },
+            "home": "They made it home. Nice work.",
+            "outbox": {
+                "title": "Codes to send back",
+                "body": "You reached these teams. Send each one their code so their game can bring them home.",
+                "where": "{{name}}: {{dungeon}} F{{floor}}",
+                "where_unnamed": "A team: {{dungeon}} F{{floor}}",
+                "copy_aria": "Copy the code for {{name}}",
+                "copy_aria_unnamed": "Copy the code for a team",
+                "sent": "Sent",
+                "sent_aria": "Mark the code for {{name}} as sent",
+                "sent_aria_unnamed": "Mark the code for a team as sent"
+            },
             "copied": "Copied. Paste it to whoever needs it.",
             "copy_failed": "Couldn't reach the clipboard. The code is {{code}}.",
             "mission": {
@@ -9008,6 +9123,7 @@
             }
         },
         "hub_menu": {
+            "rank": "{{rank}} Rank",
             "bag": "Bag",
             "moves": "Moves",
             "team": "Team",

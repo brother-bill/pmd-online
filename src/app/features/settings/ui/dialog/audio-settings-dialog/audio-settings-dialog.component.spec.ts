@@ -28,6 +28,8 @@ import { AudioSettingsDialogComponent } from './audio-settings-dialog.component'
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { SaveSlotsService } from '../../../services/save-slots.service';
 import { saveSlotsStub } from '../../../services/save-slots.testing';
+import { enText } from '../../../../../../testing/en-pack';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
     accountMethods: Record<string, string>;
@@ -41,6 +43,9 @@ const devStrings = en.story.settings.dev;
 @Component({ selector: 'app-minecraft-link-row', standalone: true, template: '' })
 class MinecraftLinkRowStubComponent {}
 
+/** The Audio and Controls rows read as the English that ships (a dropped key fails here). */
+const SHIPPED_ENGLISH = /^story\.settings\.(audio\.(title|master|music|sfx)|controls\.(title|referenceAria|ref\.))/;
+
 /** The pack the stubbed TranslationService reports as running. */
 let activeLanguage = 'en';
 
@@ -52,6 +57,7 @@ function configureSettings(
     TestBed.configureTestingModule({
         providers: [
             { provide: TranslationService, useValue: { instant: (key: string, params?: { provider?: string }) => {
+                if (SHIPPED_ENGLISH.test(key)) return enText(key);
                 if (key.startsWith('accountMethods.')) return en.accountMethods[key.split('.').at(-1)!]?.replace('{{provider}}', params?.provider ?? '');
                 if (key.startsWith('story.settings.language.')) return languageStrings[key.split('.').at(-1)!];
                 if (key.startsWith('story.settings.dev.')) return devStrings[key.split('.').at(-1)!];
@@ -930,6 +936,38 @@ describe('Settings opens on the account', () => {
         const controls = [...body.querySelectorAll<HTMLElement>('button:not([data-pmd-frame-close]), input')];
         expect(controls[0].dataset['testid']).toBe('settings-account-action');
         expect(controls[1].id).toBe('vol-master');
+    });
+
+    it('reads the Controls reference from the pack, bindings for the device in hand', async () => {
+        const list = document.querySelector('app-audio-settings-dialog ul.controls')!;
+        expect(list.getAttribute('aria-label')).toBe('Control reference');
+        const rows = () =>
+            [...list.querySelectorAll('li')].map(li => [
+                li.querySelector('.ctrl')?.textContent?.trim(),
+                li.querySelector('.desc')?.textContent?.trim(),
+            ]);
+        TestBed.inject(InputDeviceService).use('keyboard');
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(rows()).toEqual([
+            ['Move', 'Arrow keys / WASD'],
+            ['Attack', 'Space'],
+            ['Quick moves', 'Hold Q → direction'],
+            ['Menu / Items', 'Tab / Esc'],
+            ['Aim / target', 'Hold Z / C / R'],
+            ['Run', 'Shift / B'],
+            ['Message history', 'T'],
+        ]);
+        TestBed.inject(InputDeviceService).use('gamepad');
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(rows().map(([, binding]) => binding)).toEqual([
+            'Left stick / d-pad',
+            'Ⓐ',
+            'Hold LT / RT → stick / d-pad / Ⓐ Ⓑ Ⓧ Ⓨ',
+            'START / Ⓧ',
+            'Ⓨ',
+            'Ⓑ',
+            '',
+        ]);
     });
 
     it('is in the d-pad walk, and A on it opens the sign-in dialog', async () => {

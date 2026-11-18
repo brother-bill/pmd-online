@@ -14,6 +14,7 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { RescueCodeService } from '../../../services/rescue-code.service';
 import type {
+    AcceptSosOutcome,
     MissionRunRefusal,
     RescueCodeOutboxEntry,
     RescueCodeReading,
@@ -80,8 +81,9 @@ const KEYS_PER_ROW = 8;
  * cannot drive it. Typing a mission code in turns Use into "Start run on
  * this seed", which launches through the square's own entry path
  * (`RescueCodeService.startMissionRun`); a refusal is a keyed sentence in
- * the status line, never a colour. The mission copy and the decode errors
- * are i18n-keyed, in the rescue_code block of the story packs.
+ * the status line, never a colour. Every line the dialog writes itself is
+ * i18n-keyed, in the rescue_code block of the story packs; a handout's
+ * title and body arrive already worded from whoever opened it.
  */
 @Component({
     selector: 'app-rescue-code-dialog',
@@ -89,15 +91,15 @@ const KEYS_PER_ROW = 8;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibCopyDirective, LibGameButtonDirective, PmdDialogFrameComponent, Grid, GridRow, GridCell, GridCellWidget],
     template: `
-        <app-pmd-dialog-frame label="Rescue codes">
-            <h2 class="title" pmdDialogHeader>Rescue codes</h2>
+        <app-pmd-dialog-frame [label]="t('story.rescue_code.title')">
+            <h2 class="title" pmdDialogHeader>{{ t('story.rescue_code.title') }}</h2>
 
             @if (data.show; as handout) {
             <section class="handout" aria-labelledby="pmd-rescue-handout-title">
                 <h3 class="section" id="pmd-rescue-handout-title">{{ handout.title }}</h3>
                 <p class="body">{{ handout.body }}</p>
                 <div class="field-row">
-                    <label class="sr-only" for="pmd-rescue-out">Your rescue code</label>
+                    <label class="sr-only" for="pmd-rescue-out">{{ t('story.rescue_code.handout_label') }}</label>
                     <input
                         id="pmd-rescue-out"
                         class="code-field"
@@ -115,7 +117,7 @@ const KEYS_PER_ROW = 8;
                         [libCopyMessage]="t('story.rescue_code.copied')"
                         [libCopyFailedMessage]="t('story.rescue_code.copy_failed', { code: prettyHandout() })"
                         #handoutCopy="libCopy">
-                        Copy
+                        {{ t('story.rescue_code.copy') }}
                     </button>
                 </div>
                 <!-- Not a live region: libCopy has already announced it. -->
@@ -124,9 +126,9 @@ const KEYS_PER_ROW = 8;
             }
 
             <section class="entry" aria-labelledby="pmd-rescue-entry-title">
-                <h3 class="section" id="pmd-rescue-entry-title">Type a code</h3>
+                <h3 class="section" id="pmd-rescue-entry-title">{{ t('story.rescue_code.entry_title') }}</h3>
                 <div class="field-row">
-                    <label class="sr-only" for="pmd-rescue-in">Rescue code</label>
+                    <label class="sr-only" for="pmd-rescue-in">{{ t('story.rescue_code.entry_label') }}</label>
                     <input
                         #entry
                         id="pmd-rescue-in"
@@ -159,7 +161,7 @@ const KEYS_PER_ROW = 8;
                     focusMode="roving"
                     rowWrap="continuous"
                     colWrap="continuous"
-                    aria-label="Rescue code glyphs">
+                    [attr.aria-label]="t('story.rescue_code.pad.aria')">
                     @for (row of keyRows; track $index) {
                     <div class="key-row" ngGridRow [rowIndex]="$index + 1">
                         @for (glyph of row; track glyph) {
@@ -168,7 +170,7 @@ const KEYS_PER_ROW = 8;
                                 type="button"
                                 libGameBtn variant="secondary" class="key"
                                 ngGridCellWidget
-                                [attr.aria-label]="'Add ' + glyph"
+                                [attr.aria-label]="t('story.rescue_code.pad.add', { glyph })"
                                 (click)="append(glyph)">
                                 {{ glyph }}
                             </button>
@@ -183,7 +185,7 @@ const KEYS_PER_ROW = 8;
                                 libGameBtn variant="secondary" class="key"
                                 ngGridCellWidget
                                 (click)="backspace()">
-                                Back
+                                {{ t('story.rescue_code.pad.back') }}
                             </button>
                         </span>
                         <span class="key-cell wide" ngGridCell [colIndex]="3" [colSpan]="2">
@@ -192,7 +194,7 @@ const KEYS_PER_ROW = 8;
                                 libGameBtn variant="secondary" class="key"
                                 ngGridCellWidget
                                 (click)="clear()">
-                                Clear
+                                {{ t('story.rescue_code.pad.clear') }}
                             </button>
                         </span>
                         <span class="key-cell wide" ngGridCell [colIndex]="5" [colSpan]="2">
@@ -202,7 +204,7 @@ const KEYS_PER_ROW = 8;
                                 ngGridCellWidget
                                 [disabled]="!complete() || starting()"
                                 (click)="use()">
-                                Use
+                                {{ t('story.rescue_code.pad.use') }}
                             </button>
                         </span>
                         <span class="key-cell wide" ngGridCell [colIndex]="7" [colSpan]="2">
@@ -211,7 +213,7 @@ const KEYS_PER_ROW = 8;
                                 libGameBtn variant="secondary" class="key"
                                 ngGridCellWidget
                                 (click)="leaveKeypad()">
-                                Done
+                                {{ t('story.rescue_code.pad.done') }}
                             </button>
                         </span>
                     </div>
@@ -297,38 +299,31 @@ const KEYS_PER_ROW = 8;
 
             @if (outbox().length) {
             <section class="outbox" aria-labelledby="pmd-rescue-outbox-title">
-                <h3 class="section" id="pmd-rescue-outbox-title">Codes to send back</h3>
-                <p class="body">
-                    You reached these teams. Send each one their code so their game can bring
-                    them home.
-                </p>
+                <h3 class="section" id="pmd-rescue-outbox-title">{{ t('story.rescue_code.outbox.title') }}</h3>
+                <p class="body">{{ t('story.rescue_code.outbox.body') }}</p>
                 <ul class="rows">
                     @for (entry of outbox(); track entry.code) {
                     <li class="row">
-                        <span class="where"
-                            >{{ entry.rescued ?? 'A team' }} — {{ entry.dungeonId }} F{{
-                                entry.floor
-                            }}</span
-                        >
+                        <span class="where">{{ outboxWhere(entry) }}</span>
                         <code class="mono">{{ pretty(entry.code) }}</code>
                         <button
                             type="button"
                             libGameBtn variant="secondary"
                             class="copy-outbox"
-                            [attr.aria-label]="'Copy the code for ' + (entry.rescued ?? 'a team')"
+                            [attr.aria-label]="outboxCopyLabel(entry)"
                             [libCopy]="pretty(entry.code)"
                             [libCopyMessage]="t('story.rescue_code.copied')"
                             [libCopyFailedMessage]="t('story.rescue_code.copy_failed', { code: pretty(entry.code) })"
                             #outboxCopy="libCopy"
                             (click)="lastOutboxCopy.set(outboxCopy)">
-                            Copy
+                            {{ t('story.rescue_code.copy') }}
                         </button>
                         <button
                             type="button"
                             libGameBtn variant="secondary"
-                            [attr.aria-label]="'Mark the code for ' + (entry.rescued ?? 'a team') + ' as sent'"
+                            [attr.aria-label]="outboxSentLabel(entry)"
                             (click)="sent(entry)">
-                            Sent
+                            {{ t('story.rescue_code.outbox.sent') }}
                         </button>
                     </li>
                     }
@@ -555,7 +550,7 @@ export class RescueCodeDialogComponent {
         const reading = this.reading();
         return reading?.ok && reading.code.kind === 'mission'
             ? this.t('story.rescue_code.mission.start')
-            : 'Use code';
+            : this.t('story.rescue_code.use_code');
     });
 
     /** The reading of whatever is typed — the status line's source. */
@@ -568,19 +563,25 @@ export class RescueCodeDialogComponent {
         if (notice) return notice;
         const typed = this.typed();
         if (typed.length === 0) {
-            return `A rescue code is ${RESCUE_CODE_LENGTH} letters and numbers. Paste it, type it, or use the pad below.`;
+            return this.t('story.rescue_code.intro', { length: RESCUE_CODE_LENGTH });
         }
         const reading = this.reading();
-        if (!reading) return `${typed.length} of ${RESCUE_CODE_LENGTH}…`;
+        if (!reading) return this.t('story.rescue_code.progress', { count: typed.length, length: RESCUE_CODE_LENGTH });
         if (!reading.ok) return this.rejection(reading);
-        const who = reading.speciesName ? `${reading.speciesName}'s team` : 'A team';
+        const dungeon = reading.dungeon.displayName;
         switch (reading.code.kind) {
             case 'sos':
-                return `${who} is down on floor ${reading.code.floor} of ${reading.dungeon.displayName}. Take the job and their floors will match yours exactly.`;
+                return reading.speciesName
+                    ? this.t('story.rescue_code.reading.sos_named', {
+                          species: reading.speciesName,
+                          floor: reading.code.floor,
+                          dungeon,
+                      })
+                    : this.t('story.rescue_code.reading.sos', { floor: reading.code.floor, dungeon });
             case 'a-ok':
-                return `Good news from ${reading.dungeon.displayName} — someone reached your team. Use the code to bring them home.`;
+                return this.t('story.rescue_code.reading.a_ok', { dungeon });
             case 'thank-you':
-                return `A thank-you from ${reading.dungeon.displayName}. They made it home.`;
+                return this.t('story.rescue_code.reading.thank_you', { dungeon });
             case 'mission':
                 return this.t('story.rescue_code.mission.reading', {
                     dungeon: reading.dungeon.displayName,
@@ -592,6 +593,26 @@ export class RescueCodeDialogComponent {
     protected t(key: string, params?: Record<string, string | number>): string {
         const value: unknown = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
+    }
+
+    /** An outbox row's place line: who (if the code named them), where, which floor. */
+    protected outboxWhere(entry: RescueCodeOutboxEntry): string {
+        const params = { name: entry.rescued ?? '', dungeon: entry.dungeonId, floor: entry.floor };
+        return entry.rescued
+            ? this.t('story.rescue_code.outbox.where', params)
+            : this.t('story.rescue_code.outbox.where_unnamed', params);
+    }
+
+    protected outboxCopyLabel(entry: RescueCodeOutboxEntry): string {
+        return entry.rescued
+            ? this.t('story.rescue_code.outbox.copy_aria', { name: entry.rescued })
+            : this.t('story.rescue_code.outbox.copy_aria_unnamed');
+    }
+
+    protected outboxSentLabel(entry: RescueCodeOutboxEntry): string {
+        return entry.rescued
+            ? this.t('story.rescue_code.outbox.sent_aria', { name: entry.rescued })
+            : this.t('story.rescue_code.outbox.sent_aria_unnamed');
     }
 
     protected prettyHandout(): string {
@@ -693,7 +714,7 @@ export class RescueCodeDialogComponent {
                     });
                     return;
                 }
-                this.notice.set(ACCEPT_NOTICES[outcome]);
+                this.notice.set(this.t(ACCEPT_NOTICES[outcome]));
                 return;
             }
             case 'a-ok': {
@@ -707,9 +728,11 @@ export class RescueCodeDialogComponent {
                     return;
                 }
                 this.notice.set(
-                    outcome === 'wrong-kind'
-                        ? 'That is not an all-clear code.'
-                        : "No frozen run here matches that code — check it's the reply to YOUR rescue call.",
+                    this.t(
+                        outcome === 'wrong-kind'
+                            ? 'story.rescue_code.redeem.wrong_kind'
+                            : 'story.rescue_code.redeem.no_match',
+                    ),
                 );
                 return;
             }
@@ -718,7 +741,7 @@ export class RescueCodeDialogComponent {
                 // reminder to send them anything can go.
                 const owed = this.outbox().find(e => e.dungeonId === reading.dungeon.id);
                 if (owed) this.sent(owed);
-                this.notice.set('They made it home. Nice work.');
+                this.notice.set(this.t('story.rescue_code.home'));
                 return;
             }
             case 'mission':
@@ -788,12 +811,12 @@ const MISSION_REFUSALS: Record<MissionRunRefusal, string> = {
     'rescue-here': 'story.rescue_code.mission.refusal.rescue_here',
 };
 
-/** One sentence per way an SOS code can be refused. */
-const ACCEPT_NOTICES: Record<string, string> = {
-    'wrong-kind': 'That code is not a call for help.',
-    'own-run': "That's your own team's code — someone else has to come and get you.",
-    locked: "You haven't reached that dungeon yet, so you can't set out for it.",
-    duplicate: 'You already took that rescue on.',
-    full: 'Your job board is full — finish or abandon one first.',
-    expedition: 'You have a pending expedition — finish or abandon it before taking new jobs.',
+/** One keyed sentence per way an SOS code can be refused. */
+const ACCEPT_NOTICES: Record<Exclude<AcceptSosOutcome, 'accepted'>, string> = {
+    'wrong-kind': 'story.rescue_code.accept.wrong_kind',
+    'own-run': 'story.rescue_code.accept.own_run',
+    locked: 'story.rescue_code.accept.locked',
+    duplicate: 'story.rescue_code.accept.duplicate',
+    full: 'story.rescue_code.accept.full',
+    expedition: 'story.rescue_code.accept.expedition',
 };
