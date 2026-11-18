@@ -92,10 +92,10 @@ import type { Provider } from '@angular/core';
                  glance, and first in focus order. -->
             <app-account-settings-section />
 
-            <h2 class="title controls-title">Audio</h2>
+            <h2 class="title controls-title">{{ t('story.settings.audio.title') }}</h2>
 
             <div class="row">
-                <label for="vol-master">Master</label>
+                <label for="vol-master">{{ t('story.settings.audio.master') }}</label>
                 <input
                     id="vol-master"
                     type="range"
@@ -109,7 +109,7 @@ import type { Provider } from '@angular/core';
             </div>
 
             <div class="row">
-                <label for="vol-music">Music</label>
+                <label for="vol-music">{{ t('story.settings.audio.music') }}</label>
                 <input
                     id="vol-music"
                     type="range"
@@ -123,7 +123,7 @@ import type { Provider } from '@angular/core';
             </div>
 
             <div class="row">
-                <label for="vol-sfx">Sound Effects</label>
+                <label for="vol-sfx">{{ t('story.settings.audio.sfx') }}</label>
                 <input
                     id="vol-sfx"
                     type="range"
@@ -383,15 +383,11 @@ import type { Provider } from '@angular/core';
 
             <app-save-slots-section />
 
-            <h2 class="title controls-title">Controls</h2>
-            <ul class="controls" aria-label="Control reference">
-                <li><span class="ctrl">Move</span><span class="desc">{{ inputDevice.choose('Arrow keys / WASD', 'Left stick / d-pad', 'On-screen stick') }}</span></li>
-                <li><span class="ctrl">Attack</span><span class="desc">{{ inputDevice.choose('Space', 'Ⓐ', 'A') }}</span></li>
-                <li><span class="ctrl">Quick moves</span><span class="desc">{{ inputDevice.choose('Hold Q → direction', 'Hold LT / RT → stick / d-pad / Ⓐ Ⓑ Ⓧ Ⓨ', 'L / R → tap a move') }}</span></li>
-                <li><span class="ctrl">Menu / Items</span><span class="desc">{{ inputDevice.choose('Tab / Esc', 'START / Ⓧ', 'Menu / X') }}</span></li>
-                <li><span class="ctrl">Aim / target</span><span class="desc">{{ inputDevice.choose('Hold Z / C / R', 'Ⓨ', 'Y') }}</span></li>
-                <li><span class="ctrl">Run</span><span class="desc">{{ inputDevice.choose('Shift / B', 'Ⓑ', 'B') }}</span></li>
-                <li><span class="ctrl">Message history</span><span class="desc">{{ inputDevice.choose('T', '', '') }}</span></li>
+            <h2 class="title controls-title">{{ t('story.settings.controls.title') }}</h2>
+            <ul class="controls" [attr.aria-label]="t('story.settings.controls.referenceAria')">
+                @for (row of controlReference; track row.label) {
+                    <li><span class="ctrl">{{ t(row.label) }}</span><span class="desc">{{ controlBinding(row) }}</span></li>
+                }
             </ul>
             <!-- The remap screen, opened over this dialog like the issue
                  report below, so closing it comes back here. -->
@@ -816,6 +812,14 @@ export class AudioSettingsDialogComponent {
         }
     }
 
+    /** The Controls reference: what each action is, and its binding on the device in hand. */
+    protected readonly controlReference = CONTROL_REFERENCE;
+
+    protected controlBinding(row: ControlReferenceRow): string {
+        const keyed = (key: string | null) => (key ? this.t(key) : '');
+        return this.inputDevice.choose(keyed(row.keyboard), keyed(row.gamepad), keyed(row.touch));
+    }
+
     /** "Read battle log aloud" choices (doc 69 §6.1), in order. */
     protected readonly readAloudChoices: readonly { value: ReadLogAloud; key: string }[] = [
         { value: 'off', key: 'story.settings.interface.readAloud.off' },
@@ -1009,3 +1013,56 @@ export class AudioSettingsDialogComponent {
 export function provideAudioSettingsDialog(): Provider {
     return provideDialog(AudioSettingsDialogComponent);
 }
+
+/** One row of the Controls reference: the action's name, and a binding per device (null: none there). */
+interface ControlReferenceRow {
+    label: string;
+    keyboard: string;
+    gamepad: string | null;
+    touch: string | null;
+}
+
+const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
+    {
+        label: 'story.settings.controls.ref.move.label',
+        keyboard: 'story.settings.controls.ref.move.keyboard',
+        gamepad: 'story.settings.controls.ref.move.gamepad',
+        touch: 'story.settings.controls.ref.move.touch',
+    },
+    {
+        label: 'story.settings.controls.ref.attack.label',
+        keyboard: 'story.settings.controls.ref.attack.keyboard',
+        gamepad: 'story.settings.controls.ref.attack.gamepad',
+        touch: 'story.settings.controls.ref.attack.touch',
+    },
+    {
+        label: 'story.settings.controls.ref.quickMoves.label',
+        keyboard: 'story.settings.controls.ref.quickMoves.keyboard',
+        gamepad: 'story.settings.controls.ref.quickMoves.gamepad',
+        touch: 'story.settings.controls.ref.quickMoves.touch',
+    },
+    {
+        label: 'story.settings.controls.ref.menu.label',
+        keyboard: 'story.settings.controls.ref.menu.keyboard',
+        gamepad: 'story.settings.controls.ref.menu.gamepad',
+        touch: 'story.settings.controls.ref.menu.touch',
+    },
+    {
+        label: 'story.settings.controls.ref.aim.label',
+        keyboard: 'story.settings.controls.ref.aim.keyboard',
+        gamepad: 'story.settings.controls.ref.aim.gamepad',
+        touch: 'story.settings.controls.ref.aim.touch',
+    },
+    {
+        label: 'story.settings.controls.ref.run.label',
+        keyboard: 'story.settings.controls.ref.run.keyboard',
+        gamepad: 'story.settings.controls.ref.run.gamepad',
+        touch: 'story.settings.controls.ref.run.touch',
+    },
+    {
+        label: 'story.settings.controls.ref.history.label',
+        keyboard: 'story.settings.controls.ref.history.keyboard',
+        gamepad: null,
+        touch: null,
+    },
+];

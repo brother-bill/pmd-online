@@ -465,3 +465,33 @@ function type(
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 }
+
+describe('RescueCodeDialogComponent — codes to send back', () => {
+    it('words each row, and its buttons, from the pack, named or not', async () => {
+        localStorage.setItem(
+            'pmd.rescueCode.outbox',
+            JSON.stringify([
+                { code: 'AAAAAAAAAAAA', dungeonId: 'tiny-woods', floor: 3, rescued: 'Lucario' },
+                { code: 'BBBBBBBBBBBB', dungeonId: 'mt-thunder', floor: 5, rescued: null },
+            ]),
+        );
+        const { host } = await mount();
+        const section = host.querySelector('.outbox')!;
+        expect(section.querySelector('h3')?.textContent?.trim()).toBe(en('story.rescue_code.outbox.title'));
+        const rows = [...section.querySelectorAll('.row')];
+        expect(rows.map(row => row.querySelector('.where')?.textContent?.trim())).toEqual([
+            'Lucario: tiny-woods F3',
+            'A team: mt-thunder F5',
+        ]);
+        const labels = (row: Element) =>
+            [...row.querySelectorAll('button')].map(b => [b.textContent?.trim(), b.getAttribute('aria-label')]);
+        expect(labels(rows[0])).toEqual([
+            ['Copy', 'Copy the code for Lucario'],
+            ['Sent', 'Mark the code for Lucario as sent'],
+        ]);
+        expect(labels(rows[1])).toEqual([
+            ['Copy', 'Copy the code for a team'],
+            ['Sent', 'Mark the code for a team as sent'],
+        ]);
+    });
+});
