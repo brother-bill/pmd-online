@@ -219,17 +219,29 @@ describe('HubChatterService', () => {
         TestBed.resetTestingModule();
         const veteran = configure({
             rankPoints: 100, // Bronze
-            choices: { 'bidoof-savings': 'take' },
+            choices: { 'bidoof-savings': 'refuse' },
             beats: ['square.charter'],
         });
         await veteran.refresh(DAY);
         const veteranLines = drain(veteran);
         expect(veteranLines).toContain('rank-bronze-lot');
+        // Handed back, the Bidoof invests and you are its business partner.
         expect(veteranLines).toContain('bidoof-business-partner');
+        expect(veteranLines).toContain('bidoof-handed-back');
+        expect(veteranLines).not.toContain('bidoof-savings-taken');
         expect(veteranLines).toContain('charter-third-shelf');
         // The ledger is home; Kangaskhan stops being asked about it.
         expect(veteranLines).not.toContain('kangaskhan-ledger');
         expect(veteranLines).not.toContain('rank-who-are-they');
+
+        // Taken, there is no partnership: the town notices the robbery instead.
+        TestBed.resetTestingModule();
+        const taker = configure({ rankPoints: 100, choices: { 'bidoof-savings': 'take' } });
+        await taker.refresh(DAY);
+        const takerLines = drain(taker);
+        expect(takerLines).toContain('bidoof-savings-taken');
+        expect(takerLines).not.toContain('bidoof-business-partner');
+        expect(takerLines).not.toContain('bidoof-handed-back');
     });
 
     it('a line naming the Partner waits for the cast, then interpolates it', async () => {
