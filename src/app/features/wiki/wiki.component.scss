@@ -39,7 +39,12 @@ a:hover { text-decoration-thickness: 0.15em; }
 // focusable for reading order, marked data-lib-focus-target so that ring
 // (and the browser's own outline) skips them.
 .layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 2.5rem; }
-nav { align-self: start; position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow: auto; }
+// The nav is never its own scroll container (owner, 2026-11-18): no
+// max-height and no overflow, at any size. It is sticky only when the
+// component has measured that all of it fits (`navPinned`), and static
+// otherwise, so the page's own scroll reaches every link.
+nav { align-self: start; }
+nav.pinned { position: sticky; top: 1rem; }
 nav h2 { font-size: 1.1rem; }
 nav ul { list-style: none; padding: 0; }
 nav a, .game-link, .back-link, .discussion-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0.4rem; }
@@ -53,8 +58,6 @@ section { padding-block: 0.5rem 2.5rem; margin-bottom: 2rem; border-bottom: 1px 
 .summary { color: #cbd5e3; }
 .note { border-left: 4px solid var(--pmd-gold); padding: 1rem; background: #223247; }
 .note.difference { border-left-color: #7fd4ff; }
-.states { max-width: 75ch; }
-header h2 { font-size: 1.2rem; margin-top: 2rem; }
 .table-scroll { overflow-x: auto; margin-block: 1rem; }
 table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
 caption { text-align: left; font-weight: 700; padding-bottom: 0.6rem; }
@@ -68,7 +71,7 @@ footer { border-top: 1px solid #69778b; padding-top: 1rem; }
 .skip-link:focus { transform: none; }
 @media (max-width: 50rem) {
     .layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-    nav { position: static; max-height: none; overflow: visible; }
+    nav.pinned { position: static; }
     nav ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
 }
 @media (forced-colors: active) {
@@ -83,5 +86,5 @@ footer { border-top: 1px solid #69778b; padding-top: 1rem; }
     height: auto;
     min-height: 0;
     overflow: visible;
-    nav { position: static; max-height: none; overflow: visible; }
+    nav.pinned { position: static; }
 }
