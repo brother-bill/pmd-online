@@ -210,8 +210,8 @@ describe('the yard draws its placed pieces on the outdoor map (doc 31 §2.3)', (
         ).toBe(true);
     });
 
-    it('falls back to a labelled primitive for a row with no art yet', () => {
-        // Placeholders are a first-class state (doc 22 §8) outdoors too.
+    it('falls back to a labelled primitive for a piece whose art is not loaded', () => {
+        // The stand-in (doc 22 §8) draws outdoors too: no texture is given here.
         const { added } = build(yard([at('floor_tiles', 1, 1)]));
         const box = added.find(a => a.kind === 'rectangle');
         expect(box, 'no placeholder box').toBeDefined();
@@ -278,7 +278,9 @@ function lightingYard() {
         rectangle: (x: number, y: number) => make('rectangle', x, y),
         ellipse: (x: number, y: number) => make('ellipse', x, y),
     });
-    scene.textures.exists = () => true;
+    // Every texture is loaded except floor_tiles', so it draws the labelled
+    // stand-in the lighting test needs beside real art.
+    scene.textures.exists = (key: string) => !key.includes('floor_tiles');
     const clock = {
         now: () => newYorkTime(2026, 9, 3, 21),
         profile: (profile: object) => profile,
@@ -495,11 +497,12 @@ describe('yardPropDepth — ground is under the walker, standing props sort by r
 });
 
 /**
- * W3 defect 3, the PLOT half. A row with no art yet draws a labelled
- * primitive (doc 22 §8), and what that primitive says is the whole of
- * whether a placeholder reads as a placeholder or as a bug.
+ * W3 defect 3, the PLOT half. A piece whose art is not in the scene draws a
+ * labelled primitive (doc 22 §8), and what that primitive says is the whole
+ * of whether the stand-in reads as a stand-in or as a bug. Every registry row
+ * has art now, so these place `floor_tiles` without loading its texture.
  */
-describe('a placeholder on the plot is a diagram with the piece NAME on it', () => {
+describe('a stand-in on the plot is a diagram with the piece NAME on it', () => {
     it('writes the name, never a bare art label', () => {
         const { added } = build(yard([at('floor_tiles', 1, 1)]));
         const labels = added.filter(a => a.kind === 'text');

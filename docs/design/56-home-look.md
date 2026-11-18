@@ -178,7 +178,8 @@ Still open after the redraw:
   `tent_plain`, `bed`, `rug_long`, `plant_tall`, `stove`, `bench`,
   `flowerbed`, `trophy_shelf`, `aquarium`. Each draws one art box at
   every rotation. They need a code rule for rotation, not new art.
-- `floor_tiles` is a placeholder with no art.
+- `floor_tiles` got its art on 2026-11-18 (`Floor_Tiles.None`, 32×32 on
+  its 2×2 footprint, flat). It was the last placeholder row.
 
 What reads wrong in the 3D stage camera (§4), rather than in this
 projection, is audited separately: every standing row is captured at the

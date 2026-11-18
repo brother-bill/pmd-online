@@ -52,10 +52,10 @@ describe('artSize (doc 31 §2.3)', () => {
         const rug = artless(); // 3×1, no art declared
         expect(rug.art).toBeUndefined();
         expect(artSize(rug, 0)).toEqual({ w: 3 * CELL_PX, h: 1 * CELL_PX });
-        // …and the one real row still drawing as a labelled primitive.
+        // …which is exactly the size `floor_tiles` declares for its 2×2 art.
         const tiles = getFurnitureDef('floor_tiles')!;
-        expect(tiles.art).toBeUndefined();
         expect(artSize(tiles, 0)).toEqual({ w: 2 * CELL_PX, h: 2 * CELL_PX });
+        expect(artSize({ ...tiles, art: undefined }, 0)).toEqual(artSize(tiles, 0));
     });
 
     it('follows the ROTATED footprint when it is defaulting', () => {
