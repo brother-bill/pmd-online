@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { TranslationService } from '@singularity/ngx-utils';
 import { YardPrizeService } from '../../../services/yard-prize.service';
 import type { YardPurchase } from '../../../services/yard-prize.service';
-import { YARD_PRIZES, yardPrizeOnSale } from '../../../config/yard-prizes';
+import { YARD_PRIZES } from '../../../config/yard-prizes';
 import type { YardPrize } from '../../../config/yard-prizes';
 import type { YardRecords } from '../../../../../shared/lib/minigames/yard-tickets';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
@@ -16,7 +16,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  *
  * One windowed cursor list, one row per prize: its name, its one-liner, and
  * a state line that says in words what the button can do — the price, and
- * then "owned", "N more needed" or "not on sale yet". Nothing is carried by
+ * then "owned" or "N more needed". Nothing is carried by
  * colour or by a disabled look alone (WCAG 1.4.1).
  *
  * The buy button stays focusable when it cannot buy (`aria-disabled`, never
@@ -189,21 +189,19 @@ export class YardPrizeWallComponent {
     }
 
     protected buyable(prize: YardPrize): boolean {
-        return yardPrizeOnSale(prize) && !this.owned(prize) && this.tickets() >= prize.cost;
+        return !this.owned(prize) && this.tickets() >= prize.cost;
     }
 
     /** Price first, then what stands between the player and the prize. */
     protected stateLine(prize: YardPrize): string {
         if (this.owned(prize)) return this.t('story.yard.prizes.owned');
         const price = this.t('story.yard.prizes.price', { n: prize.cost });
-        if (!yardPrizeOnSale(prize)) return `${price} · ${this.t('story.yard.prizes.not-on-sale')}`;
         const short = prize.cost - this.tickets();
         return short > 0 ? `${price} · ${this.t('story.yard.prizes.short', { n: short })}` : price;
     }
 
     protected actionLabel(prize: YardPrize): string {
         if (this.owned(prize)) return this.t('story.yard.prizes.owned-action');
-        if (!yardPrizeOnSale(prize)) return this.t('story.yard.prizes.not-on-sale-action');
         return this.t('story.yard.prizes.buy');
     }
 
@@ -240,8 +238,8 @@ export class YardPrizeWallComponent {
                     return this.t('story.yard.prizes.refused-short', { name, n: result.short });
                 case 'owned':
                     return this.t('story.yard.prizes.refused-owned', { name });
-                default:
-                    return this.t('story.yard.prizes.refused-not-on-sale', { name });
+                case 'unknown':
+                    return this.t('story.yard.prizes.refused-unknown', { name });
             }
         }
         const left = this.t('story.yard.prizes.left', { n: result.records.tickets });
