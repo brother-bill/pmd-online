@@ -9,7 +9,7 @@ import type { AppEvents, EventMap } from '../../../../shared/events/event-types'
 import type { CombatResult } from './combat-resolver';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
-import type { FloorConditionType } from './move-support';
+import type { FloorConditionType } from './floor-condition-type';
 
 /**
  * One timed travel-speed change (`EntityStats.travelSpeedChanges`). Plain

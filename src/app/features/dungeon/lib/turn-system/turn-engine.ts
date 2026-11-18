@@ -5007,7 +5007,7 @@ export class TurnEngine implements TurnEngineContext {
         // Electric and Misty Terrain (dungeon moves 2/2) keep the grounded
         // awake, and clear of every major status. A board question, so here
         // beside Exposed's rather than in `StatusEngine`.
-        if (terrainBlocksStatus(target, status, this.getFloorConditions())) {
+        if (terrainBlocksStatus(target, status, STATUS_META[status].major, this.getFloorConditions())) {
             this.addMessage(statusUnaffectedMessage(target));
             return false;
         }

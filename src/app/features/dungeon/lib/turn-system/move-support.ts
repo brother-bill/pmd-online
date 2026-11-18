@@ -485,17 +485,9 @@ export const TYPE_GATED_BOOSTS: Readonly<Record<string, { type: string; grounded
  *    halves Earthquake, Bulldoze and Magnitude. One terrain at a time.
  *  - ionDeluge (Super): Normal moves become Electric.
  */
-export type FloorConditionType =
-    | 'mudSport'
-    | 'waterSport'
-    | 'gravity'
-    | 'magicRoom'
-    | 'wonderRoom'
-    | 'electricTerrain'
-    | 'grassyTerrain'
-    | 'mistyTerrain'
-    | 'psychicTerrain'
-    | 'ionDeluge';
+export type { FloorConditionType } from './floor-condition-type';
+export { GRASSY_HALVED_MOVES, TERRAIN_TYPES, TERRAINS } from './floor-condition-type';
+import type { FloorConditionType } from './floor-condition-type';
 
 export const FLOOR_CONDITION_MOVES: Readonly<Record<string, FloorConditionType>> = {
     'Mud Sport': 'mudSport',
@@ -510,13 +502,6 @@ export const FLOOR_CONDITION_MOVES: Readonly<Record<string, FloorConditionType>>
     'Ion Deluge': 'ionDeluge',
 };
 
-/** The terrains, which replace one another (Super Mystery Dungeon). */
-export const TERRAINS: ReadonlySet<FloorConditionType> = new Set<FloorConditionType>([
-    'electricTerrain',
-    'grassyTerrain',
-    'mistyTerrain',
-    'psychicTerrain',
-]);
 
 /** The rooms: cast again while one stands, it ends (Gates to Infinity). */
 export const TOGGLED_CONDITIONS: ReadonlySet<FloorConditionType> = new Set<FloorConditionType>([
@@ -524,15 +509,7 @@ export const TOGGLED_CONDITIONS: ReadonlySet<FloorConditionType> = new Set<Floor
     'wonderRoom',
 ]);
 
-/** The move type each terrain powers up. */
-export const TERRAIN_TYPES: Readonly<Partial<Record<FloorConditionType, string>>> = {
-    electricTerrain: 'Electric',
-    grassyTerrain: 'Grass',
-    psychicTerrain: 'Psychic',
-};
 
-/** Grassy Terrain's halved quakes (Super Mystery Dungeon). */
-export const GRASSY_HALVED_MOVES: ReadonlySet<string> = new Set(['Earthquake', 'Bulldoze', 'Magnitude']);
 
 /**
  * The moves that call another move (EoS): the called move resolves in the

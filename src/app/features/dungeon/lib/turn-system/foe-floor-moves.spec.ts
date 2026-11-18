@@ -301,9 +301,9 @@ describe('the floor conditions (dungeon moves 2/2)', () => {
 
     it('Electric and Misty Terrain keep the grounded clear of their statuses', () => {
         const a = makeEntity({ id: 'a', speciesName: 'Rattata' });
-        expect(terrainBlocksStatus(a, 'sleep', ['electricTerrain'])).toBe(true);
-        expect(terrainBlocksStatus(a, 'burn', ['mistyTerrain'])).toBe(true);
-        expect(terrainBlocksStatus(a, 'confusion', ['mistyTerrain'])).toBe(false);
+        expect(terrainBlocksStatus(a, 'sleep', true, ['electricTerrain'])).toBe(true);
+        expect(terrainBlocksStatus(a, 'burn', true, ['mistyTerrain'])).toBe(true);
+        expect(terrainBlocksStatus(a, 'confusion', false, ['mistyTerrain'])).toBe(false);
     });
 
     it('a floor condition move hits nobody; the turn engine lays it', () => {

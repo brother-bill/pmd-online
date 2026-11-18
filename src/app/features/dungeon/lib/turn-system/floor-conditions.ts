@@ -2,14 +2,26 @@ import type { TypeName } from '@pkmn/data';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import type { StatusType } from '../../../../shared/types/status';
-import type { DungeonEntity } from './entity-types';
 import {
     GRASSY_HALVED_MOVES,
     TERRAIN_TYPES,
     TERRAINS,
     type FloorConditionType,
-} from './move-support';
-import { hasStatus, SLEEP_STATUSES, STATUS_META } from './status-engine';
+} from './floor-condition-type';
+
+/**
+ * The slice of a body these rules read. Structural rather than
+ * `DungeonEntity` so this file stays a leaf of the import graph.
+ */
+interface FloorBody {
+    stats: { types: readonly string[]; ability?: string | null };
+    statuses?: readonly { type: StatusType }[];
+}
+
+const holds = (body: FloorBody, type: StatusType) => body.statuses?.some(s => s.type === type) === true;
+
+/** The sleep family a terrain keeps off (status-engine's SLEEP_STATUSES, and Yawn). */
+const DROWSY: readonly StatusType[] = ['sleep', 'napping', 'nightmare', 'yawn'];
 
 /**
  * What the floor conditions do (dungeon moves 2/2, `FLOOR_CONDITION_MOVES`):
@@ -26,11 +38,11 @@ import { hasStatus, SLEEP_STATUSES, STATUS_META } from './status-engine';
  * floating on Magnet Rise — unless Gravity is on the floor, which grounds
  * every one of them (EoS). Levitate under Gastro Acid is no Levitate.
  */
-export function isGrounded(entity: DungeonEntity, conditions: readonly FloorConditionType[]): boolean {
+export function isGrounded(entity: FloorBody, conditions: readonly FloorConditionType[]): boolean {
     if (conditions.includes('gravity')) return true;
     if (entity.stats.types.includes('Flying')) return false;
-    if (entity.stats.ability === 'Levitate' && !hasStatus(entity, 'gastroAcid')) return false;
-    return !hasStatus(entity, 'magnetRise');
+    if (entity.stats.ability === 'Levitate' && !holds(entity, 'gastroAcid')) return false;
+    return !holds(entity, 'magnetRise');
 }
 
 /** The terrain on the floor, if any: there is at most one. */
@@ -62,8 +74,8 @@ export function floorConditionDamageScale(
     conditions: readonly FloorConditionType[],
     moveType: string | undefined,
     moveName: string,
-    attacker: DungeonEntity,
-    target: DungeonEntity,
+    attacker: FloorBody,
+    target: FloorBody,
 ): number {
     if (conditions.length === 0) return 1;
     let scale = 1;
@@ -90,19 +102,21 @@ export function floorConditionDamageScale(
  * Terrain keeps every major status off them (Super Mystery Dungeon).
  */
 export function terrainBlocksStatus(
-    entity: DungeonEntity,
+    entity: FloorBody,
     status: StatusType,
+    /** `STATUS_META[status].major`, from the caller. */
+    major: boolean,
     conditions: readonly FloorConditionType[],
 ): boolean {
     const terrain = activeTerrain(conditions);
     if (terrain !== 'electricTerrain' && terrain !== 'mistyTerrain') return false;
     if (!isGrounded(entity, conditions)) return false;
-    if (terrain === 'electricTerrain') return status === 'yawn' || SLEEP_STATUSES.includes(status);
-    return STATUS_META[status]?.major === true;
+    if (terrain === 'electricTerrain') return DROWSY.includes(status);
+    return major;
 }
 
 /** Grassy Terrain's factor on a teammate's natural recovery (Super). */
-export function floorRegenScale(entity: DungeonEntity, conditions: readonly FloorConditionType[]): number {
+export function floorRegenScale(entity: FloorBody, conditions: readonly FloorConditionType[]): number {
     return activeTerrain(conditions) === 'grassyTerrain' && isGrounded(entity, conditions)
         ? BALANCE.grassyTerrainRegenScale
         : 1;
