@@ -10,7 +10,8 @@ import type { BloomStyle } from '../../../shared/lib/lighting/lighting.types';
  * emissive target a bloom (Ampharos, the lit anchors), at zero by day and up
  * with the hour. A piece hands that path this style, and `placed-props.ts`
  * registers its sprite with it. A room has no outdoor lighting, so indoors
- * the same piece stands unlit, as every piece does there.
+ * the same piece stands unlit, as every piece does there. The 3D views'
+ * light from the same row is `furniture-light-3d.ts`.
  */
 
 /**

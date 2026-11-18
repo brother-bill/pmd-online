@@ -1,0 +1,309 @@
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
+
+import { FURNITURE_REGISTRY, type FurnitureDef } from '../../../../shared/config/furniture-registry';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
+import { ambientAtHour, homeStyleAmbient } from '../../../../shared/config/home/home-style.config';
+import { LIGHT_TINT } from '../../../../shared/config/room-effects.config';
+import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
+import { buildHome3dDiorama } from './home-3d-diorama';
+import { Home3dLamps, home3dLampSources, type Home3dLampSource } from './home-3d-lamps';
+import { home3dPieces, home3dShell, type Home3dDefLookup } from './home-3d-layout';
+import { Home3dRoom, CARD_NORMAL_LIFT } from './home-3d-room';
+import { Home3dScene, type Home3dSceneOptions } from './home-3d-scene';
+
+/**
+ * The home room's 3D light (the home room 3D light ticket): lit pieces, the
+ * room's own light from its set, rug or style, the window's moonlight, and
+ * lamps that cast light — a fixed pool of point lights on `full`, one glow
+ * draw on `light`.
+ */
+
+const LAMP: FurnitureDef = {
+    id: 'fixture_lamp',
+    name: 'Fixture lamp',
+    label: 'Fixture lamp',
+    nameKey: 'fixture.lamp',
+    frameType: ObjectFrameType.Single,
+    baseTexture: 'Fixture_Lamp.None',
+    footprint: { w: 1, h: 1 },
+    art: { w: 16, h: 32 },
+    layer: 'object',
+    rotations: 4,
+    size: 'small',
+    category: 'seating',
+    source: 'wares',
+    shopWeight: 0,
+    tint: 0x8a6a3e,
+    itemTexture: 'fixture',
+    emissive: { color: 0xffc46a, radius: 22, lift: 0.75, flicker: true },
+};
+const STEADY: FurnitureDef = { ...LAMP, id: 'fixture_steady', emissive: { color: 0xb8a0ff, radius: 16 } };
+const PLAIN: FurnitureDef = { ...LAMP, id: 'fixture_plain', emissive: undefined };
+const defs: Home3dDefLookup = id => [LAMP, STEADY, PLAIN].find(def => def.id === id);
+
+let counter = 0;
+function item(furnitureId: string, x: number, y: number): PlacedItem {
+    return { instanceId: `${furnitureId}-${++counter}`, furnitureId, x, y, rot: 0, layer: 'object' };
+}
+
+function source(id: string, x: number, flicker = false): Home3dLampSource {
+    return { id, x, y: 0.5, z: 0, light: { color: 0xffc46a, intensity: 1, distance: 2, decay: 1, lift: 0.5, flicker } };
+}
+
+describe('home3dLampSources — which pieces give light, and where', () => {
+    it('reads `emissive` only, and lifts the light up the drawn piece', () => {
+        const room: RoomLayout = { id: 'main', w: 6, h: 5, placed: [item(LAMP.id, 1, 2), item(PLAIN.id, 3, 2), item(STEADY.id, 4, 3)] };
+        const pieces = home3dPieces(room, defs);
+        const sources = home3dLampSources(pieces, defs);
+        expect(sources.map(lamp => lamp.id)).toEqual([room.placed[0].instanceId, room.placed[2].instanceId]);
+        const lamp = sources[0];
+        const piece = pieces.find(next => next.instanceId === lamp.id)!;
+        expect(lamp.x).toBe(piece.x);
+        expect(lamp.z).toBe(piece.z);
+        expect(lamp.y).toBeCloseTo(piece.y + lamp.light.lift, 12);
+        expect(lamp.light.lift).toBeGreaterThan(0);
+        expect(lamp.light.flicker).toBe(true);
+        expect(sources[1].light.flicker).toBe(false);
+    });
+
+    it('finds nothing in a room of plain pieces', () => {
+        const room: RoomLayout = { id: 'main', w: 6, h: 5, placed: [item(PLAIN.id, 1, 2)] };
+        expect(home3dLampSources(home3dPieces(room, defs), defs)).toEqual([]);
+    });
+});
+
+describe('Home3dLamps — a fixed pool on full, one glow draw on light', () => {
+    const sources = [source('a', 0, true), source('b', 1), source('c', 2), source('d', 3), source('e', 4), source('f', 5)];
+
+    it('holds the same pool of point lights whatever the room, the hour or the mode', () => {
+        const lamps = new Home3dLamps();
+        const count = () => { let n = 0; lamps.group.traverse(child => { if (child instanceof THREE.PointLight) n++; }); return n; };
+        expect(count()).toBe(HOME_3D.lamps.pool);
+        lamps.setSources(sources);
+        lamps.setStrength(1);
+        lamps.step(0, false, { x: 0, z: 0 });
+        expect(count()).toBe(HOME_3D.lamps.pool);
+        lamps.setSources([]);
+        lamps.step(16, false, { x: 0, z: 0 });
+        expect(count()).toBe(HOME_3D.lamps.pool);
+        // An idle pool light is dark, never removed.
+        expect(lamps.poolLights().every(light => light.intensity === 0)).toBe(true);
+        lamps.dispose();
+    });
+
+    it('hands the pool to the lamps nearest the pivot, at the hour\'s strength', () => {
+        const lamps = new Home3dLamps(2);
+        lamps.setSources(sources);
+        lamps.setStrength(0.5);
+        lamps.step(0, true, { x: 3.8, z: 0 });
+        const state = lamps.state();
+        expect(state.lights.map(light => light.id)).toEqual(['e', 'd']);
+        for (const light of state.lights) expect(light.intensity).toBeCloseTo(0.5, 12);
+        const [first] = lamps.poolLights();
+        expect(first.position.toArray()).toEqual([4, 0.5, 0]);
+        expect(first.distance).toBe(2);
+        expect(first.decay).toBe(1);
+        // At noon every pool light is dark.
+        lamps.setStrength(0);
+        lamps.step(16, true, { x: 3.8, z: 0 });
+        expect(lamps.state().lights).toEqual([]);
+        expect(lamps.poolLights().every(light => light.intensity === 0)).toBe(true);
+        lamps.dispose();
+    });
+
+    it('flickers a flame, and holds it steady under Reduce Motion', () => {
+        const lamps = new Home3dLamps(1);
+        lamps.setSources([source('a', 0, true)]);
+        lamps.setStrength(1);
+        const levels = new Set<number>();
+        for (let ms = 0; ms < 8_000; ms += 400) {
+            lamps.step(ms, false, { x: 0, z: 0 });
+            levels.add(lamps.poolLights()[0].intensity);
+        }
+        expect(levels.size).toBeGreaterThan(1);
+        for (let ms = 0; ms < 8_000; ms += 400) {
+            lamps.step(ms, true, { x: 0, z: 0 });
+            expect(lamps.poolLights()[0].intensity).toBe(1);
+        }
+        lamps.dispose();
+    });
+
+    it('on glow hides the pool and lays one decal a lamp in ONE instanced mesh, under glowMax', () => {
+        const lamps = new Home3dLamps(HOME_3D.lamps.pool, 4);
+        lamps.setSources(sources);
+        lamps.setStrength(1);
+        lamps.setMode('glow');
+        lamps.step(0, false, { x: 0, z: 0 });
+        expect(lamps.poolLights().every(light => !light.visible)).toBe(true);
+        const meshes: THREE.Mesh[] = [];
+        lamps.group.traverse(child => { if (child instanceof THREE.Mesh) meshes.push(child); });
+        expect(meshes).toHaveLength(1);
+        const glow = meshes[0] as THREE.InstancedMesh;
+        expect(glow).toBeInstanceOf(THREE.InstancedMesh);
+        expect(glow.visible).toBe(true);
+        expect(glow.count).toBe(4);
+        expect(lamps.state()).toMatchObject({ mode: 'glow', glows: 4, lights: [] });
+        // The gradient is made here, at runtime: no art file.
+        expect((glow.material as THREE.MeshBasicMaterial).alphaMap).toBeInstanceOf(THREE.DataTexture);
+        // By day, none.
+        lamps.setStrength(0);
+        lamps.step(16, false, { x: 0, z: 0 });
+        expect(glow.visible).toBe(false);
+        // Back to full: the pool returns and the glow goes.
+        lamps.setStrength(1);
+        lamps.setMode('lights');
+        lamps.step(32, false, { x: 0, z: 0 });
+        expect(glow.visible).toBe(false);
+        expect(lamps.poolLights().every(light => light.visible)).toBe(true);
+        lamps.dispose();
+    });
+});
+
+describe('Home3dRoom — every piece takes the scene\'s light', () => {
+    it('draws cards and boxes Lambert, a card\'s normals leaned up as the camp\'s are', () => {
+        const room: RoomLayout = { id: 'main', w: 6, h: 5, placed: [item(LAMP.id, 1, 2)] };
+        const built = new Home3dRoom(home3dShell(room), home3dPieces(room, defs), {
+            floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null,
+        }, { load: () => Promise.reject(new Error('none')) });
+        const [card] = built.cardMeshes();
+        expect(card.material).toBeInstanceOf(THREE.MeshLambertMaterial);
+        const lean = new THREE.Vector3(0, CARD_NORMAL_LIFT, 1 - CARD_NORMAL_LIFT).normalize();
+        const normal = card.geometry.getAttribute('normal');
+        expect(normal.getY(0)).toBeCloseTo(lean.y, 6);
+        expect(Math.abs(normal.getZ(0))).toBeCloseTo(lean.z, 6);
+        built.dispose();
+    });
+});
+
+describe('buildHome3dDiorama — the window by night', () => {
+    it('turns the shaft to a fainter, cooler moonlight rather than putting it out', () => {
+        const room: RoomLayout = { id: 'main', w: 6, h: 5, placed: [] };
+        const shell = home3dShell(room);
+        const diorama = buildHome3dDiorama(shell, shell.floor.x - shell.floor.w / 2, shell.faceHeight);
+        const shaft = diorama.group.getObjectByName('home-3d-shaft') as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+        const patch = diorama.group.getObjectByName('home-3d-sun-patch') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+        const win = HOME_3D.diorama.window;
+        diorama.setDaylight(1);
+        const sun = (shaft.material.uniforms['colour'].value as THREE.Color).clone();
+        expect(sun.equals(new THREE.Color(win.shaftColour))).toBe(true);
+        expect(shaft.material.uniforms['strength'].value).toBeCloseTo(win.shaftStrength, 12);
+        diorama.setDaylight(0);
+        const moon = shaft.material.uniforms['colour'].value as THREE.Color;
+        expect(moon.equals(new THREE.Color(win.moonColour))).toBe(true);
+        expect(moon.b).toBeGreaterThan(moon.r);
+        expect(shaft.visible).toBe(true);
+        expect(patch.visible).toBe(true);
+        expect(shaft.material.uniforms['strength'].value).toBeCloseTo(win.moonStrength, 12);
+        expect(patch.material.opacity).toBeCloseTo(win.moonPatchAlpha, 12);
+        expect(patch.material.color.equals(moon)).toBe(true);
+        diorama.dispose();
+    });
+});
+
+describe('Home3dScene — the room\'s light, as the 2D room lays it', () => {
+    class HeadlessScene extends Home3dScene {
+        protected override createRenderer(): THREE.WebGLRenderer {
+            return {
+                render: () => undefined,
+                dispose: () => undefined,
+                forceContextLoss: () => undefined,
+                renderLists: { dispose: () => undefined },
+                setPixelRatio: () => undefined,
+                setSize: () => undefined,
+                getDrawingBufferSize: (target: THREE.Vector2) => target.set(640, 360),
+                info: { render: { calls: 1 } },
+            } as unknown as THREE.WebGLRenderer;
+        }
+    }
+
+    const art = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
+    const moonlitRug = Object.values(FURNITURE_REGISTRY).find(def => def.layer === 'rug' && def.effects?.light === 'moonlit')!;
+    const lantern = Object.values(FURNITURE_REGISTRY).find(def => def.emissive && def.layer === 'object')!;
+
+    function make(layout: RoomLayout, extra: Partial<Home3dSceneOptions> = {}): HeadlessScene {
+        return new HeadlessScene(document.createElement('canvas'), layout, {
+            camera: { step: () => ({ az: 0, polar: 1, dist: 6 }) },
+            resolveAssetUrl: path => path,
+            onContextLost: vi.fn(),
+            onFrameError: vi.fn(),
+            art,
+            ...extra,
+        });
+    }
+
+    /** `indoor`'s colour leaned toward a 2D tint, as the scene leans it. */
+    function leaned(base: number, tint: { colour: number; alpha: number }): number {
+        return new THREE.Color(base).lerp(new THREE.Color(tint.colour), Math.min(1, tint.alpha * HOME_3D.lighting.moodMix)).getHex();
+    }
+
+    it("lights a plain room by its structure's ambient, and a dome cooler than a house", () => {
+        const empty: RoomLayout = { id: 'main', w: 6, h: 5, placed: [] };
+        const house = make(empty, { style: 'house' });
+        const dome = make(empty, { style: 'dome' });
+        try {
+            const noon = { tint: 0xffffff, nightStrength: 0, duskMix: 0 };
+            expect(house.lighting().roomLight).toBeNull();
+            expect(house.lighting().ambient).toBe(leaned(HOME_3D.lighting.indoor.ambient.colour, ambientAtHour(homeStyleAmbient('house'), noon)));
+            const cool = (hex: number) => { const c = new THREE.Color(hex); return c.b - c.r; };
+            expect(cool(dome.lighting().ambient)).toBeGreaterThan(cool(house.lighting().ambient));
+        } finally {
+            house.dispose();
+            dome.dispose();
+        }
+    });
+
+    it("takes a rug's light over the style's, and changes the moment the rug is laid", () => {
+        const empty: RoomLayout = { id: 'main', w: 8, h: 6, placed: [] };
+        const scene = make(empty);
+        try {
+            const before = scene.lighting().ambient;
+            const rug: PlacedItem = { instanceId: 'rug-1', furnitureId: moonlitRug.id, x: 1, y: 2, rot: 0, layer: 'rug' };
+            scene.showRoom({ ...empty, placed: [rug] }, art, '');
+            (scene as unknown as { light(now: number): void }).light(0);
+            expect(scene.lighting().roomLight).toBe('moonlit');
+            expect(scene.lighting().ambient).toBe(leaned(HOME_3D.lighting.indoor.ambient.colour, LIGHT_TINT.moonlit));
+            expect(scene.lighting().ambient).not.toBe(before);
+            // The residents are graded by it, as the 2D overlay grades them.
+            expect(scene.lighting().tint).toBe(new THREE.Color(0xffffff).lerp(new THREE.Color(LIGHT_TINT.moonlit.colour), LIGHT_TINT.moonlit.alpha).getHex());
+        } finally {
+            scene.dispose();
+        }
+    });
+
+    it('cools the key toward moonlight at night and brings the lamps up as the day goes', () => {
+        let night = 0;
+        const layout: RoomLayout = { id: 'main', w: 8, h: 6, placed: [{ instanceId: 'lamp-1', furnitureId: lantern.id, x: 2, y: 3, rot: 0, layer: 'object' }] };
+        const scene = make(layout, { outdoorLight: () => ({ tint: 0xffffff, nightStrength: night, duskMix: night }) });
+        const light = (now: number) => (scene as unknown as { light(now: number): void }).light(now);
+        try {
+            expect(scene.lighting().lamps).toMatchObject({ mode: 'lights', strength: 0 });
+            const dayKey = new THREE.Color(scene.lighting().key);
+            night = 1;
+            light(10_000);
+            const nightKey = new THREE.Color(scene.lighting().key);
+            expect(nightKey.b - nightKey.r).toBeGreaterThan(dayKey.b - dayKey.r);
+            expect(scene.lighting().lamps.strength).toBe(1);
+        } finally {
+            scene.dispose();
+        }
+    });
+
+    it('glows rather than casts on Light and on the phone tier', () => {
+        const empty: RoomLayout = { id: 'main', w: 6, h: 5, placed: [] };
+        const scene = make(empty);
+        const phone = make(empty, { phoneTier: true });
+        try {
+            expect(scene.lighting().lamps.mode).toBe('lights');
+            scene.setQuality('light');
+            expect(scene.lighting().lamps.mode).toBe('glow');
+            scene.setQuality('full');
+            expect(scene.lighting().lamps.mode).toBe('lights');
+            expect(phone.lighting().lamps.mode).toBe('glow');
+        } finally {
+            scene.dispose();
+            phone.dispose();
+        }
+    });
+});

@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 
 import { HOME_3D, type Home3dQuality } from '../../../../shared/config/home-3d.config';
+import { ambientAtHour, homeStyleAmbient, type HomeStyleId } from '../../../../shared/config/home/home-style.config';
+import { LIGHT_TINT, type RoomLight, type RoomLightTint } from '../../../../shared/config/room-effects.config';
+import { furnitureLightStrength } from '../../lib/furniture-light-3d';
+import { clamp01 } from '../../../../shared/lib/util/clamp';
+import { resolveRoomEffects } from '../../lib/room-effects';
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { home3dActors, type Home3dActor } from './home-3d-actors';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
@@ -16,6 +21,7 @@ import { PmdSpriteSheets } from '../../../../shared/lib/three/pmd-sprite-sheets'
 import { createStageRenderer, ThreeStage, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
 import type { Home3dArt } from './home-3d-art';
 import { Home3dCursor, type Home3dCursorState } from './home-3d-cursor';
+import { Home3dLamps, home3dLampSources, type Home3dLampMode, type Home3dLampState } from './home-3d-lamps';
 import { home3dPieces, home3dPiecesOn, home3dShell } from './home-3d-layout';
 import type { Home3dHouseLook } from './home-3d-house';
 import { Home3dPicker, type Home3dPick, type Home3dViewRect } from './home-3d-pick';
@@ -59,12 +65,27 @@ export interface Home3dSceneOptions {
      */
     readonly outdoorLight?: () => { readonly tint: number; readonly nightStrength: number; readonly duskMix: number };
     /**
+     * The structure the room is in (`HOME_STYLES`): its ambient is the
+     * room's light where no set, rug or swatch names one, as in 2D
+     * (`PlotScene.applyRoomLight`). Absent: the house.
+     */
+    readonly style?: HomeStyleId;
+    /**
+     * The video preset's model tier is `phone` (Low, Medium and the software
+     * row): lamps lay a glow on the floor rather than cast a point light, as
+     * on the `light` quality. Read once, as the model tier is.
+     */
+    readonly phoneTier?: boolean;
+    /**
      * The room's furniture models (owner 2026-11-04): the library's deps
      * but its URLs and its renderer, which are the scene's. Absent, no
      * piece is asked for as a model and every one stays its picture.
      */
     readonly models?: Omit<PmdModelLibraryDeps, 'resolveUrl' | 'textureSupport'>;
 }
+
+/** The clock's answer when there is none: noon, white. */
+const NOON = { tint: 0xffffff, nightStrength: 0, duskMix: 0 } as const;
 
 /** The placeholder a model load hands back when there is no model: never drawn. */
 const NO_MODEL = new THREE.Object3D();
@@ -94,6 +115,12 @@ export class Home3dScene {
     private readonly tint = new THREE.Color(0xffffff);
     private readonly ambient = new THREE.AmbientLight();
     private readonly key = new THREE.DirectionalLight();
+    /** The pieces that give light, and the point lights or glow they give it with. */
+    private readonly lamps = new Home3dLamps();
+    /** The room's own light, from what is in it (`resolveRoomEffects`): a set's, a rug's or a swatch's, else none. */
+    private roomLight: RoomLight | undefined;
+    private readonly mood = new THREE.Color();
+    private readonly rim = new THREE.Color(HOME_3D.lighting.moon.rimColour);
     /** When the yard last read the clock; -Infinity forces a read. */
     private lightSampledAt = Number.NEGATIVE_INFINITY;
     private readonly textures: PmdAssetTextures;
@@ -167,7 +194,8 @@ export class Home3dScene {
 
             const { keyPosition } = HOME_3D.lighting;
             this.key.position.set(keyPosition.x, keyPosition.y, keyPosition.z);
-            this.stage.scene.add(this.ambient, this.key);
+            this.stage.scene.add(this.ambient, this.key, this.lamps.group);
+            this.lamps.setMode(this.lampMode(this.stage.quality));
 
             this.layout = layout;
             this.surfaceKey = surfaceKey;
@@ -178,6 +206,7 @@ export class Home3dScene {
         } catch (error) {
             this.disposed = true;
             room?.dispose();
+            this.lamps.dispose();
             this.models?.dispose();
             this.sprites.dispose();
             this.textures.dispose();
@@ -244,8 +273,16 @@ export class Home3dScene {
         this.layout = layout;
         this.subjects = this.subjectsOf(this.cursorState);
         if (sameShell) {
-            this.room.sync(home3dPieces(layout));
+            const pieces = home3dPieces(layout);
+            this.room.sync(pieces);
             this.room.syncModels(home3dModelSpots(layout), this.modelSource);
+            this.lamps.setSources(home3dLampSources(pieces));
+            // A rug or a set that names a light changes the room's at once.
+            const light = this.roomLightOf(layout, this.room.shell.outdoors);
+            if (light !== this.roomLight) {
+                this.roomLight = light;
+                this.lightSampledAt = Number.NEGATIVE_INFINITY;
+            }
             return;
         }
         this.surfaceKey = surfaceKey;
@@ -258,52 +295,91 @@ export class Home3dScene {
         this.light(performance.now());
     }
 
-    /** What the lights are now, for the probe: which world, and the colour on the pieces. */
-    lighting(): { readonly outdoors: boolean; readonly ambient: number; readonly key: number; readonly tint: number } {
+    /**
+     * What the lights are now, for the probe: which world, the colour on the
+     * residents, the room's own light (`LIGHT_TINT`'s name, or null for the
+     * style's), and the lamps.
+     */
+    lighting(): {
+        readonly outdoors: boolean;
+        readonly ambient: number;
+        readonly key: number;
+        readonly tint: number;
+        readonly roomLight: RoomLight | null;
+        readonly lamps: Home3dLampState;
+    } {
         return {
             outdoors: this.room.shell.outdoors,
             ambient: this.ambient.color.getHex(),
             key: this.key.color.getHex(),
             tint: this.tint.getHex(),
+            roomLight: this.roomLight ?? null,
+            lamps: this.lamps.state(),
         };
     }
 
     /**
-     * Light the room: warm from inside in a room, and in the YARD the town's
-     * light for this instant — a white sun and sky through the town tint, the
-     * sun going out with the night, and the same tint on the unlit cards and
-     * residents (the 2D plot's actor grade). Re-read at most once a
+     * The room's light now, as the 2D room lays it (`PlotScene.applyRoomLight`):
+     * the room-effects light when one wins (a choice, never biased by the
+     * hour), else the structure's ambient leaned toward the hour outside.
+     */
+    private roomTint(frame: { readonly tint: number; readonly nightStrength: number; readonly duskMix: number }): RoomLightTint {
+        if (this.roomLight) return LIGHT_TINT[this.roomLight];
+        return ambientAtHour(homeStyleAmbient(this.options.style ?? 'house'), frame);
+    }
+
+    /**
+     * Light the room. In a ROOM: its own light — `indoor`'s warm ambient
+     * and key leaned toward the room's tint (`roomTint`, by its alpha times
+     * `moodMix`), so a set, a rug or the structure warms or cools the room as
+     * it does in 2D, the residents graded by that tint as the 2D overlay
+     * grades them, the window's shaft turning from sun to moon, and the key
+     * (from the window's side) taking a cool moonlit rim at night. In the
+     * YARD: the town's light for this instant — a white sun and sky through
+     * the town tint, the sun going out with the night, and the same tint on
+     * the residents and the unlit sign (the 2D plot's actor grade). Either
+     * way the lamps come up as the day goes. Re-read at most once a
      * `outdoorSampleMs`: the sky moves over minutes, not frames.
      */
     private light(nowMs: number): void {
-        const { indoor, outdoor, outdoorSampleMs } = HOME_3D.lighting;
-        if (!this.room.shell.outdoors) {
-            if (this.lightSampledAt === Number.NEGATIVE_INFINITY) {
-                this.ambient.color.set(indoor.ambient.colour);
-                this.ambient.intensity = indoor.ambient.intensity;
-                this.key.color.set(indoor.key.colour);
-                this.key.intensity = indoor.key.intensity;
-                this.tint.set(0xffffff);
-                this.room.setLightTint(0xffffff);
-            }
-            // The room's own light never changes; only the window's daylight
-            // follows the town's clock (no clock: noon).
-            if (nowMs - this.lightSampledAt < outdoorSampleMs) return;
-            this.lightSampledAt = nowMs;
-            const night = this.options.outdoorLight?.().nightStrength ?? 0;
-            this.room.setDaylight(1 - Math.max(0, Math.min(1, night)));
-            return;
-        }
+        const { indoor, outdoor, outdoorSampleMs, moodMix, moon } = HOME_3D.lighting;
         if (nowMs - this.lightSampledAt < outdoorSampleMs) return;
         this.lightSampledAt = nowMs;
-        const frame = this.options.outdoorLight?.() ?? { tint: 0xffffff, nightStrength: 0, duskMix: 0 };
-        this.ambient.color.set(outdoor.ambient.colour).multiply(new THREE.Color(frame.tint));
+        const frame = this.options.outdoorLight?.() ?? NOON;
+        const day = 1 - clamp01(frame.nightStrength);
+        this.lamps.setStrength(furnitureLightStrength(day));
+        if (!this.room.shell.outdoors) {
+            const tint = this.roomTint(frame);
+            this.mood.set(tint.colour);
+            const lean = clamp01(tint.alpha * moodMix);
+            this.ambient.color.set(indoor.ambient.colour).lerp(this.mood, lean);
+            this.ambient.intensity = indoor.ambient.intensity;
+            this.key.color.set(indoor.key.colour).lerp(this.mood, lean).lerp(this.rim, moon.rimMix * (1 - day));
+            this.key.intensity = indoor.key.intensity;
+            // The residents, as the 2D overlay lays the tint over them.
+            this.tint.set(0xffffff).lerp(this.mood, clamp01(tint.alpha));
+            this.room.setLightTint(0xffffff);
+            this.room.setDaylight(day);
+            return;
+        }
+        this.mood.set(frame.tint);
+        this.ambient.color.set(outdoor.ambient.colour).multiply(this.mood);
         this.ambient.intensity = outdoor.ambient.intensity;
-        this.key.color.set(outdoor.key.colour).multiply(new THREE.Color(frame.tint));
-        this.key.intensity = outdoor.key.intensity * (1 - Math.max(0, Math.min(1, frame.nightStrength)));
+        this.key.color.set(outdoor.key.colour).multiply(this.mood);
+        this.key.intensity = outdoor.key.intensity * day;
         this.tint.set(frame.tint);
         this.room.setLightTint(frame.tint);
         this.room.setDuskMix(frame.duskMix);
+    }
+
+    /** The room's effects light; the yard is lit by the town, never by a rug or a set. */
+    private roomLightOf(layout: RoomLayout, outdoors: boolean): RoomLight | undefined {
+        return outdoors ? undefined : resolveRoomEffects(layout).light;
+    }
+
+    /** Point lights on `full`; a glow on the floor on `light` and the phone tier. */
+    private lampMode(quality: Home3dQuality): Home3dLampMode {
+        return quality === 'light' || this.options.phoneTier ? 'glow' : 'lights';
     }
 
     /**
@@ -420,11 +496,13 @@ export class Home3dScene {
         if (size) this.project(size.width, size.height);
     }
 
-    /** Light: one pixel per CSS pixel and no contact shadows. The room itself is the same. */
+    /** Light: one pixel per CSS pixel, no contact shadows, and the lamps glow rather than cast. The room itself is the same. */
     setQuality(quality: Home3dQuality): void {
         if (this.disposed || quality === this.stage.quality) return;
         this.stage.setQuality(quality);
         this.room.setShadowsVisible(quality === 'full' || HOME_3D.light.showShadows);
+        // The pool hides on Light (one recompile, here) and the glow takes over.
+        this.lamps.setMode(this.lampMode(quality));
     }
 
     get currentQuality(): Home3dQuality {
@@ -465,6 +543,7 @@ export class Home3dScene {
         this.actors.dispose();
         this.cursor.dispose();
         this.room.dispose();
+        this.lamps.dispose();
         this.models?.dispose();
         this.sprites.dispose();
         this.textures.dispose();
@@ -481,8 +560,11 @@ export class Home3dScene {
     private buildRoom(layout: RoomLayout, art: Home3dRoomArt): Home3dRoom {
         const shell = home3dShell(layout);
         this.pivot.set(shell.centre.x, shell.centre.y, shell.centre.z);
-        const room = new Home3dRoom(shell, home3dPieces(layout), art, { load: next => this.track(this.loadArt(next)) });
+        const pieces = home3dPieces(layout);
+        const room = new Home3dRoom(shell, pieces, art, { load: next => this.track(this.loadArt(next)) });
         room.syncModels(home3dModelSpots(layout), this.modelSource);
+        this.lamps.setSources(home3dLampSources(pieces));
+        this.roomLight = this.roomLightOf(layout, shell.outdoors);
         this.stage.scene.add(room.group);
         return room;
     }
@@ -554,6 +636,8 @@ export class Home3dScene {
         this.light(nowMs);
         // The authored house's flicker cell; reduced motion holds its first phase.
         this.room.stepHouse(nowMs, this.reducedMotion);
+        // The lamps nearest the pivot take the lights; reduced motion holds a flame steady.
+        this.lamps.step(nowMs, this.reducedMotion, this.pivot);
         // Cards face the view plane, at the camera's yaw (doc 56 §4).
         this.room.faceView(pose.az);
         // One CSS px at the cursor's distance, so its lines keep their width at any zoom.

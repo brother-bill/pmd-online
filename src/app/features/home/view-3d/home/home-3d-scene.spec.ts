@@ -29,6 +29,7 @@ import {
     type Home3dPiece,
 } from './home-3d-layout';
 import { Home3dRoom, type Home3dTextureSource, type Home3dYardArt } from './home-3d-room';
+import { Home3dLamps, home3dLampSources } from './home-3d-lamps';
 
 /** Scope the GPU fake to this scene, leaving other specs' three.js untouched. */
 class HeadlessHome3dScene extends Home3dScene {
@@ -86,9 +87,17 @@ const CARD_TABLE: FurnitureDef = {
     footprint: { w: 2, h: 2 },
     art: { w: 32, h: 32 },
 };
+/** A piece that gives light: a flame, up its post. */
+const CARD_LAMP: FurnitureDef = {
+    ...CARD,
+    id: 'fixture_lamp',
+    baseTexture: 'Fixture_Lamp.None',
+    emissive: { color: 0xffc46a, radius: 22, lift: 0.75, flicker: true },
+};
 const fixtureDefs: Home3dDefLookup = id => {
     if (id === CARD.id) return CARD;
     if (id === CARD_TABLE.id) return CARD_TABLE;
+    if (id === CARD_LAMP.id) return CARD_LAMP;
     return getFurnitureDef(id);
 };
 
@@ -141,10 +150,12 @@ function named(room: Home3dRoom, prefix: string): THREE.Mesh[] {
 }
 
 describe('Home3dRoom — the room the 3D view draws', () => {
-    it('keeps the Light walk draw-call budget at pieces + 16 + actors, including material groups', async () => {
+    it('keeps the Light walk draw-call budget at pieces + 17 + actors, including material groups and the lamps\' glow', async () => {
         const layout: RoomLayout = { ...ROOM, w: 12, h: 8, placed: [
             ...ROOM.placed,
-            ...Array.from({ length: 56 }, (_, n) => item('table', n % 12, 1 + Math.floor(n / 12))),
+            ...Array.from({ length: 53 }, (_, n) => item('table', n % 12, 1 + Math.floor(n / 12))),
+            // Three lamps at night, on Light: three glows, ONE draw.
+            item(CARD_LAMP.id, 1, 6), item(CARD_LAMP.id, 5, 6), item(CARD_LAMP.id, 9, 6),
         ] };
         const pieces = home3dPieces(layout, fixtureDefs);
         const room = new Home3dRoom(home3dShell(layout), pieces, {
@@ -152,6 +163,12 @@ describe('Home3dRoom — the room the 3D view draws', () => {
             furniture: piece => piece.sheet ? { kind: 'image', image: `${piece.sheet}.png`, region: null } : null,
         }, textures());
         room.setShadowsVisible(false); // Phone budget uses Light, like Auto's software floor.
+        const lamps = new Home3dLamps();
+        lamps.setMode('glow');
+        lamps.setSources(home3dLampSources(pieces, fixtureDefs));
+        lamps.setStrength(1);
+        lamps.step(0, false, { x: 0, z: 0 });
+        expect(lamps.state().glows).toBe(3);
         const texture = new THREE.Texture();
         const actors = home3dActors(layout, actorFrame()).map(actor => new PmdBillboard({
             dexId: '0025', variantId: '0000', animations: new Map([['Idle', {
@@ -161,7 +178,7 @@ describe('Home3dRoom — the room the 3D view draws', () => {
             }]]),
         }, { facing: actor.facing }));
         const scene = new THREE.Scene();
-        scene.add(room.group, ...actors.map(actor => actor.mesh));
+        scene.add(room.group, lamps.group, ...actors.map(actor => actor.mesh));
         await settle();
         try {
             // WebGL submits each visible material group separately, even
@@ -178,8 +195,10 @@ describe('Home3dRoom — the room the 3D view draws', () => {
             expect(calls).toBeGreaterThanOrEqual(pieces.length + actors.length);
             // +16: the shell, and the diorama's dressing (owner 2026-11-04): its
             // wood, shade, glass, light shaft and sun patch, and the left wall's two groups.
-            expect(calls).toBeLessThanOrEqual(pieces.length + 16 + actors.length);
+            // +1 (home room 3D light): the lamps' glow decal, one instanced draw however many lamps.
+            expect(calls).toBeLessThanOrEqual(pieces.length + 17 + actors.length);
         } finally {
+            lamps.dispose();
             room.dispose();
             for (const actor of actors) actor.dispose();
             texture.dispose();
@@ -217,9 +236,10 @@ describe('Home3dRoom — the room the 3D view draws', () => {
         expect(room.highlightedPiece()).toBe(table.instanceId);
         expect(colour(table.instanceId).equals(lit)).toBe(true);
         expect(colour(card.instanceId).getHex()).toBe(0xffffff);
-        // Under the town's light it is that light, brightened.
+        // The pieces are lit: the town's light reaches them through the
+        // scene's lights, never a second time as a multiply here.
         room.setLightTint(0x6070a0);
-        expect(colour(table.instanceId).equals(new THREE.Color(0x6070a0).multiplyScalar(HOME_3D.highlight.brighten))).toBe(true);
+        expect(colour(table.instanceId).equals(lit)).toBe(true);
         room.setLightTint(0xffffff);
         // Moved, it is a new mesh under the same id, and still lit.
         const moved = ROOM.placed.map(item => (item === table ? { ...item, x: 5 } : item));
@@ -662,13 +682,15 @@ describe('Home3dRoom — the yard is outdoors (owner playtest 2026-10-07)', () =
         expect(named(room, 'home-3d-card:').map(mesh => mesh.userData['furnitureId']).sort()).toEqual(['house_normal', 'pot']);
     });
 
-    it("tints its unlit cards with the town's light, and white takes it off again", () => {
+    it("lights its cards like the camp's, so the town's light reaches them once, through the scene's lights", () => {
         const room = buildYard();
         const pot = named(room, 'home-3d-card:').find(mesh => mesh.userData['furnitureId'] === 'pot')!;
+        expect(pot.material).toBeInstanceOf(THREE.MeshLambertMaterial);
         room.setLightTint(0x6070a0);
-        expect((pot.material as THREE.MeshBasicMaterial).color.getHex()).toBe(0x6070a0);
+        // No multiply on a lit card: the ambient and key already carry the tint.
+        expect((pot.material as THREE.MeshLambertMaterial).color.getHex()).toBe(0xffffff);
         room.setLightTint(0xffffff);
-        expect((pot.material as THREE.MeshBasicMaterial).color.getHex()).toBe(0xffffff);
+        expect((pot.material as THREE.MeshLambertMaterial).color.getHex()).toBe(0xffffff);
     });
 });
 

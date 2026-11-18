@@ -140,7 +140,34 @@ export const HOME_3D = {
         keyPosition: { x: -3, y: 6, z: 5 },
         /** How often the yard re-reads the clock: the sky moves over minutes. */
         outdoorSampleMs: 1_000,
+        /**
+         * A room's own light (the 2D room's overlay, `PlotScene.applyRoomLight`):
+         * a set's, a rug's or a swatch's `LIGHT_TINT`, else the style's ambient
+         * at the hour (`ambientAtHour`). The ambient and key colours lean from
+         * `indoor`'s toward that tint by its alpha times `moodMix` — the 2D
+         * alphas are a low wash over a picture (0.08 to 0.18), and a light's
+         * colour has to move further than a wash to read the same.
+         */
+        moodMix: 3,
+        /**
+         * The window at night (`buildHome3dDiorama.setDaylight`): the shaft
+         * and its patch turn to moonlight rather than going out, and the key
+         * light, which comes from the window's side, leans `rimMix` of the
+         * way to `rimColour` at full night — a cool rim on the window side of
+         * every card and model.
+         */
+        moon: { rimColour: 0x8fa8ff, rimMix: 0.45 },
     },
+    /**
+     * Pieces that give light (`FurnitureDef.emissive`, `home-3d-lamps.ts`).
+     * On `full` a fixed `pool` of point lights, always in the scene (a
+     * change in the count recompiles every lit program), handed to the
+     * lamps nearest the camera's pivot. On `light` no point light at all,
+     * but a glow decal on the floor under each of the nearest `glowMax`
+     * lamps, all one instanced draw: a radial gradient made at runtime,
+     * `glowOfReach` of the light's reach across, at `glowAlpha`.
+     */
+    lamps: { pool: 4, glowMax: 12, glowOfReach: 1.2, glowAlpha: 0.5, glowLift: 0.005 },
     yardDecalLift: { ground: 0.0005, veil: 0.001 },
     /**
      * A friend-plot slot's sign in its 3D view (doc 22 §6.4): feet in the
@@ -186,6 +213,10 @@ export const HOME_3D = {
             shaftColour: 0xffd27a,
             shaftStrength: 0.28,
             patchAlpha: 0.32,
+            /** The same shaft at full night: moonlight, cooler and fainter. */
+            moonColour: 0x9fb6ff,
+            moonStrength: 0.14,
+            moonPatchAlpha: 0.18,
         },
     },
     maxDevicePixelRatio: 2,

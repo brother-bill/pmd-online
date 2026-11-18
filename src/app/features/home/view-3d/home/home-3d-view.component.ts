@@ -650,6 +650,10 @@ export class Home3dViewComponent {
                     // The town's light, on the town's clock — what the 2D
                     // plot and the yard pane are lit by.
                     outdoorLight: () => lightingAtTime(this.townLighting.now(), this.townLighting.profile({})),
+                    // The structure's own light, where the room names none (as in 2D).
+                    style: this.style.id,
+                    // Low and Medium draw the phone models; their lamps glow rather than cast.
+                    phoneTier: this.graphics.settings().modelTier === 'phone',
                     // The furniture's models, at the video preset's tier; a
                     // staging server (`?assets=`) also asks for unshipped slots.
                     models: {
