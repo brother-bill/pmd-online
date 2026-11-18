@@ -490,8 +490,6 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
     spawnDefault: { x: 160, y: 656 },
     spawnFacings: {
         hub: 'up',
-        west: 'right',
-        north: 'down',
         // Coming back OUT of a door: face away from it, down the lawn, which
         // is the way the player was looking when they walked in.
         [Scenes.Club]: 'down',
@@ -502,11 +500,12 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
     spawns: {
         // Up the square's north road → in at the carved south opening.
         hub: 'spawn-south',
-        // The map's other two roads are PMDO's, and lead nowhere yet (doc
-        // 32 §6 parks the canyon/cliff maps). Their markers are listed so a
-        // later district only has to add the exit.
-        west: 'entrance_west',
-        north: 'entrance_north',
+        // PMDO's other two roads lead nowhere yet (doc 32 §6 parks the
+        // canyon and cliff maps), and their markers are deliberately NOT
+        // listed here: `entrance_west` and `entrance_north` now sit inside
+        // the log piles that close each road (`guild-grounds-pois.ts`,
+        // `road-west` and `road-north`), the Landing's rule. Whoever wires
+        // those roads moves the piles and picks a point on the road itself.
         // The two rooms this map has doors into. Both hand back with
         // `{ from: <their scene key> }` — `ClubScene.leave()` and the quiz's
         // `returnTo` — and without these rows both landed on `spawnDefault`,

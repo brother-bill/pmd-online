@@ -7084,6 +7084,16 @@
                 }
             }
         },
+        "grounds": {
+            "road-west": {
+                "1": "Logs are stacked across the road out to the west. Past them, the path runs on into the trees, and nobody has cleared it yet.",
+                "name": "Log Pile"
+            },
+            "road-north": {
+                "1": "A woodpile blocks the north road. Someone stacked it neatly, which suggests they meant it to stay.",
+                "name": "Log Pile"
+            }
+        },
         "town": {
             "talkTo": "Talk to {{name}}"
         },
