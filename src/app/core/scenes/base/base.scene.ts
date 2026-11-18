@@ -16,6 +16,7 @@ import { loadingTitleFor, OWN_ENTRANCE } from '../../../shared/config/loading-ti
 import { EventBus } from '../../../shared/events';
 import { claimCanvasTouches } from '../../../shared/lib/input/virtual-pad';
 import { scheduleFrontDoorRelease } from '../../boot/front-door-textures';
+import { capQueuedFileTimeouts } from '../../boot/boot-file-retry';
 import { sceneIsLive } from '../../../shared/lib/rendering/district-texture-budget';
 import type { EventMap } from '../../../shared/events';
 import {
@@ -122,6 +123,15 @@ export class BaseScene extends Scene {
             this.debugVisitReady = undefined;
             throw error;
         }
+        // Phaser waits for every queued file before `create`, and gives each
+        // one no request bound (`timeout: 0`). So a CDN request that hung
+        // held the scene in LOADING with no end, and a later start of the
+        // same scene is a no-op while it is there (`SceneManager.start`
+        // returns at once for a scene between START and CREATING). The
+        // beach cold open's painting is one such file since #1496. A file
+        // that times out is a load error: the scene's own fallback draws.
+        const queued = (this.load as Partial<Phaser.Loader.LoaderPlugin> | undefined)?.list;
+        if (queued) capQueuedFileTimeouts(queued, BALANCE.sceneLoading.fileTimeoutMs);
     }
 
     /** Await chains belonging to this scene instance, including an outgoing visit. */
@@ -375,6 +385,7 @@ export class BaseScene extends Scene {
      */
     transitionTo(key: Scenes, data?: object): Promise<void> {
         const visit = new SceneLoadVisit(this);
+        const release = this.holdHandOff();
         const transition = async () => {
             try {
                 visit.check();
@@ -384,9 +395,47 @@ export class BaseScene extends Scene {
                 await this.handOff(visit, key, SceneClass, data);
             } catch (error) {
                 if (!(error instanceof SceneLoadCancelled)) throw error;
-            } finally { visit.close(); }
+            } finally { visit.close(); release(); }
         };
         return this.trackDebugLifecycle(transition(), false, 'transition');
+    }
+
+    /** Handoffs this scene has started and not yet handed to Phaser (`handingOff`). */
+    private pendingHandOffs = 0;
+
+    /** Count one handoff in flight until the returned release is called (once). */
+    private holdHandOff(): () => void {
+        this.pendingHandOffs = (this.pendingHandOffs ?? 0) + 1;
+        let held = true;
+        return () => {
+            if (!held) return;
+            held = false;
+            this.pendingHandOffs--;
+        };
+    }
+
+    /**
+     * Is this scene on its way out? From the moment `transitionTo` (or
+     * `transitionToLazy`) is called, through the chunk and registration
+     * waits, until Phaser's transition has stopped it.
+     *
+     * A restart in that window is never wanted, and Phaser does not survive
+     * one: restarting the OUTGOING scene runs `ScenePlugin.pluginStart`,
+     * which drops the pending transition (`_target = null`) without
+     * finishing it, and the target's `settings.isTransition` is then never
+     * cleared. The outgoing scene comes back up as the current one, and
+     * every later transition into the target is refused in silence. Nightly
+     * run 44364007468 (attempt 3): the map browser's beach preview began,
+     * which dropped the camp preview's ground, and the plot's yard watcher
+     * restarted the plot under the handoff; `currentScene()` read PlotScene
+     * for the next 60 s.
+     */
+    protected get handingOff(): boolean {
+        if ((this.pendingHandOffs ?? 0) > 0) return true;
+        const sys = this.sys as Partial<Phaser.Scenes.Systems> | undefined;
+        // Transitioning, and not because something is transitioning INTO this
+        // scene: Phaser's own transition OUT is pending.
+        return !!sys?.isTransitioning?.() && !sys.settings?.isTransition;
     }
 
     /**
@@ -425,6 +474,7 @@ export class BaseScene extends Scene {
             exit: () => this.leaveFromCurtain(),
         });
         const visit = new SceneLoadVisit(this);
+        const release = this.holdHandOff();
         const transition = async () => {
             try {
                 // The chunk downloads while the curtain fades on.
@@ -442,7 +492,7 @@ export class BaseScene extends Scene {
                 await this.handOff(visit, key, SceneClass, data);
             } catch (error) {
                 if (!(error instanceof SceneLoadCancelled)) throw error;
-            } finally { visit.close(); }
+            } finally { visit.close(); release(); }
         };
         return this.trackDebugLifecycle(transition(), false, 'transition');
     }
@@ -536,6 +586,7 @@ export class BaseScene extends Scene {
      */
     protected transitionToKey(target: string, data?: object): void {
         this.beginCurtain(target, data);
+        clearStaleIncomingTransition(this.scene.manager?.getScene(target));
         const started = this.scene.transition({
             target,
             duration: 0,
@@ -550,6 +601,10 @@ export class BaseScene extends Scene {
         // so the curtain comes back up rather than waiting out its clock.
         if (started === false) {
             const live = this.scene.manager?.getScene(target);
+            // Said out loud: a refused handoff leaves the player where they
+            // were with nothing on screen to say why, and an e2e that waits
+            // on `currentScene()` sees only a timeout.
+            this.logger.warn('TRANSITION REFUSED', describeRefusedTransition(this, target, live));
             if (!(live instanceof BaseScene && live.awaitingArrival)) this.sceneLoading?.abandon(target);
         }
     }
@@ -558,13 +613,22 @@ export class BaseScene extends Scene {
      * Restart THIS scene under the curtain (a room rebuilt for a new layout,
      * a plot re-entered for a moved house): the in-place counterpart of
      * `transitionToKey`. Use it instead of a bare `scene.restart`.
+     *
+     * Refused (false) while the scene is handing off (`handingOff`): it is
+     * leaving, and a restart then would break Phaser's transition.
      */
-    protected restartVisit(data?: object): void {
+    protected restartVisit(data?: object): boolean {
+        if (this.handingOff) {
+            this.logger.warn('RESTART DROPPED: the scene is handing off', this.scene?.key);
+            return false;
+        }
         // A plain curtain: the room is the one the player is already in.
         this.beginCurtain(this.scene.key, data, null);
         this.restartingVisit = true;
         this.scene.restart(data);
+        return true;
     }
+
 
     /**
      * Put the curtain down for `target` (not for a scene that makes its own
@@ -691,4 +755,39 @@ export class BaseScene extends Scene {
     protected onUpdate(_time: number, _delta: number): void {}
     protected onShutdown(): void {}
     protected onDestroy(): void {}
+}
+
+/**
+ * Clear a target's incoming-transition flag that nothing will ever clear.
+ *
+ * Phaser sets `settings.isTransition` on the target when a transition
+ * starts, and only the OUTGOING scene's `transitionComplete` clears it. If
+ * the outgoing scene was restarted first, its pending transition was
+ * dropped (`ScenePlugin.pluginStart`), and the flag stays true for good:
+ * `checkValidTransition` then refuses every transition into the target,
+ * and `SceneManager.stop` will not stop it. A flag is stale when the scene
+ * it names as `transitionFrom` is no longer transitioning (or is gone).
+ */
+export function clearStaleIncomingTransition(target: Phaser.Scene | null | undefined): boolean {
+    const settings = target?.sys?.settings;
+    if (!settings?.isTransition) return false;
+    const from = settings.transitionFrom as Phaser.Scene | null | undefined;
+    if (from?.sys?.isTransitioning?.()) return false;
+    settings.isTransition = false;
+    settings.transitionFrom = null;
+    return true;
+}
+
+/** What a refused `scene.transition` was refused on, for the log. */
+function describeRefusedTransition(from: Phaser.Scene, key: string, target: Phaser.Scene | null | undefined) {
+    const sys = target?.sys;
+    return {
+        from: from.scene?.key,
+        to: key,
+        targetExists: !!target,
+        targetStatus: sys?.settings?.status,
+        targetActive: sys?.isActive?.(),
+        targetIncoming: sys?.settings?.isTransition,
+        sourceTransitioning: from.sys?.isTransitioning?.(),
+    };
 }

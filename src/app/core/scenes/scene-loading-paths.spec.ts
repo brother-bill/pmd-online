@@ -229,7 +229,7 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
                 { provide: SceneLoadingService, useValue: loading },
                 { provide: SceneService, useValue: { setCurrentScene: () => {}, getCurrentScene: () => undefined } },
                 { provide: InjectableService, useValue: {} },
-                { provide: LoggerService, useValue: { info: () => {} } },
+                { provide: LoggerService, useValue: { info: () => {}, warn: () => {} } },
                 { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             ],
         });

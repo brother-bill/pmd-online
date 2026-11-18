@@ -34,6 +34,16 @@ import path from 'node:path';
  * - **A 404 (any 4xx) is passed through as itself.** A missing asset is a
  *   real bug, and an old copy must not hide it. A URL the disk has never
  *   seen goes to the CDN and fails as it would have without the mirror.
+ * - **Nothing waits out the miss deadline while the CDN is known to be
+ *   failing** (2026-11-18, nightly run 44364007468). A URL with no copy
+ *   (a file new today, or one the CDN answers 404 and so is never stored)
+ *   used to be given `MISS_TIMEOUT_MS` even inside an outage window, so
+ *   each such request on a resetting edge held its scene for up to 30s,
+ *   once per Phaser retry. Now a failed CDN answer opens the window
+ *   whether or not the disk had a copy, a miss inside the window gets
+ *   `REVALIDATE_TIMEOUT_MS`, and a definite 4xx is remembered for the
+ *   process like a 200 is (`remembered`), so a 404 is asked about once
+ *   a worker, not once a page load. It is still answered as a 404.
  *
  * The disk is `PMD_E2E_ASSET_CACHE`, or `~/.cache/pmd-online-e2e-assets`.
  * That is outside the checkout on purpose, beside Playwright's browsers in
@@ -66,10 +76,11 @@ export const CDN_ORIGIN = 'https://assets.tahatime.com';
 export const REVALIDATE_TIMEOUT_MS = 4_000;
 
 /**
- * How long a URL the disk has never seen may take. There is no copy to fall
- * back on, so this is only a backstop under the game's own bounds (20s for a
- * sprite file, 30s for a boot file): the game gives up first and reports its
- * own error, as it would without the mirror.
+ * How long a URL the disk has never seen may take while the CDN is healthy.
+ * There is no copy to fall back on, so this is only a backstop under the
+ * game's own bounds (20s for a sprite file, 30s for a boot file): the game
+ * gives up first and reports its own error, as it would without the mirror.
+ * Inside an outage window a miss gets `REVALIDATE_TIMEOUT_MS` instead.
  */
 export const MISS_TIMEOUT_MS = 30_000;
 
@@ -82,6 +93,14 @@ export const OUTAGE_MS = 60_000;
 
 /** An entry nothing has refreshed for this long is deleted at a worker's start. */
 export const PRUNE_AFTER_MS = 30 * 24 * 60 * 60_000;
+
+/**
+ * The CDN answers that say something definite about a file, and so are
+ * remembered for the process: every 4xx but the two that mean "try again".
+ */
+function isDefiniteRefusal(status: number): boolean {
+    return status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
 
 /** The response headers worth keeping. Encoding and length describe the wire copy, not the body on disk. */
 const KEPT_HEADERS = ['content-type', 'etag', 'last-modified'] as const;
@@ -248,7 +267,7 @@ export interface AssetMirrorStats {
     replay: number;
     /** Served from disk because the CDN failed. */
     fallback: number;
-    /** A CDN answer other than 200, passed through as it was. */
+    /** A CDN answer other than 200, passed through as it was (or replayed: a definite 4xx is asked about once). */
     passed: number;
     /** The CDN failed and the disk had no copy. */
     failed: number;
@@ -262,6 +281,8 @@ export interface AssetMirrorStats {
 export class AssetMirror {
     readonly stats: AssetMirrorStats = { live: 0, replay: 0, fallback: 0, passed: 0, failed: 0 };
     private readonly confirmed = new Set<string>();
+    /** Definite non-200 answers (`isDefiniteRefusal`) this process has had, replayed as they came. */
+    private readonly remembered = new Map<string, Extract<Resolution, { kind: 'answer' }>>();
     private readonly pending = new Map<string, Promise<Resolution>>();
     private readonly revalidateTimeoutMs: number;
     private readonly missTimeoutMs: number;
@@ -302,24 +323,32 @@ export class AssetMirror {
 
     private async resolve(route: MirrorRoute, url: string): Promise<Resolution> {
         const { cache } = this.options;
+        const refusal = this.remembered.get(url);
+        if (refusal) {
+            this.stats.passed++;
+            return refusal;
+        }
         const cached = await cache.read(url);
         if (cached && this.confirmed.has(url)) {
             this.stats.replay++;
             return { kind: 'asset', asset: cached, source: 'replay' };
         }
-        if (cached && this.now() < this.outageUntil) return this.fallBack(cached);
+        const inOutage = this.now() < this.outageUntil;
+        if (cached && inOutage) return this.fallBack(cached);
 
         let response: MirrorResponse;
         try {
             response = await route.fetch({
                 method: 'GET',
                 headers: forwardedHeaders(route.request().headers()),
-                timeout: cached ? this.revalidateTimeoutMs : this.missTimeoutMs,
+                // With no copy there is nothing to fall back on, so a healthy
+                // CDN gets the long deadline. Inside an outage window it does
+                // not: the game's own bound would only be waited out.
+                timeout: cached || inOutage ? this.revalidateTimeoutMs : this.missTimeoutMs,
             });
         } catch (error) {
             if (cached) return this.fallBack(cached, error);
-            this.stats.failed++;
-            return { kind: 'failed', error };
+            return this.failWithoutCopy(url, error);
         }
         try {
             const status = response.status();
@@ -336,28 +365,43 @@ export class AssetMirror {
                 return { kind: 'asset', asset, source: 'live' };
             }
             if (cached && (status >= 500 || status === 429)) return this.fallBack(cached, `HTTP ${status}`);
+            if (status >= 500 || status === 429) this.openOutage(url, `HTTP ${status}`);
             this.stats.passed++;
-            return { kind: 'answer', status, headers: keptHeaders(response.headers()), body: await response.body() };
+            const answered: Extract<Resolution, { kind: 'answer' }> = {
+                kind: 'answer', status, headers: keptHeaders(response.headers()), body: await response.body(),
+            };
+            if (isDefiniteRefusal(status)) this.remembered.set(url, answered);
+            return answered;
         } catch (error) {
             if (cached) return this.fallBack(cached, error);
-            this.stats.failed++;
-            return { kind: 'failed', error };
+            return this.failWithoutCopy(url, error);
         } finally {
             await response.dispose().catch(() => {});
         }
     }
 
     private fallBack(cached: CachedAsset, cause?: unknown): Resolution {
-        if (cause !== undefined) {
-            const reopened = this.now() >= this.outageUntil;
-            this.outageUntil = this.now() + this.outageMs;
-            if (reopened) {
-                this.log(`[asset-mirror] ${CDN_ORIGIN} failed on ${cached.url} (${describe(cause)}); ` +
-                    `serving the disk copy of every file it has for ${Math.round(this.outageMs / 1000)}s`);
-            }
-        }
+        if (cause !== undefined) this.openOutage(cached.url, cause);
         this.stats.fallback++;
         return { kind: 'asset', asset: cached, source: 'fallback' };
+    }
+
+    /** The CDN failed on a file the disk has no copy of: the network's own failure, and an outage. */
+    private failWithoutCopy(url: string, error: unknown): Resolution {
+        this.openOutage(url, error);
+        this.stats.failed++;
+        return { kind: 'failed', error };
+    }
+
+    /** Start (or extend) the outage window after a failed CDN answer, saying so when it opens. */
+    private openOutage(url: string, cause: unknown): void {
+        const reopened = this.now() >= this.outageUntil;
+        this.outageUntil = this.now() + this.outageMs;
+        if (reopened) {
+            this.log(`[asset-mirror] ${CDN_ORIGIN} failed on ${url} (${describe(cause)}); ` +
+                `for ${Math.round(this.outageMs / 1000)}s serving the disk copy of every file it has, ` +
+                `and giving a file it has not ${Math.round(this.revalidateTimeoutMs / 1000)}s`);
+        }
     }
 
     private async store(asset: CachedAsset, cached: CachedAsset | null): Promise<void> {
