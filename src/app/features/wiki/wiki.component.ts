@@ -1,5 +1,7 @@
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input } from '@angular/core';
+import {
+    afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, signal, viewChild,
+} from '@angular/core';
 import { BALANCE } from '../../shared/config/balance.config';
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -23,6 +25,14 @@ export class WikiComponent {
     protected readonly sections = WIKI_SECTIONS;
     private readonly document = inject(DOCUMENT);
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly sectionNav = viewChild<ElementRef<HTMLElement>>('sectionNav');
+    /**
+     * True while the whole section nav fits the page's own scrollport, which
+     * is the only time it is sticky. The nav never scrolls inside itself
+     * (owner, 2026-11-18), so a nav taller than the screen stays in the
+     * page's flow and the page's scroll reaches its last link.
+     */
+    protected readonly navPinned = signal(false);
 
     private scrollOwner(): HTMLElement {
         return this.element.nativeElement.parentElement?.closest<HTMLElement>('[data-pmd-scroll-region]')
@@ -79,7 +89,30 @@ export class WikiComponent {
         }
     }
 
+    /** Sticky needs the nav plus its 1rem gap above and below to fit. */
+    private measureNav(): void {
+        const host = this.element.nativeElement;
+        const nav = this.sectionNav()?.nativeElement;
+        const view = this.document.defaultView;
+        if (!nav || !view || this.embedded() || this.scrollOwner() !== host) { this.navPinned.set(false); return; }
+        const rem = parseFloat(view.getComputedStyle(this.document.documentElement).fontSize) || 16;
+        this.navPinned.set(host.clientHeight > 0 && nav.offsetHeight + 2 * rem <= host.clientHeight);
+    }
+
+    /** Re-measure whenever the screen or the nav changes size: a resize, zoom or text size. */
+    private watchNavFit(destroyRef: DestroyRef): void {
+        const view = this.document.defaultView;
+        const nav = this.sectionNav()?.nativeElement;
+        this.measureNav();
+        if (!view?.ResizeObserver || !nav) return;
+        const observer = new view.ResizeObserver(() => this.measureNav());
+        observer.observe(this.element.nativeElement);
+        observer.observe(nav);
+        destroyRef.onDestroy(() => observer.disconnect());
+    }
+
     constructor() {
+        const destroyRef = inject(DestroyRef);
         const view = this.document.defaultView;
         if (view) {
             const onHashChange = () => { if (!this.embedded()) this.scrollTo(view.location.hash.slice(1)); };
@@ -91,7 +124,7 @@ export class WikiComponent {
             };
             view.addEventListener('hashchange', onHashChange);
             view.addEventListener('resize', onResize);
-            inject(DestroyRef).onDestroy(() => {
+            destroyRef.onDestroy(() => {
                 view.removeEventListener('hashchange', onHashChange);
                 view.removeEventListener('resize', onResize);
             });
@@ -99,6 +132,7 @@ export class WikiComponent {
         // Lazy content must exist before handling a direct fragment. Never
         // scrollIntoView: it also scrolls hidden outer document ancestors.
         afterNextRender(() => {
+            this.watchNavFit(destroyRef);
             if (this.embedded()) { this.scrollTo(this.section() || 'wiki-title'); return; }
             const id = this.document.location.hash.slice(1);
             if (id) this.scrollTo(id);

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { onTestFinished } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -113,13 +115,25 @@ describe('WikiComponent', () => {
         fixture.destroy();
     }, RENDER_TIMEOUT_MS);
 
-    it('labels the three states so a gap never reads as a bug', async () => {
+    it('keeps the header short and shows the difference and limitation boxes in topics', async () => {
         await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
         fixture.detectChanges();
         await fixture.whenStable();
         const root: HTMLElement = fixture.nativeElement;
         const text = root.textContent ?? '';
+        // The "Three things a sentence here can mean" block is gone
+        // (owner, 2026-11-18): the boxes explain themselves where they are.
+        const header = root.querySelector('header')!;
+        expect(root.querySelector('#how-to-read-states')).toBeNull();
+        expect(root.querySelector('a[href$="#how-to-read-states"]')).toBeNull();
+        expect(header.querySelector('h2, ul.states')).toBeNull();
+        expect(header.textContent).not.toContain('Three things');
+        expect(header.textContent).not.toContain('Mechanics reviewed');
+        expect(header.querySelectorAll('.intro')).toHaveLength(1);
+        expect(header.textContent).toContain('spoilers');
+        // The boxes themselves stay, inside the topics that carry them.
+        expect(root.querySelector('header .note')).toBeNull();
         expect(text).toContain('Current limitation:');
         expect(text).toContain('Different from the main Pokémon games:');
         // The generated reference tables reach the page rather than only the module.
@@ -127,6 +141,59 @@ describe('WikiComponent', () => {
         expect(text).toContain('Team-wide field effect');
         expect(root.querySelectorAll('.note.difference').length).toBeGreaterThan(3);
         fixture.destroy();
+    }, RENDER_TIMEOUT_MS);
+
+    it('never gives the section nav a scroll box of its own', () => {
+        // Source-level: no nav rule (sticky, narrow or embedded) may set an
+        // overflow or a max-height, which is what made it scroll inside itself.
+        const scss = readFileSync(join(process.cwd(), 'src/app/features/wiki/wiki.component.scss'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '')
+            .replace(/\/\/[^\n]*/g, '');
+        const navRules = [...scss.matchAll(/([^{};]+)\{([^{}]*)\}/g)]
+            .filter(([, selector]) => /(^|[\s,>+~(])nav(?![\w-])/.test(selector.trim()));
+        expect(navRules.length).toBeGreaterThan(0);
+        for (const [, selector, body] of navRules) {
+            expect(body, selector.trim()).not.toMatch(/(^|[\s;])(overflow(-[xy])?|overflow-block|overflow-inline|max-height|max-block-size)\s*:/);
+        }
+        const html = readFileSync(join(process.cwd(), 'src/app/features/wiki/wiki.component.html'), 'utf8');
+        expect(html).not.toContain('scrolls inside itself');
+    });
+
+    it('pins the nav only while all of it fits the screen', async () => {
+        const observers: (() => void)[] = [];
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(private readonly callback: () => void) { observers.push(() => this.callback()); }
+            observe(): void { /* driven by hand below */ }
+            disconnect(): void { observers.length = 0; }
+        });
+        onTestFinished(() => { vi.unstubAllGlobals(); });
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
+        const fixture = TestBed.createComponent(WikiComponent);
+        const root: HTMLElement = fixture.nativeElement;
+        document.body.append(root);
+        onTestFinished(() => root.remove());
+        let screen = 800;
+        let navHeight = 600;
+        Object.defineProperty(root, 'clientHeight', { configurable: true, get: () => screen });
+        fixture.detectChanges(); await fixture.whenStable();
+        const nav = root.querySelector<HTMLElement>('nav')!;
+        Object.defineProperty(nav, 'offsetHeight', { configurable: true, get: () => navHeight });
+        const remeasure = async () => { for (const run of observers) run(); fixture.detectChanges(); await fixture.whenStable(); };
+        await remeasure();
+        expect(observers.length).toBeGreaterThan(0);
+        expect(nav.classList.contains('pinned')).toBe(true);
+
+        // Taller than the screen less its 1rem gaps: back in the page's flow.
+        navHeight = 790;
+        await remeasure();
+        expect(nav.classList.contains('pinned')).toBe(false);
+
+        // A taller screen (or a smaller UI) brings it back.
+        screen = 1000;
+        await remeasure();
+        expect(nav.classList.contains('pinned')).toBe(true);
+        fixture.destroy();
+        expect(observers).toHaveLength(0);
     }, RENDER_TIMEOUT_MS);
 
     it('ends with the comments and patch notes tabs, inside the content landmark', async () => {
@@ -175,8 +242,8 @@ describe('WikiComponent', () => {
         expect(headerList.compareDocumentPosition(header.querySelector('h1')!) & Node.DOCUMENT_POSITION_FOLLOWING)
             .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
-        // The nav's FIRST group: it scrolls inside itself on desktop, so links
-        // at its end would start below the fold.
+        // The nav's FIRST group: the nav can be taller than the screen, so
+        // links at its end may start below the fold.
         const navLinks = [...root.querySelectorAll<HTMLAnchorElement>('nav a')];
         expect(read(navLinks.slice(0, 2))).toEqual(expected);
         expect(navLinks.slice(2).map(a => a.hash.slice(1))).toEqual(WIKI_SECTIONS.map(s => s.id));
@@ -378,6 +445,7 @@ describe('embedded Journal wiki', () => {
         expect(region.scrollTop).toBe(334);
         expect(root.scrollTop).toBe(0);
         expect(root.querySelector('.game-link')).toBeNull();
+        expect(root.querySelector('nav')?.classList.contains('pinned')).toBe(false);
         expect(root.querySelector('app-wiki-discussion')).toBeNull();
         expect(root.querySelector('a[href="/wiki#comments"], a[href="/wiki#patch-notes"]')).toBeNull();
         expect(comments.listComments).not.toHaveBeenCalled();

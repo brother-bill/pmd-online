@@ -17,8 +17,8 @@ cannot tell a gap from a bug has no way to act on either:
 - `note` — missing, partial, or unwired. Rendered as "Current limitation".
 
 A gap documented as a gap is worth more than a gap left out. The `gaps`
-section collects them in one place and the page header explains the three
-states before the table of contents.
+section collects them in one place. The page header does not explain the
+boxes (owner, 2026-11-18): each one is labeled where it appears.
 
 ## Derived tables, and the two things that keep them honest
 
@@ -233,7 +233,10 @@ The wiki is outside the game's transformed overlay. Its own scrolling host
 restores text selection and native touch gestures without changing the game
 viewport. Semantic links, headings (h1 → section h2 → topic h3), native
 details and tables provide browser keyboard and assistive-technology
-navigation. Wide tables have named, keyboard-focusable scroll regions and
+navigation. The "On this page" nav is never a scroll box of its own: it is
+sticky only while all of it fits the screen (`navPinned`, measured with a
+`ResizeObserver`), and otherwise stays in the page's flow, as it always does
+on narrow screens and in the Journal. Wide tables have named, keyboard-focusable scroll regions and
 render through one `ng-template`, so a topic's second table cannot drift
 from its first. No custom widget needs an ARIA imitation, and no roving
 model is introduced — `docs/design/29-retro-lists.md` §7a allows exactly two

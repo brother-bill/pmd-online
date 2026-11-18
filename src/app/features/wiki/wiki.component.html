@@ -19,31 +19,19 @@
         }
         <p class="eyebrow">PMD Online · Player handbook</p>
         <h1 id="wiki-title" tabindex="-1" data-lib-focus-target>How PMD Online works</h1>
-        <p class="intro">Plan your next expedition, grow a garden, or find out why that move hit so hard.
-            This guide describes PMD Online’s code, including its differences from the original games.</p>
-        <p>English edition · Mechanics reviewed 13 October 2026. Contains progression spoilers.
-            Known gaps are called out where they matter.</p>
-        <h2 id="how-to-read-states">Three things a sentence here can mean</h2>
-        <p>The game is still being built, so a rule can be in one of three states. This guide keeps
-            them apart on purpose, because a player who cannot tell them apart has no way to know
-            whether something is broken or simply not made yet.</p>
-        <ul class="states">
-            <li><strong>Plain text</strong> describes something that works today.</li>
-            <li><strong>“Different from the main Pokémon games”</strong> marks a rule that works, but
-                not the way the console games taught you. These are deliberate: this is a Mystery
-                Dungeon game wearing mainline data.</li>
-            <li><strong>“Current limitation”</strong> marks something missing, partial, or not wired
-                up. Nothing in that box is a bug you should report as one.</li>
-        </ul>
-        <p>Every section ends with the code it was written from. Tables marked “read from the game
-            data” are generated from the same registries the game runs on, so they cannot drift out
-            of step with it — see <a href="/wiki#gaps">What is not built yet</a> for the ledger.</p>
+        <p class="intro">Plan your next expedition, grow a garden, or find out why that move hit so hard.</p>
+        <p>Contains story spoilers.</p>
     </header>
     <div class="layout">
-        <nav aria-label="Wiki sections">
+        <!--
+            Part of the page, never a scroll box of its own. It stays in view
+            (sticky) only while all of it fits the screen; otherwise it scrolls
+            with the page, so every link is reached by scrolling, Tab or pad.
+        -->
+        <nav #sectionNav aria-label="Wiki sections" [class.pinned]="navPinned()">
             <h2>On this page</h2>
-            <!-- First, not last: this nav scrolls inside itself on desktop,
-                 so links at its end start below the fold. -->
+            <!-- First, not last: the nav can be taller than the screen, so
+                 links at its end may start below the fold. -->
             @if (!embedded()) {
                 <ng-container [ngTemplateOutlet]="discussionLinks" [ngTemplateOutletContext]="{ $implicit: 'nav-discussion' }"></ng-container>
             }
