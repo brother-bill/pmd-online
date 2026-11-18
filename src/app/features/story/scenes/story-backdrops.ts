@@ -2,14 +2,18 @@ import type Phaser from 'phaser';
 import { STORY_LIGHT_DEPTH, overBlack, type BackdropPoint, type HeldBlack } from './story-staging';
 
 /**
- * Painted backdrops for the story beats that were told over black (doc 68
- * §3.2, doc 70 §14.1, doc 71 §15 item 20): one 320×180 painting per place,
- * made with PixelLab on 2026-11-03 in the friend-area paintings' style and
- * served from the CDN under `feature/story/`.
+ * Painted backdrops for the story beats told in a place with no walkable map
+ * (doc 68 §3.2, doc 70 §14.1, doc 71 §15 item 20): one 320×180 painting per
+ * place, made with PixelLab on 2026-11-03/04 in the friend-area paintings'
+ * style, published under `feature/story/` on 2026-11-18.
  *
- * A backdrop is a dressing on `overBlack`, never a dependency: it loads when
- * the beat starts, and a painting that is not on the CDN (yet), fails or is
- * slow simply leaves the black — the scene plays exactly as it did.
+ * Every key here is in `docs/reference/story-backdrops/upload-allowlist.json`
+ * with its sha256, and its native PNG beside it (`story-backdrops.spec.ts`
+ * holds all three equal); `pnpm run audit:story-backdrops` checks the CDN
+ * serves each one. A new painting needs all of them.
+ *
+ * A painting loads when its beat starts. One that fails or is slow (2.5 s)
+ * leaves `overBlack`'s plain black, the one fallback: the lines still play.
  */
 export const STORY_BACKDROPS = {
     /** A2-1a and the epilogue: Lanturn's lighthouse over the hamlet at dusk. */

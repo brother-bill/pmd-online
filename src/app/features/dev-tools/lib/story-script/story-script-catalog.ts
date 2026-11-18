@@ -1250,7 +1250,7 @@ const ACT2: ScriptSection = {
         {
             id: 'act2-saltlight',
             title: 'Saltlight',
-            where: 'The Landing, the visit after the sea sound; told over black, there is no Saltlight map yet (A2-1a; act2-landing-cutscenes.ts).',
+            where: 'The Landing, the visit after the sea sound; told over the Saltlight painting (A2-1a; act2-landing-cutscenes.ts).',
             beatId: 'act2.saltlight',
             entries: [
                 stage('The screen goes black.'),
@@ -1349,7 +1349,7 @@ const ACT2: ScriptSection = {
         {
             id: 'act2-clash',
             title: 'The Clash',
-            where: 'The square, the first entry after Kyogre and Groudon; told over black, the Sealed Coast at dusk (A2-3d, key scene; act2-shore-cutscenes.ts).',
+            where: 'The square, the first entry after Kyogre and Groudon; told over the Sealed Coast painting (A2-3d, key scene; act2-shore-cutscenes.ts).',
             beatId: 'act2.clash',
             entries: [
                 stage('Black. The Sealed Coast at dusk, heard rather than seen.'),
@@ -1508,7 +1508,7 @@ const ACT2: ScriptSection = {
         {
             id: 'act2-epilogue-ampharos',
             title: 'Epilogue: Ampharos goes to Saltlight',
-            where: 'The Landing, on arrival after the act card, told over black (A2-5e, the epilogue campaign; act2-saltlight-epilogue.ts). Saltlight has no map yet; never pushed, the square nudges.',
+            where: 'The Landing, on arrival after the act card, told over the Saltlight painting (A2-5e, the epilogue campaign; act2-saltlight-epilogue.ts). Never pushed, the square nudges.',
             beatId: SALTLIGHT_EPILOGUE_BEAT,
             entries: [
                 stage('Black. Saltlight at dusk, up the coast.'),
@@ -1593,7 +1593,7 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-halfturn',
             title: 'Halfturn',
-            where: 'The square, the entry after the Refrain, told over black: there is no Halfturn map yet (A3-1a, trimmable).',
+            where: 'The square, the entry after the Refrain, told over the Halfturn painting (A3-1a, trimmable).',
             beatId: 'act3.halfturn',
             entries: [stage('Black.'), ...t3(A3.halfturn.open), ...t3(A3.halfturn.ferry), ...t3(A3.halfturn.town), stage('The black lifts.')],
         },
@@ -1611,7 +1611,7 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-hour-before',
             title: 'The Hour Before',
-            where: 'The square, the entry after both Movement 1 Keepers, told over black at dusk (A3-2a, key scene, personal; act3-square-cutscenes.ts). No summit set or door prop yet.',
+            where: 'The square, the entry after both Movement 1 Keepers, told over the door-of-dusk painting (A3-2a, key scene, personal; act3-square-cutscenes.ts). No walkable summit set.',
             beatId: 'act3.offer',
             entries: [
                 stage('Black. The top of Temporal Tower at dusk. No music while they argue.'),
@@ -1666,7 +1666,7 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-stash',
             title: 'The stash',
-            where: "Team Rascal's hideout behind the old mill, told over black from the square (A3-3b, key scene). No hideout set yet.",
+            where: "Team Rascal's hideout behind the old mill, told over its painting from the square (A3-3b, key scene). No walkable hideout set.",
             beatId: 'act3.stash',
             entries: [
                 stage('Black.'),
@@ -1714,7 +1714,7 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-nib',
             title: 'Nib',
-            where: 'The square, the morning after Chime, told over black and gray (A3-4a, key scene). No music.',
+            where: 'The square, the morning after Chime, told over the hideout painting and gray (A3-4a, key scene). No music.',
             beatId: 'act3.nib',
             entries: [
                 stage('Black, a graypatch gray through it.'),
@@ -1738,7 +1738,7 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-return-to-sender',
             title: 'Return to sender',
-            where: 'The square, the entry after A3-4a, a montage over black (A3-4b, trimmable). The return jobs are not board missions yet.',
+            where: 'The square, the entry after A3-4a, a montage over the pond in the morning (A3-4b, trimmable). The return jobs are not board missions yet.',
             beatId: 'act3.return-to-sender',
             entries: [stage('Black.'), ...n3(N.returns.open), ...n3(N.returns.shell), ...n3(N.returns.after)],
         },
@@ -1802,7 +1802,7 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-road-north',
             title: 'The Observatory',
-            where: 'Told over black with snow light from the square (A3-7a, key scene). No Observatory map yet.',
+            where: 'Told over the Observatory painting with snow light from the square (A3-7a, key scene).',
             beatId: 'act3.the-road-north',
             entries: [stage('Black, a cold white flare.'), ...n3(N.observatory.open), ...n3(N.observatory.talk), ...n3(N.observatory.doors)],
         },
@@ -1828,7 +1828,7 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-map',
             title: 'The map',
-            where: 'The square entry after Kyurem, with the eight required dungeons cleared; over black and graypatch gray (A3-7e, key scene). Then the act card.',
+            where: 'The square entry after Kyurem, with the eight required dungeons cleared; over the sky of wells and graypatch gray (A3-7e, key scene). Then the act card.',
             beatId: 'act3.map',
             entries: [
                 stage('Black, gray; wind only.'),
@@ -1905,14 +1905,14 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-harrowfield',
             title: 'Harrowfield',
-            where: 'The square, the entry after Two seats, told over black: there is no Harrowfield map yet (A4-1a, trimmable). The beat is the shrine carrot.',
+            where: 'The square, the entry after Two seats, told over the Harrowfield painting (A4-1a, trimmable). The beat is the shrine carrot.',
             beatId: 'act4.harrowfield',
             entries: [stage('Black.'), ...t4(A4.harrowfield.open), ...t4(A4.harrowfield.carrot), ...t4(A4.harrowfield.village), stage('The black lifts.')],
         },
         {
             id: 'act4-calyrex',
             title: 'Calyrex: the steeds, the meal, the crossing',
-            where: "Apple Woods boss floor, when Act 4 hands it its beat (A4-1b, key scene, personal). Calyrex's prompt is one option; the crossing is told over black.",
+            where: "Apple Woods boss floor, when Act 4 hands it its beat (A4-1b, key scene, personal). Calyrex's prompt is one option; the crossing is told over plain black, on purpose.",
             beatId: 'act4.calyrex',
             dungeonId: 'apple-woods',
             entries: [DESCENT(20, 59), ...keeperSceneEntries(CALYREX_FIRST, 'Calyrex')],
@@ -1935,7 +1935,7 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-lastlight',
             title: 'Lastlight',
-            where: 'The square, the entry after Hold it for me, told over black: there is no Lastlight map yet (A4-2a, trimmable).',
+            where: 'The square, the entry after Hold it for me, told over the Lastlight painting (A4-2a, trimmable).',
             beatId: 'act4.lastlight',
             entries: [stage('Black.'), ...t4(A4.lastlight.open), ...t4(A4.lastlight.lamp), ...t4(A4.lastlight.board), stage('The black lifts.')],
         },
@@ -1966,7 +1966,7 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-masks',
             title: 'Kirlia and the three masks',
-            where: 'The square, the entry after the third Path, told over black (doc 71 §5, trimmable).',
+            where: 'The square, the entry after the third Path, told over the Lastlight painting, the masks on its road (doc 71 §5, trimmable).',
             beatId: 'act4.masks',
             entries: [stage('Black.'), ...t4(A4.masks.open), ...t4(A4.masks.talk), stage('The black lifts.')],
         },
@@ -2068,7 +2068,7 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-three-seats',
             title: 'Three seats',
-            where: 'The square, the first entry after the farewell, told over black (A4-6b, key scene). The Return follows straight on when it is due.',
+            where: 'The square, the first entry after the farewell, told over the hill at dusk (A4-6b, key scene). The Return follows straight on when it is due.',
             beatId: 'act4.three-seats',
             entries: [
                 stage('Black.'),
@@ -2105,7 +2105,7 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-names',
             title: 'Names, out loud',
-            where: 'The square, the first entry after the act card, told over black for the guild hall (A4-7a, key scene). Nib is "Nib" from here on.',
+            where: 'The square, the first entry after the act card, told over the guild hall painting (A4-7a, key scene). Nib is "Nib" from here on.',
             beatId: 'epilogue.names',
             entries: [
                 stage('Black.'),
@@ -2138,7 +2138,7 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-evensong',
             title: 'Evensong',
-            where: "The Partner's town at dusk, told over black: no Evensong district yet (A4-7c, key scene).",
+            where: "The Partner's town at dusk, told over its painting: no Evensong district yet (A4-7c, key scene).",
             beatId: 'epilogue.evensong',
             entries: [
                 stage('Black.'),

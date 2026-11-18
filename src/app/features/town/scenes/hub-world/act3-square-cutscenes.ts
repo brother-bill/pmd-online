@@ -10,17 +10,17 @@ import { CHIME_POST_STATION, type Act2SquareContext } from './act2-square-cutsce
  *
  * - A3-0a "The square skips": the light stutters, the brothers stand side by side.
  * - A3-0b "The Refrain": Team Alakazam walk in by the gate and name it.
- * - A3-1a "Halfturn": the ferry village, over black (no Halfturn map yet, §14 item 2).
+ * - A3-1a "Halfturn": the ferry village, over its painting from the square (§14 item 2).
  * - A3-2a "The Hour Before": the offer at the top of the tower, and the
- *   refusal in the Partner's words (`refusal`). Over black at dusk: there is
- *   no summit set or door-of-dusk prop yet (§14 item 4).
+ *   refusal in the Partner's words (`refusal`). Over the `door-of-dusk`
+ *   painting: there is no walkable summit set (§14 item 4).
  * - A3-2b "The Long Walk": the next dusk, the bell handed to Chime.
  * - A3-3a "The empty post": Zangoose at the party post from here on.
- * - A3-3b "The stash": over black (no hideout set yet, §14 item 7).
+ * - A3-3b "The stash": over the hideout painting (no walkable set, §14 item 7).
  * - The climb offer: the square asks whether to go up to Chime tonight; the
  *   climb is the Skyreach story run (`story-runs.config.ts`), and Chime's
  *   fall at its end plays `act3.chime` (`keeper-scenes.act3.ts`).
- * - A3-4a "Nib": the morning after, over black; `nib-nickname`.
+ * - A3-4a "Nib": the morning after, over the hideout painting; `nib-nickname`.
  *
  * Every line is a key in `ACT3_SQUARE_LINES` (the story browser's Script tab
  * imports it). Stage directions live in the play functions. The context is
@@ -324,7 +324,7 @@ export interface Act3SquareContext extends Act2SquareContext {
 
 const TEAM = [ACT3_SQUARE_CAST.alakazam, ACT3_SQUARE_CAST.charizard, ACT3_SQUARE_CAST.tyranitar];
 
-/** The staged cast per scene: the scenes not listed stage no one (they are told over black). */
+/** The staged cast per scene: the scenes not listed stage no one (they are told over a painting). */
 export function act3SquareAnimations(scene: 'refrain' | 'emptyPost'): CutsceneAnimationDecl {
     const cast = scene === 'refrain' ? TEAM : [ACT3_SQUARE_CAST.zangoose, ACT3_SQUARE_CAST.nib];
     return cast.map(member => ({ species: member.species, animations: CUTSCENE_WALK_ANIMATIONS }));
@@ -422,7 +422,7 @@ export async function playRefrain(ctx: Act2SquareContext): Promise<void> {
     }
 }
 
-/** A3-1a: Halfturn, over black (no map yet). */
+/** A3-1a: Halfturn, over its painting. */
 export async function playHalfturn(ctx: Act2SquareContext): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT3_SQUARE_LINES.halfturn;
@@ -439,8 +439,8 @@ export async function playHalfturn(ctx: Act2SquareContext): Promise<void> {
 }
 
 /**
- * A3-2a: the top of Temporal Tower at dusk, told over black with an amber
- * glow for the door. The refusal is asked in the Partner's voice (the
+ * A3-2a: the top of Temporal Tower at dusk, told over the `door-of-dusk`
+ * painting with an amber glow for the door. The refusal is asked in the Partner's voice (the
  * prompt box carries the Partner's portrait, §14 item 5); the middle option
  * answers what the hero said at the well (`well-reply`), and is left out on
  * a save that never answered it. Resolves with the refusal (a box closed
@@ -565,7 +565,7 @@ export async function playEmptyPost(ctx: Act3SquareContext, opts: { rascalReport
     }
 }
 
-/** A3-3b: Team Rascal's hideout behind the old mill, over black (no set yet). */
+/** A3-3b: Team Rascal's hideout behind the old mill, over its painting. */
 export async function playStash(ctx: Act2SquareContext, opts: { rascalReport: 'report' | 'let' | null }): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT3_SQUARE_LINES.stash;
@@ -600,8 +600,8 @@ export async function playChimeClimbOffer(ctx: Act2SquareContext): Promise<Chime
 }
 
 /**
- * A3-4a: the morning after Chime, at the mill, over black and graypatch
- * grey (no hideout set yet). One comedy beat, then none (doc 13 §12 rule 7).
+ * A3-4a: the morning after Chime, at the mill, over the hideout painting and
+ * graypatch grey. One comedy beat, then none (doc 13 §12 rule 7).
  * No music. Resolves with the nickname (`keepsake` when the box closed
  * without one: the warm one).
  */

@@ -11,9 +11,9 @@
  *   quest (`kecleon-messages`), which is not built, so it plays for every
  *   save for now (a builder's decision, doc 68 §8); when the quest lands,
  *   gate this beat on it.
- * - **Ampharos goes to Saltlight** (told from the Landing over black, the
- *   same staging A2-1a uses: Saltlight has no map yet). Found there, never
- *   pushed; the square nudges.
+ * - **Ampharos goes to Saltlight** (told from the Landing over the Saltlight
+ *   painting, the same staging A2-1a uses). Found there, never pushed; the
+ *   square nudges.
  *
  * Mewtwo's pay-off (the third A2-5e beat) is not built: it needs a revisit
  * home in Western Cave, long cleared by then. Persian's water rights are
@@ -50,7 +50,7 @@ export const ACT2_EPILOGUE_CAMPAIGN = defineCampaign({
         },
         {
             // A2-5e: Ampharos and Lanturn light the lighthouse for one night
-            // (`act2-saltlight-epilogue.ts`), told over black from the Landing.
+            // (`act2-saltlight-epilogue.ts`), told over its painting from the Landing.
             id: SALTLIGHT_EPILOGUE_BEAT,
             home: { kind: 'district', id: Scenes.DistrictSouth },
             pushAt: [],

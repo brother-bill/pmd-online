@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StoryLine } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import { StoryScript } from '../lib/story-script';
-import { castLines, sceneLine, STORY_LIGHT_TINTS } from './story-staging';
+import { castLines, sceneLine, STORY_LIGHT_TINTS, wholePixelCoverScale } from './story-staging';
 import {
     ACT2_SQUARE_CAST,
     ACT2_SQUARE_LINES,
@@ -86,5 +86,27 @@ describe("Act 2's town scenes (doc 68 §2.2 to §2.4)", () => {
         // A box closed without an answer is never a "go".
         expect(await playRascalChaseOffer(ctx({}))).toBe('later');
         expect(said[0][0].choice?.id).toBe(RASCAL_CHASE_CHOICE.id);
+    });
+});
+
+describe('wholePixelCoverScale', () => {
+    const painting = { width: 320, height: 180 };
+    /** Canvas pixels per painting pixel: what the screen actually draws. */
+    const onScreen = (camera: { width: number; height: number; zoom: number }) => wholePixelCoverScale(camera, painting) * camera.zoom;
+
+    it('draws a 16:9 view at exactly six canvas pixels a painting pixel, at any camera zoom', () => {
+        for (const zoom of [1, 2, 3, 1.5]) expect(onScreen({ width: 1920, height: 1080, zoom })).toBeCloseTo(6, 9);
+    });
+
+    it('rounds a wider view up to the next whole number, so the painting still covers it', () => {
+        // 2640 / 320 = 8.25: drawn at 9, never 8.25.
+        const camera = { width: 2640, height: 1080, zoom: 2 };
+        expect(onScreen(camera)).toBeCloseTo(9, 9);
+        expect(painting.width * onScreen(camera)).toBeGreaterThanOrEqual(camera.width);
+        expect(painting.height * onScreen(camera)).toBeGreaterThanOrEqual(camera.height);
+    });
+
+    it('never draws below one canvas pixel a painting pixel', () => {
+        expect(onScreen({ width: 160, height: 90, zoom: 1 })).toBe(1);
     });
 });

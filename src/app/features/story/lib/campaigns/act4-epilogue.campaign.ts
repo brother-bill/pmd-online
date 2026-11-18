@@ -13,9 +13,9 @@
  * from `act3.empty-post` until it.
  *
  * Built and released with Act 4 (part 2, 2026-11-03): the square plays all
- * four (`act4-square-cutscenes.ts`). The guild hall, Evensong and the well
- * at dusk are told over black or in the square (no sets yet, doc 71 §15
- * item 20).
+ * four (`act4-square-cutscenes.ts`). The guild hall and Evensong are told
+ * over their paintings, the well at dusk in the square (no sets yet, doc 71
+ * §15 item 20).
  */
 import type { Gate } from '../../../../shared/lib/progression-gate/gate';
 import { defineCampaign } from '../campaign';

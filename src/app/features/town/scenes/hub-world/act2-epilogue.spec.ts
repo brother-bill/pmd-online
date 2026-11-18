@@ -119,7 +119,7 @@ describe('the epilogue scenes speak their tables', () => {
         expect(ctx.restoreCamera).toHaveBeenCalled();
     });
 
-    it('Ampharos at Saltlight, over black', async () => {
+    it('Ampharos at Saltlight, over its painting (plain black on a scene that cannot load it)', async () => {
         const { keys, say } = said();
         const ctx = {
             scene: fakeScene(),

@@ -1,0 +1,181 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { inflateSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import type { BackdropPoint } from '../../../story/scenes/story-staging';
+import { STORY_BACKDROPS, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
+import { ACT1_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act1';
+import { ACT2_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act2';
+import { ACT3_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act3';
+import { ACT4_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act4';
+import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
+import { CLASH_STAGING } from './act2-shore-cutscenes';
+import { EVENSONG_LAMPS, LASTLIGHT_BOARD_AT, MASKS_ON_THE_ROAD } from './act4-square-cutscenes';
+
+/**
+ * Every point a story beat pins something at on a painting (painting px),
+ * held against the committed native PNG it is drawn on
+ * (`docs/reference/story-backdrops/`, byte for byte as the CDN serves it;
+ * `story-backdrops.spec.ts` holds the hashes):
+ *
+ * - something that stands (a prop, a walker) stands on floor: a pixel of
+ *   one of the colors its painting paints the ground in, never a wall,
+ *   a roof, an outline, the sky or the water;
+ * - a swimmer is on the painting's water, and a flier is anywhere in frame;
+ * - every one of them rests above the story box, which covers the screen's
+ *   bottom quarter (the painting's bottom 45 rows at 16:9).
+ *
+ * Exits are not checked: they are where an actor leaves the frame to.
+ */
+const STAGING = join(import.meta.dirname, '../../../../../../docs/reference/story-backdrops/staging');
+const WIDTH = 320;
+const HEIGHT = 180;
+const STORY_BOX_TOP = HEIGHT * 0.75;
+
+type Rgb = readonly [number, number, number];
+
+/**
+ * The colors each painting paints its ground in, read off the PNG (the
+ * palettes are flat, so each is an exact pixel value). Only the paintings
+ * something stands on need a row.
+ */
+const FLOOR: Partial<Record<StoryBackdrop, readonly Rgb[]>> = {
+    // The road's two pale stones and the grass either side of it.
+    lastlight: [
+        [108, 127, 137],
+        [83, 102, 117],
+        [56, 78, 101],
+    ],
+    // The lane down from the tower, and its grass verge.
+    'partner-town-dusk': [
+        [90, 69, 85],
+        [58, 58, 50],
+    ],
+    // The headland's rock, lit and shaded (Groudon's side of the Clash).
+    'sealed-coast-clash': [
+        [221, 104, 38],
+        [174, 52, 25],
+        [181, 75, 33],
+        [181, 66, 32],
+        [158, 53, 28],
+        [130, 29, 18],
+    ],
+};
+
+/** The surf, foam to deep (Kyogre's side of the Clash). */
+const WATER: Partial<Record<StoryBackdrop, readonly Rgb[]>> = {
+    'sealed-coast-clash': [
+        [188, 234, 250],
+        [5, 39, 64],
+        [23, 85, 94],
+        [21, 49, 73],
+    ],
+};
+
+/** Species that are staged in the air or the sea rather than on the ground. */
+const FLIERS = new Set(['Lugia', 'Rayquaza']);
+const SWIMMERS = new Set(['Kyogre']);
+
+type Footing = 'ground' | 'air' | 'water';
+interface Anchor {
+    what: string;
+    backdrop: StoryBackdrop;
+    at: BackdropPoint;
+    footing: Footing;
+}
+
+const footingOf = (species: string): Footing => (FLIERS.has(species) ? 'air' : SWIMMERS.has(species) ? 'water' : 'ground');
+
+/** The Keeper scenes' cameos and props, each under the painting its block is showing when it plays. */
+function keeperAnchors(): Anchor[] {
+    const out: Anchor[] = [];
+    const scenes = { ...ACT1_KEEPER_SCENES, ...ACT2_KEEPER_SCENES, ...ACT3_KEEPER_SCENES, ...ACT4_KEEPER_SCENES };
+    const block = (scene: string, entries: readonly unknown[], start: StoryBackdrop | null) => {
+        let painting = start;
+        for (const entry of entries) {
+            if (typeof entry !== 'object' || entry === null) continue;
+            const e = entry as Record<string, unknown>;
+            if ('black' in e) painting = e['black'] && typeof e['backdrop'] === 'string' ? (e['backdrop'] as StoryBackdrop) : null;
+            if (painting && 'cameo' in e) {
+                const cameo = e['cameo'] as { species: string; at: BackdropPoint; to?: BackdropPoint };
+                const footing = footingOf(cameo.species);
+                out.push({ what: `${scene} ${cameo.species} cameo (start)`, backdrop: painting, at: cameo.at, footing });
+                if (cameo.to) out.push({ what: `${scene} ${cameo.species} cameo (end)`, backdrop: painting, at: cameo.to, footing });
+            }
+            if (painting && 'prop' in e) {
+                // `layProp`: on a painting, at `at` or the painting's middle.
+                const at = typeof e['at'] === 'object' ? (e['at'] as BackdropPoint) : { x: WIDTH / 2, y: HEIGHT / 2 };
+                out.push({ what: `${scene} prop ${String(e['prop'])}`, backdrop: painting, at, footing: 'ground' });
+            }
+            if (Array.isArray(e['lines'])) block(scene, e['lines'], painting);
+            if (Array.isArray(e['otherwise'])) block(scene, e['otherwise'], painting);
+        }
+    };
+    const visit = (scene: string, value: unknown) => {
+        if (Array.isArray(value)) block(scene, value, null);
+        else if (typeof value === 'object' && value !== null) for (const child of Object.values(value)) visit(scene, child);
+    };
+    for (const [id, spec] of Object.entries(scenes)) visit(id, spec);
+    return out;
+}
+
+const SQUARE_ANCHORS: Anchor[] = [
+    { what: 'Clash: Kyogre in the surf', backdrop: 'sealed-coast-clash', at: CLASH_STAGING.kyogre.at, footing: 'water' },
+    { what: 'Clash: Groudon on the rocks', backdrop: 'sealed-coast-clash', at: CLASH_STAGING.groudon.at, footing: 'ground' },
+    { what: 'Clash: Rayquaza down the light', backdrop: 'sealed-coast-clash', at: CLASH_STAGING.rayquaza.land, footing: 'air' },
+    { what: "Kirlia's board", backdrop: 'lastlight', at: LASTLIGHT_BOARD_AT, footing: 'ground' },
+    ...MASKS_ON_THE_ROAD.map(mask => ({ what: `mask ${mask.prop}`, backdrop: 'lastlight' as const, at: mask.at, footing: 'ground' as const })),
+    ...EVENSONG_LAMPS.map((at, i) => ({ what: `Evensong lamp ${i}`, backdrop: 'partner-town-dusk' as const, at, footing: 'ground' as const })),
+];
+
+const images = new Map<StoryBackdrop, RgbaImage>();
+function painting(name: StoryBackdrop): RgbaImage {
+    let image = images.get(name);
+    if (!image) {
+        image = decodePng(readFileSync(join(STAGING, STORY_BACKDROPS[name])), inflateSync);
+        images.set(name, image);
+    }
+    return image;
+}
+
+function pixel(image: RgbaImage, at: BackdropPoint): Rgb {
+    const i = (Math.round(at.y) * image.width + Math.round(at.x)) * 4;
+    return [image.data[i], image.data[i + 1], image.data[i + 2]];
+}
+
+const inPalette = (rgb: Rgb, palette: readonly Rgb[] | undefined) =>
+    (palette ?? []).some(color => color[0] === rgb[0] && color[1] === rgb[1] && color[2] === rgb[2]);
+
+describe('story backdrop anchors', () => {
+    const anchors = [...SQUARE_ANCHORS, ...keeperAnchors()];
+
+    it('finds every staged point, the Keeper cameos included', () => {
+        expect(anchors.map(anchor => anchor.what)).toEqual(
+            expect.arrayContaining(['HO_OH_FIRST Lugia cameo (start)', 'HO_OH_FIRST Lugia cameo (end)', 'mask maskCornerstone', 'Evensong lamp 0']),
+        );
+    });
+
+    it('draws on paintings at their native 320×180', () => {
+        for (const name of new Set(anchors.map(anchor => anchor.backdrop))) {
+            const image = painting(name);
+            expect([image.width, image.height], name).toEqual([WIDTH, HEIGHT]);
+        }
+    });
+
+    it.each(anchors.map(anchor => [anchor.what, anchor] as const))('%s rests in frame, above the story box', (_what, anchor) => {
+        expect(anchor.at.x).toBeGreaterThanOrEqual(0);
+        expect(anchor.at.x).toBeLessThan(WIDTH);
+        expect(anchor.at.y).toBeGreaterThanOrEqual(0);
+        expect(anchor.at.y).toBeLessThanOrEqual(STORY_BOX_TOP);
+    });
+
+    it.each(anchors.filter(anchor => anchor.footing !== 'air').map(anchor => [anchor.what, anchor] as const))(
+        '%s stands on its painting’s floor (or a swimmer on its water)',
+        (_what, anchor) => {
+            const rgb = pixel(painting(anchor.backdrop), anchor.at);
+            const palette = anchor.footing === 'water' ? WATER[anchor.backdrop] : FLOOR[anchor.backdrop];
+            expect(palette, `${anchor.backdrop} has a ${anchor.footing} palette`).toBeDefined();
+            expect(inPalette(rgb, palette), `${anchor.what} at (${anchor.at.x}, ${anchor.at.y}) is rgb(${rgb.join(', ')})`).toBe(true);
+        },
+    );
+});

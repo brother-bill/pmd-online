@@ -10,9 +10,10 @@ import { SALTLIGHT_LAMP, type Act2LandingContext } from './act2-landing-cutscene
  * not get back together. The lamp holds past the second bell for the first
  * time (A2-1a: "by the second bell it's out"), and every night after.
  *
- * Saltlight has no map (doc 68 §3.2 TODO), so this is told over black from
- * the Landing, exactly as A2-1a is (`playSaltlight`): the same lamp colour,
- * flaring in the dark, and this time it stays up while the black lifts.
+ * It plays from the Landing over the `saltlight-dusk` painting, exactly as
+ * A2-1a does (`playSaltlight`; moving both to `SaltlightScene` is doc 68
+ * §3.2's open step): the same lamp colour, flaring over the lighthouse, and
+ * this time it stays up while the painting lifts.
  * Every line is a key in `ACT2_SALTLIGHT_EPILOGUE_LINES` (the Script tab
  * imports it).
  */
@@ -52,7 +53,7 @@ function linesFor(ctx: Act2LandingContext): (table: readonly SceneLine[]) => Sto
     return castLines(ctx.script, ACT2_SALTLIGHT_EPILOGUE_CAST, ctx.speciesName);
 }
 
-/** The scene, over black: the lamp comes up, holds past the second bell, and the black lifts. */
+/** The scene, over the painting: the lamp comes up, holds past the second bell, and the painting lifts. */
 export async function playSaltlightEpilogue(ctx: Act2LandingContext): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT2_SALTLIGHT_EPILOGUE_LINES;

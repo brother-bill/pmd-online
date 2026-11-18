@@ -233,7 +233,7 @@ export class LandingScene extends DistrictScene {
         }
     }
 
-    /** A2-5e, after the act card: Ampharos at Saltlight, told over black (`act2-saltlight-epilogue.ts`). */
+    /** A2-5e, after the act card: Ampharos at Saltlight, told over its painting (`act2-saltlight-epilogue.ts`). */
     private async playSaltlightEpilogue(due: DueStoryBeat): Promise<void> {
         if (!this.scene.isActive()) return;
         try {

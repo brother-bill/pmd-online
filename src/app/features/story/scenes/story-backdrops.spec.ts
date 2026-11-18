@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { STORY_BACKDROPS, STORY_PROPS, backdropTextureKey, loadStoryBackdrop, type StoryBackdrop } from './story-backdrops';
@@ -10,14 +11,46 @@ const sceneSources = [`${TOWN_SCENES}/hub-world`, `${TOWN_SCENES}/district`, '..
         .filter(file => file.endsWith('.ts') && !file.endsWith('.spec.ts') && /cutscene|keeper-scene|epilogue/.test(file))
         .map(file => ({ file: `${basename(dir)}/${file}`, text: readFileSync(join(SCENES, dir, file), 'utf8') })),
 );
-/** A painting named in a scene: `overBackdrop(scene, 'x'`, `backdrop: 'x'`, or `toldOverBlack(..., 'x')`. */
+/** A painting named in a scene: `overBackdrop(scene, 'x'`, `backdrop: 'x'`, or `toldOverBackdrop(..., 'x')`. */
 const NAMED = /overBackdrop\([^,]+,\s*'([a-z-]+)'|backdrop: '([a-z-]+)'|\]\s*,\s*'([a-z-]+)'\s*[,)]/g;
+
+/**
+ * The published set (`docs/reference/story-backdrops/`): one allowlist row
+ * per CDN key, and the native PNG beside it as served on 2026-11-18. The
+ * CDN half is `pnpm run audit:story-backdrops`; this spec holds the code to
+ * the allowlist and the allowlist to the committed files.
+ */
+const PUBLISHED = join(import.meta.dirname, '../../../../../docs/reference/story-backdrops');
+interface AllowlistRow {
+    key: string;
+    bytes: number;
+    sha256: string;
+    width: number;
+    height: number;
+}
+const allowlist = JSON.parse(readFileSync(join(PUBLISHED, 'upload-allowlist.json'), 'utf8')) as AllowlistRow[];
 
 describe('story backdrops', () => {
     it('serves every painting from feature/story/', () => {
         for (const [name, path] of Object.entries(STORY_BACKDROPS)) {
             expect(path).toBe(`feature/story/${name}.png`);
             expect(backdropTextureKey(name as StoryBackdrop)).toBe(`story-backdrop-${name}`);
+        }
+    });
+
+    it('lists every painting in the committed upload allowlist, and nothing else', () => {
+        expect(allowlist.map(row => row.key).sort()).toEqual(Object.values(STORY_BACKDROPS).sort());
+    });
+
+    it('commits each allowlisted painting as served: its bytes, sha256 and native 320×180', () => {
+        for (const row of allowlist) {
+            const bytes = readFileSync(join(PUBLISHED, 'staging', row.key));
+            expect(row.sha256, row.key).toMatch(/^[0-9a-f]{64}$/);
+            expect(bytes.length, row.key).toBe(row.bytes);
+            expect(createHash('sha256').update(bytes).digest('hex'), row.key).toBe(row.sha256);
+            // IHDR: width and height, big-endian, at bytes 16 and 20.
+            expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], row.key).toEqual([320, 180]);
+            expect([row.width, row.height], row.key).toEqual([320, 180]);
         }
     });
 
@@ -42,9 +75,9 @@ describe('story backdrops', () => {
         for (const name of Object.keys(STORY_BACKDROPS)) expect([...named], name).toContain(name);
     });
 
-    it('leaves plain overBlack only as the fallback inside the told-over-black helper', () => {
-        const calls = sceneSources.flatMap(({ file, text }) => [...text.matchAll(/await overBlack\(/g)].map(() => file));
-        expect(calls).toEqual(['hub-world/act4-square-cutscenes.ts']);
+    it('leaves no scene on a plain overBlack: every told beat names its painting', () => {
+        const calls = sceneSources.flatMap(({ file, text }) => [...text.matchAll(/\boverBlack\(/g)].map(() => file));
+        expect(calls).toEqual([]);
     });
 
     it('loads each prop from its staged object sheet', () => {

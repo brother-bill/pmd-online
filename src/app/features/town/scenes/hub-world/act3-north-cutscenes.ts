@@ -9,14 +9,14 @@ import { ACT3_SQUARE_CAST, nibNameplate } from './act3-square-cutscenes';
  * §10.1). The boss floors are Keeper scenes (`keeper-scenes.act3.ts`); these
  * are the scenes between them:
  *
- * - A3-4b "Return to sender": the stash goes home, a montage over black (the
- *   return jobs are not board missions yet, §14.1).
+ * - A3-4b "Return to sender": the stash goes home, a montage over the pond
+ *   in the morning (the return jobs are not board missions yet, §14.1).
  * - A3-4c "The worst oath": Team Rascal at the guild desk (the guild station
  *   plays it, `openGuildStation`).
  * - A3-4e "The grief talk": that night, under a night grade (no plot set at
  *   night); the lead-in reads `yveltal-question`.
- * - A3-7a "The Observatory": Team Alakazam's camp in the snow, over black
- *   (no Observatory map, §14 item 2). Opens the two dragon doors.
+ * - A3-7a "The Observatory": Team Alakazam's camp in the snow, over its
+ *   painting from the square (§14 item 2). Opens the two dragon doors.
  * - A3-7c "Charizard goes": at dawn; one line reads the dragon.
  * - A3-7e "The Map": the summit, over a grey blizzard; Alakazam is
  *   Silenced mid-sentence (the box shows his unfinished line again under
@@ -193,7 +193,7 @@ function linesFor(ctx: Act2SquareContext, nibName = 'Nib'): (table: readonly Sce
     return castLines(ctx.script.with({ nib: nibName }), castFor(nibName), ctx.speciesName);
 }
 
-/** A3-4b: the stash goes home, one keepsake at a time, over the pond in the morning (black without it). */
+/** A3-4b: the stash goes home, one keepsake at a time, over the pond in the morning. */
 export async function playReturnToSender(ctx: Act2SquareContext, opts: { nibName: string }): Promise<void> {
     const say = linesFor(ctx, opts.nibName);
     const L = ACT3_NORTH_LINES.returns;
@@ -240,7 +240,7 @@ export async function playGriefTalk(ctx: Act2SquareContext, opts: { question: st
     }
 }
 
-/** A3-7a: the camp in the snow, over black with a white flare. Opens both dragon doors. */
+/** A3-7a: the camp in the snow, over its painting with a white flare. Opens both dragon doors. */
 export async function playObservatory(ctx: Act2SquareContext): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT3_NORTH_LINES.observatory;
@@ -277,7 +277,7 @@ export async function playCharizardGoes(ctx: Act2SquareContext, opts: { dragon: 
 }
 
 /**
- * A3-7e: the summit, over black and graypatch grey; wind only. Alakazam is
+ * A3-7e: the summit, over the sky of wells and graypatch grey; wind only. Alakazam is
  * Silenced mid-sentence: his last line stops on "about", and the same box
  * comes back under the ▯▯▯ nameplate, still unfinished. Then the walk home
  * the act card sits over (the hub opens the card after this resolves).

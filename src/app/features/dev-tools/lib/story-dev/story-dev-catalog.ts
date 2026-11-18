@@ -272,7 +272,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act2.epilogue.saltlight': {
         chapter: 'A2-5e',
         title: 'Ampharos goes to Saltlight',
-        scene: 'Landing arrival after the act card, told over black (no Saltlight map).',
+        scene: 'Landing arrival after the act card, told over the Saltlight painting.',
     },    'act3.square-skips': {
         chapter: 'A3-0a',
         title: 'The square skips',
@@ -286,7 +286,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.halfturn': {
         chapter: 'A3-1a',
         title: 'Halfturn',
-        scene: 'Square entry after the Refrain, told over black (no Halfturn map).',
+        scene: 'Square entry after the Refrain, told over the Halfturn painting.',
     },
     'act3.dialga': {
         chapter: 'A3-1b',
@@ -311,7 +311,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.offer': {
         chapter: 'A3-2a',
         title: 'The Hour Before',
-        scene: 'Square entry after both Keepers, over black at dusk; the refusal (personal).',
+        scene: 'Square entry after both Keepers, over the door-of-dusk painting; the refusal (personal).',
     },
     'act3.long-walk': {
         chapter: 'A3-2b',
@@ -326,7 +326,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.stash': {
         chapter: 'A3-3b',
         title: 'The stash',
-        scene: 'Square entry, told over black (no hideout set).',
+        scene: 'Square entry, told over the hideout painting.',
     },
     'act3.soul-dew': {
         chapter: 'A3-3c',
@@ -341,12 +341,12 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.nib': {
         chapter: 'A3-4a',
         title: 'Nib',
-        scene: 'Square entry the morning after Chime, over black; nib-nickname.',
+        scene: 'Square entry the morning after Chime, over the hideout painting; nib-nickname.',
     },
     'act3.return-to-sender': {
         chapter: 'A3-4b',
         title: 'Return to sender',
-        scene: 'Square entry after A3-4a, a montage over black; the M shell to Whiscash.',
+        scene: 'Square entry after A3-4a, a montage over the pond; the M shell to Whiscash.',
     },
     'act3.worst-oath': {
         chapter: 'A3-4c',
@@ -406,7 +406,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.the-road-north': {
         chapter: 'A3-7a',
         title: 'The Observatory',
-        scene: 'Square entry after Arceus, over black (no Observatory map).',
+        scene: 'Square entry after Arceus, over the Observatory painting.',
     },
     'act3.reshiram': {
         chapter: 'A3-7b',
@@ -450,12 +450,12 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act4.harrowfield': {
         chapter: 'A4-1a',
         title: 'Harrowfield',
-        scene: 'Square entry after Two seats, over black (no Harrowfield map); the shrine carrot is this beat.',
+        scene: 'Square entry after Two seats, over the Harrowfield painting; the shrine carrot is this beat.',
     },
     'act4.calyrex': {
         chapter: 'A4-1b',
         title: 'Calyrex and the crossing',
-        scene: 'Apple Woods boss floor, a 20-floor story descent: the steeds, the meal, the little dance, the crossing over black; crossing-reply. Personal.',
+        scene: 'Apple Woods boss floor, a 20-floor story descent: the steeds, the meal, the little dance, the crossing over plain black; crossing-reply. Personal.',
     },
     'act4.hold-it': {
         chapter: 'A4-1c',
@@ -470,7 +470,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act4.lastlight': {
         chapter: 'A4-2a',
         title: 'Lastlight',
-        scene: 'Square entry after Hold it for me, over black (no Lastlight map).',
+        scene: 'Square entry after Hold it for me, over the Lastlight painting.',
     },
     'act4.okidogi': {
         chapter: 'A4-2b',
@@ -490,7 +490,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act4.masks': {
         chapter: 'A4-2',
         title: 'Kirlia and the three masks',
-        scene: 'Square entry after the third Path, over black.',
+        scene: 'Square entry after the third Path, over the Lastlight painting.',
     },
     'act4.ogerpon': {
         chapter: 'A4-3a',
@@ -540,7 +540,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act4.three-seats': {
         chapter: 'A4-6b',
         title: 'Three seats',
-        scene: 'Square entry after the farewell, the hill over black; the Return follows when due.',
+        scene: 'Square entry after the farewell, the hill at dusk; the Return follows when due.',
     },
     'act4.return': {
         chapter: 'A4-6c',
@@ -550,7 +550,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'epilogue.names': {
         chapter: 'A4-7a',
         title: 'Names, out loud',
-        scene: 'Square entry, the guild hall over black; Nib\'s name back.',
+        scene: 'Square entry, over the guild hall painting; Nib\'s name back.',
     },
     'epilogue.post': {
         chapter: 'A4-7b',
@@ -560,7 +560,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'epilogue.evensong': {
         chapter: 'A4-7c',
         title: 'Evensong',
-        scene: 'Square entry, the Partner\'s town at dusk over black; blank-lantern.',
+        scene: 'Square entry, over the Partner\'s town at dusk; blank-lantern.',
     },
     'epilogue.well': {
         chapter: 'A4-7d',

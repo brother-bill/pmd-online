@@ -158,7 +158,7 @@ async function stageInPainting(
     return actor;
 }
 
-/** A2-3d: the Clash at the Sealed Coast, over its painting with the three on it (plain black without it). */
+/** A2-3d: the Clash at the Sealed Coast, over its painting with the three on it. */
 export async function playClash(ctx: Act2SquareContext): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT2_SHORE_LINES.clash;

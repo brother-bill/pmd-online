@@ -115,10 +115,11 @@ export const HO_OH_FIRST: KeeperSceneSpec = {
     reward: { money: 1000, key: 'story.keeper.ho-oh.first.reward' },
     // Lugia's cameo (doc 68 §2.3): two Keepers who have not spoken in a
     // lifetime, and neither says anything. Told over the summit's view of the
-    // sea, Lugia's own sprite gliding small and far below (art pass 2).
+    // sea, Lugia's own sprite gliding small and far below (art pass 2), over
+    // the sea of clouds and above the story box the whole way.
     after: [
         { black: true, backdrop: 'faraway-sea' },
-        { cameo: { species: 'Lugia', at: { x: 296, y: 150 }, to: { x: 150, y: 132 }, ms: 7000, scale: 0.45 } },
+        { cameo: { species: 'Lugia', at: { x: 300, y: 118 }, to: { x: 170, y: 104 }, ms: 7000, scale: 0.45 } },
         narrator('story.keeper.ho-oh.first.after.1'),
         { black: false },
         narrator('story.keeper.ho-oh.first.after.2'),

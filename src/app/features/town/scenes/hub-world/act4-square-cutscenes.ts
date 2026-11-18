@@ -1,7 +1,7 @@
 import type { ActCompleteData } from '../../../story/ui/dialog/act-complete-dialog/act-complete-dialog.component';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { BOSS_ENDING_BGM } from '../../../../shared/config/music-registry';
-import { castLines, lightScene, overBlack, sceneLine, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { castLines, lightScene, sceneLine, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop, placeStoryProp, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
 import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { Act2SquareContext } from './act2-square-cutscenes';
@@ -16,13 +16,13 @@ import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/k
  *   staged Tyranitar yet, and the guest ally (doc 71 §15 item 5) is not
  *   built, so the scene ends as doc 71 §3 trims it (Tyranitar stays on the
  *   stone) after the map, without "Come with us".
- * - A4-1a "Harrowfield": over black (no Harrowfield map, §15 item 2). The
+ * - A4-1a "Harrowfield": over the Harrowfield painting (§15 item 2). The
  *   shrine carrot is the beat having played.
  * - A4-1c "Hold it for me": that night, under a night grade, to "At the End
  *   of the Day" (§12).
- * - A4-2a "Lastlight": over black (no Lastlight map, §15 item 2).
+ * - A4-2a "Lastlight": over the Lastlight painting (§15 item 2).
  * - Kirlia and the three masks, after the third Path: over Lastlight's
- *   painting, the masks laid on the road (black without it).
+ *   painting, the masks laid on the road.
  *
  * Part 2 (doc 71 §7, §9, §10):
  * - A4-4b "The walk to the gate": the town, a line each, on the game day
@@ -33,8 +33,11 @@ import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/k
  *   sprite, the hill over its painting with the tail flame, Vow 3's echo; then
  *   the act card (`ACT4_COMPLETE_CARD`).
  * - The epilogue (A4-7a to A4-7d): Nib's name (over the guild hall
- *   painting), the post (`chime-post`), Evensong (over black, the fallback the
- *   doc names), and Ho-Oh at the well at dusk.
+ *   painting), the post (`chime-post`), Evensong (over the Partner's town at
+ *   dusk), and Ho-Oh at the well at dusk.
+ *
+ * Every painting is on the CDN (`story-backdrops.ts`); plain black shows only
+ * while one fails to load.
  *
  * Every line is a key in `ACT4_SQUARE_LINES` (the story browser's Script
  * tab imports it). The context is Act 2's (`Act2SquareContext`).
@@ -315,20 +318,20 @@ function linesFor(ctx: Act2SquareContext): (table: readonly SceneLine[]) => Stor
 }
 
 /**
- * Tell a scene over black, as Act 3 tells Halfturn: the lines, then the black
- * lifts. With `backdrop`, the place's painting shows in the black when it has
- * loaded (`story-backdrops.ts`); plain black otherwise.
+ * Tell a scene over the place's painting, as Act 3 tells Halfturn: the
+ * lines, then the painting lifts (`story-backdrops.ts`; plain black only
+ * when it fails to load).
  */
-async function toldOverBlack(
+async function toldOverBackdrop(
     ctx: Act2SquareContext,
     blocks: readonly (readonly SceneLine[])[],
-    backdrop?: StoryBackdrop,
+    backdrop: StoryBackdrop,
     dress?: (held: HeldBlack, block: number) => void,
 ): Promise<void> {
     const say = linesFor(ctx);
     const still = ctx.reducedMotion();
     const inMs = still ? 0 : 600;
-    const black = backdrop ? await overBackdrop(ctx.scene, backdrop, inMs) : await overBlack(ctx.scene, inMs);
+    const black = await overBackdrop(ctx.scene, backdrop, inMs);
     try {
         for (const [i, block] of blocks.entries()) {
             // Props laid on the painting as a block opens (fire and forget: a slow prop never holds a line).
@@ -357,10 +360,10 @@ export async function playTwoSeats(ctx: Act2SquareContext): Promise<void> {
     }
 }
 
-/** A4-1a: Harrowfield, over its backdrop (black without it); the shrine carrot. */
+/** A4-1a: Harrowfield, over its painting; the shrine carrot. */
 export function playHarrowfield(ctx: Act2SquareContext): Promise<void> {
     const L = ACT4_SQUARE_LINES.harrowfield;
-    return toldOverBlack(ctx, [L.open, L.carrot, L.village], 'harrowfield');
+    return toldOverBackdrop(ctx, [L.open, L.carrot, L.village], 'harrowfield');
 }
 
 /** A4-1c: "Hold it for me", that night. */
@@ -379,16 +382,17 @@ export async function playHoldIt(ctx: Act2SquareContext): Promise<void> {
     }
 }
 
-/** A4-2a: Lastlight, over its backdrop (black without it); Kirlia's board. */
+/** A4-2a: Lastlight, over its painting; Kirlia's board. */
 export function playLastlight(ctx: Act2SquareContext): Promise<void> {
     const L = ACT4_SQUARE_LINES.lastlight;
-    return toldOverBlack(ctx, [L.open, L.lamp, L.board], 'lastlight');
+    return toldOverBackdrop(ctx, [L.open, L.lamp, L.board], 'lastlight');
 }
 
 /** Where the three masks lie before Kirlia's board on Lastlight's road (painting px): stone-grey, blue, red, as the line names them. */
 export const MASKS_ON_THE_ROAD = [
-    // Clear of the story box, which covers the painting's bottom fifth.
-    { prop: 'maskCornerstone', at: { x: 52, y: 126 } },
+    // On the road's pale stones, above the story box (the painting's bottom
+    // quarter); `story-backdrop-anchors.spec.ts` reads the pixels.
+    { prop: 'maskCornerstone', at: { x: 58, y: 126 } },
     { prop: 'maskWellspring', at: { x: 76, y: 128 } },
     { prop: 'maskHearthflame', at: { x: 100, y: 126 } },
 ] as const;
@@ -396,10 +400,10 @@ export const MASKS_ON_THE_ROAD = [
 /** Kirlia's board on Lastlight's road (painting px), behind the masks. */
 export const LASTLIGHT_BOARD_AT = { x: 76, y: 98 } as const;
 
-/** After the third Path: Kirlia and the three masks, over Lastlight (black without it), the masks laid on the road. */
+/** After the third Path: Kirlia and the three masks, over Lastlight, the masks laid on the road. */
 export function playMasks(ctx: Act2SquareContext): Promise<void> {
     const L = ACT4_SQUARE_LINES.masks;
-    return toldOverBlack(ctx, [L.open, L.talk], 'lastlight', (held, block) => {
+    return toldOverBackdrop(ctx, [L.open, L.talk], 'lastlight', (held, block) => {
         if (block !== 0) return;
         void placeStoryProp(ctx.scene, held, 'lastlightBoard', LASTLIGHT_BOARD_AT, { inMs: 300 });
         for (const [i, mask] of MASKS_ON_THE_ROAD.entries()) {
@@ -425,10 +429,10 @@ export async function playWalk(ctx: Act2SquareContext, opts: { tookEmber: boolea
     }
 }
 
-/** A4-6b, mid-credits: the hill at dusk, over its painting (black without it); `alakazam-charter`. */
+/** A4-6b, mid-credits: the hill at dusk, over its painting; `alakazam-charter`. */
 export function playThreeSeats(ctx: Act2SquareContext, opts: { paidCharter: boolean }): Promise<void> {
     const L = ACT4_SQUARE_LINES.threeSeats;
-    return toldOverBlack(ctx, [L.open, L.talk, ...(opts.paidCharter ? [L.pay] : []), L.close], 'hill-dusk');
+    return toldOverBackdrop(ctx, [L.open, L.talk, ...(opts.paidCharter ? [L.pay] : []), L.close], 'hill-dusk');
 }
 
 /** The Vow 3 answer the hill echoes, or null for a save that never answered. */
@@ -436,8 +440,8 @@ export type ThirdVow = (typeof THIRD_VOW_OPTIONS)[number];
 
 /**
  * A4-6c, the act's last scene: the well's voices at dusk, the bell from the
- * hill path, then the hill (over black, a tail flame on the ridge as a
- * flare), Vow 3's echo and the little dance. The rising subtitles are
+ * hill path, then the hill (over its painting, a tail flame on the ridge as
+ * a flare), Vow 3's echo and the little dance. The rising subtitles are
  * story boxes (doc 71 §15 item 13: several on screen at once is not built).
  */
 export async function playReturn(
@@ -448,7 +452,7 @@ export async function playReturn(
     const L = ACT4_SQUARE_LINES.return;
     const still = ctx.reducedMotion();
     const light = lightScene(ctx.scene, 'dusk', { reducedMotion: still });
-    let black: Awaited<ReturnType<typeof overBlack>> | null = null;
+    let black: HeldBlack | null = null;
     try {
         await ctx.say(say(L.open));
         await ctx.say(say([...L.voices, ...(opts.raikouWaiting ? L.raikouWaiting : L.raikouRunning), ...L.voicesEnd]));
@@ -472,10 +476,10 @@ export async function playReturn(
     }
 }
 
-/** A4-7a: Nib's name, said by everyone, over the guild hall (black without it). */
+/** A4-7a: Nib's name, said by everyone, over the guild hall. */
 export function playNames(ctx: Act2SquareContext, opts: { hadNickname: boolean }): Promise<void> {
     const L = ACT4_SQUARE_LINES.names;
-    return toldOverBlack(ctx, [L.open, L.call, L.nib, ...(opts.hadNickname ? [L.nickname] : []), L.gang], 'guild-hall');
+    return toldOverBackdrop(ctx, [L.open, L.call, L.nib, ...(opts.hadNickname ? [L.nickname] : []), L.gang], 'guild-hall');
 }
 
 /** `chime-verdict` (doc 70 A3-3d), as the post reads it. */
@@ -505,12 +509,16 @@ export async function playPost(ctx: Act3SquareContext, opts: { verdict: ChimeVer
     }
 }
 
-/** Where Evensong's lamps light on the town painting (painting px), nearest first. */
+/**
+ * Where Evensong's lamps light on the town painting (painting px), nearest
+ * first: the lane's verge, then the lane up to the tower's plaza, all above
+ * the story box (`story-backdrop-anchors.spec.ts` reads the pixels).
+ */
 export const EVENSONG_LAMPS = [
-    { x: 150, y: 156 },
-    { x: 172, y: 140 },
-    { x: 190, y: 128 },
-    { x: 214, y: 120 },
+    { x: 184, y: 132 },
+    { x: 192, y: 127 },
+    { x: 202, y: 122 },
+    { x: 224, y: 118 },
 ] as const;
 
 /** `blank-lantern` (doc 68 A2-4b), as Evensong reads it. */
@@ -518,9 +526,8 @@ export type BlankLanternAnswer = 'name' | 'song' | 'fit';
 
 /**
  * A4-7c: the Partner's town at dusk. No Evensong district yet (doc 71 §15
- * item 14): told over the town's dusk backdrop (`partner-town-dusk`; black
- * when it has not loaded, the fallback the doc names), to "Goodnight" from
- * the tower.
+ * item 14): told over the town's dusk painting (`partner-town-dusk`), to
+ * "Goodnight" from the tower.
  */
 export async function playEvensong(ctx: Act4SquareContext, opts: { lantern: BlankLanternAnswer | null }): Promise<void> {
     const say = linesFor(ctx);

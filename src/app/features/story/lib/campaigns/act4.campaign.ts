@@ -31,7 +31,7 @@
  * each boss beat here caps its dungeon's run while it is due.
  *
  * **Built** (part 1, 2026-11-03): Movements 0 to 3. The square plays A4-0a,
- * Harrowfield and Lastlight over black, "Hold it for me" at night and
+ * Harrowfield and Lastlight over their paintings, "Hold it for me" at night and
  * Kirlia's masks (`act4-square-cutscenes.ts`); the boss floors Calyrex (the
  * crossing), Enamorus, the Loyal Three, Ogerpon and Terapagos
  * (`keeper-scenes.act4.ts`).
@@ -254,9 +254,9 @@ export const ACT4_CAMPAIGN = defineCampaign({
         square(B.twoSeats, beat(ACT4_TWO_SEATS_AFTER), 30, { key: true, dismissible: false }),
 
         // ─── Movement 1: The Forgotten King ───
-        // A4-1a (E, trimmable): Harrowfield and the shrine carrot. No
-        // Harrowfield map yet (doc 71 §15 item 2): told over black from the
-        // square. The beat having played IS the carrot (A4-1b reads it).
+        // A4-1a (E, trimmable): Harrowfield and the shrine carrot, told from
+        // the square over the Harrowfield painting (doc 71 §15 item 2). The
+        // beat having played IS the carrot (A4-1b reads it).
         square(B.harrowfield, M0_DONE, 60, { required: false }),
         // A4-1b (S, core, key, PERSONAL): Calyrex, the meal, the little
         // dance, the crossing, `crossing-reply`. Story descent, 20 floors.
@@ -267,7 +267,7 @@ export const ACT4_CAMPAIGN = defineCampaign({
         storyBoss(B.enamorus, 'tiny-meadow', M0_DONE, { required: false }),
 
         // ─── Movement 2: Chains ───
-        // A4-2a (E, trimmable): Lastlight. No map yet: told over black.
+        // A4-2a (E, trimmable): Lastlight, told over its painting from the square.
         square(B.lastlight, M1_DONE, 60, { required: false }),
         // A4-2b to A4-2d (S, core, key): a chain snaps on each Path, any
         // order; `loyal-mercy-<name>` after each.
@@ -275,7 +275,7 @@ export const ACT4_CAMPAIGN = defineCampaign({
         storyBoss(B.munkidori, 'side-path', M1_DONE, { key: true }),
         storyBoss(B.fezandipiti, 'forest-path', M1_DONE, { key: true }),
         // Kirlia at Lastlight after the third, with the three masks: the
-        // bridge to Uproar Forest. Over black, trimmable.
+        // bridge to Uproar Forest. Over the Lastlight painting, trimmable.
         square(B.masks, ACT4_M2_DONE, 80, { required: false }),
 
         // ─── Movement 3: The Ogre's Masks ───

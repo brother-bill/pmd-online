@@ -39,8 +39,10 @@ out in docs 70 and 71; §1 here keeps only their outline.
   multiplayer rooms.
 - **Cutscenes use what we have**: the day/night/evening cycle, fades to
   black over ambient sound, the title screen's legendary animations, the
-  camp and friend-area paintings. Where art is missing, a black screen with
-  narrated subtitles is acceptable.
+  camp and friend-area paintings. Where a place has no map, a painting of
+  it with narrated subtitles (the story backdrops, §3.2; all fifteen on the
+  CDN since 2026-11-18). Plain black is left only where a beat chooses it
+  (the cold open's format) or a painting fails to load.
 - **Sound**: ElevenLabs for ambience and scene sound (waves, leaves, springs,
   lava, wind), not for move effects.
 - **Square Remembers order**: charter, then chat badge and plot, then pond
@@ -671,7 +673,7 @@ item 16).
 - `act2.sea.partner.1`: (quietly) I've never heard it from here. It was always just… flat.
 - `act2.sea.partner.2`: …It's loud. I like it loud.
 
-**A2-1a, Saltlight (told over black)**
+**A2-1a, Saltlight (told over the `saltlight-dusk` painting)**
 
 - `act2.saltlight.open.1`: Up the coast from the Landing, where the cliffs bend, there is a lighthouse called Saltlight.
 - `act2.saltlight.open.2`: From the end of the pier, at dusk, you can just see it.
@@ -1226,7 +1228,7 @@ lines, by key (under `story.`), for review.
 - `keeper.groudon.revisit.intro.1`: GRAH. You. The shore's holding. Not that I care.
 - `keeper.groudon.revisit.outro.1`: Good. Again sometime. Not soon.
 
-**A2-3d, the Clash (told over black)**
+**A2-3d, the Clash (told over the `sealed-coast-clash` painting)**
 
 - `act2.clash.apart.1`: Kyogre sinks without a word. Groudon stomps off inland. Neither looks back, and the rain and the sun stop fighting.
 - `act2.clash.apart.2`: Rayquaza goes back up into the cloud without once looking at you.
@@ -1661,10 +1663,12 @@ graypatch `wash`), `story-runs.config.ts` (the Back Lanes),
 `base/story-staging.ts` (line tables, dawn/dusk/night tint, rain, a black
 screen with a flare). What is still missing, as TODOs:
 
-- **TODO (item 2): the Saltlight map.** Until it exists A2-1a is told over
-  black from the Landing, the visit after the sea sound. When the map
-  lands, move the beat's home to its descriptor and stage Lanturn on the
-  lighthouse; the line table (`ACT2_LANDING_LINES.saltlight`) carries over.
+- **TODO (item 2): A2-1a's home on the Saltlight map.** The map exists
+  (`SaltlightScene`, art pass 1 and 2 below), and A2-1a is told from the
+  Landing, the visit after the sea sound, over the `saltlight-dusk`
+  painting (published 2026-11-18). Still owed: move the beat's home to the
+  map's descriptor and stage Lanturn on the lighthouse; the line table
+  (`ACT2_LANDING_LINES.saltlight`) carries over.
 - **Done (item 5b, art pass 2, 2026-11-04): the back lanes' own look.**
   The chase wears `BackLanes`, a night tileset composed into the DTEF
   layout from PixelLab textures (rooftops for walls, lit house fronts where
@@ -1708,11 +1712,13 @@ half) and the old well ends on the act-complete card. The
 `act2.rayquaza-summons` beat is gone: Legendary Island opens on
 `act2.clash`. What is still missing, as TODOs:
 
-- **TODO (item 3): the Clash staging.** There is no Sealed Coast map and
-  the title film is a video, so A2-3d is told over black with flares and
-  a shake. When a coast map and stageable Groudon, Kyogre and Rayquaza
-  exist, stage it there; the line table (`ACT2_SHORE_LINES.clash`)
-  carries over.
+- **Done (item 3, art pass 2): the Clash staging.** There is no walkable
+  Sealed Coast map and the title film is a video, so A2-3d is told over the
+  `sealed-coast-clash` painting (published 2026-11-18) with flares and a
+  shake, the three's own sprites pinned on it (`CLASH_STAGING`: Kyogre in
+  the surf, Groudon on the rocks, Rayquaza down the light). A walkable
+  coast is still not planned; the line table (`ACT2_SHORE_LINES.clash`)
+  would carry over.
 - **TODO (item 7): the Old Well's look.** No art was made: the well is a
   narrated place at the crossroads stone, gray until day 7 only in words.
   It needs a POI sprite in the square and the "gray until Movement 4"
@@ -1743,7 +1749,7 @@ half) and the old well ends on the act-complete card. The
   `act2.complete` (`act2-epilogue.campaign.ts`), so it plays after the act
   card: the Kecleon brothers' dinner on the next square entry
   (`hub-world/act2-kecleon-dinner.ts`), and Ampharos at Saltlight on the
-  next Landing arrival, told over black as A2-1a is
+  next Landing arrival, told over the Saltlight painting as A2-1a is
   (`district/act2-saltlight-epilogue.ts`; never pushed, the square nudges).
   Persian's water rights close the dinner. Not required for Act 2. The
   Story page lists it as "The Toll: Epilogue". Spec: `act2-epilogue.spec.ts`.
@@ -1799,7 +1805,7 @@ plus reuse, 160 plan generations, $0 of credits):**
     the Saltlight backdrop); moving their home to `SaltlightScene` and
     staging Lanturn on the lighthouse is the next step. No region board, no
     region dungeon doors, no animated region icons yet.
-- **Backdrops for the over-black beats** (`base/story-backdrops.ts`):
+- **Backdrops for the over-black beats** (`features/story/scenes/story-backdrops.ts`):
   `overBackdrop(scene, name)` loads `feature/story/<name>.png` and draws it
   over `overBlack`'s black, under its flares; a painting that is missing or
   slow (2.5 s) leaves the plain black, so nothing depends on it. Wired:
@@ -1807,10 +1813,9 @@ plus reuse, 160 plan generations, $0 of credits):**
   (`sealed-coast-clash`, item 3), A3-1a (`halfturn`), A3-2a
   (`door-of-dusk`), A3-3b and A3-4a (`hideout`), A3-7a (`observatory`),
   the map (`sky-of-wells`), A4-1a (`harrowfield`), A4-2a (`lastlight`),
-  A4-7c Evensong (`partner-town-dusk`). Made but **not yet wired**:
-  `inverted-world` (Giratina, doc 70 item 11, a Keeper scene). The hill
-  (A4-6b, A4-6c), the masks and Nib's names stay over plain black: no
-  painting for them yet.
+  A4-7c Evensong (`partner-town-dusk`). `inverted-world` (Giratina, doc 70
+  item 11) was made here and wired in art pass 2, and the hill, the masks
+  and Nib's names got their paintings there too (below).
 - **The Old Well** (item 7): `objects/Well_Old` drawn on the crossroads
   stone's east half (`hub-world/square-old-well.ts`), hidden until
   `act2.team-alakazam`, a pre-baked gray copy (`Well_Old_Gray`) until
@@ -1822,12 +1827,16 @@ plus reuse, 160 plan generations, $0 of credits):**
 - **Not made:** Lugia's cameo staging, stageable
   Groudon/Kyogre/Rayquaza for the Clash (the backdrop stands in).
 
-**Upload (the owner's step; nothing above is on the CDN yet).** The files
+**Upload (the owner's step).** The fifteen `feature/story/` paintings of
+both passes were published on 2026-11-18 and all answer 200
+(`docs/reference/story-backdrops/`: the allowlist with each sha256, the
+native PNGs; `pnpm run audit:story-backdrops` checks the CDN against it).
+This section does not record the objects, the region painting or `ui/`. The files
 are staged in `~/pokemon-assets/pipeline/staging-story-2026-11/` (17 object
 sheets with their atlas JSON, the objects manifest merged onto the live one,
 11 backdrops, 1 region painting). Until they are uploaded the game draws the
 maps without their props, the square without its well, and the beats over
-black. To see them first: `python3 ~/pokemon-assets/pipeline/bin/overlay_cdn.py
+black (the backdrops' half of that is gone since 2026-11-18). To see them first: `python3 ~/pokemon-assets/pipeline/bin/overlay_cdn.py
 ~/pokemon-assets/pipeline/staging-story-2026-11 8790` (staged files win,
 everything else is proxied from the CDN) and open
 `http://localhost:4201/?assets=http://localhost:8790`. Then:
@@ -1850,7 +1859,7 @@ re-merge the manifest before uploading it.
 the staged props, pixel type icons; PixelLab plan generations only):**
 
 - **Every story beat that was told over plain black now has a painting**
-  (`base/story-backdrops.ts`), staged beside pass 1's in
+  (`features/story/scenes/story-backdrops.ts`), staged beside pass 1's in
   `feature/story/`: `guild-hall` (A4-7a Nib's name, and A4-6a's credits,
   "the guild, some time later"), `hill-dusk` (A4-6b and the Return's hill,
   A4-6c), `pond-morning` (A3-4b, the stash going home), `faraway-sea` (Ho-Oh's
@@ -1858,10 +1867,17 @@ the staged props, pixel type icons; PixelLab plan generations only):**
   Giratina painting (`inverted-world`, doc 70 item 11) is wired. Plain black
   is left only where the doc chose it: the crossing and the hero
   remembering (A4-1b, A4-5c, the cold open's format, "nothing named, nothing
-  shown"), and the told-over-black helper's fallback for a painting that
-  has not loaded. `story-backdrops.spec.ts` holds both: every painting a
-  scene names is served, every one served is shown, and no other
-  `overBlack` remains.
+  shown"), and the loader's fallback for a painting that fails to load.
+  `story-backdrops.spec.ts` holds both: every painting a scene names is
+  served, every one served is shown, and no scene calls `overBlack` itself
+  (since 2026-11-18 the Act 4 told-beat helper takes its painting as a
+  required argument, `toldOverBackdrop`). It also holds `STORY_BACKDROPS`
+  equal to the committed upload allowlist and native PNGs
+  (`docs/reference/story-backdrops/`), and
+  `story-backdrop-anchors.spec.ts` holds every pinned prop or actor on its
+  painting's floor (a flier in the air, Kyogre in the surf), above the
+  story box. The painting is drawn at a whole number of canvas pixels per
+  painting pixel (`wholePixelCoverScale`).
 - **The Keeper engine's black can hold a painting** (`{ black: true,
   backdrop }`), and two directions joined it: `{ prop }` (a staged object
   in front of the Keeper, ahead of the hero, over the hero's head, or on
@@ -1905,7 +1921,8 @@ aws s3 cp objects/manifest.json s3://pmd-online-images/objects/manifest.json --p
 ```
 
 Then purge `objects/manifest.json`, `ui/type-icons.png` and the four new
-`feature/story/` paintings (dev clients may have cached their 404s).
+`feature/story/` paintings (dev clients may have cached their 404s). The
+four paintings were published with the rest on 2026-11-18.
 
 ### §3.3 Sound (ElevenLabs)
 
@@ -2273,8 +2290,8 @@ owner may revisit:
   leaks.
 - **The café is Spinda's Café** in the Guild Grounds (doc 45), so the "café's
   Marowak" in A2-2a is Spinda.
-- **Saltlight plays over black from the Landing**, after the sea sound
-  (§3.2 TODO).
+- **Saltlight plays from the Landing**, after the sea sound (§3.2 TODO),
+  over the `saltlight-dusk` painting since it was published (2026-11-18).
 - **The chase is a story run** with its own id: solo, no quicksave, no SOS,
   no clear record, no first-clear reward. The heist ends on "after them?"
   (now, or later); each square entry after a "later" asks again until the
@@ -2293,8 +2310,10 @@ owner may revisit:
 - **Wish Cave on day 7 is a pass, not a fight**: Jirachi walks the cave as a
   guest and the boss floor ends in its scene. A revisit fights "Jirachi's
   dream" instead.
-- **The Clash is told over black** (§3.2 TODO): there is no coast map and
-  the title film is a video.
+- **The Clash is told over a painting** (§3.2): there is no coast map and
+  the title film is a video. Over black when this was decided; over the
+  `sealed-coast-clash` painting with the three's sprites since art pass 2
+  and the 2026-11-18 upload.
 - **The old well is a narrated place at the crossroads stone** (no art).
   Its Charter row is listed from Team Alakazam's visit and remembered by
   day 7; the well scene writes the row's beat.
@@ -2330,8 +2349,9 @@ the owner may revisit:
   Saltlight the next Landing arrival (nudged, never pushed).
 - **The Kecleon dinner plays for every save** until the `kecleon-messages`
   board quest exists to gate it.
-- **Ampharos at Saltlight is told over black from the Landing**, the A2-1a
-  staging, and the lamp holds past the second bell.
+- **Ampharos at Saltlight is told from the Landing**, the A2-1a staging
+  (over the `saltlight-dusk` painting), and the lamp holds past the second
+  bell.
 - **The festival crowd speaks in the festival scene**, not the hub chatter:
   the square's station keepers are not standing on the pier to say an
   overhead line, and the chatter's keys live under `story.chatter.*`.

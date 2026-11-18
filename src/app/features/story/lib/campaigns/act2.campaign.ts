@@ -187,8 +187,8 @@ export const ACT2_CAMPAIGN = defineCampaign({
         // ─── Movement 1: Wings of Every Color ───
         {
             // A2-1a (E): Saltlight, the lighthouse that goes out by the second bell.
-            // No Saltlight map yet (doc 68 §3.2): told over black from the
-            // Landing, the visit after the sea sound (`act2-landing-cutscenes.ts`).
+            // Told over the Saltlight painting from the Landing, the visit after
+            // the sea sound (`act2-landing-cutscenes.ts`; doc 68 §3.2).
             id: 'act2.saltlight',
             requires: beat('act2.sea-sound'),
             home: { kind: 'district', id: Scenes.DistrictSouth },
