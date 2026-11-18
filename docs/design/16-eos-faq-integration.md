@@ -137,12 +137,14 @@ Two invariants govern all integration:
 **Tier 2 — medium:**
 - ✅ **Evolution data table** (`progression/pmd-evolution.generated.ts`; Luminous
   Spring dialog reads it).
-- 🔶 **IQ skills** — 54/63 wired (see the WIRED ledger atop `iq-skills.ts`; all
+- ✅ **IQ skills** — 62/62 (see the WIRED ledger atop `iq-skills.ts`; all
   owner-side resolution, no protocol events). 2026-07-22: Haggler (hub Kecleon
   buy/sell), Deep Breather (floor-entry PP top-up), and Survivalist's belly cap
-  joined the wired set. Remaining 8 are deliberate skips (no subsystem / no
-  effect / AI already covers the spirit); Nature Gifter's predicate stays
-  parked awaiting party-seed effects. House Avoider IS wired (2026-07-19).
+  joined the wired set. House Avoider IS wired (2026-07-19). 2026-11-18: the
+  last five inert skills (Escapist, Collector, Item Master, Item Catcher,
+  Nature Gifter) got the closest effect on existing mechanics — doc 30 §1.5
+  has each one — so all 62 do something; three of them (Course Checker,
+  Exclusive Move-User, Status Checker) were already how the ally AI behaved.
 - ✅ **Bulletin mission-type variety** (escort / deliver-item / defeat-outlaw on
   the board).
 

@@ -59,6 +59,21 @@ describe('YardPrizeWallComponent', () => {
         expect(chess.querySelector('button')?.getAttribute('aria-disabled')).toBe('true');
     });
 
+    it('lists the prize pieces beside the tables, each priced and buyable', async () => {
+        const { fixture, el, row } = await render({ ...emptyYardRecords(), tickets: 24 });
+        // The list windows its rows; End pulls the window to the last ones.
+        el.querySelector('ul.rows')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+        fixture.detectChanges();
+
+        const bag = row('Punching bag');
+        expect(bag.querySelector('.row-state')?.textContent?.trim()).toBe('24 tickets');
+        expect(bag.querySelector('button')?.getAttribute('aria-disabled')).toBeNull();
+        expect(bag.querySelector('button')?.textContent?.trim()).toBe('Trade');
+        for (const name of ['Bidoof plaque', 'Fish mount', 'Stone lantern']) expect(row(name), name).toBeDefined();
+        // Every row is something the wall can hand over today.
+        expect(el.textContent).not.toContain('not on sale');
+    });
+
     it('marks an owned prize as owned', async () => {
         const { row } = await render({ ...emptyYardRecords(), tickets: 40, prizes: ['yard-table-chess'] });
 

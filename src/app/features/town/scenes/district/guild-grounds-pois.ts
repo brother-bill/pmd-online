@@ -17,8 +17,9 @@ import type { DistrictPoi } from './district-poi';
  * stall row is the swap stall's — and stands clear of every drawn body by
  * `BALANCE.ambientNpcSpacingPx`.
  *
- * The one prop is existing `objects/` art, a walk-over blanket with no
- * footprint. Everything else is a landmark the painting has.
+ * The props are existing `objects/` art: a walk-over blanket with no
+ * footprint, and the log piles that close the two dead-end roads. Everything
+ * else is a landmark the painting has.
  *
  * Free of Phaser and of Angular: `district-pois-content.spec.ts` runs
  * `poi-placement.ts` on every row against `north-obstacles.json`, the way
@@ -107,6 +108,44 @@ export const GUILD_GROUNDS_POIS: readonly DistrictPoi[] = [
                 lines: ['story.district.north.poi.shade-tree.1', 'story.district.north.poi.shade-tree.2'],
                 faceSpeaker: false,
             },
+        },
+    },
+    // The two roads PMDO drew off this map that lead nowhere yet (doc 32 §6
+    // parks the canyon and cliff maps they would reach): a log pile across
+    // each mouth, the way the Landing's side roads are stacked shut. Every
+    // other spot here is a landmark the painting has; these two bring their
+    // own art, from the `objects/` sheets furniture already uses, and their
+    // footprints are what closes the road. `guild-grounds-roads.spec.ts`
+    // holds each frame on the 8px grid, inside the map and clear of the
+    // painted trees and every door, and floods the map to prove the two
+    // ends can no longer be walked to.
+    //
+    // West: the big stack across the road (painted y 564-588) between the
+    // two trees, a small pile under the north tree's trunk closing the grass
+    // above it. Footprints are each pile's lower part, so a walker passing
+    // south of one is drawn in front of it; the gaps they leave against the
+    // trees and each other are 8px, half the walker's 16px body.
+    {
+        id: 'road-west',
+        anchor: { x: 32, y: 576 },
+        props: [
+            { sheet: 'Logs_Stacked', solid: { x: -24, y: -16, w: 48, h: 40 } },
+            { sheet: 'Logs_Small', dx: -12, dy: -36, solid: { x: -12, y: -12, w: 24, h: 24 } },
+        ],
+        inspect: {
+            label: { key: 'story.grounds.road-west.name' },
+            response: { kind: 'talk', lines: ['story.grounds.road-west.1'], faceSpeaker: false },
+        },
+    },
+    // North: one stack across the road where it leaves the top edge, 8px
+    // short of the trees on the left and the hedge row on the right.
+    {
+        id: 'road-north',
+        anchor: { x: 160, y: 24 },
+        props: [{ sheet: 'Logs_Stacked', solid: { x: -24, y: -16, w: 48, h: 40 } }],
+        inspect: {
+            label: { key: 'story.grounds.road-north.name' },
+            response: { kind: 'talk', lines: ['story.grounds.road-north.1'], faceSpeaker: false },
         },
     },
 ];

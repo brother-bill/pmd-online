@@ -4,15 +4,17 @@ import type Phaser from 'phaser';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { emptyGateSnapshot } from '../../../../shared/lib/progression-gate/gate';
-import { isCampaignActive, isCampaignComplete, type StorySnapshot } from '../../../story/lib/campaign';
+import { isCampaignActive, isCampaignComplete, playableBeats, type StorySnapshot } from '../../../story/lib/campaign';
 import { runStoryMoment } from '../../../story/lib/story-director';
 import { emptyCampaignsRecord } from '../../../story/lib/story-record';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../../../story/lib/campaigns';
 import {
     ACT2_EPILOGUE_CAMPAIGN,
+    KECLEON_CUSTOMER_GATE,
     KECLEON_DINNER_BEAT,
     SALTLIGHT_EPILOGUE_BEAT,
 } from '../../../story/lib/campaigns/act2-epilogue.campaign';
+import { ACT3_BEATS, ACT3_CAMPAIGN } from '../../../story/lib/campaigns/act3.campaign';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { ACT2_DINNER_LINES, playKecleonDinner } from './act2-kecleon-dinner';
 import type { Act2SquareContext } from './act2-square-cutscenes';
@@ -77,13 +79,13 @@ describe('Act 2 epilogue campaign (doc 68 A2-5e)', () => {
         expect(isCampaignActive(ACT2_EPILOGUE_CAMPAIGN, snapshotWith(['act2.complete']))).toBe(true);
     });
 
-    it('plays the dinner on the next square entry after the act card, and Saltlight only at the Landing', () => {
-        const done = snapshotWith(['act1.complete', 'act2.complete']);
+    it('plays the dinner on the next square entry after the act card for a Kecleon customer, and Saltlight only at the Landing', () => {
+        const done = snapshotWith(['act1.complete', 'act2.complete', 'square.post-intro']);
         const square = runStoryMoment({ kind: 'hub-enter' }, done, emptyCampaignsRecord(), [ACT2_EPILOGUE_CAMPAIGN]);
         expect(square.due?.beat.id).toBe(KECLEON_DINNER_BEAT);
         expect(square.due?.delivery).toBe('home');
 
-        const afterDinner = snapshotWith(['act2.complete', KECLEON_DINNER_BEAT]);
+        const afterDinner = snapshotWith(['act2.complete', 'square.post-intro', KECLEON_DINNER_BEAT]);
         const squareAgain = runStoryMoment({ kind: 'hub-enter' }, afterDinner, emptyCampaignsRecord(), [ACT2_EPILOGUE_CAMPAIGN]);
         expect(squareAgain.due).toBeNull();
         expect(squareAgain.nudgeKeys).toEqual(['story.campaign.nudge.saltlight-epilogue']);
@@ -92,8 +94,31 @@ describe('Act 2 epilogue campaign (doc 68 A2-5e)', () => {
         expect(landing.due?.beat.id).toBe(SALTLIGHT_EPILOGUE_BEAT);
     });
 
-    it('completes once both scenes have played', () => {
+    it('gates the dinner on the trade post, the save\'s record of being a Kecleon customer', () => {
+        expect(KECLEON_CUSTOMER_GATE).toEqual({ kind: 'beat', beat: 'square.post-intro' });
+        const stranger = snapshotWith(['act1.complete', 'act2.complete']);
+        const square = runStoryMoment({ kind: 'hub-enter' }, stranger, emptyCampaignsRecord(), [ACT2_EPILOGUE_CAMPAIGN]);
+        expect(square.due).toBeNull();
+    });
+
+    it("puts a customer's dinner before Act 3's opener, and drops it once that opener played without it", () => {
+        const campaigns = [ACT2_EPILOGUE_CAMPAIGN, ACT3_CAMPAIGN];
+        const customer = snapshotWith(['act1.complete', 'act2.complete', 'square.post-intro']);
+        expect(runStoryMoment({ kind: 'hub-enter' }, customer, emptyCampaignsRecord(), campaigns).due?.beat.id).toBe(KECLEON_DINNER_BEAT);
+        const fed = snapshotWith(['act1.complete', 'act2.complete', 'square.post-intro', KECLEON_DINNER_BEAT]);
+        expect(runStoryMoment({ kind: 'hub-enter' }, fed, emptyCampaignsRecord(), campaigns).due?.beat.id).toBe(ACT3_BEATS.squareSkips);
+
+        // Never a customer: Act 3 opens without the dinner, and a trade post
+        // opened after that does not bring the dinner back.
+        const stranger = snapshotWith(['act1.complete', 'act2.complete']);
+        expect(runStoryMoment({ kind: 'hub-enter' }, stranger, emptyCampaignsRecord(), campaigns).due?.beat.id).toBe(ACT3_BEATS.squareSkips);
+        const lateCustomer = snapshotWith(['act1.complete', 'act2.complete', ACT3_BEATS.squareSkips, 'square.post-intro']);
+        expect(playableBeats(ACT2_EPILOGUE_CAMPAIGN, lateCustomer).map(b => b.id)).not.toContain(KECLEON_DINNER_BEAT);
+    });
+
+    it('completes once Saltlight has played; the dinner is optional', () => {
         expect(isCampaignComplete(ACT2_EPILOGUE_CAMPAIGN, snapshotWith(['act2.complete', KECLEON_DINNER_BEAT]))).toBe(false);
+        expect(isCampaignComplete(ACT2_EPILOGUE_CAMPAIGN, snapshotWith(['act2.complete', SALTLIGHT_EPILOGUE_BEAT]))).toBe(true);
         expect(isCampaignComplete(ACT2_EPILOGUE_CAMPAIGN, snapshotWith(['act2.complete', KECLEON_DINNER_BEAT, SALTLIGHT_EPILOGUE_BEAT]))).toBe(true);
     });
 });

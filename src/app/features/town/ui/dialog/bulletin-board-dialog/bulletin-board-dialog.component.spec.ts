@@ -29,6 +29,7 @@ import { MediaMatcher } from '@angular/cdk/layout';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
 import { getTownFeature } from '../../../../../shared/config/town/town-features';
+import { enInstant } from '../../../../../../testing/en-pack';
 
 // The board closes itself over the EventBus to reopen the expedition review,
 // and the bus extends Phaser's emitter — slow under jsdom and needing a
@@ -49,6 +50,16 @@ vi.mock('phaser', async () =>
  * focus breaks "cursor index n is row n").
  */
 
+/**
+ * The board's own namespace reads the REAL English, so a key this dialog
+ * names and en.json lacks fails here (`enInstant` throws on one), and the
+ * tabs, buttons and messages below are asserted as a player reads them.
+ * Every other namespace reads as its key, which the rescue specs assert.
+ */
+function boardInstant(key: string, params?: Record<string, unknown>): string {
+    return key.startsWith('story.board.') ? enInstant(key, params) : key;
+}
+
 const PROFILE = {
     money: 0,
     rankPoints: 0,
@@ -67,7 +78,7 @@ describe('BulletinBoardDialogComponent', () => {
             imports: [BulletinBoardDialogComponent],
             providers: [
                 { provide: DialogRef, useValue: { close: vi.fn() } },
-                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: TranslationService, useValue: { instant: boardInstant } },
                 {
                     provide: SaveService,
                     useValue: {
@@ -172,6 +183,21 @@ describe('BulletinBoardDialogComponent', () => {
             // focus and would put a hole in the cursor's walk.
             expect(button!.disabled).toBe(false);
         }
+    });
+
+    /** Every board string is a key with an English row: no tab shows one raw. */
+    it('reads every tab, its rows and their names from the English pack', async () => {
+        const el = await render();
+        expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('Bulletin Board');
+        for (const label of ['Daily', 'Story', 'Rescues', 'Accepted', 'Expeditions']) {
+            clickTab(el, label);
+            expect(el.querySelector('.missions')!.getAttribute('aria-label')).toBe(`${label} postings`);
+            const named = [...el.querySelectorAll('[aria-label]')].map(node => node.getAttribute('aria-label')!);
+            expect([el.textContent!, ...named].filter(text => text.includes('story.board.'))).toEqual([]);
+        }
+        // The daily board's titles are the client's own words (or a poster).
+        clickTab(el, 'Daily');
+        expect(el.querySelector('.mission-title')!.textContent!.trim()).toMatch(/: "|^WANTED: /);
     });
 
     it('says why an empty tab is empty, inside the list', async () => {
@@ -303,7 +329,7 @@ describe('BulletinBoardDialogComponent', () => {
             const summary = details.querySelector<HTMLElement>(':scope > summary')!;
             // A pad stop: the dialog walk only lands on what has a tabindex.
             expect(summary.getAttribute('tabindex')).toBe('0');
-            expect(summary.textContent).toContain('story.board.notices');
+            expect(summary.textContent).toContain('Notices (');
             expect(el.querySelector('.tab-panel > .pane .missions')).not.toBeNull();
             expect(el.classList).toContain('short');
         });
@@ -363,7 +389,8 @@ describe('BulletinBoardDialogComponent', () => {
         expect(notes.classList.contains('pmd-autoscroll-y')).toBe(true);
         expect(notes.style.overflowY).toBe('auto');
         expect(notes.getAttribute('role')).toBe('region');
-        expect(notes.getAttribute('aria-label')).toBe('Announcements');
+        const labelId = notes.getAttribute('aria-labelledby')!;
+        expect(el.querySelector(`[id="${labelId}"]`)!.textContent!.trim()).toBe('Announcements');
         expect(el.querySelectorAll('[data-pmd-scroll-region]')).toHaveLength(1);
 
         // The list: the section that holds, with the window and the rail
@@ -484,7 +511,7 @@ describe('BulletinBoardDialogComponent', () => {
         TestBed.overrideProvider(DialogService, { useValue: { confirm, open: vi.fn() } });
         TestBed.overrideProvider(TranslationService, { useValue: { instant: (key: string, params?: { name?: string; time?: string }) =>
             key === 'story.rescue.claimed-by' ? `Claimed by ${params?.name}` :
-                key === 'story.rescue.time-left' ? `${params?.time} left` : key } });
+                key === 'story.rescue.time-left' ? `${params?.time} left` : boardInstant(key, params) } });
         const clearRunState = vi.fn();
         TestBed.overrideProvider(DatabaseService, { useValue: { listRunStates: async () => states, clearRunState,
             getProgress: async () => ({ clearedIds: [], highestUnlockedIndex: 1 }) } });

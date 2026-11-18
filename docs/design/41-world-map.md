@@ -612,11 +612,13 @@ Four visual states, and **none of them is carried by color alone** (SC 1.4.1)
 - **Cleared** means every dungeon in the region is cleared — not merely
   arrived. It is the only state the list has no equivalent for today, and it
   is the cheapest "you did a thing" the map can give.
-- **Current** is the furthest region in config order that `isRegionArrived()`
-  reports. That is derivable from the save as it stands — no new persistence,
-  no migration. It is *wrong* while a player is deliberately replaying an
-  early region; §9 W4 notes the honest fix (a `lastRegionId` stamped when a
-  run starts) as a follow-up, not a prerequisite.
+- **Current** is the region the player last set out to from the gate (a
+  place in it, or a visit to its map), which `WorldMapHereService` keeps for
+  the session (2026-11-18), so a player replaying an early region is marked
+  there. When that is not known (nothing set out yet since the boot) or names
+  a region the save has not arrived in, it is the furthest region in config
+  order that `isRegionArrived()` reports (`worldMapCurrentRegion`). The next
+  road still leaves the furthest region, wherever the player stands.
 
 ---
 
@@ -985,8 +987,9 @@ draws ONE picture (`WorldMapArtView` in the overlay):
   freed — is a per-region tint on the art layer once there is an art layer.
 - Doc 14 §1's **story beacon** — a lit lamp on a node holding an anchored
   beat the player's story record has not seen.
-- A real "you are here": stamp `lastRegionId` when a run starts, and §5's
-  derived guess becomes the truth.
+- A real "you are here" (built 2026-11-18 for the session: the gate stamps
+  the region it sets out to, §5). Still open: keeping it across a reload, and
+  stamping a run the gate did not start (following a teammate's run).
 - Per-region music sting on focus, from `music-registry.ts`.
 
 ### The art list the owner generates

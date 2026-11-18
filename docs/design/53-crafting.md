@@ -824,11 +824,33 @@ the specs enforce:
   next sync. Unknown ids are filtered when the list is displayed, never when
   it is stored.
 
-**Known limitation, not fixed here.** The snapshot is a whole blob. A recipe
-learned on device A and another learned on device B before either syncs gives
-"last push wins" for `known`, as it does for every town record today. A
-union merge for `known` would be a sync-layer change for one field, so it is
-out of scope.
+**Two devices: `known` is union-merged on restore (2026-11-18).** The
+snapshot is a whole blob, and every other town record is still "last push
+wins". `known` is not, because a recipe is never unlearned. When
+`SyncService.restoreFromServer` replaces the local save with the SAME
+account's cloud save (the local owner is that account and no restore is
+pending), it passes `importBlob(blob, { keepKnownRecipes: true })`.
+`SaveService` reads the local `crafting.known` before the wipe and, after the
+snapshot's town records are in, unions it into the restored record
+(`learnRecipes`, so it stays sorted, de-duplicated and capped). A town-records
+doc is created for it if the snapshot carried none. So a recipe learned on
+device B and not yet pushed survives B taking device A's newer snapshot,
+silently or through the conflict prompt's "use the cloud save".
+
+- `importBlob` resolves to how many recipes it kept that the snapshot lacked.
+  When that is above 0, `restoreFromServer` queues a checkpoint push
+  (`markDirty`). The sync stamp it has just written describes the merged
+  save, so nothing else would send the union up before the next change.
+- A "keep this device's save" fork still pushes only B's set over A's. A's
+  recipes are not lost: A keeps them locally, and A's next restore of the
+  fork unions them back and pushes.
+- Nothing else merges. Another account's save, a guest's save, a parked save
+  coming back (`unpark`), a pending restore being finished, the recovery
+  screen's empty database and the dev tools' snapshots are restored whole.
+  Unioning there would hand one account's recipes to another, or keep what
+  a map preview learned.
+- Spec: `core/services/sync/save-round-trip.spec.ts`, "known recipes across
+  two devices".
 
 ---
 

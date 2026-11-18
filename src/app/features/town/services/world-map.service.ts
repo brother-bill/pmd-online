@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import { placementFor } from '../../../shared/config/regions/regions.config';
 import {
     SetOutDialogComponent,
     type SetOutResult,
@@ -9,10 +10,22 @@ import {
 } from '../../dungeon/ui/dialog/set-out-dialog/set-out-dialog.component';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { WorldMapArtService } from './world-map-art.service';
+import { WorldMapHereService } from './world-map-here.service';
 
 /** The gate's answer is a region visit (R2), not a place to enter. */
 export function isRegionVisit(result: DungeonDef | SetOutVisit | undefined): result is SetOutVisit {
     return !!result && 'kind' in result && result.kind === 'visit';
+}
+
+/**
+ * The region the gate's answer sets out to: a visit's region, or the region
+ * a chosen place stands in. Null for the Pit, a raid, a place on no region
+ * (a story descent) and backing out.
+ */
+export function setOutRegion(result: DungeonDef | SetOutVisit | undefined): string | null {
+    if (!result) return null;
+    if (isRegionVisit(result)) return result.regionId;
+    return placementFor(result.id)?.regionId ?? null;
 }
 
 /**
@@ -28,12 +41,14 @@ export function isRegionVisit(result: DungeonDef | SetOutVisit | undefined): res
  * `DungeonDef`, the Pit/Raid id-only sentinel, a `SetOutVisit` (R2), or
  * undefined for "backed out". `isOpen` stays true while the gate is up, for
  * the scenes that OR it into their input gates; `close()` takes it down (a
- * scene handoff).
+ * scene handoff). The region an answer sets out to is stamped on
+ * `WorldMapHereService`, the map's "You are here" for the next open.
  */
 @Injectable({ providedIn: 'root' })
 export class WorldMapService {
     private readonly dialogs = inject(DialogService);
     private readonly art = inject(WorldMapArtService);
+    private readonly here = inject(WorldMapHereService);
 
     private readonly _isOpen = signal(false);
     readonly isOpen = this._isOpen.asReadonly();
@@ -54,7 +69,9 @@ export class WorldMapService {
         this.ref = ref;
         this._isOpen.set(true);
         try {
-            return await firstValueFrom(ref.closed);
+            const result = await firstValueFrom(ref.closed);
+            this.here.setOutTo(setOutRegion(result));
+            return result;
         } finally {
             if (this.ref === ref) {
                 this.ref = null;

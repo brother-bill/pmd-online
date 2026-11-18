@@ -56,7 +56,18 @@ export function sparOutcome(winnerTeam: string | null, myTeam: string): DojoOutc
     return winnerTeam === myTeam ? 'win' : 'loss';
 }
 
-/** The Marowak Dojo's records (dojo-config): belts, clears, tickets. */
+/**
+ * Spar games played, counted from this player's side (doc 25 §4.6): local,
+ * cosmetic and *claimed*. A forfeit is none of the three, and a spectator
+ * played nothing.
+ */
+export interface DojoSparTally {
+    wins: number;
+    losses: number;
+    draws: number;
+}
+
+/** The Marowak Dojo's records (dojo-config): belts, clears, tickets, spars. */
 export interface PmdDojoRecord {
     /** Belts earned, by belt id. Order is DOJO_BELTS, not insertion order. */
     belts: string[];
@@ -76,6 +87,12 @@ export interface PmdDojoRecord {
     ticketsToday: number;
     /** Marowak has fought his bout and stayed in town (doc 20 §8). */
     marowakResident: boolean;
+    /**
+     * The spar record. Optional because every save from before it lacks
+     * one; read it through `sparTally`, which counts a missing or
+     * malformed count as 0.
+     */
+    spar?: DojoSparTally;
 }
 
 /** A fresh (never-visited) dojo record. */
@@ -88,7 +105,30 @@ export function emptyDojoRecord(): PmdDojoRecord {
         ticketDay: '',
         ticketsToday: 0,
         marowakResident: false,
+        spar: { wins: 0, losses: 0, draws: 0 },
     };
+}
+
+/** One count off a stored tally: a whole number of games, or 0. */
+function sparCount(value: unknown): number {
+    return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : 0;
+}
+
+/**
+ * The spar record as it reads, whatever the save holds: an old save's
+ * missing tally, or a count that is not a whole number, is 0. So is a
+ * record not loaded yet (null).
+ */
+export function sparTally(record: PmdDojoRecord | null | undefined): DojoSparTally {
+    const spar: Partial<Record<keyof DojoSparTally, unknown>> = record?.spar ?? {};
+    return { wins: sparCount(spar.wins), losses: sparCount(spar.losses), draws: sparCount(spar.draws) };
+}
+
+/** The record with one more spar game of `outcome` on it. */
+export function recordSparGame(record: PmdDojoRecord, outcome: DojoOutcome): PmdDojoRecord {
+    const tally = sparTally(record);
+    const key = outcome === 'win' ? 'wins' : outcome === 'loss' ? 'losses' : 'draws';
+    return { ...record, spar: { ...tally, [key]: tally[key] + 1 } };
 }
 
 /**

@@ -334,12 +334,11 @@ export function worldMapRegionState(
 }
 
 /**
- * "You are here": the furthest region in config order the save has arrived
- * in (§5). Derived rather than stored — so it is wrong while a player is
- * deliberately replaying an early region, and §9 W4 names the honest fix
- * (a `lastRegionId` stamped at run start) as a follow-up.
+ * The furthest region in config order the save has arrived in: the head of
+ * the road, where the NEXT road starts from (§4's next-road row). It is also
+ * "you are here" when nothing better is known (`worldMapCurrentRegion`).
  */
-export function worldMapCurrentRegion(
+export function worldMapFurthestRegion(
     progress: Pick<WorldMapProgress, 'isRegionArrived'>,
     regions: readonly RegionDef[] = REGIONS,
 ): string {
@@ -348,6 +347,22 @@ export function worldMapCurrentRegion(
         if (progress.isRegionArrived(region.id)) current = region.id;
     }
     return current;
+}
+
+/**
+ * "You are here" (§5): `here`, the region the player is in or last set out
+ * to, when it names a region the save has arrived in. A player replaying an
+ * early region is marked there, not at the furthest one. When `here` is
+ * unknown (null: nothing set out yet this session) or names no arrived
+ * region, it falls back to `worldMapFurthestRegion`.
+ */
+export function worldMapCurrentRegion(
+    progress: Pick<WorldMapProgress, 'isRegionArrived'>,
+    here: string | null = null,
+    regions: readonly RegionDef[] = REGIONS,
+): string {
+    if (here !== null && regions.some(region => region.id === here) && progress.isRegionArrived(here)) return here;
+    return worldMapFurthestRegion(progress, regions);
 }
 
 // ─── Fit (doc 41 §3.2 / §6.3) ───

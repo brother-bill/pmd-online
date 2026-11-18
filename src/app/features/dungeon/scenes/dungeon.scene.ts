@@ -2705,7 +2705,8 @@ export class DungeonScene extends BaseScene {
     /**
      * Pay one spar game from OUR side (owner's call, 2026-09-28): a win
      * `dojoTicketsPerWin`, a loss or a draw `dojoTicketsPerLoss`, all under
-     * the one daily cap the mazes earn into. Every client pays only itself —
+     * the one daily cap the mazes earn into, and the game counts on our spar
+     * record (wins, losses, draws). Every client pays only itself —
      * tickets are a local ledger — and a spectator fought nothing, so is
      * paid nothing. The forfeiter is never here: `leaveSparArena` drops this
      * callback before it forfeits, so walking out pays nothing, as in a maze.
@@ -2720,7 +2721,7 @@ export class DungeonScene extends BaseScene {
         if (this.sparPaidGame === key) return undefined;
         this.sparPaidGame = key;
         try {
-            return await this.townRecords.recordDojoOutcome(
+            return await this.townRecords.recordSparOutcome(
                 sparOutcome(result.winnerTeam, this.floorSync.myTeam()),
             );
         } catch (error) {
@@ -4755,9 +4756,10 @@ export class DungeonScene extends BaseScene {
             }
         });
 
-        // A take empties the held slot (ticket #3111), persisted at once like
-        // the equip above. Load-bearing: the item is in the bag now, and a
-        // roster entry still naming it would hand it out again on every
+        // A take empties the held slot (ticket #3111), and so does an Item
+        // Master ally eating what it held (IQ), persisted at once like the
+        // equip above. Load-bearing: the item is in the bag or eaten now, and
+        // a roster entry still naming it would hand it out again on every
         // floor rebuild and collapse. Nothing goes on the wire here (see
         // `mirrorActionToParty`).
         this.onBus(AppEvents.ITEM_TAKEN, data => {
