@@ -1,5 +1,5 @@
-import { FLOWER_SPECIES_ROWS } from './flower-species.config';
-import type { FlowerSpeciesRow } from './flower-species.config';
+import { FLOWER_COLOUR_TINT, FLOWER_SPECIES_ROWS } from './flower-species.config';
+import type { FlowerColour, FlowerSpeciesRow, FlowerStage } from './flower-species.config';
 
 /**
  * Flower species, genes and colours (design doc 31 §2.1, ticket D4, and its
@@ -57,41 +57,11 @@ export type FlowerSpecies = keyof typeof FLOWER_SPECIES_ROWS;
 
 export const FLOWER_SPECIES: readonly FlowerSpecies[] = Object.keys(FLOWER_SPECIES_ROWS) as FlowerSpecies[];
 
-/**
- * What a colour is painted as until the recolour batch lands (doc 31 §4 D6
- * B4). Picked off the PMDO object palette's own ramps, so a tinted bed still
- * reads as the same family of art it is tinting.
- *
- * This table IS the colour list: `FlowerColour` is its keys, so a new colour
- * is one row here (and its `story.home.garden.colour.<colour>` name).
- *
- * `white` is deliberately not 0xffffff: a full-white tint on a sprite that is
- * already bright washes the outline out, and the outline is what keeps a
- * flower legible on grass (doc 31 §3's 1px grey-purple rule).
- */
-export const FLOWER_COLOUR_TINT = {
-    white: 0xf2efe4,
-    yellow: 0xf0d24a,
-    red: 0xd8503c,
-    orange: 0xe8873a,
-    gold: 0xffd76b,
-    purple: 0x9a5fc4,
-    blue: 0x5a86e0,
-    black: 0x4a4459,
-} as const satisfies Readonly<Record<string, number>>;
-
-/**
- * Every colour any species can wear. A union rather than a string so a table
- * row cannot invent one, and so the Garden Ledger's i18n family is finite —
- * `story.home.garden.colour.<colour>` is enumerated in `i18n-keys.spec.ts`
- * from exactly this list.
- */
-export type FlowerColour = keyof typeof FLOWER_COLOUR_TINT;
+export { FLOWER_COLOUR_TINT } from './flower-species.config';
+export type { FlowerColour, FlowerStage } from './flower-species.config';
 
 export const FLOWER_COLOURS: readonly FlowerColour[] = Object.keys(FLOWER_COLOUR_TINT) as FlowerColour[];
 
-/** Growth stages (doc 31 §2.1), in order. `wilted` is off the ladder. */
-export type FlowerStage = 'seed' | 'sprout' | 'bud' | 'bloom' | 'wilted';
 
 /**
  * The ladder one WATERED day climbs, in order. `wilted` is not on it: a wilt
