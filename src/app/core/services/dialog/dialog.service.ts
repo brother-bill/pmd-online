@@ -17,6 +17,8 @@ import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 import { ConfirmGrace } from '../../../shared/lib/input/confirm-grace';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 import { DialogPageInputService, PMD_PAGE_OWNER_ATTR } from '../input/dialog-page-input.service';
+import { DIALOG_REGISTRATIONS } from './dialog-key';
+import type { DialogKey, DialogRegistration, KeyedDialogArgs } from './dialog-key';
 import { InputBindingsService } from '../input/input-bindings.service';
 
 /**
@@ -204,6 +206,10 @@ export class DialogService {
     private readonly documentRef = inject(DOCUMENT);
     private readonly bindings = inject(InputBindingsService);
     private readonly pageInput = inject(DialogPageInputService);
+    /** The dialogs opened by key (`openDialog`), by the key's identity. */
+    private readonly keyed = new Map<DialogKey<unknown, unknown>, DialogRegistration>(
+        (inject(DIALOG_REGISTRATIONS, { optional: true }) ?? []).map(registration => [registration.key, registration]),
+    );
 
     /** Open refs, oldest → newest; the last entry is the top dialog. */
     private readonly openRefs: DialogRef<unknown>[] = [];
@@ -399,6 +405,33 @@ export class DialogService {
             this.lastClosedAt = Date.now();
         });
         return ref;
+    }
+
+    /**
+     * Open a dialog by its key (`dialog-key.ts`): the caller names what it
+     * wants and never imports the component. `data` is checked against the
+     * key, and the ref closes with the key's result type.
+     */
+    openDialog<D, R>(
+        key: DialogKey<D, R>,
+        // The key alone decides `D` and `R`; what the caller passes is checked against them.
+        ...args: KeyedDialogArgs<NoInfer<D>, NoInfer<R>, PmdDialogOptions>
+    ): DialogRef<R, unknown> {
+        const registration = this.registrationOf(key);
+        const [config, options] = args;
+        return this.open<unknown, D, R>(
+            registration.component,
+            { ...registration.defaults, ...config } as DialogConfig<D, DialogRef<R, unknown>, BasePortalOutlet>,
+            options,
+        );
+    }
+
+    private registrationOf<D, R>(key: DialogKey<D, R>): DialogRegistration {
+        const registration = this.keyed.get(key as DialogKey<unknown, unknown>);
+        if (!registration) {
+            throw new Error(`No dialog is registered for '${key.name}': call its provider in app.config.ts (or in the spec).`);
+        }
+        return registration;
     }
 
     /**

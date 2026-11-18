@@ -21,17 +21,10 @@ import type { CraftDelivery, CraftResult } from '../../../../../core/services/cr
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
+import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import type { Provider } from '@angular/core';
 
-export interface CraftingDialogData {
-    /** The station the player walked up to: its tab is the one selected. */
-    station: CraftStationId;
-    /**
-     * The tabs, when the caller knows which stations stand on this plot
-     * (doc 53 §4.3). Every station when absent. `station` is always one of
-     * them, and the order is always `CRAFT_STATIONS`'.
-     */
-    stations?: readonly CraftStationId[];
-}
 
 /** One recipe row: a recipe this station makes, and whether it is learned. */
 interface RecipeRow {
@@ -451,7 +444,9 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
     ],
 })
 export class CraftingDialogComponent {
-    protected readonly data = inject<CraftingDialogData>(DIALOG_DATA);
+    static readonly dialogKey = CRAFTING_DIALOG;
+
+    protected readonly data = injectDialogData(CRAFTING_DIALOG);
     private readonly trans = inject(TranslationService);
     private readonly crafting = inject(CraftingService);
     private readonly save = inject(SaveService);
@@ -686,4 +681,9 @@ export class CraftingDialogComponent {
                 return this.t('story.crafting.refused.unknown');
         }
     }
+}
+
+/** `CRAFTING_DIALOG` is this component. Provided once, in `app.config.ts`. */
+export function provideCraftingDialog(): Provider {
+    return provideDialog(CraftingDialogComponent);
 }

@@ -23,7 +23,7 @@ import {
 } from '../../../lib/party-status';
 import { REPORT_RECENT_EVENTS, formatConnectionReport } from './party-connection-report';
 import { PartyDiagnosticsPanelComponent } from './party-diagnostics-panel.component';
-import { openIssueReport } from '../../../../settings/ui/dialog/issue-report-dialog/issue-report-dialog.component';
+import { openIssueReport } from '../../../../../core/dialogs/issue-report.dialog';
 import { LibGameButtonDirective, copyText } from '@singularity/ngx-ui';
 
 /**

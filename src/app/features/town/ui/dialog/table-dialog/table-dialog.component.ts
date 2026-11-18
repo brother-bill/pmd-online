@@ -20,16 +20,13 @@ import type { PmdTab } from '../../../../../shared/components/dialog/pmd-tab-str
 import { BoardGridComponent, artKey } from './board-grid.component';
 import { YardPrizeWallComponent } from './yard-prize-wall.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TABLE_DIALOG } from '../../../../../core/dialogs/table.dialog';
+import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import type { Provider } from '@angular/core';
 
 /** Munchlax's two tabs (doc 26 §5): the tables, and the prize wall. */
 type YardTab = 'tables' | 'prizes';
 
-export interface TableDialogData {
-    /** Open straight into a game (a yard prop / a `table:` home object). */
-    gameId?: string;
-    /** Share a specific table id; defaults to the yard's shared table. */
-    tableId?: string;
-}
 
 /** UI-only clock presets. Off is the default — see the class doc. */
 const CLOCK_PRESETS = [0, 5, 10, 30] as const;
@@ -461,12 +458,14 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
     ],
 })
 export class TableDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    static readonly dialogKey = TABLE_DIALOG;
+
+    protected readonly dialogRef = injectDialogRef(TABLE_DIALOG);
     protected readonly table = inject(TableSessionService);
     private readonly trans = inject(TranslationService);
     private readonly assets = inject(AssetService);
     private readonly portraits = inject(PortraitLoaderService);
-    private readonly data = inject<TableDialogData | undefined>(DIALOG_DATA, { optional: true });
+    private readonly data = injectDialogData(TABLE_DIALOG);
 
     protected readonly games = YARD_GAMES;
     protected readonly gameIds = YARD_GAME_IDS;
@@ -742,4 +741,9 @@ export class TableDialogComponent {
             this.artUrlMap.update(current => ({ ...current, ...resolved }));
         }
     }
+}
+
+/** `TABLE_DIALOG` is this component. Provided once, in `app.config.ts`. */
+export function provideTableDialog(): Provider {
+    return provideDialog(TableDialogComponent);
 }

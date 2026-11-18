@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { IssueReportInputService } from '../../../settings/services/issue-report/issue-report-input.service';
+import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { claimCanvasTouches, virtualGamepad } from '../../../../shared/lib/input/virtual-pad';
 import { applyStickDeadZone, STICK_DEAD_ZONE, TouchControlsComponent } from './touch-controls.component';
 

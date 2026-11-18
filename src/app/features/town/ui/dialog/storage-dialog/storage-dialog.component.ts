@@ -58,6 +58,10 @@ import {
 } from '../../../../../shared/lib/items/storage-pools';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { STORAGE_DIALOG } from '../../../../../core/dialogs/storage.dialog';
+import type { StorageDialogData, StorageScope } from '../../../../../core/dialogs/storage.dialog';
+import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import type { Provider } from '@angular/core';
 
 /**
  * The dialog's tabs: the two lists it moves items between, and the
@@ -66,19 +70,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  */
 type StorageSide = 'bag' | 'vault' | 'travel';
 
-/**
- * Which door onto storage this is (doc 58 §3.2). `kangaskhan` is the town
- * counter, which reaches every row under both limits. `home` is a chest in
- * the player's own house: a second door onto the SAME rows, showing only the
- * home limit's (`BASE_CATEGORIES` — furniture, materials, tools), with no
- * travelling-Pokémon tab and a bag side that only takes home items.
- */
-export type StorageScope = 'kangaskhan' | 'home';
-
-/** What a caller may pass. No data at all is Kangaskhan's counter. */
-export interface StorageDialogData {
-    scope?: StorageScope;
-}
 
 /**
  * The lines that say who minds the counter, per door. Written out rather
@@ -998,7 +989,9 @@ interface StorageCell {
     ],
 })
 export class StorageDialogComponent {
-    private readonly data = inject<StorageDialogData | null>(DIALOG_DATA, { optional: true });
+    static readonly dialogKey = STORAGE_DIALOG;
+
+    private readonly data = injectDialogData(STORAGE_DIALOG);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly grants = inject(ItemGrantService);
@@ -1851,4 +1844,9 @@ export class StorageDialogComponent {
         this.usage.set(await this.save.getStorageUsage());
         this.bagCap.set(await this.save.getBagCap());
     }
+}
+
+/** `STORAGE_DIALOG` is this component. Provided once, in `app.config.ts`. */
+export function provideStorageDialog(): Provider {
+    return provideDialog(StorageDialogComponent);
 }

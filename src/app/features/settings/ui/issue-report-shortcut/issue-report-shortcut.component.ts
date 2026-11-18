@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadService } from '@singularity/ngx-ui';
-import { IssueReportInputService } from '../../services/issue-report/issue-report-input.service';
+import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { eventToken, unshiftedToken } from '../../../../shared/config/input-bindings.config';
 import type { InputBinding } from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';

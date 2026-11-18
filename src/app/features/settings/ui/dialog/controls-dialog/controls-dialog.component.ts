@@ -35,6 +35,9 @@ import {
     keyName,
     padButtonName,
 } from '../../../../../shared/lib/controls-labels/controls-labels';
+import { CONTROLS_DIALOG } from '../../../../../core/dialogs/controls.dialog';
+import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import type { Provider } from '@angular/core';
 
 /** The pad action this dialog listens on while it is waiting for a press. */
 const CAPTURE_ACTION = 'controlsCapture';
@@ -53,26 +56,6 @@ const HOLDABLE_MODIFIER = 'Shift';
 /** Keys that are not a key at all yet (a dead key, an IME mid-composition). */
 const NOT_A_KEY = new Set(['Dead', 'Unidentified', 'Process']);
 
-/** Where the dialog opens: at one surface's section, or (no data) at the top. */
-export interface ControlsDialogData {
-    readonly section?: InputActionGroupId;
-}
-
-/**
- * Open the Controls dialog at a surface's section — the home editor's
- * "Controls" button and its `?` / START. CDK's own first-tabbable focus is
- * off because the dialog puts focus in that section itself; focus still
- * returns to the opener on close.
- */
-export function openControlsDialog(
-    dialogs: DialogService,
-    section: InputActionGroupId,
-): DialogRef<unknown, ControlsDialogComponent> {
-    return dialogs.open<ControlsDialogComponent, ControlsDialogData>(ControlsDialogComponent, {
-        data: { section },
-        autoFocus: false,
-    });
-}
 
 interface ControlsSection {
     readonly id: InputActionGroupId;
@@ -312,6 +295,8 @@ interface ControlsSection {
     ],
 })
 export class ControlsDialogComponent {
+    static readonly dialogKey = CONTROLS_DIALOG;
+
     protected readonly bindings = inject(InputBindingsService);
     private readonly dialogService = inject(DialogService);
     private readonly gamepad = inject(LibGamepadService);
@@ -320,7 +305,7 @@ export class ControlsDialogComponent {
 
     protected readonly groupLabelKeys = GROUP_LABEL_KEYS;
     protected readonly groupIntroKeys = GROUP_INTRO_KEYS;
-    private readonly data = inject<ControlsDialogData | null>(DIALOG_DATA, { optional: true });
+    private readonly data = injectDialogData(CONTROLS_DIALOG);
 
     private readonly home3d = inject(Home3dOverlayService);
 
@@ -619,4 +604,9 @@ export class ControlsDialogComponent {
         this.swallowKeyup = null;
         event.preventDefault();
     };
+}
+
+/** `CONTROLS_DIALOG` is this component. Provided once, in `app.config.ts`. */
+export function provideControlsDialog(): Provider {
+    return provideDialog(ControlsDialogComponent);
 }

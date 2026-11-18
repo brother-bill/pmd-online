@@ -22,7 +22,7 @@ import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.ser
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
-import { AudioSettingsDialogComponent } from '../../../settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { openStatusPanel } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
@@ -1076,7 +1076,7 @@ export class HubMenuComponent {
 
     protected openAudioSettings(): void {
         this.closeMenu();
-        this.dialogService.open(AudioSettingsDialogComponent);
+        this.dialogService.openDialog(AUDIO_SETTINGS_DIALOG);
     }
 
     /** Dev tools: the menu closes, so the hub has the pad. */

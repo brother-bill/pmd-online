@@ -18,7 +18,8 @@ import {
     findBindingConflict,
 } from '../../../../../shared/config/input-bindings.config';
 import type { InputAction } from '../../../../../shared/config/input-bindings.config';
-import { ControlsDialogComponent, openControlsDialog } from './controls-dialog.component';
+import { ControlsDialogComponent } from './controls-dialog.component';
+import { CONTROLS_DIALOG, openControlsDialog } from '../../../../../core/dialogs/controls.dialog';
 import { enText } from '../../../../../../testing/en-pack';
 
 /**
@@ -810,9 +811,10 @@ describe('ControlsDialogComponent', () => {
         });
 
         it('is opened with the section as data and CDK autofocus off', () => {
-            const open = vi.fn();
-            openControlsDialog({ open } as unknown as DialogService, 'home3d');
-            expect(open).toHaveBeenCalledWith(ControlsDialogComponent, { data: { section: 'home3d' }, autoFocus: false });
+            const openDialog = vi.fn();
+            openControlsDialog({ openDialog } as unknown as DialogService, 'home3d');
+            expect(openDialog).toHaveBeenCalledWith(CONTROLS_DIALOG, { data: { section: 'home3d' }, autoFocus: false });
+            expect(ControlsDialogComponent.dialogKey).toBe(CONTROLS_DIALOG);
         });
     });
 });

@@ -77,13 +77,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
+import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
+import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import type { Provider } from '@angular/core';
 
-/** What the gate passes when it opens the board for one posting (doc 69 G4). */
-export interface BulletinBoardDialogData {
-    readonly tab?: 'daily' | 'accepted';
-    /** The posting's mission id: the cursor starts on it. */
-    readonly missionId?: string;
-}
 
 /**
  * One posting on the board, whichever tab pinned it up.
@@ -716,9 +713,11 @@ interface BoardRow {
     ],
 })
 export class BulletinBoardDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    static readonly dialogKey = BULLETIN_BOARD_DIALOG;
+
+    protected readonly dialogRef = injectDialogRef(BULLETIN_BOARD_DIALOG);
     /** Optional: opened from the gate's "requests for this place" (doc 69 G4). */
-    private readonly openedFor = inject<BulletinBoardDialogData | null>(DIALOG_DATA, { optional: true });
+    private readonly openedFor = injectDialogData(BULLETIN_BOARD_DIALOG);
     private readonly save = inject(SaveService);
     private readonly dialogService = inject(DialogService);
     private readonly sync = inject(SyncService);
@@ -1787,4 +1786,9 @@ export class BulletinBoardDialogComponent {
                 return `${mission.client}: "Escort me, please!"`;
         }
     }
+}
+
+/** `BULLETIN_BOARD_DIALOG` is this component. Provided once, in `app.config.ts`. */
+export function provideBulletinBoardDialog(): Provider {
+    return provideDialog(BulletinBoardDialogComponent);
 }

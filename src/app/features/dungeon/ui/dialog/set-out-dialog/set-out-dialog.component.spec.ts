@@ -24,6 +24,7 @@ import { availableStoryQuests } from '../../../../story/config/story-quests';
 import { enInstant, enText } from '../../../../../../testing/en-pack';
 import { WorldRosterDialogComponent } from '../../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import { SetOutDialogComponent, setOutLayoutFor, type SetOutResult } from './set-out-dialog.component';
+import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
 
 /**
  * Set Out Exploring, the Dungeon Gate (doc 69 §4; G1 shell, G2 detail, G8
@@ -586,11 +587,9 @@ describe('SetOutDialogComponent', () => {
             expect(request.getAttribute('data-state')).toBe('taken');
 
             const boardClosed = new Subject<void>();
-            const opened = vi.spyOn(service, 'open').mockImplementation(() => ({ closed: boardClosed }) as never);
+            const opened = vi.spyOn(service, 'openDialog').mockImplementation(() => ({ closed: boardClosed }) as never);
             request.click();
-            await vi.waitFor(() => expect(opened).toHaveBeenCalled());
-            expect((opened.mock.calls[0][0] as { name: string }).name).toContain('BulletinBoardDialogComponent');
-            expect(opened.mock.calls[0][1]).toEqual({ data: { tab: 'accepted', missionId: 'm1' } });
+            expect(opened).toHaveBeenCalledWith(BULLETIN_BOARD_DIALOG, { data: { tab: 'accepted', missionId: 'm1' } });
 
             // Abandoned on the board: the gate must not keep the stale "taken".
             missions = [];

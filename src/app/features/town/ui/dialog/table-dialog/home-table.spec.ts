@@ -3,7 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Subject } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import { TableDialogComponent } from './table-dialog.component';
-import type { TableDialogData } from './table-dialog.component';
+import type { TableDialogData } from '../../../../../core/dialogs/table.dialog';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { TableSessionService } from '../../../../multiplayer/services/table-session.service';

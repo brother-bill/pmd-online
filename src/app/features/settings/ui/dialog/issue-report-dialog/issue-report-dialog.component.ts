@@ -20,6 +20,9 @@ import {
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
+import { ISSUE_REPORT_DIALOG } from '../../../../../core/dialogs/issue-report.dialog';
+import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import type { Provider } from '@angular/core';
 
 type Phase = 'editing' | 'sending' | FeedbackOutcome;
 
@@ -203,6 +206,8 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
     ],
 })
 export class IssueReportDialogComponent {
+    static readonly dialogKey = ISSUE_REPORT_DIALOG;
+
     private readonly trans = inject(TranslationService);
     private readonly reports = inject(IssueReportService);
     private readonly injector = inject(Injector);
@@ -276,11 +281,7 @@ export class IssueReportDialogComponent {
     }
 }
 
-/**
- * The one way in: the Options dialog and Party Status both open it. The
- * dialog says how the send ended itself; it is closed by the frame's X, B or
- * Escape, so `closed` emits nothing.
- */
-export function openIssueReport(dialogService: DialogService): Pick<DialogRef<void>, 'closed'> {
-    return dialogService.open<IssueReportDialogComponent, never, void>(IssueReportDialogComponent);
+/** `ISSUE_REPORT_DIALOG` is this component. Provided once, in `app.config.ts`. */
+export function provideIssueReportDialog(): Provider {
+    return provideDialog(IssueReportDialogComponent);
 }

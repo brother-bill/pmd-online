@@ -90,10 +90,6 @@ import { releaseCollider } from '../../../core/scenes/district-kit/collider-swap
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindings.config';
-// The service itself is the base class's (`DistrictScene.dialogService`);
-// the TYPE is still this file's business — `openHomeDialog` takes whatever
-// `DialogService.open` takes, so the two can never drift apart.
-import type { DialogService } from '../../../core/services/dialog/dialog.service';
 import { Home3dWalkService } from '../services/home-3d-walk.service';
 import { Camp3dWalkService } from '../services/camp-3d-walk.service';
 import type { PlotFacts, PlotFrame, PlotSceneSource } from '../services/camp-3d-walk.service';
@@ -104,11 +100,8 @@ import { HomeResidentsService } from '../services/home-residents.service';
 import { Home3dOverlayService, home3dYardHouse } from '../services/home-3d-overlay.service';
 import { HomeVisitStore } from '../services/home-visit.store';
 import { HomeVisitDialogComponent } from '../ui/dialog/home-visit-dialog/home-visit-dialog.component';
-import {
-    FriendAreasDialogComponent,
-    type FriendAreasData,
-    type FriendAreasResult,
-} from '../../town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
+import { FRIEND_AREAS_DIALOG } from '../../../core/dialogs/friend-areas.dialog';
+import type { FriendAreasResult } from '../../../core/dialogs/friend-areas.dialog';
 import {
     TerrainPickerDialogComponent,
     type TerrainPickerData,
@@ -203,13 +196,10 @@ import { CAMP_PICKUP_ITEMS, CAMP_PICKUP_KEYS } from '../../../shared/config/camp
 import type { CampPickupNode } from '../../../shared/config/camp/camp-pickups.config';
 import { pickupSfxFor } from '../../../shared/config/pickup-sfx.config';
 import type { WalkPickupFrame } from '../services/walk-frame';
-import { StorageDialogComponent } from '../../town/ui/dialog/storage-dialog/storage-dialog.component';
-import type { StorageDialogData } from '../../town/ui/dialog/storage-dialog/storage-dialog.component';
+import { STORAGE_DIALOG } from '../../../core/dialogs/storage.dialog';
 import { TeamLogDialogComponent } from '../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
-import { TableDialogComponent } from '../../town/ui/dialog/table-dialog/table-dialog.component';
-import type { TableDialogData } from '../../town/ui/dialog/table-dialog/table-dialog.component';
-import { CraftingDialogComponent } from '../../town/ui/dialog/crafting-dialog/crafting-dialog.component';
-import type { CraftingDialogData } from '../../town/ui/dialog/crafting-dialog/crafting-dialog.component';
+import { TABLE_DIALOG } from '../../../core/dialogs/table.dialog';
+import { CRAFTING_DIALOG } from '../../../core/dialogs/crafting.dialog';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { districtArtVisit } from '../../../core/scenes/district-kit/district-lighting';
 import { PLOT_LIGHTING, litPlotDescriptor, plotStructureTarget } from './plot-lighting';
@@ -237,6 +227,9 @@ import {
     showHouseFor,
 } from '../config/friend-plots';
 import type { FriendPlotKey } from '../config/friend-plots';
+
+/** How a dialog opens over the plot: the yard stays visible behind it. */
+const HOME_DIALOG = { backdropClass: 'cdk-overlay-transparent-backdrop' } as const;
 
 /** The home sign's question (doc 65): Friend Areas or friends' homes. */
 const CAMP_SIGN_CHOICE = 'camp-sign';
@@ -3391,14 +3384,13 @@ export class PlotScene extends DistrictScene {
                 void this.sleepHere();
                 return true;
             case 'read':
-                this.openHomeDialog(TeamLogDialogComponent);
+                this.busyUntilClosed(this.dialogService.open(TeamLogDialogComponent, HOME_DIALOG));
                 return true;
             case 'chest': {
                 // A second door onto home storage only (doc 58 §3.2): Base &
                 // garden, the home limit, no travelling Pokémon. Dungeon items
                 // are Kangaskhan's, at the counter in town.
-                const data: StorageDialogData = { scope: 'home' };
-                this.openHomeDialog(StorageDialogComponent, data);
+                this.busyUntilClosed(this.dialogService.openDialog(STORAGE_DIALOG, { ...HOME_DIALOG, data: { scope: 'home' } }));
                 return true;
             }
             case 'water':
@@ -3423,8 +3415,7 @@ export class PlotScene extends DistrictScene {
                 // table id is keyed on the house rather than on who pressed.
                 const opening = homeTableOpening(target.def, target.item, this.visits.plotKey());
                 if (!opening) return false;
-                const data: TableDialogData = opening;
-                this.openHomeDialog(TableDialogComponent, data);
+                this.busyUntilClosed(this.dialogService.openDialog(TABLE_DIALOG, { ...HOME_DIALOG, data: opening }));
                 return true;
             }
             case 'craft': {
@@ -3434,8 +3425,7 @@ export class PlotScene extends DistrictScene {
                 // spends and makes is always the presser's own save.
                 const opening = homeCraftingOpening(target.def, this.plotRooms());
                 if (!opening) return false;
-                const data: CraftingDialogData = opening;
-                this.openHomeDialog(CraftingDialogComponent, data);
+                this.busyUntilClosed(this.dialogService.openDialog(CRAFTING_DIALOG, { ...HOME_DIALOG, data: opening }));
                 return true;
             }
             case 'pickup':
@@ -3578,16 +3568,12 @@ export class PlotScene extends DistrictScene {
         }
     }
 
-    /** A verb that opens one of the town's existing dialogs (read / chest). */
-    private openHomeDialog(
-        component: Parameters<DialogService['open']>[0],
-        data?: unknown,
-    ): void {
+    /**
+     * A verb that opened one of the existing dialogs over the plot (read,
+     * chest, play, craft): the plot takes no input until it closes.
+     */
+    private busyUntilClosed(ref: Pick<DialogRef<unknown>, 'closed'>): void {
         this.dialogBusy = true;
-        const ref = this.dialogService.open(component, {
-            backdropClass: 'cdk-overlay-transparent-backdrop',
-            ...(data === undefined ? {} : { data }),
-        });
         void firstValueFrom(ref.closed).then(() => {
             this.dialogBusy = false;
         });
@@ -3668,10 +3654,7 @@ export class PlotScene extends DistrictScene {
         this.dialogBusy = true;
         let slug: FriendAreasResult;
         try {
-            const ref = this.dialogService.open<FriendAreasDialogComponent, FriendAreasData, FriendAreasResult>(
-                FriendAreasDialogComponent,
-                { data: { mode: 'visit' }, backdropClass: 'cdk-overlay-transparent-backdrop' },
-            );
+            const ref = this.dialogService.openDialog(FRIEND_AREAS_DIALOG, { ...HOME_DIALOG, data: { mode: 'visit' } });
             slug = await firstValueFrom(ref.closed, { defaultValue: undefined });
         } finally {
             this.dialogBusy = false;

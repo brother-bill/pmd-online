@@ -32,7 +32,7 @@ import type { SparBlockReason } from './features/multiplayer/services/dojo-sessi
 import type { HudStage } from './features/restaurant/ui/hud/restaurant-hud.model';
 import { BOARD_NOTICES } from './features/town/config/board-notices';
 import { CAMP_CHATTER_LINES, CAMP_TALK_LINES } from './shared/lib/camp-housing/camps.config';
-import type { FriendAreasMode } from './features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
+import type { FriendAreasMode } from './core/dialogs/friend-areas.dialog';
 import { CRAFT_STATIONS } from './shared/config/craft-recipes.config';
 import { RECIPES } from './shared/config/cafe/recipes.config';
 import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from './shared/config/town/daily-visitor';

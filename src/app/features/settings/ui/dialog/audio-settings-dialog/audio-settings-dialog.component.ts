@@ -16,7 +16,7 @@ import { BuildVersionService } from '../../../../../core/services/build-version/
 import type { AuthProviderName } from '@singularity/contracts';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { openIssueReport } from '../issue-report-dialog/issue-report-dialog.component';
+import { openIssueReport } from '../../../../../core/dialogs/issue-report.dialog';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
 import { openCredits } from '../../../../../shared/components/dialog/credits-dialog/credits-dialog.component';
 import { PAGE_RELOAD } from '../../../../../shared/lib/page/page-reload';
@@ -47,6 +47,9 @@ import {
     type GameLanguage,
     isGameLanguage,
 } from '../../../../../shared/config/language.config';
+import { AUDIO_SETTINGS_DIALOG } from '../../../../../core/dialogs/audio-settings.dialog';
+import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import type { Provider } from '@angular/core';
 
 /**
  * Main menu → Settings. It opens on the account (`AccountSettingsSectionComponent`:
@@ -669,8 +672,10 @@ import {
     ],
 })
 export class AudioSettingsDialogComponent {
+    static readonly dialogKey = AUDIO_SETTINGS_DIALOG;
+
     protected readonly inputDevice = inject(InputDeviceService);
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    protected readonly dialogRef = injectDialogRef(AUDIO_SETTINGS_DIALOG);
     protected readonly settings = inject(AudioSettingsService);
     protected readonly rhythmCalibration = inject(RhythmCalibrationService);
     protected readonly rhythmTimingMin = BALANCE.stadiumClock.calibrationMinMs;
@@ -999,4 +1004,9 @@ export class AudioSettingsDialogComponent {
     private blip(): void {
         this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
     }
+}
+
+/** `AUDIO_SETTINGS_DIALOG` is this component. Provided once, in `app.config.ts`. */
+export function provideAudioSettingsDialog(): Provider {
+    return provideDialog(AudioSettingsDialogComponent);
 }

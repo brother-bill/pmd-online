@@ -14,7 +14,7 @@ import { FloorSyncService } from '../../../services/floor-sync.service';
 import { MpEventLogService } from '../../../services/mp-event-log.service';
 import type { FloorRoundDiagnostics } from '../../../lib/connection-diagnostics';
 import type { MpLogEntry } from '../../../../../shared/lib/net/mp-event-log';
-import { IssueReportDialogComponent } from '../../../../settings/ui/dialog/issue-report-dialog/issue-report-dialog.component';
+import { ISSUE_REPORT_DIALOG } from '../../../../../core/dialogs/issue-report.dialog';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import {
     UNKNOWN_LINK,
@@ -497,11 +497,11 @@ describe('party status dialog', () => {
             const session = new FakeSession();
             session.isActive.set(active);
             const { root } = render(session);
-            const open = vi.spyOn(TestBed.inject(DialogService), 'open').mockReturnValue({} as never);
+            const open = vi.spyOn(TestBed.inject(DialogService), 'openDialog').mockReturnValue({} as never);
             const button = root.querySelector<HTMLButtonElement>('.actions .issue-report')!;
             expect(button.textContent).toContain('Experiencing issues? Send a report');
             button.click();
-            expect(open).toHaveBeenCalledWith(IssueReportDialogComponent);
+            expect(open).toHaveBeenCalledWith(ISSUE_REPORT_DIALOG);
         }
     });
 
