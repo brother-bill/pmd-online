@@ -354,7 +354,7 @@ Each networked door opens onto something authored, not a spinner.
 | Pond | fully local; the daily *contest species* comes from the same day-key function as the daily visitor, so it is identical offline |
 | Plot | fully local; the directory tab reads "The road is quiet today." and shows the three authored *model homes* (which double as the tutorial) |
 | Yard | every table plays against an NPC (Munchlax, and the doc 20 cast at their own tables) with the same ticket rate |
-| Dojo | solo mazes are the primary path and the only RPG-reward path; the sparring desk says the mats are empty |
+| Dojo | solo mazes are the primary path and the only RPG-reward path; the Spar tab shows the local spar record (doc 25 §4.6) |
 | Post | the market tab reads a cached copy if there is one, else Pelipper's authored "the courier is delayed" line; parcels queue locally and send on the next successful sync; **selling and buying are never simulated offline** (a sale that evaporates is worse than no sale, per the coin-flip precedent in ticket #153) |
 
 ---
