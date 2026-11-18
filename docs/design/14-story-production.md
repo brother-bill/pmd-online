@@ -57,7 +57,7 @@ built._
 | **Vow recording UI** | One-shot "the game writes it down" animation (doc 13 open q3) | ✗ Not built |
 | **Story beacon on dungeon-select** | Doc 13 §4 retro drops: a lit-lamp badge on dungeons holding an anchored event the player's story record hasn't seen. Computed from arc-manifest anchors vs. `StoryStateService` — no per-drop UI code | ✗ Not built |
 | **World-map recolor** | Graypatches shrinking on the dungeon-select map as Keepers are freed. Later; cosmetic | ✗ Not built |
-| **Cutscene backgrounds** | No painted-still system exists (scenes play over live maps). See §5 | ◐ The beach is painted at runtime as a placeholder (doc 15 A1-1); no painted-still system |
+| **Cutscene backgrounds** | No painted-still system exists (scenes play over live maps). See §5 | ◐ The beach plays on the Explorers beach painting (doc 15 A1-1); no general painted-still system |
 
 ## §2 Build order (P0 → P2)
 

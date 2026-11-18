@@ -64,7 +64,7 @@ first, so a new first-visit scene is a one-row change.
 
 | # | Scene id | Where | Tier | Status |
 |---|---|---|---|---|
-| A1-1 | `awakening` | the beach (`BeachIntroScene`), between the quiz and the first square entry | S | ✅ rebuilt 2026-10-13 as the beach cold open (`features/story/scenes/beach-intro/`); placeholder backdrop pending art |
+| A1-1 | `awakening` | the beach (`BeachIntroScene`), between the quiz and the first square entry | S | ✅ rebuilt 2026-10-13 as the beach cold open (`features/story/scenes/beach-intro/`); on the Explorers beach painting since 2026-11-18 |
 | A1-2 | `bidoof-gauntlet` | dungeon 1 boss floor | S | ✅ keyed + `bidoof-savings` choice (first battle only; revisits get the plain template) |
 | A1-3 | `alakazam-intro` | hub, after dungeon 1 | E | ✅ keyed + rewritten (grounded lines, townsfolk react — 2026-07-12 feedback) |
 | A1-4 | `guild-induction` | hub guild station, after A1-3 | E | ✅ built (primitive placeholder interior, labeled on-screen; swap for a Tiled set) |
@@ -139,15 +139,19 @@ walker, no HUD and no presence (`world: false`).
   the roster is touched.
 - **The set.** `BEACH_STAGE` (`beach-stage.ts`): 640×360 world px at zoom 3,
   which is the whole 1920×1080 canvas, so the camera never moves. The art is
-  a **runtime placeholder** (`paintPlaceholderBeach`): sky, a sun on the
-  horizon, open sea with glints, foam, sand, painted in DAY colors. The dusk
-  is the town-lighting grade (`DistrictLighting` on a clock pinned to
-  `BALANCE.beachIntro.duskHour`, 18:00 New York), the same keyframes the
-  square uses, and "always daytime" is respected. The glints breathe through
-  `mountPaintedWater` (the square river's shimmer), its water window derived
-  from the painted pixels like every painted map's. The commissioned painting
-  goes in `BEACH_STAGE.backdrop` as `{ kind: 'painting', url }`; the anchors
-  and the water window are then re-read off it.
+  the Explorers beach (`eos-d01p11a-png-878` in the zone registry, the DAY
+  painting: sea across the top, sand in the middle, rocks and palms around),
+  a 640×360 window cut out of the 792×384 painting at native pixels
+  (`BEACH_STAGE.backdrop.crop`); a painting that fails to load leaves a plain
+  dark fill. The dusk is the town-lighting grade (`DistrictLighting` on a
+  clock pinned to `BALANCE.beachIntro.duskHour`, 18:00 New York), the same
+  keyframes the square uses, and "always daytime" is respected; the evening
+  variant (`d01p11b`) is not used, since under that grade it would be dusk
+  twice. The sea's glints breathe through `mountPaintedWater` (the square
+  river's shimmer), its water window derived from the painted pixels like
+  every painted map's. Every anchor was read off the painting, and
+  `beach-stage.spec.ts` holds each one, and every walk between them, to the
+  sand of the committed PNG.
 - **Music.** Silence for the cold open; `explorers_of_sky / On the Beach at
   Dusk` (2s fade) as the beach comes up. The square's own theme takes over on
   arrival there.
@@ -164,7 +168,7 @@ Beat-by-beat (`playBeachIntro`, `beach-intro-cutscene.ts`):
 2. **The beach at dusk.** The hero is spawned lying down (`setAsleep`, the
    Sleep pose and its fallbacks), the cover lifts over 1.8s, and the sea and
    the sleeper hold for a beat.
-3. **The Partner finds them.** Ambles in along the wet sand, stops ("!"),
+3. **The Partner finds them.** Ambles in along the sand, stops ("!"),
    hurries over. `find.1–2` ("There's a {{player}} on my beach." / "You
    breathing? You'd better be."), the hero's "!" as they wake, `wake.1–2`.
 4. **The sea.** The box goes away; the hero turns their back on the Partner

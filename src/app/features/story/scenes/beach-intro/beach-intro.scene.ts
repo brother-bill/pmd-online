@@ -31,8 +31,8 @@ import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-moti
 import { DistrictLighting } from '../../../../core/scenes/district-kit/district-lighting';
 import type { LightingClock } from '../../../../core/scenes/district-kit/district-lighting';
 import { mountPaintedWater } from '../../../../core/scenes/district-kit/district-painted-water';
-import type { PixelBuffer } from '../../../../core/scenes/district-kit/district-water-mask';
-import { BEACH_BACKDROP_KEY, BEACH_STAGE, beachCoverRect, paintPlaceholderBeach } from './beach-stage';
+import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-painting-frame';
+import { BEACH_BACKDROP_KEY, BEACH_STAGE, BEACH_STAGE_FRAME, beachCoverRect } from './beach-stage';
 import { offViewPoint } from '../../../../shared/lib/cutscene-stage/off-view';
 import { beachIntroAnimations, playBeachIntro, type BeachIntroContext } from './beach-intro-cutscene';
 import {
@@ -49,6 +49,9 @@ import { tutorialCast } from '../../config/tutorial.config';
 
 /** Depths on the one-screen stage. The cast pins its own (40/41). */
 const DEPTH = { backdrop: 0, water: 1, cover: 10_000 } as const;
+
+/** What stands in for the painting when it failed to load: a plain dark fill. */
+const FAILED_BACKDROP_FILL = 0x10141c;
 
 /**
  * Act 1's cold open and the tutorial rescue's plea, on the beach (doc 15
@@ -105,17 +108,15 @@ export class BeachIntroScene extends BaseScene {
     /** The black the scene opens and closes on (alpha 0 between). */
     private cover?: Phaser.GameObjects.Rectangle;
     private stage?: CutsceneStage;
-    /** The placeholder's pixels, kept for the shimmer's mask. */
-    private pixels?: PixelBuffer;
 
     constructor() {
         super(Scenes.BeachIntro);
     }
 
     override onPreload(): void {
-        const backdrop = BEACH_STAGE.backdrop;
-        if (backdrop.kind === 'painting' && !this.textures.exists(BEACH_BACKDROP_KEY)) {
-            this.load.image(BEACH_BACKDROP_KEY, this.assets.getAssetUrl(backdrop.url));
+        const { url } = BEACH_STAGE.backdrop;
+        if (url && !this.textures.exists(BEACH_BACKDROP_KEY)) {
+            this.load.image(BEACH_BACKDROP_KEY, this.assets.getAssetUrl(url));
         }
     }
 
@@ -141,21 +142,20 @@ export class BeachIntroScene extends BaseScene {
             .setOrigin(0)
             .setDepth(DEPTH.cover);
 
-        this.ensureBackdrop();
-        const backdrop = this.add
-            .image(0, 0, BEACH_BACKDROP_KEY)
-            .setOrigin(0)
-            .setDepth(DEPTH.backdrop);
+        const backdrop = this.addBackdrop();
 
         // Created before the cast spawns: staged actors register with the
         // scene's lighting as their sprites are made (`registerOutdoorPokemon`).
         const lighting = DistrictLighting.create(this, { lighting: {} }, this.duskClock());
-        lighting?.register({ sprite: backdrop, kind: 'surface' });
-        // Once the scene is RUNNING: `mountPaintedWater` gives up on a scene
-        // that is not active, and with the placeholder's pixels already in
-        // hand nothing in it awaits — so called from here, mid-create, it
-        // would find the scene still CREATING and mount nothing.
-        this.events.once(Phaser.Scenes.Events.CREATE, () => void this.mountSea(lighting));
+        if (backdrop) {
+            lighting?.register({ sprite: backdrop, kind: 'surface' });
+            // Once the scene is RUNNING: `mountPaintedWater` gives up on a
+            // scene that is not active, and on a later visit, with the
+            // shimmer already baked, nothing in it awaits — so called from
+            // here, mid-create, it would find the scene still CREATING and
+            // mount nothing.
+            this.events.once(Phaser.Scenes.Events.CREATE, () => void this.mountSea(lighting));
+        }
 
         // A developer map preview (Dev tools → Maps → Map browser) shows
         // the stage lit and empty: no cast, no script, nothing recorded.
@@ -206,40 +206,47 @@ export class BeachIntroScene extends BaseScene {
         };
     }
 
-    /** Paint the placeholder into the texture manager, once per game. */
-    private ensureBackdrop(): void {
-        if (BEACH_STAGE.backdrop.kind !== 'placeholder') return;
-        const { width, height } = BEACH_STAGE;
-        this.pixels ??= paintPlaceholderBeach(width, height);
-        if (this.textures.exists(BEACH_BACKDROP_KEY)) return;
-        const canvas = this.textures.createCanvas(BEACH_BACKDROP_KEY, width, height);
-        if (!canvas) return;
-        const context = canvas.getContext();
-        const image = context.createImageData(width, height);
-        image.data.set(this.pixels.data);
-        context.putImageData(image, 0, 0);
-        canvas.refresh();
+    /**
+     * The painting's stage window, at its native pixels (`BeachBackdrop.crop`),
+     * or — when the painting failed to load — a plain dark fill over the
+     * stage, and nothing on it.
+     */
+    private addBackdrop(): Phaser.GameObjects.Image | null {
+        const { width, height, backdrop } = BEACH_STAGE;
+        if (!this.textures.exists(BEACH_BACKDROP_KEY)) {
+            this.add.rectangle(0, 0, width, height, FAILED_BACKDROP_FILL).setOrigin(0).setDepth(DEPTH.backdrop);
+            return null;
+        }
+        addPaintingFrame(this.textures.get(BEACH_BACKDROP_KEY), BEACH_STAGE_FRAME, {
+            x: backdrop.crop.x,
+            y: backdrop.crop.y,
+            w: width,
+            h: height,
+        });
+        return this.add
+            .image(0, 0, BEACH_BACKDROP_KEY, BEACH_STAGE_FRAME)
+            .setOrigin(0)
+            .setDepth(DEPTH.backdrop);
     }
 
     /** The glints on the sea, breathing (`mountPaintedWater`). Not awaited. */
     private async mountSea(lighting: DistrictLighting | undefined): Promise<void> {
-        const backdrop = BEACH_STAGE.backdrop;
+        const { backdrop, water: sea } = BEACH_STAGE;
         const water = await mountPaintedWater(
             this,
             this.assets,
             'beach-intro',
             {
                 textureKey: BEACH_BACKDROP_KEY,
-                imageUrl: backdrop.kind === 'painting' ? backdrop.url : '',
-                mask: BEACH_STAGE.water.mask,
-                surface: BEACH_STAGE.water.surface,
+                imageUrl: backdrop.url,
+                mask: sea.mask,
+                surface: sea.surface,
                 above: [],
             },
             {
                 fps: BALANCE.districtWaterShimmerFps,
                 reducedMotion: prefersReducedMotion(),
                 depth: DEPTH.water,
-                pixels: backdrop.kind === 'placeholder' ? this.pixels : undefined,
             },
         );
         if (!water) return;
@@ -247,6 +254,9 @@ export class BeachIntroScene extends BaseScene {
             water.destroy();
             return;
         }
+        // The mask is read off the whole painting, so the strip sits in the
+        // painting's pixels; the stage starts `crop` into it.
+        water.sprite.setPosition(water.sprite.x - backdrop.crop.x, water.sprite.y - backdrop.crop.y);
         if ('play' in water.sprite) lighting?.register({ sprite: water.sprite, kind: 'surface' });
     }
 
