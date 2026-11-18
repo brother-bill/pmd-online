@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -13,39 +13,53 @@ import { getItemDef } from '../../../../../shared/config/item-registry';
 import { wardrobeKey } from '../../../../../shared/config/accessories.config';
 import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../../../../shared/config/craft-recipes.config';
 import type { CraftOutput, CraftRecipeDef, CraftStationId } from '../../../../../shared/config/craft-recipes.config';
-import { craftability, craftCounts, recipeNeeds } from '../../../../../shared/lib/craft-resolver/craft-resolver';
-import type { Craftability } from '../../../../../shared/lib/craft-resolver/craft-resolver';
+import { craftability, craftCountLimit, craftCounts, recipeNeeds } from '../../../../../shared/lib/craft-resolver/craft-resolver';
+import type { Craftability, CraftCountLimit } from '../../../../../shared/lib/craft-resolver/craft-resolver';
+import { CRAFT_CATEGORIES, craftCategory, materialSources } from '../../../../../shared/lib/craft-resolver/craft-catalog';
+import type { CraftCategory, MaterialSource } from '../../../../../shared/lib/craft-resolver/craft-catalog';
+import type { ThemeTag } from '../../../../../shared/config/dungeon-registry';
+import { grantDestination, readGrantSpace } from '../../../../../core/services/grant/grant-space';
+import type { GrantSpace } from '../../../../../core/services/grant/grant-space';
 import { CraftingService } from '../../../../../core/services/craft-bench/crafting.service';
 import type { CraftDelivery, CraftResult } from '../../../../../core/services/craft-bench/crafting.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameChoiceDirective, LibGameRadioDirective } from '@singularity/ngx-ui';
 import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
 import { injectDialogData, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
 
 
-/** One recipe row: a recipe this station makes, and whether it is learned. */
+/** One recipe row: a recipe this station makes, whether it is learned, and what it makes. */
 interface RecipeRow {
     recipe: CraftRecipeDef;
     known: boolean;
+    category: CraftCategory;
 }
 
-/** One have/need line of the detail pane. */
+/** The filter above the list: every category, or one. */
+type CategoryFilter = CraftCategory | 'all';
+
+/** One have/need line of the detail pane; `from` is where a short input comes from. */
 interface NeedLine {
     itemId: string;
     name: string;
     have: number;
     need: number;
     short: boolean;
+    from: string;
 }
 
-/** One tool line of the detail pane. */
+/** One tool line of the detail pane; `from` is where a missing tool comes from. */
 interface ToolLine {
     itemId: string;
     name: string;
     owned: boolean;
+    from: string;
 }
+
+/** Biome names a sentence lists before it says "and N more". */
+const BIOMES_LISTED = 4;
 
 /** The live-region sentence for each place an output can land. */
 const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
@@ -76,7 +90,24 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
  *
  * A recipe nobody has learned yet is still a row: focusable, selectable,
  * and saying in words that a recipe scroll teaches it. A row that cannot
- * take focus would break "cursor index n is row n" (doc 29 §3.2).
+ * take focus would break "cursor index n is row n" (doc 29 §3.2). It is
+ * shown as a silhouette (doc 53 §15): the row names only what kind of thing
+ * it makes, the art is a dark shape, and the detail says where its scroll
+ * comes from. Its materials are listed, since knowing them is a hint.
+ *
+ * ## v2: filter, amount, sources (doc 53 §15)
+ *
+ * - A row of ngx-ui radio choices above the list filters it by what a recipe
+ *   makes (`craftCategory`). Not a second tab strip: the shoulders already
+ *   switch station, and two strips would both answer them. A radio row is
+ *   one stop for Up/Down in the dialog walk, so the list is two presses
+ *   below the station tabs, never eight.
+ * - The amount picker is a - and a + around a count. Its top is
+ *   `craftCountLimit`: the inputs on hand, one stack of the output, and the
+ *   room `grantDestination` finds. One craft is always offered, because an
+ *   output with no room is owed, never lost.
+ * - A short input or a missing tool names where it comes from
+ *   (`materialSources`): a station, a haul biome, the pond, a shelf.
  *
  * ## WCAG 2.2 AA
  *
@@ -93,7 +124,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
     selector: 'app-crafting-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, 
+    imports: [LibGameButtonDirective, LibGameChoiceDirective, LibGameRadioDirective,
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         PmdCursorListDirective,
@@ -118,6 +149,24 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 role="tabpanel"
                 [id]="strip.panelId(station())"
                 [attr.aria-labelledby]="strip.tabId(station())">
+                @if (categories().length > 2) {
+                <!-- A radio row: Up/Down step over it in one press, and
+                     Left/Right (or the d-pad) move the choice, as in Settings. -->
+                <div class="filters" role="radiogroup" [attr.aria-label]="t('story.crafting.filter.label')">
+                    @for (filter of categories(); track filter) {
+                    <label libGameChoice class="filter">
+                        <input
+                            type="radio"
+                            libGameRadio
+                            [name]="filterName"
+                            [value]="filter"
+                            [checked]="category() === filter"
+                            (change)="selectCategory(filter)" />
+                        {{ categoryLabel(filter) }}
+                    </label>
+                    }
+                </div>
+                }
                 <div class="layout">
                     <div class="pane">
                         @if (rows().length === 0) {
@@ -140,7 +189,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                                     (pointerenter)="hoverRow($event, list, slot.index)"
                                     (focus)="list.pointTo(slot.index)"
                                     (click)="pick(list, slot.index)">
-                                    <span class="recipe-name">{{ outputLabel(row.recipe.output) }}</span>
+                                    <span class="recipe-name">{{ rowLabel(row) }}</span>
                                     <span class="recipe-state">{{ rowState(row) }}</span>
                                 </button>
                             </li>
@@ -152,7 +201,9 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                     <section class="detail" [attr.aria-labelledby]="selected() ? detailId : null">
                         @if (selected(); as row) {
                         <div class="output">
-                            <span class="thumb" aria-hidden="true">
+                            <!-- An undiscovered recipe shows its output as a
+                                 silhouette: the shape, never the name. -->
+                            <span class="thumb" [class.silhouette]="!row.known" aria-hidden="true">
                                 @if (hasIcon(row.recipe.output.id)) {
                                 <app-item-icon
                                     class="art"
@@ -161,14 +212,16 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                                 } @else { ? }
                             </span>
                             <span class="output-lines">
-                                <h3 class="output-name" [id]="detailId">{{ outputName(row.recipe.output) }}</h3>
+                                <h3 class="output-name" [id]="detailId">
+                                    {{ row.known ? outputName(row.recipe.output) : rowLabel(row) }}
+                                </h3>
                                 <span class="output-qty">
                                     {{ t('story.crafting.makes', { qty: row.recipe.output.qty }) }}
                                 </span>
                             </span>
                         </div>
                         @if (!row.known) {
-                        <p class="source">{{ t('story.crafting.source.scroll') }}</p>
+                        <p class="source">{{ learnLine(row.recipe) }}</p>
                         }
                         <h4 class="heading">{{ t('story.crafting.materials') }}</h4>
                         <ul class="needs">
@@ -182,6 +235,9 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                                 <span class="need-flag">{{ t('story.crafting.short') }}</span>
                                 }
                             </li>
+                            @if (line.short && line.from) {
+                            <li class="from">{{ line.from }}</li>
+                            }
                             }
                         </ul>
                         <h4 class="heading">{{ t('story.crafting.tools') }}</h4>
@@ -193,10 +249,41 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                                     {{ line.owned ? t('story.crafting.tool.owned') : t('story.crafting.tool.missing') }}
                                 </span>
                             </li>
+                            @if (!line.owned && line.from) {
+                            <li class="from">{{ line.from }}</li>
+                            }
                             } @empty {
                             <li class="need none">{{ t('story.crafting.tool.none') }}</li>
                             }
                         </ul>
+                        @if (row.known && row.recipe.output.kind !== 'accessory') {
+                        <!-- How many at once: two plain buttons and a count,
+                             so a keyboard, a pad and a finger all reach it.
+                             aria-disabled at either end, never [disabled]. -->
+                        <div class="amount" role="group" [attr.aria-labelledby]="amountId">
+                            <span class="amount-label" [id]="amountId">{{ t('story.crafting.amount.label') }}</span>
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary" class="step less"
+                                [attr.aria-label]="t('story.crafting.amount.less')"
+                                [attr.aria-disabled]="count() <= 1 ? 'true' : null"
+                                [attr.aria-describedby]="amountValueId"
+                                (click)="step(-1)">
+                                -
+                            </button>
+                            <span class="amount-value" [id]="amountValueId" aria-live="polite">{{ count() }}</span>
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary" class="step more"
+                                [attr.aria-label]="t('story.crafting.amount.more')"
+                                [attr.aria-disabled]="count() >= maxCount() ? 'true' : null"
+                                [attr.aria-describedby]="amountValueId"
+                                (click)="step(1)">
+                                +
+                            </button>
+                        </div>
+                        <p class="amount-note">{{ amountNote() }}</p>
+                        }
                         }
                         <!-- aria-disabled, never [disabled]: a refused Craft
                              stays focusable, so a keyboard or screen-reader
@@ -208,7 +295,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                             [attr.aria-disabled]="canCraft() ? null : 'true'"
                             [attr.aria-describedby]="whyId"
                             (click)="craft()">
-                            {{ t('story.crafting.craft') }}
+                            {{ count() > 1 ? t('story.crafting.craft-many', { count: count() }) : t('story.crafting.craft') }}
                         </button>
                         <p class="why" [id]="whyId">{{ refusalReason() }}</p>
                     </section>
@@ -243,10 +330,25 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
             /* A definite box: the windowed list measures what is left of it
                (doc 29 §3.6), and a list sized by its own rows measures
                nothing. */
+            /* What the list shows: one ngx-ui choice per category, wrapping
+               on a narrow pane. */
+            .filters {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 2px 8px;
+                margin-bottom: 6px;
+            }
+
+            .filter {
+                padding: 0 6px;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+            }
+
             .layout {
                 display: flex;
                 gap: 12px;
-                height: calc(300px * var(--ui-font-scale, 1));
+                height: calc(340px * var(--ui-font-scale, 1));
                 max-height: calc(52dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
@@ -356,6 +458,12 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 height: 40px;
             }
 
+            /* The shape of an undiscovered output, with nothing of its look. */
+            .thumb.silhouette .art {
+                filter: brightness(0);
+                opacity: 0.6;
+            }
+
             .output-lines {
                 display: flex;
                 flex-direction: column;
@@ -419,6 +527,53 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 opacity: 0.75;
             }
 
+            /* Where a short input comes from, under its line. */
+            .from {
+                padding-left: 8px;
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+                color: var(--pmd-info);
+            }
+
+            .amount {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                margin-top: 4px;
+            }
+
+            .amount-label,
+            .amount-value,
+            .amount-note {
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+            }
+
+            .amount-value {
+                min-width: 2.5em;
+                text-align: center;
+            }
+
+            .amount-note {
+                margin: 0;
+                min-height: 1.2em;
+                opacity: 0.85;
+            }
+
+            /* Padding clears the 5px inset focus ring (dialog-focus-indicator.spec.ts). */
+            .step {
+                min-width: 32px;
+                min-height: 32px;
+                padding: 6px 10px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            .step[aria-disabled='true'] {
+                opacity: 0.55;
+                cursor: not-allowed;
+            }
+
             .craft {
                 align-self: flex-start;
                 margin-top: auto;
@@ -458,6 +613,9 @@ export class CraftingDialogComponent {
     private readonly uid = ++CraftingDialogComponent.seq;
     protected readonly detailId = `crafting-${this.uid}-output`;
     protected readonly whyId = `crafting-${this.uid}-why`;
+    protected readonly amountId = `crafting-${this.uid}-amount`;
+    protected readonly amountValueId = `crafting-${this.uid}-amount-value`;
+    protected readonly filterName = `crafting-${this.uid}-filter`;
 
     /** The stations this dialog tabs, in `CRAFT_STATIONS` order. */
     private readonly stations: readonly CraftStationId[] = CRAFT_STATIONS.filter(
@@ -470,19 +628,39 @@ export class CraftingDialogComponent {
     }));
     protected readonly station = signal<CraftStationId>(this.data.station);
 
+    /** What the list shows; back to every category on a station switch. */
+    protected readonly category = signal<CategoryFilter>('all');
+
     /** Usable copies across bag and storage; null until first read. */
     private readonly counts = signal<ReadonlyMap<string, number> | null>(null);
+    /** Room in the bag and storage for an output; null until first read (no room limit then). */
+    private readonly space = signal<GrantSpace | null>(null);
     private readonly busy = signal(false);
     private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     protected readonly announcement = signal('');
 
+    /** Every recipe this station makes, with its category. */
+    private readonly stationRows = computed(() =>
+        CRAFT_RECIPES.filter(recipe => recipe.station === this.station()).map(recipe => ({
+            recipe,
+            category: craftCategory(recipe),
+        })),
+    );
+
+    /** The filter's buttons: All, then each category this station makes, in `CRAFT_CATEGORIES` order. */
+    protected readonly categories = computed<readonly CategoryFilter[]>(() => {
+        const here = new Set(this.stationRows().map(row => row.category));
+        return ['all', ...CRAFT_CATEGORIES.filter(category => here.has(category))];
+    });
+
     /** Known recipes first, then the ones a scroll still has to teach, each in table order. */
     protected readonly rows = computed<readonly RecipeRow[]>(() => {
         const known = this.crafting.known();
-        const here = CRAFT_RECIPES.filter(recipe => recipe.station === this.station());
+        const filter = this.category();
+        const here = this.stationRows().filter(row => filter === 'all' || row.category === filter);
         return [
-            ...here.filter(recipe => known.has(recipe.id)).map(recipe => ({ recipe, known: true })),
-            ...here.filter(recipe => !known.has(recipe.id)).map(recipe => ({ recipe, known: false })),
+            ...here.filter(row => known.has(row.recipe.id)).map(row => ({ ...row, known: true })),
+            ...here.filter(row => !known.has(row.recipe.id)).map(row => ({ ...row, known: false })),
         ];
     });
 
@@ -492,11 +670,33 @@ export class CraftingDialogComponent {
         return rows[Math.min(this.list()?.cursor() ?? 0, rows.length - 1)];
     });
 
+    /** How many crafts the picker may offer for the selected recipe, and what caps it. */
+    private readonly limit = computed<CraftCountLimit | null>(() => {
+        const row = this.selected();
+        const counts = this.counts();
+        if (!row || !counts) return null;
+        const space = this.space();
+        const outputId = row.recipe.output.id;
+        return craftCountLimit(row.recipe, counts, qty => !space || grantDestination(space, outputId, qty) !== null);
+    });
+
+    /** The picker's top: never below one, so a short recipe still says what one craft needs. */
+    protected readonly maxCount = computed(() => Math.max(1, this.limit()?.max ?? 1));
+
+    /** The amount asked for; back to one whenever another recipe is selected. */
+    private readonly quantity = linkedSignal<string | undefined, number>({
+        source: () => this.selected()?.recipe.id,
+        computation: () => 1,
+    });
+
+    /** How many the next press crafts: the asked amount, held inside the picker's range. */
+    protected readonly count = computed(() => Math.min(Math.max(1, this.quantity()), this.maxCount()));
+
     private readonly check = computed<Craftability | null>(() => {
         const row = this.selected();
         const counts = this.counts();
         if (!row || !counts) return null;
-        return craftability(row.recipe, counts, this.crafting.known());
+        return craftability(row.recipe, counts, this.crafting.known(), this.count());
     });
 
     protected readonly canCraft = computed(() => !this.busy() && this.check()?.ok === true);
@@ -505,9 +705,10 @@ export class CraftingDialogComponent {
         const row = this.selected();
         if (!row) return [];
         const counts = this.counts();
-        return [...recipeNeeds(row.recipe)].map(([itemId, need]) => {
+        return [...recipeNeeds(row.recipe, this.count())].map(([itemId, need]) => {
             const have = counts?.get(itemId) ?? 0;
-            return { itemId, name: this.itemName(itemId), have, need, short: have < need };
+            const short = have < need;
+            return { itemId, name: this.itemName(itemId), have, need, short, from: short ? this.fromLine(itemId) : '' };
         });
     });
 
@@ -515,11 +716,28 @@ export class CraftingDialogComponent {
         const row = this.selected();
         if (!row) return [];
         const counts = this.counts();
-        return (row.recipe.tools ?? []).map(itemId => ({
-            itemId,
-            name: this.itemName(itemId),
-            owned: (counts?.get(itemId) ?? 0) > 0,
-        }));
+        return (row.recipe.tools ?? []).map(itemId => {
+            const owned = (counts?.get(itemId) ?? 0) > 0;
+            return { itemId, name: this.itemName(itemId), owned, from: owned ? '' : this.fromLine(itemId) };
+        });
+    });
+
+    /** What caps the picker, in words; empty while nothing does. */
+    protected readonly amountNote = computed(() => {
+        const limit = this.limit();
+        if (!limit || limit.max <= 0) return '';
+        switch (limit.limitedBy) {
+            case 'room':
+                return this.t('story.crafting.amount.room', { max: limit.max });
+            case 'owed':
+                return this.t('story.crafting.amount.owed');
+            case 'stack':
+                return this.t('story.crafting.amount.stack', { max: limit.max });
+            case 'materials':
+                return limit.max > 1 ? this.t('story.crafting.amount.materials', { max: limit.max }) : '';
+            case 'once':
+                return '';
+        }
     });
 
     /** Why Craft is refused, in words; empty when it is not. */
@@ -553,13 +771,33 @@ export class CraftingDialogComponent {
     }
 
     private async refreshCounts(): Promise<void> {
-        const [bag, storage] = await Promise.all([this.save.getBag(), this.save.getStorage()]);
+        const [bag, storage, space] = await Promise.all([
+            this.save.getBag(),
+            this.save.getStorage(),
+            readGrantSpace(this.save),
+        ]);
         this.counts.set(craftCounts(bag, storage));
+        this.space.set(space);
     }
 
     protected selectStation(station: CraftStationId): void {
         this.station.set(station);
+        this.category.set('all');
         this.list()?.moveTo(0);
+    }
+
+    protected selectCategory(category: CategoryFilter): void {
+        this.category.set(category);
+        this.list()?.moveTo(0);
+    }
+
+    protected categoryLabel(filter: CategoryFilter): string {
+        return this.t(`story.crafting.category.${filter}`);
+    }
+
+    /** The picker's - and +: one step, held inside 1..max. */
+    protected step(delta: number): void {
+        this.quantity.set(Math.min(Math.max(1, this.count() + delta), this.maxCount()));
     }
 
     /**
@@ -585,6 +823,58 @@ export class CraftingDialogComponent {
         return craftability(row.recipe, counts, this.crafting.known()).ok
             ? this.t('story.crafting.row.ready')
             : this.t('story.crafting.row.not-ready');
+    }
+
+    /**
+     * The row's label: the output's name, or for a recipe not yet learned
+     * only what kind of thing it makes ("Undiscovered statue").
+     */
+    protected rowLabel(row: RecipeRow): string {
+        if (row.known) return this.outputLabel(row.recipe.output);
+        return this.t('story.crafting.row.undiscovered', { category: this.t(`story.crafting.kind.${row.category}`) });
+    }
+
+    /** How an undiscovered recipe is learned: the shelf always, and the biomes whose clears can teach it. */
+    protected learnLine(recipe: CraftRecipeDef): string {
+        const tags = recipe.themeTags ?? [];
+        return tags.length > 0
+            ? this.t('story.crafting.learn.scroll-haul', { biomes: this.biomeList(tags) })
+            : this.t('story.crafting.source.scroll');
+    }
+
+    /** Where an ingredient or a tool comes from, in one short line; empty when nothing supplies it. */
+    private fromLine(itemId: string): string {
+        const parts = materialSources(itemId).map(source => this.sourcePart(source));
+        return parts.length > 0 ? this.t('story.crafting.from.line', { sources: parts.join('; ') }) : '';
+    }
+
+    private sourcePart(source: MaterialSource): string {
+        switch (source.kind) {
+            case 'craft':
+                return this.t('story.crafting.from.craft', {
+                    stations: source.stations.map(station => this.t(`story.crafting.station.${station}`)).join(', '),
+                });
+            case 'haul':
+                return this.t('story.crafting.from.haul', { biomes: this.biomeList(source.tags) });
+            case 'fishing':
+                return this.t('story.crafting.from.fishing');
+            case 'workshop':
+                return this.t('story.crafting.from.workshop');
+            case 'shop':
+                return this.t('story.crafting.from.shop');
+            case 'dungeon':
+                return this.t('story.crafting.from.dungeon');
+        }
+    }
+
+    /** Biome names, the first few and then "and N more". */
+    private biomeList(tags: readonly ThemeTag[]): string {
+        const names = tags.map(tag => this.t(`story.crafting.biome.${tag}`));
+        if (names.length <= BIOMES_LISTED) return names.join(', ');
+        return this.t('story.crafting.biomes-more', {
+            list: names.slice(0, BIOMES_LISTED).join(', '),
+            more: names.length - BIOMES_LISTED,
+        });
     }
 
     /** The row's label: the output's name, with its count when a craft makes more than one. */
@@ -651,7 +941,8 @@ export class CraftingDialogComponent {
         // announcements: the craft's own awaits render the empty state.
         this.announcement.set('');
         try {
-            const result = await this.crafting.craftRecipe(row.recipe, { interactive: true });
+            const count = this.count();
+            const result = await this.crafting.craftRecipe(row.recipe, count > 1 ? { interactive: true, count } : { interactive: true });
             await this.refreshCounts();
             this.announcement.set(this.resultSentence(result));
         } catch (error) {
@@ -665,7 +956,7 @@ export class CraftingDialogComponent {
     private resultSentence(result: CraftResult): string {
         if (result.ok) {
             const output = result.recipe.output;
-            return this.t(DELIVERED[result.delivery], { item: this.outputName(output), qty: output.qty });
+            return this.t(DELIVERED[result.delivery], { item: this.outputName(output), qty: output.qty * result.count });
         }
         switch (result.reason) {
             case 'not-known':

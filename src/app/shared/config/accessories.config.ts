@@ -92,6 +92,9 @@ const NECK_DIRECTIONS: AccessoryDefinition['directions'] = {
 // than hand-editing a row; `wardrobe-art.spec.ts` fails on drift. Each one is
 // posed like its nearest café sibling: a hat like the top hat, glasses like
 // the sunglasses, the eyepatch like the monocle, a neck piece like the bow tie.
+// Since crafting v2 (doc 53 §15) fourteen of the 48 are made, not sold: each
+// names its recipe in `earnedBy`, so the shelf skips it and the wardrobe says
+// which station makes it.
 
 /** What grants a Wares piece (`earnedBy`), and the shelf `wardrobeShelf` rolls from. */
 export const WARDROBE_WARES = 'wares';
@@ -185,7 +188,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '.0550B0.01.',
         '..0032100..',
         '.....0.....',
-    ]),
+    ], { earnedBy: craftedAccessoryEarnedBy('flower_crown') }),
     waresHat('wizard-hat', [
         '....00....',
         '....00....',
@@ -226,7 +229,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '05555550',
         '05555550',
         '..0000..',
-    ]),
+    ], { earnedBy: craftedAccessoryEarnedBy('beanie') }),
     waresHat('cap', [
         '.....00....',
         '...0EE6000.',
@@ -319,7 +322,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '0B22212BB20',
         '.0111112B0.',
         '...00000...',
-    ]),
+    ], { earnedBy: craftedAccessoryEarnedBy('pith_helmet') }),
     waresHat('grad-cap', [
         '....000....',
         '.000000000.',
@@ -350,7 +353,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '000000000E0',
         '........0E0',
         '.........00',
-    ]),
+    ], { earnedBy: craftedAccessoryEarnedBy('bandana_head') }),
     waresHat('visor', [
         '...0000....',
         '..02222220.',
@@ -418,7 +421,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '.0DDDD0.00.',
         '0DDDDDD....',
         '0000000....',
-    ]),
+    ], { earnedBy: craftedAccessoryEarnedBy('leaf_hat') }),
     waresHat('sprout', [
         '......00.',
         '.000.DDD.',
@@ -437,7 +440,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '07878088770',
         '07770.07770',
         '.000...000.',
-    ]),
+    ], { earnedBy: craftedAccessoryEarnedBy('round_glasses') }),
     waresFace('star-glasses', [
         '..0.....0..',
         '.02.....20.',
@@ -461,7 +464,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '0A6720B6FA0',
         '0A6A1016A10',
         '01110001110',
-    ]),
+    ], { earnedBy: craftedAccessoryEarnedBy('goggles') }),
     waresEyepatch('eyepatch', [
         '00........',
         '.0........',
@@ -520,7 +523,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '054.050',
         '.00.05.',
         '....0..',
-    ]),
+    ], { earnedBy: craftedAccessoryEarnedBy('scarf_red') }),
     waresNeck('scarf-striped', [
         '..000..',
         '.E7E6E0',
@@ -531,7 +534,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '060.070',
         '000.060',
         '....00.',
-    ]),
+    ], { earnedBy: craftedAccessoryEarnedBy('scarf_striped') }),
     waresNeck('neck-bandana', [
         '.000000.',
         '..0222..',
@@ -542,7 +545,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '.022220.',
         '..0220..',
         '...00...',
-    ]),
+    ], { earnedBy: craftedAccessoryEarnedBy('neck_bandana') }),
     waresNeck('pearl-necklace', [
         '....0....',
         '.00.0.A0.',
@@ -562,7 +565,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '....0....',
         '...020...',
         '....0....',
-    ]),
+    ], { earnedBy: craftedAccessoryEarnedBy('bell_collar') }),
     waresNeck('flower-lei', [
         '.000000.',
         '.0D..D0.',
@@ -573,7 +576,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '.0500DC.',
         '..0..0..',
         '...00...',
-    ]),
+    ], { earnedBy: craftedAccessoryEarnedBy('flower_lei') }),
     waresCape('cape', [
         '..0..00..',
         '.0505550.',
@@ -633,7 +636,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '..0D00.',
         '.0D0...',
         '..0....',
-    ]),
+    ], { earnedBy: craftedAccessoryEarnedBy('clover_pin') }),
     waresNeck('feather-pin', [
         '.....00',
         '...0660',
@@ -644,7 +647,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '000....',
         '0......',
         '0......',
-    ]),
+    ], { earnedBy: craftedAccessoryEarnedBy('feather_pin') }),
 ];
 
 // ── Crafted at the sewing machine or the loom (doc 53 §10) ──

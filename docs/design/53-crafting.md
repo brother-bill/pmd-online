@@ -75,7 +75,9 @@ build from._
   works the same way.
 - **Economy** (§7) lives in a nested `BALANCE.crafting` section with no
   `ByTier` suffix. Two invariants hold, and a spec enforces both:
-  - A material always sells for less than the piece it makes.
+  - A material always sells for less than the piece it makes. Power-ups
+    turn this round: their inputs sell for at least the output's shop price
+    (§15).
   - No recipe turns workshop-bought materials into a profit.
 - **UI** (§8): a `PmdDialogFrame` dialog with station tabs. It has one
   `appPmdCursorList` of known recipes (doc 29 §7a, one control per row), a
@@ -508,6 +510,7 @@ Ownership is read from the bag **and** storage, as the can's is
   (`shop.config.spec.ts` walks one cycle and sees them all). The content
   ticket raised it to 5 a day when §10's pieces took the pool from 24 scroll
   recipes to 55, which keeps a cycle near eleven days rather than nineteen.
+  v2's 126 scroll recipes make that cycle about twenty-six days (§15).
 - **Ownership** of the table reads bag, storage and every placed room
   (`isFurniturePlaced`); a tool reads bag and storage.
 - **Every station, not just the table (2026-10-05, §13 Q2).** The shelf
@@ -1350,3 +1353,80 @@ already buy.
 6. **The results dialog is English-literal**
    (`expedition-results-dialog.component.ts:85-120`). CR-6's new line is
    keyed. Keying the rest of the dialog is its own ticket.
+
+---
+
+## §15 v2 (2026-11-18): a fuller book on a sturdier bench
+
+_Owner request (2026-11-18): make crafting "much more robust": cosmetics,
+power-ups (nothing rare), statues, base decorations, and anything else from
+the Mystery Dungeon series. This section says what changed. The sections
+above still hold except where it says so._
+
+**The bench.**
+
+- **Filter by what you make.** The station tabs stay. Under them, one ngx-ui
+  radio row filters the list: All, Furniture, Statues, Wardrobe, Power-ups,
+  Tools, Materials (only the ones that station makes). The category is
+  derived from the output (`craftCategory`, `shared/lib/craft-resolver/
+  craft-catalog.ts`), so no recipe row names one. Tools also holds the
+  stations and the Tool Rack. A radio row, not a second tab strip: the
+  shoulders already switch station, and the dialog walk steps over a radio
+  row in one press.
+- **Craft several at once.** A - / + amount picker on every known item or
+  furniture recipe. Its top is `craftCountLimit`: what the inputs cover, one
+  full stack of the output, and the room `grantDestination` finds in the bag
+  and storage. One craft is always offered, because an output with no room
+  is owed, never lost; the note under the picker says so. A batch is ONE
+  `spendItems` write and ONE owed ledger row of `count × output.qty`
+  (`CraftOptions.count`), so it lands whole or not at all. A Wardrobe piece
+  is made once.
+- **Say where a short ingredient comes from.** Under a short input or a
+  missing tool: the station that makes it, the haul biomes, the pond, the
+  workshop shelf, Kecleon's counter, dungeon floors (`materialSources`).
+- **Undiscovered recipes are silhouettes.** The row says only what kind of
+  thing it makes ("Undiscovered statue"), the art is a dark shape, and the
+  detail names the shelf and the biomes whose clears can teach the scroll.
+  Its materials are still listed.
+- **Kept:** the output is owed before the inputs leave (§3.4), the union
+  merge of known recipes across devices (#1487), and the cursor list with
+  one control per row.
+
+**The book.** 134 recipes, 126 learned from scrolls, every station with at
+least six and two kinds of thing:
+
+| Station | Its trade, with v2's additions |
+|---|---|
+| Crafting Table | woodwork and guild gear: the sign, the mission board, a treasure chest, a Kecleon crate, berry baskets, a scarecrow, an explorer's map and globe, the four plain seeds, Gravelerocks and Geo Pebbles, the flower crown |
+| Anvil | metal: Iron Thorns, Silver Spikes, a lantern post, fireplace tools, a wind chime, a compass, the bell collar and clover pin |
+| Spinning Wheel | yarn and knits: string from plant fiber, a beanie, a striped scarf, a flower lei, a kite |
+| Loom | woven cloth: the guild tapestry, a picnic blanket, a long rug, the red scarf |
+| Sewing Machine | soft things: the eight starter plush and a plush toy, an explorer's bag, bandanas, a leaf hat, a pith helmet, a feather pin |
+| Potter's Wheel | clay, stone and glass: the three guild and dungeon statues, crystals, a sandcastle, a gravestone, a daruma, Wonder and Switch tiles, a bird bath, a guild block, six plain orbs, goggles and round glasses |
+
+- **Power-ups turn the first invariant round.** A power-up's inputs SELL
+  for at least what the shop asks for the output (`craft-recipes.config.
+  spec.ts`, "prices every power-up"), so a crafted orb never beats the
+  counter's and crafting then selling always loses. They are the reason to
+  spend a crystal haul, never a way to make Poké.
+- **Never craftable** (`NEVER_CRAFTABLE_ITEMS` and `isNeverCraftable`):
+  Reviver and Max Reviver Seeds, Joy, Golden, Life and Doom Seeds, Protein,
+  Iron, Calcium, Zinc, Max Elixir, the special Gummis and every Gummi, the
+  rank-up orbs (Wonder, Luminous, All-Mach), the Link Box, the Key, every
+  Golden item, every held item, TM, deposit box, evolution item and mega
+  stone. A spec also sweeps every first-clear and rank-up reward. There is
+  no premium currency in the game, so that clause of the request has
+  nothing to exclude; prize-wall and pond pieces stay earned (§13 Q2).
+- **A recipe still gates its piece** (§13 Q2): 42 more Wares pieces and 14
+  Wardrobe-shelf pieces left their counters for their recipes. Each of the 14
+  now names its recipe in `earnedBy` (`craft:<id>`), so the wardrobe says
+  which station makes it.
+- `BALANCE.crafting.workshopScrolls` stays 5, so a shelf cycle is about
+  twenty-six days. Eight was tried and overflowed the Workshop shelf's first
+  page of twelve cells, so raising it waits on that shelf paging. Haul
+  discovery (§2.1) still teaches themed scrolls on clears.
+
+**New art** for statues, decorations, cosmetics and power-ups that do not
+exist yet is ordered in `docs/handoffs/2026-11-18-crafting-art-order.md`.
+Those rows get recipes in a follow-up, once their art is live.
+

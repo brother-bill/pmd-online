@@ -6,6 +6,7 @@ import {
     craftRecipeForEarnedBy,
     craftedAccessoryEarnedBy,
     getCraftRecipe,
+    NEVER_CRAFTABLE_ITEMS,
     starterCraftRecipeIds,
     type CraftRecipeDef,
     type CraftStationId,
@@ -14,6 +15,10 @@ import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY, getFurnitureDef } from './furnit
 import { ITEM_REGISTRY, WATERING_CAN_ID, getItemDef } from './item-registry';
 import { WORKSHOP_MATERIALS, scrollWareId, scrollWareRecipe } from './shops/shop.config';
 import { spendPlan } from '../lib/craft-resolver/craft-resolver';
+import { CRAFT_CATEGORIES, craftCategory, isNeverCraftable } from '../lib/craft-resolver/craft-catalog';
+import { FISHING_PRIZES } from './fishing/fishing.config';
+import { RANK_TIERS } from './rank.config';
+import { firstClearItem } from '../lib/rank/rank-engine';
 import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';
 import { landedArt } from '../../../testing/front-redraw';
 
@@ -41,9 +46,11 @@ describe('craft-recipes.config', () => {
         expect(getCraftRecipe('no_such_recipe')).toBeUndefined();
     });
 
-    it('ships the launch rows: the six refining steps, every crafting tool and the crafted stations', () => {
+    it('ships the refining steps, every crafting tool, the crafted stations and v2\'s power-ups', () => {
         const refining = CRAFT_RECIPES.filter(recipe => getItemDef(recipe.output.id)?.category === 'material');
-        expect(refining.map(recipe => recipe.id).sort()).toEqual(['cloth', 'glass', 'iron_ingot', 'nails', 'plank', 'string']);
+        // Six steps, and v2's second way to string (from plant fiber).
+        expect(refining.map(recipe => recipe.id).sort())
+            .toEqual(['cloth', 'glass', 'iron_ingot', 'nails', 'plank', 'string', 'string_fiber']);
         const tools = Object.values(ITEM_REGISTRY)
             .filter(def => def.category === 'tool' && def.id !== WATERING_CAN_ID)
             .map(def => def.id)
@@ -63,7 +70,11 @@ describe('craft-recipes.config', () => {
         expect(crafted).toContain('anvil');
         expect(getCraftRecipe(CRAFTING_TABLE_ID)).toBeUndefined();
         const accessories = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'accessory');
-        expect(CRAFT_RECIPES).toHaveLength(refining.length + made.length + furniture.length + accessories.length);
+        const powerUps = CRAFT_RECIPES.filter(recipe => craftCategory(recipe) === 'powerup');
+        expect(powerUps.length).toBeGreaterThanOrEqual(10);
+        expect(CRAFT_RECIPES).toHaveLength(
+            refining.length + made.length + furniture.length + accessories.length + powerUps.length,
+        );
         // One recipe per piece: never two recipes for it.
         expect(outputs.size).toBe(furniture.length);
     });
@@ -110,11 +121,11 @@ describe('craft-recipes.config', () => {
         }
     });
 
-    it('takes over eighteen Wares pieces, and never a prize (doc 53 §13 Q2)', () => {
+    it('takes over Wares pieces (eighteen, and 42 more in v2), and never a prize (doc 53 §13 Q2)', () => {
         const second = CRAFT_RECIPES.filter(
             recipe => recipe.output.kind === 'furniture' && getFurnitureDef(recipe.output.id)?.source !== 'craft',
         );
-        expect(second.length).toBe(18);
+        expect(second.length).toBe(18 + 42);
         for (const recipe of second) {
             const def = getFurnitureDef(recipe.output.id)!;
             // Once sold, now made: the row keeps its weight, and the Wares
@@ -128,14 +139,25 @@ describe('craft-recipes.config', () => {
         for (const id of ['chess_table', 'card_table', 'gummi_table', 'aquarium', 'fish_mount', 'bidoof_plaque']) {
             expect(getCraftRecipe(id), id).toBeUndefined();
         }
+        // No prize wall's or pond's piece, by source, and no pond prize by id.
+        const prizes = new Set(FISHING_PRIZES.map(prize => prize.furnitureId).filter(Boolean));
+        for (const recipe of CRAFT_RECIPES.filter(r => r.output.kind === 'furniture')) {
+            expect(['prize', 'fishing'], recipe.id).not.toContain(getFurnitureDef(recipe.output.id)!.source);
+            expect(prizes.has(recipe.output.id), recipe.id).toBe(false);
+        }
     });
 
-    it('sews or weaves its wardrobe pieces, and leaves the café\'s earned pieces to the café', () => {
+    it('makes its wardrobe pieces, and leaves the café\'s earned pieces to the café', () => {
         const wearables = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'accessory');
-        expect(wearables.map(recipe => recipe.output.id).sort())
-            .toEqual(['cloth-scarf', 'feather-headband', 'knit-beanie', 'shell-necklace']);
+        // Four made for crafting (doc 53 §10), fourteen taken off the
+        // Wardrobe shelf in v2 (doc 53 §15).
+        expect(wearables.map(recipe => recipe.output.id).sort()).toEqual([
+            'bandana-head', 'beanie', 'bell-collar', 'cloth-scarf', 'clover-pin', 'feather-headband',
+            'feather-pin', 'flower-crown', 'flower-lei', 'goggles', 'knit-beanie', 'leaf-hat', 'neck-bandana',
+            'pith-helmet', 'round-glasses', 'scarf-red', 'scarf-striped', 'shell-necklace',
+        ]);
         for (const recipe of wearables) {
-            expect(['sewing', 'loom'], recipe.id).toContain(recipe.station);
+            expect(recipe.id, recipe.id).toBe(recipe.output.id.replace(/-/g, '_'));
             expect(recipe.learn, recipe.id).toBe('scroll');
             expect(recipe.output.qty, recipe.id).toBe(1);
             const def = ACCESSORIES.find(row => row.id === recipe.output.id)!;
@@ -279,7 +301,9 @@ describe('craft-recipes.config', () => {
 
     it('makes a found material worth more crafted than sold raw (doc 53 §7, first invariant)', () => {
         for (const recipe of CRAFT_RECIPES) {
-            if (recipe.output.kind === 'accessory') continue;
+            // A power-up turns the rule round (the next spec): its inputs are
+            // worth MORE than it, so crafting one never beats the shop.
+            if (recipe.output.kind === 'accessory' || craftCategory(recipe) === 'powerup') continue;
             const spent = recipe.inputs.reduce((sum, input) => sum + getItemDef(input.itemId)!.sellPrice * input.qty, 0);
             const made = getItemDef(recipe.output.id)!.sellPrice * recipe.output.qty;
             expect(spent, `${recipe.id}: spends ${spent}, makes ${made}`).toBeLessThan(made);
@@ -317,5 +341,94 @@ describe('craft-recipes.config', () => {
         // The plank, the cloth, the stool, the mat and the basket are all
         // made from bought wood and fiber, so the check is not vacuous.
         expect(buyable).toBeGreaterThanOrEqual(5);
+    });
+    describe('v2 (doc 53 §15)', () => {
+        it('fills every station with a trade of its own, about sixty recipes or more in all', () => {
+            expect(CRAFT_RECIPES.length).toBeGreaterThanOrEqual(60);
+            for (const station of CRAFT_STATIONS) {
+                const here = CRAFT_RECIPES.filter(recipe => recipe.station === station);
+                expect(here.length, station).toBeGreaterThanOrEqual(6);
+                // Two kinds of thing at least, so the dialog's filter means something there.
+                expect(new Set(here.map(craftCategory)).size, station).toBeGreaterThanOrEqual(2);
+            }
+            // Every category has recipes, and every recipe one category.
+            const used = new Set(CRAFT_RECIPES.map(craftCategory));
+            expect([...used].sort()).toEqual([...CRAFT_CATEGORIES].sort());
+        });
+
+        it('files each recipe under what it makes', () => {
+            expect(craftCategory(getCraftRecipe('plank')!)).toBe('material');
+            expect(craftCategory(getCraftRecipe('hammer')!)).toBe('tool');
+            expect(craftCategory(getCraftRecipe('anvil')!)).toBe('tool');
+            expect(craftCategory(getCraftRecipe('statue_guild')!)).toBe('statue');
+            expect(craftCategory(getCraftRecipe('doll_eevee')!)).toBe('statue');
+            expect(craftCategory(getCraftRecipe('mission_board')!)).toBe('decor');
+            expect(craftCategory(getCraftRecipe('scarf_red')!)).toBe('cosmetic');
+            expect(craftCategory(getCraftRecipe('escape_orb')!)).toBe('powerup');
+        });
+
+        it('prices every power-up so its inputs sell for at least what the shop asks for it', () => {
+            // "Costs must not beat the shop price of the same item, or open a
+            // Poké-printing loop" (owner, 2026-11-18). Inputs that SELL for
+            // at least the output's BUY price mean: crafting saves nothing on
+            // buying it, and crafting then selling always loses.
+            const cheap: string[] = [];
+            let priced = 0;
+            for (const recipe of CRAFT_RECIPES.filter(r => r.output.kind === 'item')) {
+                const out = getItemDef(recipe.output.id)!;
+                const prices = recipe.inputs.map(input => getItemDef(input.itemId)!.sellPrice * input.qty);
+                if (out.buyPrice <= 0 || prices.some(price => price <= 0)) continue;
+                if (craftCategory(recipe) !== 'powerup') continue;
+                priced++;
+                const sold = prices.reduce((sum, price) => sum + price, 0);
+                const bought = out.buyPrice * recipe.output.qty;
+                if (sold < bought) cheap.push(`${recipe.id}: inputs sell for ${sold}, the output buys for ${bought}`);
+            }
+            expect(cheap).toEqual([]);
+            expect(priced).toBe(CRAFT_RECIPES.filter(r => craftCategory(r) === 'powerup').length);
+        });
+
+        it('makes only everyday power-ups, from items with a shop price', () => {
+            for (const recipe of CRAFT_RECIPES.filter(r => craftCategory(r) === 'powerup')) {
+                const out = getItemDef(recipe.output.id)!;
+                expect(['seed', 'orb', 'throwable', 'berry', 'food', 'drink'], recipe.id).toContain(out.category);
+                expect(out.shopWeight, `${recipe.id}: an everyday item is one the counter stocks`).toBeGreaterThan(0);
+                expect(out.buyPrice, recipe.id).toBeLessThanOrEqual(300);
+                expect(recipe.learn, recipe.id).toBe('scroll');
+            }
+        });
+
+        it('keeps the never-craftable list out of every output', () => {
+            for (const recipe of CRAFT_RECIPES) {
+                if (recipe.output.kind === 'accessory') continue;
+                expect(isNeverCraftable(recipe.output.id), recipe.id).toBe(false);
+            }
+            // The owner's named items, and every row of their kinds.
+            for (const id of ['reviver_seed', 'max_reviver_seed', 'link_box', 'key', 'golden_seed', 'golden_thorn', 'joy_seed']) {
+                expect(NEVER_CRAFTABLE_ITEMS, id).toContain(id);
+                expect(isNeverCraftable(id), id).toBe(true);
+            }
+            for (const def of Object.values(ITEM_REGISTRY)) {
+                const rare =
+                    def.category === 'tm' || def.category === 'key' || def.category === 'box' || def.category === 'held' ||
+                    def.evolutionItem === true || def.megaStone === true ||
+                    def.id.endsWith('_gummi') || def.id.startsWith('golden_');
+                if (rare) expect(isNeverCraftable(def.id), def.id).toBe(true);
+            }
+            // What a first clear or a rank-up hands out is a reward, never a recipe.
+            const rewards = new Set<string>();
+            for (let index = 0; index <= 60; index++) {
+                for (let level = 0; level <= 100; level += 5) rewards.add(firstClearItem(level, index).itemId);
+            }
+            for (const tier of RANK_TIERS) for (const reward of tier.rewardItems) rewards.add(reward.itemId);
+            expect(rewards.size).toBeGreaterThan(2);
+            for (const id of rewards) expect(isNeverCraftable(id), id).toBe(true);
+        });
+
+        it('teaches every v2 recipe from a scroll, themed on a biome that hauls one of its inputs', () => {
+            for (const recipe of CRAFT_RECIPES.filter(r => r.learn === 'scroll')) {
+                expect(recipe.themeTags?.length ?? 0, recipe.id).toBeGreaterThan(0);
+            }
+        });
     });
 });

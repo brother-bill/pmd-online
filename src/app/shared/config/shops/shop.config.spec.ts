@@ -334,7 +334,16 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
         'banner', 'bed', 'bookshelf', 'candle', 'chair_soft', 'clock', 'cushion', 'flowerbed', 'lamp',
         'mailbox', 'painting_large', 'painting_small', 'plant_leafy', 'plant_tall', 'rug_round', 'vase',
         'well', 'window',
-    ];
+        // Crafting v2 (doc 53 §15): statues, plush and base decorations.
+        'beach_sandcastle', 'berry_basket_blue', 'berry_basket_red', 'block_guild', 'campfire', 'chest',
+        'cottage_birdhouse', 'crate', 'crystal_cluster', 'crystal_geode', 'doll_bulbasaur', 'doll_charmander',
+        'doll_eevee', 'doll_jigglypuff', 'doll_mudkip', 'doll_psyduck', 'doll_squirtle', 'doll_togepi',
+        'explorer_bag', 'explorer_compass', 'explorer_globe', 'explorer_map', 'extra_fireplace_tools',
+        'festival_daruma', 'festival_lantern_stand', 'festival_wind_chime', 'garden_bird_bath',
+        'garden_lantern_post', 'garden_scarecrow', 'mission_board', 'picnic_blanket', 'rug_long', 'sign',
+        'spooky_gravestone', 'statue_dungeon', 'statue_friend', 'statue_guild', 'tile_switch', 'tile_wonder',
+        'toys_kite', 'toys_plush', 'wall_guild_tapestry',
+    ].sort();
 
     it('gates every furniture and wardrobe piece a recipe makes, except the stations', () => {
         for (const recipe of pieceRecipes) {

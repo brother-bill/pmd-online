@@ -118,10 +118,11 @@ describe('accessory poses from PMD offset data', () => {
             expect(canWearAccessory(ACCESSORIES.find(def => def.id === id)!, none)).toBe(true);
         }
         const earned = ACCESSORIES.filter(def => def.unlock === 'earned' && def.earnedBy !== WARDROBE_WARES);
+        // The café's milestones, and every crafted piece (doc 53 §10, §15).
+        const crafted = ACCESSORIES.filter(def => def.earnedBy?.startsWith('craft:')).map(def => def.id);
         expect(earned.map(def => def.id).sort()).toEqual([
-            'bow-tie', 'cloth-scarf', 'critic-beret', 'feather-headband', 'golden-toque', 'knit-beanie',
-            'party-hat', 'shell-necklace', 'top-hat',
-        ]);
+            'bow-tie', 'critic-beret', 'golden-toque', 'party-hat', 'top-hat', ...crafted,
+        ].sort());
         for (const def of earned) {
             expect(def.earnedBy).toBeTruthy();
             expect(canWearAccessory(def, none)).toBe(false);
@@ -158,11 +159,12 @@ describe('the Wares pieces (2026-10-04)', () => {
     const facing = (def: AccessoryDefinition, direction: number) =>
         resolveAccessoryPose(def, accessoryFrame(`Walk-Anim_00${direction}_000.png`)!, walkOffsets);
 
-    it('are 48 owned-only pieces, each priced, in its slot\'s art box', () => {
-        expect(wares).toHaveLength(48);
-        expect(wares.filter(def => def.slot === 'hat')).toHaveLength(25);
-        expect(wares.filter(def => def.slot === 'face')).toHaveLength(10);
-        expect(wares.filter(def => def.slot === 'neck')).toHaveLength(13);
+    it('are 34 owned-only pieces, each priced, in its slot\'s art box', () => {
+        // 48 converted; fourteen of them are crafted since v2 (doc 53 §15).
+        expect(wares).toHaveLength(34);
+        expect(wares.filter(def => def.slot === 'hat')).toHaveLength(20);
+        expect(wares.filter(def => def.slot === 'face')).toHaveLength(8);
+        expect(wares.filter(def => def.slot === 'neck')).toHaveLength(6);
         for (const def of wares) {
             expect(canWearAccessory(def, new Set()), def.id).toBe(false);
             expect(['plain', 'fancy'], def.id).toContain(def.waresTier);
@@ -227,8 +229,13 @@ describe('the crafted pieces (doc 53 §10)', () => {
     const facing = (def: AccessoryDefinition, direction: number) =>
         resolveAccessoryPose(def, accessoryFrame(`Walk-Anim_00${direction}_000.png`)!, walkOffsets);
 
-    it('are four owned-only pieces, trimmed to their slot\'s art box, never sold', () => {
-        expect(crafted.map(def => def.id).sort()).toEqual(['cloth-scarf', 'feather-headband', 'knit-beanie', 'shell-necklace']);
+    it('are eighteen owned-only pieces, trimmed to their slot\'s art box, never sold', () => {
+        // Four drawn for crafting (doc 53 §10) and fourteen off the Wardrobe shelf (§15).
+        expect(crafted.map(def => def.id).sort()).toEqual([
+            'bandana-head', 'beanie', 'bell-collar', 'cloth-scarf', 'clover-pin', 'feather-headband',
+            'feather-pin', 'flower-crown', 'flower-lei', 'goggles', 'knit-beanie', 'leaf-hat', 'neck-bandana',
+            'pith-helmet', 'round-glasses', 'scarf-red', 'scarf-striped', 'shell-necklace',
+        ]);
         for (const def of crafted) {
             expect(canWearAccessory(def, new Set()), def.id).toBe(false);
             expect(def.waresTier, def.id).toBeUndefined();

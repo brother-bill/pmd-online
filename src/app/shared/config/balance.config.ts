@@ -3857,8 +3857,12 @@ export const BALANCE = {
          * least once a cycle and none can be starved by an unlucky seed —
          * which makes the shelf the scroll source every scroll recipe has.
          * Five, not three, since the crafted furniture and wardrobe pieces
-         * (doc 53 §10) more than doubled the catalogue: a cycle is about
-         * eleven days rather than nineteen.
+         * (doc 53 §10) more than doubled the catalogue. Crafting v2 (doc 53
+         * §15) took the book to 126 scroll recipes, so a cycle is now about
+         * twenty-six days. Eight was tried and overflowed the Workshop shelf's
+         * first page (twelve cells in `kecleon-shop-dialog.component.spec.ts`:
+         * the table, three tools, three bundles and five scrolls), so raising
+         * it waits on that shelf paging.
          */
         workshopScrolls: 5,
         /**

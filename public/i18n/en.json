@@ -1584,7 +1584,8 @@
                 "ready": "Ready",
                 "not-ready": "Not ready",
                 "locked": "Locked: from a recipe scroll",
-                "many": "{{item}} x{{qty}}"
+                "many": "{{item}} x{{qty}}",
+                "undiscovered": "Undiscovered {{category}}"
             },
             "makes": "Makes {{qty}}",
             "source": {
@@ -1620,7 +1621,71 @@
                 "unknown": "That recipe cannot be made in this version of the game."
             },
             "error": "The craft did not go through. Please try again.",
-            "close": "Close"
+            "close": "Close",
+            "craft-many": "Craft {{count}}",
+            "filter": {
+                "label": "Show"
+            },
+            "category": {
+                "all": "All",
+                "decor": "Furniture",
+                "statue": "Statues",
+                "cosmetic": "Wardrobe",
+                "powerup": "Power-ups",
+                "tool": "Tools",
+                "material": "Materials"
+            },
+            "kind": {
+                "decor": "furniture",
+                "statue": "statue",
+                "cosmetic": "Wardrobe piece",
+                "powerup": "power-up",
+                "tool": "tool",
+                "material": "material"
+            },
+            "learn": {
+                "scroll-haul": "You have not learned this recipe yet. Kecleon's workshop shelf sells its recipe scroll, and a clear in {{biomes}} dungeons can turn one up."
+            },
+            "from": {
+                "line": "Get it: {{sources}}",
+                "craft": "make it at the {{stations}}",
+                "haul": "clears in {{biomes}} dungeons",
+                "fishing": "fishing at the pond",
+                "workshop": "Kecleon's workshop shelf",
+                "shop": "Kecleon's counter",
+                "dungeon": "dungeon floors"
+            },
+            "biomes-more": "{{list}} and {{more}} more",
+            "biome": {
+                "forest": "forest",
+                "meadow": "meadow",
+                "jungle": "jungle",
+                "grass": "grassland",
+                "ice": "ice",
+                "electric": "electric",
+                "fire": "fire",
+                "water": "water",
+                "cave": "cave",
+                "rock": "rocky",
+                "crystal": "crystal",
+                "mountain": "mountain",
+                "desert": "desert",
+                "steel": "steel",
+                "ruin": "ruin",
+                "sky": "sky",
+                "spooky": "spooky",
+                "space": "space",
+                "poison": "poison"
+            },
+            "amount": {
+                "label": "Amount",
+                "less": "One fewer",
+                "more": "One more",
+                "materials": "Your materials make up to {{max}}.",
+                "room": "Room for {{max}} in your bag and storage.",
+                "owed": "No room in your bag or storage. You can still make one; it will wait for you in town.",
+                "stack": "Up to {{max}} at a time: one full stack."
+            }
         },
         "wardrobe": {
             "title": "Wardrobe",

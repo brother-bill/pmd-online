@@ -1,3 +1,4 @@
+import { BALANCE } from '../../config/balance.config';
 import type { CraftRecipeDef } from '../../config/craft-recipes.config';
 
 /**
@@ -58,11 +59,62 @@ export function craftCounts(
     return counts;
 }
 
-/** A recipe's inputs, one entry per item id, in recipe order. */
-export function recipeNeeds(recipe: CraftRecipeDef): Map<string, number> {
+/** A recipe's inputs for `count` crafts, one entry per item id, in recipe order. */
+export function recipeNeeds(recipe: CraftRecipeDef, count = 1): Map<string, number> {
     const needs = new Map<string, number>();
-    for (const input of recipe.inputs) needs.set(input.itemId, (needs.get(input.itemId) ?? 0) + input.qty);
+    for (const input of recipe.inputs) needs.set(input.itemId, (needs.get(input.itemId) ?? 0) + input.qty * count);
     return needs;
+}
+
+/** A craft count as a whole number of at least one. */
+function wholeCount(count: number | undefined): number {
+    return Math.max(1, Math.floor(count ?? 1));
+}
+
+/**
+ * Why the most a player can craft at once is what it is. `owed`: not even
+ * one output fits, so one craft is offered and its output will be owed.
+ */
+export type CraftLimit = 'materials' | 'room' | 'stack' | 'once' | 'owed';
+
+export interface CraftCountLimit {
+    /** How many crafts the quantity picker offers; 0 when not even one is on hand. */
+    max: number;
+    limitedBy: CraftLimit;
+}
+
+/**
+ * How many of a recipe can be crafted in one go (doc 53 §15): no more than
+ * the inputs cover, no more than one full stack of the output
+ * (`BALANCE.itemStackCap`), and no more than `fits` says the bag and storage
+ * can take. A Wardrobe piece is made once. Room never stops the FIRST craft:
+ * an output with nowhere to go is owed and waits in town, as before, so a
+ * full bag costs nothing but the wait.
+ */
+export function craftCountLimit(
+    recipe: CraftRecipeDef,
+    counts: ReadonlyMap<string, number>,
+    fits: (outputQty: number) => boolean,
+): CraftCountLimit {
+    if (recipe.output.kind === 'accessory') return { max: Math.min(1, affordable(recipe, counts)), limitedBy: 'once' };
+    const byMaterials = affordable(recipe, counts);
+    const byStack = Math.max(1, Math.floor(BALANCE.itemStackCap / recipe.output.qty));
+    const max = Math.min(byMaterials, byStack);
+    const limitedBy: CraftLimit = byMaterials <= byStack ? 'materials' : 'stack';
+    if (max < 1) return { max, limitedBy };
+    if (!fits(recipe.output.qty)) return { max: 1, limitedBy: 'owed' };
+    if (max === 1) return { max, limitedBy };
+    let room = 1;
+    while (room < max && fits((room + 1) * recipe.output.qty)) room++;
+    if (room < max) return { max: room, limitedBy: 'room' };
+    return { max, limitedBy };
+}
+
+/** Whole crafts the inputs on hand cover. Infinity for a recipe with no inputs. */
+function affordable(recipe: CraftRecipeDef, counts: ReadonlyMap<string, number>): number {
+    let most = Infinity;
+    for (const [itemId, need] of recipeNeeds(recipe)) most = Math.min(most, Math.floor((counts.get(itemId) ?? 0) / need));
+    return most;
 }
 
 export interface MissingInput {
@@ -83,18 +135,19 @@ export interface Craftability {
 }
 
 /**
- * Everything standing between the player and this recipe. Each reason is
- * reported, not only the first, so the dialog can show an unknown recipe's
- * shortfall too.
+ * Everything standing between the player and `count` crafts of this recipe
+ * (one by default). Each reason is reported, not only the first, so the
+ * dialog can show an unknown recipe's shortfall too.
  */
 export function craftability(
     recipe: CraftRecipeDef,
     counts: ReadonlyMap<string, number>,
     known: ReadonlySet<string>,
+    count = 1,
 ): Craftability {
     const unknown = !known.has(recipe.id);
     const missingInputs: MissingInput[] = [];
-    for (const [itemId, need] of recipeNeeds(recipe)) {
+    for (const [itemId, need] of recipeNeeds(recipe, wholeCount(count))) {
         const have = counts.get(itemId) ?? 0;
         if (have < need) missingInputs.push({ itemId, need, have });
     }
@@ -115,18 +168,19 @@ export interface SpendStep {
 }
 
 /**
- * Which copies a craft spends, as removals in order: the bag's loose copies
- * first, then storage's free copies, then its locked ones. Every input is
- * covered exactly; tools never appear. `null` when an input is short, so a
+ * Which copies `count` crafts spend, as removals in order: the bag's loose
+ * copies first, then storage's free copies, then its locked ones. Every input
+ * is covered exactly; tools never appear. `null` when an input is short, so a
  * partial plan can never be written.
  */
 export function spendPlan(
     recipe: CraftRecipeDef,
     bag: readonly CraftBagRow[],
     storage: readonly CraftStorageRow[],
+    count = 1,
 ): SpendStep[] | null {
     const steps: SpendStep[] = [];
-    for (const [itemId, need] of recipeNeeds(recipe)) {
+    for (const [itemId, need] of recipeNeeds(recipe, wholeCount(count))) {
         let left = need;
         const take = (from: SpendStep['from'], available: number): void => {
             const qty = Math.min(left, available);
