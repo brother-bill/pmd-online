@@ -10,6 +10,7 @@ import { FURNITURE_REGISTRY, furnitureAnimation } from './furniture-registry';
 import { HOUSES } from './home/house-registry';
 import { artSize } from '../lib/home-draw/furniture-draw';
 import { isUnpaddedRedraw } from '../../../testing/front-redraw';
+import { CRAFTING_V2_IDS, CRAFTING_V2_PIECES } from '../../../testing/crafting-v2-art';
 
 /**
  * The animated `objects/` strips, held against the shipped manifest
@@ -115,8 +116,9 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
     it('retains superseded directional art without declaring playback or orphaning its replacement', () => {
         // + House_Normal_V2 day/night, then Aquarium/Desk_Study/Shelf_Trophy _Front (2026-10-19),
         // then the 32 hero-house day/night stills and Floor_Tiles.None (2026-11-18),
-        // then House_Dome.None and House_Tree.None (2026-11-18).
-        expect(MANIFEST.count).toBe(441);
+        // then House_Dome.None and House_Tree.None (2026-11-18),
+        // then crafting v2's 33 pieces (2026-11-18).
+        expect(MANIFEST.count).toBe(474);
         for (const [retained, { replacement, retainedFrames, replacementFrames, notes }] of supersededTurnarounds) {
             expect(turnaroundSheets.has(retained), retained).toBe(false);
             expect(turnaroundSheets.has(replacement), replacement).toBe(true);
@@ -310,6 +312,8 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
         'clay_planter', 'clay_vase', 'cloth_banner', 'fiber_mat', 'glass_lamp', 'iron_lantern',
         'patchwork_quilt_bed', 'plank_shelf', 'plank_table', 'rustic_stool', 'twig_wreath',
         'woven_basket', 'yarn_cushion',
+        // Spinda's juice press, a 24×48 sheet given its row by crafting v2.
+        'cafe_juice_press',
     ]);
 
     /** doc 31 §3's ceiling for a sheet: 1×1 to 4×3, art may overhang upward. */
@@ -325,10 +329,12 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
         // footprint is a prop drawn at the wrong scale forever, and nothing
         // at runtime complains about it.
         const derived = all.filter(
-            def => !def.placeholder && !def.animated && !HAND_SIZED.has(def.id) && !AUTHORED_24.has(def.id),
+            def => !def.placeholder && !def.animated && !HAND_SIZED.has(def.id) && !AUTHORED_24.has(def.id) &&
+                !CRAFTING_V2_IDS.has(def.id),
         );
-        // 35 since floor_tiles' 32×32 still landed (2026-11-18) on its 2×2.
-        expect(derived.length).toBe(35);
+        // 35 since floor_tiles' 32×32 still landed (2026-11-18) on its 2×2,
+        // and 51 with crafting v2's sixteen starter tents (120² frames, 4×3).
+        expect(derived.length).toBe(51);
         for (const def of derived) {
             const sheet = SHEETS.get(def.baseTexture);
             expect(sheet, `${def.id} → ${def.baseTexture}`).toBeDefined();
@@ -358,6 +364,26 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
             // to the nearest px.
             const scale = (px: number) => (isUnpaddedRedraw(def.baseTexture) ? Math.round((px * 2) / 3) : (px * 2) / 3);
             expect(artSize(def, 0), id).toEqual({ w: scale(frame.w), h: scale(frame.h) });
+        }
+    });
+
+    it('fits every crafting v2 piece into its footprint near 2/3, keeping its frame\'s aspect', () => {
+        // Cropped to content, so no width is a multiple of 24 and an exact
+        // 2/3 would overhang a cell or fall short of two. The width goes to
+        // within 4px of the footprint's (projection rule (a)), the height
+        // follows the frame, and the scale stays near the standard 2/3.
+        for (const { id, sheet, source } of CRAFTING_V2_PIECES) {
+            const def = FURNITURE_REGISTRY[id];
+            expect(def, id).toBeDefined();
+            expect(def.baseTexture, id).toBe(sheet);
+            const frame = realFrameSize(SHEETS.get(sheet)!);
+            expect(frame, id).toEqual(source);
+            const art = artSize(def, 0);
+            expect(Math.abs(art.w - def.footprint.w * CELL_PX), id).toBeLessThanOrEqual(4);
+            expect(Math.abs(art.w / art.h / (frame.w / frame.h) - 1), id).toBeLessThanOrEqual(0.1);
+            expect(art.w / frame.w, id).toBeGreaterThanOrEqual(0.58);
+            expect(art.w / frame.w, id).toBeLessThanOrEqual(0.75);
+            expect(def.footprint.h, `${id} collides under its base only`).toBe(1);
         }
     });
 

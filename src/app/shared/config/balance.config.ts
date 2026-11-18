@@ -3832,8 +3832,8 @@ export const BALANCE = {
          * which makes the shelf the scroll source every scroll recipe has.
          * Five, not three, since the crafted furniture and wardrobe pieces
          * (doc 53 §10) more than doubled the catalogue. Crafting v2 (doc 53
-         * §15) took the book to 126 scroll recipes, so a cycle is now about
-         * twenty-six days. Eight was tried and overflowed the Workshop shelf's
+         * §15) took the book to 198 scroll recipes, so a cycle is now about
+         * forty days. Eight was tried and overflowed the Workshop shelf's
          * first page (twelve cells in `kecleon-shop-dialog.component.spec.ts`:
          * the table, three tools, three bundles and five scrolls), so raising
          * it waits on that shelf paging.
@@ -3882,13 +3882,13 @@ export const BALANCE = {
                 electric: { common: ['copper_ore'], uncommon: ['wool_tuft'], rare: [] },
                 fire: { common: ['sand'], uncommon: ['iron_ore', 'copper_ore'], rare: [] },
                 water: { common: ['shell', 'sand'], uncommon: ['clay'], rare: [] },
-                cave: { common: ['clay'], uncommon: ['iron_ore', 'copper_ore'], rare: ['crystal_shard'] },
-                rock: { common: ['clay'], uncommon: ['iron_ore'], rare: ['gold_nugget'] },
+                cave: { common: ['clay', 'stone'], uncommon: ['iron_ore', 'copper_ore'], rare: ['crystal_shard'] },
+                rock: { common: ['clay', 'stone'], uncommon: ['iron_ore'], rare: ['gold_nugget'] },
                 crystal: { common: ['sand'], uncommon: ['copper_ore'], rare: ['crystal_shard'] },
-                mountain: { common: ['wood', 'twigs'], uncommon: ['iron_ore', 'feather'], rare: [] },
+                mountain: { common: ['wood', 'twigs', 'stone'], uncommon: ['iron_ore', 'feather'], rare: [] },
                 desert: { common: ['sand'], uncommon: ['clay'], rare: ['gold_nugget'] },
                 steel: { common: ['iron_ore'], uncommon: ['copper_ore'], rare: [] },
-                ruin: { common: ['clay'], uncommon: ['copper_ore'], rare: ['gold_nugget'] },
+                ruin: { common: ['clay'], uncommon: ['copper_ore', 'stone'], rare: ['gold_nugget'] },
                 sky: { common: ['feather'], uncommon: ['wool_tuft'], rare: [] },
                 spooky: { common: ['twigs', 'wood'], uncommon: [], rare: [] },
                 space: { common: ['sand'], uncommon: ['iron_ore'], rare: ['crystal_shard'] },

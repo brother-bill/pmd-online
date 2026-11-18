@@ -650,7 +650,7 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
     ], { earnedBy: craftedAccessoryEarnedBy('feather_pin') }),
 ];
 
-// ── Crafted at the sewing machine or the loom (doc 53 §10) ──
+// ── Crafted pieces (doc 53 §10, and crafting v2's in §15) ──
 // Earned by crafting, never bought: each piece's `earnedBy` names the recipe
 // in `craft-recipes.config.ts` that makes it, and the craft owns it. Posed
 // like the Wares pieces of the same slot.
@@ -703,6 +703,120 @@ const CRAFTED_ACCESSORIES: readonly AccessoryDefinition[] = [
         '...03830.',
         '...0.0.0.',
     ], { earnedBy: craftedAccessoryEarnedBy('cloth_scarf') }),
+    // ── crafting v2 (doc 53 §15), from docs/art/wardrobe-src by `pnpm run
+    // convert:wardrobe-art`, posed like the Wares piece the art order names:
+    // the scarves like the red scarf, the bands like the head bandana, the
+    // specs like the round glasses. A held item's look carries none of its
+    // effect, which is why those ids end in `-look`.
+    // The Pecha Scarf look: pink, striped darker at the ends. A look only.
+    waresNeck('pecha-scarf-look', [
+    '..0000..',
+    '05555550',
+    '05000050',
+    '05500550',
+    '.005500.',
+    '.050050.',
+    '05500550',
+    '054..450',
+    '.00..00.',
+    ], { earnedBy: craftedAccessoryEarnedBy('pecha_scarf_look') }),
+    // The Defense Scarf look: thick blue, a shield on the knot. A look only.
+    waresNeck('defense-scarf-look', [
+    '..00000..',
+    '.666EE66.',
+    '06E000E60',
+    '066000060',
+    '0EE666EE0',
+    '.0068600.',
+    '..EE00E0.',
+    '.0E0.0EE.',
+    '.00...00.',
+    ], { earnedBy: craftedAccessoryEarnedBy('defense_scarf_look') }),
+    // The Power Band look: a red headband with a white flash. A look only.
+    waresHat('power-band-look', [
+    '...00000...',
+    '.005555500.',
+    '05000000050',
+    '05555555550',
+    '05555555550',
+    '.000000000.',
+    '......055..',
+    '......050..',
+    '......00...',
+    ], { earnedBy: craftedAccessoryEarnedBy('power_band_look') }),
+    // The Special Band look: a violet headband with a star. A look only.
+    waresHat('special-band-look', [
+    '.00EEEEE00.',
+    '00EEEEEEE00',
+    '0EEEE1EEEE0',
+    '0EEEE2EEEE0',
+    '.0EEE1EEE0.',
+    '..0000000..',
+    '......0E0..',
+    '......000..',
+    ], { earnedBy: craftedAccessoryEarnedBy('special_band_look') }),
+    // The Zinc Band look: a teal headband with a silver stud. A look only.
+    waresHat('zinc-band-look', [
+    '.00CCCCC00.',
+    '00CCCCCCC00',
+    '0CDDDCCCDD0',
+    '0CDC77CCCC0',
+    '.0CCCACCC0.',
+    '..0000000..',
+    '......0C0..',
+    '......000..',
+    ], { earnedBy: craftedAccessoryEarnedBy('zinc_band_look') }),
+    // The X-Ray Specs look: round glasses, green spiral lenses. A look only.
+    waresFace('xray-specs-look', [
+    '.0.....0.',
+    '.........',
+    '000...000',
+    '0DDD0CDD0',
+    '0DD0.0DD0',
+    '.00...00.',
+    ], { earnedBy: craftedAccessoryEarnedBy('xray_specs_look') }),
+    // The Insomniscope look: heavy night goggles, yellow lenses. A look only.
+    waresFace('insomniscope-look', [
+    '..0000..',
+    '.000000.',
+    '00AACA00',
+    '0A0AA0A0',
+    '02200200',
+    '.00..00.',
+    ], { earnedBy: craftedAccessoryEarnedBy('insomniscope_look') }),
+    // An Exploration Team badge on a ribbon: the winged crest in gold.
+    waresNeck('guild-badge', [
+    '...000...',
+    '...676...',
+    '...060...',
+    '00..B..00',
+    '022222220',
+    '.1122211.',
+    '..02210..',
+    '...000...',
+    ], { earnedBy: craftedAccessoryEarnedBy('guild_badge') }),
+    // A wide brown explorer's hat with a feather in its band.
+    waresHat('explorer-hat', [
+    '....000..00',
+    '...01110010',
+    '..0111111A.',
+    '..01111010.',
+    '01A011A0010',
+    '011A1AAA110',
+    '.011111110.',
+    '...00000...',
+    ], { earnedBy: craftedAccessoryEarnedBy('explorer_hat') }),
+    // A big soft-yellow ribbon bow, worn on one side.
+    waresHat('ribbon-bow', [
+    '1221...1221',
+    '0BB2101BBB0',
+    '02220202BB0',
+    '02220102BB0',
+    '02222021220',
+    '..022.120..',
+    '.0B20.0220.',
+    '...00.00...',
+    ], { earnedBy: craftedAccessoryEarnedBy('ribbon_bow') }),
 ];
 
 /** Art geometry belongs to each definition; renderer/depth tuning lives in BALANCE. */

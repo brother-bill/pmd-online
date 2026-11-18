@@ -320,7 +320,7 @@ describe('TradeLedgerService — boot roll-forward (recover)', () => {
         it('boot never opens a panel: an incoming side with no room stays owed', async () => {
             const h = setup({
                 bag: [...fill(TIER1.bagSlots - 1, 'filler'), { itemId: 'oran_berry', qty: 2 }],
-                storage: [{ itemId: 'stone', qty: TIER1.storageCap }],
+                storage: [{ itemId: 'rubble', qty: TIER1.storageCap }],
                 trades: [row({ role: 'partner', phase: 'committing', out, in: [['apple', 2]], expectOut: { oran_berry: 1 } })],
             });
 
@@ -401,7 +401,7 @@ describe('TradeLedgerService — settle and refund (requester)', () => {
 
     it('a full bag and full storage: the make-room panel, then owed if dismissed', async () => {
         const h = setup(
-            { bag: fill(TIER1.bagSlots, 'filler'), storage: [{ itemId: 'stone', qty: TIER1.storageCap }], trades: [escrowed()] },
+            { bag: fill(TIER1.bagSlots, 'filler'), storage: [{ itemId: 'rubble', qty: TIER1.storageCap }], trades: [escrowed()] },
             [undefined],
         );
 

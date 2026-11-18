@@ -78,7 +78,9 @@ export interface CraftRecipeDef {
 function recipeThemes(inputs: readonly CraftIngredient[]): ThemeTag[] {
     const raw: Readonly<Record<string, string>> = {
         plank: 'wood', nails: 'iron_ore', iron_ingot: 'iron_ore',
-        cloth: 'plant_fiber', string: 'wool_tuft', glass: 'sand',
+        cloth: 'plant_fiber', string: 'wool_tuft', glass: 'sand', paper: 'plant_fiber',
+        // A berry grows where the haul's fiber does (v2's dye and snack).
+        oran_berry: 'plant_fiber', pecha_berry: 'plant_fiber', cheri_berry: 'plant_fiber',
     };
     const materials = new Set(inputs.map(input => raw[input.itemId] ?? input.itemId));
     return (Object.keys(BALANCE.crafting.haul.table) as ThemeTag[]).filter(tag =>
@@ -461,6 +463,236 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     wearable('clover-pin', 'anvil', [{ itemId: 'copper_ore', qty: 1 }, { itemId: 'plant_fiber', qty: 2 }], ['tongs']),
     wearable('goggles', 'potter', [{ itemId: 'glass', qty: 2 }, { itemId: 'leather', qty: 1 }], []),
     wearable('round-glasses', 'potter', [{ itemId: 'glass', qty: 2 }, { itemId: 'copper_ore', qty: 1 }], []),
+    // ─── v2, wired (2026-11-18): the art order's rows ───
+    // docs/handoffs/2026-11-18-crafting-art-order.md, recipe for recipe. Every
+    // one is a scroll: the order's story and rank sources (Lugia, Jirachi,
+    // Manaphy, Groudon, the trophies, the guild badge) do not exist yet.
+
+    // Two new materials: paper from fiber, dye from two berries.
+    {
+        id: 'paper',
+        station: 'loom',
+        inputs: [{ itemId: 'plant_fiber', qty: 3 }],
+        output: item('paper'),
+        learn: 'scroll',
+        themeTags: recipeThemes([{ itemId: 'plant_fiber', qty: 1 }]),
+    },
+    {
+        id: 'dye',
+        station: 'potter',
+        inputs: [{ itemId: 'pecha_berry', qty: 1 }, { itemId: 'cheri_berry', qty: 1 }],
+        output: item('dye', 4),
+        learn: 'scroll',
+        themeTags: recipeThemes([{ itemId: 'pecha_berry', qty: 1 }]),
+    },
+
+    // Stone statues at the potter, on a chisel.
+    piece(
+        'statue_wigglytuff',
+        'potter',
+        [{ itemId: 'stone', qty: 16 }, { itemId: 'gold_nugget', qty: 1 }, { itemId: 'dye', qty: 2 }],
+        ['chisel'],
+    ),
+    piece(
+        'statue_chatot',
+        'potter',
+        [{ itemId: 'stone', qty: 8 }, { itemId: 'feather', qty: 4 }, { itemId: 'dye', qty: 1 }],
+        ['chisel'],
+    ),
+    ...['pikachu', 'piplup', 'riolu', 'chikorita', 'cyndaquil', 'totodile', 'eevee'].map(species =>
+        piece(`statue_${species}`, 'potter', [{ itemId: 'stone', qty: 10 }, { itemId: 'dye', qty: 1 }], ['chisel']),
+    ),
+    piece('statue_lugia', 'potter', [{ itemId: 'stone', qty: 16 }, { itemId: 'crystal_shard', qty: 2 }], ['chisel']),
+    piece('statue_jirachi', 'potter', [{ itemId: 'stone', qty: 8 }, { itemId: 'crystal_shard', qty: 1 }], ['chisel']),
+    piece(
+        'statue_manaphy',
+        'potter',
+        [{ itemId: 'stone', qty: 8 }, { itemId: 'shell', qty: 6 }, { itemId: 'dye', qty: 1 }],
+        ['chisel'],
+    ),
+    piece('statue_groudon', 'potter', [{ itemId: 'stone', qty: 18 }, { itemId: 'iron_ore', qty: 4 }], ['chisel']),
+    piece('kangaskhan_rock', 'potter', [{ itemId: 'stone', qty: 20 }, { itemId: 'clay', qty: 6 }], ['chisel']),
+    piece('wonder_tile_plinth', 'potter', [{ itemId: 'stone', qty: 6 }, { itemId: 'crystal_shard', qty: 1 }], []),
+
+    // Rank trophies at the anvil, one cup shape in five metals.
+    piece('trophy_bronze', 'anvil', [{ itemId: 'copper_ore', qty: 4 }, { itemId: 'stone', qty: 4 }], ['tongs']),
+    piece('trophy_silver', 'anvil', [{ itemId: 'iron_ingot', qty: 1 }, { itemId: 'stone', qty: 4 }], ['tongs']),
+    piece('trophy_gold', 'anvil', [{ itemId: 'gold_nugget', qty: 1 }, { itemId: 'stone', qty: 4 }], ['tongs']),
+    piece('trophy_diamond', 'anvil', [{ itemId: 'crystal_shard', qty: 1 }, { itemId: 'stone', qty: 4 }], ['tongs']),
+    piece(
+        'trophy_master',
+        'anvil',
+        [{ itemId: 'gold_nugget', qty: 1 }, { itemId: 'dye', qty: 1 }, { itemId: 'stone', qty: 4 }],
+        ['tongs'],
+    ),
+
+    // Base decorations.
+    piece(
+        'guild_lantern',
+        'table',
+        [{ itemId: 'plank', qty: 2 }, { itemId: 'glass', qty: 1 }, { itemId: 'dye', qty: 1 }],
+        ['saw'],
+    ),
+    piece(
+        'treasure_chest_deluxe',
+        'table',
+        [{ itemId: 'plank', qty: 6 }, { itemId: 'iron_ingot', qty: 1 }, { itemId: 'gold_nugget', qty: 1 }, { itemId: 'nails', qty: 4 }],
+        ['saw', 'hammer'],
+    ),
+    piece(
+        'kecleon_wares_crate',
+        'table',
+        [{ itemId: 'plank', qty: 3 }, { itemId: 'nails', qty: 2 }, { itemId: 'dye', qty: 1 }],
+        ['saw', 'hammer'],
+    ),
+    piece(
+        'chimecho_bell_stand',
+        'anvil',
+        [{ itemId: 'copper_ore', qty: 3 }, { itemId: 'plank', qty: 2 }, { itemId: 'string', qty: 1 }],
+        ['tongs'],
+    ),
+    piece(
+        'expedition_map_wall',
+        'table',
+        [{ itemId: 'paper', qty: 4 }, { itemId: 'string', qty: 2 }, { itemId: 'plank', qty: 1 }],
+        ['paintbrush'],
+    ),
+    piece(
+        'outlaw_board',
+        'table',
+        [{ itemId: 'plank', qty: 8 }, { itemId: 'nails', qty: 6 }, { itemId: 'paper', qty: 6 }],
+        ['saw', 'hammer'],
+    ),
+    piece('apple_display', 'table', [{ itemId: 'plank', qty: 2 }, { itemId: 'apple_red', qty: 3 }], ['saw']),
+    piece(
+        'gummi_jar_shelf',
+        'potter',
+        [{ itemId: 'glass', qty: 3 }, { itemId: 'plank', qty: 1 }, { itemId: 'dye', qty: 2 }],
+        [],
+    ),
+    piece(
+        'spinda_juice_bar',
+        'table',
+        [{ itemId: 'plank', qty: 6 }, { itemId: 'glass', qty: 2 }, { itemId: 'dye', qty: 2 }, { itemId: 'nails', qty: 4 }],
+        ['saw', 'hammer'],
+    ),
+    piece(
+        'cafe_juice_press',
+        'anvil',
+        [{ itemId: 'copper_ore', qty: 2 }, { itemId: 'glass', qty: 1 }, { itemId: 'plank', qty: 1 }],
+        ['tongs'],
+    ),
+    piece(
+        'dojo_dummy',
+        'sewing',
+        [{ itemId: 'plant_fiber', qty: 4 }, { itemId: 'cloth', qty: 1 }, { itemId: 'wood', qty: 2 }],
+        ['needle'],
+    ),
+    piece(
+        'pelipper_post_box',
+        'table',
+        [{ itemId: 'plank', qty: 2 }, { itemId: 'copper_ore', qty: 1 }, { itemId: 'dye', qty: 1 }],
+        ['saw'],
+    ),
+    piece(
+        'guild_banner_wigglytuff',
+        'loom',
+        [{ itemId: 'cloth', qty: 1 }, { itemId: 'dye', qty: 1 }, { itemId: 'string', qty: 1 }],
+        [],
+    ),
+    piece(
+        'explorer_campfire_set',
+        'table',
+        [{ itemId: 'wood', qty: 6 }, { itemId: 'stone', qty: 8 }, { itemId: 'iron_ingot', qty: 1 }],
+        ['axe'],
+    ),
+    piece('tile_signal', 'potter', [{ itemId: 'clay', qty: 1 }, { itemId: 'sand', qty: 2 }], []),
+    // The sixteen starter tents, sewn from cloth on a plank frame.
+    ...[
+        'bulbasaur', 'charmander', 'chikorita', 'chimchar', 'cyndaquil', 'mudkip', 'phanpy', 'pikachu',
+        'piplup', 'riolu', 'shinx', 'squirtle', 'torchic', 'totodile', 'treecko', 'turtwig',
+    ].map(species =>
+        piece(
+            `tent_${species}`,
+            'sewing',
+            [{ itemId: 'cloth', qty: 4 }, { itemId: 'string', qty: 4 }, { itemId: 'plank', qty: 6 }, { itemId: 'dye', qty: 2 }],
+            ['needle', 'saw'],
+        ),
+    ),
+
+    // Wardrobe looks. A held item's look is only a look: wearing the Pecha
+    // Scarf look blocks no poison, so it carries `-look` in its id.
+    wearable(
+        'pecha-scarf-look',
+        'loom',
+        [{ itemId: 'cloth', qty: 1 }, { itemId: 'dye', qty: 1 }, { itemId: 'string', qty: 1 }],
+        [],
+    ),
+    wearable(
+        'defense-scarf-look',
+        'loom',
+        [{ itemId: 'cloth', qty: 1 }, { itemId: 'dye', qty: 1 }, { itemId: 'string', qty: 1 }],
+        [],
+    ),
+    wearable('power-band-look', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'dye', qty: 1 }], ['needle']),
+    wearable('special-band-look', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'dye', qty: 1 }], ['needle']),
+    wearable('zinc-band-look', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'copper_ore', qty: 1 }], ['needle']),
+    wearable(
+        'xray-specs-look',
+        'potter',
+        [{ itemId: 'glass', qty: 2 }, { itemId: 'copper_ore', qty: 1 }, { itemId: 'dye', qty: 1 }],
+        [],
+    ),
+    wearable(
+        'insomniscope-look',
+        'potter',
+        [{ itemId: 'glass', qty: 2 }, { itemId: 'leather', qty: 1 }, { itemId: 'dye', qty: 1 }],
+        [],
+    ),
+    wearable('guild-badge', 'anvil', [{ itemId: 'gold_nugget', qty: 1 }, { itemId: 'string', qty: 1 }], ['tongs']),
+    wearable(
+        'explorer-hat',
+        'sewing',
+        [{ itemId: 'cloth', qty: 2 }, { itemId: 'leather', qty: 1 }, { itemId: 'feather', qty: 1 }],
+        ['needle'],
+    ),
+    wearable('ribbon-bow', 'loom', [{ itemId: 'cloth', qty: 1 }, { itemId: 'dye', qty: 1 }], []),
+
+    // Power-ups, priced like the rest: inputs sell for the shop's price.
+    powerUp(
+        'meal_box',
+        'table',
+        [{ itemId: 'apple_red', qty: 4 }, { itemId: 'oran_berry', qty: 2 }, { itemId: 'plank', qty: 3 }],
+        ['saw'],
+    ),
+    powerUp('berry_snack', 'table', [{ itemId: 'oran_berry', qty: 2 }, { itemId: 'pecha_berry', qty: 2 }], []),
+    powerUp(
+        'power_drink',
+        'potter',
+        [{ itemId: 'cheri_berry', qty: 4 }, { itemId: 'glass', qty: 2 }, { itemId: 'crystal_shard', qty: 1 }],
+        [],
+    ),
+    powerUp(
+        'guard_drink',
+        'potter',
+        [{ itemId: 'rawst_berry', qty: 4 }, { itemId: 'glass', qty: 2 }, { itemId: 'iron_ingot', qty: 1 }],
+        [],
+    ),
+    powerUp(
+        'swift_drink',
+        'potter',
+        [{ itemId: 'chesto_berry', qty: 4 }, { itemId: 'glass', qty: 2 }, { itemId: 'feather', qty: 10 }, { itemId: 'copper_ore', qty: 4 }],
+        [],
+    ),
+    powerUp('stick', 'table', [{ itemId: 'wood', qty: 10 }, { itemId: 'twigs', qty: 7 }], ['axe'], 5),
+    powerUp('corsola_twig', 'table', [{ itemId: 'shell', qty: 20 }, { itemId: 'twigs', qty: 10 }], [], 3),
+    powerUp(
+        'cacnea_spike',
+        'anvil',
+        [{ itemId: 'iron_ore', qty: 9 }, { itemId: 'plant_fiber', qty: 10 }],
+        ['tongs'],
+        3,
+    ),
 ];
 
 /**

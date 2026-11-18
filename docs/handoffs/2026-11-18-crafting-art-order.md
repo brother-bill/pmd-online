@@ -1,10 +1,9 @@
 # Crafting v2: the art order (2026-11-18)
 
 _For the operator, who draws with PixelLab and publishes to the CDN. Written
-by crafting v2 (doc 53 §15). Every row below is NEW: no art, no registry
-entry and no recipe exists for it yet. Do not add recipes for these rows until
-their art is live. A follow-up ticket wires each one (registry row, recipe,
-learn source)._
+by crafting v2 (doc 53 §15). Every row below was new when it was written.
+All of it is now drawn and wired (registry row, recipe, learn source): see
+"Art delivered" at the end and `2026-11-18-crafting-v2-wiring.md`._
 
 ## How to read a row
 
@@ -190,9 +189,9 @@ with a red scarf, to sit with the starter statues.
 
 Bag icons, live on the CDN, 16×16: `item/Berry_Snack.None.png`, `item/Cacnea_Spike.None.png`, `item/Corsola_Twig.None.png`, `item/Drink_Guard.None.png`, `item/Drink_Power.None.png`, `item/Drink_Swift.None.png`, `item/Mat_Dye.None.png`, `item/Mat_Paper.None.png`, `item/Mat_Stone.None.png`, `item/Meal_Box.None.png`, `item/Stick.None.png`.
 
-Wardrobe sources, committed under `docs/art/crafting-v2-wardrobe/` (a spec holds `docs/art/wardrobe-src/` equal to WARDROBE_SOURCES, so the wiring ticket moves each file there with its row), 16×16:
+Wardrobe sources, committed under `docs/art/crafting-v2-wardrobe/` and since moved into `docs/art/wardrobe-src/` with their WARDROBE_SOURCES rows by the wiring ticket, 16×16:
 `Wear_Defense_Scarf.None.png`, `Wear_Explorer_Hat.None.png`, `Wear_Guild_Badge.None.png`, `Wear_Insomniscope.None.png`, `Wear_Pecha_Scarf.None.png`, `Wear_Power_Band.None.png`, `Wear_Ribbon_Bow.None.png`, `Wear_Special_Band.None.png`, `Wear_XRay_Specs.None.png`, `Wear_Zinc_Band.None.png`. Run `pnpm run convert:wardrobe-art`
 when wiring them.
 
-The frozen `src/testing/fixtures/objects-manifest.json` does not hold the new
-sheets yet: `pnpm run emit:objects-manifest` refreshes it.
+The frozen `src/testing/fixtures/objects-manifest.json` holds the new sheets
+since the wiring ticket ran `pnpm run emit:objects-manifest`.

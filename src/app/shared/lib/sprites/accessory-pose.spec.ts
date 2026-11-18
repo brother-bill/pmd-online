@@ -73,10 +73,10 @@ describe('accessory poses from PMD offset data', () => {
         expect(selectAccessories([])).toEqual([]);
     });
 
-    it('ships sixty-four nonempty rectangular pixel assets using the declared palette', () => {
+    it('ships seventy-four nonempty rectangular pixel assets using the declared palette', () => {
         // 3 originals + doc 45 §16.7's nine café pieces + the 48 Wares pieces
-        // + doc 53 §10's four crafted pieces.
-        expect(ACCESSORIES).toHaveLength(64);
+        // + doc 53 §10's four crafted pieces + crafting v2's ten (§15).
+        expect(ACCESSORIES).toHaveLength(74);
         expect(new Set(ACCESSORIES.map(def => def.id)).size).toBe(ACCESSORIES.length);
         for (const def of ACCESSORIES) {
             expect(def.pixels.every(row => row.length === def.pixels[0].length)).toBe(true);
@@ -229,12 +229,15 @@ describe('the crafted pieces (doc 53 §10)', () => {
     const facing = (def: AccessoryDefinition, direction: number) =>
         resolveAccessoryPose(def, accessoryFrame(`Walk-Anim_00${direction}_000.png`)!, walkOffsets);
 
-    it('are eighteen owned-only pieces, trimmed to their slot\'s art box, never sold', () => {
-        // Four drawn for crafting (doc 53 §10) and fourteen off the Wardrobe shelf (§15).
+    it('are twenty-eight owned-only pieces, trimmed to their slot\'s art box, never sold', () => {
+        // Four drawn for crafting (doc 53 §10), fourteen off the Wardrobe
+        // shelf (§15) and the art order's ten (§15).
         expect(crafted.map(def => def.id).sort()).toEqual([
-            'bandana-head', 'beanie', 'bell-collar', 'cloth-scarf', 'clover-pin', 'feather-headband',
-            'feather-pin', 'flower-crown', 'flower-lei', 'goggles', 'knit-beanie', 'leaf-hat', 'neck-bandana',
-            'pith-helmet', 'round-glasses', 'scarf-red', 'scarf-striped', 'shell-necklace',
+            'bandana-head', 'beanie', 'bell-collar', 'cloth-scarf', 'clover-pin', 'defense-scarf-look',
+            'explorer-hat', 'feather-headband', 'feather-pin', 'flower-crown', 'flower-lei', 'goggles',
+            'guild-badge', 'insomniscope-look', 'knit-beanie', 'leaf-hat', 'neck-bandana', 'pecha-scarf-look',
+            'pith-helmet', 'power-band-look', 'ribbon-bow', 'round-glasses', 'scarf-red', 'scarf-striped',
+            'shell-necklace', 'special-band-look', 'xray-specs-look', 'zinc-band-look',
         ]);
         for (const def of crafted) {
             expect(canWearAccessory(def, new Set()), def.id).toBe(false);
