@@ -61,6 +61,9 @@ export function sortAreaTargets(
  * Resolves PMDMoveRange to target tiles and finds entities in range.
  * Static utility class — no Phaser dependency.
  */
+/** The `floor` range's targets that mean "my side of the floor". */
+const FLOOR_TEAM_TARGETS: ReadonlySet<string> = new Set(['party', 'allies-only', 'ally']);
+
 export class RangeResolver {
     /**
      * Get all tiles targeted by a move range from a given origin and direction.
@@ -153,6 +156,22 @@ export class RangeResolver {
         // until it steps out. front-1 tile walks already stop at walls;
         // this guards the piercing/room ranges that enumerate past them.
         const targets: DungeonEntity[] = [];
+        // The floor-wide TEAM (Moonlight, Morning Sun, Milk Drink: "team
+        // members on the floor"): the floor is not a tile list, so the bodies
+        // come from the board, the way Perish Song's do. Only the support
+        // targets are answered here; an enemy-target floor move is still the
+        // caller's to resolve (Perish Song is branched by name).
+        if (move.range === 'floor' && FLOOR_TEAM_TARGETS.has(move.target)) {
+            for (const entity of context.getAllCombatants?.() ?? []) {
+                if (
+                    entity.id !== attacker.id &&
+                    entity.stats.hp > 0 &&
+                    this.matchesTarget(attacker, entity, move.target, confused)
+                ) {
+                    targets.push(entity);
+                }
+            }
+        }
         for (const tile of tiles) {
             const entity = context.getEntityAt(tile);
             if (

@@ -24,9 +24,13 @@ import type { StatusType } from '../../../../shared/types/status';
 import { logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
 import {
+    blocksIncomingCrits,
+    critAssured,
     floatsOverGround,
     hasAfflictingStatus,
     hasStatus,
+    hasSureShot,
+    isEnduring,
     isMoveProof,
     isRooted,
     mapDexStatus,
@@ -82,23 +86,38 @@ import {
     iqNoCharger,
     NO_CHARGER_EXTRA_PP,
 } from './iq-skills';
-import { chance, gameplayRng, randInt } from '../../../../shared/lib/util/rng';
+import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { addTimedTravelSpeed } from './travel-speed';
 import {
+    ACUPRESSURE_MOVE,
+    ACUPRESSURE_STAGES,
+    ACUPRESSURE_STATS,
+    AURORA_VEIL_MOVE,
     BEAT_UP_MOVE,
+    BELLY_DRUM_MOVE,
     BIDE_MOVE,
     COMEUPPANCE_MOVE,
     CURSE_MOVE,
     DECOY_MOVE,
     FLING_MOVE,
     DEFENSIVE_STATUS_MOVES,
+    GRUDGE_MOVE,
+    HEALING_WISH_MOVE,
+    MOVE_BOOSTS,
+    MOVE_HEALS,
     MOVE_INFLICTED_STATUSES,
     NAPPING_MOVE,
     NON_GHOST_CURSE_BOOSTS,
     PERISH_SONG_MOVE,
+    PLUS_MINUS_MOVES,
+    POWER_TRICK_MOVE,
+    SHED_TAIL_MOVE,
+    TEAM_CURE_MOVES,
+    TELEPORT_MOVE,
     WEATHER_SETTING_MOVES,
+    type MoveHealRule,
 } from './move-support';
 import { who } from './log-ref';
 
@@ -251,6 +270,12 @@ export interface CombatResult {
     boostDeltas?: Record<string, number>;
     healed?: number;
     /**
+     * Statuses this resolution took OFF the target (a Heal Bell, Refresh,
+     * Healing Wish): `ReplicatedHit.cured` on the wire, removed on every copy
+     * before `statusApplied` lands.
+     */
+    cured?: string[];
+    /**
      * This target's place in its strike's order, 0-based (doc 07 §3.5): an
      * area move resolves its targets one at a time, and playback staggers
      * each hit by `aoeHitStaggerMs(hitIndex)`. Absent on a result that is
@@ -314,6 +339,26 @@ export { statLabel };
 
 /** Stores a stock for Spit Up (`EntityStats.stockpile`). */
 const STOCKPILE_MOVE = 'Stockpile';
+
+/** The dex's boost ids onto this engine's 0–20 stage keys. */
+const STAGE_KEYS: Record<string, keyof DungeonEntity['stats']['statStages']> = {
+    atk: 'atk',
+    def: 'def',
+    spa: 'spAtk',
+    spd: 'spDef',
+    accuracy: 'accuracy',
+    evasion: 'evasion',
+};
+
+/** Sum `more` into `into`, key by key (two stage changes on one body). */
+function addDeltas(into: Record<string, number>, more: Record<string, number>): void {
+    for (const [key, delta] of Object.entries(more)) into[key] = (into[key] ?? 0) + delta;
+}
+
+/** An `AddMessage` that collects into `lines` rather than printing. */
+function collectInto(lines: LogLine[]): AddMessage {
+    return (key, params) => lines.push(typeof key === 'string' ? logLine(key, params) : key);
+}
 
 /** What one use of a move settled before it reached any target. */
 interface MoveUse {
@@ -608,6 +653,20 @@ export class CombatResolver {
             ];
         }
 
+        // Dungeon moves 1/2's by-name self moves whose effect is not a state
+        // or a stage on one body (move-support.ts): Healing Wish heals the
+        // team and NOT its user, which the room-party range includes; Shed
+        // Tail stands a decoy as Substitute does; Teleport warps the user.
+        if (moveName === HEALING_WISH_MOVE) {
+            return this.resolveHealingWish(attacker, action, moveData, context);
+        }
+        if (moveName === SHED_TAIL_MOVE) {
+            return [this.resolveDecoy(attacker, moveData, context, SHED_TAIL_MOVE)];
+        }
+        if (moveName === TELEPORT_MOVE) {
+            return [this.resolveTeleport(attacker, moveData, context)];
+        }
+
         // Self-targeting moves (Recover, Swords Dance…) never enter range
         // resolution — findTargetsInRange excludes the attacker itself.
         if (moveData && (moveData.range === 'self' || moveData.target === 'self')) {
@@ -777,6 +836,7 @@ export class CombatResolver {
             status?: string[];
             boosts?: Record<string, number>;
             heal?: number;
+            cured?: string[];
         },
         real: boolean,
         context: TurnEngineContext,
@@ -860,6 +920,11 @@ export class CombatResolver {
         }
 
         if (real) {
+            // A team cure's half (Heal Bell, Healing Wish): off before
+            // anything this hit lays, the wire's order (`ReplicatedHit.cured`).
+            for (const statusName of hit.cured ?? []) {
+                context.cureStatusOnEntity?.(target, statusName as StatusType);
+            }
             for (const statusName of hit.status ?? []) {
                 context.applyStatusToEntity?.(target, statusName as StatusType);
             }
@@ -1025,11 +1090,33 @@ export class CombatResolver {
         attacker: DungeonEntity,
         moveData: PMDMove | null,
         context: TurnEngineContext,
+        moveName: string = DECOY_MOVE,
     ): CombatResult {
-        context.addMessage(usedMove(attacker, DECOY_MOVE));
+        context.addMessage(usedMove(attacker, moveName));
         const messages: LogLine[] = [];
-        const decoy = context.spawnDecoy?.(attacker) ?? null;
+        // Shed Tail pays half its user's max HP for the same body, and fails
+        // before it stands one when that would leave the user at 0.
+        const cost =
+            moveName === SHED_TAIL_MOVE
+                ? Math.max(1, Math.floor(attacker.stats.maxHp * BALANCE.shedTailHpFraction))
+                : 0;
+        const decoy = cost < attacker.stats.hp ? (context.spawnDecoy?.(attacker) ?? null) : null;
         if (decoy) {
+            if (cost > 0) {
+                attacker.stats.hp -= cost;
+                const paid = logLine('dungeon.log.combat.hp-cost', {
+                    name: who(attacker),
+                    amount: cost,
+                });
+                context.addMessage(paid);
+                messages.push(paid);
+                emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+                    entityId: attacker.id,
+                    damage: cost,
+                    remainingHp: attacker.stats.hp,
+                    visualDelayMs: 0,
+                });
+            }
             const msg = logLine('dungeon.log.combat.decoy', { name: who(attacker) });
             context.addMessage(msg);
             messages.push(msg);
@@ -1042,6 +1129,113 @@ export class CombatResolver {
             hit: true,
             damage: 0,
             messages,
+            targetDefeated: false,
+            targetId: attacker.id,
+            ...moveVfx(moveData),
+            attackerPosition: { ...attacker.position },
+            targetPosition: { ...attacker.position },
+        };
+    }
+
+    /**
+     * Healing Wish (EoS, HEALING_WISH_MOVE): every teammate in the room is
+     * restored to full HP and cured, then the user drops to 1 HP. The canon
+     * range is the team INCLUDING the user, and the user is exactly the one
+     * body it does not heal, so it is branched before range resolution and
+     * the user is taken out of the list. Nobody to heal is a failure that
+     * costs nothing — the price is paid only for a wish that lands.
+     *
+     * One result per teammate (its heal and cure replicate like any hit),
+     * and a last one on the user, whose HP drop its owner applies.
+     */
+    private static resolveHealingWish(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult[] {
+        context.addMessage(usedMove(attacker, HEALING_WISH_MOVE));
+        const base = {
+            hit: true,
+            damage: 0,
+            targetDefeated: false,
+            ...moveVfx(moveData),
+            attackerPosition: { ...attacker.position },
+        };
+        const team = RangeResolver.findTargetsInRange(attacker, HEALING_WISH_MOVE, context, action.confused)
+            .filter(target => target.id !== attacker.id && target.stats.hp > 0);
+        if (team.length === 0) {
+            const failed = logLine('dungeon.log.combat.failed');
+            context.addMessage(failed);
+            return [{ ...base, messages: [failed], targetId: attacker.id }];
+        }
+        const results: CombatResult[] = [];
+        for (const [hitIndex, target] of team.entries()) {
+            context.beginTargetHit?.(hitIndex, target);
+            const messages: LogLine[] = [];
+            const cured = context.cureAfflictions?.(target, collectInto(messages)) ?? [];
+            const healed = Math.max(0, target.stats.maxHp - target.stats.hp);
+            if (healed > 0) {
+                target.stats.hp = target.stats.maxHp;
+                messages.push(recovered(target, healed));
+            }
+            if (healed === 0 && cured.length === 0) {
+                messages.push(logLine('dungeon.log.combat.hp-full', { name: who(target) }));
+            }
+            for (const msg of messages) context.addMessage(msg);
+            const result: CombatResult = {
+                ...base,
+                messages,
+                targetId: target.id,
+                targetPosition: { ...target.position },
+                healed,
+                ...(cured.length > 0 ? { cured } : {}),
+                hitIndex,
+            };
+            results.push(result);
+            context.endTargetHit?.(hitIndex, target, result);
+        }
+        const cost = Math.max(0, attacker.stats.hp - 1);
+        const paid = logLine('dungeon.log.combat.healing-wish-cost', { name: who(attacker) });
+        if (cost > 0) {
+            attacker.stats.hp = 1;
+            emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+                entityId: attacker.id,
+                damage: cost,
+                remainingHp: 1,
+                visualDelayMs: 0,
+            });
+        }
+        context.addMessage(paid);
+        results.push({
+            ...base,
+            messages: [paid],
+            targetId: attacker.id,
+            targetPosition: { ...attacker.position },
+        });
+        return results;
+    }
+
+    /**
+     * Teleport (EoS, TELEPORT_MOVE): the user warps somewhere else on the
+     * floor, through the same `warpEntity` a Warp Seed uses — so Ingrain and
+     * Suction Cups hold it in place exactly as they hold against the seed.
+     */
+    private static resolveTeleport(
+        attacker: DungeonEntity,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult {
+        context.addMessage(usedMove(attacker, TELEPORT_MOVE));
+        const warped = context.warpEntity?.(attacker) ?? false;
+        const line = warped
+            ? logLine('dungeon.log.combat.teleported', { name: who(attacker) })
+            : logLine('dungeon.log.combat.failed');
+        context.addMessage(line);
+        return {
+            hit: true,
+            damage: 0,
+            messages: [line],
             targetDefeated: false,
             targetId: attacker.id,
             ...moveVfx(moveData),
@@ -1541,12 +1735,19 @@ export class CombatResolver {
         // force the outcome to false. Sharp Shooter / Type-Advantage Master
         // and Super Luck raise the attacker's crit THRESHOLD (no extra draw →
         // stream stable).
-        const critRate =
-            BALANCE.critRate +
-            iqCritBonus(attacker, effectType, target.stats.types) +
-            abilityCritBonus(attacker);
+        // Focus Energy (EoS): a 999% ratio, so the one draw always lands —
+        // still drawn, so the seeded stream keeps its shape. Lucky Chant on
+        // the target turns any critical away, as the two armors do.
+        const critRate = critAssured(attacker)
+            ? 1
+            : BALANCE.critRate +
+              iqCritBonus(attacker, effectType, target.stats.types) +
+              abilityCritBonus(attacker);
         const isCritical =
-            chance(critRate) && !abilityBlocksCrit(target) && !iqBlocksCrit(target);
+            chance(critRate) &&
+            !abilityBlocksCrit(target) &&
+            !iqBlocksCrit(target) &&
+            !blocksIncomingCrits(target);
 
         const dexMove = pmdGenerations.get(9).moves.get(moveName);
 
@@ -1842,7 +2043,13 @@ export class CombatResolver {
             abilitySurvivesOHKO(target) &&
             target.stats.hp === target.stats.maxHp &&
             finalDamage >= target.stats.hp;
-        if (sturdyGuard) finalDamage = target.stats.hp - 1;
+        // Enduring (Endure, EoS): the same 1 HP, at any HP, while it lasts.
+        const endureGuard =
+            !sturdyGuard &&
+            isEnduring(target) &&
+            target.stats.hp > 1 &&
+            finalDamage >= target.stats.hp;
+        if (sturdyGuard || endureGuard) finalDamage = target.stats.hp - 1;
 
         // Mercy rule (doc 01): with BALANCE.minPlayerHpAfterFullHit >= 1 the
         // leader endures the first otherwise-lethal hit each floor at that
@@ -1850,6 +2057,7 @@ export class CombatResolver {
         const mercyHp = BALANCE.minPlayerHpAfterFullHit;
         const mercyGuard =
             !sturdyGuard &&
+            !endureGuard &&
             mercyHp >= 1 &&
             target.isPlayer &&
             finalDamage >= target.stats.hp &&
@@ -1868,6 +2076,9 @@ export class CombatResolver {
                     ability: target.stats.ability ?? '',
                 }),
             );
+        }
+        if (endureGuard) {
+            messages.push(logLine('dungeon.log.status.enduring.endured', { name: who(target) }));
         }
         if (mercyGuard) {
             messages.push(logLine('dungeon.log.combat.grit', { name: who(target) }));
@@ -2176,11 +2387,13 @@ export class CombatResolver {
         const statusApplied: string[] = [];
         let boostDeltas: Record<string, number> = {};
         let healed = 0;
+        const cured: string[] = [];
 
-        // The last three exotics' move producers (doc 30 §1.1): each one's
+        // The status producers the dex does not describe (doc 30 §1.1, and
+        // dungeon moves 1/2's Sure Shot, Lucky Chant and Wish): each one's
         // EoS effect is a status its dex entry does not carry, and it
         // REPLACES that entry — Smokescreen no longer lowers a stage as well
-        // as causing Whiffer. The dex gives none of the three a status, a
+        // as causing Whiffer. The dex gives none of them a status, a
         // volatile or a heal, so the branches below have nothing to add.
         const inflicted = MOVE_INFLICTED_STATUSES[moveName];
         if (inflicted) {
@@ -2214,8 +2427,10 @@ export class CombatResolver {
             }
         }
 
-        // Stockpile (EoS): store one stock, at most three, for Spit Up to
-        // fire. The count is plain data on stats, so it replicates and saves.
+        // Stockpile (EoS): store one stock, at most three, for Spit Up and
+        // Swallow to spend, and +1 Defense and Sp. Def with each one (the
+        // boosts outlive the stock). The count is plain data on stats, so it
+        // replicates and saves.
         if (moveName === STOCKPILE_MOVE) {
             attempted = true;
             const stocks = target.stats.stockpile ?? 0;
@@ -2225,6 +2440,10 @@ export class CombatResolver {
                     name: who(target),
                     count: stocks + 1,
                 }));
+                addDeltas(
+                    boostDeltas,
+                    this.applyStatStages(context, target, MOVE_BOOSTS[STOCKPILE_MOVE], messages, attacker),
+                );
             } else {
                 messages.push(logLine('dungeon.log.combat.failed'));
             }
@@ -2237,6 +2456,19 @@ export class CombatResolver {
             ) {
                 statusApplied.push(status);
             }
+        }
+
+        // Dungeon moves 1/2 (move-support.ts): the self and team effects the
+        // dex keeps in hooks we do not run. Each one writes into the same
+        // `boostDeltas` / `statusApplied` / `healed` / `cured` the wire reads,
+        // so a teammate's copy gets exactly what landed here.
+        const tabled = this.applySelfAndTeamEffect(attacker, target, moveName, context, messages);
+        if (tabled) {
+            attempted = true;
+            addDeltas(boostDeltas, tabled.boostDeltas);
+            statusApplied.push(...tabled.statusApplied);
+            healed += tabled.healed;
+            cured.push(...tabled.cured);
         }
 
         // `moveName !== NAPPING_MOVE`: Rest's dex heal is the nap's payout and
@@ -2279,7 +2511,212 @@ export class CombatResolver {
             statusApplied,
             boostDeltas,
             healed,
+            ...(cured.length > 0 ? { cured } : {}),
         };
+    }
+
+    /**
+     * The per-target half of dungeon moves 1/2 (move-support.ts), or null
+     * for a move that is none of them. Each branch is the EoS effect where
+     * the move is in Explorers of Sky, and prints its own line; a branch
+     * that cannot work prints `failed` (or `unaffected`, for a Pokémon the
+     * move does not reach) rather than doing nothing in silence.
+     *
+     * No draws except Acupressure's one `pick` per Pokémon, which is the
+     * roll the move is.
+     */
+    private static applySelfAndTeamEffect(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        moveName: string,
+        context: TurnEngineContext,
+        messages: LogLine[],
+    ): { boostDeltas: Record<string, number>; statusApplied: string[]; healed: number; cured: string[] } | null {
+        const out = { boostDeltas: {} as Record<string, number>, statusApplied: [] as string[], healed: 0, cured: [] as string[] };
+        let handled = false;
+        const failed = () => messages.push(logLine('dungeon.log.combat.failed'));
+
+        // Stat stages (Stockpile's are its own branch's: they need a stock).
+        const boosts = moveName !== STOCKPILE_MOVE ? MOVE_BOOSTS[moveName] : undefined;
+        if (boosts) {
+            handled = true;
+            const ability = target.stats.ability ?? '';
+            if (PLUS_MINUS_MOVES.has(moveName) && ability !== 'Plus' && ability !== 'Minus') {
+                messages.push(statusUnaffectedMessage(target));
+            } else {
+                addDeltas(out.boostDeltas, this.applyStatStages(context, target, boosts, messages, attacker));
+            }
+        }
+
+        if (moveName === ACUPRESSURE_MOVE) {
+            handled = true;
+            const open = ACUPRESSURE_STATS.filter(stat => (target.stats.statStages[STAGE_KEYS[stat]] ?? 10) < 20);
+            if (open.length === 0) {
+                failed();
+            } else {
+                const stat = pick(open);
+                addDeltas(
+                    out.boostDeltas,
+                    this.applyStatStages(context, target, { [stat]: ACUPRESSURE_STAGES }, messages, attacker),
+                );
+            }
+        }
+
+        // Power Trick (EoS): Attack's and Defense's stages trade places.
+        // Written as deltas, so Mist, Clear Body and Simple have no say —
+        // nothing is raised or lowered, two numbers swap.
+        if (moveName === POWER_TRICK_MOVE) {
+            handled = true;
+            const stages = target.stats.statStages;
+            const atk = stages.atk;
+            const def = stages.def;
+            stages.atk = def;
+            stages.def = atk;
+            if (atk !== def) {
+                out.boostDeltas['atk'] = def - atk;
+                out.boostDeltas['def'] = atk - def;
+                showStageArrows(context, target, out.boostDeltas);
+            }
+            messages.push(logLine('dungeon.log.combat.power-trick', { name: who(target) }));
+        }
+
+        if (moveName === BELLY_DRUM_MOVE) {
+            handled = true;
+            this.drumBelly(target, context, messages, out.boostDeltas);
+        }
+
+        // Grudge (EoS): the Grudge Trap's own flag, settled when the user
+        // falls (`collectGrudge`) and cleared with the floor.
+        if (moveName === GRUDGE_MOVE) {
+            handled = true;
+            if (target.stats.grudge) {
+                failed();
+            } else {
+                target.stats.grudge = true;
+                messages.push(logLine('dungeon.log.combat.grudge', { name: who(target) }));
+            }
+        }
+
+        // Aurora Veil (Rescue Team DX): both screens, in Hail or Snow only.
+        if (moveName === AURORA_VEIL_MOVE) {
+            handled = true;
+            const weather = context.getWeather?.();
+            if (weather !== 'hail' && weather !== 'snow') {
+                failed();
+            } else {
+                for (const screen of ['reflect', 'lightScreen'] as const) {
+                    if (context.applyStatusToEntity?.(target, screen, attacker)) out.statusApplied.push(screen);
+                }
+            }
+        }
+
+        if (TEAM_CURE_MOVES.has(moveName)) {
+            handled = true;
+            const lines: LogLine[] = [];
+            out.cured.push(...(context.cureAfflictions?.(target, collectInto(lines)) ?? []));
+            messages.push(...lines);
+            // A cure-only move with nothing to cure says so; one that also
+            // boosts or heals has already said what it did.
+            if (out.cured.length === 0 && !boosts && !MOVE_HEALS[moveName]) {
+                messages.push(logLine('dungeon.log.combat.nothing-to-cure', { name: who(target) }));
+            }
+        }
+
+        const heal = MOVE_HEALS[moveName];
+        if (heal) {
+            handled = true;
+            const amount = this.tabledHealAmount(heal, target, context);
+            if (amount === null) {
+                failed();
+            } else {
+                const healAmount = Math.min(target.stats.maxHp - target.stats.hp, amount);
+                if (healAmount > 0) {
+                    target.stats.hp += healAmount;
+                    out.healed = healAmount;
+                    messages.push(recovered(target, healAmount));
+                } else {
+                    messages.push(logLine('dungeon.log.combat.hp-full', { name: who(target) }));
+                }
+            }
+        }
+
+        return handled ? out : null;
+    }
+
+    /**
+     * What a MOVE_HEALS row gives this target, or null when it fails
+     * (Swallow with nothing stored). Swallow spends its stocks here, hit or
+     * full — the mainline and EoS both reset the count on use. Wise Healer
+     * scales the share-of-max-HP heals as it scales every self-heal.
+     */
+    private static tabledHealAmount(
+        heal: MoveHealRule,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+    ): number | null {
+        switch (heal.kind) {
+            case 'fraction': {
+                const [num, den] =
+                    heal.sandstorm && context.getWeather?.() === 'sandstorm'
+                        ? heal.sandstorm
+                        : [heal.num, heal.den];
+                return Math.max(1, Math.floor(((target.stats.maxHp * num) / den) * iqHealMultiplier(target)));
+            }
+            case 'weather': {
+                const weather = (context.getWeather?.() ?? 'clear') as keyof typeof BALANCE.weatherHealHp;
+                return BALANCE.weatherHealHp[weather] ?? BALANCE.weatherHealHp.clear;
+            }
+            case 'stockpile': {
+                const stocks = target.stats.stockpile ?? 0;
+                if (stocks <= 0) return null;
+                target.stats.stockpile = 0;
+                return BALANCE.swallowHealHp[Math.min(stocks, BALANCE.swallowHealHp.length - 1)];
+            }
+        }
+    }
+
+    /**
+     * Belly Drum (EoS, BELLY_DRUM_MOVE): Attack to the top stage, Belly down
+     * to 1, and no effect at a Belly of 1 or less. Only the team carries a
+     * Belly (`TurnEngineContext.payBelly`); any other body pays the mainline
+     * half of its max HP, and fails if that would leave it at 0.
+     */
+    private static drumBelly(
+        target: DungeonEntity,
+        context: TurnEngineContext,
+        messages: LogLine[],
+        boostDeltas: Record<string, number>,
+    ): void {
+        const failed = () => messages.push(logLine('dungeon.log.combat.failed'));
+        const paid = context.payBelly?.(target, 1) ?? 'none';
+        if (paid === 'short') {
+            failed();
+            return;
+        }
+        if (paid === 'none') {
+            const cost = Math.max(1, Math.floor(target.stats.maxHp * BALANCE.bellyDrumHpFraction));
+            if (cost >= target.stats.hp) {
+                failed();
+                return;
+            }
+            target.stats.hp -= cost;
+            messages.push(logLine('dungeon.log.combat.hp-cost', { name: who(target), amount: cost }));
+            emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+                entityId: target.id,
+                damage: cost,
+                remainingHp: target.stats.hp,
+                visualDelayMs: 0,
+            });
+        } else {
+            messages.push(logLine('dungeon.log.combat.belly-drum', { name: who(target) }));
+        }
+        const before = target.stats.statStages.atk;
+        target.stats.statStages.atk = 20;
+        if (before !== 20) {
+            boostDeltas['atk'] = (boostDeltas['atk'] ?? 0) + (20 - before);
+            showStageArrows(context, target, { atk: 20 - before });
+        }
+        messages.push(logLine('dungeon.log.combat.attack-maxed', { name: who(target), stat: statLabel('atk') }));
     }
 
     /**
@@ -2965,6 +3402,8 @@ export class CombatResolver {
         if (moveAccuracy === 0) return true;
         // Sure-Hit Attacker IQ skill — the holder's attacks never miss.
         if (iqSureHit(attacker)) return true;
+        // Sure Shot (Lock-On, Mind Reader, EoS): the same, for a while.
+        if (hasSureShot(attacker)) return true;
 
         // Compound Eyes: a permanent accuracy stage bonus (PMD +2). Whiffer
         // (doc 30 §1.1): the holder's own state takes stages OFF, in the same

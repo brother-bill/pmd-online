@@ -28,6 +28,12 @@
  * `MOVE_INFLICTED_STATUSES` in move-support.ts, because Smokescreen's dex
  * entry is a stat drop, Uproar's is an attack and Worry Seed's is an
  * ability swap, and none of those is what Explorers of Sky does.
+ *
+ * The seventh is the self and team states of the withheld status moves
+ * (dungeon moves 1/2): each one is the Explorers of Sky status its move
+ * gives (Enduring, Focus Energy, Aqua Ring, Wish, Sure Shot, Lucky Chant,
+ * Decoy), produced off a dex volatile where the dex has one and off
+ * `MOVE_INFLICTED_STATUSES` in move-support.ts where it does not.
  */
 export type StatusType =
     | 'sleep'
@@ -101,4 +107,18 @@ export type StatusType =
     /** Mirror Coat (EoS): an adjacent foe's special move comes back at it. */
     | 'mirrorCoat'
     /** Metal Burst (EoS): half of any adjacent hit goes back at the attacker. */
-    | 'metalBurst';
+    | 'metalBurst'
+    /** Enduring (Endure): a hit that would knock it out leaves it at 1 HP. */
+    | 'enduring'
+    /** Focus Energy (Focus Energy, Laser Focus): every move it lands is a critical hit. */
+    | 'focusEnergy'
+    /** Aqua Ring: a veil of water that heals a little every few turns. */
+    | 'aquaRing'
+    /** Wish: natural HP recovery runs at a few percent of max HP a turn. */
+    | 'wish'
+    /** Sure Shot (Lock-On, Mind Reader): its moves skip the accuracy roll. */
+    | 'sureShot'
+    /** Lucky Chant: critical hits cannot land on it. */
+    | 'luckyChant'
+    /** Decoy (Follow Me, Rage Powder): enemies in sight go for it first. */
+    | 'followMe';

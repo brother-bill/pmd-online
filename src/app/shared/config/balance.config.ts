@@ -1882,6 +1882,46 @@ export const BALANCE = {
      */
     magnetRiseTurns: 10,
     /**
+     * The self and team states of dungeon moves 1/2, at their Explorers of
+     * Sky numbers (Bulbapedia, "Pokémon Mystery Dungeon series"). A range is
+     * EoS's own spread, rolled on application like sleep's.
+     *
+     *  - Enduring (Endure): 4-5 turns; a lethal hit leaves the holder at 1 HP.
+     *  - Focus Energy (Focus Energy, Laser Focus): 3-6 turns; EoS sets the
+     *    critical ratio to 999%, so every landed move is a critical hit.
+     *  - Aqua Ring: 9-16 turns, 8 HP every 4 turns.
+     *  - Wish: 11-12 turns; natural recovery becomes 3.3% of max HP a turn.
+     *  - Sure Shot (Lock-On, Mind Reader): 11-12 turns.
+     *  - Lucky Chant: 8-15 turns.
+     *  - Decoy (Follow Me, Rage Powder): 21-50 turns, EoS's Follow Me.
+     */
+    enduringTurns: { min: 4, max: 5 },
+    focusEnergyTurns: { min: 3, max: 6 },
+    aquaRingTurns: { min: 9, max: 16 },
+    aquaRingHeal: 8,
+    aquaRingEveryTurns: 4,
+    wishTurns: { min: 11, max: 12 },
+    wishRegenFraction: 0.033,
+    sureShotTurns: { min: 11, max: 12 },
+    luckyChantTurns: { min: 8, max: 15 },
+    followMeTurns: { min: 21, max: 50 },
+    /**
+     * HP a body with no Belly pays for Belly Drum, as a share of max HP: the
+     * mainline price (half). Only the team carries a Belly here, so a wild
+     * Pokémon pays in HP, and the drum fails when that would leave it at 0.
+     */
+    bellyDrumHpFraction: 0.5,
+    /** Shed Tail's price for its decoy, as a share of max HP (mainline: half). */
+    shedTailHpFraction: 0.5,
+    /**
+     * Moonlight, Morning Sun and Synthesis heal a FIXED number of HP set by
+     * the floor's weather (EoS, Bulbapedia's table), not a share of max HP.
+     * `clear` is a floor with no weather.
+     */
+    weatherHealHp: { clear: 50, sunny: 80, rain: 10, sandstorm: 20, hail: 10, fog: 10, cloudy: 30, snow: 1 },
+    /** Swallow (EoS): HP back by how many stocks it spends, index = stocks. */
+    swallowHealHp: [0, 20, 40, 80],
+    /**
      * Stench: the chance a Pokémon that just damaged the holder is Terrified
      * by the smell. The shipped EoS description says 12%, and that is the
      * number — this knob exists so the owner can move it without editing a
@@ -2546,6 +2586,27 @@ export const BALANCE = {
     aiExposedScoreMatched: 0.4,
     /** Magnet Rise: worth a turn only against something carrying Ground. */
     aiMagnetRiseScoreMatched: 0.5,
+    /**
+     * Dungeon moves 1/2's self and team moves, as shares of the best
+     * damaging move like every row above. Endure is a read on a lethal hit:
+     * worth a turn only with a foe next to the user and its HP already low.
+     * The rest are steady utility while a foe is in sight.
+     */
+    aiEnduringScore: 0.5,
+    aiEnduringHpFraction: 0.35,
+    aiFocusEnergyScore: 0.35,
+    aiSureShotScore: 0.25,
+    aiAquaRingScore: 0.3,
+    aiFollowMeScore: 0.3,
+    /**
+     * A team cure (Heal Bell, Aromatherapy, Refresh …) when someone it
+     * reaches is afflicted, and a heal (Synthesis, Moonlight, Swallow …)
+     * when someone it reaches is below `aiTeamHealHpFraction` of max HP.
+     * Neither is worth anything otherwise.
+     */
+    aiTeamCureScore: 0.5,
+    aiTeamHealScore: 0.5,
+    aiTeamHealHpFraction: 0.5,
 
     // ─── IQ skills ───
     /** Practice Swinger boost duration (turns). */

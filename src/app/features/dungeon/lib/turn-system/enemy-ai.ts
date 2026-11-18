@@ -22,19 +22,24 @@ import {
     iqEscapistFleeing,
 } from './iq-skills';
 import {
+    AURORA_VEIL_MOVE,
     CURSE_MOVE,
     DECOY_MOVE,
     BEAT_UP_MOVE,
     DEFENSIVE_STATUS_MOVES,
     FLING_MOVE,
+    HEALING_WISH_MOVE,
     INGRAIN_MOVE,
+    MOVE_HEALS,
     MOVE_INFLICTED_STATUSES,
     NAPPING_MOVE,
     PERISH_SONG_MOVE,
+    TEAM_CURE_MOVES,
     UPROAR_MOVE,
     WEATHER_SETTING_MOVES,
 } from './move-support';
 import {
+    drawsAttacks,
     hasAfflictingStatus,
     hasStatus,
     isInvisibleToEnemies,
@@ -253,6 +258,28 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         sleepless: undefined,
         embargo: undefined,
 
+        // ─── Dungeon moves 1/2: the self states (SELF_SETUP_MOVES) ───
+        // Endure is a read on a lethal hit, like Protect but with HP low.
+        enduring: s =>
+            s.nearest <= 1 && s.user.stats.hp < s.user.stats.maxHp * BALANCE.aiEnduringHpFraction
+                ? BALANCE.aiEnduringScore
+                : 0,
+        // Sure crits and sure hits pay off only with a foe to swing at.
+        focusEnergy: s => (s.targets.length > 0 ? BALANCE.aiFocusEnergyScore : 0),
+        sureShot: s => (s.targets.length > 0 ? BALANCE.aiSureShotScore : 0),
+        // The slow heals: worth a turn only with HP to win back. Wish rides
+        // natural recovery, which only the team has — a wild Pokémon's Wish
+        // would heal nothing, so it never casts one.
+        aquaRing: s => (s.user.stats.hp < s.user.stats.maxHp ? BALANCE.aiAquaRingScore : 0),
+        wish: s =>
+            (s.user.isPlayer || s.user.isAlly) && s.user.stats.hp < s.user.stats.maxHp
+                ? BALANCE.aiAquaRingScore
+                : 0,
+        // Drawing the foes' fire is a body between them and the team.
+        followMe: s => (s.targets.length > 0 ? BALANCE.aiFollowMeScore : 0),
+        // Lucky Chant covers the team in the room: steady utility.
+        luckyChant: () => BALANCE.aiDefensiveUtilityScore,
+
         // The plain afflictions are scored by the generic heuristic, not here.
         sleep: undefined,
         poison: undefined,
@@ -282,7 +309,55 @@ const SELF_SETUP_MOVES: Record<string, GrantedState> = {
     // the setup picker cannot find it any other way. Magnet Rise needs no row
     // — its dex volatile maps, so `grantedStateOf` already names it.
     [NAPPING_MOVE]: 'napping',
+    // Dungeon moves 1/2's self states. Each is cast on the user and scored
+    // by its STATUS_MOVE_SCORING row, so the setup picker is the one that
+    // weighs them, as it does Ingrain.
+    Endure: 'enduring',
+    'Focus Energy': 'focusEnergy',
+    'Laser Focus': 'focusEnergy',
+    'Aqua Ring': 'aquaRing',
+    Wish: 'wish',
+    'Lock-On': 'sureShot',
+    'Mind Reader': 'sureShot',
+    'Follow Me': 'followMe',
+    'Rage Powder': 'followMe',
 };
+
+/**
+ * A team cure or a tabled heal (move-support's TEAM_CURE_MOVES and
+ * MOVE_HEALS) is about the user's OWN side, which the foe-facing heuristic
+ * below cannot see. Scored by whether anyone it reaches needs it: an
+ * afflicted body for a cure, one under `aiTeamHealHpFraction` for a heal.
+ * Swallow with nothing stored is a failed turn, so it scores 0.
+ */
+function isTeamSupportMove(moveName: string): boolean {
+    return TEAM_CURE_MOVES.has(moveName) || moveName in MOVE_HEALS;
+}
+
+function teamSupportShare(
+    user: DungeonEntity,
+    moveName: string,
+    context: TurnEngineContext,
+): number {
+    let reach: DungeonEntity[];
+    try {
+        const move = getPMDMove(moveName);
+        reach = move.range === 'self' || move.target === 'self'
+            ? [user]
+            : RangeResolver.findTargetsInRange(user, moveName, context);
+    } catch {
+        return 0;
+    }
+    const heal = MOVE_HEALS[moveName];
+    if (heal?.kind === 'stockpile' && !(user.stats.stockpile ?? 0)) return 0;
+    if (heal && reach.some(t => t.stats.hp < t.stats.maxHp * BALANCE.aiTeamHealHpFraction)) {
+        return BALANCE.aiTeamHealScore;
+    }
+    if (TEAM_CURE_MOVES.has(moveName) && reach.some(t => hasAfflictingStatus(t))) {
+        return BALANCE.aiTeamCureScore;
+    }
+    return 0;
+}
 
 /**
  * The power a move counts as against the enemy BP cap. A one-hit KO's dex
@@ -395,9 +470,10 @@ export class EnemyAI {
      */
     /**
      * Could this AI ever spend a turn on `moveName`? False for a self-cast
-     * status move outside the setup tables (Double Team, Swords Dance,
-     * Recover: neither the setup picker nor the move picker models them),
-     * for the moves the picker declines by name, and for an unknown move.
+     * status move outside the setup tables and the team cures and heals
+     * (Double Team, Swords Dance, Recover: neither the setup picker nor the
+     * move picker models them), for the moves the picker declines by name
+     * (Healing Wish among them), and for an unknown move.
      * Static: it reads the tables, not a board. The Colosseum's moveset
      * builder skips what this refuses (doc 64 §2.3).
      */
@@ -410,7 +486,9 @@ export class EnemyAI {
         }
         if (move.category !== 'Status') return true;
         if (moveName === BEAT_UP_MOVE || moveName === FLING_MOVE || moveName === UPROAR_MOVE) return false;
+        if (moveName === HEALING_WISH_MOVE) return false;
         if (SELF_SETUP_MOVES[moveName] || DEFENSIVE_STATUS_MOVES[moveName] || moveName === CURSE_MOVE) return true;
+        if (isTeamSupportMove(moveName)) return true;
         return move.range !== 'self';
     }
 
@@ -917,7 +995,9 @@ export class EnemyAI {
             ) {
                 return;
             }
-            if (target.isDecoy) {
+            // Decoy (Follow Me, Rage Powder): EoS's "primary target of
+            // enemies" is the decoy body's rule, so the holder ranks with it.
+            if (target.isDecoy || drawsAttacks(target)) {
                 if (dist < decoyDist) {
                     decoy = target;
                     decoyDist = dist;
@@ -1282,6 +1362,7 @@ export class EnemyAI {
         const dungeonLevel = context?.getDungeonLevel?.() ?? 1;
         const candidates: { name: string; score: number }[] = [];
         const statusMoves: string[] = [];
+        const supportMoves: string[] = [];
 
         for (const moveName of entity.moves) {
             if (context?.canEntityUseMove?.(entity.id, moveName) === false) continue;
@@ -1315,6 +1396,20 @@ export class EnemyAI {
                 // room of unafflicted foes as a reason to keep its own team
                 // awake. With no model for "a teammate is asleep", declined.
                 if (moveName === UPROAR_MOVE) continue;
+                // Healing Wish knocks its user down to 1 HP to heal the
+                // team, a trade no scorer here weighs; declined like Uproar.
+                if (moveName === HEALING_WISH_MOVE) continue;
+                // Aurora Veil fails outside Hail and Snow.
+                if (moveName === AURORA_VEIL_MOVE) {
+                    const weather = context?.getWeather?.();
+                    if (weather !== 'hail' && weather !== 'snow') continue;
+                }
+                // A cure or heal is about the user's own side: scored below
+                // by who it reaches, never by the foes' afflictions.
+                if (isTeamSupportMove(moveName)) {
+                    if (context) supportMoves.push(moveName);
+                    continue;
+                }
                 // A weather-setter is wasted while its weather is already up
                 const setsWeather = WEATHER_SETTING_MOVES[moveName];
                 if (setsWeather && context?.getWeather?.() === setsWeather) continue;
@@ -1322,7 +1417,7 @@ export class EnemyAI {
                 // recasting — StatusEngine.apply would just refuse the
                 // duplicate, and a second decoy is refused outright.
                 const selfState =
-                    DEFENSIVE_STATUS_MOVES[moveName] ?? (moveName === DECOY_MOVE ? 'decoy' : null);
+                    DEFENSIVE_STATUS_MOVES[moveName] ?? SELF_SETUP_MOVES[moveName] ?? null;
                 if (selfState && context && this.setupAlreadyUp(entity, selfState, context)) {
                     continue;
                 }
@@ -1387,13 +1482,21 @@ export class EnemyAI {
             const situation = situationFor(entity, targets, context);
             const anyTargetUnafflicted = targets.some(t => !hasAfflictingStatus(t));
             for (const name of statusMoves) {
-                const state = grantedStateOf(name);
+                // The setup table first: Rest's dex entry names no state at
+                // all, and its row is what keeps it out of melee range.
+                const state = SELF_SETUP_MOVES[name] ?? grantedStateOf(name);
                 const scorer = state ? STATUS_MOVE_SCORING[state] : undefined;
                 const share = scorer
                     ? scorer(situation)
                     : anyTargetUnafflicted
                       ? BALANCE.aiStatusMoveScore
                       : 0;
+                if (share > 0) candidates.push({ name, score: bestDamageScore * share });
+            }
+        }
+        if (bestDamageScore > 0 && context) {
+            for (const name of supportMoves) {
+                const share = teamSupportShare(entity, name, context);
                 if (share > 0) candidates.push({ name, score: bestDamageScore * share });
             }
         }

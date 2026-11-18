@@ -559,7 +559,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` since #3268, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` since dungeon moves 1/2, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,7 +2277,13 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `c756b77b` today. #3268 (2026-10-30) moved it from `432e5dc1`: an
+- It is `4caea36c` today. Dungeon moves 1/2 (2026-11-18) moved it from
+  `c756b77b`: Focus Energy, Endure and the other self and team status moves
+  do something now, and the probe's Machop carries Focus Energy. The bank
+  was regenerated with `pnpm sim:colosseum bank --shards 3` ("simVersion
+  4caea36c: 109 rows, 82112 sims, 322 candidates"), and `bank.vc756b77b.json`
+  is gone. §9.5's curve was not re-measured on it.
+- It was `c756b77b` before that. #3268 (2026-10-30) moved it from `432e5dc1`: an
   area move resolves its targets one at a time, in a fixed order (doc 07
   §3.5), and the Focus Sash is checked per hit (§11.2). The bank was
   regenerated in the same PR with `pnpm sim:colosseum bank --shards 3`
