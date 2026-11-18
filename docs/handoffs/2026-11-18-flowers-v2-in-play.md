@@ -118,5 +118,5 @@ the visitor-water hand-off (see Behavior).
 type-only at the ceiling (116). Typecheck: all five projects.
 `i18n:state --check`, `validate:story-keys` and the American spelling check
 pass. Specs: `features/home`, `features/multiplayer`, `features/story/ui`,
-`features/wiki`, `i18n-keys.spec.ts`, the dev-tools panel, plus the full
-unit suite (result in the PR).
+`features/wiki`, `i18n-keys.spec.ts`, the dev-tools panel. Full unit
+suite (`pnpm run test`): 1465 files passed, exit 0.
