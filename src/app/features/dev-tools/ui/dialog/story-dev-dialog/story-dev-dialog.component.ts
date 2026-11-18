@@ -41,7 +41,6 @@ const JIRACHI_WAITS: Readonly<Record<JirachiWait, string>> = {
     'act-not-started': 'Act 2 has not begun (act1.complete is not played).',
     tomorrow: 'waits for the next game day.',
     'sky-tower': 'waits for Sky Tower (act2.rayquaza).',
-    'not-built': 'is declared but not built yet, so it never plays.',
 };
 
 const TABS: readonly { id: StoryDevTab; label: string }[] = [

@@ -49,8 +49,13 @@ describe('buildGameOverview', () => {
 
     it('counts what the registries hold, not a hand list', () => {
         expect(section(sections, 'acts').count).toBe(BUILT_IN_STORY_CAMPAIGNS.length);
-        // A rival pair (Act 3's dragons, `excludes`) plays one of the two on the line.
-        const rivalPairs = BUILT_IN_STORY_CAMPAIGNS.flatMap(c => c.beats).filter(b => (b.excludes?.length ?? 0) > 0).length / 2;
+        // A rival pair (Act 3's dragons, each `excludes` the other) plays one of
+        // the two on the line. A one-way `excludes` (the Kecleon dinner, dropped
+        // once Act 3's opener played without it) still plays on the line.
+        const beats = BUILT_IN_STORY_CAMPAIGNS.flatMap(c => c.beats);
+        const rivalPairs = beats.filter(b =>
+            b.excludes?.some(id => beats.find(other => other.id === id)?.excludes?.includes(b.id)),
+        ).length / 2;
         expect(section(sections, 'chapters').count).toBe(BUILT_IN_STORY_CAMPAIGNS.reduce((n, c) => n + c.beats.length, 0) - rivalPairs);
         expect(section(sections, 'dungeons').count).toBe(DUNGEON_REGISTRY.length);
         expect(section(sections, 'quests').count).toBe(STORY_QUESTS.length);

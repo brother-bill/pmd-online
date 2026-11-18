@@ -10,9 +10,11 @@ import { SALTLIGHT_LAMP, type Act2LandingContext } from './act2-landing-cutscene
  * not get back together. The lamp holds past the second bell for the first
  * time (A2-1a: "by the second bell it's out"), and every night after.
  *
- * Saltlight has no map (doc 68 §3.2 TODO), so this is told over black from
- * the Landing, exactly as A2-1a is (`playSaltlight`): the same lamp colour,
- * flaring in the dark, and this time it stays up while the black lifts.
+ * Like A2-1a (`playSaltlight`), it is told from the Landing over the
+ * `saltlight-dusk` painting rather than on Saltlight's own map
+ * (`SaltlightScene`, `region-saltlight`, which draws the lamp lit once this
+ * beat has played): the same lamp colour, flaring in the dark, and this time
+ * it stays up while the black lifts.
  * Every line is a key in `ACT2_SALTLIGHT_EPILOGUE_LINES` (the Script tab
  * imports it).
  */
