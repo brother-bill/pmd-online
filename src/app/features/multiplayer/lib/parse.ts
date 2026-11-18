@@ -62,6 +62,7 @@ import {
 } from '../../../shared/lib/log-line/log-line';
 import type {
     CombatSheet,
+    DecoyState,
     FloorEvent,
     FloorEventBody,
     FloorHistoryRequest,
@@ -87,6 +88,7 @@ import type {
     RunStartPayload,
 } from './protocol';
 import {
+    DECOY_CARRIER_KINDS,
     MAX_SEAL_ATTESTATION_B64,
     MAX_WIRE_SEATS,
     PARTY_INVITE_REPLIES,
@@ -1112,7 +1114,36 @@ function resolvedStrike(value: unknown): ResolvedStrike | null {
 /** An intent's envelope seq, echoed by the outcome that answers it. */
 const actionSeq = (value: unknown): number | null => int(value, 1, Number.MAX_SAFE_INTEGER);
 
+/** More decoys than a floor can hold at once (one per caster) is no list. */
+const MAX_DECOYS = 32;
+
+/** One standing decoy on the host's board (`DecoyState`). */
+function decoyState(value: unknown): DecoyState | null {
+    if (!isRecord(value)) return null;
+    const decoyId = id(value['id']);
+    const at = tile(value['at']);
+    const ally = flag(value['ally']);
+    const hp = int(value['hp'], 1, Number.MAX_SAFE_INTEGER);
+    const level = int(value['level'], 1, MAX_LEVEL);
+    if (!decoyId?.startsWith('decoy-') || !at || ally === null || hp === null || level === null) return null;
+    return { id: decoyId, at, ally, hp, level };
+}
+
+const DECOY_CARRIERS: ReadonlySet<string> = new Set(DECOY_CARRIER_KINDS);
+
+/**
+ * A floor event body, with the host's decoy list on the kinds that carry it
+ * (doc 55 §4.12). A malformed list drops the FIELD and keeps the event: the
+ * event still holds its seq, and the next carrier brings the list again.
+ */
 function parseFloorEventBody(raw: unknown): FloorEventBody | null {
+    const body = parseFloorEventCore(raw);
+    if (!body || !isRecord(raw) || raw['decoys'] === undefined || !DECOY_CARRIERS.has(body.kind)) return body;
+    const decoys = list(raw['decoys'], MAX_DECOYS, decoyState);
+    return decoys ? { ...body, decoys } as FloorEventBody : body;
+}
+
+function parseFloorEventCore(raw: unknown): FloorEventBody | null {
     if (!isRecord(raw)) return null;
     switch (raw['kind']) {
         case 'intentsSeen': {

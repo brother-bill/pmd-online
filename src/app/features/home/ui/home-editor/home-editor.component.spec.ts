@@ -1220,11 +1220,21 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
 });
 
 describe('HomeEditorComponent — a piece with no art yet says so (playtest 2026-09-15)', () => {
-    it('badges the row in words instead of stamping ART on the swatch', async () => {
-        // `floor_tiles` is a doc 22 §8 placeholder row (the owner's "Soft
-        // Chair" and then `rug_long` played this part until each got art),
-        // which is a first-class state and not a rendering fault.
+    /**
+     * Every registry row has art since `floor_tiles` got its sheet
+     * (2026-11-18; the owner's "Soft Chair", then `rug_long`, then it played
+     * this part as doc 22 §8 placeholder rows), so the state is reached the
+     * one way left: the CDN 404s the image a row names.
+     */
+    async function pendingRow() {
         const ui = await setupWithEnglish([{ itemId: 'floor_tiles', qty: 1 }]);
+        ui.root.querySelector<HTMLImageElement>('.thumb img')!.dispatchEvent(new Event('error'));
+        ui.sync();
+        return ui;
+    }
+
+    it('badges the row in words instead of stamping ART on the swatch', async () => {
+        const ui = await pendingRow();
         const row = ui.root.querySelector('.row-button')!;
 
         expect(row.textContent).toContain(enText('story.home.furniture.floor_tiles'));
@@ -1240,7 +1250,7 @@ describe('HomeEditorComponent — a piece with no art yet says so (playtest 2026
     });
 
     it('puts the same state in the accessible name, which REPLACES the row text', async () => {
-        const ui = await setupWithEnglish([{ itemId: 'floor_tiles', qty: 1 }]);
+        const ui = await pendingRow();
         expect(ui.root.querySelector('.row-button')!.getAttribute('aria-label')).toContain(
             enText('story.home.editor.art-pending'),
         );

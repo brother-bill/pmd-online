@@ -118,6 +118,18 @@ describe('the structure stands on the yard without sealing it (doc 33 §3)', () 
         expect(box.x + box.w / 2).toBe(DOOR.x);
     });
 
+    it('stands the dome\'s and the hut\'s drawn doorway on the door, not their middle', () => {
+        for (const [id, doorX] of [['dome', 67], ['hut', 69]] as const) {
+            const house = getHouse(id)!;
+            const box = houseArtBox(DOOR, house);
+            expect(box.x + doorX, id).toBe(DOOR.x);
+            expect(box.y + box.h, id).toBe(DOOR.y);
+            // The ground is still centred on the door.
+            const solid = houseSolidBox(DOOR, house);
+            expect(solid.x + solid.w / 2, id).toBe(DOOR.x);
+        }
+    });
+
     it('is solid over its FOOTPRINT, not under its roof', () => {
         const solid = houseSolidBox(DOOR, HOUSE);
         const art = houseArtBox(DOOR, HOUSE);

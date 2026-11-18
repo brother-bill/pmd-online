@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import type { Signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { InputDeviceService, type PadTranslate } from '../../../core/services/input/input-device.service';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { LibGameGlyphComponent } from '@singularity/ngx-ui';
@@ -11,7 +11,7 @@ import { provideInputGlyphDevice } from '../../../core/services/input/input-glyp
 export interface PageCue {
     prev: string;
     next: string;
-    /** "Press LT for the previous page and RT for the next page." */
+    /** "Press Left trigger for the previous page and Right trigger for the next page.": the buttons' spoken names. */
     hint: string;
 }
 
@@ -30,11 +30,18 @@ export interface PageCue {
 export function injectPageCue(): Signal<PageCue | null> {
     const device = inject(InputDeviceService);
     const trans = inject(TranslationService);
+    const say: PadTranslate = (key, params) => {
+        const value = trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    };
     return computed(() => {
         const prev = device.binding(INPUT_ACTIONS.DIALOG_PAGE_PREV);
         const next = device.binding(INPUT_ACTIONS.DIALOG_PAGE_NEXT);
         if (!prev || !next) return null;
-        const hint = trans.instant('list_nav.hint', { prev, next }) as string;
+        const hint = trans.instant('list_nav.hint', {
+            prev: device.spokenBinding(INPUT_ACTIONS.DIALOG_PAGE_PREV, say),
+            next: device.spokenBinding(INPUT_ACTIONS.DIALOG_PAGE_NEXT, say),
+        }) as string;
         return { prev, next, hint };
     });
 }

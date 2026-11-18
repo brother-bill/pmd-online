@@ -515,7 +515,11 @@ describe('party status dialog', () => {
         ];
         const sources = sourcePaths.map(path => readFileSync(join(PACK_DIR, path), 'utf-8'));
         const keys = new Set([
-            ...sources.flatMap(source => [...source.matchAll(/'(story\.[a-z0-9.-]+)'/g)].map(m => m[1])),
+            // Play Together's own chrome (story.party.dialog.*) is English-first
+            // like every other dialog's lines; i18n-keys.spec holds it to en.json.
+            ...sources
+                .flatMap(source => [...source.matchAll(/'(story\.[a-z0-9.-]+)'/g)].map(m => m[1]))
+                .filter(key => !key.startsWith('story.party.dialog.')),
             ...Object.values(CONNECTION_TEXT).map(entry => entry.key),
             ...Object.values(CONNECTION_CHIP_KEY),
             ...['connecting', 'open', 'closing', 'closed'].map(state => `story.party.status.report.relay-state.${state}`),

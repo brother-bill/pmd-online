@@ -163,13 +163,22 @@ function yardModelSlot(
     return { id, x: centre.x, y: centre.y, z: centre.z, rot: item.rot, heading: poseHeading(item) };
 }
 
-/** The house's facade on the camp: its bottom-centre on the door, world units, and its size. */
+/**
+ * The house's facade on the camp, world units, and its size: its bottom
+ * edge on the door, its drawn doorway (`doorX`, else the middle) over it.
+ */
 export function camp3dHouseUpright(
-    house: Pick<Home3dYardHouse, 'w' | 'h' | 'door'>,
+    house: Pick<Home3dYardHouse, 'w' | 'h' | 'door' | 'doorX'>,
     field: CampHeightfield,
 ): { readonly x: number; readonly y: number; readonly z: number; readonly w: number; readonly h: number } {
     const door = field.toWorld(house.door.x, house.door.y);
-    return { ...door, w: house.w * HOME_3D_WORLD_PER_PX, h: house.h * HOME_3D_WORLD_PER_PX };
+    const centre = house.door.x + house.w / 2 - (house.doorX ?? house.w / 2);
+    return {
+        ...door,
+        x: field.toWorld(centre, house.door.y).x,
+        w: house.w * HOME_3D_WORLD_PER_PX,
+        h: house.h * HOME_3D_WORLD_PER_PX,
+    };
 }
 
 /** The road sign as a card piece: the road's picture cut at its feet row, feet on the sign's point. */

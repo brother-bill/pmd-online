@@ -50,6 +50,7 @@ function fixture() {
     const scene = Object.assign(Object.create(DungeonScene.prototype), {
         // The developer gate, shut: a player's floor.
         debugTools: { canUseDevTools: () => false, isOn: () => false },
+        dungeonActionService: { setInputGate: vi.fn() },
         onBus: (event: string, handler: (data: { x: number; y: number; itemKey: string; count: number }) => unknown) => {
             handlers.set(event, [...handlers.get(event) ?? [], handler]);
         },
@@ -81,7 +82,7 @@ function fixture() {
         },
         playerAdapter: { position: { x: 0, y: 0 }, direction: 'down', stats: { level: 5, hp: 20, maxHp: 20 } },
         pickupSfx: { pickedUp: vi.fn() },
-        inputDevice: { device: () => device },
+        inputDevice: { device: () => device, padFamily: () => 'xbox' },
         roomIndexAt: () => 1,
         buildDungeonStoryScript: async () => ({
             partner: (key: string, _emotion?: string, params?: { button?: string }) => ({ key, button: params?.button }),

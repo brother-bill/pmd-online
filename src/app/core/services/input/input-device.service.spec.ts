@@ -3,10 +3,15 @@ import { LibGamepadButton } from '@singularity/ngx-ui';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { InputBindingsService } from './input-bindings.service';
 import { InputDeviceService } from './input-device.service';
+import { enInstant } from '../../../../testing/en-pack';
 
-function pad(buttons: number[] = [], axes = [0, 0], index = 0): Gamepad {
+const DUALSENSE = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
+const PRO_CONTROLLER = 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)';
+const XBOX = 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)';
+
+function pad(buttons: number[] = [], axes = [0, 0], index = 0, id = `controller-${index}`): Gamepad {
     return {
-        id: `controller-${index}`, index, connected: true, axes,
+        id, index, connected: true, axes,
         buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: buttons.includes(i) })),
     } as unknown as Gamepad;
 }
@@ -110,5 +115,64 @@ describe('InputDeviceService', () => {
         input.use('gamepad');
         bindings.setBinding(INPUT_ACTIONS.HOME_INTERACT, { buttons: [] });
         expect(input.boundPrompt('Leave', INPUT_ACTIONS.HOME_INTERACT)).toBe('Leave');
+    });
+
+    describe('the pad in hand names its own buttons', () => {
+        const say = (key: string, params?: object) => enInstant(key, params as Record<string, unknown>);
+
+        it('is Xbox before any pad is pressed, and for a pad of unknown make', () => {
+            expect(input.padFamily()).toBe('xbox');
+            input.observeGamepads([pad([], [0, 0], 0, DUALSENSE)]);
+            expect(input.padFamily()).toBe('xbox'); // connected is not pressed
+            input.observeGamepads([pad([LibGamepadButton.A], [0, 0], 0, 'USB Gamepad')]);
+            expect(input.padFamily()).toBe('xbox');
+            expect(input.boundPrompt('Leave', INPUT_ACTIONS.HOME_INTERACT)).toBe('[Ⓧ] Leave');
+        });
+
+        it('PlayStation: the prompt prints □ and the hint says "Square button"', () => {
+            input.observeGamepads([pad([LibGamepadButton.A], [0, 0], 0, DUALSENSE)]);
+            expect(input.padFamily()).toBe('playstation');
+            expect(input.boundPrompt('Leave', INPUT_ACTIONS.HOME_INTERACT)).toBe('[□] Leave');
+            expect(input.binding(INPUT_ACTIONS.DIALOG_TAB_PREV)).toBe('L1');
+            expect(input.padGlyph(LibGamepadButton.A)).toBe('✕');
+            expect(input.spokenBinding(INPUT_ACTIONS.HOME_INTERACT, say)).toBe('Square button');
+            expect(input.spokenBinding(INPUT_ACTIONS.DIALOG_PAGE_NEXT, say)).toBe('R2 button');
+        });
+
+        it('Nintendo: index 0 is B, so the bottom button prints and reads as B', () => {
+            input.observeGamepads([pad([], [0.6, 0], 0, PRO_CONTROLLER)]); // a stick push counts too
+            expect(input.padFamily()).toBe('nintendo');
+            expect(input.padGlyph(LibGamepadButton.A)).toBe('Ⓑ');
+            expect(input.boundPrompt('Leave', INPUT_ACTIONS.HOME_INTERACT)).toBe('[Ⓨ] Leave');
+            expect(input.binding(INPUT_ACTIONS.DIALOG_TAB_NEXT)).toBe('R');
+            expect(input.spokenShortcut([], [LibGamepadButton.A, LibGamepadButton.B], say)).toBe('B button or A button');
+        });
+
+        it('Xbox: the names every prompt said before', () => {
+            input.observeGamepads([pad([LibGamepadButton.B], [0, 0], 0, XBOX)]);
+            expect(input.padFamily()).toBe('xbox');
+            expect(input.boundPrompt('Leave', INPUT_ACTIONS.HOME_INTERACT)).toBe('[Ⓧ] Leave');
+            expect(input.spokenBinding(INPUT_ACTIONS.DIALOG_TAB_PREV, say)).toBe('Left bumper (LB)');
+        });
+
+        it('follows the pad last pressed, and keeps it across keys and touch', () => {
+            const dualSense = (buttons: number[]) => pad(buttons, [0, 0], 0, DUALSENSE);
+            const switchPad = (buttons: number[]) => pad(buttons, [0, 0], 1, PRO_CONTROLLER);
+            input.observeGamepads([dualSense([LibGamepadButton.A]), switchPad([])]);
+            expect(input.padFamily()).toBe('playstation');
+            input.observeGamepads([dualSense([LibGamepadButton.A]), switchPad([LibGamepadButton.X])]);
+            expect(input.padFamily()).toBe('nintendo'); // the DualSense's A is only held
+            input.use('keyboard');
+            expect(input.padFamily()).toBe('nintendo');
+            expect(input.spokenBinding(INPUT_ACTIONS.DIALOG_PAGE_NEXT, say)).toBe(input.binding(INPUT_ACTIONS.DIALOG_PAGE_NEXT));
+            input.use('touch');
+            expect(input.spokenBinding(INPUT_ACTIONS.DIALOG_PAGE_NEXT, say)).toBe('');
+        });
+
+        it('says nothing for an action with no pad route', () => {
+            TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.HOME_INTERACT, { buttons: [] });
+            input.observeGamepads([pad([LibGamepadButton.A], [0, 0], 0, DUALSENSE)]);
+            expect(input.spokenBinding(INPUT_ACTIONS.HOME_INTERACT, say)).toBe('');
+        });
     });
 });

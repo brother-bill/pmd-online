@@ -34,8 +34,24 @@ export class DungeonActionService {
      */
     readonly cancelled = this._cancelled.asReadonly();
 
-    submitAction(action: EntityAction): void {
+    /**
+     * Co-op (doc 55 §4.6): set by the dungeon scene while it owns a floor.
+     * True REFUSES the pick before it reaches a prompt or the buffer — the
+     * floor would drop it on the way to the host, so nothing may be spent on
+     * it here. The gate says why itself. Null lets everything through.
+     */
+    private inputGate: ((action: EntityAction) => boolean) | null = null;
+
+    /** Install (or, with null, remove) the scene's refusal gate. */
+    setInputGate(gate: ((action: EntityAction) => boolean) | null): void {
+        this.inputGate = gate;
+    }
+
+    /** Hand a menu pick to the turn loop. False when the input gate refused it. */
+    submitAction(action: EntityAction): boolean {
+        if (this.inputGate?.(action)) return false;
         this.pendingAction$.next(action);
+        return true;
     }
 
     get actions$(): Observable<EntityAction> {

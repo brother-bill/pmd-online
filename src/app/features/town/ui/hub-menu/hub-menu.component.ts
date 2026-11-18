@@ -612,10 +612,11 @@ export class HubMenuComponent {
     private readonly gallery = inject(AssetGalleryService);
     /**
      * Every row and page title is keyed (`story.hub_menu.*`, plus the keys
-     * the Co-op, Zosma and Last Expedition rows already had). The one inline
-     * English left is the rank line under the title, which is the ladder's
-     * own name (`rankForRp`) — the registries' names are English by design
-     * for now, like the combat log's species and move params.
+     * the Co-op, Zosma and Last Expedition rows already had), the rank line
+     * under the title included (`story.hub_menu.rank`). Its one English
+     * param is the ladder's own name (`rankForRp`): the registries' names
+     * are English by design for now, like the combat log's species and move
+     * params.
      */
     private readonly trans = inject(TranslationService);
 
@@ -976,7 +977,7 @@ export class HubMenuComponent {
             const rank = rankForRp(profile.rankPoints);
             this.teamName.set(profile.teamName);
             this.rank.set(rankBadgeView(rank.tier));
-            this.rankName.set(`${rank.name} Rank`);
+            this.rankName.set(this.t('story.hub_menu.rank', { rank: rank.name }));
             this.bag.set(bag);
             this.bagCap.set(rank.bagSlots);
             this.moves.set(leader?.moves ?? []);

@@ -114,8 +114,9 @@ describe('hero houses — the catalog (#2474)', () => {
         expect(house).toMatchObject({ id: 'house', sheet: 'House_Normal_V2.None', minTier: 1 });
         expect(legacy).toMatchObject({ id: 'house', sheet: 'House_Normal.None' });
         expect(legacy.visual).toBeUndefined();
-        expect(getHouse('dome')).toMatchObject({ minTier: 2, style: 'dome', awaitingArt: true });
-        expect(getHouse('hut')).toMatchObject({ minTier: 3, style: 'hut', awaitingArt: true });
+        // Their art landed on 2026-11-18 (`house-doorway.spec.ts`), and neither is a hero house.
+        expect(getHouse('dome')).toMatchObject({ minTier: 2, style: 'dome', sheet: 'House_Dome.None' });
+        expect(getHouse('hut')).toMatchObject({ minTier: 3, style: 'hut', sheet: 'House_Tree.None' });
         for (const id of ['house', 'tent', 'dome', 'hut', 'tent_mudkip'] as const) expect(isHeroHouse(id)).toBe(false);
     });
 });

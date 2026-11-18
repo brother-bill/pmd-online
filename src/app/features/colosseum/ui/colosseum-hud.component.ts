@@ -887,7 +887,8 @@ export class ColosseumHudComponent {
         const t = (key: string, params?: object) => this.t(key, params as Record<string, string | number>);
         const key = this.bindings.keysFor(this.itemAction)[0];
         const button = this.bindings.buttonsFor(this.itemAction)[0];
-        return [key ? keyName(key, t) : '', button === undefined ? '' : padButtonName(button, t)].filter(Boolean).join(' / ');
+        const pad = button === undefined ? '' : padButtonName(button, t, this.device.padFamily());
+        return [key ? keyName(key, t) : '', pad].filter(Boolean).join(' / ');
     }
 
     /** What the item strip says: a use asked for, how many are left this bout, or none. */
@@ -1020,7 +1021,7 @@ export class ColosseumHudComponent {
         const t = (key: string, params?: object) => this.t(key, params as Record<string, string | number>);
         if (this.device.device() === 'gamepad') {
             const button = this.bindings.buttonsFor(action)[0];
-            return button === undefined ? '' : padButtonName(button, t);
+            return button === undefined ? '' : padButtonName(button, t, this.device.padFamily());
         }
         const key = this.bindings.keysFor(action)[0];
         return key ? keyName(key, t) : '';

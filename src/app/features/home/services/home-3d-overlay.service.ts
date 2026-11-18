@@ -58,6 +58,12 @@ export interface Home3dYardHouse {
     readonly w: number;
     readonly h: number;
     readonly door: { readonly x: number; readonly y: number };
+    /**
+     * The picture's column over the door, px from its left edge
+     * (`houseDoorX`). Absent, the middle: every structure but the dome and
+     * the hut draws its doorway there.
+     */
+    readonly doorX?: number;
     readonly visual?: ResolvedHouseVisual;
 }
 
@@ -77,6 +83,7 @@ export function home3dYardHouse(
         w: house.art.w,
         h: house.art.h,
         door: { x: door.x, y: door.y },
+        ...(house.doorX !== undefined ? { doorX: house.doorX } : {}),
         ...(visual && visual.day === house.sheet ? { visual: {
             day: visual.day,
             night: visual.night,

@@ -34,12 +34,12 @@ describe('itemIconChain', () => {
         expect(fallback).toEqual({ path: `item/${getItemDef('flowers_town_1')!.texture}.png`, strip: false });
     });
 
-    it('gives a placeholder row its item sprite and nothing else', () => {
-        const placeholder = FURNITURE.find(f => f.placeholder);
-        expect(placeholder, 'the catalogue still has a placeholder row to test').toBeDefined();
-        expect(itemIconChain(placeholder!.id)).toEqual([
-            { path: `item/${placeholder!.itemTexture}.png`, strip: false },
-        ]);
+    it('tries every furniture row\'s own picture first: none is a placeholder now', () => {
+        // The last one, floor_tiles, got its art on 2026-11-18.
+        expect(FURNITURE.filter(f => f.placeholder).map(f => f.id)).toEqual([]);
+        for (const f of FURNITURE) {
+            expect(itemIconChain(f.id)[0]?.path, f.id).toBe(`objects/${f.baseTexture}.png`);
+        }
     });
 
     it('leaves a dungeon item exactly as it was', () => {

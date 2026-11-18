@@ -10,7 +10,7 @@
  * Three things are reported:
  *
  *   1. every furniture row with no `baseTexture` (the labelled primitives,
- *      doc 22 §8);
+ *      doc 22 §8) — none since `floor_tiles` got its art on 2026-11-18;
  *   2. every sheet key the app NAMES that `objects/manifest.json` does not
  *      list — checked against the doc 31 §2.2 batch-2 swatch strips waiting
  *      on the D5 exporter, the structures' default interior sheets
@@ -119,7 +119,9 @@ function furnitureLabels(source: string): Record<string, string> {
 }
 
 /**
- * Every `placeholder('id', { … })` row, with the shelf it sells on.
+ * Every `placeholder('id', { … })` row, with the shelf it sells on. There are
+ * none, and no builder either, since `floor_tiles` got its art (2026-11-18);
+ * the scan stays so that a builder brought back is counted, not missed.
  *
  * Split on the OPENING QUOTE of the id — `placeholder(` alone also matches
  * `function placeholder(id: string, …)`, which is exactly the off-by-one
@@ -141,10 +143,11 @@ function scanFurniture(source: string): FurnitureLedgerInput[] {
             placeholder: true,
         });
     }
-    // The guard is the builder, not a count: rows shrink as art lands (thirty
-    // went at once on 2026-10-04), and zero is the goal. What would make this
-    // scan silently empty is the builder being renamed.
-    if (!/\bfunction placeholder\(/.test(source)) stale(`no placeholder() builder in ${FURNITURE_SRC}`);
+    // The guard is the file's shape, not a count: rows shrank as art landed
+    // (thirty went at once on 2026-10-04) and reached zero on 2026-11-18. What
+    // would make this scan silently empty is a registry it no longer reads,
+    // so it checks the real-art builder is still the one rows go through.
+    if (!/\bfunction prop\(/.test(source)) stale(`no prop() builder in ${FURNITURE_SRC}`);
     return rows;
 }
 

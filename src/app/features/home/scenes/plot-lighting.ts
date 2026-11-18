@@ -65,7 +65,7 @@ interface StructureLighting {
     readonly height: number;
     /** Native sheet pixels, never map coordinates or scaled display pixels. */
     readonly openings: readonly WindowSeed[];
-    /** The shared emitter follows the structure's bottom-centre door anchor. */
+    /** The shared emitter follows the structure's door anchor (the door point). */
     readonly doorPool: boolean;
 }
 
@@ -103,10 +103,17 @@ export const HOUSE_LIGHTING: Readonly<Record<HouseId, StructureLighting>> = {
         ],
         doorPool: true,
     },
-    // Awaiting-art registry rows are not selectable. Until their crops ship,
-    // opt out of openings rather than guess coordinates on unseen artwork.
-    dome: { width: 112, height: 112, openings: [], doorPool: false },
-    hut: { width: 128, height: 144, openings: [], doorPool: false },
+    // Read off the sheets published 2026-11-18. The dome's doorway is open
+    // and dark (px 58-76), so it glows like the plain house's. Its round
+    // window is four panes and the hut's door is shut, so neither is seeded;
+    // both keep the door pool, which stands on the door point, under their
+    // drawn doorways (`HouseDef.doorX`).
+    dome: {
+        width: 112, height: 112,
+        openings: [{ x: 67, y: 90, opening: { x: 57, y: 77, width: 21, height: 26 } }],
+        doorPool: true,
+    },
+    hut: { width: 112, height: 112, openings: [], doorPool: true },
     ...STARTER_TENT_LIGHTING,
     ...HERO_HOUSE_LIGHTING,
 };

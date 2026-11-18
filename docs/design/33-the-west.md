@@ -165,8 +165,10 @@ carry those three points).
   walk-up, swatch masks, visiting. After W5a.
 - **W5c** — Scenic layers: sky, cloud shadows, ambience per terrain,
   canyon river animation (shares W6's water seam).
-- Operator: crop the stone dome and tree-hut as structure sprites
-  (`crop-decor.py` on TownBase), author collision for `peak`, produce the
-  swatch masks for the two interiors.
+- Operator: ~~crop the stone dome and tree-hut as structure sprites~~
+  (drawn instead: `House_Dome.None` and `House_Tree.None`, PixelLab,
+  2026-11-18, each with its doorway right of the middle, which
+  `HouseDef.doorX` stands on the door point), author collision for `peak`,
+  produce the swatch masks for the two interiors.
 
 Parked: multiple houses per base, a second interior room, guests' beds.

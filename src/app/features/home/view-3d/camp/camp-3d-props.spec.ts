@@ -169,6 +169,15 @@ describe('the house and the sign on the camp', () => {
         expect([at.w, at.h]).toEqual([96 * HOME_3D_WORLD_PER_PX, 112 * HOME_3D_WORLD_PER_PX]);
     });
 
+    it('moves the facade so a doorway drawn right of the middle stands on the door', () => {
+        const field = campTestField();
+        const at = camp3dHouseUpright({ w: 112, h: 112, door: { x: 250, y: 150 }, doorX: 67 }, field);
+        // Its middle 11px left of the door; its height still the door's.
+        expect(at.x).toBeCloseTo((250 - 11) * field.worldPerPx, 12);
+        expect(at.z).toBe(150 * field.worldPerPx);
+        expect(at.y).toBeCloseTo(field.heightAt(250, 150), 12);
+    });
+
     it('makes the sign a card cut at the art\'s feet row, its bottom edge on the ground', () => {
         const field = campTestField();
         const sign = camp3dSignCard({ x: 260, y: 150 }, field);

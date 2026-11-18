@@ -461,6 +461,13 @@ describe('the yard in 3D is outdoors (owner playtest 2026-10-07)', () => {
         const shell = home3dYardShell(YARD, null, { w: 112, h: 112, door: { x: 40, y: 40 } });
         expect(shell.house).toEqual({ x: 0, z: 0, w: 112 * HOME_3D_WORLD_PER_PX, h: 112 * HOME_3D_WORLD_PER_PX });
     });
+
+    it('centres the facade so a doorway drawn off the middle stands on the door point', () => {
+        const middle = home3dYardShell(YARD, null, { w: 112, h: 112, door: { x: 40, y: 40 } }).house!;
+        const dome = home3dYardShell(YARD, null, { w: 112, h: 112, door: { x: 40, y: 40 }, doorX: 67 }).house!;
+        expect(dome.x).toBeCloseTo(middle.x - 11 * HOME_3D_WORLD_PER_PX, 12);
+        expect(dome.z).toBe(middle.z);
+    });
 });
 
 describe('home 3D turnaround cards (doc 58 §2.5)', () => {
