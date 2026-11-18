@@ -55,18 +55,14 @@ in `pmd-move-data.generated.ts`.
 
 ## Not done / limits
 
-- **Colosseum bank NOT regenerated: 21 Colosseum unit tests stay red until
-  it is.** The new moves now reach Colosseum fighters' movesets, so the sim
-  fingerprint moved from `4caea36c` to `d2420d4e` (intended). Both pins are
-  updated (`colosseum-bank.spec.ts` SIM_VERSION, the consumables
-  determinism hash `3a69e10e`), but `pnpm sim:colosseum bank --shards 3`
-  (about 25 minutes, per doc 64) was cut off by this job's time limit.
-  Next step: run it, delete `public/colosseum/bank.v4caea36c.json`, commit
-  the new `bank.vd2420d4e.json`, and add the doc 64 §11.6 fingerprint line.
-  Failing now, all for want of the bank: `colosseum-bank.spec` (4),
-  `colosseum-run.service.spec` (10), `colosseum-hud-run.component.spec` (7).
-  The rest of the full unit suite passed (26,157 tests).
-
+- **Colosseum bank regenerated (intended).** The new moves reach Colosseum
+  fighters' movesets, so the sim fingerprint moved from `4caea36c` to
+  `d2420d4e`. `pnpm sim:colosseum bank --shards 3` wrote
+  `bank.vd2420d4e.json` ("109 rows, 82800 sims, 338 candidates"); the old
+  bank is deleted, both pins (`colosseum-bank.spec.ts`, the consumables
+  determinism hash `3a69e10e`) are updated, doc 64 §11.6 records it, and
+  all 474 Colosseum specs pass. §9.5's curve was not re-measured.
+- The combat-replay goldens did not move.
 - Trick Room and Haze use `getAllCombatants` / room range, which leave out a
   teammate's mirror (same as Perish Song). Roar and Spite refuse a mirror.
 - The Colosseum pit has no floor conditions (it has no weather moves either).

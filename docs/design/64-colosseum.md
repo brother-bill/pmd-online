@@ -559,7 +559,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` since dungeon moves 1/2, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` since dungeon moves 2/2, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -2277,7 +2277,14 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `4caea36c` today. Dungeon moves 1/2 (2026-11-18) moved it from
+- It is `d2420d4e` today. Dungeon moves 2/2 (2026-11-18) moved it from
+  `4caea36c`: the foe, link and floor-wide status moves (Destiny Bond,
+  Haze, the stage swaps, the move callers and the rest) are performed now,
+  so they reach fighters' movesets. The bank was regenerated with
+  `pnpm sim:colosseum bank --shards 3` ("simVersion d2420d4e: 109 rows,
+  82800 sims, 338 candidates"), and `bank.v4caea36c.json` is gone. §9.5's
+  curve was not re-measured on it.
+- It was `4caea36c` before that. Dungeon moves 1/2 (2026-11-18) moved it from
   `c756b77b`: Focus Energy, Endure and the other self and team status moves
   do something now, and the probe's Machop carries Focus Energy. The bank
   was regenerated with `pnpm sim:colosseum bank --shards 3` ("simVersion
