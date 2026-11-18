@@ -192,9 +192,57 @@ describe('the e2e asset mirror', () => {
         expect(route.fulfilled?.body?.toString()).toBe('Not Found');
         expect(route.fulfilled?.headers['access-control-allow-origin']).toBe('*');
         expect(m.stats.passed).toBe(1);
-        // And the next request asks again rather than replaying the old copy.
-        const again = await request(m, () => ({ status: 404, body: 'Not Found' }));
-        expect(again.fetches).toHaveLength(1);
+        // The next request is the same 404, remembered for the process like a
+        // 200 is, never the old copy, and the CDN is not asked again.
+        const again = await request(m, () => ({ status: 200, body: 'copy' }));
+        expect(again.fetches).toHaveLength(0);
+        expect(again.fulfilled?.status).toBe(404);
+        expect(again.fulfilled?.body?.toString()).toBe('Not Found');
+        expect(m.stats.passed).toBe(2);
+        // A new process (the next run) asks again.
+        const nextRun = await request(mirror(), () => ({ status: 200, body: 'uploaded' }));
+        expect(nextRun.fetches).toHaveLength(1);
+        expect(nextRun.fulfilled?.status).toBe(200);
+    });
+
+    it('remembers no answer that means try again', async () => {
+        const m = mirror();
+        for (const status of [408, 429]) {
+            const url = `${URL_A}?status=${status}`;
+            await request(m, () => ({ status, body: 'later' }), { url });
+            const again = await request(m, () => ({ status: 200, body: 'now' }), { url });
+            expect(again.fetches).toHaveLength(1);
+            expect(again.fulfilled?.status).toBe(200);
+        }
+    });
+
+    it('gives a file it has no copy of the short deadline while the CDN is failing', async () => {
+        // Nightly run 44364007468: a new file (the beach painting) on a
+        // resetting edge waited the full miss deadline, once per retry.
+        await request(mirror(), () => ({ status: 200, body: 'copy' }));
+        const m = mirror();
+        await request(m, () => new Error('route.fetch: read ECONNRESET'));
+        const miss = await request(m, () => new Error('route.fetch: Timeout 4000ms exceeded.'), { url: URL_B });
+        expect(miss.fetches.map(f => f.timeout)).toEqual([REVALIDATE_TIMEOUT_MS]);
+        expect(miss.aborted).toBe('timedout');
+        // The window over, a healthy CDN gets the long deadline again.
+        clock += OUTAGE_MS;
+        const healthy = await request(m, () => ({ status: 200, body: 'new' }), { url: `${URL_B}&n=2` });
+        expect(healthy.fetches.map(f => f.timeout)).toEqual([MISS_TIMEOUT_MS]);
+    });
+
+    it('opens the outage window on a failure with no copy, and on a 5xx with no copy', async () => {
+        await request(mirror(), () => ({ status: 200, body: 'copy' }));
+        for (const failure of [(): Upstream => new Error('read ECONNRESET'), (): Upstream => ({ status: 502, body: 'bad' })]) {
+            const m = mirror();
+            await request(m, failure, { url: URL_B });
+            // URL_A has a copy: inside the window it is served without asking.
+            const quiet = vi.fn((): Upstream => ({ status: 200, body: 'fresh' }));
+            const during = await request(m, quiet);
+            expect(quiet).not.toHaveBeenCalled();
+            expect(during.fulfilled?.headers['x-pmd-asset-mirror']).toBe('fallback');
+        }
+        expect(lines.filter(line => line.includes('failed on'))).toHaveLength(2);
     });
 
     it('does not store anything that was not a 200', async () => {

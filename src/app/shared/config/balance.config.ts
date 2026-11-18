@@ -2094,6 +2094,17 @@ export const BALANCE = {
          */
         timeLimitMs: 30_000,
         /**
+         * The request bound on every file a scene's preload queues
+         * (`BaseScene.preload`). Phaser gives each file `timeout: 0`, no
+         * bound at all, and the file's own value wins over the loader's
+         * (`capQueuedFileTimeouts`), so one hung request held a scene in
+         * LOADING for good: the beach cold open's painting, queued in its
+         * preload since #1496, on the resetting edge of nightly run
+         * 44364007468. The same figure as a sprite file's bound; a file
+         * that already has a bound keeps it.
+         */
+        fileTimeoutMs: 20_000,
+        /**
          * A place's name stays up at least this long, so a door whose scene
          * is cached reads as a title card rather than a flash of text. The
          * load counts toward it. A dungeon floor holds `floorCardHoldMs`.

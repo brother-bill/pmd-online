@@ -92,6 +92,18 @@ describe('MapPreviewService', () => {
         expect(calls).toEqual(['restart {}']);
     });
 
+    it('keeps a camp\'s ground up while the next preview leaves the plot, and drops it at Return', async () => {
+        const { service, state } = make({ origin: Scenes.Plot });
+        await service.preview(entry('camps:snow'));
+        await service.preview(entry('cutscene:beach'));
+        expect(service.entry()?.id).toBe('cutscene:beach');
+        expect(state.terrain()).toBe('snow');
+        await service.preview(entry('camps:forest'));
+        expect(state.terrain()).toBe('forest');
+        await service.returnFromPreview();
+        expect(state.terrain()).toBeNull();
+    });
+
     it('shows a boss arena as a backdrop and the beach without its script', async () => {
         const { service, calls } = make();
         await service.preview(entry('boss:mt-thunder'));

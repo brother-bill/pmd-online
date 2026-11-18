@@ -861,6 +861,10 @@ export class PlotScene extends DistrictScene {
             retired: this.stageRetired(),
         });
         if (move === 'stay') return false;
+        // Leaving already (a map preview's next stop, the road home): the
+        // ground is about to go with the scene, and a restart now would undo
+        // the handoff (`BaseScene.handingOff`). Draw nothing new.
+        if (move === 'restart' && this.handingOff) return true;
         if (move === 'restart') {
             this.restaging = true;
             this.destroyGhosts();

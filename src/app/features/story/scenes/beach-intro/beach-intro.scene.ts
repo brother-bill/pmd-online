@@ -17,6 +17,7 @@ import { MusicService } from '../../../../core/services/music/music.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { StoryStateService } from '../../services/story-state.service';
 import { SaveService } from '../../../../core/services/save/save.service';
+import { MapPreviewStateService } from '../../../../core/services/dev-state/map-preview-state.service';
 import { StoryDirectorService } from '../../services/story-director.service';
 import {
     TownLightingService,
@@ -104,6 +105,7 @@ export class BeachIntroScene extends BaseScene {
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly townClock = inject(TownLightingService);
+    private readonly mapPreview = inject(MapPreviewStateService);
 
     /** The black the scene opens and closes on (alpha 0 between). */
     private cover?: Phaser.GameObjects.Rectangle;
@@ -170,7 +172,10 @@ export class BeachIntroScene extends BaseScene {
     private previewOnly = false;
 
     protected override onInit(data?: object): void {
-        this.previewOnly = (data as { preview?: unknown } | undefined)?.preview === true;
+        // Asked for by the entry AND a preview really up: a `preview` flag
+        // carried over from an earlier visit's data must never take the cast
+        // and the script off a real cold open or plea.
+        this.previewOnly = (data as { preview?: unknown } | undefined)?.preview === true && this.mapPreview.active();
     }
 
     /**

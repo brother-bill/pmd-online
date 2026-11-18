@@ -308,3 +308,26 @@ describe('BeachIntroScene backdrop', () => {
         expect([(fill >> 16) & 0xff, (fill >> 8) & 0xff, fill & 0xff].every(channel => channel < 0x40)).toBe(true);
     });
 });
+
+describe('BeachIntroScene preview entry (map browser, then a real plea on the same page)', () => {
+    const init = (data: object | undefined, previewUp: boolean) => {
+        const scene = Object.assign(Object.create(BeachIntroScene.prototype), {
+            mapPreview: { active: () => previewUp },
+        }) as { previewOnly: boolean };
+        (BeachIntroScene.prototype as unknown as { onInit(this: object, data?: object): void }).onInit.call(scene, data);
+        return scene.previewOnly;
+    };
+
+    it('stands as a preview only while the map browser really has one up', () => {
+        expect(init({ preview: true }, true)).toBe(true);
+    });
+
+    it('plays the cold open or plea when a preview flag outlived its preview', () => {
+        // Phaser kept the last entry's data for an entry that sent none: the
+        // square's plea after the map browser's beach preview had ended.
+        expect(init({ preview: true }, false)).toBe(false);
+        expect(init({}, false)).toBe(false);
+        expect(init(undefined, true)).toBe(false);
+    });
+});
+

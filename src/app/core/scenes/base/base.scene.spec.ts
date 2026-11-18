@@ -11,7 +11,8 @@ vi.mock('phaser', async () =>
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { BaseScene, type SceneFrameEvent } from './base.scene';
+import { BaseScene, clearStaleIncomingTransition, type SceneFrameEvent } from './base.scene';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
 import { SceneCatalog } from '../scene-catalog';
@@ -34,6 +35,14 @@ class TestScene extends BaseScene {
 
     frame(event: SceneFrameEvent, fn: () => void): () => void {
         return this.onFrame(event, fn);
+    }
+
+    restart(data?: object): boolean {
+        return this.restartVisit(data);
+    }
+
+    get leaving(): boolean {
+        return this.handingOff;
     }
 
     /** Set to make this scene's own teardown throw. */
@@ -69,7 +78,7 @@ function createScene(): TestScene {
             { provide: SceneService, useValue: { setCurrentScene: () => {} } },
             { provide: InjectableService, useValue: {} },
             { provide: SceneCatalog, useValue: new SceneCatalog() },
-            { provide: LoggerService, useValue: { info: () => {} } },
+            { provide: LoggerService, useValue: { info: () => {}, warn: () => {} } },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
         ],
     });
@@ -451,3 +460,110 @@ describe('BaseScene abandoned and failed visit readiness', () => {
         expect(scene.debugLifecyclePending).toBe(false);
     });
 });
+
+describe('BaseScene preload request bound (nightly run 44364007468)', () => {
+    afterEach(() => { while (liveScenes.length) liveScenes.pop()?.shutdownNow(); });
+
+    it('gives every file the preload queued a request bound, and keeps one a file already has', () => {
+        const scene = createScene();
+        const painting = { xhrSettings: { timeout: 0 } };
+        const bounded = { xhrSettings: { timeout: 5_000 } };
+        Object.assign(scene, { load: { list: new Set([painting, bounded]) } });
+        scene.preload();
+        expect(painting.xhrSettings.timeout).toBe(BALANCE.sceneLoading.fileTimeoutMs);
+        expect(bounded.xhrSettings.timeout).toBe(5_000);
+    });
+});
+
+describe('BaseScene restart during a handoff', () => {
+    afterEach(() => { while (liveScenes.length) liveScenes.pop()?.shutdownNow(); });
+
+    function withSystems(scene: TestScene, systems: { incoming: boolean; outgoing: boolean }) {
+        const restarts: unknown[] = [];
+        Object.assign(scene, {
+            sys: {
+                settings: { isTransition: systems.incoming },
+                isTransitioning: () => systems.incoming || systems.outgoing,
+            },
+            scene: { key: 'test', restart: (data?: object) => restarts.push(data) },
+        });
+        return restarts;
+    }
+
+    it('restarts a scene that is not leaving', () => {
+        const scene = createScene();
+        const restarts = withSystems(scene, { incoming: false, outgoing: false });
+        expect(scene.restart({ from: 'hub' })).toBe(true);
+        expect(restarts).toEqual([{ from: 'hub' }]);
+    });
+
+    it('still restarts a scene something is transitioning INTO (a first-frame restage)', () => {
+        const scene = createScene();
+        const restarts = withSystems(scene, { incoming: true, outgoing: false });
+        expect(scene.leaving).toBe(false);
+        expect(scene.restart({})).toBe(true);
+        expect(restarts).toHaveLength(1);
+    });
+
+    it('drops a restart while Phaser\'s transition OUT is pending: it would drop the transition', () => {
+        const scene = createScene();
+        const restarts = withSystems(scene, { incoming: false, outgoing: true });
+        expect(scene.leaving).toBe(true);
+        expect(scene.restart({})).toBe(false);
+        expect(restarts).toEqual([]);
+    });
+
+    it('drops a restart while transitionTo is still resolving its target, and allows one after', async () => {
+        const scene = createScene();
+        const restarts = withSystems(scene, { incoming: false, outgoing: false });
+        let arrive!: (value: never) => void;
+        const chunk = new Promise<never>(resolve => { arrive = resolve; });
+        const events = new Phaser.Events.EventEmitter();
+        Object.assign(scene, {
+            events,
+            load: { state: 0 },
+            sceneCatalog: { resolve: () => chunk },
+        });
+        const handoff = scene.transitionTo('elsewhere' as never);
+        expect(scene.leaving).toBe(true);
+        expect(scene.restart({})).toBe(false);
+        // The visit ends (a shutdown cancels it): the hold goes with it.
+        events.emit('shutdown');
+        await handoff;
+        expect(scene.leaving).toBe(false);
+        expect(scene.restart({})).toBe(true);
+        expect(restarts).toHaveLength(1);
+        void arrive;
+    });
+});
+
+describe('clearStaleIncomingTransition', () => {
+    const sceneWith = (settings: Record<string, unknown>, transitioning = false) =>
+        ({ sys: { settings, isTransitioning: () => transitioning } }) as unknown as Phaser.Scene;
+
+    it('clears a flag whose source is no longer transitioning (it was restarted mid-handoff)', () => {
+        const from = sceneWith({ isTransition: false }, false);
+        const settings = { isTransition: true, transitionFrom: from };
+        expect(clearStaleIncomingTransition(sceneWith(settings))).toBe(true);
+        expect(settings).toEqual({ isTransition: false, transitionFrom: null });
+    });
+
+    it('clears a flag with no source left', () => {
+        const settings = { isTransition: true, transitionFrom: null };
+        expect(clearStaleIncomingTransition(sceneWith(settings))).toBe(true);
+        expect(settings.isTransition).toBe(false);
+    });
+
+    it('leaves a live transition alone', () => {
+        const from = sceneWith({ isTransition: false }, true);
+        const settings = { isTransition: true, transitionFrom: from };
+        expect(clearStaleIncomingTransition(sceneWith(settings))).toBe(false);
+        expect(settings.isTransition).toBe(true);
+    });
+
+    it('does nothing for a scene with no transition, or none at all', () => {
+        expect(clearStaleIncomingTransition(sceneWith({ isTransition: false }))).toBe(false);
+        expect(clearStaleIncomingTransition(undefined)).toBe(false);
+    });
+});
+

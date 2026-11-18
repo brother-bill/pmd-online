@@ -102,7 +102,14 @@ export class MapPreviewService {
                 this.origin = current.scene.key as MapPreviewSceneKey;
             }
             const route = mapPreviewRoute(entry.target);
-            this.state.begin(entry.id, route.terrain);
+            // A camp stands on its own preview ground. Any other stop keeps
+            // the ground already up: it means nothing off the plot, and
+            // dropped here, BEFORE the handoff, it set the plot being left
+            // restarting onto the save's own ground under the transition
+            // (nightly run 44364007468: the beach preview never came, and
+            // the plot stayed the current scene; `BaseScene.handingOff`).
+            const terrain = route.scene === Scenes.Plot ? route.terrain : this.state.terrain();
+            this.state.begin(entry.id, terrain);
             await this.enter(current, route.scene, route.data);
             return null;
         } finally {
