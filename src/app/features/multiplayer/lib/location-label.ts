@@ -8,7 +8,7 @@
  * `placeKey` (a region map's region, once region maps exist). Anything it
  * cannot resolve falls back to what an older build would have said.
  */
-import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { dungeonNameById } from '../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
 import { getRegion, placementFor } from '../../../shared/config/regions/regions.config';
@@ -30,7 +30,7 @@ export function dungeonNameFor(dungeonId: string | undefined, t: LocationTransla
     if (!dungeonId) return null;
     if (dungeonId === PIT_ID) return PIT_NAME;
     if (dungeonId === RAID_ID) return t('story.party.location.raid');
-    return getDungeonById(dungeonId)?.displayName ?? null;
+    return dungeonNameById(t, dungeonId);
 }
 
 /**

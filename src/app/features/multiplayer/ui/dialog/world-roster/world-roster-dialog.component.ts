@@ -254,6 +254,7 @@ export class WorldRosterDialogComponent {
             ),
             isMuted: alias => this.chat.isMuted(alias),
             presenceOf: id => presence.get(id),
+            translate: key => this.t(key),
         });
         // Opened from the dungeon gate's Invite (doc 69 §13 Q3): only the
         // players you can ask along, never yourself or your own party.

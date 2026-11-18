@@ -2287,7 +2287,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /** A run's name as the player reads it: the pit and the raid are no registry dungeon. */
     protected runDisplayName(dungeonId: string): string {
         const week = this.raidSchedule.current() ?? this.raidSchedule.localWeek();
-        return runDisplayName(dungeonId, week.raid);
+        return runDisplayName(dungeonId, week.raid, key => String(this.trans.instant(key)));
     }
 
     /** Subclass veto: an interior is open, a visit is in flight, a cutscene. */

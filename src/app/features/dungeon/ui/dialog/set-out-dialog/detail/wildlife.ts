@@ -1,4 +1,4 @@
-import { getDungeonById } from '../../../../../../shared/config/dungeon-registry';
+import { dungeonNameById, getDungeonById } from '../../../../../../shared/config/dungeon-registry';
 import {
     WILD_TIERS,
     speciesInTier,
@@ -96,7 +96,7 @@ export function gateWildlife(t: GateTranslate, source: GateWildlifeSource): Gate
     const note = anyHidden
         ? t('set_out.wildlife.hidden_note')
         : source.kind === 'raid'
-          ? t('set_out.wildlife.raid', { dungeon: getDungeonById(dungeonId)!.displayName })
+          ? t('set_out.wildlife.raid', { dungeon: dungeonNameById(t, dungeonId)! })
           : '';
     return { key: dungeonId, heading, tiers, note };
 }

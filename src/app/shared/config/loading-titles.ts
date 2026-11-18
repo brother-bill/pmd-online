@@ -60,12 +60,14 @@ function regionIcon(id: string | undefined): RegionIconId | undefined {
 }
 
 /**
- * The region icon for a dungeon floor's card (doc 69 R4), by the name the
- * dungeon titles it with: the Pit's own icon, else its region's.
+ * The region icon for a dungeon floor's card (doc 69 R4): the Pit's own icon
+ * (by the name it titles the card with), else its region's, by `dungeonId`
+ * when the caller has one (the name is translated) and by English name if not.
  */
-export function dungeonCardRegion(dungeonName: string): RegionIconId | undefined {
+export function dungeonCardRegion(dungeonName: string, dungeonId?: string): RegionIconId | undefined {
     if (dungeonName === PIT_NAME) return 'pit';
-    const def = DUNGEON_REGISTRY.find(entry => entry.displayName === dungeonName);
+    const def = DUNGEON_REGISTRY.find(entry =>
+        dungeonId !== undefined ? entry.id === dungeonId : entry.displayName === dungeonName);
     return def ? regionIcon(placementFor(def.id)?.regionId) : undefined;
 }
 

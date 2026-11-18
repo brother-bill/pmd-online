@@ -45,6 +45,7 @@ function fakeScene(def: DungeonDef) {
             notePresentOnFloor: vi.fn(),
         },
         floorEntry: { begin: vi.fn() },
+        nameText: (key: string) => key,
         dungeonLoader,
         // The rest of the preload (roster, textures, the loader pass) is not
         // the subject: it waits here for good.

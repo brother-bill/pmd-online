@@ -1,4 +1,4 @@
-import type { DungeonDef } from '../../../../../shared/config/dungeon-registry';
+import { dungeonName, type DungeonDef } from '../../../../../shared/config/dungeon-registry';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import type { StoryQuestDef } from '../../../../story/config/story-quests';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -244,7 +244,7 @@ export function dungeonEntryInfo(ctx: GateInfoContext, row: DungeonRow): EntryIn
     return {
         kind: 'dungeon',
         result: row.def,
-        title: row.def.displayName,
+        title: dungeonName(t, row.def),
         band: t('dungeon_select.info.band', { band: row.band }),
         recommended,
         levelCap: cap?.certain ? cap.level : null,
