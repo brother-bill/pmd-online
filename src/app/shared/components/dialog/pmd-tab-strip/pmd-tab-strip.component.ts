@@ -21,7 +21,7 @@ import {
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
-import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { InputDeviceService, type PadTranslate } from '../../../../core/services/input/input-device.service';
 import {
     DIALOG_TAB_ACTIONS,
     INPUT_ACTIONS,
@@ -542,14 +542,22 @@ export class PmdTabStripComponent<K extends string = string> {
         return typeof value === 'string' ? value : key;
     }
 
+    /**
+     * The cue as one sentence for AT. On a pad it names the shoulders the way
+     * the pad in hand prints them ("L1", "Left bumper"), not the glyph text.
+     */
     protected readonly hint = computed(() => {
-        const shortcut = this.cue();
-        if (!shortcut) return '';
+        if (!this.cue()) return '';
         return this.trans.instant('story.common.tabs.hint', {
-            prev: shortcut.prev,
-            next: shortcut.next,
+            prev: this.inputDevice.spokenBinding(INPUT_ACTIONS.DIALOG_TAB_PREV, this.say),
+            next: this.inputDevice.spokenBinding(INPUT_ACTIONS.DIALOG_TAB_NEXT, this.say),
         }) as string;
     });
+
+    private readonly say: PadTranslate = (key, params) => {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    };
 
     constructor() {
         const holders = padHolders.get(this.gamepad) ?? 0;

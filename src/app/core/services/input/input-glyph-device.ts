@@ -33,7 +33,9 @@ export function inputGlyphDevice(device: InputDevice): LibGamepadInputDevice | n
  *
  * The family a pad glyph is printed in is the lib's (`deviceFamily`, the
  * pad last touched): per-pad glyphs, by the owner's call (2026-11-10).
- * The text prompts still say Xbox names (`padGlyph`'s note).
+ * The text prompts name the same family through `InputDeviceService.padFamily`
+ * (`pad-glyphs.ts`), with an unknown pad read as Xbox where the glyph draws
+ * a position diamond.
  */
 export function provideInputGlyphDevice(): Provider {
     return {

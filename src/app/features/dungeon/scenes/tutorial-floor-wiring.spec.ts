@@ -81,7 +81,7 @@ function fixture() {
         },
         playerAdapter: { position: { x: 0, y: 0 }, direction: 'down', stats: { level: 5, hp: 20, maxHp: 20 } },
         pickupSfx: { pickedUp: vi.fn() },
-        inputDevice: { device: () => device },
+        inputDevice: { device: () => device, padFamily: () => 'xbox' },
         roomIndexAt: () => 1,
         buildDungeonStoryScript: async () => ({
             partner: (key: string, _emotion?: string, params?: { button?: string }) => ({ key, button: params?.button }),

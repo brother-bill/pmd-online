@@ -8931,6 +8931,27 @@
                 "period": "Full stop"
             },
             "pad": {
+                "playstation": {
+                    "cross": "Cross button",
+                    "circle": "Circle button",
+                    "square": "Square button",
+                    "triangle": "Triangle button",
+                    "l1": "L1 button",
+                    "r1": "R1 button",
+                    "l2": "L2 button",
+                    "r2": "R2 button",
+                    "create": "Create button",
+                    "options": "Options button"
+                },
+                "nintendo": {
+                    "l": "L button",
+                    "r": "R button",
+                    "zl": "ZL button",
+                    "zr": "ZR button",
+                    "minus": "Minus button (−)",
+                    "plus": "Plus button (+)"
+                },
+                "or": "{{first}} or {{second}}",
                 "a": "A button",
                 "b": "B button",
                 "x": "X button",

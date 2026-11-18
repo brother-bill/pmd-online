@@ -4,7 +4,7 @@ import { LibGameButtonDirective, LibGamepadButton, LibGamepadInputDevice, LibGam
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { GiftService } from '../../../../core/services/grant/gift.service';
-import { InputDeviceService, padGlyph } from '../../../../core/services/input/input-device.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { openGiftsDialog } from '../dialog/gifts-dialog/gifts-dialog.component';
@@ -64,11 +64,11 @@ export const GIFT_PROMPT_PAD_BUTTONS = { open: LibGamepadButton.X, dismiss: LibG
                 <p class="line" id="gift-prompt-line">{{ t(kind === 'message' ? 'story.gift.prompt.message' : 'story.gift.prompt.gift') }}</p>
                 <div class="actions">
                     <button type="button" libGameBtn class="action open" (click)="open()">
-                        @if (padHints()) {<span class="glyph" aria-hidden="true">{{ openGlyph }}</span>}
+                        @if (padHints()) {<span class="glyph" aria-hidden="true">{{ openGlyph() }}</span>}
                         {{ t('story.gift.prompt.open') }}
                     </button>
                     <button type="button" libGameBtn variant="secondary" class="action dismiss" (click)="dismiss()">
-                        @if (padHints()) {<span class="glyph" aria-hidden="true">{{ dismissGlyph }}</span>}
+                        @if (padHints()) {<span class="glyph" aria-hidden="true">{{ dismissGlyph() }}</span>}
                         {{ t('story.gift.prompt.dismiss') }}
                     </button>
                 </div>
@@ -136,8 +136,8 @@ export class GiftPromptComponent {
     private readonly gamepad = inject(LibGamepadService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-    protected readonly openGlyph = padGlyph(GIFT_PROMPT_PAD_BUTTONS.open);
-    protected readonly dismissGlyph = padGlyph(GIFT_PROMPT_PAD_BUTTONS.dismiss);
+    protected readonly openGlyph = computed(() => this.inputDevice.padGlyph(GIFT_PROMPT_PAD_BUTTONS.open));
+    protected readonly dismissGlyph = computed(() => this.inputDevice.padGlyph(GIFT_PROMPT_PAD_BUTTONS.dismiss));
 
     /** What the prompt says, while it is up: on the main menu, with a gift waiting. */
     protected readonly kind = computed(() =>

@@ -6267,7 +6267,7 @@ export class DungeonScene extends BaseScene {
             const script = await this.buildDungeonStoryScript();
             if (!live()) return;
             // The device is read as the line opens, so it names what is in the player's hands now.
-            const { key, params } = tutorialTipLine(tip, this.inputDevice.device());
+            const { key, params } = tutorialTipLine(tip, this.inputDevice.device(), this.inputDevice.padFamily());
             const line = script.partner(key, 'Normal', params);
             if (tip === 'journal') line.choice = {
                 id: 'tutorial-journal',
