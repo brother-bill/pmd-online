@@ -60,6 +60,25 @@ New English keys (en.json only, `story.home.garden.*`): `verb.prompt`,
 
 ## Checked by eye, and what looks wrong (art, not worked around)
 
+**Update, 2026-11-18 (operator, after this handoff):** the art below was
+redone and is live on the CDN under the same keys.
+
+- 2D: the Hyacinth, Lily and Lavender buds and the wilted heads of Mum,
+  Hibiscus, Lotus, Hyacinth and Lily are now in the petals strip, so they
+  take the flower's color. Lavender's petals stop at the spikes (rows 14 to
+  16) and no longer speckle the bush. The stray Tulip and Lily pixels are
+  gone.
+- 3D: all 17 bloom models were re-exported. Each flower head is its own node
+  (`head`, `head_2`, `head_3`, ...) with its pivot at the base of its own
+  petals (at the top for the Bellflower's hanging bells): three heads on
+  Daisy, Cosmos and Bellflower, four on Pansy, two on Tulip, Windflower and
+  Gracidea, one elsewhere. A head also holds a `center` mesh where the
+  flower has one (disc, stamens, lip, pod). It keeps the `stem` material
+  (`pad` on the Lotus), so it is not tinted but moves with the head. Shaded
+  petal faces that were left in the stem are in `petals` now.
+
+The findings as first written:
+
 All 34 strips were composited on a grass tile at every stage, and all 17
 phone-tier models were rendered at bloom, bud and wilt (front and side,
 petals tinted). The 2D strips are clean: feet on row 28 everywhere,
