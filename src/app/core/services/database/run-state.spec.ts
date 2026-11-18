@@ -10,14 +10,14 @@ import {
 } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
-import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
+import { validatedSaveStorage } from './save-validation';
 import { DatabaseService, type PmdRunState } from './database.service';
 import { pmdRunStateSchema } from './database.schema';
 
 /**
  * The run-state quicksave (doc 05 §4) — the RxDB doc behind refresh-resume
  * and the awaiting-rescue freeze — through the REAL `DatabaseService`
- * methods, the REAL schema and the same ajv validation wrapper the app
+ * methods, the REAL schema and the same validation wrapper the app
  * opens its database with. Only the storage underneath differs: RxDB's
  * memory storage stands in for Dexie/IndexedDB, which jsdom does not have.
  *
@@ -52,7 +52,7 @@ let open: RunStateDb | null = null;
 async function openDatabase(storage: RxStorage<unknown, unknown>, name: string) {
     const db = (await createRxDatabase({
         name,
-        storage: wrappedValidateAjvStorage({ storage }),
+        storage: validatedSaveStorage(storage),
         multiInstance: false,
     })) as unknown as RunStateDb;
     await db.addCollections({

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { addRxPlugin, createRxDatabase, randomToken, type RxDatabase } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
-import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
+import { validatedSaveStorage } from '../database/save-validation';
 import { SaveService } from './save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { DatabaseService, type PmdRunState } from '../database/database.service';
@@ -21,7 +21,7 @@ async function harness() {
     const storage = getRxStorageMemory();
     const name = `collapse_${randomToken(10)}`;
     async function boot() {
-        opened = await createRxDatabase({ name, storage: wrappedValidateAjvStorage({ storage }), multiInstance: false });
+        opened = await createRxDatabase({ name, storage: validatedSaveStorage(storage), multiInstance: false });
         await opened.addCollections({
             pmdProfile: { schema: pmdProfileSchema, migrationStrategies: migration(pmdProfileSchema.version) },
             pmdBag: { schema: pmdBagSchema, migrationStrategies: migration(pmdBagSchema.version) },

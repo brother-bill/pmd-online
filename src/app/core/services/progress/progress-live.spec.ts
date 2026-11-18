@@ -10,7 +10,7 @@ import {
 } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
-import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
+import { validatedSaveStorage } from '../database/save-validation';
 import { DatabaseService, type PmdProgress } from '../database/database.service';
 import { pmdProgressSchema } from '../database/database.schema';
 import { ProgressService } from './progress.service';
@@ -49,7 +49,7 @@ async function boot(seed?: Omit<PmdProgress, 'id' | 'updatedAt'>) {
         // Unique per test: the memory storage is module-level (CLAUDE.md,
         // "Specs share module singletons").
         name: `pmd_progress_${randomToken(8)}`,
-        storage: wrappedValidateAjvStorage({ storage: getRxStorageMemory() }),
+        storage: validatedSaveStorage(getRxStorageMemory()),
         multiInstance: false,
     })) as unknown as ProgressDb;
     await db.addCollections({
