@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { filterImplementedMoves, isMoveImplemented } from './move-support';
+import { pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import { filterImplementedMoves, isMoveImplemented, WITHHELD_MOVE_REASONS } from './move-support';
 
 /** No-mislabel rule: only moves the engine actually performs get offered. */
 describe('move support classifier', () => {
@@ -101,10 +102,49 @@ describe('move support classifier', () => {
         }
     });
 
+    it('allows the self and team moves (dungeon moves 1/2)', () => {
+        // The withheld moves whose target is the user or its team, each now
+        // performed: a state off a mapped volatile (Endure, Focus Energy,
+        // Laser Focus, Aqua Ring, Follow Me, Rage Powder), a status the dex
+        // does not carry (Lock-On, Mind Reader, Lucky Chant, Wish), one of
+        // the tables (boosts, cures, heals) or a name beside them.
+        for (const m of [
+            'Belly Drum', 'Endure', 'Focus Energy', 'Laser Focus', 'Aqua Ring',
+            'Aromatherapy', 'Heal Bell', 'Refresh', 'Wish', 'Stockpile', 'Swallow',
+            'Power Trick', 'Lock-On', 'Mind Reader', 'Lucky Chant', 'Tailwind',
+            'Helping Hand', 'Acupressure', 'Healing Wish', 'Moonlight', 'Morning Sun',
+            'Synthesis', 'Shore Up', 'Follow Me', 'Rage Powder', 'Grudge', 'Teleport',
+            'Take Heart', 'Jungle Healing', 'Lunar Blessing', 'Heal Pulse',
+            'Floral Healing', 'Aurora Veil', 'Gear Up', 'Magnetic Flux', 'Shed Tail',
+            'Obstruct', 'Silk Trap', 'Burning Bulwark', 'Max Guard',
+        ]) {
+            expect(isMoveImplemented(m), m).toBe(true);
+        }
+    });
+
+    it('withholds every other self or team move with a one-line reason', () => {
+        // Showdown's user-and-team targets. A move here is either performed
+        // or named in WITHHELD_MOVE_REASONS, so the gap is never silent.
+        const TEAM_TARGETS = new Set([
+            'self', 'allyTeam', 'allySide', 'adjacentAlly', 'allies', 'adjacentAllyOrSelf',
+        ]);
+        const unexplained: string[] = [];
+        for (const move of pmdGenerations.get(9).moves) {
+            if (move.category !== 'Status' || !TEAM_TARGETS.has(move.target)) continue;
+            if (isMoveImplemented(move.name)) continue;
+            if (!WITHHELD_MOVE_REASONS[move.name]) unexplained.push(move.name);
+        }
+        expect(unexplained).toEqual([]);
+        for (const [name, reason] of Object.entries(WITHHELD_MOVE_REASONS)) {
+            expect(isMoveImplemented(name), name).toBe(false);
+            expect(reason.length, name).toBeGreaterThan(10);
+        }
+    });
+
     it('blocks status moves with unmodelled mechanics', () => {
-        // What is STILL missing after G4d (doc 30 §1.1): hazards, cures,
-        // side-wide buffs, and the two conditions left in the wiki's
-        // unmodelled list. `mapDexStatus` stays a whitelist and not a
+        // What is STILL missing after G4d (doc 30 §1.1) and dungeon moves
+        // 1/2: hazards, side guards, a hop with collision (Splash), and the
+        // two conditions left in the wiki's unmodelled list. `mapDexStatus` stays a whitelist and not a
         // passthrough for exactly these: Imprison's volatile is as readable
         // as Torment's was, and nothing in the engine acts on it. Mean Look
         // carries no volatile at all and still does nothing here — a move
@@ -116,10 +156,7 @@ describe('move support classifier', () => {
         // for a state doc 30 still has no row for.
         for (const m of [
             'Stealth Rock',
-            'Heal Bell',
             'Splash',
-            'Teleport',
-            'Tailwind',
             'Imprison',
             'Mean Look',
             'Transform',

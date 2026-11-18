@@ -357,6 +357,11 @@ export interface CombatSheet {
     statuses?: string[];
     /** Absolute PMD stat stages, 0–20 with 10 neutral (`PMDStatStages`). */
     statStages?: Record<string, number>;
+    /**
+     * The team's Belly as the strike left (Belly Drum reads it: no effect at
+     * 1 or less). Only the team carries one; absent keeps the mirror's.
+     */
+    belly?: number;
     /** Flat vitamin / band bonuses (`EntityStats.combatBonuses`). */
     combatBonuses?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef', number>>;
     gender?: 'M' | 'F';
@@ -402,6 +407,14 @@ export interface PeerSelfEffect {
     boosts?: Record<string, number>;
     /** Stockpile's count after the strike (Stockpile stores, Spit Up spends). */
     stockpile?: number;
+    /** Afflictions the strike took off the attacker (Refresh, Take Heart). */
+    cured?: string[];
+    /** The team's Belly after the strike (Belly Drum); the owner keeps the Belly. */
+    belly?: number;
+    /** The attacker now bears a Grudge for the floor (the move Grudge). */
+    grudge?: boolean;
+    /** The attacker warps (Teleport): its owner picks the tile on its own board. */
+    warp?: boolean;
 }
 
 /** One swing of a resolved action: its particles, its sound, what it hit. */

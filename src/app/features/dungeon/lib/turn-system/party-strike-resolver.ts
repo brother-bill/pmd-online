@@ -114,6 +114,12 @@ function resolveOnStream(
     const stagesBefore = { ...mirror.stats.statStages };
     const speedBefore = mirror.stats.travelSpeed ?? 1;
     const stocksBefore = mirror.stats.stockpile ?? 0;
+    const statusesBefore = (mirror.statuses ?? []).map(status => status.type);
+    const grudgeBefore = mirror.stats.grudge === true;
+    // Belly Drum's and Teleport's halves are the owner's (its Belly, its
+    // tile): recorded here, applied by `applyOwnStrikeSelf`.
+    let bellyAfter: number | undefined;
+    let warp = false;
     const hp = watchHp(mirror.stats);
     // Where each target's lines end in `log`, for its hit's `logTo` (doc 55 §4.2).
     const logEnds = new Map<CombatResult, number>();
@@ -131,6 +137,18 @@ function resolveOnStream(
             const applied = host.applyStatusToEntity?.(target, status, source, data) ?? false;
             if (applied && target === mirror) selfStatus.push(status);
             return applied;
+        },
+        payBelly: (entity, keep) => {
+            if (entity !== mirror) return host.payBelly?.(entity, keep) ?? 'none';
+            if (mirror.belly === undefined) return 'none';
+            if (mirror.belly <= keep) return 'short';
+            bellyAfter = keep;
+            return 'paid';
+        },
+        warpEntity: entity => {
+            if (entity !== mirror) return host.warpEntity?.(entity) ?? false;
+            warp = true;
+            return true;
         },
         // The owner's PP tracker, not ours: report it, spend nothing here.
         spendExtraPp: (entity, moveName, amount) => {
@@ -217,6 +235,17 @@ function resolveOnStream(
     if (Object.keys(boosts).length > 0) self.boosts = boosts;
     const stocks = mirror.stats.stockpile ?? 0;
     if (stocks !== stocksBefore) self.stockpile = stocks;
+    const statusesAfter = new Set((mirror.statuses ?? []).map(status => status.type));
+    const cured = statusesBefore.filter(type => !statusesAfter.has(type));
+    if (cured.length > 0) self.cured = cured;
+    if (bellyAfter !== undefined) self.belly = bellyAfter;
+    // The flag is the owner's to keep (its body falls on its own board), so
+    // the mirror is put back: a stale one here would fail the next Grudge.
+    if (mirror.stats.grudge === true && !grudgeBefore) {
+        self.grudge = true;
+        mirror.stats.grudge = undefined;
+    }
+    if (warp) self.warp = true;
 
     const defeats = strikes.flatMap(strike =>
         strike.hits.filter(hit => hit.fainted && hit.targetEnemyId).map(hit => hit.targetEnemyId!),

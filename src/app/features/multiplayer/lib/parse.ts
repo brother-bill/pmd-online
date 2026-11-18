@@ -429,8 +429,13 @@ function strikeTiming(raw: Record<string, unknown>): PeerStrikeTiming | null {
 const statuses = (value: unknown): string[] | null =>
     list(value, MAX_STATUS, entry => id(entry));
 
+/**
+ * A whole stage table's worth either way: Belly Drum lifts Attack from any
+ * stage to the top, and Power Trick swaps two stages, so one hit's delta can
+ * be the full 0–20 span.
+ */
 const boosts = (value: unknown): Record<string, number> | null =>
-    map(value, MAX_BOOSTS, entry => int(entry, -12, 12));
+    map(value, MAX_BOOSTS, entry => int(entry, -MAX_STAT_STAGE, MAX_STAT_STAGE));
 
 /** Damage and healing are never negative — a negative "hit" is a heal. */
 const amount = (value: unknown): number | null => {
@@ -608,6 +613,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
         travelSpeed: optional(raw['travelSpeed'], v =>
             clamped(v, MIN_TRAVEL_SPEED, MAX_TRAVEL_SPEED),
         ),
+        belly: optional(raw['belly'], sheetStat),
     };
     const iqSkills = optional(raw['iqSkills'], v => list(v, IQ_SKILLS.length, entry => id(entry)));
     const sheetStatuses = optional(raw['statuses'], statuses);
@@ -675,13 +681,22 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
     const status = optional(value['status'], statuses);
     const stages = optional(value['boosts'], boosts);
     const stocks = optional(value['stockpile'], stockpileCount);
+    const cured = optional(value['cured'], statuses);
+    const belly = optional(value['belly'], sheetStat);
+    const grudge = optional(value['grudge'], flag);
+    const warp = optional(value['warp'], flag);
     if (bad(damage) || bad(heal) || bad(status) || bad(stages) || bad(stocks)) return null;
+    if (bad(cured) || bad(belly) || bad(grudge) || bad(warp)) return null;
     const out: PeerSelfEffect = {};
     if (damage !== undefined) out.damage = damage;
     if (heal !== undefined) out.heal = heal;
     if (status !== undefined) out.status = status;
     if (stages !== undefined) out.boosts = stages;
     if (stocks !== undefined) out.stockpile = stocks;
+    if (cured !== undefined) out.cured = cured;
+    if (belly !== undefined) out.belly = belly;
+    if (grudge === true) out.grudge = true;
+    if (warp === true) out.warp = true;
     return out;
 }
 

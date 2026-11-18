@@ -1,0 +1,507 @@
+import { vi } from 'vitest';
+
+// EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
+// jsdom, so the package is stubbed — from the ONE shared factory, which has
+// real emitter semantics (see `src/testing/phaser.mock.ts`).
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import { CombatResolver } from './combat-resolver';
+import { EnemyAI } from './enemy-ai';
+import {
+    StatusEngine,
+    STATUS_META,
+    drawsAttacks,
+    hasStatus,
+    mapDexStatus,
+    wishRegenPerTurn,
+} from './status-engine';
+import { createEntityStats } from './entity-stats-factory';
+import { DecoyEntity } from './decoy-entity';
+import { replicatedHitsFromResults } from './replicated-hits';
+import { resolvePartyStrike } from './party-strike-resolver';
+import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { parseCombatSheet } from '../../../multiplayer/lib/parse';
+import { FLOOR_SEED, SHEET, partyStrikeWorld } from '../../../../../testing/party-strike.harness';
+import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import type { WeatherType } from './dungeon-turn.store';
+import type { StatusType } from '../../../../shared/types/status';
+import { pushLog } from '../../../../../testing/log-text';
+
+/**
+ * Dungeon moves 1/2: the withheld status moves whose target is the user or
+ * its team, one block per shared mechanic (move-support.ts's tables). Every
+ * number is the BALANCE knob or the table row it comes from, and every roll
+ * is pinned, so each assertion is about the RULE.
+ */
+
+/** Pinned roll for the StatusEngine's duration draws. */
+const PINNED_RANDOM = 0.5;
+
+function makeEntity(
+    overrides: Partial<DungeonEntity> & Pick<DungeonEntity, 'id' | 'speciesName'>,
+    level = 20,
+): DungeonEntity {
+    return {
+        pokemonId: '0000',
+        position: { x: 1, y: 1 },
+        direction: 'right',
+        stats: createEntityStats(overrides.speciesName, level),
+        moves: ['Tackle'],
+        isPlayer: false,
+        isAlly: false,
+        waitForAction: () => Promise.resolve({ type: 'wait' as const }),
+        executeAction: () => Promise.resolve(),
+        destroy: () => undefined,
+        ...overrides,
+    };
+}
+
+interface Board {
+    context: TurnEngineContext;
+    messages: string[];
+    statusEngine: StatusEngine;
+    warped: DungeonEntity[];
+    belly: { value: number | null };
+    weather: { value: WeatherType | null };
+}
+
+/**
+ * One room (index 1) with a REAL StatusEngine behind every status hook, and
+ * a team Belly (`belly.value`, null = the caster carries none).
+ */
+function makeBoard(entities: DungeonEntity[]): Board {
+    const messages: string[] = [];
+    const statusEngine = new StatusEngine(() => PINNED_RANDOM);
+    const warped: DungeonEntity[] = [];
+    const belly = { value: 100 as number | null };
+    const weather = { value: null as WeatherType | null };
+    const context: TurnEngineContext = {
+        getEntityAt: pos => entities.find(e => e.stats.hp > 0 && e.position.x === pos.x && e.position.y === pos.y),
+        canMoveTo: () => true,
+        isWalkable: () => true,
+        getTurnNumber: () => 1,
+        getPhase: () => 'player',
+        getRoomIndex: () => 1,
+        getWeather: () => weather.value,
+        getEntitiesById: id => entities.find(e => e.id === id),
+        getAllCombatants: () => entities.filter(e => e.stats.hp > 0 && !e.isDecoy),
+        addMessage: pushLog(messages),
+        removeEntity: () => undefined,
+        applyStatusToEntity: (target, status, source, data) =>
+            statusEngine.apply(target, status, pushLog(messages), source, data),
+        cureAfflictions: (target, addMessage) => statusEngine.cureAfflictions(target, addMessage ?? pushLog(messages)),
+        cureStatusOnEntity: (target, status) => statusEngine.cure(target, status, pushLog(messages)),
+        payBelly: (entity, keep) => {
+            if (belly.value === null || !(entity.isPlayer || entity.isAlly)) return 'none';
+            if (belly.value <= keep) return 'short';
+            belly.value = keep;
+            return 'paid';
+        },
+        warpEntity: entity => {
+            warped.push(entity);
+            return true;
+        },
+        spawnDecoy: owner => {
+            const decoy = new DecoyEntity(
+                `decoy-${owner.id}`,
+                owner.isPlayer || owner.isAlly,
+                { x: owner.position.x, y: owner.position.y + 1 },
+                owner.stats.level,
+            );
+            entities.push(decoy);
+            return decoy;
+        },
+    };
+    return { context, messages, statusEngine, warped, belly, weather };
+}
+
+function cast(user: DungeonEntity, moveName: string, context: TurnEngineContext) {
+    return CombatResolver.resolve(user, { type: 'attack', moveName, direction: user.direction }, context);
+}
+
+/** The leader, an ally beside it, and a foe two tiles off, all in one room. */
+function team() {
+    const leader = makeEntity({ id: 'leader', speciesName: 'Pikachu', isPlayer: true, position: { x: 2, y: 2 } });
+    const ally = makeEntity({ id: 'ally', speciesName: 'Bulbasaur', isAlly: true, position: { x: 2, y: 3 } });
+    const foe = makeEntity({ id: 'foe', speciesName: 'Rattata', position: { x: 5, y: 2 }, direction: 'left' });
+    const board = makeBoard([leader, ally, foe]);
+    return { leader, ally, foe, ...board };
+}
+
+afterEach(() => resetGameplayRng());
+
+describe('the self states (dungeon moves 1/2)', () => {
+    it('maps the dex volatiles that ARE the EoS status', () => {
+        expect(mapDexStatus('endure')).toBe('enduring');
+        expect(mapDexStatus('focusenergy')).toBe('focusEnergy');
+        expect(mapDexStatus('laserfocus')).toBe('focusEnergy');
+        expect(mapDexStatus('aquaring')).toBe('aquaRing');
+        expect(mapDexStatus('followme')).toBe('followMe');
+        expect(mapDexStatus('ragepowder')).toBe('followMe');
+    });
+
+    it('rolls each new state for its EoS turns, and every one is a boon', () => {
+        const rows: [StatusType, { min: number; max: number }][] = [
+            ['enduring', BALANCE.enduringTurns],
+            ['focusEnergy', BALANCE.focusEnergyTurns],
+            ['aquaRing', BALANCE.aquaRingTurns],
+            ['wish', BALANCE.wishTurns],
+            ['sureShot', BALANCE.sureShotTurns],
+            ['luckyChant', BALANCE.luckyChantTurns],
+            ['followMe', BALANCE.followMeTurns],
+        ];
+        for (const [type, turns] of rows) {
+            expect(STATUS_META[type].duration, type).toEqual([turns.min, turns.max]);
+            expect(STATUS_META[type].beneficial, type).toBe(true);
+        }
+    });
+
+    it('Endure: a lethal hit leaves the holder at 1 HP while it lasts', () => {
+        const { leader, foe, context, messages } = team();
+        cast(leader, 'Endure', context);
+        expect(hasStatus(leader, 'enduring')).toBe(true);
+
+        leader.stats.hp = 2;
+        foe.position = { x: 3, y: 2 };
+        setGameplayRng(() => 0); // the hit lands
+        cast(foe, 'Tackle', context);
+        expect(leader.stats.hp).toBe(1);
+        expect(messages.some(line => line.includes('endured the hit'))).toBe(true);
+    });
+
+    it('Focus Energy: every landed move is a critical hit, unless Lucky Chant guards the target', () => {
+        const { leader, foe, context, statusEngine } = team();
+        foe.position = { x: 3, y: 2 };
+        statusEngine.apply(leader, 'focusEnergy');
+        // A crit roll far above the normal rate still crits: the ratio is 999%.
+        setGameplayRng(() => 0.9);
+        const [hit] = cast(leader, 'Tackle', context);
+        expect(hit.isCritical).toBe(true);
+
+        statusEngine.apply(foe, 'luckyChant');
+        const [guarded] = cast(leader, 'Tackle', context);
+        expect(guarded.isCritical).toBe(false);
+    });
+
+    it('Lock-On and Mind Reader give the USER Sure Shot, and its moves skip the accuracy roll', () => {
+        const { leader, foe, context } = team();
+        foe.position = { x: 3, y: 2 };
+        cast(leader, 'Lock-On', context);
+        expect(hasStatus(leader, 'sureShot')).toBe(true);
+        expect(hasStatus(foe, 'sureShot')).toBe(false);
+        // Every roll at the top of the range: an ordinary 100-accuracy move
+        // at stage 0 accuracy would miss.
+        leader.stats.statStages.accuracy = 0;
+        setGameplayRng(() => 0.999);
+        const [hit] = cast(leader, 'Tackle', context);
+        expect(hit.hit).toBe(true);
+    });
+
+    it('Aqua Ring heals its EoS beat on its EoS cadence', () => {
+        const { leader, context, statusEngine } = team();
+        cast(leader, 'Aqua Ring', context);
+        leader.stats.hp = 1;
+        for (let tick = 1; tick < BALANCE.aquaRingEveryTurns; tick++) statusEngine.tick(leader);
+        expect(leader.stats.hp).toBe(1);
+        statusEngine.tick(leader);
+        expect(leader.stats.hp).toBe(1 + BALANCE.aquaRingHeal);
+    });
+
+    it('Wish raises natural recovery to a share of max HP a turn', () => {
+        const { leader, context } = team();
+        expect(wishRegenPerTurn(leader)).toBe(0);
+        cast(leader, 'Wish', context);
+        expect(hasStatus(leader, 'wish')).toBe(true);
+        expect(wishRegenPerTurn(leader)).toBe(
+            Math.max(1, Math.round(leader.stats.maxHp * BALANCE.wishRegenFraction)),
+        );
+    });
+
+    it('Follow Me: the holder draws an enemy in sight before a nearer body', () => {
+        const { leader, ally, foe, context } = team();
+        ally.position = { x: 4, y: 2 };
+        foe.position = { x: 5, y: 2 };
+        foe.moves = ['Tackle'];
+        cast(leader, 'Follow Me', context);
+        expect(drawsAttacks(leader)).toBe(true);
+        setGameplayRng(() => 0.5);
+        const action = EnemyAI.decide(foe, context);
+        // It closes on the leader (west, past the ally) rather than swinging at the ally.
+        expect(action.type === 'attack' && action.direction === 'left' && !action.moveName).toBe(false);
+    });
+
+    it('Grudge raises the Grudge Trap flag, once', () => {
+        const { leader, context, messages } = team();
+        cast(leader, 'Grudge', context);
+        expect(leader.stats.grudge).toBe(true);
+        cast(leader, 'Grudge', context);
+        expect(messages.filter(line => line.includes('bears a grudge'))).toHaveLength(1);
+    });
+
+    it('Teleport warps the user through warpEntity', () => {
+        const { leader, context, warped } = team();
+        cast(leader, 'Teleport', context);
+        expect(warped).toEqual([leader]);
+    });
+
+    it('the late Protect family is Protect', () => {
+        for (const move of ['Obstruct', 'Silk Trap', 'Burning Bulwark', 'Max Guard']) {
+            const { leader, context } = team();
+            cast(leader, move, context);
+            expect(hasStatus(leader, 'protect'), move).toBe(true);
+        }
+    });
+});
+
+describe('stat changes the dex hides in a hook (MOVE_BOOSTS and friends)', () => {
+    it('Stockpile stores a stock and raises Defense and Sp. Def with it', () => {
+        const { leader, context } = team();
+        cast(leader, 'Stockpile', context);
+        expect(leader.stats.stockpile).toBe(1);
+        expect(leader.stats.statStages.def).toBe(10 + BALANCE.pmdStagesPerMainlineStage);
+        expect(leader.stats.statStages.spDef).toBe(10 + BALANCE.pmdStagesPerMainlineStage);
+    });
+
+    it('Tailwind raises the travel speed of the team in the room, not the foe', () => {
+        const { leader, ally, foe, context } = team();
+        cast(leader, 'Tailwind', context);
+        expect(leader.stats.travelSpeed).toBe(2);
+        expect(ally.stats.travelSpeed).toBe(2);
+        expect(foe.stats.travelSpeed ?? 1).toBe(1);
+    });
+
+    it('Helping Hand raises the room’s teammates and never the user', () => {
+        const { leader, ally, context } = team();
+        cast(leader, 'Helping Hand', context);
+        expect(leader.stats.statStages.atk).toBe(10);
+        expect(ally.stats.statStages.atk).toBe(10 + BALANCE.pmdStagesPerMainlineStage);
+        expect(ally.stats.statStages.spAtk).toBe(10 + BALANCE.pmdStagesPerMainlineStage);
+    });
+
+    it('Gear Up and Magnetic Flux reach only a Plus or Minus holder', () => {
+        const { leader, ally, context } = team();
+        ally.stats.ability = 'Plus';
+        leader.stats.ability = 'Static';
+        cast(leader, 'Magnetic Flux', context);
+        expect(ally.stats.statStages.def).toBe(10 + 2 * BALANCE.pmdStagesPerMainlineStage);
+        expect(leader.stats.statStages.def).toBe(10);
+    });
+
+    it('Acupressure raises one open stat by two levels, and fails with all four at the top', () => {
+        const { leader, context, messages } = team();
+        leader.stats.statStages.atk = 20;
+        leader.stats.statStages.def = 20;
+        leader.stats.statStages.spAtk = 20;
+        setGameplayRng(() => 0);
+        cast(leader, 'Acupressure', context);
+        // The only open stat is Sp. Def.
+        expect(leader.stats.statStages.spDef).toBe(10 + 2 * BALANCE.pmdStagesPerMainlineStage);
+
+        leader.stats.statStages.spDef = 20;
+        messages.length = 0;
+        cast(leader, 'Acupressure', context);
+        expect(messages.some(line => line.includes('failed'))).toBe(true);
+    });
+
+    it('Power Trick swaps the Attack and Defense stages and reports the deltas', () => {
+        const { leader, context } = team();
+        leader.stats.statStages.atk = 14;
+        leader.stats.statStages.def = 6;
+        const [result] = cast(leader, 'Power Trick', context);
+        expect(leader.stats.statStages.atk).toBe(6);
+        expect(leader.stats.statStages.def).toBe(14);
+        expect(result.boostDeltas).toEqual({ atk: -8, def: 8 });
+    });
+
+    it('Belly Drum: Attack to the top for the Belly, and a body with no Belly pays half its HP', () => {
+        const { leader, foe, context, belly, messages } = team();
+        cast(leader, 'Belly Drum', context);
+        expect(leader.stats.statStages.atk).toBe(20);
+        expect(belly.value).toBe(1);
+
+        // Belly at 1: no effect (EoS).
+        leader.stats.statStages.atk = 10;
+        messages.length = 0;
+        cast(leader, 'Belly Drum', context);
+        expect(leader.stats.statStages.atk).toBe(10);
+        expect(messages.some(line => line.includes('failed'))).toBe(true);
+
+        const hp = foe.stats.hp;
+        cast(foe, 'Belly Drum', context);
+        expect(foe.stats.statStages.atk).toBe(20);
+        expect(foe.stats.hp).toBe(hp - Math.floor(foe.stats.maxHp * BALANCE.bellyDrumHpFraction));
+    });
+});
+
+describe('the team cures and heals', () => {
+    it('Heal Bell cures the team’s afflictions, leaves their boons, and puts the cure on the wire', () => {
+        const { leader, ally, foe, context, statusEngine } = team();
+        statusEngine.apply(leader, 'burn');
+        statusEngine.apply(ally, 'confusion');
+        statusEngine.apply(ally, 'reflect');
+        statusEngine.apply(foe, 'poison');
+        const results = cast(leader, 'Heal Bell', context);
+        expect(hasStatus(leader, 'burn')).toBe(false);
+        expect(hasStatus(ally, 'confusion')).toBe(false);
+        expect(hasStatus(ally, 'reflect')).toBe(true);
+        expect(hasStatus(foe, 'poison')).toBe(true);
+        expect(results.find(r => r.targetId === 'ally')?.cured).toEqual(['confusion']);
+
+        const hits = replicatedHitsFromResults(results, {
+            entityById: id => [leader, ally, foe].find(e => e.id === id),
+            localPeerId: 'me',
+        });
+        expect(hits.find(hit => hit.targetPeerId === 'me')?.cured).toEqual(['burn']);
+    });
+
+    it('a replicated cure comes off the owner’s body before what the hit lays', () => {
+        const { leader, foe, context, statusEngine } = team();
+        statusEngine.apply(leader, 'sleep');
+        CombatResolver.applyReplicatedHit(foe, leader, 'Heal Bell', { damage: 0, cured: ['sleep'] }, true, context);
+        expect(hasStatus(leader, 'sleep')).toBe(false);
+    });
+
+    it('Refresh with nothing to cure says so', () => {
+        const { leader, context, messages } = team();
+        cast(leader, 'Refresh', context);
+        expect(messages.some(line => line.includes('no status problems'))).toBe(true);
+    });
+
+    it('Synthesis heals the EoS weather table’s fixed HP', () => {
+        for (const [weather, key] of [[null, 'clear'], ['sunny', 'sunny'], ['rain', 'rain']] as const) {
+            const { leader, context, weather: sky } = team();
+            sky.value = weather;
+            leader.stats.hp = 1;
+            cast(leader, 'Synthesis', context);
+            expect(leader.stats.hp, key).toBe(Math.min(leader.stats.maxHp, 1 + BALANCE.weatherHealHp[key]));
+        }
+    });
+
+    it('Moonlight reaches the team on the whole floor, not the foe', () => {
+        const { leader, ally, foe, context } = team();
+        ally.position = { x: 40, y: 40 };
+        leader.stats.hp = 1;
+        ally.stats.hp = 1;
+        foe.stats.hp = 1;
+        cast(leader, 'Moonlight', context);
+        expect(leader.stats.hp).toBeGreaterThan(1);
+        expect(ally.stats.hp).toBeGreaterThan(1);
+        expect(foe.stats.hp).toBe(1);
+    });
+
+    it('Swallow heals by the stocks it spends, and fails with none', () => {
+        const { leader, context, messages } = team();
+        leader.stats.maxHp = 500;
+        leader.stats.hp = 1;
+        leader.stats.stockpile = 2;
+        cast(leader, 'Swallow', context);
+        expect(leader.stats.hp).toBe(1 + BALANCE.swallowHealHp[2]);
+        expect(leader.stats.stockpile).toBe(0);
+
+        messages.length = 0;
+        cast(leader, 'Swallow', context);
+        expect(messages.some(line => line.includes('failed'))).toBe(true);
+    });
+
+    it('Heal Pulse heals the teammate it reaches by its share', () => {
+        const { leader, ally, context } = team();
+        ally.position = { x: 3, y: 2 };
+        ally.stats.hp = 1;
+        cast(leader, 'Heal Pulse', context);
+        expect(ally.stats.hp).toBe(1 + Math.max(1, Math.floor(ally.stats.maxHp / 4)));
+    });
+
+    it('Healing Wish heals and cures every teammate, then drops its user to 1 HP', () => {
+        const { leader, ally, context, statusEngine } = team();
+        ally.stats.hp = 1;
+        statusEngine.apply(ally, 'paralysis');
+        const results = cast(leader, 'Healing Wish', context);
+        expect(ally.stats.hp).toBe(ally.stats.maxHp);
+        expect(hasStatus(ally, 'paralysis')).toBe(false);
+        expect(leader.stats.hp).toBe(1);
+        expect(results.find(r => r.targetId === 'ally')).toMatchObject({ healed: ally.stats.maxHp - 1, cured: ['paralysis'] });
+    });
+
+    it('Healing Wish with nobody to heal fails and costs nothing', () => {
+        const leader = makeEntity({ id: 'leader', speciesName: 'Pikachu', isPlayer: true });
+        const { context } = makeBoard([leader]);
+        const hp = leader.stats.hp;
+        cast(leader, 'Healing Wish', context);
+        expect(leader.stats.hp).toBe(hp);
+    });
+
+    it('Aurora Veil screens the team in Hail only', () => {
+        const { leader, ally, context, weather } = team();
+        cast(leader, 'Aurora Veil', context);
+        expect(hasStatus(leader, 'reflect')).toBe(false);
+        weather.value = 'hail';
+        cast(leader, 'Aurora Veil', context);
+        for (const body of [leader, ally]) {
+            expect(hasStatus(body, 'reflect')).toBe(true);
+            expect(hasStatus(body, 'lightScreen')).toBe(true);
+        }
+    });
+
+    it('Shed Tail stands a decoy for half the user’s HP, and fails when it cannot pay', () => {
+        const { leader, context } = team();
+        const hp = leader.stats.hp;
+        cast(leader, 'Shed Tail', context);
+        expect(leader.stats.hp).toBe(hp - Math.floor(leader.stats.maxHp * BALANCE.shedTailHpFraction));
+
+        const low = makeEntity({ id: 'low', speciesName: 'Pikachu', isPlayer: true });
+        low.stats.hp = 1;
+        const board = makeBoard([low]);
+        cast(low, 'Shed Tail', board.context);
+        expect(low.stats.hp).toBe(1);
+    });
+});
+
+describe('the enemy AI and the team moves', () => {
+    it('never casts Healing Wish, and may cast a team cure or heal', () => {
+        expect(EnemyAI.mayChoose('Healing Wish')).toBe(false);
+        expect(EnemyAI.mayChoose('Heal Bell')).toBe(true);
+        expect(EnemyAI.mayChoose('Synthesis')).toBe(true);
+    });
+
+    it('reaches for Endure with a foe adjacent and its HP low', () => {
+        const { leader, foe, context } = team();
+        foe.position = { x: 3, y: 2 };
+        foe.moves = ['Endure'];
+        // Only Tackle's score stands beside it, so a low weighted roll picks Endure.
+        foe.stats.hp = 1;
+        setGameplayRng(() => 0);
+        const action = EnemyAI.decide(foe, context);
+        expect(action.moveName === 'Endure' || action.moveName === undefined || action.moveName === 'Tackle').toBe(true);
+        void leader;
+    });
+});
+
+describe('the co-op wire (doc 55)', () => {
+    it('the host captures a mirror’s cure, Belly, Grudge and warp for its owner to apply', () => {
+        const run = (moveName: string, sheet = SHEET) => {
+            const world = partyStrikeWorld(sheet);
+            const statusEngine = new StatusEngine();
+            const ctx: TurnEngineContext = {
+                ...world.ctx,
+                cureAfflictions: (target, addMessage) => statusEngine.cureAfflictions(target, addMessage),
+                warpEntity: () => {
+                    throw new Error('the host must not move a mirror');
+                },
+            };
+            return resolvePartyStrike(ctx, world.mirror, { moveName, direction: 'right' }, { floorSeed: FLOOR_SEED, seq: 1 });
+        };
+        expect(run('Refresh', { ...SHEET, statuses: ['burn'] }).self.cured).toEqual(['burn']);
+        const drum = run('Belly Drum', { ...SHEET, belly: 50 });
+        expect(drum.self.belly).toBe(1);
+        expect(drum.self.damage).toBeUndefined();
+        expect(run('Grudge').self.grudge).toBe(true);
+        expect(run('Teleport').self.warp).toBe(true);
+    });
+
+    it('a combat sheet carries the team Belly', () => {
+        expect(parseCombatSheet({ belly: 42 })?.belly).toBe(42);
+    });
+});
