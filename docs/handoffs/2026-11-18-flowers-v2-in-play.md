@@ -16,9 +16,9 @@ items 1 to 5 and 8 to 12. Items 6 and 7 (item rows, recipes) landed in
 | 3 | `shared/config/furniture-registry.ts`, `features/home/lib/home-interact.ts` | `InteractVerb` gains `pull`. `weeds` and `weeds_clover` declare it; `HOME_INTERACT.pull` (`story.home.garden.verb.pull`, visitor refused). The scene calls `garden.pullWeeds` and adds `done.clover` when a Lucky Clover came. |
 | 4 | `features/home/services/home-editor.store.ts` | `hasShovel` signal, read with the palette (`refreshCatalogue`). `lift()` refuses a flower row without one (`story.home.garden.refused.no-shovel`). |
 | 5 | `features/multiplayer/lib/protocol.ts`, `parse.ts`, `services/party-session.service.ts`; `features/home/services/home-visit.store.ts`, `garden.service.ts` | `gardenWater` party action (`{ roomId, instanceId }`, `parseGardenWater`, targeted, not on `WORLD_ACTIONS`). The visitor's water verb passes `visitorRefusal` on a LIVE visit when they hold a can: drops and splash, then `HomeVisitStore.sendGardenWater`. The owner's `HomeVisitStore` takes it only from a peer on its plot, one per visitor per `BALANCE.gardenV2.visitorWaterMinMs`, and hands it to `GardenService.waterForVisitor`. |
-| 8 | `features/home/lib/flower-strip.ts` (new), `scenes/placed-props.ts`, `plot.scene.ts` preload, `ui/home-editor/home-editor.component.ts` | Every species' two strips load as `furniture-strip-<sheet>`. A flower draws its stage's base frame, then the petals frame tinted (none on seed and sprout), feet on the strip's row 28 at the footprint's size (1:1 on a 2×2 bed, half on the 1×1 tulip bed). Radiant: a still gold four-point star named `garden-radiant`. The editor palette shows the bloom frame with the petals in the stock's colour (CSS multiply and mask). |
-| 9 | `features/home/view-3d/camp/camp-3d-flower.ts` (new), `camp-3d-props.ts`, `config/camp-3d.config.ts` | In `swapIn`'s place callback: the `petals` material is swapped for a tinted copy (one per source and colour, owned and freed by the props), `head` is scaled by `flowerPose.budHeadScale` for a bud and tipped forward by `wiltDegrees` (35°) or `wiltDegreesCluster` (15°) for a wilt, and a bed stands one plant per cell of its quarter-turn footprint (`Camp3dModelSlot.cells`). |
-| 10 | `features/story/ui/dialog/team-log-dialog` | A species heading carries "✧ Radiant" in words when `rec.radiant` has it. A Seed bags list follows the species (`Seed_Bag.None` icon, count of cap, each bag's species and the colour it blooms, Radiant in words). |
+| 8 | `features/home/lib/flower-strip.ts` (new), `scenes/placed-props.ts`, `plot.scene.ts` preload, `ui/home-editor/home-editor.component.ts` | Every species' two strips load as `furniture-strip-<sheet>`. A flower draws its stage's base frame, then the petals frame tinted (none on seed and sprout), feet on the strip's row 28 at the footprint's size (1:1 on a 2×2 bed, half on the 1×1 tulip bed). Radiant: a still gold four-point star named `garden-radiant`. The editor palette shows the bloom frame with the petals in the stock's color (CSS multiply and mask). |
+| 9 | `features/home/view-3d/camp/camp-3d-flower.ts` (new), `camp-3d-props.ts`, `config/camp-3d.config.ts` | In `swapIn`'s place callback: the `petals` material is swapped for a tinted copy (one per source and color, owned and freed by the props), `head` is scaled by `flowerPose.budHeadScale` for a bud and tipped forward by `wiltDegrees` (35°) or `wiltDegreesCluster` (15°) for a wilt, and a bed stands one plant per cell of its quarter-turn footprint (`Camp3dModelSlot.cells`). |
+| 10 | `features/story/ui/dialog/team-log-dialog` | A species heading carries "✧ Radiant" in words when `rec.radiant` has it. A Seed bags list follows the species (`Seed_Bag.None` icon, count of cap, each bag's species and the color it blooms, Radiant in words). |
 | 11 | `features/wiki/wiki.content.ts` | The flowers page gains Tending a flower, Watering cans, Weeds, Friends/residents/seasons and Radiant flowers, in plain typed English with no numbers. |
 | 12 | `debug-garden-panel.component.ts` | "Grant Shovel, Compost + cans" (Shovel, 5 Compost, Copper and Gold cans) and "Plant a 222 daisy" (the Wild daisy row through the plot's own planter). |
 
@@ -39,7 +39,7 @@ New English keys (en.json only, `story.home.garden.*`): `verb.prompt`,
 - **Dig up carries the flower in front of the walker, not in the editor.**
   The editor lives indoors and the garden mostly outdoors, so the "cursor"
   is the walker's facing cell, outlined. A 2×2 bed is laid away from the
-  walker and centred across their facing. Leaving the view or sitting down
+  walker and centered across their facing. Leaving the view or sitting down
   drops the carry; nothing moved in the save.
 - **A friend's water is live-visit only.** On an async or model visit there
   is nobody to apply it, so the refusal stays. The owner is not told live
@@ -67,7 +67,7 @@ identical seed and sprout frames, petals a pure gray ramp, nothing floating.
 
 2D:
 - **Hyacinth, bud: the petals frame is empty.** The cream bud is painted
-  into the base, so a hyacinth bud never takes its colour.
+  into the base, so a hyacinth bud never takes its color.
 - **Lily, bud** and **Lavender, bud** are mostly painted in the base
   (untinted). Lavender's bloom petals reach row 26 and speckle the bush.
 - Wilted heads painted in the base, so a wilt stays partly untinted: Mum,
