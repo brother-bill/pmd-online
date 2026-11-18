@@ -99,4 +99,4 @@ already pending from #1514. Not edited here; the pointer bump regenerates it.
 
 `pnpm exec eslint . --no-cache` 0 errors; import cycles at the ceiling (116);
 typecheck; `i18n:state --check`; `validate:story-keys`; `audit:items` (CDN
-HEAD checks) pass. Unit suite: see the commit.
+HEAD checks) pass. Full unit suite: 1460 files, 26,553 tests passed.
