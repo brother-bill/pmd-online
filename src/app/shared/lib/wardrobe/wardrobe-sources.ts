@@ -2,8 +2,9 @@ import type { AccessorySlot } from '../sprites/accessory-pose';
 import type { CropRect } from './wardrobe-art';
 
 /**
- * The 58 PixelLab pieces in `docs/art/wardrobe-src/` (48 from 2026-10-04,
- * ten from crafting v2 on 2026-11-18) and what each one became:
+ * The 59 PixelLab pieces in `docs/art/wardrobe-src/` (48 from 2026-10-04,
+ * ten from crafting v2 and the Bloom Crown on 2026-11-18) and what each one
+ * became:
  * `Wear_<source>.None.png` → the `ACCESSORIES` row `id`, in `slot`. Read by `scripts/convert-wardrobe-art.ts`, which prints each row's
  * `pixels`, and by `wardrobe-art.spec.ts`, which re-runs that conversion and
  * fails when a committed row no longer matches its source PNG.
@@ -49,4 +50,7 @@ export const WARDROBE_SOURCES: readonly WardrobeSource[] = [
     look(neck('Pecha_Scarf')), look(neck('Defense_Scarf')), look(hat('Power_Band')), look(hat('Special_Band')),
     look(hat('Zinc_Band')), look(face('XRay_Specs')), look(face('Insomniscope')),
     neck('Guild_Badge'), hat('Explorer_Hat'), hat('Ribbon_Bow'),
+
+    // Flower crafts (2026-11-18): the crown of picked blooms.
+    hat('Bloom_Crown'),
 ];

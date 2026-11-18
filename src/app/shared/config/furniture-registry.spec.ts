@@ -31,6 +31,7 @@ import { furniture3dKind } from '../lib/home-layout/furniture-3d-kind';
 import { JUDGED_SIDE_FACE, isBoxCandidate } from '../../features/home/lib/projection-audit';
 import { FRONT_REDRAWS, landedArt, shippedFrontRedraw } from '../../../testing/front-redraw';
 import { CRAFTING_V2_PIECES, STARTER_TENT_IDS } from '../../../testing/crafting-v2-art';
+import { WEEDS_CLOVER_FURNITURE_ID, WEEDS_FURNITURE_ID } from './flower-genetics';
 
 describe('furniture registry (doc 22 §5.1/§8)', () => {
     const all = Object.values(FURNITURE_REGISTRY);
@@ -130,9 +131,10 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         // (H58-G1) now uses its landed crop sprite (H58-GA). Crafting v2
         // (2026-11-18) added the art order's 33 pieces, the sixteen starter
         // tents, the juice press and the signal tile. The flower art order
-        // (2026-11-18) added the twelve new breeds' 36 beds.
+        // (2026-11-18) added the twelve new breeds' 36 beds, and the flower
+        // crafts their two bouquets, two wreaths and the clover weeds.
         const real = all.filter(def => !def.placeholder);
-        expect(real.length).toBe(346);
+        expect(real.length).toBe(351);
         expect(all.filter(def => def.placeholder).map(def => def.id)).toEqual([]);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',
@@ -341,6 +343,40 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
             if (def.layer === 'wall') expect(def.outdoors, def.id).toBeUndefined();
             if (def.layer === 'rug') expect(def.walkable, def.id).toBe(true);
         }
+    });
+
+    it('lands the flower crafts on their art: two bouquets on a table, two wreaths on a wall, clover weeds', () => {
+        // docs/handoffs/2026-11-18-flower-craft-art.md. Every sheet is a 32²
+        // frame on the CDN, drawn at half size on one cell.
+        const pieces: Record<string, { sheet: string; layer: string; icon: string }> = {
+            bouquet_vase: { sheet: 'Bouquet_Vase.None', layer: 'surface', icon: 'Bouquet.None' },
+            bouquet_wrapped: { sheet: 'Bouquet_Wrapped.None', layer: 'surface', icon: 'Bouquet.None' },
+            wreath_flower: { sheet: 'Wreath_Flower.None', layer: 'wall', icon: 'Flower_Wreath.None' },
+            wreath_ribbon: { sheet: 'Wreath_Ribbon.None', layer: 'wall', icon: 'Flower_Wreath.None' },
+        };
+        for (const [id, { sheet, layer, icon }] of Object.entries(pieces)) {
+            const def = getFurnitureDef(id)!;
+            expect(def, id).toBeDefined();
+            expect({ sheet: def.baseTexture, layer: def.layer, icon: def.itemTexture }, id).toEqual({ sheet, layer, icon });
+            expect(def.footprint, id).toEqual({ w: 1, h: 1 });
+            expect(def.art, id).toEqual({ w: 16, h: 16 });
+            expect(def.source, id).toBe('craft');
+            expect(def.shopWeight, id).toBe(0);
+            expect(def.outdoors, id).toBeUndefined();
+            // Crafting one beats selling its blooms (doc 53 §7): small, not decor.
+            expect(def.size, id).toBe('small');
+            expect(OBJECTS_MANIFEST.sheets.find(entry => entry.key === sheet), id)
+                .toMatchObject({ frame_width: 32, frame_height: 32 });
+        }
+        // The clover patch is the weeds' twin: the same kind of row, its own
+        // art, never sold, and in the garden's cell rules.
+        const weeds = getFurnitureDef(WEEDS_FURNITURE_ID)!;
+        const clover = getFurnitureDef(WEEDS_CLOVER_FURNITURE_ID)!;
+        expect(clover.baseTexture).toBe('Weeds_Clover.None');
+        for (const key of ['footprint', 'layer', 'rotations', 'walkable', 'outdoors', 'category', 'size', 'source', 'shopWeight', 'interact'] as const) {
+            expect(clover[key], key).toEqual(weeds[key]);
+        }
+        expect(clover.nameKey).toBe('story.home.furniture.weeds_clover');
     });
 
     it('lets no row declare `pickup`: a ground pickup is a camp anchor, never furniture (#3303 step 6)', () => {

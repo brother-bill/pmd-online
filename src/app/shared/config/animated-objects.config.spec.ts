@@ -136,8 +136,9 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
         // then the 32 hero-house day/night stills and Floor_Tiles.None (2026-11-18),
         // then House_Dome.None and House_Tree.None (2026-11-18),
         // then crafting v2's 33 pieces (2026-11-18),
-        // then the flower art order's 34 stage strips (2026-11-18).
-        expect(MANIFEST.count).toBe(508);
+        // then the flower art order's 34 stage strips (2026-11-18),
+        // then the flower crafts' bouquets, wreaths and clover weeds (2026-11-18).
+        expect(MANIFEST.count).toBe(513);
         for (const [retained, { replacement, retainedFrames, replacementFrames, notes }] of supersededTurnarounds) {
             expect(turnaroundSheets.has(retained), retained).toBe(false);
             expect(turnaroundSheets.has(replacement), replacement).toBe(true);
@@ -337,6 +338,14 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
         'cafe_juice_press',
     ]);
 
+    /**
+     * The flower crafts (2026-11-18): PixelLab 32×32 frames drawn at half
+     * size on one cell, like the 16px weeds and bouquet-sized pieces beside
+     * them. By the frame rule each would be a 2×2 piece, and a bouquet on a
+     * table is not.
+     */
+    const FLOWER_CRAFT_32 = new Set(['bouquet_vase', 'bouquet_wrapped', 'wreath_flower', 'wreath_ribbon', 'weeds_clover']);
+
     /** doc 31 §3's ceiling for a sheet: 1×1 to 4×3, art may overhang upward. */
     const MAX_W = 4;
     const MAX_H = 3;
@@ -351,7 +360,7 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
         // at runtime complains about it.
         const derived = all.filter(
             def => !def.placeholder && !def.animated && !HAND_SIZED.has(def.id) && !AUTHORED_24.has(def.id) &&
-                !CRAFTING_V2_IDS.has(def.id),
+                !CRAFTING_V2_IDS.has(def.id) && !FLOWER_CRAFT_32.has(def.id),
         );
         // 35 since floor_tiles' 32×32 still landed (2026-11-18) on its 2×2,
         // 51 with crafting v2's sixteen starter tents (120² frames, 4×3), and
@@ -370,6 +379,17 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
                 w: cells(sheet!.frame_width, MAX_W),
                 h: cells(sheet!.frame_height, MAX_H),
             });
+        }
+    });
+
+    it('draws the flower crafts at half their 32² frames, on one cell', () => {
+        for (const id of FLOWER_CRAFT_32) {
+            const def = FURNITURE_REGISTRY[id];
+            const sheet = SHEETS.get(def.baseTexture);
+            expect(sheet, id).toMatchObject({ frame_width: 32, frame_height: 32, rows: 1 });
+            expect(realFramesPerRow(sheet!), id).toBe(1);
+            expect(def.footprint, id).toEqual({ w: 1, h: 1 });
+            expect(artSize(def, 0), id).toEqual({ w: 16, h: 16 });
         }
     });
 

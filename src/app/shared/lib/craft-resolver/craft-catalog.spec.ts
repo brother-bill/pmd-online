@@ -37,6 +37,13 @@ describe('materialSources', () => {
         for (const id of hauled) expect(materialSources(id).some(source => source.kind === 'haul'), id).toBe(true);
     });
 
+    it('names the garden for a picked bloom, the Lucky Clover and Honey', () => {
+        for (const id of ['bloom_red', 'bloom_pink', 'lucky_clover', 'honey']) {
+            expect(materialSources(id), id).toEqual([{ kind: 'garden' }]);
+        }
+        expect(materialSources('plant_fiber').some(source => source.kind === 'garden')).toBe(false);
+    });
+
     it('is empty for an id nothing supplies', () => {
         expect(materialSources('no_such_item')).toEqual([]);
     });

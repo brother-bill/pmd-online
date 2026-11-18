@@ -518,6 +518,15 @@ describe('GardenService daily watering and save recovery', () => {
             expect(await garden.pullWeeds('yard', 'a')).toEqual({ ok: false, reason: 'not-weeds' });
         });
 
+        it('pays a Lucky Clover from a clover patch', async () => {
+            rooms[0].placed.push({ instanceId: 'c', furnitureId: 'weeds_clover', x: 5, y: 1, rot: 0, layer: 'floor' });
+            grant.mockImplementation(async () => 'storage');
+            expect(await garden.pullWeeds('yard', 'c')).toMatchObject({
+                ok: true, items: [{ itemId: 'plant_fiber' }, { itemId: 'lucky_clover', qty: 1 }],
+            });
+            expect(grant).toHaveBeenCalledWith({ id: 'weeds:c:lucky_clover', itemId: 'lucky_clover', qty: 1, source: 'harvest' });
+        });
+
         it('refuses Compost the bag does not hold', async () => {
             expect(await garden.compost('yard', 'a')).toEqual({ ok: false, reason: 'no-compost' });
         });

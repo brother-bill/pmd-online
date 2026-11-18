@@ -1,5 +1,5 @@
 import { FURNITURE_REGISTRY, getFurnitureDef } from '../../config/furniture-registry';
-import { WEEDS_FURNITURE_ID, isFlowerRow } from '../../config/flower-genetics';
+import { WEEDS_CLOVER_FURNITURE_ID, WEEDS_FURNITURE_ID, isFlowerRow } from '../../config/flower-genetics';
 import { CROPS } from '../../config/crops.config';
 import { headingPose, isGardenPiece, placementCoord, quantizeTile, snapPlacementCoord } from './placement-pose';
 
@@ -12,9 +12,10 @@ describe('placement pose (doc 73 §3, §5 H1)', () => {
         expect(Object.is(quantizeTile(-0.01), 0)).toBe(true);
     });
 
-    it('knows the garden: every flower row, every crop bed and the weeds, and nothing else', () => {
+    it('knows the garden: every flower row, every crop bed and both weed patches, and nothing else', () => {
         const garden = Object.keys(FURNITURE_REGISTRY).filter(isGardenPiece);
         expect(garden).toContain(WEEDS_FURNITURE_ID);
+        expect(garden).toContain(WEEDS_CLOVER_FURNITURE_ID);
         for (const id of Object.keys(FURNITURE_REGISTRY).filter(isFlowerRow)) expect(garden).toContain(id);
         for (const crop of Object.values(CROPS)) expect(garden).toContain(crop.bedId);
         for (const id of ['bed', 'table', 'crate', 'vase', 'rug_round']) expect(isGardenPiece(id)).toBe(false);

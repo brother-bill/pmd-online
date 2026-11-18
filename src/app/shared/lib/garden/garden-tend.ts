@@ -1,5 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
-import { FLOWER_SPECIES_DEFS, isFlowerSpecies, isGenotype, lociOf } from '../../config/flower-genetics';
+import { FLOWER_SPECIES_DEFS, LUCKY_CHARM_ITEM_ID, isFlowerSpecies, isGenotype, lociOf } from '../../config/flower-genetics';
 import type { FlowerSpecies } from '../../config/flower-genetics';
 import type { GardenSeedBag, GardenTendMark, PmdGardenRecord } from '../../types/records/garden';
 import { isRecord } from '../util/is-record';
@@ -16,7 +16,8 @@ import { clamp } from '../util/clamp';
  *  - the **can** it was watered with (`BALANCE.gardenV2.wateringCans`),
  *  - the **friends** who watered it (a visitor's water, applied by the owner),
  *  - the **Bug-type residents** pollinating,
- *  - the **season**.
+ *  - the **season**,
+ *  - a **Lucky Charm** in the bag.
  *
  * capped at `breedChanceCap` so no stack of them makes breeding a certainty.
  * Nothing here draws a random number; the roll's own seeded streams do that.
@@ -118,6 +119,28 @@ export function gardenHelpers(residents: readonly GardenResident[]): GardenHelpe
         breedBonus: bugs.length * rules.bugBreedBonus,
         honey: sorted.some(r => honeySpecies.includes(r.species.toLowerCase())),
     };
+}
+
+// ─── the Lucky Charm ───
+
+/**
+ * Does the bag hold a Lucky Charm? `bag` is the bag's item ids with qty > 0,
+ * as for `bestWateringCan`. The roll's caller reads the bag and passes the
+ * answer as `GardenRollOptions.luckyCharm`.
+ */
+export function carriesLuckyCharm(bag: Iterable<string>): boolean {
+    for (const id of bag) if (id === LUCKY_CHARM_ITEM_ID) return true;
+    return false;
+}
+
+/**
+ * What a carried Lucky Charm adds to every breed and clone roll tonight:
+ * `luckyCharmBreedBonus`, or nothing without one. A second charm adds
+ * nothing more. The roll adds it beside the residents and the season, and
+ * `breedChance` holds the sum under `breedChanceCap`.
+ */
+export function luckyCharmBonus(carried: boolean): number {
+    return carried ? BALANCE.gardenV2.luckyCharmBreedBonus : 0;
 }
 
 // ─── the breed chance ───

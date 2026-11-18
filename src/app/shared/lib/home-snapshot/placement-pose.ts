@@ -1,5 +1,5 @@
 import { cropOf } from '../../config/crops.config';
-import { WEEDS_FURNITURE_ID, flowerSpeciesOf } from '../../config/flower-genetics';
+import { flowerSpeciesOf, isWeedsRow } from '../../config/flower-genetics';
 import type { FurnitureDef } from '../../config/furniture-registry';
 import { headingToQuarterTurn, quantizeHeading } from '../grid/heading';
 
@@ -29,11 +29,11 @@ export function quantizeTile(value: number): number {
 }
 
 /**
- * A piece the garden reads cell by cell: a flower bed, a crop bed or the
- * weeds a dead flower leaves (`garden.ts`).
+ * A piece the garden reads cell by cell: a flower bed, a crop bed or a weed
+ * patch, plain or clover (`garden.ts`).
  */
 export function isGardenPiece(furnitureId: string): boolean {
-    return furnitureId === WEEDS_FURNITURE_ID || !!flowerSpeciesOf(furnitureId) || !!cropOf(furnitureId);
+    return isWeedsRow(furnitureId) || !!flowerSpeciesOf(furnitureId) || !!cropOf(furnitureId);
 }
 
 /** A stored `x` or `y`: the garden on its cell, anything else on the quantum. */

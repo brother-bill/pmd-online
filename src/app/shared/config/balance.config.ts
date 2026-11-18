@@ -4028,6 +4028,13 @@ export const BALANCE = {
         /** No stack of bonuses takes a breed or clone roll past this. */
         breedChanceCap: 0.6,
         /**
+         * A Lucky Charm carried in the bag adds this to every breed and
+         * clone roll on the plot, under `breedChanceCap` like every other
+         * bonus. Small on purpose: a charm is luck, not a Gold can. One is
+         * enough; a second adds nothing.
+         */
+        luckyCharmBreedBonus: 0.03,
+        /**
          * The radiant chain: a bloom of a species' hybrid genotype (`222`),
          * watered with a radiant can, that breeds or clones that night gives
          * a radiant seed with this chance. Clones of a radiant stay radiant.
@@ -4038,8 +4045,10 @@ export const BALANCE = {
         /**
          * Neglect. A flower dry for `neglectDays` may sprout a weed patch on a
          * free cell beside it (`chance` a flower a night, at most
-         * `perRoomPerDay` a room). Pulling one pays `fiberYield` Plant Fiber
-         * and, with `luckyCloverChance`, a Lucky Clover.
+         * `perRoomPerDay` a room). With `luckyCloverChance` (times the
+         * season's `cloverFactor`) the patch that comes up is a clover patch
+         * (`weeds_clover`), drawn with the clover in it. Pulling any patch
+         * pays `fiberYield` Plant Fiber, and a clover patch a Lucky Clover too.
          */
         weeds: {
             neglectDays: 2,

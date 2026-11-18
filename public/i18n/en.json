@@ -1653,7 +1653,8 @@
                 "fishing": "fishing at the pond",
                 "workshop": "Kecleon's workshop shelf",
                 "shop": "Kecleon's counter",
-                "dungeon": "dungeon floors"
+                "dungeon": "dungeon floors",
+                "garden": "your garden"
             },
             "biomes-more": "{{list}} and {{more}} more",
             "biome": {
@@ -1782,7 +1783,8 @@
             "insomniscope-look": "Insomniscope look",
             "guild-badge": "Guild badge",
             "explorer-hat": "Explorer hat",
-            "ribbon-bow": "Ribbon bow"
+            "ribbon-bow": "Ribbon bow",
+            "bloom-crown": "Bloom crown"
         },
         "bazaar": {
             "purse": "You have {{money}} Poké.",
@@ -4448,6 +4450,7 @@
                 "statue_dungeon": "Dungeon Statue",
                 "statue_friend": "Friendship Statue",
                 "weeds": "Weeds",
+                "weeds_clover": "Clover Weeds",
                 "flowers_daisy_wild": "Wild Daisy",
                 "flowers_tulip_wild": "Wild Tulip",
                 "flowers_pansy_wild": "Wild Pansy",
@@ -4701,7 +4704,11 @@
                 "tent_treecko": "Treecko Tent",
                 "tent_turtwig": "Turtwig Tent",
                 "cafe_juice_press": "Juice Press",
-                "tile_signal": "Signal Tile"
+                "tile_signal": "Signal Tile",
+                "bouquet_vase": "Vase Bouquet",
+                "bouquet_wrapped": "Wrapped Bouquet",
+                "wreath_flower": "Flower Wreath",
+                "wreath_ribbon": "Ribbon Wreath"
             },
             "sets": {
                 "cottage": "Woodland Cottage",

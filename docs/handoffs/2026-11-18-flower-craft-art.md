@@ -9,7 +9,7 @@ generate. Source: PixelLab, 2026-11-18.
 |---|---|---|---|
 | Bouquet | decor | `objects/Bouquet_Vase.None` (red, yellow, white, in a clay vase) and `objects/Bouquet_Wrapped.None` (paper wrap); icon `item/Bouquet.None.png` | 32×32, icon 16×16 |
 | Wreath | wall decor | `objects/Wreath_Flower.None` (mixed blooms) and `objects/Wreath_Ribbon.None` (pink and blue, with a bow); icon `item/Flower_Wreath.None.png` | 32×32, icon 16×16 |
-| Flower Crown | wardrobe, head | `docs/art/flowers-v2-wardrobe/Wear_Flower_Crown.None.png` | 16×16 |
+| Flower Crown | wardrobe, head | `docs/art/flowers-v2-wardrobe/Wear_Flower_Crown.None.png` (wired as the Bloom Crown: now `docs/art/wardrobe-src/Wear_Bloom_Crown.None.png`) | 16×16 |
 | Lucky Charm | trinket | `item/Lucky_Charm.None.png` | 16×16 |
 | Clover weeds | garden prop | `objects/Weeds_Clover.None` (a weed patch with a four-leaf clover in it) | 32×32 |
 
@@ -37,3 +37,5 @@ run `pnpm run emit:objects-manifest` to refresh the fixture.
   a Lucky Clover when pulled, so a player can see which patch is worth it.
 - English names and descriptions as keys in `public/i18n/en.json`; credit
   rows in the form the other PixelLab pieces use.
+
+Wired on 2026-11-18: `docs/handoffs/2026-11-18-flower-crafts.md`.

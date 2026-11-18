@@ -14,6 +14,7 @@ import {
     COMPOST_ITEM_ID,
     FLOWER_COLOURS,
     HONEY_ITEM_ID,
+    LUCKY_CHARM_ITEM_ID,
     LUCKY_CLOVER_ITEM_ID,
     SHOVEL_ITEM_ID,
     WEED_FIBER_ITEM_ID,
@@ -190,11 +191,12 @@ describe('crafting materials and tools (doc 53 §1)', () => {
     const tools = Object.values(ITEM_REGISTRY).filter(item => item.category === 'tool');
     const crafting = new Set([...materials, ...tools].map(item => item.id));
 
-    it('carries the 35 materials and 16 crafting tools, plus the three Watering Cans', () => {
+    it('carries the 35 materials and 16 crafting tools, plus the three Watering Cans and the Lucky Charm', () => {
         // 19 since doc 53 §1, crafting v2's stone, paper and dye, and the
         // garden's ten blooms, Compost, Lucky Clover and Honey (doc 31 v2).
         expect(materials).toHaveLength(35);
-        expect(tools).toHaveLength(19);
+        expect(tools).toHaveLength(20);
+        expect(ITEM_REGISTRY[LUCKY_CHARM_ITEM_ID]?.category).toBe('tool');
         expect(ITEM_REGISTRY[WATERING_CAN_ID].category).toBe('tool');
         expect(GARDEN_CAN_IDS).toEqual(['watering_can_copper', 'watering_can_gold']);
         for (const id of GARDEN_CAN_IDS) expect(ITEM_REGISTRY[id]?.category, id).toBe('tool');
@@ -264,9 +266,10 @@ describe('crafting materials and tools (doc 53 §1)', () => {
         }
         expect(describeItem(COMPOST_ITEM_ID)).toContain('one stage');
         for (const item of tools) expect(describeItem(item.id), item.id).toContain('never used up');
-        for (const id of [WATERING_CAN_ID, ...GARDEN_CAN_IDS, SHOVEL_ITEM_ID]) {
+        for (const id of [WATERING_CAN_ID, ...GARDEN_CAN_IDS, SHOVEL_ITEM_ID, LUCKY_CHARM_ITEM_ID]) {
             expect(describeItem(id), id).toContain('garden');
         }
+        expect(describeItem(LUCKY_CHARM_ITEM_ID)).toContain('likelier to breed');
     });
 });
 

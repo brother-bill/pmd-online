@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
-import { WEEDS_FURNITURE_ID, flowerColour } from '../../config/flower-genetics';
+import { WEEDS_CLOVER_FURNITURE_ID, flowerColour, isWeedsRow } from '../../config/flower-genetics';
 import {
     asFlower,
     crossGenes,
@@ -100,12 +100,29 @@ describe('friends, cans, residents and seasons raise the breed chance', () => {
         expect(rate(3000, trial(WINTER, WINTER_NEXT, { seasons: true }))).toBeLessThan(rate(3000, trial(WINTER, WINTER_NEXT, {})) - 0.02);
     });
 
+    it('lets a carried Lucky Charm help a little, and only when it is carried', () => {
+        // The same seeds draw the same numbers, so the charm's whole effect is
+        // the draws that land in its sliver above the base chance.
+        const trial = (luckyCharm: boolean) => (seed: number) =>
+            roll(yard([bloom('a', 2, 1, { wateredDay: SPRING }), bloom('b', 3, 1, { wateredDay: SPRING })]), SPRING, SPRING_NEXT, seed, {
+                luckyCharm,
+            }).events.some(e => e.kind === 'seeded');
+        const plain = rate(4000, trial(false));
+        const charmed = rate(4000, trial(true));
+        const lift = BALANCE.gardenV2.luckyCharmBreedBonus;
+        expect(charmed - plain).toBeGreaterThan(lift * 0.5);
+        expect(charmed - plain).toBeLessThan(lift * 1.5);
+        // Off, it is not there at all: the roll is D4's draw for draw.
+        const room = yard([bloom('a', 2, 1, { wateredDay: SPRING }), bloom('b', 3, 1, { wateredDay: SPRING })]);
+        expect(roll(room, SPRING, SPRING_NEXT, 9, { luckyCharm: false })).toEqual(roll(room, SPRING, SPRING_NEXT, 9));
+    });
+
     it('never stacks past the cap', () => {
         const all = { a: { day: SPRING, can: 2, visitors: ['x', 'y', 'z'] } };
         const bugs = gardenHelpers([{ species: 'Ledyba', types: ['Bug'] }, { species: 'Scyther', types: ['Bug'] }]);
         const capped = rate(4000, seed =>
             roll(yard([bloom('a', 2, 1, { wateredDay: SPRING }), bloom('b', 3, 1, { wateredDay: SPRING })]), SPRING, SPRING_NEXT, seed, {
-                tended: all, helpers: bugs, seasons: true,
+                tended: all, helpers: bugs, seasons: true, luckyCharm: true,
             }).events.some(e => e.kind === 'seeded'));
         expect(capped).toBeLessThan(BALANCE.gardenV2.breedChanceCap + 0.04);
     });
@@ -222,7 +239,7 @@ describe('weeds in a neglected bed', () => {
     it('sprout beside a flower left dry, on a free cell, about as often as the knob says', () => {
         const sprouted = rate(3000, seed => {
             const result = roll(neglected(), SPRING, SPRING_NEXT, seed, { weeds: true });
-            const weeds = result.room.placed.filter(p => p.furnitureId === WEEDS_FURNITURE_ID);
+            const weeds = result.room.placed.filter(p => isWeedsRow(p.furnitureId));
             expect(weeds.length).toBeLessThanOrEqual(BALANCE.gardenV2.weeds.perRoomPerDay);
             for (const weed of weeds) {
                 expect(Math.abs(weed.x - 3)).toBeLessThanOrEqual(1);
@@ -250,6 +267,35 @@ describe('weeds in a neglected bed', () => {
             expect(roll(neglected(), SPRING, SPRING_NEXT, seed, { weeds: true }))
                 .toEqual(roll(neglected(), SPRING, SPRING_NEXT, seed, { weeds: true }));
         }
+    });
+
+    it('come up as a clover patch about as often as the knob says, twice as often in autumn', () => {
+        // The clover is decided when the patch comes up and drawn on it, so a
+        // player can see which patch is worth pulling.
+        const AUTUMN = '2026-10-10';
+        const AUTUMN_NEXT = '2026-10-11';
+        const clovers = (from: string, to: string, dry: string) => {
+            let patches = 0;
+            let clover = 0;
+            for (let seed = 1; seed <= 12000; seed++) {
+                const result = roll(yard([bloom('a', 3, 1, { wateredDay: dry })]), from, to, seed, { weeds: true, seasons: true });
+                for (const event of result.events.filter(e => e.kind === 'weeds')) {
+                    patches++;
+                    const patch = result.room.placed.find(p => p.instanceId === event.instanceId)!;
+                    expect(patch.furnitureId === WEEDS_CLOVER_FURNITURE_ID, `seed ${seed}`).toBe(event.clover === true);
+                    if (event.clover) clover++;
+                }
+            }
+            return clover / patches;
+        };
+        const odds = BALANCE.gardenV2.weeds.luckyCloverChance;
+        const spring = clovers(SPRING, SPRING_NEXT, '2026-04-08');
+        expect(spring).toBeGreaterThan(odds * 0.6);
+        expect(spring).toBeLessThan(odds * 1.4);
+        const autumn = clovers(AUTUMN, AUTUMN_NEXT, '2026-10-08');
+        const autumnOdds = odds * BALANCE.gardenV2.seasons.autumn.cloverFactor;
+        expect(autumn).toBeGreaterThan(autumnOdds * 0.7);
+        expect(autumn).toBeLessThan(autumnOdds * 1.3);
     });
 });
 
