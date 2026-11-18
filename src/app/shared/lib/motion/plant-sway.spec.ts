@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../../../../shared/config/balance.config';
+import { BALANCE } from '../../config/balance.config';
 import { bakeShearFrames, gustAt, packShearSheets, plantMotion, plantShift, rustleShift, shearFrameIndex, shearOffset } from './plant-sway';
 
 /**

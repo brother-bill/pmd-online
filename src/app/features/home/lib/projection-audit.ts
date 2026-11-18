@@ -660,6 +660,7 @@ export const NOT_A_BOX: Readonly<Record<string, string>> = {
     mission_board: 'a board on posts',
     outlaw_board: 'a board on posts',
     cafe_menu_board: 'an easel board',
+    pelipper_post_box: 'a Pelipper on a post: round, with no top face',
 };
 
 /**

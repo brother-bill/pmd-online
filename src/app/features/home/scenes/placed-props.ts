@@ -33,6 +33,16 @@ import {
 } from '../lib/flower-strip';
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import { registerDistrictArt } from '../../../core/scenes/district-kit/district-lighting';
+import { DISTRICT_LIGHTING_DEPTHS } from '../../../core/scenes/district-kit/district-plumbing';
+import type { LightingTarget } from '../../../shared/lib/lighting/lighting.types';
+import { furnitureBloom } from '../lib/furniture-glow';
+import {
+    flowerStripSwayFrameName,
+    flowerStripSways,
+    flowerStripSwayWidth,
+    flowerSwayMotion,
+} from '../lib/flower-strip-sway';
+import type { FlowerStripSway } from './flower-strip-sway';
 
 /**
  * Draw ONE placed piece (design doc 31 §2.3, ticket D2).
@@ -114,6 +124,35 @@ export interface PlacedPropOptions {
      * on it, a flower without it is simply a flower.
      */
     glintArt?: { texture: string; frame: string } | null;
+    /**
+     * The scene's flower sway driver. Absent: a strip bed draws still, as
+     * it did before the sway (a spec, a scene with no update to drive it).
+     */
+    flowerSway?: FlowerStripSway;
+}
+
+/**
+ * The display name a placed piece's own sprite carries, so the scene can
+ * find the one it means (a rung bell sways) without holding every piece.
+ */
+export function placedPropName(item: Pick<PlacedItem, 'instanceId'>): string {
+    return `placed:${item.instanceId}`;
+}
+
+/**
+ * What a piece's sprite hands the outdoor lighting: the art's tint, and for
+ * a piece that gives light (`FurnitureDef.emissive`) the shared bloom, on
+ * the ground band under the props, in the piece's color and size.
+ */
+export function placedPropLighting(
+    def: FurnitureDef,
+    sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite,
+    box: { h: number; feet: number },
+): LightingTarget {
+    const bloom = furnitureBloom(def, box);
+    return bloom
+        ? { sprite, kind: 'actor', emissive: true, lightDepth: DISTRICT_LIGHTING_DEPTHS.groundLight, bloom }
+        : { sprite, kind: 'actor' };
 }
 
 /**
@@ -198,9 +237,10 @@ export function drawPlacedItem(
             phase: cellPhase(item.x, item.y),
             reducedMotion: options.reducedMotion || look?.still,
         });
+        sprite.name = placedPropName(item);
         // Capture the flower's semantic tint before outdoor lighting composes
         // it. Sprite destruction releases the registration on every redraw.
-        registerDistrictArt(scene, { sprite, kind: 'actor' });
+        registerDistrictArt(scene, placedPropLighting(def, sprite, box));
         out.push(sprite);
         if (look?.damp) out.push(...drawWaterMark(options, box, depth, look.glint));
         if (look?.radiant) {
@@ -226,9 +266,10 @@ export function drawPlacedItem(
         // A square piece turned reuses the same art mirrored; a non-square
         // one never mirrors (`propDrawBox`).
         if (box.flipX) sprite.setFlipX(true);
+        sprite.name = placedPropName(item);
         // Only the artwork participates: existing shadows and readable
         // placeholder labels stay outside the district lighting pass.
-        registerDistrictArt(scene, { sprite, kind: 'actor' });
+        registerDistrictArt(scene, placedPropLighting(def, sprite, box));
         out.push(sprite);
         return out;
     }
@@ -301,6 +342,12 @@ export function drawPlacedItem(
  * frame over it (seed and sprout have none), the water mark, and the radiant
  * sparkle. Both frames share one feet-anchored box (`flowerStripBox`), so the
  * petals land on the stem they were drawn for.
+ *
+ * With a sway driver, a bed that sways (not a seed, not a wilt) draws both
+ * from their baked sway sheets instead and joins the driver as one plant:
+ * the two images take the same shear frame every tick. A sway frame is the
+ * strip frame with clear px either side, so it draws that much wider about
+ * the same bottom middle, and its rest frame is the still picture exactly.
  */
 function drawFlowerStrip(
     options: PlacedPropOptions,
@@ -312,24 +359,40 @@ function drawFlowerStrip(
 ): Phaser.GameObjects.GameObject[] {
     const { scene } = options;
     const box = flowerStripBox(def, item, options.origin);
-    const frame = flowerStripFrameName(flowerStripFrame(look.stage));
+    const stage = flowerStripFrame(look.stage);
+    const frame = flowerStripFrameName(stage);
+    const petals = flowerStripHasPetals(look.stage) && scene.textures.exists(strip.petals);
+    const sway = flowerStripSways(look) ? options.flowerSway : undefined;
+    const baseSway = sway?.texture(strip.base) ?? null;
+    const petalsSway = baseSway && petals ? sway?.texture(strip.petals) ?? null : null;
+    const swaying = baseSway !== null && (!petals || petalsSway !== null);
     const out: Phaser.GameObjects.GameObject[] = [];
-    const layer = (key: string, tint: number | null, at: number): void => {
-        ensureFlowerStripFrames(scene.textures.get(key));
-        const image = scene.add
-            .image(box.x, box.y, key, frame)
-            .setOrigin(0.5, 1)
-            .setDisplaySize(box.size, box.size)
-            .setDepth(at);
+    const swayImages: Phaser.GameObjects.Image[] = [];
+    const layer = (key: string, swayKey: string | null, tint: number | null, at: number): void => {
+        let image: Phaser.GameObjects.Image;
+        if (swaying && swayKey) {
+            image = scene.add
+                .image(box.x, box.y, swayKey, flowerStripSwayFrameName(stage, 0))
+                .setOrigin(0.5, 1)
+                .setDisplaySize(flowerStripSwayWidth(box.size), box.size)
+                .setDepth(at);
+            swayImages.push(image);
+        } else {
+            ensureFlowerStripFrames(scene.textures.get(key));
+            image = scene.add
+                .image(box.x, box.y, key, frame)
+                .setOrigin(0.5, 1)
+                .setDisplaySize(box.size, box.size)
+                .setDepth(at);
+        }
         if (tint !== null) image.setTint(tint);
         // The semantic tint is captured before outdoor lighting composes it.
         registerDistrictArt(scene, { sprite: image, kind: 'actor' });
         out.push(image);
     };
-    layer(strip.base, null, depth);
-    if (flowerStripHasPetals(look.stage) && scene.textures.exists(strip.petals)) {
-        layer(strip.petals, look.tint, depth + 0.0005);
-    }
+    layer(strip.base, baseSway, null, depth);
+    if (petals) layer(strip.petals, petalsSway, look.tint, depth + 0.0005);
+    if (sway && swayImages.length) sway.add(swayImages, stage, flowerSwayMotion(item), box.x);
     const markBox = { x: box.x, y: box.y, w: box.size, h: box.size, feet: box.feet };
     if (look.damp) out.push(...drawWaterMark(options, markBox, depth, look.glint));
     if (look.radiant) out.push(drawRadiantSparkle(scene, radiantSparkleSpot(markBox), depth));

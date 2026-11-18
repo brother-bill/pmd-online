@@ -8,6 +8,7 @@ import {
 } from '../../../shared/lib/home-draw/furniture-draw';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { drawPlacedItem, type ShadowArt } from './placed-props';
+import type { FlowerStripSway } from './flower-strip-sway';
 
 /**
  * The yard, drawn on the outdoor map (design doc 31 §2.3, ticket D2).
@@ -60,6 +61,8 @@ export interface YardSetOptions {
      */
     gardenDay?: () => string | undefined;
     glintArt?: () => { texture: string; frame: string } | null;
+    /** The scene's flower sway driver (`flower-strip-sway.ts`); absent, beds stand still. */
+    flowerSway?: FlowerStripSway;
 }
 
 export interface YardSet {
@@ -182,6 +185,7 @@ export function buildYardSet(options: YardSetOptions): YardSet {
                     labelDepth: YARD_LABEL_DEPTH,
                     gardenDay: options.gardenDay?.(),
                     glintArt: options.glintArt?.(),
+                    flowerSway: options.flowerSway,
                 }),
             );
         }

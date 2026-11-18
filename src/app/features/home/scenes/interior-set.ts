@@ -41,6 +41,7 @@ import type { ResolvedHouseVisual } from '../lib/house-visual';
 import { registerDistrictArt } from '../../../core/scenes/district-kit/district-lighting';
 import type { HouseVisualMounts } from './house-visual-controller';
 import { drawPlacedItem, type ShadowArt } from './placed-props';
+import type { FlowerStripSway } from './flower-strip-sway';
 import { plotStructureTarget } from './plot-lighting';
 
 /**
@@ -222,6 +223,8 @@ export interface InteriorSetOptions {
      */
     gardenDay?: () => string | undefined;
     glintArt?: () => { texture: string; frame: string } | null;
+    /** The scene's flower sway driver (`flower-strip-sway.ts`); absent, beds stand still. */
+    flowerSway?: FlowerStripSway;
     /**
      * What the YARD stands on (owner playtest 2026-10-07), read at every draw
      * of the yard and never of a room. Optional only for the rooms: a yard
@@ -686,6 +689,7 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
                 labelDepth: DEPTH.label,
                 gardenDay: options.gardenDay?.(),
                 glintArt: options.glintArt?.(),
+                flowerSway: options.flowerSway,
             }),
         );
     };

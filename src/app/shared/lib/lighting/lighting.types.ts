@@ -65,6 +65,18 @@ export interface AuthoredNight {
     /** The night frame for the day frame on screen; undefined for none. */
     frameFor(dayFrame: string): string | undefined;
 }
+/** How one emissive target's bloom draws (`LightingTarget.bloom`). */
+export interface BloomStyle {
+    /** The light's RGB, filled into the shared glow's falloff. Absent: the glow's own warm color. */
+    readonly color?: number;
+    /** Drawn size, world px. */
+    readonly width: number;
+    readonly height: number;
+    /** World px above the sprite's origin the light centers on. */
+    readonly lift?: number;
+    /** Holds still at the hour's strength: no pulse or flicker (a statue's glow, not a flame). */
+    readonly steady?: boolean;
+}
 export interface LightingTarget {
     readonly sprite: LightingSprite;
     /** Painted/animated surfaces bake once. Actors and decorations use composed tint. */
@@ -76,6 +88,12 @@ export interface LightingTarget {
     /** Ampharos and other authored actor lights share the window emission threshold. */
     readonly emissive?: boolean;
     readonly lightDepth?: number;
+    /**
+     * An emissive target's own light. Absent: the shared bloom
+     * (`BALANCE.lighting.glow`'s size and warm color, on the sprite's origin,
+     * breathing with the hour's pulse and flicker).
+     */
+    readonly bloom?: BloomStyle;
     /**
      * Surfaces only. When its texture is loaded and maps the frame on screen,
      * this replaces the generated dusk bake, window masks and bloom: the art

@@ -1,6 +1,6 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
-import { BALANCE } from '../../../../shared/config/balance.config';
-import { clamp01 } from '../../../../shared/lib/util/clamp';
+import { BALANCE } from '../../config/balance.config';
+import { clamp01 } from '../util/clamp';
 
 /**
  * Plants that sway one by one (owner 2026-10-23, square v5: "it's like they
@@ -28,7 +28,9 @@ import { clamp01 } from '../../../../shared/lib/util/clamp';
  * costs a `setFrame` when a plant's offset changes. Reduced motion holds
  * every plant on its rest frame.
  *
- * Phaser-free: a spec pins every number. `plant-sway-layer.ts` draws it.
+ * Phaser-free: a spec pins every number. Two drawers: the square's
+ * plants (`features/town/lib/ambient/plant-sway-layer.ts`) and the home
+ * garden's stage-strip beds (`features/home/lib/flower-strip-sway.ts`).
  */
 
 export type PlantSwayKind = 'flower' | 'bush' | 'tuft';

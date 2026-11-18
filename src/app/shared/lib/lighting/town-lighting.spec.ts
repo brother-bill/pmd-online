@@ -6,6 +6,7 @@ import { lightingCache } from './lighting-textures';
 import { castShadowVector, softShadowPixels, sunShadowStrength } from './soft-shadow';
 import { BALANCE } from '../../config/balance.config';
 import { newYorkTime } from '../../../../testing/civil-time';
+import { PHASER_TINT_MODES } from '../../../../testing/phaser.mock';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock({
     Scenes: { Events: { POST_UPDATE: 'postupdate', SLEEP: 'sleep', PAUSE: 'pause', WAKE: 'wake', RESUME: 'resume', SHUTDOWN: 'shutdown', DESTROY: 'destroy' } },
@@ -117,6 +118,33 @@ describe('scene-owned outdoor lighting', () => {
         expect(draws.find(draw => draw.depth === 2)?.alpha).toBe(1);
         expect(draws.find(draw => draw.depth === 5)?.alpha).toBe(1);
         expect(draws.find(draw => draw.depth === 6)?.alpha).toBe(1);
+        controller.destroy(); lightingCache(scene.textures).destroy();
+    });
+    it('draws an emissive target\'s own bloom: its color filled in, its size, lifted, and steady when asked', async () => {
+        fakeCanvas();
+        const { scene, draws } = sceneFixture();
+        const flame = new LightingSpriteFixture(), statue = new LightingSpriteFixture();
+        const controller = new TownLighting(scene);
+        controller.register({ kind: 'actor', sprite: flame.asSprite(), emissive: true, lightDepth: 5,
+            bloom: { color: 0xff9a3c, width: 40, height: 28, lift: 9 } });
+        controller.register({ kind: 'actor', sprite: statue.asSprite(), emissive: true, lightDepth: 5,
+            bloom: { color: 0xb8a0ff, width: 30, height: 21, steady: true } });
+        await settled();
+        const [flameBloom, statueBloom] = draws.filter(draw => draw.depth === 5);
+        expect([flameBloom.width, flameBloom.height]).toEqual([40, 28]);
+        expect(flameBloom.tintTopLeft).toBe(0xff9a3c);
+        expect(flameBloom.tintMode).toBe(PHASER_TINT_MODES.FILL);
+        expect(statueBloom.tintTopLeft).toBe(0xb8a0ff);
+        const night = { ...lightingAtMinute(1260), lightModulation: 0.5 };
+        controller.update(night);
+        // Lifted off the sprite's origin; the flame breathes with the hour, the statue does not.
+        expect([flameBloom.x, flameBloom.y]).toEqual([flame.x, flame.y - 9]);
+        expect(statueBloom.y).toBe(statue.y);
+        expect(flameBloom.alpha).toBeCloseTo(night.emissiveStrength * 0.5);
+        expect(statueBloom.alpha).toBeCloseTo(night.emissiveStrength);
+        controller.update(lightingAtMinute(720));
+        expect(flameBloom.alpha).toBe(0);
+        expect(statueBloom.alpha).toBe(0);
         controller.destroy(); lightingCache(scene.textures).destroy();
     });
     it('casts each authored footprint as one feathered image, capped, faded with dusk and gone at night', async () => {

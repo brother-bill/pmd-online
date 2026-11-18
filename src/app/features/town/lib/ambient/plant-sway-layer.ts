@@ -3,8 +3,8 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { SceneLoadCancelled, SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
 import { RustleTracker } from './ambient-anims';
 import type { RustleBody } from './ambient-anims';
-import { bakeShearFrames, packShearSheets, plantMotion, plantShift, shearFrameIndex } from './plant-sway';
-import type { PlantMotion, PlantSwayKind } from './plant-sway';
+import { bakeShearFrames, packShearSheets, plantMotion, plantShift, shearFrameIndex } from '../../../../shared/lib/motion/plant-sway';
+import type { PlantMotion, PlantSwayKind } from '../../../../shared/lib/motion/plant-sway';
 
 /** One plant, as a map's contract places it. */
 export interface PlantSwayDef {

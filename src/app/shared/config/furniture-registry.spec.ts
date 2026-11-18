@@ -407,7 +407,12 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
             expect(byCategory('storage').sort())
                 .toEqual(['apple_display', 'gummi_jar_shelf', 'kecleon_wares_crate', 'treasure_chest_deluxe']);
             expect(Object.fromEntries(v2.filter(def => def.interact).map(def => [def.id, def.interact])))
-                .toEqual({ treasure_chest_deluxe: 'chest', outlaw_board: 'read' });
+                .toEqual({
+                    treasure_chest_deluxe: 'chest', outlaw_board: 'read',
+                    // The follow-ups (2026-11-18): a bell to ring, a rock for storage, two pieces to read.
+                    chimecho_bell_stand: 'ring', kangaskhan_rock: 'storage',
+                    expedition_map_wall: 'read', pelipper_post_box: 'read',
+                });
             for (const def of v2.filter(def => def.layer === 'wall')) expect(def.outdoors, def.id).toBeUndefined();
         });
 
