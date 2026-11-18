@@ -585,7 +585,16 @@ export class BaseScene extends Scene {
      * target lifts it once its `onCreate` has settled (`liftCurtain`).
      */
     protected transitionToKey(target: string, data?: object): void {
-        this.beginCurtain(target, data);
+        // Never no data. Phaser's `Systems.start(data)` replaces
+        // `settings.data` only when it is given some, so a scene entered with
+        // none ran its `init` on whatever it was LAST entered with. The square
+        // sends an owed save to the beach with no data, and after the map
+        // browser had previewed the beach on that page the plea opened as a
+        // preview: stage only, no cast, no first line (tutorial-rescue, the
+        // operator's --repeat-each=5 run of 2026-11-18). Retry restarts with
+        // the same object, for the same reason.
+        const handoff = data ?? {};
+        this.beginCurtain(target, handoff);
         clearStaleIncomingTransition(this.scene.manager?.getScene(target));
         const started = this.scene.transition({
             target,
@@ -593,7 +602,7 @@ export class BaseScene extends Scene {
             moveAbove: true,
             // "false" triggers this scene's shutdown event (not destroy)
             remove: false,
-            data,
+            data: handoff,
         });
         // Phaser refuses a handoff to a scene already running or mid-way in,
         // and to anywhere while this one is already leaving. A target still

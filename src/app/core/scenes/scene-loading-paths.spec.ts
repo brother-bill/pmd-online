@@ -266,6 +266,18 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
         expect(restarts).toEqual([{ key: Scenes.DistrictNorth, data: { from: 'north' } }]);
     });
 
+    it('a handoff with no data hands Phaser an empty object, never undefined, and Retry the same', () => {
+        // Phaser's Systems.start keeps the LAST entry's data when given none:
+        // the square's plea opened the beach as the map browser's preview.
+        const hub = scene(Room, Scenes.HubWorld);
+        hub.go(Scenes.BeachIntro);
+        const transition = (hub as unknown as { scene: { transition: { mock: { calls: [{ data: unknown }][] } } } })
+            .scene.transition;
+        expect(transition.mock.calls[0][0].data).toEqual({});
+        loading.retry();
+        expect(restarts).toEqual([{ key: Scenes.BeachIntro, data: {} }]);
+    });
+
     it('the target lifts it once its onCreate settles, not before', async () => {
         scene(Room, Scenes.HubWorld).go(Scenes.Plot);
         const plot = scene(Room, Scenes.Plot);
