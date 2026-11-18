@@ -19,7 +19,7 @@ import type { DungeonEntity, TurnEngineContext } from '../turn-system/entity-typ
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
-import { emptyDojoRecord } from '../../../../shared/lib/records/dojo-tickets';
+import { emptyDojoRecord, sparTally } from '../../../../shared/lib/records/dojo-tickets';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdTownRecords } from '../../../../core/services/database/database.service';
 import { getDojoBout, getDojoRuleset } from '../../../../shared/config/dojo/dojo.config';
@@ -478,6 +478,32 @@ describe('a dojo bout persists only its own records', () => {
         expect(dojo.clears).toEqual({});
         expect(dojo.marowakResident).toBe(false);
         expect(new Set(touched)).toEqual(new Set(['townRecords:read', 'townRecords:write']));
+    });
+
+    it('a lost maze is not a spar game: the spar record stays at 0', async () => {
+        const { save, read } = makeSave();
+        await makeService(save).recordDojoOutcome('loss');
+        expect(sparTally(read().dojo!)).toEqual({ wins: 0, losses: 0, draws: 0 });
+    });
+
+    it('a spar game pays like any outcome and counts on the spar record, past the cap too', async () => {
+        const { save, read } = makeSave();
+        const service = makeService(save);
+        const bout = getDojoBout('marowak-first')!;
+
+        expect(await service.recordSparOutcome('win')).toEqual({
+            ticketsEarned: BALANCE.dojoTicketsPerWin,
+            ticketsCapped: 0,
+        });
+        expect(sparTally(read().dojo!)).toEqual({ wins: 1, losses: 0, draws: 0 });
+
+        // Fill the day's cap; the record still counts every game played.
+        const wins = Math.ceil(BALANCE.dojoTicketCapPerDay / BALANCE.dojoTicketsPerWin);
+        for (let i = 0; i < wins; i++) await service.recordDojoWin(bout);
+        expect((await service.recordSparOutcome('loss')).ticketsEarned).toBe(0);
+        await service.recordSparOutcome('draw');
+        expect(sparTally(read().dojo!)).toEqual({ wins: 1, losses: 1, draws: 1 });
+        expect(read().dojo!.tickets).toBe(BALANCE.dojoTicketCapPerDay);
     });
 
     it('a loss pays into the one daily cap a win fills', async () => {

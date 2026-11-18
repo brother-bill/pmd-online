@@ -117,9 +117,11 @@ describe('Act 3: Not Chosen. Called. on the registry (doc 70 §1)', () => {
         }
     });
 
-    it('opens the act on the square: the stutter after the Kecleon dinner, then the Refrain', () => {
+    it('opens the act on the square: the stutter, then the Refrain', () => {
+        // The stutter needs only the act card: the Kecleon dinner is optional
+        // (a customer's, which outranks it; act2-epilogue.spec.ts).
         const start = snapshotWith(['act2.complete']);
-        expect(playableBeats(ACT3_CAMPAIGN, start).map(b => b.id)).toEqual([]);
+        expect(playableBeats(ACT3_CAMPAIGN, start).map(b => b.id)).toEqual(['act3.square-skips']);
         const dinner = snapshotWith(['act2.complete', 'act2.epilogue.kecleon-dinner']);
         expect(playableBeats(ACT3_CAMPAIGN, dinner).map(b => b.id)).toEqual(['act3.square-skips']);
         const skipped = snapshotWith(['act2.complete', 'act2.epilogue.kecleon-dinner', 'act3.square-skips']);

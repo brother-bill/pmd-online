@@ -7,13 +7,16 @@ personality archetypes of quirky traits." Lines were read from
 `features/story/config/story-quests.ts` and the Act 1 cutscenes at `6b333e6f`. Keys
 are named rather than line numbers, because en.json moves._
 
-**Status (2026-11-03): current, partly stale.** The rows are the cast's
+**Status (2026-11-18): current, partly stale.** The rows are the cast's
 contract and stand. Stale and corrected on 2026-11-03: Mewtwo is the Western
 Cave Keeper, not the act's end (Lugia is the finale); the Partner's Anthony
 grudge (§2) has no shipped line, since the Anthony question now belongs to
-the Snubbull neighbor; §6's C4 and C5 are fixed. Still open: R1 (the Bidoof
-gate, `hub-chatter.ts`), C1, C2, C3 and C6 (checked in `en.json` on
-2026-11-03).
+the Snubbull neighbor; §6's C4 and C5 are fixed. Closed on 2026-11-18: R1
+(the Bidoof gate in `hub-chatter.ts`, plus a `take` entry), and with it all
+six §6 collisions, since C1, C2, C3 and C6 were re-voiced in `en.json` (R2,
+R3). That pass was English only (the owner's polish rule of 2026-11-18): the
+es and ja strings of those keys are stale until a translation pass, and
+`bidoof-savings-taken` has no es or ja row yet.
 
 **Update 2026-10-13:** #845 keyed all quest-giver dialogue in the three
 i18n packs. The inline-English findings below describe the audited
@@ -56,7 +59,7 @@ shared line.
 | **Quirk** | Keeps count of the days since the bell went quiet ("Day nineteen") and pretends it's for no reason |
 | **Tic** | **"I've decided."** Stubbornness stated as a fact of nature |
 | **Lines** | "We're taking the apple job. I've decided. The apples have decided too." · "You're not Anthony. I checked. Twice. I'll check again tomorrow." |
-| **Contradicted by / missing** | Nothing contradicts the voice. `story.chatter.bidoof-handed-back.3` gives Chansey "I decided." (§6 C6). No per-line tic is keyed anywhere yet |
+| **Contradicted by / missing** | Nothing contradicts the voice. (`story.chatter.bidoof-handed-back.3` gave Chansey "I decided." until 2026-11-18, §6 C6.) No per-line tic is keyed anywhere yet |
 
 ### §2.1 Line-level tics (the 16 starter lines)
 
@@ -94,7 +97,7 @@ match (§4, §5).
 
 | Who | Archetype | Want | Grudge | Quirk | Tic | Two lines | Contradicted by / missing |
 |---|---|---|---|---|---|---|---|
-| **Bidoof** (gang leader, Tiny Woods boss) | Menacing, ineffective, loyal past reason | To be taken seriously, and to *invest* | Meltan, for copying the bit (Act 6, doc 20 §4.2) | Carries its life savings into battle, just in case | Gives everyone a **business title**: "business associate", "my partner in commerce" | "PREPARE TO— oh. It's my business associate. Hello, associate." · "The fund is up four Poké. I found them. That's growth." | The boss uses the shared `story.guardian.*` template, which has no Bidoof voice before the outro. `bidoof-business-partner` is gated on `take`, but the partnership only exists after `refuse` (§7 R1) |
+| **Bidoof** (gang leader, Tiny Woods boss) | Menacing, ineffective, loyal past reason | To be taken seriously, and to *invest* | Meltan, for copying the bit (Act 6, doc 20 §4.2) | Carries its life savings into battle, just in case | Gives everyone a **business title**: "business associate", "my partner in commerce" | "PREPARE TO— oh. It's my business associate. Hello, associate." · "The fund is up four Poké. I found them. That's growth." | The boss uses the shared `story.guardian.*` template, which has no Bidoof voice before the outro. `bidoof-business-partner` was gated on `take`, though the partnership only exists after `refuse`. Fixed 2026-11-18: it fires on `refuse`, and `bidoof-savings-taken` is the `take` branch (§7 R1) |
 | **Mewtwo** (Western Cave's Keeper; Lugia is the act finale) | Cold, exact, curious despite itself | To learn whether a summons is ever worth its price | Its makers, every face, and whoever "called" the hero | Hovers just off the floor and never sits | **"Interesting."** as the full reply to anything it didn't predict | "You brought a bag of apples to a duel. …Interesting." · "I counted your steps. You took the scared ones twice." | ~~`story.act1.mewtwo.hook.1` "small one" is Whiscash's (§6 C4).~~ Fixed. "Did it just give us homework?" (`mewtwo.after.1`) is the partner's, and it's good |
 | **Lugia** (Refrain-keeper) | Ancient, grieving guardian, half-asleep | The sea to remember it is the sea | Noise: anything that walks loudly over water | Hums under every line, even angry ones | Names things **by their song**: "your song", "the sea's Refrain", "a small song walking" | "Your song is very loud for its size." · "Hush. The water is on the second verse." | ~~`lugia.aftermath.6` "…Listen." is Tyranitar's (§6 C5).~~ Fixed: that line is now the Partner's act-closing line. The rest fits. No jokes in its scene, under doc 13 §12 rule 7 |
 | **Alakazam** (Team Alakazam leader) | Cryptic celebrity who leaves mid-scene | To find where the Silence starts | Being asked to explain, and Charizard's volume | Stirs tea with a floating spoon while it talks (it has five more) | **Leaves.** Every scene ends "Time to go." and a flash | "That forest has gone quiet. Quieter than a forest should be. …Time to go." · "Questions are for teams with time. Time to go." | Nothing. `story.act1.alakazam.*` is already in voice |
@@ -108,20 +111,20 @@ match (§4, §5).
 
 | Who | Archetype | Want | Grudge | Quirk | Tic | Two lines | Contradicted by / missing |
 |---|---|---|---|---|---|---|---|
-| **Kecleon, green** (`shop`, provisions) | Loud, cheerful grief-itemizer | His brother to stop underselling Oran Berries | His brother. Daily | Changes color when a customer haggles (PMD's Kecleon tell) | **Says the price twice**: "Eighty. …Eighty." | "That's eighty. Eighty. Not seventy-five, whatever *he* says." · "MARKET DAY! Everything eighty! As usual! But LOUDER!" | `square.post.hint` "I'll run it — properly" borrows Manaphy's word (§6 C3) |
+| **Kecleon, green** (`shop`, provisions) | Loud, cheerful grief-itemizer | His brother to stop underselling Oran Berries | His brother. Daily | Changes color when a customer haggles (PMD's Kecleon tell) | **Says the price twice**: "Eighty. …Eighty." | "That's eighty. Eighty. Not seventy-five, whatever *he* says." · "MARKET DAY! Everything eighty! As usual! But LOUDER!" | Nothing. (`square.post.hint` borrowed Manaphy's "properly" until 2026-11-18, §6 C3; it says the price twice now) |
 | **Kecleon, purple** (`tmshop`, TMs) | Dry family intellectual | To be asked a question he can't answer | "Berry populism" | Reads the TM label before he sells it, every time | **"A ___ is a decision."** aphorisms | "A TM is a decision. A berry is a snack." · "Nobody thinks about that. I think about that." | Nothing |
 | **Kecleon, stones** (`megashop`) | Strongman of the family | Someone strong enough to carry a stone out | His brothers, who can't lift his stock | Flexes after every sale | **"Very rare, very heavy."** about everything | "Mega Stone. Very rare, very heavy. Lift with the knees." · "A berry? Very rare? No. Very heavy? No. Next." | Nothing yet. Two lines only (`kecleon-stones`) |
-| **Kecleon, wares** (`wareshop`) | Territorial home decorator, a cousin | His rugs left alone | Berries on his rugs | Arranges the rugs by mood | **Dates every grievance by weekday**: "I remember Tuesday" | "That rug has been there since Tuesday. Respect Tuesday." · "Berries on a rug on a Thursday. Unbelievable." | `kecleon-rugs.2` "Notice the difference." is also Marowak's (§6 C2). Line 2 is green Kecleon's and may stay. Change Marowak's |
-| **Kangaskhan** (`storage`) | Warm, absolute, professionally discreet | Nothing. She has everything | Nobody, which unnerves the town | Keeps the thing you need in her pouch before you ask | **"Third shelf."** and the one-syllable **"Mm."** | "Third shelf. It has always been the third shelf." · "Mm." | Her storage notices say "dear", which is Chansey's tic: `storage.notice.vaultFull`, `storage.notice.bagFull`, `bag.sticky.cantDeposit`, `square.charter.5` (§6 C1). As the fallback witness, she'd shout `act1.alakazam.react.1` (§7 R8) |
-| **Chansey** (`team`, the Register) | Bureaucratic sincerity, amplified | Your paperwork. Correct | Teams who renumber their roster mid-week | Hands you a carbon copy of everything, including this | **"Form ___, dear."** Every form has a number, and "dear" is hers alone | "Form 4-B, dear. You did it. I'd like a second one." · "You renumbered. Mid-week. I'm not angry, dear. I'm filing." | `square.plot.soon` runs to six sentences (owner's never-verbose rule). "I decided." in `bidoof-handed-back.3` is the partner's tic (§6 C6) |
+| **Kecleon, wares** (`wareshop`) | Territorial home decorator, a cousin | His rugs left alone | Berries on his rugs | Arranges the rugs by mood | **Dates every grievance by weekday**: "I remember Tuesday" | "That rug has been there since Tuesday. Respect Tuesday." · "Berries on a rug on a Thursday. Unbelievable." | Nothing. (`marowak-bow.2` borrowed "Notice the difference." until 2026-11-18, §6 C2; `kecleon-rugs.2` keeps it) |
+| **Kangaskhan** (`storage`) | Warm, absolute, professionally discreet | Nothing. She has everything | Nobody, which unnerves the town | Keeps the thing you need in her pouch before you ask | **"Third shelf."** and the one-syllable **"Mm."** | "Third shelf. It has always been the third shelf." · "Mm." | Her storage notices said "dear", Chansey's tic, until 2026-11-18 (§6 C1): `storage.notice.vaultFull`, `storage.notice.bagFull`, `bag.sticky.cantDeposit` and `square.charter.5` are "Mm."/shelf lines now. As the fallback witness, she'd shout `act1.alakazam.react.1` (§7 R8) |
+| **Chansey** (`team`, the Register) | Bureaucratic sincerity, amplified | Your paperwork. Correct | Teams who renumber their roster mid-week | Hands you a carbon copy of everything, including this | **"Form ___, dear."** Every form has a number, and "dear" is hers alone | "Form 4-B, dear. You did it. I'd like a second one." · "You renumbered. Mid-week. I'm not angry, dear. I'm filing." | `square.plot.soon` runs to six sentences (owner's never-verbose rule). `bidoof-handed-back.3` said the partner's "I decided." until 2026-11-18; it is "Form 12-C, dear: a credit. Filed." now (§6 C6) |
 | **Persian** (`bank`) | Silken contempt, quietly competent | The guild solvent, and credit for it | Ampharos's lamp theology, Chansey's filing | Grooms a paw while you count your coins | **Congratulates himself**: "…Yes. I thought of that myself." | "Interest is the world remembering it lent you something. …Mine." · "The lamps are an expense. A *lovely* expense. Still an expense." | As fallback witness, `act1.alakazam.react.1` (a gushing fan line) is wrong for him (§7 R8) |
 | **Wobbuffet** (`quiz`) | Asks, never answers | To be asked who *he* is | Xatu, professionally: "he *tells* them" | Salutes before every question (PMD's "Wobbuffet!") | **Ends on a question, even when it shouldn't** | "Who are you? …That's not rhetorical. It's the job." · "Xatu tells them? Then what's left to ask?" | The shipped `wobbuffet-*` lines are statements. Let the next pass end on a question mark |
 | **Chimecho** (`party`, Play Together) | Roll-caller. Chimecho runs the team assembly in Explorers | Every slip handed back by morning | Persian's ledger-for-the-ledger | Chimes softly when it counts heads | **Counts aloud**: "One, two, three, four. Good." | "Four names out. Four names back. Lovely sound, that." · "Three back. …I'll wait." | `bidoof-business-partner.1` puts Bidoof's catchphrase in its mouth (§7 R1, fixed 2026-11-03). It never jokes about bells, and only chimes when nervous. **Story role (doc 68 §1.1): "Chime", the first campaign's betrayer**, bound to Pecharunt by a mochi; the counting and the kindness are both real. Zangoose keeps the post while it is gone in Act 3 |
 | **Munchlax** (`yard`) | Delighted, competitive, a terrible liar | A rematch with anyone who has beaten him | Nobody. That is the joke (doc 20 §4.1). For the gate, his stand-in is **the fence**, which "cheats" | Eats the prize mid-ceremony (PMD's Munchlax appetite) | **Escalates best-of-N**: "Best of three. Best of five. Best of *lunch*." | "The fence won again. The fence cheats." · "Best of three? Best of seven. I'm warming up." | No line lands the fence yet. "No reason." in `munchlax-tell.2` is fine, being his own |
-| **Manaphy** (`spring`) | Tiny, imperious, genuinely ancient | To be taken seriously at its height | Being picked up. Croagunk did it once | Stands on a reed to be taller | **"Properly."** Approach properly, fish properly | "You may approach. Properly. That was not properly." · "The pond is mine. Older. Properly older." | Kecleon's `square.post.hint` "properly" (§6 C3) |
-| **Ampharos** (`guild`, the Lampkeeper) | Slow, apologetic, immovable | The founding ledger back (Act 1 gets it) | Persian: "an operating expense" | Tail lamp flickers when he's embarrassed | **"…I'll get there."** Slow ellipsis openers | "…I'll get there. Slowly. Correctly. With lamps." · "Forty a month. It's a list, Persian. It's forty names." | `act1.guild.closed.1` "Mm. New faces." and `square.charter.1` "— mm." are Kangaskhan's (§6 C1) |
+| **Manaphy** (`spring`) | Tiny, imperious, genuinely ancient | To be taken seriously at its height | Being picked up. Croagunk did it once | Stands on a reed to be taller | **"Properly."** Approach properly, fish properly | "You may approach. Properly. That was not properly." · "The pond is mine. Older. Properly older." | Nothing. (Kecleon's `square.post.hint` said "properly" until 2026-11-18, §6 C3) |
+| **Ampharos** (`guild`, the Lampkeeper) | Slow, apologetic, immovable | The founding ledger back (Act 1 gets it) | Persian: "an operating expense" | Tail lamp flickers when he's embarrassed | **"…I'll get there."** Slow ellipsis openers | "…I'll get there. Slowly. Correctly. With lamps." · "Forty a month. It's a list, Persian. It's forty names." | Nothing. (`act1.guild.closed.1` "Mm. New faces." and `square.charter.1` "— mm." borrowed Kangaskhan's "Mm." until 2026-11-18, §6 C1; both open on his ellipsis now) |
 | **Pelipper** (`post`) | Postal regulation made flesh | The mail correct, more than delivered | Rascal's unlicensed mailbox, leaves posing as stamps | Stores outgoing mail in its bill | **Cites the regulation**: "Regulation 7-C." | "That is a leaf. Regulation 7-C. A very good leaf." · "Delivered late but correct beats on time and wrong. 7-C." | Nothing |
-| **Marowak** (`dojo`) | Gruff old sensei | Training done slowly, and a full honor wall | Munchlax's yard, for handing out tickets for winning | Leans on his bone and sweeps with it too | **Bows, out loud**: "Come in, bow." | "Come in, bow. Pick somebody. Go out, bow." · "We don't give prizes. The bow is the prize. Bow." | `marowak-bow.2` "Notice the difference." (§6 C2) |
+| **Marowak** (`dojo`) | Gruff old sensei | Training done slowly, and a full honor wall | Munchlax's yard, for handing out tickets for winning | Leans on his bone and sweeps with it too | **Bows, out loud**: "Come in, bow." | "Come in, bow. Pick somebody. Go out, bow." · "We don't give prizes. The bow is the prize. Bow." | Nothing. (`marowak-bow.2` said "Notice the difference." until 2026-11-18, §6 C2; it ends on a bow now) |
 | **Whiscash** (`pond`) | Rambling old storyteller | His six lost lines back | Manaphy: "Water that only glows has never held a secret" | Predicts earthquakes, wrongly, with confidence (Whiscash's dex flavor) | **"Ho ho."** and calls everyone **"small one"** | "Ho ho. The ground will shake Tuesday, small one. It won't. But it might." · "Ho ho. A spring. Cute." | Mewtwo's "small one" (§6 C4) |
 
 ## §5 The square townsfolk (`square-pois.ts:84-205`) and the two the owner is adding
@@ -146,24 +149,28 @@ their want or grudge. That is §7 R6.
 
 _Checked 2026-11-03 against `public/i18n/en.json`: C4 and C5 are fixed
 (`act1.mewtwo.hook.1` has no "small one"; `act1.lugia.aftermath.6` is the
-Partner's line and has no "Listen."). C1, C2, C3 and C6 still ship as
-listed._
+Partner's line and has no "Listen."). C1, C2, C3 and C6 were fixed on
+2026-11-18 (§7 R1–R3), so none of the six ships today; the table is kept
+as the record of what each owner keeps._
 
 | | Tic | Owner (keeps it) | Borrowed by (rewrite) |
 |---|---|---|---|
-| C1 | "dear" / "Mm." | Chansey ("dear"), Kangaskhan ("Mm.") | Kangaskhan says "dear" in `storage.notice.vaultFull`, `storage.notice.bagFull`, `bag.sticky.cantDeposit` and `square.charter.5`. Ampharos says "Mm." in `act1.guild.closed.1` and `square.charter.1` |
-| C2 | "Notice the difference." | Kecleon, wares (`kecleon-rugs.2`) | Marowak (`marowak-bow.2`) |
-| C3 | "properly" | Manaphy | Kecleon, green (`square.post.hint`) |
+| ~~C1~~ fixed | "dear" / "Mm." | Chansey ("dear"), Kangaskhan ("Mm.") | Kangaskhan says "dear" in `storage.notice.vaultFull`, `storage.notice.bagFull`, `bag.sticky.cantDeposit` and `square.charter.5`. Ampharos says "Mm." in `act1.guild.closed.1` and `square.charter.1` |
+| ~~C2~~ fixed | "Notice the difference." | Kecleon, wares (`kecleon-rugs.2`) | Marowak (`marowak-bow.2`) |
+| ~~C3~~ fixed | "properly" | Manaphy | Kecleon, green (`square.post.hint`) |
 | ~~C4~~ fixed | "small one" | Whiscash (`square.pond.closed`, `pond.unlock.1`, `pond.unlock.5`) | Mewtwo (`act1.mewtwo.hook.1`) |
 | ~~C5~~ fixed | "Listen." | Tyranitar (`act1.alakazam.walk.3`) | Lugia (`act1.lugia.aftermath.6`) |
-| C6 | "I decided" | The partner (`act1.bell.close.1`) | Chansey (`chatter.bidoof-handed-back.3`) |
+| ~~C6~~ fixed | "I decided" | The partner (`act1.bell.close.1`) | Chansey (`chatter.bidoof-handed-back.3`) |
 
 ## §7 Lines to rewrite
 
 Each item is one ticket. Every one is i18n-only (en.json, with es and ja kept
 in step) unless it says otherwise.
 
-- **R1. Bidoof ripple gating and voice.** `bidoof-business-partner` requires
+- **R1. Bidoof ripple gating and voice.** _(Done 2026-11-18: the gate is
+  `refuse`; `bidoof-savings-taken` (Persian and green Kecleon) is the `take`
+  entry; Chimecho's line was fixed on 2026-11-03; `bidoof-handed-back.3` is
+  "Form 12-C, dear: a credit. Filed.")_ `bidoof-business-partner` required
   `bidoof-savings = take`, but the Bidoof only becomes a "business associate"
   after `refuse` (`act1.bidoof.outro.refuse.*`). Flip the gate in
   `hub-chatter.ts` and give the `take` branch its own entry (the town
@@ -171,11 +178,11 @@ in step) unless it says otherwise.
   Chimecho's mouth, because it's the Bidoof's own line, and give C6's
   "I decided." in `bidoof-handed-back.3` a Chansey word ("Filed."). Config
   plus i18n.
-- **R2. Kangaskhan and Chansey untangled (C1).** Re-voice the four
+- **R2. Kangaskhan and Chansey untangled (C1).** _(Done 2026-11-18.)_ Re-voice the four
   Kangaskhan "dear" lines as "Third shelf"/"Mm." Kangaskhan (for example
   `vaultFull`: "Full. Rank up, and I'll find another shelf."), and Ampharos's
   two "Mm."s as "…I'll get there."
-- **R3. Small collisions (C2–C5; C4 and C5 done by 2026-11-03).** `marowak-bow.2` → a bow line,
+- **R3. Small collisions (C2–C5; C4 and C5 done by 2026-11-03, C2 and C3 on 2026-11-18).** `marowak-bow.2` → a bow line,
   `square.post.hint` → a price-twice line, `act1.mewtwo.hook.1` drops "small
   one", and `act1.lugia.aftermath.6` loses "Listen." in favor of a song line.
   Keep Lugia's grief intact (no jokes).

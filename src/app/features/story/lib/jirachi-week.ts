@@ -21,7 +21,7 @@
  */
 import type { StoryCampaign, StorySnapshot } from './campaign';
 import { evaluateGate } from '../../../shared/lib/progression-gate/gate';
-import { clockAllows, isBeatBuilt, isCampaignActive } from './campaign';
+import { clockAllows, isCampaignActive } from './campaign';
 
 export const JIRACHI_WEEK_LENGTH = 7;
 
@@ -46,9 +46,7 @@ export type JirachiWait =
     /** Tomorrow's game day: the day before played today. */
     | 'tomorrow'
     /** Day 7: Sky Tower first (doc 68 §2.6). */
-    | 'sky-tower'
-    /** Declared, not built yet (days 4 and 7 today). */
-    | 'not-built';
+    | 'sky-tower';
 
 export interface JirachiWeekState {
     /** Days played in a row from day 1 (0–7). */
@@ -92,15 +90,16 @@ export function jirachiWeekState(campaign: StoryCampaign, snapshot: StorySnapsho
 
 function waitFor(campaign: StoryCampaign, snapshot: StorySnapshot, day: number): JirachiWait | null {
     if (!isCampaignActive(campaign, snapshot)) return 'act-not-started';
+    // All seven days are declared and built (`jirachi-week.spec.ts` pins it),
+    // so the day's beat is always there; a campaign without it waits on nothing.
     const beat = campaign.beats.find(candidate => candidate.id === jirachiDayBeat(day));
-    if (!beat) return 'not-built';
+    if (!beat) return null;
     if (!clockAllows(beat, snapshot)) return 'tomorrow';
     if (beat.requires && !evaluateGate(beat.requires, snapshot)) {
         // Every day requires the one before it, which `played` already
         // guarantees here, so a failing gate on day 7 is Sky Tower.
         return day === JIRACHI_WEEK_LENGTH ? 'sky-tower' : 'act-not-started';
     }
-    if (!isBeatBuilt(beat)) return 'not-built';
     return null;
 }
 

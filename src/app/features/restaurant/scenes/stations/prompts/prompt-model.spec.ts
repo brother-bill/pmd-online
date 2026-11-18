@@ -344,4 +344,16 @@ describe('prompt glyphs — the player\'s own bindings', () => {
         expect(promptGlyph('work', 'touch', { id: TOUCH_PAD_ID })).toEqual({ text: padGlyph(LibGamepadButton.B) });
         expect(promptGlyph('interact', 'touch', null)).toEqual({ text: padGlyph(LibGamepadButton.A) });
     });
+
+    it('a pad prints its own maker\'s buttons, and the touch deck stays the Xbox letters it shows', () => {
+        const dualSense = { id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)' };
+        const proController = { id: 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)' };
+        expect(promptGlyph('interact', 'gamepad', dualSense)).toEqual({ text: '✕' });
+        expect(promptGlyph('work', 'gamepad', dualSense)).toEqual({ text: '□' });
+        // Index 0 is the BOTTOM button: a Nintendo pad prints B there.
+        expect(promptGlyph('interact', 'gamepad', proController)).toEqual({ text: 'Ⓑ' });
+        expect(promptGlyph('work', 'gamepad', proController)).toEqual({ text: 'Ⓨ' });
+        expect(promptGlyph('work', 'gamepad', { id: 'Some Unknown Pad' })).toEqual({ text: 'Ⓧ' });
+        expect(promptGlyph('work', 'gamepad', { id: TOUCH_PAD_ID })).toEqual({ text: 'Ⓑ' });
+    });
 });

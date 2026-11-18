@@ -1753,7 +1753,8 @@ half) and the old well ends on the act-complete card. The
   home in Western Cave, long cleared by Act 2.
 - **TODO (item 5c): the Kecleon board quest** (`kecleon-messages`) is not
   built; when it is, gate the dinner on it (doc: "if the team carried both
-  messages").
+  messages"). Until then the dinner is gated on `square.post-intro`, the
+  save having opened Kecleon's trade post (2026-11-18).
 - **TODO (§3.8): the skip for a witnessed scene.** A guest who witnessed a
   key scene early still plays it in full when their own save reaches it
   (the beat is theirs to play; the act gate already counts it).
@@ -2328,8 +2329,10 @@ the owner may revisit:
 - **The epilogue is its own campaign** ("The Toll: Epilogue", order 25) with
   no real-time wait: the dinner is the next square entry after the act card,
   Saltlight the next Landing arrival (nudged, never pushed).
-- **The Kecleon dinner plays for every save** until the `kecleon-messages`
-  board quest exists to gate it.
+- **The Kecleon dinner plays for a Kecleon customer**: a save that has
+  opened the trade post (`square.post-intro`, Kecleon's counter), until the
+  `kecleon-messages` board quest exists to gate it (2026-11-18). It is
+  optional, and never due once Act 3's A3-0a has played without it.
 - **Ampharos at Saltlight is told over black from the Landing**, the A2-1a
   staging, and the lamp holds past the second bell.
 - **The festival crowd speaks in the festival scene**, not the hub chatter:

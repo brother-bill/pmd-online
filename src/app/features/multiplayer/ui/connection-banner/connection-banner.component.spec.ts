@@ -12,7 +12,7 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslateModule } from '@ngx-translate/core';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { InputDeviceService, type InputDevice } from '../../../../core/services/input/input-device.service';
+import { InputDeviceService, padGlyph, type InputDevice, type PadFamily } from '../../../../core/services/input/input-device.service';
 import { PartyRejoinService } from '../../services/party-rejoin.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { CONNECTION_STATUS_PAD_BUTTON } from '../../../../shared/config/connection.config';
@@ -33,6 +33,7 @@ async function setup() {
     const dialogsOpen = signal(false);
     const rejoinNotifying = signal(false);
     const device = signal<InputDevice>('gamepad');
+    const family = signal<PadFamily>('xbox');
     const pad = new Subject<LibGamepadButtonEvent>();
     const registerAction = vi.fn();
     const open = vi.fn();
@@ -44,7 +45,7 @@ async function setup() {
             { provide: SceneService, useValue: { currentScene: scene } },
             { provide: DialogService, useValue: { hasOpenDialogs: dialogsOpen, open } },
             { provide: PartyRejoinService, useValue: { notifying: rejoinNotifying } },
-            { provide: InputDeviceService, useValue: { device } },
+            { provide: InputDeviceService, useValue: { device, padGlyph: (button: number) => padGlyph(button, family()) } },
             {
                 provide: LibGamepadService,
                 useValue: { registerAction, unregisterAction: vi.fn(), buttonEvents: () => pad.asObservable() },
@@ -59,7 +60,7 @@ async function setup() {
         pad.next({ type, action, button: CONNECTION_STATUS_PAD_BUTTON, device: from, timestamp: 0 });
         fixture.detectChanges();
     };
-    return { fixture, root, availability, health, scene, dialogsOpen, rejoinNotifying, device, pressY, open, registerAction };
+    return { fixture, root, availability, health, scene, dialogsOpen, rejoinNotifying, device, family, pressY, open, registerAction };
 }
 
 describe('ConnectionBannerComponent', () => {
@@ -91,6 +92,17 @@ describe('ConnectionBannerComponent', () => {
         device.set('keyboard');
         fixture.detectChanges();
         expect(root.querySelector('.lib-connection-health-hint')).toBeNull();
+    });
+
+    it('prints that button as the pad in hand does: △ on a PlayStation pad, Ⓧ on a Nintendo one', async () => {
+        const { health, family, fixture, root } = await setup();
+        health.set('slow');
+        family.set('playstation');
+        fixture.detectChanges();
+        expect(root.querySelector('.lib-connection-health-hint')?.textContent).toBe('△');
+        family.set('nintendo');
+        fixture.detectChanges();
+        expect(root.querySelector('.lib-connection-health-hint')?.textContent).toBe('Ⓧ');
     });
 
     it('leaves Y to the game in a dungeon, under a dialog, and to the rejoin banner in the square', async () => {

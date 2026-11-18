@@ -9,7 +9,7 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BootWatchService } from '../../../../core/services/boot-watch/boot-watch.service';
-import { InputDeviceService, padGlyph } from '../../../../core/services/input/input-device.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { bootPercent } from '../../../../core/boot/boot-watch';
 import { CONNECTION_STATUS_URL } from '../../../config/connection.config';
 
@@ -64,12 +64,12 @@ export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibG
             <div class="actions">
                 @if (watch.canRetry()) {
                 <button type="button" libGameBtn variant="secondary" class="action" (click)="watch.retry()">
-                    @if (padHints()) {<span class="glyph" aria-hidden="true">{{ retryGlyph }}</span>}
+                    @if (padHints()) {<span class="glyph" aria-hidden="true">{{ retryGlyph() }}</span>}
                     {{ t('boot_notice.retry') }}
                 </button>
                 }
                 <button type="button" libGameBtn variant="secondary" class="action" (click)="watch.reload()">
-                    @if (padHints()) {<span class="glyph" aria-hidden="true">{{ reloadGlyph }}</span>}
+                    @if (padHints()) {<span class="glyph" aria-hidden="true">{{ reloadGlyph() }}</span>}
                     {{ t('boot_notice.reload') }}
                 </button>
                 <a class="status" [href]="statusUrl" target="_blank" rel="noopener">{{ t('boot_notice.status_link') }}</a>
@@ -166,8 +166,8 @@ export class BootNoticeComponent {
     private readonly gamepad = inject(LibGamepadService);
 
     protected readonly statusUrl = CONNECTION_STATUS_URL;
-    protected readonly retryGlyph = padGlyph(BOOT_NOTICE_PAD_BUTTONS.retry);
-    protected readonly reloadGlyph = padGlyph(BOOT_NOTICE_PAD_BUTTONS.reload);
+    protected readonly retryGlyph = computed(() => this.inputDevice.padGlyph(BOOT_NOTICE_PAD_BUTTONS.retry));
+    protected readonly reloadGlyph = computed(() => this.inputDevice.padGlyph(BOOT_NOTICE_PAD_BUTTONS.reload));
 
     protected readonly visible = computed(() => {
         const phase = this.watch.phase();

@@ -1169,10 +1169,10 @@ staged over black or on the square. Owed, for part 2 or an art pass:
   exists, but nothing injects `{{nib}}` into later scripts or chatter yet.
 - **Mid-run mini-boss injection** (item 10): not built, so Corsola (§8.1) is
   the planned beat `act3.corsola-bound`. A3-0c's notice runs until Palkia.
-- **Long Walk banner** (§15.3): "{{partner}} wants to walk at sunset." is the
-  beat's `nudgeKey`, but the director only nudges a playable beat and the
-  dusk clock keeps it unplayable while it waits, so the banner never shows.
-  Needs a Dungeon Gate banner that reads the held clock.
+- **Long Walk banner** (§15.3): built 2026-11-18. "{{partner}} wants to walk
+  at sunset." is the beat's `nudgeKey`; the director only nudges a playable
+  beat, so the Set Out gate reads `StoryDirectorService.clockHeldNudge()`
+  instead and shows it as a banner under its title line (see Part 2 below).
 - **The party post back to Chime**: `party-post-keeper.ts` returns the post
   at `epilogue.post` (doc 71). Chime's two Act 1 chatter rows are gated
   `notBeats: ['act3.empty-post']`; Act 4 must let them back.
@@ -1188,10 +1188,16 @@ Settled:
   `buildDungeonStoryScript`) and to the square's chatter
   (`nib-name.ts`: the nickname, or "Nib" before A3-4a). Nib's later lines
   use the `▯ <nickname>` nameplate.
-- **Long Walk banner**: `StoryDirectorService.clockHeldNudge()` returns the
-  nudge of a built beat whose gate passes but whose clock holds it; the
-  Dungeon Gate's header caption shows it ("{{partner}} wants to walk at
-  sunset."), offline too.
+- **Long Walk banner** (built 2026-11-18): `StoryDirectorService.clockHeldNudge()`
+  returns the nudge of a built beat whose gate passes but whose clock holds
+  it. The Set Out gate (`SetOutDialogComponent.loadClockNudge`) reads it
+  once when it opens and shows it as a banner under the header's title line
+  ("{{partner}} wants to walk at sunset."), offline too. The line takes the
+  story's params (`{{player}}`, `{{partner}}`, `{{nib}}`). It sits in a
+  `role="status"` region that is always rendered and starts empty, so a
+  screen reader announces it once, politely. It is not re-read while the
+  gate stays open, so dusk arriving then does not clear it until the gate
+  is opened again.
 - **The party post back to Chime**: Chime's two chatter rows use a new
   `away: { from, until }` condition (`act3.empty-post` to `epilogue.post`),
   so they come back at Act 4's beat without an edit.
@@ -1415,12 +1421,16 @@ Act 4's payoffs are in doc 71 §18.
 
 ### §19.1 Decided by the builder, owner may revisit
 
-- **A3-0a waits for the Kecleon dinner.** It plays on the first square entry
-  after A2-5e's dinner. Its "Same time Thursday?" variant is gated on the
-  dinner beat, because `kecleon-messages` is not built (the dinner stands in
-  for it, doc 68 §8). So every save hears the variant today; the base
-  "…That was nice." plays once the quest exists and was not carried.
-- **A3-0b requires A3-0a.** If A3-0a is trimmed, gate A3-0b on the dinner.
+- **A3-0a follows the Kecleon dinner when there is one.** It plays on the
+  first square entry after the act card; when A2-5e's dinner is due on that
+  entry too, the dinner outranks it and plays first. Its "Same time
+  Thursday?" variant is gated on the dinner beat, because `kecleon-messages`
+  is not built (the dinner stands in for it, doc 68 §8). The dinner itself
+  is gated on `square.post-intro`, the save having opened Kecleon's trade
+  post (2026-11-18), and is never due once A3-0a has played, so a save that
+  never opened it hears the base "…That was nice." instead.
+- **A3-0b requires A3-0a.** If A3-0a is trimmed, A3-0b needs only the act's
+  gate.
 - **A3-1a, A3-2a, A3-2b, A3-3b and A3-4a are square scenes** (hub beats),
   told over black or under an evening tint, because their sets do not exist.
   A3-2a is therefore always played on the player's own save. `personal: true`

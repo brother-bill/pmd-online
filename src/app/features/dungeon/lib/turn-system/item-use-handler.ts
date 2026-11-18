@@ -20,7 +20,7 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
-import { isEmbargoed, isMuzzled, statusBeamKey } from './status-engine';
+import { hasAfflictingStatus, isEmbargoed, isMuzzled, statusBeamKey } from './status-engine';
 import { raiseTimedTravelSpeedTo } from './travel-speed';
 import {
     iqHealMultiplier,
@@ -28,6 +28,10 @@ import {
     iqThrowDamageMultiplier,
     iqPierceHurler,
     iqGapProber,
+    iqItemCatcher,
+    iqItemMaster,
+    iqNatureGifter,
+    ITEM_MASTER_HEAL_HP_FRACTION,
 } from './iq-skills';
 import { chance, pick } from '../../../../shared/lib/util/rng';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
@@ -114,6 +118,22 @@ export function isSupportiveEffect(kind: string): boolean {
  */
 export function isCatchableThrow(def: ItemDef): boolean {
     return !def.throwable?.damage && !def.throwable?.applyEffectOnHit;
+}
+
+/** A Pokémon on the thrower's side: the leader, an ally, a teammate's mirror. */
+const isTeammate = (entity: DungeonEntity): boolean =>
+    entity.isRemotePeer === true || entity.isAlly || entity.isPlayer;
+
+/**
+ * Who catches a throw, if anybody. An item that does nothing on hit is caught
+ * by the first teammate it reaches (`isCatchableThrow`). Anything else is
+ * caught only by an Item Catcher (IQ) who is the first body on the line;
+ * without the skill it hits them like it hits anyone.
+ */
+export function throwCatcher(def: ItemDef, targets: readonly DungeonEntity[]): DungeonEntity | undefined {
+    if (isCatchableThrow(def)) return targets.find(isTeammate);
+    const first = targets[0];
+    return first && isTeammate(first) && iqItemCatcher(first) ? first : undefined;
 }
 
 /**
@@ -378,6 +398,7 @@ export class ItemUseHandler {
         if (sendUse && target === entity && hostResolvesItem(def)) {
             this.store.removeFromInventory(itemKey);
             sendUse(itemKey, entity, true);
+            await this.shareNatureGift(def, entity, entity, context);
             return true;
         }
 
@@ -393,8 +414,86 @@ export class ItemUseHandler {
             if (def.particle) {
                 EventBus.emit(AppEvents.PLAY_PARTICLE, { key: def.particle, mode: 'once' });
             }
+            await this.shareNatureGift(def, entity, target, context);
         }
         return used;
+    }
+
+    /**
+     * Nature Gifter IQ (`iqNatureGifter`): a berry or seed the LEADER ate for
+     * itself also works on every living local ally that needs it. Only the
+     * effects a teammate may be handed (`isSupportiveEffect`), so a Sleep
+     * Seed eaten by mistake puts nobody else to sleep. Each ally prints its
+     * own line, which is how the player sees whom it reached. A teammate's
+     * Pokémon is a mirror whose owner decides its HP, so it is left out.
+     */
+    private async shareNatureGift(
+        def: ItemDef,
+        user: DungeonEntity,
+        eater: DungeonEntity,
+        context: TurnEngineContext,
+    ): Promise<void> {
+        if (eater !== user || !eater.isPlayer || !iqNatureGifter(eater)) return;
+        if (def.category !== 'berry' && def.category !== 'seed') return;
+        if (!isSupportiveEffect(def.effect.kind)) return;
+        for (const ally of context.getAllAllies?.() ?? []) {
+            if (ally === eater || ally.isRemotePeer || ally.stats.hp <= 0) continue;
+            if (!this.itemNeeded(def.effect, ally, false)) continue;
+            await this.execute(def.effect, def, ally, ally, context);
+        }
+    }
+
+    /**
+     * Item Master IQ (`iqItemMaster`): an AI ally eats the item it is HOLDING,
+     * on its own turn, when it needs it — a healing berry once its HP is at
+     * `ITEM_MASTER_HEAL_HP_FRACTION` or below, a cure for a condition it has,
+     * a Leppa Berry for a move out of PP. The item leaves its hand, never the
+     * bag, and a stuck one stays put (a sticky item cannot be used, doc 30
+     * §1.4). True means it ate and its turn is spent; the caller persists the
+     * emptied slot. Embargo and a muzzle refuse it, as they refuse the bag.
+     */
+    async useHeldItem(entity: DungeonEntity, context: TurnEngineContext): Promise<boolean> {
+        if (!entity.isAlly || !iqItemMaster(entity)) return false;
+        const itemKey = entity.heldItem;
+        if (!itemKey || entity.heldItemSticky) return false;
+        const def = getItemDef(itemKey);
+        if (!def || !EATEN_CATEGORIES.includes(def.category) || !isSupportiveEffect(def.effect.kind)) return false;
+        if (!this.itemNeeded(def.effect, entity, true)) return false;
+        if (isEmbargoed(entity) || isMuzzled(entity)) return false;
+        // The heal and PP lines already say who ate what; a cure's lines
+        // name only the condition, so the berry is named first.
+        if (def.effect.kind === 'cure-status') {
+            context.addMessage('dungeon.log.item.ate', { name: who(entity), item: def.name });
+        }
+        if (!(await this.execute(def.effect, def, entity, entity, context))) return false;
+        entity.heldItem = null;
+        return true;
+    }
+
+    /**
+     * Would this supportive effect do anything for `entity`? `pinch` is Item
+     * Master's stricter bar: a heal waits for low HP and a PP item for a move
+     * that is out, where Nature Gifter's share only skips a teammate it would
+     * do nothing for.
+     */
+    private itemNeeded(effect: ItemEffect, entity: DungeonEntity, pinch: boolean): boolean {
+        switch (effect.kind) {
+            case 'heal-hp':
+                return pinch
+                    ? entity.stats.hp <= Math.ceil(entity.stats.maxHp * ITEM_MASTER_HEAL_HP_FRACTION)
+                    : entity.stats.hp < entity.stats.maxHp;
+            case 'cure-status': {
+                if (effect.statuses === 'all') return hasAfflictingStatus(entity);
+                const present = entity.statuses ?? [];
+                return effect.statuses.some(status => present.some(p => p.type === status));
+            }
+            case 'restore-pp': {
+                const slots = this.ppTracker?.getMoveSlotsForEntity(entity.id) ?? [];
+                return slots.some(slot => (pinch ? slot.currentPp <= 0 : slot.currentPp < slot.maxPp));
+            }
+            default:
+                return false;
+        }
     }
 
     /**
@@ -491,10 +590,11 @@ export class ItemUseHandler {
         // A teammate CATCHES a throw that does nothing on hit (doc 06 §3.6,
         // owner 2026-09-25): the first one it reaches takes it, and the
         // flight ends there. Nothing earlier on a piercing line was touched
-        // by it either — that is what "does nothing on hit" means.
-        const catcher = !body && isCatchableThrow(def)
-            ? targets.find(t => t.isRemotePeer || t.isAlly || t.isPlayer)
-            : undefined;
+        // by it either — that is what "does nothing on hit" means. Item
+        // Catcher IQ catches the rest too, but only as the FIRST body the
+        // flight reaches: a seed that already went off on a foe ahead of it
+        // is not there to catch.
+        const catcher = body ? undefined : throwCatcher(def, targets);
 
         // Host-combat floor (doc 55 ticket 8): a throw that reaches anything
         // the floor host owns is the host's to resolve. A body, a catch and a

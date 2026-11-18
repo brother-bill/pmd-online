@@ -272,11 +272,18 @@ export class ColosseumItemPanelComponent {
         const t = (key: string, params?: object) => this.t(key, params as Record<string, string | number>);
         if (device === 'touch') return this.t(pouch ? 'story.colosseum.items.tapPouch' : 'story.colosseum.items.tapTarget');
         const pad = device === 'gamepad';
+        // Named as the pad in hand prints them (a DualSense's "Cross button").
+        const family = pad ? this.device.padFamily() : 'xbox';
         const item = pad
-            ? padButtonName(this.bindings.buttonsFor(INPUT_ACTIONS.COLOSSEUM_ITEM)[0] ?? LibGamepadButton.LB, t)
+            ? padButtonName(this.bindings.buttonsFor(INPUT_ACTIONS.COLOSSEUM_ITEM)[0] ?? LibGamepadButton.LB, t, family)
             : keyName(this.bindings.keysFor(INPUT_ACTIONS.COLOSSEUM_ITEM)[0] ?? 'u', t);
         const names = pad
-            ? { move: this.t('story.colosseum.hop.dpad'), confirm: padButtonName(LibGamepadButton.A, t), back: padButtonName(LibGamepadButton.B, t), item }
+            ? {
+                  move: this.t('story.colosseum.hop.dpad'),
+                  confirm: padButtonName(LibGamepadButton.A, t, family),
+                  back: padButtonName(LibGamepadButton.B, t, family),
+                  item,
+              }
             : { move: this.t('story.colosseum.hop.arrows'), confirm: keyName('enter', t), back: keyName('escape', t), item };
         return this.t(pouch ? 'story.colosseum.items.keysPouch' : 'story.colosseum.items.keysTarget', names);
     });

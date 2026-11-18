@@ -52,8 +52,8 @@ import { LandingScene } from './landing.scene';
  * - **The townsfolk keep their ground.** Every talker is still offered from
  *   the same best spot with the spots registered, and on the Landing the
  *   pier stays the pond's, plank for plank.
- * - **Content.** Every key has an en, es and ja row, and every prop names a
- *   sheet the objects manifest has.
+ * - **Content.** Every key has an English row (es and ja come with the
+ *   translation pass), and every prop names a sheet the objects manifest has.
  */
 
 interface District {
@@ -284,15 +284,20 @@ for (const district of DISTRICTS) {
             });
         }
 
-        it('has an en, es and ja row for every key it shows', () => {
+        it('has an English row for every key it shows, and no empty translation', () => {
+            // es and ja arrive with the translation pass, not with the row
+            // (owner, 2026-11-18): until then the pack falls back to English.
+            // A translation that IS there must not be empty.
             for (const { poi } of placed) {
                 for (const key of rowKeys(poi)) {
+                    const english = lookup(EN, key);
+                    expect(typeof english === 'string' && english.length > 0, `en: ${key}`).toBe(true);
                     for (const [lang, pack] of [
-                        ['en', EN],
                         ['es', ES],
                         ['ja', JA],
                     ] as const) {
                         const text = lookup(pack, key);
+                        if (text === undefined) continue;
                         expect(typeof text === 'string' && text.length > 0, `${lang}: ${key}`).toBe(true);
                     }
                 }

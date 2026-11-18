@@ -347,7 +347,7 @@ a transaction, and the consumed box IS its record.
 
 | System | Status | Evidence |
 |---|---|---|
-| IQ skills | partial 57/62 | `iq-skills.ts`; the "No-Charger — no charge system" note is gone (2026-09-21): charge moves shipped, so No-Charger is wired and fires the move the turn you pick it for a second PP. Five are still genuinely inert (`IQ_SKILLS_INERT` in `wiki.content.ts`: Escapist, Collector, Item Master, Item Catcher, Nature Gifter) and three more — Course Checker, Exclusive Move-User, Status Checker — unlock and change nothing because the ally AI already behaved that way, which is a different thing from unbuilt and is counted separately (`IQ_COUNTS.alreadyCovered`) |
+| IQ skills | done 62/62 (2026-11-18) | `iq-skills.ts`; the "No-Charger — no charge system" note is gone (2026-09-21): charge moves shipped, so No-Charger is wired and fires the move the turn you pick it for a second PP. The last five inert skills do something since 2026-11-18, each as the closest effect on mechanics the game already has, and the wiki's IQ table says how each works here (`IQ_SKILLS_ADAPTED` in `wiki.content.ts`; `IQ_SKILLS_INERT` is empty): **Escapist** — at a quarter HP or less the holder takes the "Get away from here" retreat by itself (`iqEscapistFleeing`, `enemy-ai.ts`); **Item Catcher** — catches any throw it is the first body for, seeds and thorns included (`throwCatcher`, `item-use-handler.ts`), since nothing throws items AT the party; **Item Master** — an AI ally eats its own held berry or cure when it needs it, and a held Reviver Seed revives it with no prompt (`ItemUseHandler.useHeldItem`, `TurnEngine.reviveFromHeldSeed`), since held berries otherwise do nothing; **Collector** — a foe the holder KOs leaves a tier-1 deposit box 4% of the time (`TurnEngine.rollCollectorDrop`), since foes drop nothing otherwise and EoS's "4× box rate" has no base rate to multiply; **Nature Gifter** — a healing, curing or PP berry or seed the leader eats also reaches every local ally who needs it (`shareNatureGift`), harmful seeds excluded. Three more — Course Checker, Exclusive Move-User, Status Checker — unlock and change nothing because the ally AI already behaved that way, which is counted separately (`IQ_COUNTS.alreadyCovered`) |
 | Recruitment (EoS rates, bands, Friend Bow, on-defeat) | done | `progression/recruitment.ts` |
 | Evolution, level-up learning, keep-4 prompt | done | `progression/evolution.ts`, `move-learn.ts` |
 | Egg moves, relearn NPC, link moves | done (2026-09-21, **#222**) | `progression/move-links.ts` (one boolean per GAP, rides the save as a `boolean[]` parallel to `moves`), `progression/move-learn.ts` `eggMovesFor` / `eggMoveBaseSpecies`, `move-relearner-dialog/`, the relearner NPC on the Guild Grounds (`guild-grounds-stations.ts`). `move-relearn.spec.ts`, `linked-moves.spec.ts`. The `isLinked: false` left in `pmd-move-adapter.ts` is the per-MOVE dex flag, which is not how linking is modeled — do not "fix" it |
@@ -841,9 +841,9 @@ Gap track (pure code, can run now):
   2026-09-21 — §1.3.2–§1.3.4. What it does NOT do, deliberately: a bazaar
   cannot be revisited (its exit staircase is the only way out, as the
   treasure room's is), the Mystery Part / Secret Slab stay enum-only because
-  they are keys to a story beat this game does not have, and nothing raises
-  the rate a box turns up at — so the Collector IQ skill is still inert, for
-  a narrower reason than before (§1.5).
+  they are keys to a story beat this game does not have, and nothing in G9
+  raised the rate a box turns up at. The Collector IQ skill does since
+  2026-11-18, through a foe's KO rather than the floor tables (§1.5).
 
 Parked with the owner: ~~Wonder Mail codes (doc 16 tier 3)~~ (shipped
 2026-09-21 as our own rescue-code format, **#217** — §1.5), ~~link moves~~ and
