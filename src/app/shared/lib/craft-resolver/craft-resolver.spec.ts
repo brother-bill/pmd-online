@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CraftRecipeDef } from '../../config/craft-recipes.config';
 import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
-import { craftability, craftCounts, recipeNeeds, spendPlan } from './craft-resolver';
+import { craftability, craftCountLimit, craftCounts, recipeNeeds, spendPlan } from './craft-resolver';
 
 /** Doc 53 §3.4's refusals and spend order, on a recipe with two inputs and two tools. */
 const TOOLBOX: CraftRecipeDef = {
@@ -161,5 +161,44 @@ describe('spendPlan', () => {
             const plan = spendPlan(recipe, bag, []);
             expect(plan, recipe.id).toEqual(recipe.inputs.map(input => ({ ...input, from: 'bag' })));
         }
+    });
+});
+
+describe('several crafts at once (doc 53 §15)', () => {
+    const counts = new Map([['plank', 10], ['nails', 13], ['hammer', 1], ['saw', 1]]);
+
+    it('needs and spends count times the inputs, never a partial batch', () => {
+        expect(Object.fromEntries(recipeNeeds(TOOLBOX, 3))).toEqual({ plank: 9, nails: 12 });
+        expect(craftability(TOOLBOX, counts, KNOWN, 3).ok).toBe(true);
+        expect(craftability(TOOLBOX, counts, KNOWN, 4).missingInputs).toEqual([
+            { itemId: 'plank', need: 12, have: 10 },
+            { itemId: 'nails', need: 16, have: 13 },
+        ]);
+        const bag = [{ itemId: 'plank', qty: 10 }, { itemId: 'nails', qty: 13 }];
+        expect(spendPlan(TOOLBOX, bag, [], 3)).toEqual([
+            { itemId: 'plank', from: 'bag', qty: 9 },
+            { itemId: 'nails', from: 'bag', qty: 12 },
+        ]);
+        expect(spendPlan(TOOLBOX, bag, [], 4)).toBeNull();
+    });
+
+    it('offers as many as the inputs cover', () => {
+        expect(craftCountLimit(TOOLBOX, counts, () => true)).toEqual({ max: 3, limitedBy: 'materials' });
+        expect(craftCountLimit(TOOLBOX, new Map(), () => true)).toEqual({ max: 0, limitedBy: 'materials' });
+    });
+
+    it('holds a batch to one stack of the output', () => {
+        const pebbles: CraftRecipeDef = { ...TOOLBOX, inputs: [{ itemId: 'sand', qty: 1 }], tools: [], output: { kind: 'item', id: 'geo_pebble', qty: 6 } };
+        expect(craftCountLimit(pebbles, new Map([['sand', 500]]), () => true)).toEqual({ max: 16, limitedBy: 'stack' });
+    });
+
+    it('stops at the room left, and still offers one craft with no room at all', () => {
+        expect(craftCountLimit(TOOLBOX, counts, qty => qty <= 2)).toEqual({ max: 2, limitedBy: 'room' });
+        expect(craftCountLimit(TOOLBOX, counts, () => false)).toEqual({ max: 1, limitedBy: 'owed' });
+    });
+
+    it('makes a Wardrobe piece once', () => {
+        const scarf: CraftRecipeDef = { ...TOOLBOX, output: { kind: 'accessory', id: 'scarf-red', qty: 1 } };
+        expect(craftCountLimit(scarf, counts, () => true)).toEqual({ max: 1, limitedBy: 'once' });
     });
 });

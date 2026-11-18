@@ -3856,11 +3856,11 @@ export const BALANCE = {
          * recipe, like the Wardrobe shelf's, so each one is on the shelf at
          * least once a cycle and none can be starved by an unlucky seed —
          * which makes the shelf the scroll source every scroll recipe has.
-         * Five, not three, since the crafted furniture and wardrobe pieces
-         * (doc 53 §10) more than doubled the catalogue: a cycle is about
-         * eleven days rather than nineteen.
+         * Eight since crafting v2 (doc 53 §15) took the book to 126 scroll
+         * recipes: a cycle is sixteen days, where five a day would have made
+         * it twenty-six.
          */
-        workshopScrolls: 5,
+        workshopScrolls: 8,
         /**
          * What a recipe scroll costs. A scroll is not an item: buying one
          * teaches the recipe and nothing enters the bag (doc 53 §3.3).
