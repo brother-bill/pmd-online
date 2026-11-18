@@ -226,10 +226,10 @@ describe('the roll\'s v2 lines', () => {
         const f = fixture();
         await f.call('narrateRoll', report({
             events: [
-                { kind: 'wilted', species: 'rose' },
-                { kind: 'weeds', species: 'rose' },
-                { kind: 'helped', species: 'rose', by: 'Oddish' },
-                { kind: 'honey', species: 'rose', roomId: 'yard' },
+                { kind: 'wilted', instanceId: 'a', species: 'rose' },
+                { kind: 'weeds', instanceId: 'a', species: 'rose' },
+                { kind: 'helped', instanceId: 'a', species: 'rose', by: 'Oddish' },
+                { kind: 'honey', instanceId: 'a', species: 'rose', roomId: 'yard' },
             ],
             firstRadiant: ['daisy'],
         }));
@@ -244,7 +244,7 @@ describe('the roll\'s v2 lines', () => {
 
     it('says nothing new on a roll without them', async () => {
         const f = fixture();
-        await f.call('narrateRoll', report({ events: [{ kind: 'grew', species: 'rose' }], firstRadiant: [] }));
+        await f.call('narrateRoll', report({ events: [{ kind: 'grew', instanceId: 'a', species: 'rose' }], firstRadiant: [] }));
         expect(f.sayTexts).toHaveBeenCalledWith(['story.home.garden.roll.grew']);
     });
 });
