@@ -1403,10 +1403,18 @@ export class SyncService {
      * owner's name on the new owner's data. The marker is best-effort here;
      * a caller replacing ANOTHER account's save checks it first
      * (`resolveForeign`).
+     *
+     * Known recipes are the one thing a restore merges rather than replaces
+     * (doc 53 §5), and only when the local save is already `userId`'s with no
+     * restore pending: a recipe learned on this device and not yet pushed
+     * survives another device's newer snapshot. Another account's save, or
+     * a guest's, is replaced whole. When the merge kept a recipe the cloud
+     * did not have, a checkpoint push is queued so the cloud gets the union.
      */
     async restoreFromServer(blob: PmdSaveBlob, userId: number | null = this.userId()): Promise<void> {
+        const sameAccount = userId !== null && !readPendingRestore() && this.localOwner() === userId;
         if (userId !== null) this.beginRestore(userId);
-        await this.save.importBlob(blob);
+        const recipesKept = await this.save.importBlob(blob, { keepKnownRecipes: sameAccount });
         if (userId !== null) writeSaveOwner(userId);
         // Stamp AFTER the import, and stamp the save as it now reads locally
         // rather than the blob as it arrived: `importBlob` normalises a few
@@ -1416,6 +1424,9 @@ export class SyncService {
         // nothing. `savedAt` is still the server's — it is the server's
         // snapshot we are recognising.
         this.rememberSynced(blob.savedAt, await this.localBlobOr(blob), userId);
+        // The stamp just written describes the merged save, so nothing else
+        // would see it differs from the cloud's until the next change.
+        if (recipesKept > 0) this.markDirty();
     }
 
     /** The local save as a blob, or `fallback` if it cannot be assembled. */

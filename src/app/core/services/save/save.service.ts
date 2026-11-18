@@ -65,6 +65,7 @@ import {
 import { rankForRp, tiersCrossed } from '../../../shared/lib/rank/rank-engine';
 import { RANK_TIERS, type RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
+import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/crafting-records';
 import {
     applyCampLedger,
     campAskedFlag,
@@ -86,6 +87,18 @@ import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 
 const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
+
+/** How `SaveService.importBlob` treats what the local save holds now. */
+export interface ImportBlobOptions {
+    /**
+     * Keep the local save's known recipes (doc 53 §5): union them into the
+     * restored `crafting.known` rather than replace them. Only for a snapshot
+     * of the SAME account's save (`SyncService.restoreFromServer` decides):
+     * another account's, a parked save coming back or a dev tool's own
+     * snapshot is restored whole.
+     */
+    readonly keepKnownRecipes?: boolean;
+}
 
 /** Older docs predate a queue: read every list as present-and-empty. */
 function withTownRecordsDefaults(doc: PmdTownRecords): PmdTownRecords {
@@ -2837,15 +2850,21 @@ export class SaveService {
     /**
      * Replace the entire local save with a server snapshot. The blob was
      * already validated against PmdSaveBlobSchema by the caller.
+     *
+     * Resolves to how many known recipes the import kept that the blob did
+     * not carry (`ImportBlobOptions.keepKnownRecipes`): 0 when nothing was
+     * merged, which is always the case without the option.
      */
-    async importBlob(blob: PmdSaveBlob): Promise<void> {
+    async importBlob(blob: PmdSaveBlob, options: ImportBlobOptions = {}): Promise<number> {
         // Refuse malformed input BEFORE invalidating the current save/run.
         const validated = PmdSaveBlobSchema.parse(blob);
-        await this.db.replaceSave(() => this.importSaveBlob(validated));
+        return this.db.replaceSave(() => this.importSaveBlob(validated, options));
     }
 
-    private async importSaveBlob(blob: PmdSaveBlob): Promise<void> {
+    private async importSaveBlob(blob: PmdSaveBlob, options: ImportBlobOptions): Promise<number> {
         const collections = await this.db.collections();
+        // Read before anything is wiped: the town records are replaced below.
+        const knownBefore = options.keepKnownRecipes ? await this.storedKnownRecipes() : [];
 
         const wipe = async (collection: {
             find(): { exec(): Promise<{ remove(): Promise<unknown> }[]> };
@@ -2901,6 +2920,7 @@ export class SaveService {
         // in which case the blob keys are carried but not applied.
         await this.importSyncExtra('home', blob.home);
         await this.importSyncExtra('townRecords', blob.townRecords);
+        const recipesKept = await this.keepKnownRecipes(knownBefore);
 
         // An open transfer row counted `expectOwned` against the save that
         // was just replaced, and the home it named is gone too. Repairing
@@ -2935,6 +2955,41 @@ export class SaveService {
         // (taken before doc 57, or at a higher rank or home tier), and its
         // rows are balanced like any other save's.
         await this.normalizeStorageOverflowOwned();
+        return recipesKept;
+    }
+
+    /** `crafting.known` as the local town records hold it now (doc 53 §5). */
+    private async storedKnownRecipes(): Promise<string[]> {
+        const town = await this.db.optionalCollection('pmdTownRecords');
+        const doc = await town?.findOne(TOWN_RECORDS_ID).exec();
+        return craftingRecordOf((doc?.toJSON() as PmdTownRecords | undefined)?.crafting).known;
+    }
+
+    /**
+     * Union `before` into the restored town records' `crafting.known`, and
+     * say how many of those recipes the restored save did not know. A recipe
+     * is never unlearned (doc 53 §3), so one learned here and not yet pushed
+     * survives a restore of a snapshot another device pushed in the meantime.
+     * Every other town record is the snapshot's, as before.
+     *
+     * Direct, like the rest of the import: `replaceSave` already holds every
+     * save write off, and the town-records queue is not taken here.
+     */
+    private async keepKnownRecipes(before: readonly string[]): Promise<number> {
+        if (!before.length) return 0;
+        const town = await this.db.optionalCollection('pmdTownRecords');
+        if (!town) return 0;
+        const doc = await town.findOne(TOWN_RECORDS_ID).exec();
+        const restored = doc ? (doc.toJSON() as Record<string, unknown>) : null;
+        const record = craftingRecordOf(restored?.['crafting']);
+        const merged = learnRecipes(record, before);
+        if (merged === record) return 0;
+        await town.upsert({
+            ...(restored ?? { id: TOWN_RECORDS_ID }),
+            crafting: merged,
+            updatedAt: new Date().toISOString(),
+        });
+        return merged.known.length - record.known.length;
     }
 
     /**
