@@ -168,4 +168,22 @@ describe('plotFrame (ticket #3303, step 2)', () => {
         expect(frame.stageActors[0]).not.toBe(actor);
         expect(plotFrame(input()).stageActors).toEqual([]);
     });
+
+    it('passes the one-shot effects and the dig target through in plot px, as copies', () => {
+        const ring = { id: 7, kind: 'ring' as const, instanceId: 'bell-1', x: 210, y: 180, startedMs: 1234 };
+        const water = { id: 8, kind: 'water' as const, instanceId: 'rose-2', x: 96, y: 120, startedMs: 1300 };
+        const dig = { x: 64, y: 96, w: 32, h: 16 };
+        const frame = plotFrame(input({ effects: [ring, water], dig }));
+        expect(frame.effects).toEqual([ring, water]);
+        expect(frame.effects?.[0]).not.toBe(ring);
+        expect(frame.dig).toEqual(dig);
+        expect(frame.dig).not.toBe(dig);
+    });
+
+    it('adds no effects and no dig target while nothing plays and nothing is carried', () => {
+        for (const frame of [plotFrame(input()), plotFrame(input({ effects: [], dig: null }))]) {
+            expect('effects' in frame).toBe(false);
+            expect('dig' in frame).toBe(false);
+        }
+    });
 });

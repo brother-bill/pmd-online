@@ -151,4 +151,22 @@ describe('roomFrame (doc 58 §1.2)', () => {
         expect(roomFrame(input({ chat })).chat).toEqual(chat);
         expect(roomFrame(input()).chat).toEqual([]);
     });
+
+    it('moves the one-shot effects and the dig target into cell space', () => {
+        const ring = { id: 3, kind: 'ring' as const, instanceId: 'bell-1', x: 120, y: 152, startedMs: 50 };
+        const water = { id: 4, kind: 'water' as const, x: 40, y: 64, startedMs: 60 };
+        const frame = roomFrame(input({ effects: [ring, water], dig: { x: 72, y: 96, w: 16, h: 32 } }));
+        expect(frame.effects).toEqual([
+            { ...ring, x: 120 - ROOM_ORIGIN.x, y: 152 - ROOM_ORIGIN.y },
+            { ...water, x: 40 - ROOM_ORIGIN.x, y: 64 - ROOM_ORIGIN.y },
+        ]);
+        expect(frame.dig).toEqual({ x: 72 - ROOM_ORIGIN.x, y: 96 - ROOM_ORIGIN.y, w: 16, h: 32 });
+    });
+
+    it('adds no effects and no dig target while nothing plays and nothing is carried', () => {
+        for (const frame of [roomFrame(input()), roomFrame(input({ effects: [], dig: null }))]) {
+            expect('effects' in frame).toBe(false);
+            expect('dig' in frame).toBe(false);
+        }
+    });
 });

@@ -1,8 +1,15 @@
 import type { PlotFrame, PlotGardenFrame } from '../services/camp-3d-walk.service';
-import type { WalkChatLine, WalkKeyedActorFrame, WalkPickupFrame, WalkStageActorFrame } from '../services/walk-frame';
+import type {
+    WalkChatLine,
+    WalkDigFrame,
+    WalkEffectFrame,
+    WalkKeyedActorFrame,
+    WalkPickupFrame,
+    WalkStageActorFrame,
+} from '../services/walk-frame';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
-import { peerGhostFrame, roomPeers } from './room-frame';
+import { peerGhostFrame, roomPeers, walkExtras } from './room-frame';
 import type { RoomPeerFilter, WorldActor } from './room-frame';
 
 /** Everything `plotFrame` reads, in the outdoor plot's WORLD px — which is the frame's own space. */
@@ -31,6 +38,10 @@ export interface PlotFrameInput extends RoomPeerFilter {
     readonly camera: { readonly x: number; readonly y: number; readonly following: boolean };
     /** The yard and the garden's day, passed through by reference: the room's identity is the change signal. */
     readonly garden?: PlotGardenFrame;
+    /** The one-shot effects playing (`WalkEffectLog.active()`); absent or empty with none. */
+    readonly effects?: readonly WalkEffectFrame[];
+    /** The dig-up carry's target outline while 2D shows it; absent or null otherwise. */
+    readonly dig?: WalkDigFrame | null;
 }
 
 /**
@@ -60,5 +71,7 @@ export function plotFrame(input: PlotFrameInput): PlotFrame {
             ({ id, species, variant, x, y, dir, moving, alpha })),
         camera: { x: input.camera.x, y: input.camera.y, following: input.camera.following },
         ...(input.garden ? { garden: { yard: input.garden.yard, day: input.garden.day } } : {}),
+        ...walkExtras(input, point => point),
     };
 }
+

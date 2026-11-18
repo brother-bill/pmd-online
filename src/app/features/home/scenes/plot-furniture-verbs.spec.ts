@@ -5,11 +5,13 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import { setReducedMotionOverride } from '../../../shared/lib/motion/reduced-motion';
-import { bellSwayAngle } from '../lib/bell-sway';
+import { bellSwayAngle, bellSwayMs } from '../lib/bell-sway';
 import { HOME_INTERACT, VISITOR_REFUSAL_KEY } from '../lib/home-interact';
 import type { HomeInteraction, InteractTarget } from '../lib/home-interact';
+import type { WalkEffectFrame } from '../services/walk-frame';
 import { placedPropName } from './placed-props';
 import { PlotScene } from './plot.scene';
+import type { WalkEffectLog } from './walk-effects';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
@@ -34,13 +36,24 @@ function verb(item: PlacedItem): HomeInteraction {
 }
 
 function fixture() {
-    const sprite = { active: true, angle: 0, data: new Map<string, unknown>(),
+    const sprite = { active: true, angle: 0, x: 120, y: 152, data: new Map<string, unknown>(),
         setAngle(value: number) { this.angle = value; return this; },
         getData(key: string) { return this.data.get(key); },
         setData(key: string, value: unknown) { this.data.set(key, value); return this; } };
     type Step = (tween: { getValue(): number }) => void;
     const counters: { config: { to: number; onUpdate: Step; onComplete: Step; onStop: Step }; stop: ReturnType<typeof vi.fn> }[] = [];
+    // The scene clock's timers, run by hand: `elapse(ms)` fires every one due.
+    let clock = 0;
+    const timers: { at: number; run: () => void }[] = [];
+    const elapse = (ms: number) => {
+        clock += ms;
+        for (const timer of timers.filter(t => t.at <= clock)) {
+            timers.splice(timers.indexOf(timer), 1);
+            timer.run();
+        }
+    };
     const scene = Object.assign(Object.create(PlotScene.prototype), {
+        time: { delayedCall: vi.fn((ms: number, run: () => void) => { timers.push({ at: clock + ms, run }); }) },
         battleSfx: { play: vi.fn(async () => undefined) },
         dialogService: { openDialog: vi.fn(() => ({ closed: { subscribe: vi.fn() } })), open: vi.fn(() => ({ closed: { subscribe: vi.fn() } })) },
         busyUntilClosed: vi.fn(),
@@ -56,7 +69,8 @@ function fixture() {
     });
     const dispatch = (interaction: HomeInteraction): boolean =>
         Reflect.get(PlotScene.prototype, 'dispatch').call(scene, interaction, { x: 0, y: 0 }) as boolean;
-    return { scene, sprite, counters, dispatch };
+    const effects = (): readonly WalkEffectFrame[] => (Reflect.get(scene, 'walkEffects') as WalkEffectLog).active();
+    return { scene, sprite, counters, dispatch, elapse, effects };
 }
 
 describe('the furniture follow-ups\' verbs', () => {
@@ -125,5 +139,71 @@ describe('the furniture follow-ups\' verbs', () => {
         shelf.dispatch(verb(piece('bookshelf')));
         expect(shelf.scene.sayLines).not.toHaveBeenCalled();
         expect(shelf.scene.dialogService.open).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('the one-shot effects and the dig target, as the 3D frames list them', () => {
+    it('lists a ring at the bell\'s feet for the rock\'s span, and nothing after', () => {
+        setReducedMotionOverride(false);
+        const f = fixture();
+        f.dispatch(verb(piece('chimecho_bell_stand')));
+        expect(f.effects()).toEqual([expect.objectContaining({
+            kind: 'ring', instanceId: 'chimecho_bell_stand-1', x: 120, y: 152, startedMs: expect.any(Number),
+        })]);
+        f.elapse(bellSwayMs() - 1);
+        expect(f.effects()).toHaveLength(1);
+        f.elapse(1);
+        expect(f.effects()).toEqual([]);
+    });
+
+    it('lists the ring under Reduce Motion too: each view drops the rock itself', () => {
+        setReducedMotionOverride(true);
+        const f = fixture();
+        f.dispatch(verb(piece('chimecho_bell_stand')));
+        expect(f.counters).toHaveLength(0);
+        expect(f.effects().map(effect => effect.kind)).toEqual(['ring']);
+    });
+
+    it('keeps one ring per bell: a second ring is a new id, the first ends at once', () => {
+        setReducedMotionOverride(false);
+        const f = fixture();
+        f.dispatch(verb(piece('chimecho_bell_stand')));
+        const [first] = f.effects();
+        f.elapse(100);
+        f.dispatch(verb(piece('chimecho_bell_stand')));
+        const listed = f.effects();
+        expect(listed).toHaveLength(1);
+        expect(listed[0].id).toBeGreaterThan(first.id);
+        // The first ring's own timer ends nothing of the second's.
+        f.elapse(bellSwayMs() - 100);
+        expect(f.effects()).toEqual(listed);
+        f.elapse(100);
+        expect(f.effects()).toEqual([]);
+    });
+
+    it('lists a watering on its flower at the splash for the whole drops-and-splash span', async () => {
+        const f = fixture();
+        Object.assign(f.scene, {
+            scene: { isActive: () => true },
+            particles: { resolveParticleKey: () => null, playOnceAt: vi.fn() },
+            wait: vi.fn(async () => undefined),
+        });
+        await Reflect.get(PlotScene.prototype, 'playWateringVfx').call(f.scene, 'rose-1', 40, 64);
+        expect(f.effects()).toEqual([expect.objectContaining({ kind: 'water', instanceId: 'rose-1', x: 40, y: 64 })]);
+        f.elapse(3 * 130 + 260);
+        expect(f.effects()).toEqual([]);
+    });
+
+    it('reports the dig target only while its 2D outline shows', () => {
+        const scene = Object.create(PlotScene.prototype) as object;
+        const digFrame = () => Reflect.get(PlotScene.prototype, 'digFrame').call(scene) as unknown;
+        expect(digFrame()).toBeNull();
+        const marker = { scene: {}, visible: true, x: 48, y: 80, width: 32, height: 16 };
+        Reflect.set(scene, 'digMarker', marker);
+        expect(digFrame()).toEqual({ x: 48, y: 80, w: 32, h: 16 });
+        marker.visible = false;
+        expect(digFrame()).toBeNull();
+        Object.assign(marker, { visible: true, scene: undefined });
+        expect(digFrame()).toBeNull();
     });
 });

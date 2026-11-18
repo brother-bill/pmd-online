@@ -2,6 +2,7 @@ import type { Direction8 } from '../../../shared/types/grid';
 import { peerSpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { Home3dChatLine, Home3dKeyedActorFrame, Home3dRoomFrame } from '../services/home-3d-overlay.service';
+import type { WalkDigFrame, WalkEffectFrame } from '../services/walk-frame';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import { peerFacing } from '../../multiplayer/lib/presence-pose';
 import { ROOM_ORIGIN } from './room-map';
@@ -57,6 +58,10 @@ export interface RoomFrameInput extends RoomPeerFilter {
     } | null;
     /** The room's chat bubbles as its layer floats them (`ChatBubbleManager.describe`). */
     readonly chat?: readonly Home3dChatLine[];
+    /** The one-shot effects playing (`WalkEffectLog.active()`), world px; absent or empty with none. */
+    readonly effects?: readonly WalkEffectFrame[];
+    /** The dig-up carry's target outline while 2D shows it, world px; absent or null otherwise. */
+    readonly dig?: WalkDigFrame | null;
 }
 
 /** World px → cell-space px (doc 58 §1.2). */
@@ -102,5 +107,25 @@ export function roomFrame(input: RoomFrameInput): Home3dRoomFrame {
             ? { text: prompt.text, x: anchor.x, y: anchor.y }
             : null,
         chat: input.chat ?? [],
+        ...walkExtras(input, cellSpace),
     };
 }
+
+/**
+ * The frame's optional one-shot effects and dig target, moved into the
+ * frame's space by `place`, each field present only when it has something
+ * to say: nothing playing and nothing carried adds nothing to the frame.
+ * `roomFrame` and `plotFrame` both build them here.
+ */
+export function walkExtras(
+    input: { readonly effects?: readonly WalkEffectFrame[]; readonly dig?: WalkDigFrame | null },
+    place: <T extends { x: number; y: number }>(point: T) => T,
+): { effects?: readonly WalkEffectFrame[]; dig?: WalkDigFrame } {
+    const effects = input.effects?.length ? input.effects.map(effect => place({ ...effect })) : undefined;
+    const dig = input.dig ? place({ x: input.dig.x, y: input.dig.y, w: input.dig.w, h: input.dig.h }) : undefined;
+    return {
+        ...(effects ? { effects } : {}),
+        ...(dig ? { dig } : {}),
+    };
+}
+
