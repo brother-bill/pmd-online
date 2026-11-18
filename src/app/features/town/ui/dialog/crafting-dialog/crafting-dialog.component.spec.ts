@@ -40,11 +40,18 @@ const why = () => document.querySelector('.why')!.textContent!.trim();
 const detailName = () => document.querySelector('.output-name')?.textContent?.trim();
 const live = () => document.querySelector('.announce[role="status"]')!;
 const tabs = () => [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+const filters = () => [...document.querySelectorAll<HTMLInputElement>('.filters input[type="radio"]')];
+const filterLabels = () => [...document.querySelectorAll('.filters label')].map(label => label.textContent!.trim());
+const amount = () => document.querySelector('.amount-value')?.textContent?.trim();
+const more = () => document.querySelector<HTMLButtonElement>('button.step.more')!;
+const less = () => document.querySelector<HTMLButtonElement>('button.step.less')!;
 
 describe('CraftingDialogComponent', () => {
     let pad: Subject<{ type: string; action: string }>;
     let bag: { itemId: string; qty: number; stickyQty?: number }[];
     let storage: { itemId: string; qty: number; lockedQty: number }[];
+    let bagCap: number;
+    let storageCap: number;
     let craftRecipe: ReturnType<typeof vi.fn>;
     let restoreVisibility: () => void;
 
@@ -52,8 +59,15 @@ describe('CraftingDialogComponent', () => {
         pad = new Subject();
         bag = [];
         storage = [];
+        bagCap = 20;
+        storageCap = 200;
         craftRecipe = vi.fn(
-            async (recipe: CraftRecipeDef): Promise<CraftResult> => ({ ok: true, recipe, delivery: 'bag' }),
+            async (recipe: CraftRecipeDef, opts?: { count?: number }): Promise<CraftResult> => ({
+                ok: true,
+                recipe,
+                delivery: 'bag',
+                count: opts?.count ?? 1,
+            }),
         );
         // DialogService's walk skips what is not rendered; jsdom lays nothing out.
         const offsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')!;
@@ -68,7 +82,15 @@ describe('CraftingDialogComponent', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: CraftingService, useValue: { known, load: async () => known(), craftRecipe } },
-                { provide: SaveService, useValue: { getBag: async () => bag, getStorage: async () => storage } },
+                {
+                    provide: SaveService,
+                    useValue: {
+                        getBag: async () => bag,
+                        getStorage: async () => storage,
+                        getBagCap: async () => bagCap,
+                        getStorageCaps: async () => ({ kangaskhan: storageCap, home: storageCap }),
+                    },
+                },
                 { provide: CrashReportService, useValue: { reportRejection: () => vi.fn() } },
                 { provide: TranslationService, useValue: { instant } },
                 {
@@ -169,6 +191,11 @@ describe('CraftingDialogComponent', () => {
             selectedTab.focus();
             key(selectedTab, 'ArrowDown');
             await settle();
+            // The filter is one radio row: one press lands on its choice…
+            expect(document.activeElement).toBe(filters()[0]);
+            key(document.activeElement, 'ArrowDown');
+            await settle();
+            // …and one more steps over the rest of it, onto the list.
             expect(document.activeElement).toBe(rows()[0]);
 
             key(rows()[0], 'ArrowDown');
@@ -200,8 +227,10 @@ describe('CraftingDialogComponent', () => {
             expect(detailName()).toBe('Hammer');
             tabs()[1].click();
             await settle();
-            expect(rowNames()).toEqual(['Iron Ingot', 'Candle']);
-            expect(detailName()).toBe('Iron Ingot');
+            // Nothing at the anvil is a starter: its first row is its first
+            // recipe, as a silhouette until a scroll teaches it.
+            expect(rowNames()[0]).toBe('Undiscovered material');
+            expect(detailName()).toBe('Undiscovered material');
         });
 
         it('drives the same path from the pad: d-pad moves, A picks, A crafts', async () => {
@@ -258,7 +287,7 @@ describe('CraftingDialogComponent', () => {
             await settle();
             locked.click();
             await settle();
-            expect(document.querySelector('.source')?.textContent).toContain('A recipe scroll teaches it.');
+            expect(document.querySelector('.source')?.textContent).toContain("Kecleon's workshop shelf sells its recipe scroll");
             expect(why()).toBe('Learn this recipe from a recipe scroll first.');
             expect(document.activeElement).toBe(craftButton());
             craftButton().click();
@@ -313,7 +342,7 @@ describe('CraftingDialogComponent', () => {
                     { itemId: 'wood', qty: 2 },
                     { itemId: 'saw', qty: 1 },
                 ];
-                return { ok: true, recipe, delivery: 'bag' };
+                return { ok: true, recipe, delivery: 'bag', count: 1 };
             });
             craftButton().click();
             await settle();
@@ -322,7 +351,7 @@ describe('CraftingDialogComponent', () => {
 
         it('says the output went to storage, with no claim the bag was full', async () => {
             craftRecipe.mockImplementation(
-                async (recipe: CraftRecipeDef): Promise<CraftResult> => ({ ok: true, recipe, delivery: 'storage' }),
+                async (recipe: CraftRecipeDef): Promise<CraftResult> => ({ ok: true, recipe, delivery: 'storage', count: 1 }),
             );
             await open();
             craftButton().click();
@@ -350,6 +379,100 @@ describe('CraftingDialogComponent', () => {
             craftButton().click();
             await settle();
             expect(live().textContent?.trim()).toBe('Not enough Wood (1 of 2).');
+        });
+    });
+    describe('v2: filter, silhouettes, sources and amount (doc 53 §15)', () => {
+        it('filters the list by what a recipe makes, with one radio per category the station has', async () => {
+            await open();
+            expect(filterLabels()).toEqual(['All', 'Furniture', 'Statues', 'Wardrobe', 'Power-ups', 'Tools', 'Materials']);
+            expect(document.querySelector('.filters')!.getAttribute('role')).toBe('radiogroup');
+            expect(filters()[0].checked).toBe(true);
+            // All the radios share one name, so the walk treats them as one row.
+            expect(new Set(filters().map(input => input.name)).size).toBe(1);
+            filters()[5].click();
+            await settle();
+            expect(filters()[5].checked).toBe(true);
+            expect(rowNames().slice(0, 2)).toEqual(['Hammer', 'Saw']);
+            expect(detailName()).toBe('Hammer');
+            // A station switch shows everything again.
+            tabs()[1].click();
+            await settle();
+            expect(filters()[0].checked).toBe(true);
+        });
+
+        it('shows an undiscovered recipe as a silhouette: its kind, never its name', async () => {
+            await open({ station: 'potter' });
+            const locked = rows().filter(row => row.classList.contains('locked'));
+            expect(locked.length).toBeGreaterThan(0);
+            for (const row of locked) expect(row.querySelector('.recipe-name')!.textContent).toMatch(/^\s*Undiscovered /);
+            expect(rowNames()).not.toContain('Escape Orb');
+            locked[0].focus();
+            await settle();
+            expect(document.querySelector('.thumb')!.classList.contains('silhouette')).toBe(true);
+            expect(detailName()).toMatch(/^Undiscovered /);
+            expect(document.querySelector('.source')!.textContent).toContain('dungeons can turn one up');
+        });
+
+        it('says where a short input and a missing tool come from', async () => {
+            await open();
+            const from = [...document.querySelectorAll('.from')].map(line => line.textContent!.trim());
+            // Plank: Wood is short and the Saw is missing.
+            expect(from[0]).toContain('Get it:');
+            expect(from[0]).toContain('clears in forest');
+            expect(from[0]).toContain('fishing at the pond');
+            expect(from[0]).toContain("Kecleon's workshop shelf");
+            expect(from[1]).toContain('make it at the Crafting Table');
+        });
+
+        it('crafts several at once, up to what the materials cover', async () => {
+            bag = [
+                { itemId: 'wood', qty: 8 },
+                { itemId: 'saw', qty: 1 },
+            ];
+            await open();
+            expect(amount()).toBe('1');
+            expect(less().getAttribute('aria-disabled')).toBe('true');
+            for (let i = 0; i < 5; i++) {
+                more().click();
+                await settle();
+            }
+            // Four planks' worth of wood: the fifth press holds at four.
+            expect(amount()).toBe('4');
+            expect(more().getAttribute('aria-disabled')).toBe('true');
+            expect(document.querySelector('.amount-note')!.textContent!.trim()).toBe('Your materials make up to 4.');
+            expect(document.querySelector('.needs')!.textContent).toContain('8 of 8');
+            expect(craftButton().textContent!.trim()).toBe('Craft 4');
+            craftButton().click();
+            await settle();
+            expect(craftRecipe.mock.calls[0][1]).toEqual({ interactive: true, count: 4 });
+            expect(live().textContent?.trim()).toBe('Crafted 4 Plank.');
+        });
+
+        it('stops at the room left, and still offers one craft when there is none', async () => {
+            bag = [
+                { itemId: 'wood', qty: 8 },
+                { itemId: 'saw', qty: 1 },
+            ];
+            // Every bag slot taken by the stock itself, and no storage.
+            bagCap = 2;
+            storageCap = 0;
+            await open();
+            more().click();
+            await settle();
+            expect(amount()).toBe('1');
+            expect(document.querySelector('.amount-note')!.textContent).toContain('No room in your bag or storage');
+            expect(craftButton().hasAttribute('aria-disabled')).toBe(false);
+        });
+
+        it('has no amount picker for a Wardrobe piece, which is made once', async () => {
+            bag = [
+                { itemId: 'plant_fiber', qty: 6 },
+                { itemId: 'twigs', qty: 2 },
+            ];
+            await open();
+            filters()[3].click();
+            await settle();
+            expect(document.querySelector('.amount')).toBeNull();
         });
     });
 });

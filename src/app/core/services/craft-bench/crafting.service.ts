@@ -39,7 +39,8 @@ export type CraftRefusal = 'unknown' | 'not-known' | 'short' | 'owned';
 export type CraftDelivery = 'bag' | 'storage' | 'owed' | 'declined' | 'delivered' | 'wardrobe';
 
 export type CraftResult =
-    | { ok: true; recipe: CraftRecipeDef; delivery: CraftDelivery }
+    /** `count` crafts went through, so `count × output.qty` copies were made. */
+    | { ok: true; recipe: CraftRecipeDef; delivery: CraftDelivery; count: number }
     | { ok: false; reason: CraftRefusal; recipe?: CraftRecipeDef; craftability?: Craftability };
 
 export interface CraftOptions {
@@ -49,6 +50,13 @@ export interface CraftOptions {
      * for a modal); anything else leaves the output owed for the drain.
      */
     interactive?: boolean;
+    /**
+     * How many crafts in one go (doc 53 §15). Default 1; a whole number of at
+     * least one, and always 1 for a Wardrobe piece. The batch is ONE spend
+     * and ONE owed row of `count × output.qty`, so it lands whole or not at
+     * all: a batch is never half paid.
+     */
+    count?: number;
 }
 
 /** The grant id a craft's output is owed under: one per craft, never reused. */
@@ -137,6 +145,7 @@ export class CraftingService {
     async craftRecipe(recipe: CraftRecipeDef, opts: CraftOptions = {}): Promise<CraftResult> {
         const accessory = recipe.output.kind === 'accessory';
         if (accessory && !isEarnedPiece(recipe.output.id)) return { ok: false, reason: 'unknown', recipe };
+        const count = accessory ? 1 : Math.max(1, Math.floor(opts.count ?? 1));
 
         const [records, bag, storage] = await Promise.all([
             this.save.getTownRecords(),
@@ -144,7 +153,7 @@ export class CraftingService {
             this.save.getStorage(),
         ]);
         this.adopt(records);
-        const check = craftability(recipe, craftCounts(bag, storage), this.known());
+        const check = craftability(recipe, craftCounts(bag, storage), this.known(), count);
         if (!check.ok) {
             return { ok: false, reason: check.unknown ? 'not-known' : 'short', recipe, craftability: check };
         }
@@ -153,7 +162,7 @@ export class CraftingService {
         }
         // `check.ok` means every input is covered, so the plan exists; the
         // guard is for the type, and refuses rather than spending a partial.
-        const plan = spendPlan(recipe, bag, storage);
+        const plan = spendPlan(recipe, bag, storage, count);
         if (!plan) return { ok: false, reason: 'short', recipe, craftability: check };
 
         const grantId = craftGrantId(recipe.id, globalThis.crypto.randomUUID());
@@ -171,7 +180,7 @@ export class CraftingService {
                       (await this.ledger.enqueue({
                           id: grantId,
                           itemId: recipe.output.id,
-                          qty: recipe.output.qty,
+                          qty: recipe.output.qty * count,
                           source: 'craft',
                       })) === 'queued',
         });
@@ -179,10 +188,10 @@ export class CraftingService {
             if (ownedAlready) return { ok: false, reason: 'owned', recipe };
             // The stock moved between the read and the spend (a sale, a
             // deposit): report what is short now.
-            return { ok: false, reason: 'short', recipe, craftability: await this.recheck(recipe) };
+            return { ok: false, reason: 'short', recipe, craftability: await this.recheck(recipe, count) };
         }
-        if (accessory) return { ok: true, recipe, delivery: 'wardrobe' };
-        return { ok: true, recipe, delivery: await this.deliver(recipe, grantId, opts) };
+        if (accessory) return { ok: true, recipe, delivery: 'wardrobe', count };
+        return { ok: true, recipe, delivery: await this.deliver(recipe, grantId, count, opts), count };
     }
 
     /**
@@ -191,13 +200,13 @@ export class CraftingService {
      * reported and answered as `owed` rather than thrown at a player whose
      * inputs have already gone.
      */
-    private async deliver(recipe: CraftRecipeDef, grantId: string, opts: CraftOptions): Promise<CraftDelivery> {
+    private async deliver(recipe: CraftRecipeDef, grantId: string, count: number, opts: CraftOptions): Promise<CraftDelivery> {
         let placed: GrantResult;
         try {
             placed = await this.grants.grant({
                 id: grantId,
                 itemId: recipe.output.id,
-                qty: recipe.output.qty,
+                qty: recipe.output.qty * count,
                 source: 'craft',
                 interactive: opts.interactive ?? false,
             });
@@ -217,9 +226,9 @@ export class CraftingService {
         }
     }
 
-    private async recheck(recipe: CraftRecipeDef): Promise<Craftability> {
+    private async recheck(recipe: CraftRecipeDef, count: number): Promise<Craftability> {
         const [bag, storage] = await Promise.all([this.save.getBag(), this.save.getStorage()]);
-        return craftability(recipe, craftCounts(bag, storage), this.known());
+        return craftability(recipe, craftCounts(bag, storage), this.known(), count);
     }
 
     private adopt(records: PmdTownRecords): void {

@@ -9,7 +9,11 @@
  *
  * The rows are the refining steps, the sixteen tools, the five crafted
  * stations plus the Tool Rack (doc 53 §4.2), the craft-only furniture and
- * wardrobe pieces (doc 53 §10), and the Wares pieces crafting took over.
+ * wardrobe pieces (doc 53 §10), the Wares pieces crafting took over, and
+ * v2's power-ups, statues, decorations and Wardrobe pieces (doc 53 §15).
+ * What tab a recipe sits under in the dialog is derived from its output
+ * (`craftCategory` in `shared/lib/craft-resolver/craft-catalog.ts`), so no
+ * row names one.
  *
  * A recipe GATES its piece (the owner, 2026-10-05, reversing doc 53 §13 Q2):
  * a furniture or wardrobe piece any row here makes is crafted, not bought,
@@ -23,7 +27,10 @@
  *
  * Quantities keep doc 53 §7's first invariant: what a recipe spends sells
  * for less than what it makes, so crafting a find always beats selling it
- * raw. `craft-recipes.config.spec.ts` holds every row to it.
+ * raw. A power-up is the one exception, and the rule turns round for it: its
+ * inputs sell for at least what the shop asks for the output, so a crafted
+ * Escape Orb never beats the counter's and never sells at a profit (doc 53
+ * §15). `craft-recipes.config.spec.ts` holds every row to its rule.
  */
 
 import { BALANCE } from './balance.config';
@@ -305,13 +312,173 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     piece('window', 'table', [{ itemId: 'glass', qty: 4 }, { itemId: 'plank', qty: 3 }], ['saw']),
 
     // ─── wardrobe pieces (doc 53 §10) ───
-    // Sewn or woven, and only these: the café's earned pieces stay the
-    // café's (doc 45 §16.7).
+    // Sewn or woven. The café's earned pieces stay the café's (doc 45
+    // §16.7); v2's Wardrobe-shelf pieces are further down.
     wearable('knit-beanie', 'sewing', [{ itemId: 'string', qty: 3 }, { itemId: 'wool_tuft', qty: 2 }], ['needle']),
     wearable('feather-headband', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'feather', qty: 3 }], ['needle']),
     wearable('shell-necklace', 'sewing', [{ itemId: 'string', qty: 2 }, { itemId: 'shell', qty: 4 }], ['scissors']),
     wearable('cloth-scarf', 'loom', [{ itemId: 'cloth', qty: 1 }, { itemId: 'string', qty: 2 }], []),
+
+    // ─── v2 (2026-11-18): a fuller book ───
+    // Each station keeps one trade. The table is woodwork and the guild's
+    // gear, the anvil metal, the wheel yarn and knits, the loom woven cloth,
+    // the machine soft things and plush, the potter clay, stone and glass.
+
+    // A second way to string: plant fiber for a player with no wool.
+    {
+        id: 'string_fiber',
+        station: 'spinning',
+        inputs: [{ itemId: 'plant_fiber', qty: 3 }],
+        output: item('string'),
+        learn: 'scroll',
+        themeTags: recipeThemes([{ itemId: 'plant_fiber', qty: 1 }]),
+    },
+
+    // Power-ups: everyday dungeon items only (`isNeverCraftable` names what
+    // never is). Their inputs always sell for at least what the shop asks
+    // for the output, so a craft never beats the counter or prints Poké.
+    powerUp('iron_thorn', 'anvil', [{ itemId: 'iron_ingot', qty: 3 }], ['tongs', 'hammer'], 3),
+    powerUp('silver_spike', 'anvil', [{ itemId: 'iron_ingot', qty: 2 }, { itemId: 'crystal_shard', qty: 1 }], ['tongs'], 2),
+    powerUp('gravelerock', 'table', [{ itemId: 'iron_ore', qty: 5 }, { itemId: 'clay', qty: 10 }], ['pickaxe'], 4),
+    powerUp('geo_pebble', 'table', [{ itemId: 'sand', qty: 10 }, { itemId: 'clay', qty: 10 }], ['pickaxe'], 6),
+    powerUp('blast_seed', 'table', [{ itemId: 'copper_ore', qty: 6 }, { itemId: 'plant_fiber', qty: 10 }], ['shovel']),
+    powerUp('sleep_seed', 'table', [{ itemId: 'wool_tuft', qty: 6 }, { itemId: 'plant_fiber', qty: 7 }], ['shovel']),
+    powerUp('stun_seed', 'table', [{ itemId: 'copper_ore', qty: 5 }, { itemId: 'plant_fiber', qty: 10 }], ['shovel']),
+    powerUp('warp_seed', 'table', [{ itemId: 'crystal_shard', qty: 1 }, { itemId: 'plant_fiber', qty: 10 }], ['shovel']),
+    powerUp('escape_orb', 'potter', [{ itemId: 'glass', qty: 3 }, { itemId: 'crystal_shard', qty: 3 }], []),
+    powerUp('warp_orb', 'potter', [{ itemId: 'glass', qty: 5 }, { itemId: 'crystal_shard', qty: 5 }], []),
+    powerUp(
+        'petrify_orb',
+        'potter',
+        [{ itemId: 'glass', qty: 4 }, { itemId: 'crystal_shard', qty: 2 }, { itemId: 'iron_ingot', qty: 2 }],
+        [],
+    ),
+    powerUp(
+        'totter_orb',
+        'potter',
+        [{ itemId: 'glass', qty: 3 }, { itemId: 'crystal_shard', qty: 4 }, { itemId: 'feather', qty: 10 }],
+        [],
+    ),
+    powerUp(
+        'slumber_orb',
+        'potter',
+        [{ itemId: 'glass', qty: 2 }, { itemId: 'crystal_shard', qty: 4 }, { itemId: 'wool_tuft', qty: 8 }],
+        [],
+    ),
+    powerUp(
+        'cleanse_orb',
+        'potter',
+        [{ itemId: 'glass', qty: 4 }, { itemId: 'crystal_shard', qty: 3 }, { itemId: 'shell', qty: 14 }],
+        [],
+    ),
+
+    // Statues: guild and dungeon figures in clay and stone at the potter,
+    // the starter plush at the sewing machine.
+    piece('statue_guild', 'potter', [{ itemId: 'clay', qty: 12 }, { itemId: 'gold_nugget', qty: 1 }], ['chisel']),
+    piece('statue_dungeon', 'potter', [{ itemId: 'clay', qty: 12 }, { itemId: 'crystal_shard', qty: 1 }], ['chisel']),
+    piece('statue_friend', 'potter', [{ itemId: 'clay', qty: 12 }, { itemId: 'copper_ore', qty: 2 }], ['chisel']),
+    piece('crystal_geode', 'potter', [{ itemId: 'crystal_shard', qty: 1 }, { itemId: 'clay', qty: 2 }], ['chisel']),
+    piece('crystal_cluster', 'potter', [{ itemId: 'crystal_shard', qty: 3 }, { itemId: 'clay', qty: 4 }], ['chisel']),
+    piece('beach_sandcastle', 'potter', [{ itemId: 'sand', qty: 8 }, { itemId: 'shell', qty: 3 }], ['shovel']),
+    piece('spooky_gravestone', 'potter', [{ itemId: 'clay', qty: 8 }, { itemId: 'sand', qty: 2 }], ['chisel']),
+    piece('festival_daruma', 'potter', [{ itemId: 'clay', qty: 4 }, { itemId: 'plant_fiber', qty: 4 }], ['paintbrush']),
+    piece('explorer_globe', 'table', [{ itemId: 'plank', qty: 1 }, { itemId: 'copper_ore', qty: 1 }, { itemId: 'plant_fiber', qty: 4 }], ['saw']),
+    piece(
+        'explorer_compass',
+        'anvil',
+        [{ itemId: 'copper_ore', qty: 3 }, { itemId: 'glass', qty: 1 }, { itemId: 'iron_ingot', qty: 1 }],
+        ['tongs'],
+    ),
+    ...['bulbasaur', 'charmander', 'squirtle', 'eevee', 'jigglypuff', 'togepi', 'psyduck', 'mudkip'].map(species =>
+        piece(`doll_${species}`, 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 1 }], ['needle']),
+    ),
+    piece('toys_plush', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 1 }], ['needle']),
+
+    // Base decorations: the guild's board and sign, an explorer's kit, a
+    // Kecleon crate, a treasure chest, berry baskets and dungeon tiles.
+    piece('sign', 'table', [{ itemId: 'plank', qty: 2 }, { itemId: 'nails', qty: 1 }], ['saw', 'hammer']),
+    piece(
+        'mission_board',
+        'table',
+        [{ itemId: 'plank', qty: 8 }, { itemId: 'nails', qty: 6 }, { itemId: 'plant_fiber', qty: 10 }],
+        ['saw', 'hammer'],
+    ),
+    piece(
+        'chest',
+        'table',
+        [{ itemId: 'plank', qty: 6 }, { itemId: 'nails', qty: 4 }, { itemId: 'iron_ingot', qty: 1 }],
+        ['saw', 'hammer'],
+    ),
+    piece('crate', 'table', [{ itemId: 'plank', qty: 3 }, { itemId: 'nails', qty: 2 }], ['saw', 'hammer']),
+    piece('campfire', 'table', [{ itemId: 'wood', qty: 6 }, { itemId: 'twigs', qty: 6 }, { itemId: 'clay', qty: 4 }], ['axe']),
+    piece(
+        'cottage_birdhouse',
+        'table',
+        [{ itemId: 'plank', qty: 2 }, { itemId: 'nails', qty: 1 }, { itemId: 'twigs', qty: 2 }],
+        ['saw', 'hammer'],
+    ),
+    piece(
+        'garden_scarecrow',
+        'table',
+        [{ itemId: 'wood', qty: 3 }, { itemId: 'plant_fiber', qty: 8 }, { itemId: 'string', qty: 2 }],
+        ['saw'],
+    ),
+    piece('berry_basket_blue', 'table', [{ itemId: 'plant_fiber', qty: 6 }, { itemId: 'oran_berry', qty: 2 }], []),
+    piece('berry_basket_red', 'table', [{ itemId: 'plant_fiber', qty: 6 }, { itemId: 'cheri_berry', qty: 2 }], []),
+    piece('explorer_map', 'table', [{ itemId: 'plant_fiber', qty: 6 }, { itemId: 'feather', qty: 1 }], ['paintbrush']),
+    piece(
+        'festival_lantern_stand',
+        'table',
+        [{ itemId: 'plank', qty: 1 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'string', qty: 1 }],
+        ['saw'],
+    ),
+    piece('garden_lantern_post', 'anvil', [{ itemId: 'iron_ingot', qty: 2 }, { itemId: 'glass', qty: 1 }], ['tongs', 'hammer']),
+    piece('extra_fireplace_tools', 'anvil', [{ itemId: 'iron_ingot', qty: 1 }, { itemId: 'wood', qty: 2 }], ['tongs']),
+    piece('festival_wind_chime', 'anvil', [{ itemId: 'copper_ore', qty: 3 }, { itemId: 'string', qty: 1 }], ['tongs']),
+    piece('wall_guild_tapestry', 'loom', [{ itemId: 'cloth', qty: 3 }, { itemId: 'string', qty: 3 }], []),
+    piece('picnic_blanket', 'loom', [{ itemId: 'cloth', qty: 1 }, { itemId: 'string', qty: 1 }], []),
+    piece('toys_kite', 'spinning', [{ itemId: 'string', qty: 4 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'twigs', qty: 2 }], []),
+    piece('rug_long', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 6 }], ['scissors']),
+    piece('explorer_bag', 'sewing', [{ itemId: 'leather', qty: 2 }, { itemId: 'string', qty: 1 }], ['needle']),
+    piece('tile_wonder', 'potter', [{ itemId: 'clay', qty: 2 }, { itemId: 'sand', qty: 1 }], []),
+    piece('tile_switch', 'potter', [{ itemId: 'clay', qty: 2 }, { itemId: 'shell', qty: 1 }], []),
+    piece('garden_bird_bath', 'potter', [{ itemId: 'clay', qty: 6 }, { itemId: 'shell', qty: 2 }], []),
+    piece('block_guild', 'potter', [{ itemId: 'clay', qty: 4 }, { itemId: 'copper_ore', qty: 1 }], ['chisel']),
+
+    // Cosmetics: Wardrobe pieces a crafter can make. A recipe takes its
+    // piece off the Wardrobe shelf, as it does a Wares piece of furniture.
+    wearable('scarf-red', 'loom', [{ itemId: 'cloth', qty: 1 }, { itemId: 'string', qty: 1 }], []),
+    wearable('scarf-striped', 'spinning', [{ itemId: 'wool_tuft', qty: 3 }, { itemId: 'string', qty: 2 }], []),
+    wearable('beanie', 'spinning', [{ itemId: 'wool_tuft', qty: 4 }, { itemId: 'string', qty: 1 }], []),
+    wearable('flower-lei', 'spinning', [{ itemId: 'plant_fiber', qty: 6 }, { itemId: 'string', qty: 2 }], []),
+    wearable('neck-bandana', 'sewing', [{ itemId: 'cloth', qty: 1 }], ['scissors']),
+    wearable('bandana-head', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'string', qty: 1 }], ['needle']),
+    wearable('leaf-hat', 'sewing', [{ itemId: 'plant_fiber', qty: 8 }, { itemId: 'string', qty: 1 }], ['needle']),
+    wearable('pith-helmet', 'sewing', [{ itemId: 'cloth', qty: 2 }, { itemId: 'plant_fiber', qty: 4 }], ['needle']),
+    wearable('feather-pin', 'sewing', [{ itemId: 'feather', qty: 4 }, { itemId: 'string', qty: 1 }], ['needle']),
+    wearable('flower-crown', 'table', [{ itemId: 'plant_fiber', qty: 6 }, { itemId: 'twigs', qty: 2 }], []),
+    wearable('bell-collar', 'anvil', [{ itemId: 'copper_ore', qty: 2 }, { itemId: 'leather', qty: 1 }], ['tongs']),
+    wearable('clover-pin', 'anvil', [{ itemId: 'copper_ore', qty: 1 }, { itemId: 'plant_fiber', qty: 2 }], ['tongs']),
+    wearable('goggles', 'potter', [{ itemId: 'glass', qty: 2 }, { itemId: 'leather', qty: 1 }], []),
+    wearable('round-glasses', 'potter', [{ itemId: 'glass', qty: 2 }, { itemId: 'copper_ore', qty: 1 }], []),
 ];
+
+/**
+ * A power-up (v2): an everyday dungeon item, made `qty` at a time and
+ * learned from a scroll. Never one `isNeverCraftable` names.
+ */
+function powerUp(
+    id: string,
+    station: CraftStationId,
+    inputs: readonly CraftIngredient[],
+    tools: readonly string[],
+    qty = 1,
+): CraftRecipeDef {
+    return {
+        id, station, inputs, ...(tools.length ? { tools } : {}), output: item(id, qty), learn: 'scroll',
+        themeTags: recipeThemes(inputs),
+    };
+}
 
 /**
  * A piece of furniture a station makes (doc 53 §10), the craft-only ones and
@@ -349,13 +516,14 @@ export function craftRecipeForEarnedBy(earnedBy: string | undefined): CraftRecip
 }
 
 /**
- * A wardrobe piece, sewn or woven (doc 53 §10). The recipe id is the
- * piece's id in snake_case, like every other recipe id; the piece names it
- * back through `craftedAccessoryEarnedBy`.
+ * A wardrobe piece (doc 53 §10, §15). The recipe id is the piece's id in
+ * snake_case, like every other recipe id. A craft-only piece names it back
+ * through `craftedAccessoryEarnedBy`; a Wardrobe-shelf piece keeps its
+ * `earnedBy` and leaves the shelf for its recipe (`isCraftGated`).
  */
 function wearable(
     accessoryId: string,
-    station: 'sewing' | 'loom',
+    station: CraftStationId,
     inputs: readonly CraftIngredient[],
     tools: readonly string[],
 ): CraftRecipeDef {
@@ -369,6 +537,23 @@ function wearable(
         themeTags: recipeThemes(inputs),
     };
 }
+
+/**
+ * Items no recipe may ever make, by name (owner, 2026-11-18): the revival
+ * seeds, the level and stat items a first clear or a rescue hands out, the
+ * orbs a rank-up hands out, the Link Box and the Key, the special Gummis and
+ * the Golden Thorn. The rule
+ * that reads it also refuses whole categories (held items, TMs, keys, boxes),
+ * every Gummi, every Golden item and every evolution item or mega stone
+ * (`isNeverCraftable`, `shared/lib/craft-resolver/craft-catalog.ts`).
+ */
+export const NEVER_CRAFTABLE_ITEMS: readonly string[] = [
+    'reviver_seed', 'max_reviver_seed', 'joy_seed', 'golden_seed', 'life_seed', 'doom_seed',
+    'protein', 'iron', 'calcium', 'zinc', 'max_elixir',
+    'wonder_orb', 'luminous_orb', 'all_mach_orb',
+    'nectar', 'wonder_gummi', 'rainbow_gummi',
+    'link_box', 'key', 'golden_thorn', 'poke_money',
+];
 
 const BY_ID: ReadonlyMap<string, CraftRecipeDef> = new Map(CRAFT_RECIPES.map(recipe => [recipe.id, recipe]));
 

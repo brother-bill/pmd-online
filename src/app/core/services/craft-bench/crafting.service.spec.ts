@@ -224,6 +224,43 @@ describe('CraftingService.craft — spend and deliver', () => {
         expect(qtyIn(storageOf(h.collections), 'string')).toBe(2);
     });
 
+    it('crafts a batch as one spend and one owed row of the whole output (doc 53 §15)', async () => {
+        const h = setup({
+            bag: [{ itemId: 'wool_tuft', qty: 5 }],
+            townRecords: [{ id: 'main', crafting: { v: 1, known: ['string'] } }],
+        });
+        expect(await h.crafting.craft('string', { count: 3 })).toMatchObject({ ok: true, delivery: 'storage', count: 3 });
+        expect(qtyIn(bagOf(h.collections), 'wool_tuft')).toBe(2);
+        expect(qtyIn(storageOf(h.collections), 'string')).toBe(6);
+        const rows = ledgerOf(h.collections);
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({ itemId: 'string', qty: 6, status: 'settled' });
+    });
+
+    it('refuses a batch the stock cannot cover whole, writing nothing', async () => {
+        const h = setup({
+            bag: [{ itemId: 'wool_tuft', qty: 2 }],
+            townRecords: [{ id: 'main', crafting: { v: 1, known: ['string'] } }],
+        });
+        const before = snapshot(h.collections);
+        expect(await h.crafting.craft('string', { count: 3 })).toMatchObject({
+            ok: false,
+            reason: 'short',
+            craftability: { missingInputs: [{ itemId: 'wool_tuft', need: 3, have: 2 }] },
+        });
+        expect(snapshot(h.collections)).toBe(before);
+    });
+
+    it('makes a Wardrobe piece once, whatever count is asked', async () => {
+        const h = setup({
+            bag: [{ itemId: 'cloth', qty: 3 }, { itemId: 'string', qty: 3 }],
+            townRecords: [{ id: 'main', crafting: { v: 1, known: ['scarf_red'] } }],
+        });
+        expect(await h.crafting.craft('scarf_red', { count: 3 })).toMatchObject({ ok: true, delivery: 'wardrobe', count: 1 });
+        expect(qtyIn(bagOf(h.collections), 'cloth')).toBe(2);
+        expect((await h.wardrobe.load()).has('scarf-red')).toBe(true);
+    });
+
     it('falls back to the bag when home storage is full, via the grant ledger', async () => {
         // 500 pieces of furniture are 500 stacks: home storage stays full
         // once the inputs leave, so the hammer spills into the bag.
