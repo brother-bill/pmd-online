@@ -10,8 +10,9 @@
  * The rows are the refining steps, the sixteen tools, the five crafted
  * stations plus the Tool Rack (doc 53 §4.2), the craft-only furniture and
  * wardrobe pieces (doc 53 §10), the Wares pieces crafting took over, v2's
- * power-ups, statues, decorations and Wardrobe pieces (doc 53 §15), and the
- * garden's two better watering cans and Compost (doc 31 v2).
+ * power-ups, statues, decorations and Wardrobe pieces (doc 53 §15), the
+ * garden's two better watering cans and Compost (doc 31 v2), and the flower
+ * crafts: two Bouquets, two Wreaths, the Bloom Crown and the Lucky Charm.
  * What tab a recipe sits under in the dialog is derived from its output
  * (`craftCategory` in `shared/lib/craft-resolver/craft-catalog.ts`), so no
  * row names one.
@@ -83,7 +84,9 @@ function recipeThemes(inputs: readonly CraftIngredient[]): ThemeTag[] {
         // A berry grows where the haul's fiber does (v2's dye and snack).
         oran_berry: 'plant_fiber', pecha_berry: 'plant_fiber', cheri_berry: 'plant_fiber',
     };
-    const materials = new Set(inputs.map(input => raw[input.itemId] ?? input.itemId));
+    // So does a flower: a bloom recipe's scroll turns up where fiber is hauled.
+    const rawOf = (itemId: string): string => raw[itemId] ?? (itemId.startsWith('bloom_') ? 'plant_fiber' : itemId);
+    const materials = new Set(inputs.map(input => rawOf(input.itemId)));
     return (Object.keys(BALANCE.crafting.haul.table) as ThemeTag[]).filter(tag =>
         Object.values(BALANCE.crafting.haul.table[tag]).some(ids =>
             ids.some(id => materials.has(id)),
@@ -209,6 +212,35 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         learn: 'scroll',
         themeTags: recipeThemes([{ itemId: 'plant_fiber', qty: 3 }, { itemId: 'oran_berry', qty: 1 }]),
     },
+
+    // ─── flower crafts (2026-11-18, docs/handoffs/2026-11-18-flower-craft-art.md) ───
+    // Made from picked blooms. An input is one item id, so the v2 handoff's
+    // "blooms of any colors" is a fixed mix per look, the colors its art
+    // shows; each look of the Bouquet and the Wreath is its own piece and
+    // recipe. The Bloom Crown is the v2 crown of picked blooms; the older
+    // Flower Crown below keeps its fiber and twigs. The Lucky Charm is the
+    // one use of a Lucky Clover: carried, it helps the garden breed.
+    piece(
+        'bouquet_vase',
+        'table',
+        [{ itemId: 'bloom_red', qty: 2 }, { itemId: 'bloom_yellow', qty: 2 }, { itemId: 'bloom_white', qty: 1 }, { itemId: 'string', qty: 1 }],
+        [],
+    ),
+    piece(
+        'bouquet_wrapped',
+        'table',
+        [{ itemId: 'bloom_pink', qty: 2 }, { itemId: 'bloom_blue', qty: 2 }, { itemId: 'bloom_yellow', qty: 1 }, { itemId: 'string', qty: 1 }],
+        [],
+    ),
+    piece(
+        'wreath_flower',
+        'table',
+        [{ itemId: 'bloom_red', qty: 2 }, { itemId: 'bloom_white', qty: 2 }, { itemId: 'bloom_blue', qty: 2 }, { itemId: 'twigs', qty: 3 }],
+        [],
+    ),
+    piece('wreath_ribbon', 'table', [{ itemId: 'bloom_pink', qty: 3 }, { itemId: 'bloom_blue', qty: 3 }, { itemId: 'twigs', qty: 3 }], []),
+    wearable('bloom-crown', 'table', [{ itemId: 'bloom_red', qty: 4 }, { itemId: 'plant_fiber', qty: 2 }], []),
+    tool('lucky_charm', [{ itemId: 'lucky_clover', qty: 1 }, { itemId: 'string', qty: 1 }], []),
 
     // ─── stations (doc 53 §4.2) ───
     // Wheel → loom → machine is the textile chain: each needs what the one

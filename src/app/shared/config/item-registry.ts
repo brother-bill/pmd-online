@@ -3,7 +3,7 @@ import type { IndefiniteArticle } from '../lib/items/indefinite-item';
 import type { TypeName } from '@pkmn/data';
 import { BALANCE } from './balance.config';
 import { DEPOSIT_BOXES } from './deposit-box.config';
-import { COMPOST_ITEM_ID, SHOVEL_ITEM_ID } from './flower-genetics';
+import { COMPOST_ITEM_ID, LUCKY_CHARM_ITEM_ID, SHOVEL_ITEM_ID } from './flower-genetics';
 import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from './furniture-registry';
 import { SWATCH_LIST, getSwatchDef, swatchPrice, swatchTexture } from './swatch-registry';
 
@@ -708,6 +708,7 @@ const GARDEN_TOOL_TEXT: Readonly<Record<string, string>> = {
     watering_can_copper: 'A garden tool. It waters a flower and the ones around it, and the flowers it waters are a little likelier to breed tonight. It is never used up.',
     watering_can_gold: 'A garden tool. Flowers it waters are likelier still to breed tonight, and a hybrid it waters may give a radiant seed. It is never used up.',
     [SHOVEL_ITEM_ID]: 'A garden and crafting tool. It digs a flower up whole, so you can plant it somewhere else. It is never used up.',
+    [LUCKY_CHARM_ITEM_ID]: 'A lucky garden charm. While it is in your bag, the flowers on your plot are a little likelier to breed. It is never used up.',
 };
 
 /**
@@ -760,6 +761,21 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
             texture: 'Watering_Can_Gold.None',
             buyPrice: BALANCE.gardenV2.canPrice.watering_can_gold.buy,
             sellPrice: BALANCE.gardenV2.canPrice.watering_can_gold.sell,
+            effect: { kind: 'none' },
+            shopWeight: 0,
+            stackable: false,
+        }),
+        // The Lucky Charm (2026-11-18): a trinket crafted from a Lucky
+        // Clover. A `tool` because it is owned and never spent; what it does
+        // is passive, read off the bag at the garden's roll
+        // (`carriesLuckyCharm`, `BALANCE.gardenV2.luckyCharmBreedBonus`).
+        def({
+            id: LUCKY_CHARM_ITEM_ID,
+            name: 'Lucky Charm',
+            category: 'tool',
+            texture: 'Lucky_Charm.None',
+            buyPrice: BALANCE.crafting.toolPrice.buy,
+            sellPrice: BALANCE.crafting.toolPrice.sell,
             effect: { kind: 'none' },
             shopWeight: 0,
             stackable: false,

@@ -817,6 +817,17 @@ const CRAFTED_ACCESSORIES: readonly AccessoryDefinition[] = [
     '.0B20.0220.',
     '...00.00...',
     ], { earnedBy: craftedAccessoryEarnedBy('ribbon_bow') }),
+    // Flower crafts (2026-11-18): a ring of leaves set with red blooms, made
+    // from picked flowers (docs/handoffs/2026-11-18-flower-craft-art.md).
+    waresHat('bloom-crown', [
+    '.....4.....',
+    '..DD1550C..',
+    '.CD1551DDC.',
+    '151D0CCD154',
+    '151C...C155',
+    'A1.......CC',
+    '.A.......C.',
+    ], { earnedBy: craftedAccessoryEarnedBy('bloom_crown') }),
 ];
 
 /** Art geometry belongs to each definition; renderer/depth tuning lives in BALANCE. */

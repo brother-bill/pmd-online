@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
-import { LUCKY_CLOVER_ITEM_ID, WEEDS_FURNITURE_ID, WEED_FIBER_ITEM_ID, bloomItemId } from '../../config/flower-genetics';
+import {
+    LUCKY_CLOVER_ITEM_ID,
+    WEEDS_CLOVER_FURNITURE_ID,
+    WEEDS_FURNITURE_ID,
+    WEED_FIBER_ITEM_ID,
+    bloomItemId,
+} from '../../config/flower-genetics';
 import {
     bagSeedling,
     compostFlower,
@@ -117,32 +123,31 @@ describe('Compost', () => {
 });
 
 describe('pulling weeds', () => {
-    it('clears the patch and pays Plant Fiber', () => {
-        const pulled = pullWeeds(room([weeds('w', 1, 1), tulip('a', 3, 1)]), 'w', 7, '2026-05-03');
+    it('clears the patch and pays Plant Fiber, and nothing more from a plain patch', () => {
+        const pulled = pullWeeds(room([weeds('w', 1, 1), tulip('a', 3, 1)]), 'w');
         expect(pulled.ok).toBe(true);
         if (!pulled.ok) return;
         expect(pulled.room.placed.map(p => p.instanceId)).toEqual(['a']);
-        expect(pulled.items[0]).toEqual({ itemId: WEED_FIBER_ITEM_ID, qty: BALANCE.gardenV2.weeds.fiberYield });
+        expect(pulled.items).toEqual([{ itemId: WEED_FIBER_ITEM_ID, qty: BALANCE.gardenV2.weeds.fiberYield }]);
+        expect(pulled.clover).toBe(false);
     });
 
-    it('finds the same clover (or none) on a replay, about as often as the knob says', () => {
-        const once = pullWeeds(room([weeds('w', 1, 1)]), 'w', 7, '2026-05-03');
-        expect(pullWeeds(room([weeds('w', 1, 1)]), 'w', 7, '2026-05-03')).toEqual(once);
-        let clovers = 0;
-        const N = 4000;
-        for (let i = 0; i < N; i++) {
-            const pulled = pullWeeds(room([weeds(`w${i}`, 1, 1)]), `w${i}`, 11, '2026-05-03');
-            if (pulled.ok && pulled.clover) {
-                clovers++;
-                expect(pulled.items.map(entry => entry.itemId)).toContain(LUCKY_CLOVER_ITEM_ID);
-            }
-        }
-        expect(clovers / N).toBeGreaterThan(BALANCE.gardenV2.weeds.luckyCloverChance * 0.6);
-        expect(clovers / N).toBeLessThan(BALANCE.gardenV2.weeds.luckyCloverChance * 1.4);
+    it('pays the Lucky Clover a clover patch shows, every time', () => {
+        const clover: PlacedItem = { ...weeds('c', 1, 1), furnitureId: WEEDS_CLOVER_FURNITURE_ID };
+        const pulled = pullWeeds(room([clover, tulip('a', 3, 1)]), 'c');
+        expect(pulled).toEqual({
+            ok: true,
+            room: room([tulip('a', 3, 1)]),
+            items: [{ itemId: WEED_FIBER_ITEM_ID, qty: BALANCE.gardenV2.weeds.fiberYield }, { itemId: LUCKY_CLOVER_ITEM_ID, qty: 1 }],
+            clover: true,
+        });
+        // Nothing is drawn at the pull, so a replay is the same pull.
+        expect(pullWeeds(room([clover, tulip('a', 3, 1)]), 'c')).toEqual(pulled);
     });
 
     it('pulls only weeds', () => {
-        expect(pullWeeds(room([tulip('a', 1, 1)]), 'a', 7, '2026-05-03')).toEqual({ ok: false, reason: 'not-weeds' });
+        expect(pullWeeds(room([tulip('a', 1, 1)]), 'a')).toEqual({ ok: false, reason: 'not-weeds' });
+        expect(pullWeeds(room([weeds('w', 1, 1)]), 'missing')).toEqual({ ok: false, reason: 'not-weeds' });
     });
 });
 

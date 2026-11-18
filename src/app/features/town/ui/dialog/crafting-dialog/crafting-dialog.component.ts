@@ -107,7 +107,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
  *   room `grantDestination` finds. One craft is always offered, because an
  *   output with no room is owed, never lost.
  * - A short input or a missing tool names where it comes from
- *   (`materialSources`): a station, a haul biome, the pond, a shelf.
+ *   (`materialSources`): a station, a haul biome, the pond, a shelf, the garden.
  *
  * ## WCAG 2.2 AA
  *
@@ -864,6 +864,8 @@ export class CraftingDialogComponent {
                 return this.t('story.crafting.from.shop');
             case 'dungeon':
                 return this.t('story.crafting.from.dungeon');
+            case 'garden':
+                return this.t('story.crafting.from.garden');
         }
     }
 

@@ -20,6 +20,7 @@ import type { FlowerColour, FlowerSpecies } from '../../../shared/config/flower-
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 import {
     bestWateringCan,
+    carriesLuckyCharm,
     gardenHelpers,
     pruneTendMarks,
     sanitizeGardenRecord,
@@ -509,19 +510,16 @@ export class GardenService {
     }
 
     /**
-     * Pull a weed patch (`pullWeeds`): no tool needed. Plant Fiber, and now
-     * and then a Lucky Clover — granted only once its item row exists.
+     * Pull a weed patch (`pullWeeds`): no tool needed. Plant Fiber, and a
+     * Lucky Clover from a clover patch.
      */
     pullWeeds(roomId: string, instanceId: string): Promise<GardenToolResult<{ items: { itemId: string; qty: number }[] }>> {
         return this.serial(async () => {
             if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
             const report = await this.rollTo(await this.reachableDay());
-            const rec = await this.garden();
             const rooms = this.editor.rooms();
             const room = rooms.find(r => r.id === roomId);
-            const pulled = room && rec.seed !== undefined
-                ? pullWeeds(room, instanceId, rec.seed, report.dayKey)
-                : ({ ok: false, reason: 'not-weeds' } as const);
+            const pulled = room ? pullWeeds(room, instanceId) : ({ ok: false, reason: 'not-weeds' } as const);
             if (!pulled.ok) return pulled;
             await this.editor.applyRooms(rooms.map(r => (r.id === roomId ? pulled.room : r)));
             const items = pulled.items.filter(entry => !!getItemDef(entry.itemId));
@@ -667,6 +665,7 @@ export class GardenService {
         const tier = this.editor.tier();
         const rooms = this.editor.rooms();
         const helpers = stored.pendingRoll ? undefined : await this.helpers();
+        const luckyCharm = stored.pendingRoll ? false : carriesLuckyCharm(await this.bagIds());
 
         const rolled: RoomLayout[] = [];
         const events: GardenEvent[] = [];
@@ -677,11 +676,13 @@ export class GardenService {
                 room, tier, plotSeed, from, to,
                 blockedGround: room.id === 'yard' ? this.editor.blockedGround() : undefined,
                 rain: debugRainOverride(this.debugRain()),
-                // v2 (doc 31 §2.4): tend marks, residents, seasons and weeds.
+                // v2 (doc 31 §2.4): tend marks, residents, seasons, weeds and
+                // a Lucky Charm in the bag.
                 tended: stored.tended,
                 helpers,
                 seasons: true,
                 weeds: true,
+                luckyCharm,
             });
             rolled.push(result.room);
             events.push(...result.events);

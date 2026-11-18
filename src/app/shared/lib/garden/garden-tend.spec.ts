@@ -4,9 +4,11 @@ import {
     GARDEN_SEASONS,
     bestWateringCan,
     breedChance,
+    carriesLuckyCharm,
     gardenHelpers,
     gardenSeason,
     isWateringCan,
+    luckyCharmBonus,
     pruneTendMarks,
     sanitizeGardenRecord,
     seasonModifiers,
@@ -19,8 +21,9 @@ import { emptyGardenRecord } from './garden';
 import type { PmdGardenRecord } from '../../types/records/garden';
 
 /**
- * Garden v2's tending rules (doc 31 §2.4): the cans, friends, residents and
- * seasons that move a breed chance, and the clamp on the v2 record fields.
+ * Garden v2's tending rules (doc 31 §2.4): the cans, friends, residents,
+ * seasons and Lucky Charm that move a breed chance, and the clamp on the v2
+ * record fields.
  */
 
 const CANS = BALANCE.gardenV2.wateringCans;
@@ -129,6 +132,24 @@ describe('the breed chance', () => {
         expect(breedChance(0.25, -5)).toBe(0);
         // A base already over the cap is never cut by v2.
         expect(breedChance(0.9, 0.1)).toBe(0.9);
+    });
+
+    it('lets a Lucky Charm in the bag add a little, once, and never past the cap', () => {
+        expect(carriesLuckyCharm([])).toBe(false);
+        expect(carriesLuckyCharm(['lucky_clover', 'string'])).toBe(false);
+        expect(carriesLuckyCharm(new Set(['watering_can', 'lucky_charm']))).toBe(true);
+        expect(carriesLuckyCharm(['lucky_charm', 'lucky_charm'])).toBe(true);
+        expect(luckyCharmBonus(false)).toBe(0);
+        const lift = luckyCharmBonus(true);
+        expect(lift).toBe(BALANCE.gardenV2.luckyCharmBreedBonus);
+        // A little: above nothing, and below the smallest thing a player
+        // works for (a Copper can, a Bug resident, one friend's water).
+        expect(lift).toBeGreaterThan(0);
+        expect(lift).toBeLessThan(Math.min(CANS[1].breedBonus, BALANCE.gardenV2.helpers.bugBreedBonus, BALANCE.gardenV2.visitorBreedBonus));
+        expect(breedChance(BALANCE.flowerBreedChance, lift)).toBeCloseTo(BALANCE.flowerBreedChance + lift);
+        // On top of every other bonus it is still held to the cap.
+        const everything = tendBonus({ day, can: 2, visitors: ['a', 'b'] }, day) + 2 * BALANCE.gardenV2.helpers.bugBreedBonus;
+        expect(breedChance(BALANCE.flowerBreedChance, everything + lift)).toBeLessThanOrEqual(BALANCE.gardenV2.breedChanceCap);
     });
 
     it('starts the radiant chain only from a hybrid genotype watered with the radiant can', () => {

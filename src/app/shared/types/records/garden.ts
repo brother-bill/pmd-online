@@ -94,4 +94,6 @@ export interface GardenEvent {
     by?: string;
     /** v2 `honey`: the room it was left in. */
     roomId?: string;
+    /** v2 `weeds`: the patch is a clover patch (`weeds_clover`). */
+    clover?: boolean;
 }

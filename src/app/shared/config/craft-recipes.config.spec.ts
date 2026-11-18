@@ -53,13 +53,13 @@ describe('craft-recipes.config', () => {
         // paper and dye, and the garden's Compost (doc 31 v2).
         expect(refining.map(recipe => recipe.id).sort())
             .toEqual(['cloth', 'compost', 'dye', 'glass', 'iron_ingot', 'nails', 'paper', 'plank', 'string', 'string_fiber']);
-        // The sixteen crafting tools and the two better watering cans; the
-        // plain can is bought, never made.
+        // The sixteen crafting tools, the two better watering cans and the
+        // Lucky Charm; the plain can is bought, never made.
         const tools = Object.values(ITEM_REGISTRY)
             .filter(def => def.category === 'tool' && def.id !== WATERING_CAN_ID)
             .map(def => def.id)
             .sort();
-        expect(tools).toHaveLength(18);
+        expect(tools).toHaveLength(19);
         const made = CRAFT_RECIPES.filter(recipe => getItemDef(recipe.output.id)?.category === 'tool');
         expect(made.map(recipe => recipe.output.id).sort()).toEqual(tools);
         // Every crafted furniture row has its recipe, and the Crafting Table
@@ -154,9 +154,10 @@ describe('craft-recipes.config', () => {
     it('makes its wardrobe pieces, and leaves the café\'s earned pieces to the café', () => {
         const wearables = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'accessory');
         // Four made for crafting (doc 53 §10), fourteen taken off the
-        // Wardrobe shelf in v2 (doc 53 §15), and the art order's ten.
+        // Wardrobe shelf in v2 (doc 53 §15), the art order's ten, and the
+        // flower crafts' Bloom Crown.
         expect(wearables.map(recipe => recipe.output.id).sort()).toEqual([
-            'bandana-head', 'beanie', 'bell-collar', 'cloth-scarf', 'clover-pin', 'defense-scarf-look',
+            'bandana-head', 'beanie', 'bell-collar', 'bloom-crown', 'cloth-scarf', 'clover-pin', 'defense-scarf-look',
             'explorer-hat', 'feather-headband', 'feather-pin', 'flower-crown', 'flower-lei', 'goggles',
             'guild-badge', 'insomniscope-look', 'knit-beanie', 'leaf-hat', 'neck-bandana', 'pecha-scarf-look',
             'pith-helmet', 'power-band-look', 'ribbon-bow', 'round-glasses', 'scarf-red', 'scarf-striped',
@@ -364,10 +365,53 @@ describe('craft-recipes.config', () => {
             inputs: [{ itemId: 'plant_fiber', qty: 3 }, { itemId: 'oran_berry', qty: 1 }],
             output: { kind: 'item', id: 'compost', qty: 3 },
         });
-        // The flower recipes still waiting on their art make nothing yet, and
-        // the Flower Crown keeps the fiber and twigs it was crafted from.
-        for (const id of ['bouquet', 'wreath', 'lucky_charm']) expect(getCraftRecipe(id), id).toBeUndefined();
+        // The Flower Crown keeps the fiber and twigs it was crafted from; the
+        // crown of picked blooms is the Bloom Crown (next spec).
         expect(getCraftRecipe('flower_crown')?.output).toEqual({ kind: 'accessory', id: 'flower-crown', qty: 1 });
+    });
+
+    it('makes the flower crafts from picked blooms: two looks of each piece, a crown and a charm', () => {
+        // docs/handoffs/2026-11-18-flower-craft-art.md. One recipe per look,
+        // each a fixed mix of the colors its art shows.
+        const blooms = (recipe: CraftRecipeDef) =>
+            recipe.inputs.filter(input => input.itemId.startsWith('bloom_')).reduce((sum, input) => sum + input.qty, 0);
+        const rest = (recipe: CraftRecipeDef) => recipe.inputs.filter(input => !input.itemId.startsWith('bloom_'));
+        for (const [id, count, other] of [
+            ['bouquet_vase', 5, { itemId: 'string', qty: 1 }],
+            ['bouquet_wrapped', 5, { itemId: 'string', qty: 1 }],
+            ['wreath_flower', 6, { itemId: 'twigs', qty: 3 }],
+            ['wreath_ribbon', 6, { itemId: 'twigs', qty: 3 }],
+        ] as const) {
+            const recipe = getCraftRecipe(id)!;
+            expect(recipe.output, id).toEqual({ kind: 'furniture', id, qty: 1 });
+            expect(blooms(recipe), id).toBe(count);
+            expect(rest(recipe), id).toEqual([other]);
+            expect(recipe.tools, id).toBeUndefined();
+            expect(getFurnitureDef(id)?.source, id).toBe('craft');
+            expect(craftCategory(recipe), id).toBe('decor');
+        }
+        // The ribbon wreath is the pink and blue one, as the art order says.
+        expect(getCraftRecipe('wreath_ribbon')!.inputs).toEqual([
+            { itemId: 'bloom_pink', qty: 3 }, { itemId: 'bloom_blue', qty: 3 }, { itemId: 'twigs', qty: 3 },
+        ]);
+        expect(getCraftRecipe('bloom_crown')).toMatchObject({
+            inputs: [{ itemId: 'bloom_red', qty: 4 }, { itemId: 'plant_fiber', qty: 2 }],
+            output: { kind: 'accessory', id: 'bloom-crown', qty: 1 },
+        });
+        expect(getCraftRecipe('lucky_charm')).toMatchObject({
+            inputs: [{ itemId: 'lucky_clover', qty: 1 }, { itemId: 'string', qty: 1 }],
+            output: { kind: 'item', id: 'lucky_charm', qty: 1 },
+        });
+        expect(craftCategory(getCraftRecipe('lucky_charm')!)).toBe('tool');
+        // Every bloom an input names is a real colour's row, and a scroll for
+        // one turns up where plant fiber is hauled.
+        for (const id of ['bouquet_vase', 'bouquet_wrapped', 'wreath_flower', 'wreath_ribbon', 'bloom_crown', 'lucky_charm']) {
+            const recipe = getCraftRecipe(id)!;
+            expect(recipe.learn, id).toBe('scroll');
+            for (const input of recipe.inputs) expect(getItemDef(input.itemId), `${id}: ${input.itemId}`).toBeDefined();
+        }
+        const fiberTags = getCraftRecipe('string_fiber')!.themeTags!;
+        expect(getCraftRecipe('wreath_ribbon')!.themeTags).toEqual(expect.arrayContaining([...fiberTags]));
     });
 
     describe('v2 (doc 53 §15)', () => {

@@ -17,3 +17,7 @@ style references in `docs/handoffs/2026-11-18-crafting-art-order.md`:
 Pecha_Scarf, Defense_Scarf, Power_Band, Special_Band, Zinc_Band, XRay_Specs,
 Insomniscope (each a held item's look only, so its piece id ends in `-look`),
 Guild_Badge, Explorer_Hat and Ribbon_Bow.
+
+The flower crafts (2026-11-18) added Bloom_Crown, a ring of leaves set with
+red blooms, crafted from picked flowers. It is a second crown beside
+Flower_Crown, which keeps its own look and recipe.

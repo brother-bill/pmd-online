@@ -303,7 +303,7 @@ export interface FurnitureDef extends ObjectConfig {
 const ARTICLES: Partial<Record<string, IndefiniteArticle>> = {
     floor_tiles: 'some', logs_stacked: 'some', flowers_town_1: 'some', flowers_town_2: 'some',
     flowers_tropical_1: 'some', flowers_tropical_3: 'some', flowers_tropical_5: 'some',
-    weeds: 'some', craft_barrel_of_wood: 'a', extra_crates: 'some',
+    weeds: 'some', weeds_clover: 'some', craft_barrel_of_wood: 'a', extra_crates: 'some',
     extra_fireplace_tools: 'some', toys_blocks: 'some',
     // "Cosmos" is singular as well as plural: a cosmos.
     flowers_cosmos_1: 'a', flowers_cosmos_2: 'a', flowers_cosmos_wild: 'a',
@@ -369,7 +369,7 @@ const LABELS: Record<string, string> = {
     flowers_tropical_4: 'Island Garden', flowers_tropical_5: 'Coral Blooms',
     // The garden (doc 31 §2.1, D4): what a thirsty flower becomes, and the
     // five Wild variants a completed species set puts on the Wares shelf.
-    weeds: 'Weeds',
+    weeds: 'Weeds', weeds_clover: 'Clover Weeds',
     flowers_daisy_wild: 'Wild Daisy', flowers_tulip_wild: 'Wild Tulip',
     flowers_pansy_wild: 'Wild Pansy', flowers_hibiscus_wild: 'Wild Hibiscus',
     flowers_lily_wild: 'Wild Lily',
@@ -495,6 +495,10 @@ const LABELS: Record<string, string> = {
     tent_riolu: 'Riolu Tent', tent_shinx: 'Shinx Tent', tent_squirtle: 'Squirtle Tent',
     tent_torchic: 'Torchic Tent', tent_totodile: 'Totodile Tent', tent_treecko: 'Treecko Tent',
     tent_turtwig: 'Turtwig Tent', cafe_juice_press: 'Juice Press', tile_signal: 'Signal Tile',
+    // Flower craft pieces (2026-11-18, docs/handoffs/2026-11-18-flower-craft-art.md):
+    // two looks of each, made from picked blooms.
+    bouquet_vase: 'Vase Bouquet', bouquet_wrapped: 'Wrapped Bouquet',
+    wreath_flower: 'Flower Wreath', wreath_ribbon: 'Ribbon Wreath',
 };
 
 /** A starter tent's stand-in fill: its species' color. */
@@ -840,6 +844,29 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         source: 'wares',
         shopWeight: 0,
         tint: 0x6b7a42,
+        itemTexture: 'Stick_White.None',
+    }),
+
+    // WEEDS_CLOVER is the same patch with a four-leaf clover in it (v2,
+    // 2026-11-18): neglect sprouts one instead of plain weeds with
+    // `BALANCE.gardenV2.weeds.luckyCloverChance`, and pulling it pays a Lucky
+    // Clover. Its own art, so a player can see which patch is worth pulling.
+    // Art: `Weeds_Clover.None`, PixelLab, a 32×32 frame drawn at half size on
+    // one cell like the weeds beside it; it stands three px above the frame's
+    // bottom edge.
+    prop('weeds_clover', 'Weeds_Clover.None', {
+        art: { w: 16, h: 16 },
+        feet: 1.5,
+        footprint: { w: 1, h: 1 },
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        outdoors: true,
+        category: 'plants',
+        size: 'decor',
+        source: 'wares',
+        shopWeight: 0,
+        tint: 0x5f8a3a,
         itemTexture: 'Stick_White.None',
     }),
 
@@ -4704,6 +4731,61 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         shopWeight: 0,
         tint: 0xe8d040,
         itemTexture: 'Orb_Yellow.None',
+    }),
+
+    // ─── flower craft pieces (2026-11-18) ───
+    // docs/handoffs/2026-11-18-flower-craft-art.md: a bouquet and a wreath in
+    // two looks each, made from picked blooms (`bloom_<colour>`). There are
+    // no variants in this table, so each look is its own row and recipe. All
+    // four are PixelLab 32×32 frames drawn at half size on one cell. The
+    // bouquets stand on a table, the wreaths hang on a wall. Craft-only.
+    prop('bouquet_vase', 'Bouquet_Vase.None', {
+        art: { w: 16, h: 16 },
+        footprint: { w: 1, h: 1 },
+        layer: 'surface',
+        rotations: 1,
+        category: 'tables',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xd8503c,
+        itemTexture: 'Bouquet.None',
+    }),
+    prop('bouquet_wrapped', 'Bouquet_Wrapped.None', {
+        art: { w: 16, h: 16 },
+        footprint: { w: 1, h: 1 },
+        layer: 'surface',
+        rotations: 1,
+        category: 'tables',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xf0d24a,
+        itemTexture: 'Bouquet.None',
+    }),
+    prop('wreath_flower', 'Wreath_Flower.None', {
+        art: { w: 16, h: 16 },
+        footprint: { w: 1, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        category: 'wall-art',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x5f8a3a,
+        itemTexture: 'Flower_Wreath.None',
+    }),
+    prop('wreath_ribbon', 'Wreath_Ribbon.None', {
+        art: { w: 16, h: 16 },
+        footprint: { w: 1, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        category: 'wall-art',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xf09ac0,
+        itemTexture: 'Flower_Wreath.None',
     }),
 ];
 

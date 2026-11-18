@@ -216,8 +216,9 @@ describe('wardrobe source art → ACCESSORIES', () => {
         const files = readdirSync(SOURCE_DIR).filter(name => name.endsWith('.png'));
         expect(files.map(name => /^Wear_(.+)\.None\.png$/.exec(name)?.[1]).sort())
             .toEqual(WARDROBE_SOURCES.map(piece => piece.source).sort());
-        // 48 from 2026-10-04, ten from crafting v2 (2026-11-18).
-        expect(WARDROBE_SOURCES).toHaveLength(58);
+        // 48 from 2026-10-04, ten from crafting v2 and the flower crafts'
+        // Bloom Crown (2026-11-18).
+        expect(WARDROBE_SOURCES).toHaveLength(59);
         expect(kebab('3D_Glasses')).toBe('3d-glasses');
     });
 
@@ -235,13 +236,14 @@ describe('wardrobe source art → ACCESSORIES', () => {
     });
 
     /**
-     * Crafting v2's pieces, named in English first (owner, 2026-11-18: new
-     * strings go into en.json only). es and ja show the English name until
-     * their translation lands; a piece leaves this set when it does.
+     * Crafting v2's pieces and the flower crafts' Bloom Crown, named in
+     * English first (owner, 2026-11-18: new strings go into en.json only). es
+     * and ja show the English name until their translation lands; a piece
+     * leaves this set when it does.
      */
     const ENGLISH_FIRST = new Set([
         'pecha-scarf-look', 'defense-scarf-look', 'power-band-look', 'special-band-look', 'zinc-band-look',
-        'xray-specs-look', 'insomniscope-look', 'guild-badge', 'explorer-hat', 'ribbon-bow',
+        'xray-specs-look', 'insomniscope-look', 'guild-badge', 'explorer-hat', 'ribbon-bow', 'bloom-crown',
     ]);
 
     it('names every piece, and the Wares hint, in all three language packs', () => {

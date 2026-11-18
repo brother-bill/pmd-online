@@ -1,23 +1,21 @@
-import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import {
     FLOWER_SPECIES_DEFS,
     FLOWER_STAGE_LADDER,
     LUCKY_CLOVER_ITEM_ID,
-    WEEDS_FURNITURE_ID,
+    WEEDS_CLOVER_FURNITURE_ID,
     WEED_FIBER_ITEM_ID,
     bloomItemId,
     isFlowerSpecies,
     isGenotype,
+    isWeedsRow,
 } from '../../config/flower-genetics';
 import type { FlowerSpecies, FlowerStage } from '../../config/flower-genetics';
 import { getFurnitureDef } from '../../config/furniture-registry';
-import { chance } from '../util/rng';
 import { chebyshev } from '../grid/grid-util';
 import { footprintCells, validatePlacement } from '../home-layout/placement';
 import type { Cell, PlacedItem, PlacementReason, RoomLayout } from '../home-layout/placement';
 import type { GardenSeedBag } from '../../types/records/garden';
-import { seasonModifiers } from './garden-tend';
 import { asCrop, asFlower } from './garden';
 import type { FlowerState } from './garden';
 
@@ -189,18 +187,16 @@ export type PullWeedsResult =
     | { ok: false; reason: 'not-weeds' };
 
 /**
- * Pull a weed patch: the cell is cleared, it pays `fiberYield` Plant Fiber,
- * and with `luckyCloverChance` (times the season's `cloverFactor`) a Lucky
- * Clover too. Seeded on the plot, the day and the patch, so pulling the same
- * patch on the same day after a reload finds the same clover or none.
+ * Pull a weed patch: the cell is cleared and it pays `fiberYield` Plant
+ * Fiber. A clover patch (`weeds_clover`) pays a Lucky Clover too. Whether a
+ * patch has a clover was decided when it came up (`rollGarden`'s neglect
+ * step) and is drawn on it, so pulling draws nothing.
  */
-export function pullWeeds(room: RoomLayout, instanceId: string, plotSeed: number, dayKey: string): PullWeedsResult {
+export function pullWeeds(room: RoomLayout, instanceId: string): PullWeedsResult {
     const item = room.placed.find(p => p.instanceId === instanceId);
-    if (!item || item.furnitureId !== WEEDS_FURNITURE_ID) return { ok: false, reason: 'not-weeds' };
-    const rules = BALANCE.gardenV2.weeds;
-    const odds = rules.luckyCloverChance * seasonModifiers(dayKey).cloverFactor;
-    const clover = chance(odds, mulberry32(hashString(`clover:${plotSeed}:${dayKey}:${instanceId}`)));
-    const items: { itemId: string; qty: number }[] = [{ itemId: WEED_FIBER_ITEM_ID, qty: rules.fiberYield }];
+    if (!item || !isWeedsRow(item.furnitureId)) return { ok: false, reason: 'not-weeds' };
+    const clover = item.furnitureId === WEEDS_CLOVER_FURNITURE_ID;
+    const items: { itemId: string; qty: number }[] = [{ itemId: WEED_FIBER_ITEM_ID, qty: BALANCE.gardenV2.weeds.fiberYield }];
     if (clover) items.push({ itemId: LUCKY_CLOVER_ITEM_ID, qty: 1 });
     return {
         ok: true,

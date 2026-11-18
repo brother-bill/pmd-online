@@ -8,6 +8,7 @@ import {
 } from '../../config/craft-recipes.config';
 import type { ThemeTag } from '../../config/dungeon-registry';
 import { FISHING_JUNK } from '../../config/fishing/fishing.config';
+import { FLOWER_COLOURS, HONEY_ITEM_ID, LUCKY_CLOVER_ITEM_ID, bloomItemId } from '../../config/flower-genetics';
 import { getFurnitureDef } from '../../config/furniture-registry';
 import { GARDEN_CAN_IDS, WATERING_CAN_ID, getItemDef, type ItemCategoryId } from '../../config/item-registry';
 import { WORKSHOP_MATERIALS, WORKSHOP_TOOLS } from '../../config/shops/shop.config';
@@ -73,6 +74,8 @@ export function isNeverCraftable(itemId: string): boolean {
  * - `craft`    — made at one of these stations
  * - `shop`     — Kecleon's everyday counter, or its garden shelf (the cans)
  * - `dungeon`  — picked up on a dungeon floor
+ * - `garden`   — the player's own plot: a picked bloom, a clover patch's
+ *                Lucky Clover, a Combee's Honey (doc 31 v2)
  */
 export type MaterialSource =
     | { kind: 'haul'; tags: readonly ThemeTag[] }
@@ -80,14 +83,20 @@ export type MaterialSource =
     | { kind: 'workshop' }
     | { kind: 'craft'; stations: readonly CraftStationId[] }
     | { kind: 'shop' }
-    | { kind: 'dungeon' };
+    | { kind: 'dungeon' }
+    | { kind: 'garden' };
 
 const HAUL_TAGS = Object.keys(BALANCE.crafting.haul.table) as ThemeTag[];
 
+/** What the plot itself gives: every picked bloom, the clover and the honey. */
+const GARDEN_GROWN: ReadonlySet<string> = new Set([
+    ...FLOWER_COLOURS.map(bloomItemId), LUCKY_CLOVER_ITEM_ID, HONEY_ITEM_ID,
+]);
+
 /**
  * Every source of an ingredient, most hands-on first: what can be made, then
- * the haul, the pond, the shelves and the floor. Empty for an id nothing in
- * this build supplies.
+ * the haul, the pond, the shelves, the floor and the garden. Empty for an id
+ * nothing in this build supplies.
  */
 export function materialSources(itemId: string): MaterialSource[] {
     const sources: MaterialSource[] = [];
@@ -109,5 +118,6 @@ export function materialSources(itemId: string): MaterialSource[] {
     // shelf always offers the next one up (`gardenShelf`).
     if (counter || itemId === WATERING_CAN_ID || GARDEN_CAN_IDS.includes(itemId)) sources.push({ kind: 'shop' });
     if (def?.floorLoot) sources.push({ kind: 'dungeon' });
+    if (GARDEN_GROWN.has(itemId)) sources.push({ kind: 'garden' });
     return sources;
 }

@@ -10,8 +10,8 @@
     "f": "aspect"
   },
   "summary": {
-    "rows": 346,
-    "ok": 331,
+    "rows": 351,
+    "ok": 336,
     "fixAnchor": 0,
     "newArt": 15,
     "byRule": {
@@ -24,9 +24,9 @@
     }
   },
   "kinds3d": {
-    "floor-decal": 73,
-    "wall-decal": 28,
-    "card": 192,
+    "floor-decal": 74,
+    "wall-decal": 30,
+    "card": 194,
     "box": 29,
     "turnaround": 24
   },
@@ -49,6 +49,7 @@
     {"id":"flowers_tropical_4","label":"Island Garden","sheet":"Flowers_Tropical_4.Flip","layer":"floor","footprint":{"w":2,"h":2},"rotations":1,"art":{"w":32,"h":32},"frame":{"w":40,"h":40},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
     {"id":"flowers_tropical_5","label":"Coral Blooms","sheet":"Flowers_Tropical_5.Flip","layer":"floor","footprint":{"w":2,"h":2},"rotations":1,"art":{"w":32,"h":32},"frame":{"w":32,"h":32},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
     {"id":"weeds","label":"Weeds","sheet":"Weeds_Patch.None","layer":"floor","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":14},"frame":{"w":24,"h":21},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
+    {"id":"weeds_clover","label":"Clover Weeds","sheet":"Weeds_Clover.None","layer":"floor","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":32,"h":32},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
     {"id":"flowers_daisy_wild","label":"Wild Daisy","sheet":"Flowers_Town_1.Flip","layer":"floor","footprint":{"w":2,"h":2},"rotations":1,"art":{"w":32,"h":32},"frame":{"w":32,"h":32},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
     {"id":"flowers_tulip_wild","label":"Wild Tulip","sheet":"Flowers_Town_3.Flip","layer":"floor","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":24,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
     {"id":"flowers_pansy_wild","label":"Wild Pansy","sheet":"Flowers_Town_4.Flip","layer":"floor","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":16,"h":16},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
@@ -377,6 +378,10 @@
     {"id":"tent_treecko","label":"Treecko Tent","sheet":"Tent_Treecko.None","layer":"object","footprint":{"w":4,"h":3},"rotations":1,"art":{"w":64,"h":64},"frame":{"w":120,"h":120},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"tent_turtwig","label":"Turtwig Tent","sheet":"Tent_Turtwig.None","layer":"object","footprint":{"w":4,"h":3},"rotations":1,"art":{"w":64,"h":64},"frame":{"w":120,"h":120},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"cafe_juice_press","label":"Juice Press","sheet":"Cafe_Juice_Press.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":32},"frame":{"w":24,"h":48},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
-    {"id":"tile_signal","label":"Signal Tile","sheet":"Tile_Signal.None","layer":"floor","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":24,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"}
+    {"id":"tile_signal","label":"Signal Tile","sheet":"Tile_Signal.None","layer":"floor","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":24,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
+    {"id":"bouquet_vase","label":"Vase Bouquet","sheet":"Bouquet_Vase.None","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":32,"h":32},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
+    {"id":"bouquet_wrapped","label":"Wrapped Bouquet","sheet":"Bouquet_Wrapped.None","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":32,"h":32},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
+    {"id":"wreath_flower","label":"Flower Wreath","sheet":"Wreath_Flower.None","layer":"wall","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":32,"h":32},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"wall-decal"},
+    {"id":"wreath_ribbon","label":"Ribbon Wreath","sheet":"Wreath_Ribbon.None","layer":"wall","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":32,"h":32},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"wall-decal"}
   ]
 }

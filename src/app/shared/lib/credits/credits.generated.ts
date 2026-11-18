@@ -1511,7 +1511,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Pieces",
                                     "value": [
                                         {
-                                            "text": "58"
+                                            "text": "59"
                                         }
                                     ]
                                 },
@@ -1677,6 +1677,72 @@ export const CREDITS: CreditsData = {
                                     "value": [
                                         {
                                             "text": "16"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "item/ on the CDN"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Flower craft pieces (2026-11-18): a bouquet in a vase and a wrapped one, a flower wreath and a ribbon wreath, and a weed patch with a clover in it"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "5"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/ on the CDN, listed in docs/handoffs/2026-11-18-flower-craft-art.md"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Item icons for the flower crafts (2026-11-18): the bouquet, the flower wreath and the lucky charm"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "3"
                                         }
                                     ]
                                 },

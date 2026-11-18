@@ -168,19 +168,37 @@ export const FLOWER_STAGE_STRIP_SHEETS: ReadonlySet<string> = new Set(
 /** What a flower that died of thirst leaves behind, and what neglect sprouts (doc 31 §2.1, v2). */
 export const WEEDS_FURNITURE_ID = 'weeds';
 
+/**
+ * A weed patch with a four-leaf clover in it (v2, 2026-11-18). Neglect
+ * sprouts one instead of plain weeds with `luckyCloverChance`, and pulling
+ * it pays the Lucky Clover. The clover is decided when the patch comes up,
+ * not when it is pulled, so a player can see which patch is worth pulling.
+ */
+export const WEEDS_CLOVER_FURNITURE_ID = 'weeds_clover';
+
+/** Either weed patch: what pulling clears. */
+export function isWeedsRow(furnitureId: string): boolean {
+    return furnitureId === WEEDS_FURNITURE_ID || furnitureId === WEEDS_CLOVER_FURNITURE_ID;
+}
+
 // ─── the garden's items (doc 31 v2) ───
 //
 // Item ids the garden rules name. Every one has an `item-registry.ts` row
-// (the blooms, Compost, Lucky Clover and Honey since 2026-11-18). Without a
-// row, `GardenService` refuses the verb that would grant or spend it, so
-// nothing is ever granted that the bag cannot hold.
+// (the blooms, Compost, Lucky Clover, Honey and the Lucky Charm since
+// 2026-11-18). Without a row, `GardenService` refuses the verb that would
+// grant or spend it, so nothing is ever granted that the bag cannot hold.
 
 /** Digs a flower up whole (genes, stage, water) so it can be replanted. */
 export const SHOVEL_ITEM_ID = 'shovel';
 /** What pulling weeds pays: the crafting material that already exists. */
 export const WEED_FIBER_ITEM_ID = 'plant_fiber';
-/** The rare find when weeds are pulled. */
+/** What a clover weed patch pays when it is pulled. */
 export const LUCKY_CLOVER_ITEM_ID = 'lucky_clover';
+/**
+ * A trinket crafted from a Lucky Clover. Carried in the bag, it nudges the
+ * garden's breed chance up (`BALANCE.gardenV2.luckyCharmBreedBonus`).
+ */
+export const LUCKY_CHARM_ITEM_ID = 'lucky_charm';
 /** Speeds a seed, sprout or bud one stage, once a flower a day. */
 export const COMPOST_ITEM_ID = 'compost';
 /** What a Combee resident leaves beside a full bed. */

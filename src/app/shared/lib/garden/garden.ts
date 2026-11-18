@@ -8,6 +8,7 @@ import {
     FLOWER_STAGE_LADDER,
     FLOWER_ROW_SEED_GENES,
     RADIANT_MARK,
+    WEEDS_CLOVER_FURNITURE_ID,
     WEEDS_FURNITURE_ID,
     flowerColour,
     flowerSpeciesOf,
@@ -33,7 +34,7 @@ import { formatDayKey } from '../time/day-key';
 import type { Cell, PlacedItem, RoomLayout } from '../home-layout/placement';
 import type { PmdGardenRecord } from '../../types/records/garden';
 import type { GardenEvent, GardenTendMark } from '../../types/records/garden';
-import { NO_HELPERS, breedChance, seasonModifiers, startsRadiantChain, tendBonus } from './garden-tend';
+import { NO_HELPERS, breedChance, luckyCharmBonus, seasonModifiers, startsRadiantChain, tendBonus } from './garden-tend';
 import type { GardenHelpers } from './garden-tend';
 
 /**
@@ -534,6 +535,12 @@ export interface GardenRollOptions {
     seasons?: boolean;
     /** v2: neglect sprouts weeds. Off, the roll is D4's to the draw. */
     weeds?: boolean;
+    /**
+     * v2: the bag holds a Lucky Charm (`carriesLuckyCharm`), which adds
+     * `luckyCharmBonus` to every breed and clone roll. Off, the roll is D4's
+     * to the draw.
+     */
+    luckyCharm?: boolean;
 }
 
 /**
@@ -562,9 +569,11 @@ export interface GardenRollOptions {
  *  0. **Helpers.** Before anything drinks, Grass-type residents water the
  *     thirstiest flowers that would not drink (`helpers.waters` of them).
  *  3. **Pollination** reads each parent's tend mark (can, visitors), the Bug
- *     residents and the season into its chance, and a hybrid-genotype bloom
- *     watered with a radiant can may give a radiant seed.
- *  5. **Weeds.** A flower `neglectDays` dry may sprout a weed patch beside it.
+ *     residents, the season and a carried Lucky Charm into its chance, and a
+ *     hybrid-genotype bloom watered with a radiant can may give a radiant
+ *     seed.
+ *  5. **Weeds.** A flower `neglectDays` dry may sprout a weed patch beside it,
+ *     now and then a clover patch.
  *  6. **Honey.** A Combee resident beside a room of `honeyBlooms` blooms.
  *
  * Returns the same `room` object when nothing at all moved, so a caller can
@@ -617,7 +626,9 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
             drank,
             blockedGround: options.blockedGround,
             tended: options.tended,
-            bonus: helpers.breedBonus + (options.seasons ? seasonModifiers(ending).breedBonus : 0),
+            bonus: helpers.breedBonus +
+                (options.seasons ? seasonModifiers(ending).breedBonus : 0) +
+                luckyCharmBonus(options.luckyCharm === true),
         });
 
         const grown: PlacedItem[] = [];
@@ -715,6 +726,7 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
                     instanceId: weed.item.instanceId,
                     species: weed.beside,
                     cell: { x: weed.item.x, y: weed.item.y },
+                    ...(weed.clover ? { clover: true } : {}),
                 });
             }
         }
@@ -959,9 +971,13 @@ function residentsWater(
     };
 }
 
-/** The one patch of weeds a placement needs (doc 31 §2.1's `Weeds` prop). */
-function weedsAt(instanceId: string, cell: Cell): PlacedItem {
-    return { instanceId, furnitureId: WEEDS_FURNITURE_ID, x: cell.x, y: cell.y, rot: 0, layer: 'floor' };
+/**
+ * The one patch of weeds a placement needs (doc 31 §2.1's `Weeds` prop), or
+ * its clover twin (`weeds_clover`), which pays a Lucky Clover when pulled.
+ */
+function weedsAt(instanceId: string, cell: Cell, clover = false): PlacedItem {
+    const furnitureId = clover ? WEEDS_CLOVER_FURNITURE_ID : WEEDS_FURNITURE_ID;
+    return { instanceId, furnitureId, x: cell.x, y: cell.y, rot: 0, layer: 'floor' };
 }
 
 /**
@@ -970,6 +986,10 @@ function weedsAt(instanceId: string, cell: Cell): PlacedItem {
  * inside the slot cap. One stream per flower and day, so a weed beside the
  * gate cannot move because a flower by the pond was watered. The season
  * scales the chance (winter grows none).
+ *
+ * A patch that comes up is a clover patch with `luckyCloverChance` (times
+ * the season's `cloverFactor`), drawn from a stream of its own, so the
+ * clover never moves a weed and a weed never moves a clover.
  */
 function sproutWeeds(options: {
     placed: PlacedItem[];
@@ -978,14 +998,16 @@ function sproutWeeds(options: {
     plotSeed: number;
     dayKey: string;
     blockedGround?: ReadonlySet<string>;
-}): { item: PlacedItem; beside: FlowerSpecies }[] {
+}): { item: PlacedItem; beside: FlowerSpecies; clover: boolean }[] {
     const rules = BALANCE.gardenV2.weeds;
-    const odds = rules.chance * seasonModifiers(options.dayKey).weedFactor;
+    const season = seasonModifiers(options.dayKey);
+    const odds = rules.chance * season.weedFactor;
     if (odds <= 0) return [];
+    const cloverOdds = rules.luckyCloverChance * season.cloverFactor;
     const cap = slotCap(options.tier, options.room.id === EXTERIOR_ID);
     let used = options.placed.length;
     const taken = new Set<string>(options.blockedGround);
-    const out: { item: PlacedItem; beside: FlowerSpecies }[] = [];
+    const out: { item: PlacedItem; beside: FlowerSpecies; clover: boolean }[] = [];
     const neglected = options.placed
         .map(item => asFlower(item))
         .filter((flower): flower is Flower => !!flower && dryDays(flower.state, options.dayKey) >= rules.neglectDays);
@@ -998,7 +1020,13 @@ function sproutWeeds(options: {
         const cell = pick(cells, rng);
         taken.add(cellKey(cell.x, cell.y));
         used++;
-        out.push({ item: weedsAt(`${WEEDS_FURNITURE_ID}-${options.dayKey}-${out.length}`, cell), beside: flower.species });
+        const cloverRng = mulberry32(hashString(`clover:${options.plotSeed}:${options.dayKey}:${flower.item.instanceId}`));
+        const clover = chance(cloverOdds, cloverRng);
+        out.push({
+            item: weedsAt(`${WEEDS_FURNITURE_ID}-${options.dayKey}-${out.length}`, cell, clover),
+            beside: flower.species,
+            clover,
+        });
     }
     return out;
 }
