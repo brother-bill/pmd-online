@@ -372,8 +372,9 @@ describe('determinism', () => {
         // fingerprint probe's matchups on seeds it does not use, logs and
         // results. Re-hashed at simVersion c756b77b (#3268), when an area
         // move began resolving its targets one at a time, and at 4caea36c
-        // (dungeon moves 1/2), when Focus Energy began doing something: both
-        // combat changes, not token ones.
+        // (dungeon moves 1/2), when Focus Energy began doing something, and
+        // at d2420d4e (dungeon moves 2/2), when the foe and floor status
+        // moves joined the movesets: all combat changes, not token ones.
         let h = 2166136261;
         for (const { matchup, kits } of fingerprintProbe()) {
             for (let seed = 11; seed <= 13; seed++) {
@@ -382,7 +383,7 @@ describe('determinism', () => {
                 h = fnv(h, JSON.stringify(sim.result));
             }
         }
-        expect(h.toString(16).padStart(8, '0')).toBe('a68b9ea6');
+        expect(h.toString(16).padStart(8, '0')).toBe('3a69e10e');
     });
 
     it('a token that changes nothing leaves every battle draw where it was', () => {
