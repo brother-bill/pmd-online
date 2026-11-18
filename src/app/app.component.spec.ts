@@ -18,6 +18,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from './core/services/asset.service';
 import { BOOT_WATCH_CLOCK, BootWatchService } from './core/services/boot-watch/boot-watch.service';
 import { TEST_API_LOADER } from './features/dev-tools/services/debug-tools.service';
+import { GardenService } from './features/home/services/garden.service';
 
 describe('AppComponent', () => {
     const mockAssetService = {
@@ -61,6 +62,12 @@ describe('AppComponent', () => {
         expect(app).toBeTruthy();
         expect(testApiLoader).toHaveBeenCalledTimes(1);
         expect((window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi).toBeUndefined();
+    });
+
+    it('starts the garden\'s half of a friend\'s water at boot, beside the home-visit host', () => {
+        const start = vi.spyOn(TestBed.inject(GardenService), 'startVisitorWater');
+        TestBed.createComponent(AppComponent);
+        expect(start).toHaveBeenCalledTimes(1);
     });
 
     it('mounts the connection banner, the boot notice and the update prompt, and starts the boot watch', () => {

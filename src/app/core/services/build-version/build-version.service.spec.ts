@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { BUILD_VERSION_URL, BuildVersionService } from './build-version.service';
+import { BUILD_VERSION_URL, BuildVersionService, DEV_BUILD_VERSION, withBuildStamp } from './build-version.service';
 
 /**
  * The build stamp, against a stubbed `fetch`.
@@ -130,5 +130,13 @@ describe('BuildVersionService', () => {
                 errors.mockRestore();
             });
         }
+    });
+});
+
+describe('withBuildStamp', () => {
+    it('stamps a path with the build, encoded, and leaves a dev build\'s bare', () => {
+        expect(withBuildStamp('models/manifest.json', '2026.11.18+abc1234')).toBe('models/manifest.json?v=2026.11.18%2Babc1234');
+        expect(withBuildStamp('a.json?x=1', '2026.11.18')).toBe('a.json?x=1&v=2026.11.18');
+        expect(withBuildStamp('objects/manifest.json', DEV_BUILD_VERSION)).toBe('objects/manifest.json');
     });
 });

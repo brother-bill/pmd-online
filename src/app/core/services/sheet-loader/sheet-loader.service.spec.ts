@@ -8,6 +8,7 @@ vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import { AssetService } from '../asset.service';
+import { BuildVersionService } from '../build-version/build-version.service';
 import { SheetLoaderService, TRANSIENT_RETRY_MS, sheetLoadFailure } from './sheet-loader.service';
 import {
     fakePhaserScene,
@@ -76,6 +77,14 @@ describe('SheetLoaderService manifests', () => {
             ['sheet_bg_manifest', 'https://cdn.test/bg/manifest.json'],
             ['sheet_beam_manifest', 'https://cdn.test/beam/manifest.json'],
         ]);
+    });
+
+    it('asks for each manifest under the build\'s stamp once version.json has one', () => {
+        const { fake, loader } = setup();
+        vi.spyOn(TestBed.inject(BuildVersionService), 'version').mockReturnValue('2026.11.18+abc1234');
+        loader.preloadManifests(fake.scene, ['objects']);
+
+        expect(fake.loads.map(call => call.urls[0])).toEqual(['https://cdn.test/objects/manifest.json?v=2026.11.18%2Babc1234']);
     });
 
     it('does not re-queue a manifest already in the cache', () => {

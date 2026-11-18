@@ -6,6 +6,7 @@ import { Router, RouterModule } from '@angular/router';
 import { AssetService } from './core/services/asset.service';
 import { DebugToolsService } from './features/dev-tools/services/debug-tools.service';
 import { HomeVisitStore } from './features/home/services/home-visit.store';
+import { GardenService } from './features/home/services/garden.service';
 import { SaveConflictHostService } from './core/services/sync/save-conflict-host.service';
 import { SaveDatabaseFailureHostService } from './core/services/database/save-database-failure-host.service';
 import { VaultWithdrawalService } from './features/town/services/vault-withdrawal.service';
@@ -60,6 +61,9 @@ export class AppComponent {
         // plot scene: a teammate can walk onto my plot while I am standing
         // in the square, and they should still get the door opened.
         this.homeVisits.installHost();
+        // …and a visitor's watering can on my flowers is granted from boot
+        // too, by the garden that installHost hands each request to.
+        inject(GardenService).startVisitorWater();
         // Cloud-save reconciliation (doc 09 §2). Injecting the host is what
         // constructs SyncService at boot — which is what makes the conflict
         // guard run on a SILENTLY restored session, not just on an

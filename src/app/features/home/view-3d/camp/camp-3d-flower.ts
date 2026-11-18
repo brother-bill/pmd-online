@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { flowerPoseFor } from '../../config/flower-pose.config';
+import { budLiftFor } from '../../lib/flower-pose-fit';
 import type { FlowerSpecies } from '../../../../shared/config/flower-genetics';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import type { FlowerLook } from '../../../../shared/lib/garden/garden';
@@ -8,22 +10,31 @@ import type { FlowerLook } from '../../../../shared/lib/garden/garden';
 /**
  * A flower bed's model in the camp (doc 31 §2.4, the art order's §3).
  *
- * Every flower file has the same tree: a root `flower_<id>` holding `stem`
- * (or `pad` on the lotus, `soil` on the shared seed and sprout) and a node
- * `head` at the base of the flower head, which holds `petals`. The petals
- * mesh has its own material, named `petals`, drawn white so code can tint
- * it; nothing else is tinted. The seed and sprout have no head and no
- * petals, so only the per-cell copy below applies to them.
+ * Every flower file has the same tree. A root `flower_<id>` holds `stem`
+ * (`pad` on the lotus, `soil` on the shared seed and sprout) and one or
+ * more head nodes, `head`, `head_2`, `head_3` and so on, one per flower
+ * head on a plant with several (daisy, cosmos, tulip, bellflower, gracidea,
+ * windflower, pansy). Each head node sits at its own pivot: the base of its
+ * own petals, or their top for a hanging bellflower bell. It holds a mesh
+ * `petals`, whose material `petals` is drawn white so code can tint it, and
+ * optionally a mesh `center` (the disc, the stamens, the lip or the pod),
+ * which moves with its head and keeps the plant's own `stem` material
+ * (`pad` on the lotus), so it is never tinted: only a material named
+ * `petals` is. A file with one `head` and no `center` is as valid. The
+ * seed and sprout have no head and no petals, so only the per-cell copy
+ * below applies to them.
  *
  * One file is ONE plant, about one cell across at the registry's scale, so
- * a 2×2 bed stands four plants, one on each cell.
+ * a 2x2 bed stands four plants, one on each cell.
  */
 
-/** The node a bud and a wilt pose, and the material the colour tints. */
-export const FLOWER_HEAD_NODE = 'head';
+/** The head nodes a bud and a wilt pose: `head`, `head_2`, `head_3`, ... */
+export const FLOWER_HEAD_NODE = /^head(_\d+)?$/;
+
+/** The material the color tints (a head's `center` keeps its own). */
 export const FLOWER_PETALS_MATERIAL = 'petals';
 
-/** Where the props get a tinted copy of a petals material (one per source and colour, shared). */
+/** Where the props get a tinted copy of a petals material (one per source and color, shared). */
 export type PetalsMaterialSource = (source: THREE.Material, tint: number) => THREE.Material;
 
 /**
@@ -45,15 +56,30 @@ export function dressFlowerModel(
     plantPerCell(model, cells);
 }
 
-/** Pose the `head` node for a bud (scaled toward its pivot) or a wilt (tipped forward). */
+/** Every head node of a flower model, in tree order. */
+export function flowerHeads(model: THREE.Object3D): THREE.Object3D[] {
+    const heads: THREE.Object3D[] = [];
+    model.traverse(child => {
+        if (FLOWER_HEAD_NODE.test(child.name)) heads.push(child);
+    });
+    return heads;
+}
+
+/**
+ * Pose every head node as the species' row says (`flowerPoseFor`): a bud
+ * scaled toward its pivot and raised by its lift (`budLiftFor`), a wilt
+ * tipped forward about its own pivot.
+ */
 export function poseFlowerHead(model: THREE.Object3D, stage: FlowerLook['stage'], species: FlowerSpecies | undefined): void {
-    const head = model.getObjectByName(FLOWER_HEAD_NODE);
-    if (!head) return;
-    const pose = CAMP_3D.flowerPose;
-    if (stage === 'bud') head.scale.multiplyScalar(pose.budHeadScale);
-    if (stage === 'wilted') {
-        const cluster = species !== undefined && (pose.clusterSpecies as readonly string[]).includes(species);
-        head.rotateX(THREE.MathUtils.degToRad(cluster ? pose.wiltDegreesCluster : pose.wiltDegrees));
+    if (stage !== 'bud' && stage !== 'wilted') return;
+    const pose = flowerPoseFor(species);
+    for (const head of flowerHeads(model)) {
+        if (stage === 'bud') {
+            head.scale.multiplyScalar(pose.budScale);
+            head.position.y += budLiftFor(pose, head.name);
+        } else {
+            head.rotateX(THREE.MathUtils.degToRad(pose.wiltDegrees));
+        }
     }
 }
 
@@ -72,7 +98,7 @@ export function tintPetals(model: THREE.Object3D, tint: number, petals: PetalsMa
 }
 
 /**
- * The plan offsets, in world units from the bed's centre, of each cell's
+ * The plan offsets, in world units from the bed's center, of each cell's
  * plant: row by row, `cellWorld` apart.
  */
 export function flowerCellOffsets(cells: { readonly w: number; readonly h: number }, cellWorld: number): { x: number; z: number }[] {

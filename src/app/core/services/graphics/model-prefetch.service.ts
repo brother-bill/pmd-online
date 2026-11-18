@@ -5,6 +5,7 @@ import { GRAPHICS } from '../../../shared/config/graphics.config';
 import { MODEL_REGISTRY, type ModelRow, type ModelTier } from '../../../shared/config/model-registry';
 import { MODEL_MANIFEST_PATH, modelFileCandidates, parseModelManifest, type ModelManifest } from '../../../shared/lib/graphics/model-tiers';
 import { AssetService } from '../asset.service';
+import { BuildVersionService, withBuildStamp } from '../build-version/build-version.service';
 
 /**
  * The 3D models' CDN side, before any three.js is loaded (#3531): the tier
@@ -22,14 +23,19 @@ import { AssetService } from '../asset.service';
 @Injectable({ providedIn: 'root' })
 export class ModelPrefetchService {
     private readonly assets = inject(AssetService);
+    private readonly build = inject(BuildVersionService);
     private manifestRead?: Promise<ModelManifest | null>;
     /** URL → its bytes on the way, and the size the manifest gave it. */
     private readonly held = new Map<string, { readonly body: Promise<ArrayBuffer | null>; readonly bytes: number }>();
     private heldBytes = 0;
 
-    /** The tier manifest, fetched once a session; null where it is missing or unreadable. */
+    /**
+     * The tier manifest, fetched once a session under the build's stamp
+     * (`withBuildStamp`: the file keeps its URL across uploads); null where
+     * it is missing or unreadable.
+     */
     manifest(): Promise<ModelManifest | null> {
-        this.manifestRead ??= this.read(MODEL_MANIFEST_PATH, BALANCE.modelHeadTimeoutMs, async response => parseModelManifest(await response.json()))
+        this.manifestRead ??= this.read(withBuildStamp(MODEL_MANIFEST_PATH, this.build.version()), BALANCE.modelHeadTimeoutMs, async response => parseModelManifest(await response.json()))
             .catch(() => null);
         return this.manifestRead;
     }

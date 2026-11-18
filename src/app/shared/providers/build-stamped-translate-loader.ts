@@ -16,7 +16,7 @@ import {
 import { settleWithin } from '../../core/boot/boot-sequence';
 import {
     BuildVersionService,
-    DEV_BUILD_VERSION,
+    withBuildStamp,
 } from '../../core/services/build-version/build-version.service';
 import { BALANCE } from '../config/balance.config';
 
@@ -28,8 +28,7 @@ export const I18N_PATH = 'i18n/';
  * when there is no stamp to add (`ng serve`, the unit specs, the e2e build).
  */
 export function translationUrl(lang: string, version: string): string {
-    const url = `${I18N_PATH}${lang}.json`;
-    return version === DEV_BUILD_VERSION ? url : `${url}?v=${encodeURIComponent(version)}`;
+    return withBuildStamp(`${I18N_PATH}${lang}.json`, version);
 }
 
 /**

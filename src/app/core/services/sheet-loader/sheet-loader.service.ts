@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import Phaser from 'phaser';
 import { AssetService } from '../asset.service';
+import { BuildVersionService, withBuildStamp } from '../build-version/build-version.service';
 import {
     BEAM_LAYERS,
     SHEET_CATEGORIES,
@@ -99,6 +100,7 @@ export function sheetLoadFailure(file: SheetLoadErrorFile): 'missing' | 'transie
 @Injectable({ providedIn: 'root' })
 export class SheetLoaderService {
     private readonly assets = inject(AssetService);
+    private readonly build = inject(BuildVersionService);
 
     private readonly sheets = new Map<SheetCategory, Map<string, SheetEntry>>();
     private readonly beamEntries = new Map<string, BeamEntry>();
@@ -133,7 +135,14 @@ export class SheetLoaderService {
         return `sheet:${category}:${key}:${dir}@${fps}${repeat ? `r${repeat}` : ''}`;
     }
 
-    /** Queue the category manifests. Safe to call from every scene's preload. */
+    /**
+     * Queue the category manifests. Safe to call from every scene's preload.
+     * Each is asked for under the build's stamp (`withBuildStamp`): the
+     * manifests keep their URL across uploads, and a bare one could read
+     * the CDN's copy from before the last. The stamp is read when this is
+     * called; before `version.json` has answered it is the bare URL, as
+     * before the stamp existed.
+     */
     preloadManifests(
         scene: Phaser.Scene,
         categories: readonly SheetCategory[] = SHEET_CATEGORIES,
@@ -141,7 +150,7 @@ export class SheetLoaderService {
         for (const category of categories) {
             const cacheKey = this.manifestCacheKey(category);
             if (scene.cache.json.get(cacheKey)) continue;
-            scene.load.json(cacheKey, this.assets.getAssetUrl(`${category}/manifest.json`));
+            scene.load.json(cacheKey, this.assets.getAssetUrl(withBuildStamp(`${category}/manifest.json`, this.build.version())));
         }
     }
 
