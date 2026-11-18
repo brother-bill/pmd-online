@@ -24,9 +24,13 @@ import type { SheetSwatchRef, SwatchRef } from '../swatch-registry';
  * exactly the bargain `swatch-registry.ts`'s sheet rows make: the room draws
  * the still tile until the sheet appears in the live manifest, and starts
  * drawing the sheet the day it is uploaded, with no deploy. The tent and
- * house sheets are on the CDN (2026-10-06); the dome and hut keys are still
- * rows in doc 31 §7's art ledger (`homeStyleSheetRows` in
- * `placeholder-art.ts`).
+ * house sheets are on the CDN (2026-10-06). The dome's and the hut's still
+ * tiles ARE their look (2026-11-18, when their structures' art landed):
+ * Buried Relic's stone in a stone dome, cut logs and a warm floor in a tree.
+ * Their sheet keys stay, so a sheet uploaded one day still takes over, and
+ * doc 31 §7's art ledger (`homeStyleSheetRows` in `placeholder-art.ts`)
+ * still lists the four keys as absent, because it has no way yet to tell an
+ * intended still tile from a stand-in.
  *
  * The style comes from the structure ON SCREEN (`HouseDef.style`, read off
  * `viewStructure()`), so a visitor sees the host's canvas or planks.

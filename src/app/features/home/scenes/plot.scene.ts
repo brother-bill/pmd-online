@@ -64,7 +64,7 @@ import { HomeTerrainService } from '../services/home-terrain.service';
 import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 import { DEFAULT_TERRAIN, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
-import { drawableHouse, houseForTier } from '../../../shared/config/home/house-registry';
+import { drawableHouse, houseDoorX, houseForTier } from '../../../shared/config/home/house-registry';
 import type { HouseDef } from '../../../shared/config/home/house-registry';
 import {
     confirmHouseVisual, houseFrameName, houseSheetUsable, resolveHouseVisual,
@@ -1637,11 +1637,12 @@ export class PlotScene extends DistrictScene {
 
     /**
      * The structure on the plot (doc 33 §3): a tent at tier 0, the house from
-     * the deed on, the operator's two crops once they exist.
+     * the deed on, the dome or the hut where the tier and the save say so.
      *
      * Feet-anchored on the map's `house` point, which IS the door — so the
-     * bottom-centre cell of the sprite is the cell you press E on, and the
-     * yard is the grid centred on it. Y-sorted against the walker like any
+     * cell under the drawn doorway (the bottom-centre cell, or `doorX`'s for
+     * the dome and the hut) is the cell you press E on, and the yard is the
+     * grid centred on it. Y-sorted against the walker like any
      * tall prop rather than given a collider: see `base-ground.ts` for why a
      * 112px solid box is a base with no way out on the narrow camps. On a
      * pilot camp (`PLOT_PROP_COLLIDER_TERRAINS`) its foot IS solid, with a
@@ -1689,7 +1690,9 @@ export class PlotScene extends DistrictScene {
         if (!this.textures.exists(texture)) return;
         this.structureSprite = this.add
             .sprite(at.x, at.y, texture, visual ? houseFrameName(visual, 0, 0) : stillFrameName(house.sheet))
-            .setOrigin(0.5, 1)
+            // Its drawn doorway on the door point, which is the middle for
+            // every structure but the dome and the hut.
+            .setOrigin(houseDoorX(house) / house.art.w, 1)
             .setDisplaySize(house.art.w, house.art.h)
             // Its feet are on the door cell — the middle of its own yard.
             .setDepth(yardStructureDepth(yardDoorCell(this.yardSize()).y));

@@ -1,5 +1,6 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
+import { houseDoorX } from '../../../shared/config/home/house-registry';
 import type { HouseDef } from '../../../shared/config/home/house-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { cellKey, exteriorSize, footprintCells, validatePlacement, yardDoorCell } from '../../../shared/lib/home-layout/placement';
@@ -54,13 +55,16 @@ export function yardOrigin(door: MapPoint, tier: number, size = exteriorSize(tie
     };
 }
 
-/** The art box a structure occupies, feet planted on the door point. */
+/**
+ * The art box a structure occupies, feet planted on the door point and its
+ * drawn doorway (`houseDoorX`) over it.
+ */
 export function houseArtBox(
     door: MapPoint,
     house: HouseDef,
 ): { x: number; y: number; w: number; h: number } {
     return {
-        x: door.x - house.art.w / 2,
+        x: door.x - houseDoorX(house),
         y: door.y - house.art.h,
         w: house.art.w,
         h: house.art.h,

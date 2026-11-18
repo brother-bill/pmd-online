@@ -114,8 +114,9 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
 
     it('retains superseded directional art without declaring playback or orphaning its replacement', () => {
         // + House_Normal_V2 day/night, then Aquarium/Desk_Study/Shelf_Trophy _Front (2026-10-19),
-        // then the 32 hero-house day/night stills and Floor_Tiles.None (2026-11-18).
-        expect(MANIFEST.count).toBe(439);
+        // then the 32 hero-house day/night stills and Floor_Tiles.None (2026-11-18),
+        // then House_Dome.None and House_Tree.None (2026-11-18).
+        expect(MANIFEST.count).toBe(441);
         for (const [retained, { replacement, retainedFrames, replacementFrames, notes }] of supersededTurnarounds) {
             expect(turnaroundSheets.has(retained), retained).toBe(false);
             expect(turnaroundSheets.has(replacement), replacement).toBe(true);
