@@ -10228,6 +10228,206 @@
       ],
       "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the gracidea's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Gracidea_Base.None and objects/Flower_Gracidea_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_gracidea > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.6k/13.6k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
       "sha256": "9a00d0ca9d321f1a6f378bd1d55af265b4242fc61e02832f80a67364f6156f1b"
+    },
+    {
+      "path": "models/guild_lantern.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 395897d0-4818-4234-93ba-70b219ac541e), then image-to-model v3.1 (master task 9db29b18-719e-4b16-91e0-06c8f11c7fe8; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "c89adbc52e5050aacd95a7ffb9a824047a4feef1d0ef8258553de7f1f4295f75"
+    },
+    {
+      "path": "models/explorer_campfire_set.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 75eaf4a4-0a9a-4b11-9b92-ab4dba99379f), then image-to-model v3.1 (master task dfa138a0-fb5e-4df1-b498-29d7a48c866e; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "be06c7be3623e122d94fa742ea8455c4d61ab66bec0924beb60fcb25d4ef4a6f"
+    },
+    {
+      "path": "models/statue_jirachi.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 88b784f7-fc40-4630-86ba-144e3bd1328c), then image-to-model v3.1 (master task 5f27956e-4404-4f86-9ddd-b218fc7381ea; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "03c714ab14765bf9e9688f6a3ba65bc1127791a5926b31ade9beb7a1425a75e1"
+    },
+    {
+      "path": "models/wonder_tile_plinth.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 29a1d6f5-ca38-4547-b6ec-6103479f7b14), then image-to-model v3.1 (master task bcff6316-5d86-499c-a719-2da2f86afd81; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "663a4d1b84c4c8e77585e45acfb01070e4baa993c0ef548133dab0ed36bdafc6"
+    },
+    {
+      "path": "models/chimecho_bell_stand.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 88e1779e-457a-4d3c-86ad-2f0f14f60947), then image-to-model v3.1 (master task 778e8cc6-510c-49b2-bbcb-8f721bd34808; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "812c65ea17595e2ff32e8f04d9fefd8895345410b860f1c8931dafe9da0b4870"
+    },
+    {
+      "path": "models/kangaskhan_rock.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 946d9e6e-fee8-468d-a1c0-02bfecf7fd96), then image-to-model v3.1 (master task eb85b4de-4b4a-4c9c-aa77-96986ada9f43; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "efa6b829588054fc42c5f488799431a61a27ac3367e4e392386fb735afcf3067"
+    },
+    {
+      "path": "models/bench.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 4a934499-d85d-47e9-ac96-572c3d952d72), then image-to-model v3.1 (master task 1eecd80a-0c79-4c68-9f38-40a93b592bae; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "87896055d660bf4a05b892f3752ece08bef4b4cd6f15abc1f977faf927aa1446"
+    },
+    {
+      "path": "models/crate.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 3134edc1-83d0-42c7-8f6d-0a64032b0345), then image-to-model v3.1 (master task cb813e39-b4ac-4ffe-885d-a9544b075a41; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "4c0d4c3ee2264df55826a7b2dc578f28c6114c903ab064cb0339668670a1fe34"
+    },
+    {
+      "path": "models/sign.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 927c34ef-0d77-4d07-afd8-cb2a03b9ee96), then image-to-model v3.1 (master task 62146447-f21b-4b0a-86a8-64a6253a11f7; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "468baf7bf8b3c4ed2ddb7e376e6685239d0a757f27b0a232b63ec80c87cfd7f9"
+    },
+    {
+      "path": "models/mailbox.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 7928183d-9f79-44d3-9fd6-26efbf6e62da), then image-to-model v3.1 (master task 3e069f36-dc7c-4ae6-9f99-7d85544a37ed; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "c8d76f45a457a33aaa66949bc415652183fa07fcc756a8046dd9ddee0b9c9992"
+    },
+    {
+      "path": "models/market_stall.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task cd2ab39d-850e-490d-9f91-a7ff6fcccde9), then image-to-model v3.1 (master task 7cf00068-c02a-4fcb-898c-44e1ec386e77; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "c51feb78586f1d88caf70ad7e28f1e1808ba663bea8d9c3f187e70a142c29782"
+    },
+    {
+      "path": "models/hammock.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 8ef6b511-4144-4b6c-8f1a-49f7bf9c1b8e), then image-to-model v3.1 (master task ed75be26-9564-48fa-bd6e-64b05749dc66; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "9473b26618a43da44b9025816964b270a26e4427ea15f27a00f9e3cd0ef80aa3"
+    },
+    {
+      "path": "models/lantern_stone.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 5cbf40c4-3c39-40e0-9cad-f64ced0568c7), then image-to-model v3.1 (master task eef9afe3-b559-4183-b4e5-9c9f68dd1df8; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "5f6e07e7713b0c25c446b0fb9df5291028faa7ae63aa299936e1e188fb838169"
+    },
+    {
+      "path": "models/lantern_paper.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 79abe51b-7056-46cb-a5d9-6312265a1e46), then image-to-model v3.1 (master task 871bbe3c-9f53-41aa-b502-f84afa97c3cd; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "83aa506df9661affb2f4457b82db8075cf2252bc808eb30adb4d2297a25fb513"
+    },
+    {
+      "path": "models/campfire_set.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task adccff21-381c-4180-8bcd-ee7ad6334bde), then image-to-model v3.1 (master task 0ca9c9f0-4e3b-4ce1-bf55-4bf670346a23; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "3d0df1d2e4a8d094cf10884fe87b0b5e95dc58aba1fcfb1cab84c492cda7960d"
+    },
+    {
+      "path": "models/fountain_stone.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task eff30e33-9100-4371-bda6-99c23c3f8e52), then image-to-model v3.1 (master task b6fac892-f995-49f1-935d-f7f60a7c4dd1; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "116cf533808a5949fb341f45649c785eba1206db7e180518f7929c722f5501c4"
+    },
+    {
+      "path": "models/chest_open.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task c661a1f8-4078-4269-bee3-84ffa7b2e680), then image-to-model v3.1 (master task c5893a00-2577-4834-89b4-1ca47db660ed; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "97d3b61632611323b82079835f85a7dc14f17ee72817090f6c4d3498845f1554"
+    },
+    {
+      "path": "models/mission_board.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task cd4eb7ab-4ab8-42c9-afd9-cc0b1d8669e8), then image-to-model v3.1 (master task 929c71d7-197a-405a-901d-fc59bbbf2684; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "dcbdeff9a3ded73dde6565fd11e26523c259bb30a7add19a6a9de9796b6d4cac"
+    },
+    {
+      "path": "models/statue_guild.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 0273a4a5-3543-45c8-abb8-0559dd110155), then image-to-model v3.1 (master task e5033f7c-8f34-4645-8705-f82c29c22f59; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "112455d6bf4f6c9812f0ef65316c8d4f232678bcc75bfd9ce8decde669f64721"
+    },
+    {
+      "path": "models/bell.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 9c32e02b-60d9-4b21-9fa0-af33e8c3c4b6), then image-to-model v3.1 (master task 257f63c4-9a19-49d3-90c6-c17897f5c3f4; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "404903bcf7aa3bf42b0afd21d89b0a2bcbbf14a747721cd1435863e638fb4be0"
     }
   ]
 }
