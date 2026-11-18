@@ -2,7 +2,7 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import type { Direction8 } from '../../../shared/types/grid';
 
 /**
- * The arena around a bout's pit (doc 64 §8.1, phase-1 placeholder art).
+ * The arena around a bout's pit (doc 64 §8.1; owner-approved 2026-11-18).
  *
  * Out from the pit, ring by ring (a ring is a square annulus of tiles):
  *

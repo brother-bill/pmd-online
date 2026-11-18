@@ -101,7 +101,7 @@ function stagedKey(matchup: ColosseumMatchup): string {
 /**
  * Marowak's Colosseum (doc 64 v2): a solo army run over a pit.
  *
- * The arena is placeholder art built from SHIPPED pieces, never boxes: the
+ * The arena is built from SHIPPED pieces, never boxes: the
  * ground is painted (`colosseum-arena-paint.ts`: a packed-earth pit with
  * its markings, the paved apron, the pit wall, six stone tiers, the rim and
  * the dark outside), the crowd is real PMD sprites — hundreds of
