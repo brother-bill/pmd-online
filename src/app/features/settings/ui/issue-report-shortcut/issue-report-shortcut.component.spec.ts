@@ -4,11 +4,12 @@ import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singula
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { IssueReportService } from '../../services/issue-report/issue-report.service';
-import { IssueReportInputService } from '../../services/issue-report/issue-report-input.service';
+import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { fakeGamepad } from '../../../../../testing/fake-gamepad';
 import { activeGamepad, padButtonPressed } from '../../../../shared/lib/input/gamepad-poll';
 import { TouchControlsComponent } from '../../../dungeon/ui/touch-controls/touch-controls.component';
 import { IssueReportShortcutComponent } from './issue-report-shortcut.component';
+import { provideIssueReportDialog } from '../dialog/issue-report-dialog/issue-report-dialog.component';
 
 const SELECT = LibGamepadButton.SELECT;
 const settle = () => new Promise<void>(resolve => setTimeout(resolve, 0));
@@ -34,6 +35,7 @@ describe('issue report inputs', () => {
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 { provide: IssueReportService, useValue: {} },
                 { provide: LibSoundFxService, useValue: { play: () => undefined } },
+                provideIssueReportDialog(),
             ],
         });
         fixture = TestBed.createComponent(IssueReportShortcutComponent);

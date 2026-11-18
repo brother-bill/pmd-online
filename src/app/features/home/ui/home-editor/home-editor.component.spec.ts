@@ -24,7 +24,7 @@ import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../services/home-3d-c
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../../services/home-renderer-preference.service';
 import { FakeHomeSave as FakeSave, FakeEditorPad as FakePad } from '../../../../../testing/home-editor-fakes';
-import { ControlsDialogComponent } from '../../../settings/ui/dialog/controls-dialog/controls-dialog.component';
+import { CONTROLS_DIALOG } from '../../../../core/dialogs/controls.dialog';
 import {
     HOME_EDITOR_CONTROLS_HINT_KEY,
     HomeEditorControlsHintService,
@@ -81,7 +81,7 @@ async function setup(stocked: { itemId: string; qty: number }[] = [], options: S
             { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
             { provide: LibGamepadService, useValue: pad },
             { provide: TranslationService, useValue: fakeTranslate },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn(), openDialog: vi.fn() } },
             { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
             ...(options.providers ?? []),
@@ -291,7 +291,7 @@ describe('HomeEditorComponent — the palette without a mouse (WCAG 2.1.1)', () 
             { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
                 { provide: LibGamepadService, useValue: pad },
                 { provide: TranslationService, useValue: fakeTranslate },
-                { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() } },
+                { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn(), openDialog: vi.fn() } },
                 { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
                 { provide: LibSoundFxService, useValue: { play: vi.fn() } },
                 { provide: InputDeviceService, useFactory: () => {
@@ -378,7 +378,7 @@ async function setupWithEnglish(
             { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
             { provide: LibGamepadService, useValue: new FakePad() },
             { provide: TranslationService, useValue: realTranslate },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn(), openDialog: vi.fn() } },
             { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
         ],
@@ -990,7 +990,7 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
                 { provide: SyncService, useValue: { markDirty: () => undefined } },
             { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
                 { provide: TranslationService, useValue: fakeTranslate },
-                { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() } },
+                { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn(), openDialog: vi.fn() } },
                 { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
                 { provide: LibSoundFxService, useValue: { play: vi.fn() } },
                 { provide: InputDeviceService, useFactory: () => {
@@ -1638,7 +1638,7 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
 describe('HomeEditorComponent — the Controls entry', () => {
     const header = (root: HTMLElement) => root.querySelector('.frame-head')!;
     const button = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('.controls-button')!;
-    const opened = () => vi.mocked(TestBed.inject(DialogService).open);
+    const opened = () => vi.mocked(TestBed.inject(DialogService).openDialog);
 
     afterEach(() => localStorage.removeItem(HOME_EDITOR_CONTROLS_HINT_KEY));
 
@@ -1665,7 +1665,7 @@ describe('HomeEditorComponent — the Controls entry', () => {
     it('opens the Controls dialog at the "Home editor" section by click, ? and START', async () => {
         const ui = await setup();
         const root: HTMLElement = ui.fixture.nativeElement;
-        const expected = [ControlsDialogComponent, { data: { section: 'homeEditor' }, autoFocus: false }];
+        const expected = [CONTROLS_DIALOG, { data: { section: 'homeEditor' }, autoFocus: false }] as const;
 
         button(root).click();
         expect(opened()).toHaveBeenLastCalledWith(...expected);
@@ -1697,7 +1697,7 @@ describe('HomeEditorComponent — the Controls entry', () => {
         await ui.store.openEditor();
         ui.fixture.detectChanges();
         button(ui.fixture.nativeElement).click();
-        expect(opened()).toHaveBeenLastCalledWith(ControlsDialogComponent, {
+        expect(opened()).toHaveBeenLastCalledWith(CONTROLS_DIALOG, {
             data: { section: 'home3d' },
             autoFocus: false,
         });

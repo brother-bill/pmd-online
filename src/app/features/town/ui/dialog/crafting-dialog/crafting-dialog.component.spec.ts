@@ -11,7 +11,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { starterCraftRecipeIds } from '../../../../../shared/config/craft-recipes.config';
 import type { CraftRecipeDef } from '../../../../../shared/config/craft-recipes.config';
 import { CraftingDialogComponent } from './crafting-dialog.component';
-import type { CraftingDialogData } from './crafting-dialog.component';
+import type { CraftingDialogData } from '../../../../../core/dialogs/crafting.dialog';
 import { enNode } from '../../../../../../testing/en-pack';
 
 // The real English pack, so the spec reads the sentences a player hears.

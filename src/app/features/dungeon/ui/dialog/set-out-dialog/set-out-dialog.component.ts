@@ -112,6 +112,7 @@ import { GateThumbComponent } from './gate-thumb.component';
 import { readGateNoticesOnly, writeGateNoticesOnly } from './gate-prefs';
 import { SetOutFooterComponent } from './footer/set-out-footer.component';
 import { settingOutMembers, type SettingOutMember } from './footer/setting-out';
+import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
 
 /** Visit [region] (doc 68 §5, doc 69 R2): walk to the region's own map. */
 export interface SetOutVisit {
@@ -1653,14 +1654,8 @@ export class SetOutDialogComponent {
      */
     protected openRequest(request: PlaceRequest): void {
         const missionId = request.id.slice(request.id.indexOf(':') + 1);
-        import('../../../../town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component')
-            .then(m => {
-                const ref = this.dialogs.open(m.BulletinBoardDialogComponent, {
-                    data: { tab: request.boardTab, missionId },
-                });
-                ref.closed.subscribe(() => void this.refreshRequests());
-            })
-            .catch(this.crashReports.reportRejection('SetOutDialog.openRequest'));
+        const ref = this.dialogs.openDialog(BULLETIN_BOARD_DIALOG, { data: { tab: request.boardTab, missionId } });
+        ref.closed.subscribe(() => void this.refreshRequests());
     }
 
     /** Play Together: the party dialog, Chimecho's own (doc 69 §13 Q3). */

@@ -1169,6 +1169,14 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   (`scripts/restructure/README.md`, "Dependencies are declared").
   `shell/app-seams.spec.ts` fails when a `provideX()` is defined and not
   called in `app.config.ts`.
+- A dialog another feature opens is opened by key:
+  `dialogs.openDialog(STORAGE_DIALOG, { data })`, never by importing the
+  component across features. The key (`core/dialogs/<name>.dialog.ts`,
+  `dialogKey<Data, Result>('name')`) types the data and the result; the
+  component names it (`static readonly dialogKey`) and its feature
+  registers it (`provideXDialog()` beside the component, called in
+  `app.config.ts`). A dialog opened only inside its own feature keeps the
+  direct `dialogs.open(Component)`.
 - A service that needs timers, listeners or a request to do its job arms
   them in `start()`, which its provider or the game host calls at boot
   (`ServerClock`, `PmdAuthService`, `PartyRejoinService`), not in its

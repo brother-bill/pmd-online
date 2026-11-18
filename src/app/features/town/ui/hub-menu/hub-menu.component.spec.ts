@@ -19,7 +19,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { LastRunLogDialogComponent } from '../../../dungeon/ui/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
-import { AudioSettingsDialogComponent } from '../../../settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { StatusPanelDialogComponent } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
 import { TeamManagementDialogComponent } from '../../../dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
@@ -105,6 +105,8 @@ function harness(options: {
         { provide: DialogService, useValue: {
             hasOpenDialogs: options.hasOpenDialogs ?? (() => false),
             open: options.openDialog ?? vi.fn(),
+            // A dialog opened by key is still one dialog opened: the same spy.
+            openDialog: options.openDialog ?? vi.fn(),
             // No CDK pane: the menu is an overlay pane of its own.
             inputPane: () => null,
         } },
@@ -796,7 +798,7 @@ describe('hub menu — Settings', () => {
             for (let i = 0; i < 5; i++) key('ArrowDown');
             expect(row()?.classList).toContain('selected');
             key('Enter');
-            expect(openDialog).toHaveBeenLastCalledWith(AudioSettingsDialogComponent);
+            expect(openDialog).toHaveBeenLastCalledWith(AUDIO_SETTINGS_DIALOG);
             expect(root.querySelector('.ground-menu')).toBeNull();
             pad.next({ type: 'down', action: 'hubMenuToggle' });
             pad.next({ type: 'down', action: 'hubMenuUp' });
@@ -808,7 +810,7 @@ describe('hub menu — Settings', () => {
             key('Tab');
             row()!.click();
             expect(openDialog).toHaveBeenCalledTimes(3);
-            expect(openDialog).toHaveBeenLastCalledWith(AudioSettingsDialogComponent);
+            expect(openDialog).toHaveBeenLastCalledWith(AUDIO_SETTINGS_DIALOG);
             await fixture.whenStable();
         } finally {
             fixture.destroy();

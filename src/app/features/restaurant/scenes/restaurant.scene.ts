@@ -72,7 +72,7 @@ import type { PeerPresence } from '../../multiplayer/services/party-session.serv
 import type { RestaurantStart } from '../services/restaurant-lobby';
 import { checkpointEntriesOf, unlocksOfRecord } from '../services/restaurant-lobby';
 import { RestaurantLobbyDialogComponent } from '../ui/restaurant-lobby/restaurant-lobby-dialog.component';
-import { AudioSettingsDialogComponent } from '../../settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { AUDIO_SETTINGS_DIALOG } from '../../../core/dialogs/audio-settings.dialog';
 import { RestaurantTitleComponent } from '../ui/title/restaurant-title.component';
 import { titleDataOf } from '../ui/title/restaurant-title.model';
 import type {
@@ -1039,7 +1039,7 @@ export class RestaurantScene extends DistrictScene {
 
     private async openSettings(): Promise<void> {
         this.dialogBusy = true;
-        const ref = this.dialogService.open(AudioSettingsDialogComponent);
+        const ref = this.dialogService.openDialog(AUDIO_SETTINGS_DIALOG);
         await firstValueFrom(ref.closed);
         this.dialogBusy = false;
     }
@@ -1870,7 +1870,7 @@ export class RestaurantScene extends DistrictScene {
                 if (!this.scene.isActive() || this.kitchen !== kitchen) return;
                 if (choice === 'resume') return;
                 if (choice === 'settings') {
-                    const settings = this.dialogService.open(AudioSettingsDialogComponent);
+                    const settings = this.dialogService.openDialog(AUDIO_SETTINGS_DIALOG);
                     await firstValueFrom(settings.closed);
                     continue;
                 }

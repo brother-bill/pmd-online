@@ -4,7 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
-import { COUNTER_STYLES } from '../../../../town/ui/dialog/kecleon-shop-dialog/kecleon-counter-dialog.component';
+import { COUNTER_STYLES } from '../kecleon-counter-dialog/kecleon-counter-dialog.component';
 import type { BazaarSheet } from '../../../lib/secret-bazaar';
 import { DungeonTurnStore } from '../../../lib/turn-system/dungeon-turn.store';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';

@@ -2,7 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import type { ElementRef } from '@angular/core';
 import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
-import { IssueReportInputService } from '../../../settings/services/issue-report/issue-report-input.service';
+import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     canvasTouchesClaimed,

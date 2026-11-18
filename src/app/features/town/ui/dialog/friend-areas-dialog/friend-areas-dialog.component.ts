@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
@@ -10,6 +9,10 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { CampsService, type CampView } from '../../../../home/services/camps.service';
 import { campNameKey, type CampSlug } from '../../../../../shared/lib/camp-housing/camps.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { FRIEND_AREAS_DIALOG } from '../../../../../core/dialogs/friend-areas.dialog';
+import type { FriendAreasMode } from '../../../../../core/dialogs/friend-areas.dialog';
+import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import type { Provider } from '@angular/core';
 
 /**
  * Friend Areas (doc 65): the camps your Pokémon live in.
@@ -28,14 +31,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * pad and screen-reader paths are the terrain picker's.
  */
 
-export type FriendAreasMode = 'shop' | 'visit';
-
-export interface FriendAreasData {
-    mode: FriendAreasMode;
-}
-
-/** `visit` closes with the camp to walk to; `shop` closes with nothing. */
-export type FriendAreasResult = CampSlug | undefined;
 
 interface CampRow {
     readonly slug: CampSlug;
@@ -222,8 +217,10 @@ interface CampRow {
     ],
 })
 export class FriendAreasDialogComponent {
-    readonly dialogRef = inject<DialogRef<FriendAreasResult>>(DialogRef);
-    private readonly data = inject<FriendAreasData | undefined>(DIALOG_DATA, { optional: true });
+    static readonly dialogKey = FRIEND_AREAS_DIALOG;
+
+    readonly dialogRef = injectDialogRef(FRIEND_AREAS_DIALOG);
+    private readonly data = injectDialogData(FRIEND_AREAS_DIALOG);
     private readonly trans = inject(TranslationService);
     private readonly camps = inject(CampsService);
     private readonly save = inject(SaveService);
@@ -359,4 +356,9 @@ export class FriendAreasDialogComponent {
         this.views.set(views);
         this.money.set(profile.money);
     }
+}
+
+/** `FRIEND_AREAS_DIALOG` is this component. Provided once, in `app.config.ts`. */
+export function provideFriendAreasDialog(): Provider {
+    return provideDialog(FriendAreasDialogComponent);
 }

@@ -308,8 +308,8 @@ import { applyLevelSync } from '../lib/dojo/level-sync';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import type { DojoTicketCredit } from '../../../core/services/town-ledger/town-records.service';
 import { sparOutcome } from '../../../shared/lib/records/dojo-tickets';
-import { DojoResultsDialogComponent } from '../../town/ui/dialog/dojo-dialog/dojo-results-dialog.component';
-import type { DojoResultsData } from '../../town/ui/dialog/dojo-dialog/dojo-results-dialog.component';
+import { DojoResultsDialogComponent } from '../ui/dialog/dojo-results-dialog/dojo-results-dialog.component';
+import type { DojoResultsData } from '../ui/dialog/dojo-results-dialog/dojo-results-dialog.component';
 import { ExpeditionResultsDialogComponent } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { PmdPitPartyMember } from '../../../core/services/database/database.service';
@@ -346,8 +346,8 @@ import type { ShopCheckoutChoice } from '../lib/kecleon-shop';
 import {
     KecleonCheckoutDialogComponent,
     KecleonSellDialogComponent,
-} from '../../town/ui/dialog/kecleon-shop-dialog/kecleon-counter-dialog.component';
-import type { KecleonSellOffer } from '../../town/ui/dialog/kecleon-shop-dialog/kecleon-counter-dialog.component';
+} from '../ui/dialog/kecleon-counter-dialog/kecleon-counter-dialog.component';
+import type { KecleonSellOffer } from '../ui/dialog/kecleon-counter-dialog/kecleon-counter-dialog.component';
 import {
     TRAP_TEXTURE_LOADS,
     trapBandForDl,

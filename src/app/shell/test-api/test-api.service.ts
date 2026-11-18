@@ -75,7 +75,8 @@ import { DojoDialogComponent } from '../../features/town/ui/dialog/dojo-dialog/d
 import { TableDialogComponent } from '../../features/town/ui/dialog/table-dialog/table-dialog.component';
 import { RpsDialogComponent } from '../../features/town/ui/dialog/rps-dialog/rps-dialog.component';
 import { HomeVisitDialogComponent } from '../../features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component';
-import { FriendAreasDialogComponent, type FriendAreasMode } from '../../features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
+import { FriendAreasDialogComponent } from '../../features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
+import type { FriendAreasMode } from '../../core/dialogs/friend-areas.dialog';
 import { CampsService } from '../../features/home/services/camps.service';
 import { isCampSlug } from '../../shared/lib/camp-housing/camps.config';
 import type { RosterOrigin } from '../../core/services/database/database.service';

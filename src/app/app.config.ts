@@ -33,6 +33,14 @@ import { provideUiText } from './core/services/i18n/ui-text';
 import { provideMissionPlanAnswers } from './features/multiplayer/services/mission-plan-answer';
 import { provideColliderMarkers, provideDevTools } from './features/dev-tools/services/debug-tools.service';
 import { provideHandbook } from './features/wiki/services/journal/journal.service';
+import { provideStorageDialog } from './features/town/ui/dialog/storage-dialog/storage-dialog.component';
+import { provideTableDialog } from './features/town/ui/dialog/table-dialog/table-dialog.component';
+import { provideCraftingDialog } from './features/town/ui/dialog/crafting-dialog/crafting-dialog.component';
+import { provideFriendAreasDialog } from './features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
+import { provideBulletinBoardDialog } from './features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
+import { provideAudioSettingsDialog } from './features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { provideControlsDialog } from './features/settings/ui/dialog/controls-dialog/controls-dialog.component';
+import { provideIssueReportDialog } from './features/settings/ui/dialog/issue-report-dialog/issue-report-dialog.component';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
@@ -99,6 +107,15 @@ export const appConfig: ApplicationConfig = {
         provideDevTools(),
         // Scenes and menus open the handbook through `HANDBOOK`.
         provideHandbook(),
+        // The dialogs another feature opens by key (`core/dialogs/`).
+        provideStorageDialog(),
+        provideTableDialog(),
+        provideCraftingDialog(),
+        provideFriendAreasDialog(),
+        provideBulletinBoardDialog(),
+        provideAudioSettingsDialog(),
+        provideControlsDialog(),
+        provideIssueReportDialog(),
         // Menus list the live party's members (`PARTY_ROSTER`).
         providePartyRoster(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).
