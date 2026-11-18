@@ -1331,7 +1331,7 @@ export function isMuzzled(entity: DungeonEntity): boolean {
  * recovery included. Asked at every place HP comes back — a heal move, a
  * drain, natural recovery, Aqua Ring, Ingrain, an Oran Berry — and by
  * `canEntityUseMove`, which refuses a move whose whole effect is a heal
- * (`HEAL_ONLY` in move-support.ts) so the menu can grey it.
+ * (`isHealBlockedMove` in move-support.ts) so the menu can gray it.
  */
 export function isHealBlocked(entity: DungeonEntity): boolean {
     return hasStatus(entity, 'healBlock');

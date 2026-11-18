@@ -3107,7 +3107,7 @@ export class TurnEngine implements TurnEngineContext {
             // only needs a yes or a no; this is the one place that needs to
             // know which. Torment, Disable and Heal Block refuse here the same
             // way (dungeon moves 2/2), each by name (`lockRefusalKey`); the
-            // menus already grey those slots and say why.
+            // menus already gray those slots and say why.
             const lockRefusal = this.lockRefusalKey(this.playerAdapter, moveName);
             if (this.isMoveSealed(this.playerAdapter.id, moveName)) {
                 this.addMessage('dungeon.log.move.sealed', { move: moveName });
@@ -4556,13 +4556,13 @@ export class TurnEngine implements TurnEngineContext {
 
     /**
      * Which status shuts this move for this body, or null — the one answer
-     * the engine's gate and the menus' greying both read, so a slot the menu
+     * the engine's gate and the menus' graying both read, so a slot the menu
      * draws open is never one the cast refuses (dungeon moves 2/2: before
      * this a Taunted leader only learned from the log). In the order a
      * player can do something about: the category states first, then the
      * named-move ones, then Heal Block (dungeon moves 2/2: a status move the
      * dex flags as healing), then Encore — which never refuses a cast, it
-     * rewrites it (`applyEncore`), so it greys every slot but the locked one
+     * rewrites it (`applyEncore`), so it grays every slot but the locked one
      * and is left out of `canEntityUseMove`.
      */
     moveLockReason(entity: DungeonEntity, moveName: string): MoveLockReason | null {

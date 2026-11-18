@@ -139,7 +139,7 @@ describe('the foe states (dungeon moves 2/2)', () => {
         expect(messages.some(m => m.includes('Destiny Bond'))).toBe(true);
     });
 
-    it('Heal Block stops natural, move and item heals, and greys the heal moves', () => {
+    it('Heal Block stops natural, move and item heals, and grays the heal moves', () => {
         const { leader, foe, context } = duel();
         context.applyStatusToEntity?.(foe, 'healBlock', leader);
         foe.stats.hp = 5;

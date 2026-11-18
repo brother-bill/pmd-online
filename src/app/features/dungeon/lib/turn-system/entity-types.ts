@@ -728,7 +728,7 @@ export interface MoveSlotSnapshot {
      * Shut by a status on the leader, and which one: Taunt and Terrified
      * judge the move's category, Torment the move last used, Disable one
      * named move, Heal Block a heal move, and Encore every move but the one
-     * it locked. The menus grey the slot and say this reason in words; the
+     * it locked. The menus gray the slot and say this reason in words; the
      * engine refuses the same casts (`TurnEngine.moveLockReason`), so the
      * player learns it before casting, not from the log after.
      */

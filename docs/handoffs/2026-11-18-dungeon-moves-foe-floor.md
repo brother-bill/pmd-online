@@ -21,7 +21,7 @@ in `pmd-move-data.generated.ts`.
 | Moving bodies | Roar, Whirlwind (blown ≤10 tiles, 5 HP on a wall or body), Trick Room (EoS: each other body ±1 travel level, a coin each) | `resolveBlowAway`, `resolveTrickRoom` |
 | Floor conditions (new, beside the weather) | Mud Sport, Water Sport, Gravity (rest of floor), Magic Room, Wonder Room (toggle), Electric/Grassy/Misty/Psychic Terrain (one at a time), Ion Deluge | `floor-condition-type.ts`, `floor-conditions.ts`, store `floorConditions`, `checkFloorConditionMove`, calc fields `gravity` / `wonderRoom` / `moveType` in `pmd-damage.ts` |
 | Move callers | Metronome, Assist, Copycat, Mimic, Me First (×1.5) | `resolveCalledMove`, `isCallableMove`, `metronomeMoves` |
-| Greyed slots | `MoveSlotSnapshot.lockedBy` (taunt, terrified, torment, disable, encore, healBlock) from `TurnEngine.moveLockReason`; move cards, wheel and ground menu grey the slot and say the reason in words and in the accessible name; `moveCastRefusal` returns `locked` | `move-cast.ts` and the three components |
+| Grayed slots | `MoveSlotSnapshot.lockedBy` (taunt, terrified, torment, disable, encore, healBlock) from `TurnEngine.moveLockReason`; move cards, wheel and ground menu gray the slot and say the reason in words and in the accessible name; `moveCastRefusal` returns `locked` | `move-cast.ts` and the three components |
 
 ## Every execution path
 
@@ -45,7 +45,7 @@ in `pmd-move-data.generated.ts`.
   resolves where the strike resolves, the one board owning the linked foes.
 - Mud/Water Sport last 10 turns, not a 10-11 roll (no extra draw on a stream
   every client shares). Terrains, Ion Deluge 10; rooms 20; Gravity the floor.
-- Encore greys every slot but the locked one; the engine still rewrites
+- Encore grays every slot but the locked one; the engine still rewrites
   rather than refuses, so it stays out of `canEntityUseMove`.
 - The leader's cast now also refuses Torment, Disable and Heal Block with a
   line each (`lockRefusalKey`); before, only Taunt and Terrified were refused.
