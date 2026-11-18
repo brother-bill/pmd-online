@@ -285,7 +285,7 @@ grace rule know where everyone is.
 (asset audit, doc 19 §8). The yard's props ship as a **primitive-drawn table
 top** (a 32×24 rounded rect in the hub palette with the game's icon glyph
 drawn in `addCrispText`) behind the same `?debug`-visible "PLACEHOLDER PROP"
-label the guild interior uses. The boards themselves are DOM (§6) and need no
+label the guild interior once used. The boards themselves are DOM (§6) and need no
 art. When a table sprite lands under doc 22 §8's furniture pipeline, the prop
 swaps its texture and nothing else changes.
 

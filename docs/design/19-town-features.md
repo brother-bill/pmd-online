@@ -389,7 +389,7 @@ Two things doc 09 §3 did not have to worry about and these features do:
 - **Throttling.** The `pmd` controller applies no throttler today (`PUT /pmd/save` is unlimited per user). Every social route adds a named `UserThrottlerGuard` limit; the market ones are the strictest (doc 24 §5).
 - **`@Public()` content routes.** Doc 21 §4.2's fix (`board`/`raid`/`day`) extends to the home directory's read side and the market's read side, so guests can browse.
 
-**Assets** — the honest cost, per doc 21 §5: the CDN's 145 dungeon atlases, 950 sprites and 89 `objects/` PNGs contain **no furniture, no fishing rod, no chessboard, no dojo mats**. Doc 22 §8 carries the furniture pipeline (it dominates the schedule); docs 25–27 are designed to need at most a handful of props each and to ship with placeholder primitives behind a `?debug`-visible label, the way the guild interior does. Music already exists for all of it: `blue_rescue_team/1-10-rescue-team-base` (home), `1-24-makuhita-dojo` (dojo), the `friend-area-pond` line (pond).
+**Assets** — the honest cost, per doc 21 §5: the CDN's 145 dungeon atlases, 950 sprites and 89 `objects/` PNGs contain **no furniture, no fishing rod, no chessboard, no dojo mats**. Doc 22 §8 carries the furniture pipeline (it dominates the schedule); docs 25–27 are designed to need at most a handful of props each and to ship with placeholder primitives behind a `?debug`-visible label, the way the guild interior once did (it plays in a hosted Explorers painting since 2026-11-18). Music already exists for all of it: `blue_rescue_team/1-10-rescue-team-base` (home), `1-24-makuhita-dojo` (dojo), the `friend-area-pond` line (pond).
 
 ---
 
