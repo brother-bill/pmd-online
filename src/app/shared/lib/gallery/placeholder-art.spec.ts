@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FURNITURE_REGISTRY, isPlaceholderFurniture } from '../../config/furniture-registry';
+import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
 import { SWATCH_LIST } from '../../config/swatch-registry';
 import { WARES_ART_CATEGORIES } from '../../config/shops/shop.config';
 import { SHADOW_SHEET } from '../home-draw/furniture-draw';
@@ -152,11 +152,9 @@ describe('placeholder-art ledger — the audit counts the registry (doc 31 §7)'
             .map(def => def.id)
             .sort();
         expect(reported).toEqual(registry);
-        // …and the flag the Wares counter's badge reads is the same one.
-        for (const id of reported) expect(isPlaceholderFurniture(id)).toBe(true);
-        for (const def of Object.values(FURNITURE_REGISTRY)) {
-            if (!def.placeholder) expect(isPlaceholderFurniture(def.id)).toBe(false);
-        }
+        // Zero since `floor_tiles` got its art (2026-11-18): every row names a sheet.
+        expect(reported).toEqual([]);
+        for (const def of Object.values(FURNITURE_REGISTRY)) expect(def.baseTexture, def.id).not.toBe('');
     });
 
     it('a sheet row is named by the app and absent from the manifest', () => {

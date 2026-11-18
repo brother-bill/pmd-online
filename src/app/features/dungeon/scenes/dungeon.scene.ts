@@ -17,6 +17,9 @@ import { partyStrikeSeed } from '../lib/turn-system/party-strike-resolver';
 import { combatSheetOf } from '../lib/turn-system/combat-sheet';
 import { applyCombatSheet } from '../lib/turn-system/remote-peer-entity';
 import { hitLogGroups } from '../lib/turn-system/replicated-hits';
+import { DecoyEntity } from '../lib/turn-system/decoy-entity';
+import { reconcileDecoys, standingDecoys } from './decoy-sync';
+import type { DecoyState } from '../../multiplayer/lib/protocol';
 import {
     buildSealedFighter,
     sealCombatSheet,
@@ -356,6 +359,7 @@ import {
 } from '../../../shared/config/trap-table';
 import {
     CUTSCENE_WALK_ANIMATIONS,
+    DECOY_ANIMATIONS,
     DUNGEON_ACTOR_ANIMATIONS,
     HUB_STATION_ANIMATIONS,
     animationsForMoves,
@@ -629,7 +633,9 @@ export class DungeonScene extends BaseScene {
     /**
      * Seeds spent on a revive the host has not answered yet: body peer id →
      * the item key to put back if it refuses (doc 10 §5). Cleared by
-     * `peerRevived` (it worked) or `reviveRejected` (refund).
+     * `peerRevived` (it worked), or refunded by `reviveRejected`, by a
+     * verdict-less retirement that leaves the body down, or by the floor
+     * ending first (`refundRevive`).
      */
     private pendingRevives = new Map<string, string>();
     /** Sprite-less teammate grid mirrors (doc 10 §2), keyed by peer id. */
@@ -1952,6 +1958,8 @@ export class DungeonScene extends BaseScene {
     /** Broadcast our floor/HP/position and mirror same-floor peers as ghosts. */
     private syncPartyPresence(): void {
         if (!this.session.isActive()) return;
+        // The hold is over: the next refused action says so again.
+        if (this.actionHeldNoted && !this.actionsHeld()) this.actionHeldNoted = false;
         // Per-frame (not throttled): markers must track sprites smoothly
         this.partyPresence.frame();
         if (!this.partyPresence.tickDue(Date.now())) return;
@@ -2277,27 +2285,46 @@ export class DungeonScene extends BaseScene {
     private sendTeammateRevive(peerId: string, seedKey: string): void {
         this.revivesSent.add(peerId);
         this.pendingRevives.set(peerId, seedKey);
-        this.floorSync.reviveTeammate(peerId);
+        // Not even queued (no floor, or a desync, which drops every intent):
+        // nothing will ever answer it, so the seed comes back now.
+        if (!this.floorSync.reviveTeammate(peerId)) this.refundRevive(peerId, 'unanswered');
     }
 
     /**
      * A revive we paid for is not going to happen — put the seed back
-     * (owner's Q3 answer, doc 39): the host refused it (`reviveRejected`,
-     * nobody down under that id), or we could see locally that there was
-     * nothing to aim at.
+     * (owner's Q3 answer, doc 39 §2.12 and §3.1, as re-decided for an
+     * outbox that keeps a given-up intent: doc 55 §4.6), so a seed is never
+     * spent on a revive that did not happen:
      *
-     * Only a REFUSAL refunds. A revive the host never answers at all leaves
-     * the seed spent for now — doc 39's seq/ack/resend is what turns a lost
-     * intent into a delivered one, and refunding on a local timer instead
-     * would hand the seed back to a player whose late `peerRevived` then
-     * lands, which is a duplicated item and the worse of the two bugs.
+     * - `refused`: the host said no (`reviveRejected`, nobody down under that
+     *   id), or we could see locally that there was nothing to aim at.
+     * - `unanswered`: the request never got a verdict, and never will. It
+     *   could not be queued; a snapshot covered its seq and still has the
+     *   body down (`onReviveUnanswered`); or the floor ended with it still
+     *   in the outbox (`refundUnansweredRevives`, at the next floor build).
+     *
+     * Never on a local timer while the intent is still in the outbox: doc
+     * 39's resend is what turns a slow intent into a delivered one, and an
+     * outbox that gives up keeps the intent and resends it once the host's
+     * snapshot lands (`sweepIntentOutbox`). A refund then would hand the seed
+     * back to a player whose late `peerRevived` still lands, which is a
+     * duplicated item and the worse of the two bugs.
      */
-    private refundRevive(peerId: string): void {
+    private refundRevive(peerId: string, why: 'refused' | 'unanswered' = 'refused'): void {
         const seedKey = this.pendingRevives.get(peerId);
         if (!seedKey) return;
         this.pendingRevives.delete(peerId);
         this.revivesSent.delete(peerId);
-        this.putSeedBack(peerId, seedKey);
+        this.putSeedBack(peerId, seedKey, why);
+    }
+
+    /**
+     * The floor changed with revives still waiting on the host (doc 10 §5):
+     * the floor they were for is gone, and the outbox with it, so none of
+     * them can be answered now. Each seed goes back, with its line.
+     */
+    private refundUnansweredRevives(): void {
+        for (const peerId of [...this.pendingRevives.keys()]) this.refundRevive(peerId, 'unanswered');
     }
 
     /**
@@ -2306,15 +2333,16 @@ export class DungeonScene extends BaseScene {
      * the PEER_REVIVE_REQUEST listener) must not touch an entry that belongs
      * to an intent still waiting on the host.
      */
-    private putSeedBack(peerId: string, seedKey: string): void {
+    private putSeedBack(peerId: string, seedKey: string, why: 'refused' | 'unanswered' = 'refused'): void {
         const name =
             this.session.peers().find(p => p.peerId === peerId)?.name ?? A_TEAMMATE;
         const item = ITEM_CONFIGS[seedKey]?.name ?? seedKey;
         // A bag that filled up while the seed was in flight can refuse it
         // back. Say so rather than dropping it into nothing.
-        const key = this.dungeonTurnStore.addToInventory(seedKey, 1)
-            ? 'dungeon.log.party.revive-refunded'
-            : 'dungeon.log.party.revive-refund-full';
+        const back = this.dungeonTurnStore.addToInventory(seedKey, 1);
+        const key = why === 'unanswered'
+            ? back ? 'story.party.log.revive-unanswered' : 'story.party.log.revive-unanswered-full'
+            : back ? 'dungeon.log.party.revive-refunded' : 'dungeon.log.party.revive-refund-full';
         this.dungeonTurnStore.addMessage(key, { item, name });
     }
 
@@ -3607,6 +3635,13 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onOwnStrikeResolved = strike => this.landOwnStrike(strike);
             this.floorSync.onStrikeRefused = (seq, reason) => this.loseOwnStrike(seq, reason);
             this.playerAdapter.setSwingGate(() => this.swingGate());
+            // Moves, waits and items meet the swing's gate (doc 55 §4.6): an
+            // action the floor would drop is refused at input, not spent.
+            if (this.player) {
+                this.player.actionsHeld = () => this.actionsHeld();
+                this.player.onActionHeld = () => this.noteActionHeld();
+            }
+            this.dungeonActionService.setInputGate(() => this.refuseHeldAction());
             this.floorSync.onRevived = byPeerId => this.handleCoopRevive(byPeerId);
             // Somebody is down (doc 10 §5) — tell the party, mark the body.
             this.floorSync.onPeerFainted = peerId => {
@@ -3623,6 +3658,16 @@ export class DungeonScene extends BaseScene {
                 this.publishDownedTeammates();
             };
             this.floorSync.onReviveRejected = peerId => this.refundRevive(peerId);
+            // A snapshot covered our revive's seq without its verdict: the
+            // snapshot's downed list decides (doc 55 §4.6).
+            this.floorSync.onReviveUnanswered = (peerId, stillDown) => {
+                if (stillDown) this.refundRevive(peerId, 'unanswered');
+                else this.pendingRevives.delete(peerId);
+            };
+            // Decoys (doc 55 §4.12): the host's board is the source, and its
+            // list reaches everybody else on the events that can change it.
+            this.floorSync.hostDecoys = () => standingDecoys(this.entityGrid);
+            this.floorSync.onDecoysSynced = decoys => this.syncDecoys(decoys);
             // Thrown supportive items (doc 06 §3.6): the target owner
             // applies the real effect; everyone else just narrates
             this.floorSync.onPeerItemApplied = (targetPeerId, byPeerId, itemKey) => {
@@ -3950,12 +3995,12 @@ export class DungeonScene extends BaseScene {
             this.selfDriftStrikes = 0;
             this.lastMoveCommitAt = Date.now(); // floor build = quiet-window reset
             this.waitingAtStairs = false; // fresh floor = live combatant again
+            // A seed still in flight when the floor changed is never going to
+            // be answered: the outbox went with the old floor. It comes back
+            // (doc 10 §5), with a line saying why.
+            this.refundUnansweredRevives();
             this.revivesSent.clear();
             this.fallenHinted.clear();
-            // A seed still in flight when the floor changed bought a revive
-            // the stairs would have given for free — nothing to refund on a
-            // floor that no longer exists.
-            this.pendingRevives.clear();
         }
 
         // A parked hostile floor rebuilds its keeper and pursuit too. Wait
@@ -4756,9 +4801,10 @@ export class DungeonScene extends BaseScene {
             }
         });
 
-        // A take empties the held slot (ticket #3111), persisted at once like
-        // the equip above. Load-bearing: the item is in the bag now, and a
-        // roster entry still naming it would hand it out again on every
+        // A take empties the held slot (ticket #3111), and so does an Item
+        // Master ally eating what it held (IQ), persisted at once like the
+        // equip above. Load-bearing: the item is in the bag or eaten now, and
+        // a roster entry still naming it would hand it out again on every
         // floor rebuild and collapse. Nothing goes on the wire here (see
         // `mirrorActionToParty`).
         this.onBus(AppEvents.ITEM_TAKEN, data => {
@@ -6266,7 +6312,7 @@ export class DungeonScene extends BaseScene {
             const script = await this.buildDungeonStoryScript();
             if (!live()) return;
             // The device is read as the line opens, so it names what is in the player's hands now.
-            const { key, params } = tutorialTipLine(tip, this.inputDevice.device());
+            const { key, params } = tutorialTipLine(tip, this.inputDevice.device(), this.inputDevice.padFamily());
             const line = script.partner(key, 'Normal', params);
             if (tip === 'journal') line.choice = {
                 id: 'tutorial-journal',
@@ -8375,14 +8421,79 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * May the leader swing now (`SwingGate`, doc 55 §4.4)? Only a non-host on
-     * a host-combat floor is ever asked anything but yes: a strike sent while
-     * the floor recovers or replays would be dropped or wait behind it, so
-     * the swing is refused; and a confused swing's direction is the host's
-     * roll, so it waits for the outcome.
+     * Would the floor drop an action of ours right now (doc 55 §4.6,
+     * `FloorSyncService.dropsActions`)? Then every action is refused at
+     * input — a step, a swing, a wait, an item — so nothing is spent here
+     * and lost on the way to the host. Never in solo.
+     */
+    private actionsHeld(): boolean {
+        return this.session.isActive() && this.floorSync.dropsActions();
+    }
+
+    /** The scrollback line for a refused action has been printed this hold. */
+    private actionHeldNoted = false;
+
+    /**
+     * Say once per hold why the action did nothing (a held key asks every
+     * frame). The hold ending re-arms it.
+     */
+    private noteActionHeld(): void {
+        if (this.actionHeldNoted) return;
+        this.actionHeldNoted = true;
+        this.dungeonTurnStore.addMessage('story.party.log.action-held');
+    }
+
+    /** `DungeonActionService`'s gate: true refuses the menu pick (and says why). */
+    private refuseHeldAction(): boolean {
+        if (!this.actionsHeld()) {
+            this.actionHeldNoted = false;
+            return false;
+        }
+        this.noteActionHeld();
+        return true;
+    }
+
+    /**
+     * Make our board's decoys the host's (doc 55 §4.12): `reconcileDecoys`
+     * on the grid, then the Substitute doll on each new one — late, as the
+     * engine's own decoys get it, and on a body that still works without.
+     */
+    private syncDecoys(decoys: readonly DecoyState[]): void {
+        const grid = this.entityGrid;
+        if (!grid) return;
+        const { spawned } = reconcileDecoys(grid, decoys);
+        for (const decoy of spawned) void this.attachDecoyDoll(decoy, grid);
+    }
+
+    private async attachDecoyDoll(decoy: DecoyEntity, grid: EntityGrid): Promise<void> {
+        try {
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                DecoyEntity.SPRITE_ID,
+                DecoyEntity.SPECIES,
+                { animations: DECOY_ANIMATIONS },
+            );
+            // Fallen, or the floor changed, while the atlas was in flight.
+            if (!manager || this.entityGrid !== grid || grid.getById(decoy.id) !== decoy) return;
+            decoy.attachSprite(new PMDAnimationDriver(this, manager));
+        } catch {
+            /* no art; the decoy still stands, blocks the tile and draws aim */
+        }
+    }
+
+    /**
+     * May the leader swing now (`SwingGate`, doc 55 §4.4)? On any co-op floor
+     * a swing is refused while the floor would drop it (`actionsHeld`, the
+     * same gate a step, a wait and an item meet). Past that, only a non-host
+     * on a host-combat floor is asked anything but yes: a strike sent while
+     * the floor replays would wait behind it, so the swing is refused; and a
+     * confused swing's direction is the host's roll, so it waits for the
+     * outcome.
      */
     private swingGate(): SwingGate {
-        if (!this.session.isActive() || !this.floorSync.strikesViaHost()) return 'swing';
+        if (!this.session.isActive()) return 'swing';
+        if (this.actionsHeld()) return 'refuse';
+        if (!this.floorSync.strikesViaHost()) return 'swing';
         if (this.floorSync.isCatchingUp()) return 'refuse';
         return this.playerAdapter && hasStatus(this.playerAdapter, 'confusion') ? 'defer' : 'swing';
     }
@@ -11782,6 +11893,7 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.dungeonActionService.setInputGate(null);
         this.disposeTutorialSkip?.(); this.disposeTutorialSkip = undefined;
         this.rescueVisit = {};
         this.clearTutorialCoach();

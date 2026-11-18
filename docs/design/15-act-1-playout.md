@@ -64,10 +64,10 @@ first, so a new first-visit scene is a one-row change.
 
 | # | Scene id | Where | Tier | Status |
 |---|---|---|---|---|
-| A1-1 | `awakening` | the beach (`BeachIntroScene`), between the quiz and the first square entry | S | ✅ rebuilt 2026-10-13 as the beach cold open (`features/story/scenes/beach-intro/`); placeholder backdrop pending art |
+| A1-1 | `awakening` | the beach (`BeachIntroScene`), between the quiz and the first square entry | S | ✅ rebuilt 2026-10-13 as the beach cold open (`features/story/scenes/beach-intro/`); on the Explorers beach painting since 2026-11-18 |
 | A1-2 | `bidoof-gauntlet` | dungeon 1 boss floor | S | ✅ keyed + `bidoof-savings` choice (first battle only; revisits get the plain template) |
 | A1-3 | `alakazam-intro` | hub, after dungeon 1 | E | ✅ keyed + rewritten (grounded lines, townsfolk react — 2026-07-12 feedback) |
-| A1-4 | `guild-induction` | hub guild station, after A1-3 | E | ✅ built (primitive placeholder interior, labeled on-screen; swap for a Tiled set) |
+| A1-4 | `guild-induction` | hub guild station, after A1-3 | E | ✅ built (interior = Explorers' guild hall painting `eos-g01p03a-png-878`, 2026-11-18) |
 | A1-5 | `first-graypatch` | dungeon 3, floor 3 (injected room) | E | ✅ built (`graypatch-room.ts`: room-transition state machine over the generated layout — music cut + desat overlay in-room, 2s silence hole + one Partner line on exit; unit-tested) |
 | A1-6 | `vignette-bell` | evening hill, after dungeon 4 | E | ✅ built (bell prop = glyph placeholder; 'hill' Tiled anchor overridable) |
 | A1-6a | `moltres-quarrel` | dungeon 4 boss floor, first visit only | E | ✅ live (corrected 2026-11-03): `moltres-encounter.ts`, wired through the row's `firstWithStory`; `boss-floor.ts` passes `storyState`, so a solo first visit plays it, and e2e `boss-arena-ambience.spec.ts` sides with Moltres and reaches the fight. The "Retain the template" comment on the row in `boss-encounters.config.ts` is stale, and `boss-encounters.config.spec.ts` never passes story state (doc 61 §5 item 2). A party whose peers cannot vote gets the template. Zapdos cameo; `side` vote (`moltres` / `zapdos`, seeded tie), writes `mt-blaze-quarrel` before fighting; both sides fight, outro line differs. Revisits retain the template. |
@@ -139,15 +139,19 @@ walker, no HUD and no presence (`world: false`).
   the roster is touched.
 - **The set.** `BEACH_STAGE` (`beach-stage.ts`): 640×360 world px at zoom 3,
   which is the whole 1920×1080 canvas, so the camera never moves. The art is
-  a **runtime placeholder** (`paintPlaceholderBeach`): sky, a sun on the
-  horizon, open sea with glints, foam, sand, painted in DAY colors. The dusk
-  is the town-lighting grade (`DistrictLighting` on a clock pinned to
-  `BALANCE.beachIntro.duskHour`, 18:00 New York), the same keyframes the
-  square uses, and "always daytime" is respected. The glints breathe through
-  `mountPaintedWater` (the square river's shimmer), its water window derived
-  from the painted pixels like every painted map's. The commissioned painting
-  goes in `BEACH_STAGE.backdrop` as `{ kind: 'painting', url }`; the anchors
-  and the water window are then re-read off it.
+  the Explorers beach (`eos-d01p11a-png-878` in the zone registry, the DAY
+  painting: sea across the top, sand in the middle, rocks and palms around),
+  a 640×360 window cut out of the 792×384 painting at native pixels
+  (`BEACH_STAGE.backdrop.crop`); a painting that fails to load leaves a plain
+  dark fill. The dusk is the town-lighting grade (`DistrictLighting` on a
+  clock pinned to `BALANCE.beachIntro.duskHour`, 18:00 New York), the same
+  keyframes the square uses, and "always daytime" is respected; the evening
+  variant (`d01p11b`) is not used, since under that grade it would be dusk
+  twice. The sea's glints breathe through `mountPaintedWater` (the square
+  river's shimmer), its water window derived from the painted pixels like
+  every painted map's. Every anchor was read off the painting, and
+  `beach-stage.spec.ts` holds each one, and every walk between them, to the
+  sand of the committed PNG.
 - **Music.** Silence for the cold open; `explorers_of_sky / On the Beach at
   Dusk` (2s fade) as the beach comes up. The square's own theme takes over on
   arrival there.
@@ -164,7 +168,7 @@ Beat-by-beat (`playBeachIntro`, `beach-intro-cutscene.ts`):
 2. **The beach at dusk.** The hero is spawned lying down (`setAsleep`, the
    Sleep pose and its fallbacks), the cover lifts over 1.8s, and the sea and
    the sleeper hold for a beat.
-3. **The Partner finds them.** Ambles in along the wet sand, stops ("!"),
+3. **The Partner finds them.** Ambles in along the sand, stops ("!"),
    hurries over. `find.1–2` ("There's a {{player}} on my beach." / "You
    breathing? You'd better be."), the hero's "!" as they wake, `wake.1–2`.
 4. **The sea.** The box goes away; the hero turns their back on the Partner
@@ -297,8 +301,10 @@ lamp is lit, nothing lit is lost."* (`oath.1–6`); Guildmaster hands the
 badge `[item]` markup line; board tutorial pointer (one line, the board UI
 teaches itself). Line budget ~14 keys.
 
-Dep note: needs only P0. The interior set is the one open art task in
-Sprint A (Tier 1, cheap; fallback = play it in front of the guild façade).
+Dep note: needs only P0. The interior is the Explorers "Guild middle level"
+painting the CDN hosts (zone `eos-g01p03a-png-878`, drawn 1:1, owner
+2026-11-18: reuse the hosted Mystery Dungeon maps before generating art);
+a failed load plays it over a plain dark fill.
 
 ## A1-5 `first-graypatch` — dungeon 3, floor 3 (E, new; P1 deps)
 
@@ -477,7 +483,7 @@ _All ten rows shipped 2026-07-12. Implementation notes inline._
 | 5 | ✅ Scene-entry helper `runStoryScene()` in hub-world.scene (input/camera/presence boilerplate, portrait pre-warm, once-per-act cast-swap garnish `story.common.castswap.1`) | A1-1/3/4/6 | new, small |
 | 6 | ✅ `awakening` scene | A1-1 | §1 |
 | 7 | ✅ Guardian template keyed as `story.guardian.*` (shared by all 104 — deliberately NOT an act namespace); Alakazam under `story.act1.alakazam.*`; `bidoof-savings` choice + refuse branch | A1-2, A1-3 | §3 |
-| 8 | ✅ `guild-induction` scene; interior = labeled primitive placeholder set (see A1-4 note) | A1-4 | — |
+| 8 | ✅ `guild-induction` scene; interior = the hosted Explorers guild hall painting (see A1-4 note) | A1-4 | — |
 | 9 | ✅ `vignette-bell` scene + evening tint; bell prop is a glyph placeholder until the 16px sprite exists | A1-6 | §5 Tier 1 |
 | 10 | ✅ `lugia` scene (whole-arena tint fallback; graypatch held across intro → fight → outro, healed over 3s in the aftermath) | A1-9 | — |
 | — | *Deferred to Sprint B (P1)*: mood templates (A1-7 upgrade), notices (A1-8), room injection + graypatch treatment (A1-5, Lugia arena the proper way), Team Log | | §2 P1 |

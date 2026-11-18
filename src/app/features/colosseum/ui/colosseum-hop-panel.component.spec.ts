@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enTranslation } from '../../../../testing/fakes/translation';
 import { ColosseumHudStore, type ColosseumHopPrompt } from '../services/colosseum-hud.store';
-import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { InputDeviceService, type PadFamily } from '../../../core/services/input/input-device.service';
 import { MovePreviewController } from '../../../shared/components/move-details/move-preview.controller';
 import { ColosseumHopPanelComponent } from './colosseum-hop-panel.component';
 
@@ -35,13 +35,13 @@ const ORDER: ColosseumHopPrompt = {
     ],
 };
 
-function mount(device: Device, prompt: ColosseumHopPrompt): HTMLElement {
+function mount(device: Device, prompt: ColosseumHopPrompt, family: PadFamily = 'xbox'): HTMLElement {
     const current = signal<Device>(device);
     TestBed.configureTestingModule({
         imports: [ColosseumHopPanelComponent],
         providers: [
             { provide: TranslationService, useValue: enTranslation() },
-            { provide: InputDeviceService, useValue: { device: current.asReadonly() } },
+            { provide: InputDeviceService, useValue: { device: current.asReadonly(), padFamily: signal(family).asReadonly() } },
         ],
     });
     TestBed.inject(ColosseumHudStore).setHop(prompt);
@@ -66,6 +66,27 @@ describe('ColosseumHopPanelComponent — the prompt names the input in use', () 
         expect(order).toMatch(/Y button/);
         expect(order).toMatch(/RB|Right bumper|R1/i);
         expect(order).toMatch(/hand back to the AI/);
+    });
+
+    it('a PlayStation pad: Cross, Circle, Triangle and R1, never the Xbox letters', () => {
+        const pick = keysOf(mount('gamepad', PICK, 'playstation'));
+        expect(pick).toMatch(/Cross button/);
+        expect(pick).toMatch(/Circle button/);
+        expect(pick).not.toMatch(/\b[AB] button/);
+        TestBed.resetTestingModule();
+        const order = keysOf(mount('gamepad', ORDER, 'playstation'));
+        expect(order).toMatch(/Triangle button/);
+        expect(order).toMatch(/R1 button/);
+    });
+
+    it('a Nintendo pad: the bottom button is B and the right one A, as printed', () => {
+        const pick = keysOf(mount('gamepad', PICK, 'nintendo'));
+        // Confirm is index 0 (the bottom button), Back index 1 (the right one).
+        expect(pick.indexOf('B button')).toBeLessThan(pick.indexOf('A button'));
+        TestBed.resetTestingModule();
+        const order = keysOf(mount('gamepad', ORDER, 'nintendo'));
+        expect(order).toMatch(/hold X button/); // the face-in-place button, index 3
+        expect(order).toMatch(/\bR button/);
     });
 
     it('a keyboard: the arrow keys, Enter, Escape, Z to turn and H to hand back', () => {

@@ -267,16 +267,16 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act2.epilogue.kecleon-dinner': {
         chapter: 'A2-5e',
         title: "The Kecleon brothers' dinner",
-        scene: 'Square entry at dusk, the first after the act card (the epilogue campaign).',
+        scene: 'Square entry at dusk, the first after the act card, for a save that has opened the trade post (the epilogue campaign).',
     },
     'act2.epilogue.saltlight': {
         chapter: 'A2-5e',
         title: 'Ampharos goes to Saltlight',
-        scene: 'Landing arrival after the act card, told over the Saltlight painting.',
+        scene: 'Landing arrival after the act card, told over the Saltlight dusk painting.',
     },    'act3.square-skips': {
         chapter: 'A3-0a',
         title: 'The square skips',
-        scene: 'Square entry after the Kecleon dinner: the light stutters, the brothers side by side.',
+        scene: 'Square entry after the act card (after the Kecleon dinner, when that is due): the light stutters, the brothers side by side.',
     },
     'act3.briefing': {
         chapter: 'A3-0b',

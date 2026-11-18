@@ -284,13 +284,9 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
             expect(house.art.w).toBeGreaterThan(0);
             expect(house.art.h).toBeGreaterThan(0);
         }
-        // The two the operator still has to crop are marked, so the picker
-        // can hide a promise instead of offering it. The sixteen starter
-        // tents were too until their art landed (#1583, 2026-10-06).
-        expect(HOUSES.filter(house => house.awaitingArt).map(house => house.id)).toEqual([
-            'dome',
-            'hut',
-        ]);
+        // No row is a promise any more: the sixteen starter tents' art landed
+        // on 2026-10-06 (#1583), the dome's and the hut's on 2026-11-18.
+        expect(HOUSES.filter(house => house.awaitingArt).map(house => house.id)).toEqual([]);
     });
 });
 

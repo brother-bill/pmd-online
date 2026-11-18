@@ -20,13 +20,13 @@ import type { IndefiniteArticle } from '../lib/items/indefinite-item';
  * A6 added (doc 30 §3.2, the only rows whose art MOVES, drawn from the sheet
  * atlas rather than a plain image), and the thirty-four D1 unlocked: the
  * dump's unused stills, which had been sitting on the CDN drawn by nobody,
- * plus the three statues that until 2026-09-14 only existed packed. Every
- * other launch row ships as a **labelled placeholder primitive** — a first-
- * class state, not a bug: the editor, the rules, the persistence and the
- * visiting all ship and get tested against the real catalogue shape, and a
- * row becomes real art by filling in `baseTexture` and dropping
- * `placeholder`. `scripts/audit-item-assets.ts` HEAD-checks every non-empty
- * `baseTexture`, so a typo fails CI instead of rendering a broken image.
+ * plus the three statues that until 2026-09-14 only existed packed. The
+ * rest of the launch rows shipped as **labelled placeholder primitives** and
+ * got their art in batches after that; the last of them, `floor_tiles`, got
+ * `Floor_Tiles.None` on 2026-11-18, so every row names a CDN sheet now and
+ * the `placeholder()` builder is gone. `scripts/audit-item-assets.ts`
+ * HEAD-checks every `baseTexture`, so a typo fails CI instead of rendering a
+ * broken image.
  */
 
 /**
@@ -253,7 +253,12 @@ export interface FurnitureDef extends ObjectConfig {
      * often would also rain out of every dungeon.
      */
     lootWeight?: number;
-    /** No art yet: render a labelled footprint primitive in this colour. */
+    /**
+     * No art yet: render a labelled footprint primitive in this colour.
+     * No registry row sets it since `floor_tiles` got its art (2026-11-18);
+     * the readers keep honouring it, and the placeholder-art ledger
+     * (`audit:placeholders`, the F3 gallery) still counts any row that does.
+     */
     placeholder?: boolean;
     /**
      * This piece's art is an animated STRIP in `objects/manifest.json`, not a
@@ -280,7 +285,11 @@ export interface FurnitureDef extends ObjectConfig {
      * `room-effects.config.ts` for why that line is not negotiable.
      */
     effects?: RoomEffects;
-    /** Placeholder fill (also the palette swatch); ignored once art lands. */
+    /**
+     * Stand-in fill for when the art is not on screen: the 2D footprint box
+     * and the 3D card while the sheet is missing or has not loaded, and the
+     * editor palette's swatch when its image 404s. Never laid over the art.
+     */
     tint: number;
     /** Bag icon — an existing CDN `item/` sprite until furniture icons land. */
     itemTexture: string;
@@ -483,22 +492,6 @@ function prop(id: string, baseTexture: string, rest: FurnitureRow): FurnitureDef
  */
 function animatedProp(id: string, baseTexture: string, rest: FurnitureRow): FurnitureDef {
     return { ...prop(id, baseTexture, rest), animated: true };
-}
-
-/** A catalogue row whose art has not been drawn yet (doc 22 §8). */
-function placeholder(id: string, rest: FurnitureRow): FurnitureDef {
-    return {
-        id,
-        name: id,
-        ...naming(id),
-        nameKey: `story.home.furniture.${id}`,
-        frameType: ObjectFrameType.Single,
-        // Empty means "no sprite" — the renderer draws a labelled rectangle
-        // and the asset audit skips the row instead of HEAD-checking ''.
-        baseTexture: '',
-        placeholder: true,
-        ...rest,
-    };
 }
 
 const FURNITURE_LIST: readonly FurnitureDef[] = [
@@ -744,10 +737,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // be. `shopWeight: 0` — nobody sells weeds — and it is the one `plants`
     // row with no `water` verb, because watering weeds is not a mechanic.
     //
-    // Art: the dump has no weed sheet, so this is a labelled placeholder
-    // (doc 22 §8) until D6 draws one. A brown-green box captioned "Weeds" is
-    // an honest picture of a dead flowerbed, which is more than most
-    // placeholders manage.
+    // Art: the dump has no weed sheet; `Weeds_Patch.None` is the PixelLab
+    // patch of 2026-10-04.
     prop('weeds', 'Weeds_Patch.None', {
         art: { w: 16, h: 14 },
         footprint: { w: 1, h: 1 },
@@ -1747,7 +1738,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xffe08a,
         itemTexture: 'Orb_Yellow.None',
     }),
-    placeholder('floor_tiles', {
+    // PixelLab art (2026-11-18), widened to the 2×2 footprint it covers.
+    prop('floor_tiles', 'Floor_Tiles.None', {
+        art: { w: 32, h: 32 },
         footprint: { w: 2, h: 2 },
         layer: 'floor',
         rotations: 1,
@@ -3810,7 +3803,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // ─── crafting stations (doc 53 §4) ───
     // Real art from the start: the sheets went live on the CDN on 2026-10-04
     // (the `ownedBy` rows of new-furniture-2026-10-04.json), so none of them
-    // passes through `placeholder()`. A `station` row declares no `interact`;
+    // was ever a labelled placeholder. A `station` row declares no `interact`;
     // the station IS the verb. `shopWeight: 0` on every row keeps them out of
     // the Wares daily roll: every station is a fixed row on the workshop shelf
     // (doc 53 §2.3, `WORKSHOP_STATIONS`), the five a recipe also makes
@@ -4110,18 +4103,6 @@ export const FURNITURE_REGISTRY: Record<string, FurnitureDef> = Object.fromEntri
 
 export function getFurnitureDef(id: string): FurnitureDef | undefined {
     return FURNITURE_REGISTRY[id];
-}
-
-/**
- * True for a row that still draws as a labelled primitive (doc 31 §7, W4).
- *
- * Takes an ID rather than a def because every caller has one: the Wares
- * counter holds a shop entry's `itemKey`, the editor palette a bag row. A key
- * that is not furniture at all — a swatch, the Watering Can — is not a
- * placeholder, which is the answer those surfaces want for it.
- */
-export function isPlaceholderFurniture(id: string): boolean {
-    return FURNITURE_REGISTRY[id]?.placeholder === true;
 }
 
 /**

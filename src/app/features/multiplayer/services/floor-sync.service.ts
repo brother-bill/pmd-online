@@ -62,6 +62,7 @@ import type { DojoMatchResult, DojoMatchState } from '../lib/dojo-match';
 import { seriesComplete, seriesWinner } from '../lib/dojo-match';
 import type { DojoRuleset } from '../lib/dojo-ruleset';
 import type {
+    DecoyState,
     FloorEvent,
     FloorHistoryPage,
     IntentEnvelope,
@@ -76,6 +77,7 @@ import type {
     TrapOutcome,
 } from '../lib/protocol';
 import {
+    DECOY_CARRIER_KINDS,
     FLOOR_SWEEP_INTERVAL_MS,
     INTENT_RESEND_INTERVAL_MS,
     INTENT_RESEND_MAX_TRIES,
@@ -99,6 +101,15 @@ import {
 } from '../lib/intent-outbox';
 import type { AheadBook, SeenBook } from '../lib/intent-seen';
 import { prune, record, seenOf } from '../lib/intent-seen';
+
+const DECOY_CARRIERS: ReadonlySet<string> = new Set(DECOY_CARRIER_KINDS);
+
+/** An event body that may carry the host's decoy list (`DecoyState`). */
+function isDecoyCarrier(
+    body: FloorEventBody,
+): body is Extract<FloorEventBody, { kind: (typeof DECOY_CARRIER_KINDS)[number] }> {
+    return DECOY_CARRIERS.has(body.kind);
+}
 
 /** Per-peer round status for the HUD (doc 10 §3). */
 export interface RoundPeerStatus {
@@ -220,6 +231,7 @@ export class FloorSyncService {
     private set intentOutbox(box: Outbox<FloorIntent>) {
         this.outbox = box;
         this._outboxPending.set(box.entries.length > 0);
+        this.settleRetiredRevives();
     }
     private readonly _outboxPending = signal(false);
     /**
@@ -329,6 +341,23 @@ export class FloorSyncService {
     onEscortDefeated?: (escortId: string) => void;
     /** Host only: apply a peer's reported damage to its local escort entity. */
     onEscortDamageIntent?: (escortId: string, damage: number, fromPeerId: string) => void;
+
+    /**
+     * Would an action of ours be dropped instead of sent right now (doc 55
+     * §4.6)? True while a desync waits for its resync (which drops every
+     * intent), while the resync runs, while history is being recovered,
+     * mid-handover, and before a cold join's snapshot (which drop every
+     * spending one). The scene refuses moves, waits, item use and strikes
+     * at INPUT for as long as this holds, so nothing is spent locally and
+     * then lost on the way to the host. Narrower than `isCatchingUp` on
+     * purpose: ordinary replay of a teammate's turn queues an intent behind
+     * it rather than dropping it, and must not make a step feel sticky.
+     */
+    dropsActions(): boolean {
+        if (!this.state) return false;
+        return this._desync() !== null || this.resyncing !== null || this.recovery !== null ||
+            this.handover !== null || this.coldJoinPending();
+    }
 
     /** Presence/drift repair must not overwrite a historical round mid-replay. */
     isCatchingUp(): boolean {
@@ -984,6 +1013,32 @@ export class FloorSyncService {
      * this is the refund signal; the twin of `onClaimRejected`.
      */
     onReviveRejected?: (targetPeerId: string) => void;
+    /**
+     * OUR revive left the outbox with no answer we saw (doc 55 §4.6): a
+     * snapshot covered its seq, so the host applied it, but the
+     * `peerRevived` / `reviveRejected` that said how was inside the history
+     * the snapshot replaced. `stillDown` is the snapshot's own verdict: the
+     * body is still on the downed list, so our seed stood nobody up and is
+     * owed back. Not down any more reads as the revive having happened.
+     */
+    onReviveUnanswered?: (targetPeerId: string, stillDown: boolean) => void;
+    /**
+     * Our `reviveTeammate` intents still owed a verdict, by PAYLOAD rather
+     * than seq: a handover renumbers the outbox (`rebaseOutbox`) but keeps
+     * each entry's payload object, so the payload is what survives every
+     * rewrite. Value = the body the seed was spent on.
+     */
+    private readonly ownRevives = new Map<FloorIntent, string>();
+    /**
+     * FLOOR HOST: the decoys standing on our board (doc 55 §4.12), read when
+     * an event that carries the list is broadcast. Set by the scene that owns
+     * the engine, cleared with the floor.
+     */
+    hostDecoys?: () => DecoyState[];
+    /** Not the host: the host's decoy list arrived; make our board match it. */
+    onDecoysSynced?: (decoys: readonly DecoyState[]) => void;
+    /** FLOOR HOST: the last decoy list we sent was not empty (so an empty one is owed). */
+    private decoysOnWire = false;
     /**
      * A teammate's KO was ordered first — remove the enemy from our sim,
      * and take our cut of the EXP if we were in that fight. `participants`
@@ -1679,6 +1734,13 @@ export class FloorSyncService {
         this.latestSeenSeq = 0;
         this.onRecoveryChanged = undefined;
         this.onIntentGiveUp = undefined;
+        // The floor's outbox goes with it below; a revive still in it is the
+        // scene's to refund on the next floor build (its own ledger).
+        this.ownRevives.clear();
+        this.onReviveUnanswered = undefined;
+        this.hostDecoys = undefined;
+        this.onDecoysSynced = undefined;
+        this.decoysOnWire = false;
         this.pendingWork = [];
         this.pendingEffects = 0;
         this.worldTickPending = false;
@@ -2333,8 +2395,43 @@ export class FloorSyncService {
     }
 
     /** Spend our Reviver Seed on a fallen teammate (doc 10 §5). */
-    reviveTeammate(targetPeerId: string): void {
-        this.submitIntent({ kind: 'reviveTeammate', targetPeerId });
+    /**
+     * Ask the host to stand `targetPeerId` back up (doc 10 §5). False when it
+     * could not even be queued (no floor, or a desync, which drops every
+     * intent): the caller's seed is then owed back at once. Once queued it
+     * is answered by `onPeerRevived` / `onReviveRejected`, or settled by
+     * `onReviveUnanswered`; a floor that ends first is the caller's to refund.
+     */
+    reviveTeammate(targetPeerId: string): boolean {
+        if (!this.state || this._desync()) return false;
+        const intent: FloorIntent = { kind: 'reviveTeammate', targetPeerId };
+        this.submitNumbered(intent, () => this.ownRevives.set(intent, targetPeerId));
+        return true;
+    }
+
+    /** Our revive of `targetPeerId` got its verdict: stop tracking it. */
+    private answerOwnRevive(targetPeerId: string): void {
+        for (const [intent, target] of this.ownRevives) {
+            if (target === targetPeerId) this.ownRevives.delete(intent);
+        }
+    }
+
+    /**
+     * Revives of ours that left the outbox without a verdict reaching us
+     * (`onReviveUnanswered`). The ordered path never gets here: the host
+     * orders the receipt AFTER the effects of the intent (see
+     * `handleIntentEnvelope`), so the `peerRevived` / `reviveRejected` has
+     * already closed the entry by the time `intentsSeen` retires it. A
+     * snapshot is the one retirement that can skip the verdict.
+     */
+    private settleRetiredRevives(): void {
+        if (this.ownRevives.size === 0 || !this.state) return;
+        const live = new Set(this.outbox.entries.map(entry => entry.payload));
+        for (const [intent, target] of [...this.ownRevives]) {
+            if (live.has(intent)) continue;
+            this.ownRevives.delete(intent);
+            this.onReviveUnanswered?.(target, isDowned(this.state, target));
+        }
     }
 
     /** Our sim resolved an enemy KO — the host orders it for everyone. */
@@ -2850,8 +2947,9 @@ export class FloorSyncService {
         return () => this.onStrikeIntent?.(from, seq, intent) ?? 'sheet';
     }
 
-    private broadcastAndApply(events: FloorEvent[]): void {
+    private broadcastAndApply(batch: FloorEvent[]): void {
         if (this._desync()) return;
+        const events = batch.map(event => this.withHostDecoys(event));
         // Journal the whole allocated batch before transport/scene callbacks.
         for (const event of events) this.journal.record(event);
         // Trystero doesn't loop sends back to self — apply locally too
@@ -2867,6 +2965,20 @@ export class FloorSyncService {
             this.pendingWork.unshift(...events.map(event => () => this.applyIncoming(event)));
             this.drainWork();
         }
+    }
+
+    /**
+     * FLOOR HOST of a host-combat floor: put our standing decoys on an event
+     * that carries the list (doc 55 §4.12, `DecoyState`). Only while one
+     * stands, plus once more, empty, after the last one fell — so a floor
+     * nobody casts Substitute on sends nothing new at all.
+     */
+    private withHostDecoys(event: FloorEvent): FloorEvent {
+        if (!this.hostDecoys || !this.hostResolvesCombat() || !isDecoyCarrier(event.body)) return event;
+        const decoys = this.hostDecoys();
+        if (decoys.length === 0 && !this.decoysOnWire) return event;
+        this.decoysOnWire = decoys.length > 0;
+        return { ...event, body: { ...event.body, decoys } };
     }
 
     private applyIncoming(event: FloorEvent, fromPeerId?: string): void {
@@ -2930,6 +3042,10 @@ export class FloorSyncService {
         const before = this.state;
         this.state = applyEvent(this.state, event);
         this.streamAuthor = fromPeerId ?? this.session.selfId;
+        // The host's board is the list's source; everybody else follows it.
+        if (!this.host && isDecoyCarrier(event.body) && event.body.decoys) {
+            this.onDecoysSynced?.(event.body.decoys);
+        }
 
         if (event.body.kind === 'intentsSeen') {
             const through = event.body.through[this.session.selfId];
@@ -3056,6 +3172,12 @@ export class FloorSyncService {
             this.onPeerClaimedItem?.({ ...event.body.at }, event.body.itemKey);
         }
 
+        if (
+            (event.body.kind === 'peerRevived' || event.body.kind === 'reviveRejected') &&
+            event.body.byPeerId === this.session.selfId
+        ) {
+            this.answerOwnRevive(event.body.peerId);
+        }
         if (event.body.kind === 'peerRevived') {
             if (event.body.peerId === this.session.selfId) {
                 this.onRevived?.(event.body.byPeerId);

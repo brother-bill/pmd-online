@@ -319,11 +319,11 @@ fence at tier 4 uses `objects/Fence.Flip.png`.
 Entering the door (walk into the `door` anchor, or `E`/`A`/tap when adjacent)
 fades to the interior. Two implementations, in order:
 
-**Interim (ships with T2a):** the guild-interior placeholder pattern.
-`guild-induction-cutscene.ts:141` `buildInterior()` draws a primitive room at
-`INTERIOR_DEPTH = 7500` (`:36`) with an on-screen label; its own doc comment
-(`:44-46`) says the scene "plays identically either way; only `buildInterior`
-changes". The plot interior lifts that function into
+**Interim (ships with T2a):** the guild-interior placeholder pattern, as it
+was then: the guild induction's `buildInterior()` drew a primitive room at
+`INTERIOR_DEPTH = 7500` with an on-screen label, and the scene "plays
+identically either way; only `buildInterior` changes" (the guild has played
+in a hosted Explorers painting since 2026-11-18). The plot interior lifts that function into
 `features/home/scenes/interior-set.ts`, parameterized by room size, drawing floor
 and wall rectangles from the chosen tileset's `floor`/`wall` frames when a
 tileset is selected and flat primitives when it is not. The

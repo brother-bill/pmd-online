@@ -394,17 +394,28 @@ export const ABILITY_DECLINED: WikiTable = {
 
 /**
  * IQ skills that unlock but do nothing, and why (design doc 30 §1.5 and the
- * NOT WIRED block at the top of `turn-system/iq-skills.ts`). Curated for the
- * same reason as the statuses: "there is no code for this" is not a field on
- * a data row. The spec checks every name is a real skill, so a rename in the
- * generated table is caught here rather than discovered by a player.
+ * header of `turn-system/iq-skills.ts`). Curated for the same reason as the
+ * statuses: "there is no code for this" is not a field on a data row. The
+ * spec checks every name is a real skill, so a rename in the generated table
+ * is caught here rather than discovered by a player. Empty since 2026-11-18,
+ * when the last five got an effect (`IQ_SKILLS_ADAPTED`); the counts and the
+ * sentences below read it, so a skill put back here shows up everywhere.
  */
-const IQ_SKILLS_INERT: Record<string, string> = {
-    Escapist: 'The original FAQ says it has no real effect. It has none here either.',
-    Collector: 'Deposit boxes exist now, but nothing raises the rate they turn up at — the floor tables treat a box like any other rare drop.',
-    'Item Master': 'Allies never decide to use an item on their own, so there is nothing to improve.',
-    'Item Catcher': 'No enemy throws items at your team, and a teammate always catches food and other items with no thrown effect, skill or not.',
-    'Nature Gifter': 'Seeds and berries still affect only the Pokémon that eats them.',
+const IQ_SKILLS_INERT: Record<string, string> = {};
+
+/**
+ * Skills that work, but as the closest version of the original this game can
+ * build, because the exact Explorers of Sky rule needs something it does not
+ * have. The table prints this text instead of the original's one-liner, so a
+ * player reads what the skill does HERE. The spec checks these are real
+ * skills and on no other list.
+ */
+const IQ_SKILLS_ADAPTED: Record<string, string> = {
+    Escapist: 'Once its HP is down to a quarter, it backs away from every foe it can see, the way the “Get away from here” order makes an ally do. A cornered Pokémon still fights, and “Wait there” still holds it to its tile.',
+    Collector: 'A foe it knocks out sometimes leaves a Nifty, Heavy or Dainty Box where it fell (a 4% chance). Beaten foes drop nothing here otherwise, so this starts from nothing rather than multiplying a drop rate.',
+    'Item Master': 'An ally uses the item it is holding when it needs it: a healing berry at half HP or less, a cure for a condition it has, a Leppa Berry for a move out of PP. A held Reviver Seed revives it on the spot, without asking and without touching the bag. It does nothing for the leader, whose pockets are the bag.',
+    'Item Catcher': 'It catches anything thrown at it into the bag — seeds and thorns included — when it is the first Pokémon the throw reaches. Nothing in this game throws items at your team, so this is about your own team’s throws; food and other harmless items are caught with or without it.',
+    'Nature Gifter': 'When the leader eats a berry or seed that heals, cures or restores PP, every ally on the floor who needs it gets the same effect. A seed that harms, like a Sleep Seed, stays the leader’s alone.',
 };
 
 /**
@@ -423,6 +434,7 @@ const IQ_SKILLS_ALREADY_COVERED: Record<string, string> = {
 function iqState(name: string): string {
     if (IQ_SKILLS_INERT[name]) return 'Unlocks, but does nothing';
     if (IQ_SKILLS_ALREADY_COVERED[name]) return 'Works — it was already how allies behave';
+    if (IQ_SKILLS_ADAPTED[name]) return 'Works — this game’s closest version';
     return 'Works';
 }
 
@@ -434,7 +446,10 @@ export const IQ_TABLE: WikiTable = {
         String(skill.iqvReq),
         skill.groups.length === 10 ? 'All groups' : skill.groups.split('').join(', '),
         iqState(skill.name),
-        IQ_SKILLS_INERT[skill.name] ?? IQ_SKILLS_ALREADY_COVERED[skill.name] ?? skill.effect,
+        IQ_SKILLS_INERT[skill.name] ??
+            IQ_SKILLS_ALREADY_COVERED[skill.name] ??
+            IQ_SKILLS_ADAPTED[skill.name] ??
+            skill.effect,
     ]),
 };
 
@@ -442,7 +457,20 @@ export const IQ_COUNTS = {
     total: IQ_SKILLS.length,
     inert: Object.keys(IQ_SKILLS_INERT).length,
     alreadyCovered: Object.keys(IQ_SKILLS_ALREADY_COVERED).length,
+    adapted: Object.keys(IQ_SKILLS_ADAPTED).length,
 };
+
+/**
+ * The opening count of the IQ section, which has to read like English when
+ * no skill is inert — derived, so a skill put back on the inert list brings
+ * the number back by itself.
+ */
+export function iqGapSentence(): string {
+    const working = IQ_COUNTS.total - IQ_COUNTS.inert;
+    return IQ_COUNTS.inert === 0
+        ? `There are ${IQ_COUNTS.total} skills, and every one of them does something.`
+        : `There are ${IQ_COUNTS.total} skills. ${working} of them do something; ${IQ_COUNTS.inert} unlock and then sit there.`;
+}
 
 // ─── Items ───
 
@@ -1302,7 +1330,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The log beside the floor', paragraphs: [
                 'Everything that happens is written down the side of the screen: hits and misses, damage, what a trap did, what a condition is doing to you, what an item was worth. It is the one place that tells you why a number was what it was.',
                 'The log speaks your language now. It used to be English wherever you played, because each line was written out as a finished English sentence the moment it happened; the log now records what happened rather than a sentence about it, and the words are chosen when the line is drawn. Switching language therefore re-reads the whole scrollback, including lines from twenty floors ago, instead of leaving old entries frozen in the language you were playing in.',
-            ], note: 'Every line of the log is written in English, Spanish and Japanese. What stays English is the names inside a line — a Pokémon, a move, an item, a trap — because they come from the game\'s own registries, which are not translated yet.' },
+            ], note: 'The log is written in English, Spanish and Japanese. A line added since the last translation pass shows in English until it is translated. What also stays English is the names inside a line — a Pokémon, a move, an item, a trap — because they come from the game\'s own registries, which are not translated yet.' },
         ],
     },
     {
@@ -1459,7 +1487,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Some states remember who applied them, and that changes how they end. Leech Seed drains only while the Pokémon that laid it is adjacent or in the same room, and ends the moment that Pokémon leaves the floor or faints. A Bind squeezes only while the binder stays next to you — step away and you are free. Infatuation needs an opposite-gender source and skips about half your turns.',
                 'Curse is two different moves wearing one name, as it is in the main series. A Ghost pays a quarter of its own HP to lay a timed bleed on the Pokémon in front; everybody else gets the Attack and Defense up, Speed down trade.',
                 'Substitute puts a body on the floor — what these games call a Decoy. It stands on its own tile with its own HP and foes attack it.',
-            ], note: 'A Decoy is spawned by whoever cast it and is not replicated to other players: in multiplayer your teammates see nothing standing there, though everything the decoy does on your own screen is real.' },
+            ], note: 'In multiplayer the host’s game keeps every Decoy, whoever cast it, and every player sees the same one standing on the same tile, blocking it and drawing the same foes, until it falls.' },
             { title: 'Conditions that take a move away, and one that takes the floor away', paragraphs: [
                 'Three conditions shut moves rather than turns. Taunt refuses every status move. Torment refuses whichever move you used last, so nothing can be cast twice running — use something else and the tormented move frees up behind you; it lasts as long as you stay on the floor. Disable seals one named move, the one its target had just used, for a few turns. All three leave the regular attack alone: they take your options, never your turn.',
                 `Ingrain is the opposite trade. It roots the user where it stands — it cannot walk, and nothing can displace it either: a Warp Trap, a Gust Trap, a Warp Orb and a Warp Seed all fail against roots. In exchange it draws ${BALANCE.ingrainHeal} HP back out of the floor every ${BALANCE.ingrainEveryTurns} turns for ${BALANCE.ingrainTurns} turns. Only the Pokémon casting it is ever rooted, so it is a choice and never something done to you.`,
@@ -1658,11 +1686,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'IQ groups determine which skills unlock at each threshold. Older species have authored groups; species absent from that table use an egg-group mapping, with F as the fallback. Skills activate when the IQ threshold and group match; this is not a free choice of every skill.',
             ] },
             { title: 'Every IQ skill', paragraphs: [
-                `There are ${IQ_COUNTS.total} skills. ${IQ_COUNTS.total - IQ_COUNTS.inert} of them do something; ${IQ_COUNTS.inert} unlock and then sit there. Which ones a given Pokémon can ever unlock depends on its IQ group, shown in the table — a skill your Pokémon’s group does not include will never appear no matter how many Gummis it eats.`,
+                `${iqGapSentence()} Which ones a given Pokémon can ever unlock depends on its IQ group, shown in the table — a skill your Pokémon’s group does not include will never appear no matter how many Gummis it eats.`,
                 'Skills marked for an ally act on the ally AI and do nothing for whoever is leading; skills marked for the leader are the other way round.',
                 `A separate ${IQ_COUNTS.alreadyCovered} — Course Checker, Exclusive Move-User and Status Checker — are listed as working even though unlocking them changes nothing you can see. That is because the ally AI already behaves that way for every ally: it will not fire a move that cannot reach, it prefers a real move to the regular attack, and it does not waste a status move on a target that already has one. Nothing was missing, so there was nothing to switch on.`,
             ], table: IQ_TABLE,
-            note: `${IQ_COUNTS.inert} skills unlock without an effect, and the table says which. Three of them — Course Checker, Exclusive Move-User and Status Checker — describe behavior the ally AI already has, so unlocking them changes nothing because nothing was missing. The rest have no system to act on, or no hook into the one they describe: nothing raises the rate a deposit box turns up at, nothing throws items at your team, allies never decide to use an item on their own, and seeds still affect only the Pokémon that eats them. No-Charger used to be on this list; two-turn charge moves exist now, so it works — a charge move fires the turn you pick it and costs a second PP for the saved turn.` },
+            note: `${IQ_COUNTS.adapted} skills — Escapist, Collector, Item Master, Item Catcher and Nature Gifter — work as the closest version of the original this game can build, and the table says how each one works here. The original rules need things this game does not have: beaten foes here carry and drop nothing, nothing throws items at your team, and a held berry does nothing until a Pokémon decides to eat it. No-Charger used to sit unused as well; two-turn charge moves exist now, so it works — a charge move fires the turn you pick it and costs a second PP for the saved turn.` },
         ],
     },
     {
@@ -1728,7 +1756,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Everyone who was in a fight is paid for it. Standing near an enemy while it is alive puts you on the list, and every name on that list takes the whole reward, exactly as if it had landed the final blow itself. Two teams clearing a floor together level like two teams clearing it alone. Somebody who never came near the fight gets nothing from it.',
                 'On a boss floor every player gets a starting tile of their own, worked out from the shape of the arena and handed out in party order, so nobody spawns inside anybody and nobody is shoved somewhere else to make room. The stand-ins in the cutscene finish their walk on the same tiles the real players take.',
                 'Anything you can do alone you can do offline. Saving is local first and synced afterwards; no door in the game waits on a server answer.',
-            ], note: `A Decoy cast by one player is invisible to the others. Everything you send the host — a step, a strike, an item claim — is numbered and sent again every couple of seconds until the host confirms it, and the host ignores a repeat, so a lost message is retried rather than lost and never counts twice. If the host still has not answered, a Syncing… marker and then Reconnecting… appear while the game fetches a fresh copy of the floor. The host also checks every ${BALANCE.floorHashIntervalMs / 1000} seconds that everyone’s copy agrees, and repairs one that does not. A strike the host never answers prints that the move did not go through, rather than pretending it landed.` },
+            ], note: `Everything you send the host — a step, a strike, an item claim — is numbered and sent again every couple of seconds until the host confirms it, and the host ignores a repeat, so a lost message is retried rather than lost and never counts twice. If the host still has not answered, a Syncing… marker and then Reconnecting… appear while the game fetches a fresh copy of the floor. The host also checks every ${BALANCE.floorHashIntervalMs / 1000} seconds that everyone’s copy agrees, and repairs one that does not. A strike the host never answers prints that the move did not go through, rather than pretending it landed. While your game is catching up with the host, a step, an attack, a wait or an item does nothing and costs nothing, and the log says so. A Reviver Seed spent on a teammate comes back to your bag if the host never gets to answer.` },
             { title: 'Co-op turns', paragraphs: [
                 `A round waits only on players within ${DANGER_RANGE_TILES} tiles of an enemy in the shared floor state, or who have already spent an action. Everyone else walks freely. Attacking engages you even from farther away.`,
                 `Each waited-on player has their own ${BALANCE.coopTurnTimeoutMs / 1000}-second clock, starting when the round begins waiting on them. On expiry, the host waits out their remaining actions; it does not kick them from the party. The clock runs only with at least two players standing on the floor.`,
@@ -2116,18 +2144,20 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} moves are withheld rather than performed. They are listed by reason in the moves section.`,
                 `${UNMODELLED_STATUSES.length} status conditions from the original games have no equivalent state here.`,
                 `${ABILITY_COUNTS.declined} abilities do nothing on purpose — three want a Pokémon’s live typing or ability to change what a hit is worth, one wants to spawn a Pokémon mid-attack, and three are described as useless by the original game itself. The abilities section names each and why.${ABILITY_COUNTS.inert > 0 ? ` A further ${ABILITY_COUNTS.inert} are described and simply not built yet.` : ''}`,
-                `${IQ_COUNTS.inert} IQ skills unlock without an effect.`,
+                IQ_COUNTS.inert === 0
+                    ? `Every IQ skill does something, but ${IQ_COUNTS.adapted} work as the closest version this game can build rather than the original rule. The IQ section says how each one works here.`
+                    : `${IQ_COUNTS.inert} IQ skills unlock without an effect.`,
                 'No item or skill reveals an unmet trap on the minimap. Traps you have already found are marked, and stay marked for the floor; the trap-spotting glasses of the original games are not in this one, and the X-Ray pair shows items and Pokémon only.',
                 'The Mystery Part and Secret Slab that the original games hide behind their own sealed doors are not in the game — a sealed chamber here holds a deposit box instead.',
                 'Darkness is built but not switched on anywhere. Dark floors, the Luminous Orb lifting them and the map only remembering what you saw all work; no dungeon is set dark yet, so in practice every floor is lit.',
                 `Move linking arranges adjacent slots only, the way the original games draw it, and caps a chain at ${BALANCE.maxLinkedMoves} moves rather than a full moveset. Each link made in a dungeon spends a Link Box, an item the original games have too.`,
                 'Some moves use a stand-in effect chosen by their type when their own effect art is unavailable. This is a visual approximation rather than the original move animation.',
-                'The dungeon log is written in English, Spanish and Japanese, but the names inside every line — a Pokémon, a move, an item, a trap — stay English whatever the sentence around them is in.',
+                'The dungeon log is written in English, Spanish and Japanese, but the names inside every line — a Pokémon, a move, an item, a trap — stay English whatever the sentence around them is in, and so does a line added since the last translation pass until it is translated.',
             ] },
             { title: 'Around the game', bullets: [
                 `Dungeon unlocking is a web now — ${REGIONS.length} regions, ${THREADS.length} lateral routes, and gates on the same declarative predicate the town places use. What has not moved with it is difficulty: a dungeon's level and its floor count are still computed from its number in the list, so a region's tier band is a label rather than a promise, and the back half is still long.`,
                 'The story anchors above Act 1 are declared and inert. Where a door is meant to open because of an Act 2 or Act 3 beat, it currently opens on the clears or the rank that beat would have followed; the beat is already written into the table and takes over when the act is.',
-                'Boss revisits award their normal consumable drops, except a Reviver Seed: a boss can drop one only the first time it is beaten. The separate gang-token progression system is not built: the route that asks for three acorns uses its alternate unlock conditions instead. Keys are different — they open a sealed staircase inside a dungeon, not a door in the travel web.',
+                'Boss revisits award their normal consumable drops, except a Reviver Seed: a boss can drop one only the first time it is beaten. The separate gang-token progression system is not built, so no route asks for a token. Keys are different — they open a sealed staircase inside a dungeon, not a door in the travel web.',
                 `The weekly raid does not scale to your team's level. Enemies start at level ${RAID_DUNGEON_LEVEL} and grow stronger across its ${RAID_FLOORS} floors; the boss is level ${raidBossLevel()}. It is offered from your first clear, so an under-leveled team can enter a fight that is too hard for it. The difficulty stays fixed when a veteran joins.`,
                 ...(RANK_BADGE_GLYPH.length ? [`${RANK_BADGE_GLYPH.length} rank badges have no art yet: ${listAnd(RANK_BADGE_GLYPH)} still show an emoji. Every tier is announced by name wherever its badge is drawn, so a screen reader is not left guessing either way.`] : []),
                 'Wonder Mail does not exist as such. Rescue codes do — they are this game\'s own format, and the original games\' passwords cannot be typed into it.',
@@ -2228,6 +2258,7 @@ export const WIKI_CURATED = {
     townFeatureNames: TOWN_FEATURE_NAMES,
     iqSkillsInert: IQ_SKILLS_INERT,
     iqSkillsAlreadyCovered: IQ_SKILLS_ALREADY_COVERED,
+    iqSkillsAdapted: IQ_SKILLS_ADAPTED,
     unmodelledStatuses: UNMODELLED_STATUSES,
     blockedReasonOrder: BLOCKED_REASON_ORDER,
 };

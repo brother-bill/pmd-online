@@ -7,6 +7,7 @@ import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { homeStyleTrim, roomSurfaces } from '../../../shared/config/home/home-style.config';
 import type { HomeStyleDef } from '../../../shared/config/home/home-style.config';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
+import { houseDoorX } from '../../../shared/config/home/house-registry';
 import type { HouseDef } from '../../../shared/config/home/house-registry';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
 import { atlasSwatch, isSheetSwatch } from '../../../shared/config/swatch-registry';
@@ -587,7 +588,7 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
         if (house && scene.textures.exists(house.texture)) {
             const sprite = scene.add
                 .sprite(origin.x + house.door.x, origin.y + house.door.y, house.texture, house.frame)
-                .setOrigin(0.5, 1)
+                .setOrigin(houseDoorX(house.def) / house.def.art.w, 1)
                 .setDisplaySize(house.def.art.w, house.def.art.h)
                 .setDepth(yardPaneHouseDepth(Math.floor(house.door.y / CELL_PX)));
             objects.push(sprite);

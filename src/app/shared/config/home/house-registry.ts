@@ -5,15 +5,12 @@
  * Stations point: the stone dome, the tree-hut, or the plain house, unlocked
  * by tier. Tier 0 keeps the tent on the same point."
  *
- * Three of the four are `objects/` sheets the dump already ships; the two
- * crops (the north map's stone dome and the guild tree-hut) are an OPERATOR
- * task — `crop-decor.py` on TownBase, doc 33 §4. So this table is written
- * against art that may not exist yet, and the rule for that is the one doc 30
- * §3 already sets for every optional sheet: **ask the live manifest, never
- * guess**. `sheetLoader.exists('objects', sheet)` is false for a key the CDN
- * does not carry, nothing is requested, no 404 is logged, and the base draws
- * the plain house instead of a hole. The day the operator uploads them the
- * rows light up with no code change.
+ * All four are `objects/` sheets on the CDN: the stone dome and the tree hut
+ * landed on 2026-11-18 (`House_Dome.None`, `House_Tree.None`, PixelLab,
+ * styled after `House_Normal`). The rule for a sheet is still the one doc 30
+ * §3 sets for every optional sheet: **ask the live manifest, never guess**.
+ * `sheetLoader.exists('objects', sheet)` is false for a key the CDN does not
+ * carry, nothing is requested and no 404 is logged.
  *
  * `art` is a display size, not the sheet's frame size — the same distinction
  * `furniture-draw.ts` makes and for the same reason: a frame size is a fact
@@ -82,6 +79,14 @@ export interface HouseDef {
     /** Display size in world px, drawn feet-anchored on the door point. */
     art: { w: number; h: number };
     /**
+     * Where the drawn doorway's centre is, in display px from the art's left
+     * edge: the column that stands on the door point. Absent, the middle
+     * (`art.w / 2`), which is where every structure but the dome and the hut
+     * draws its door. Read off the PNG, never guessed (`houseDoorX`,
+     * `house-doorway.spec.ts`).
+     */
+    doorX?: number;
+    /**
      * What stands on the ground, in yard CELLS, centred on the door. Its
      * bottom row is the doorway — the ground you walk in from — so only the
      * rows above it are refused to the yard.
@@ -98,8 +103,8 @@ export interface HouseDef {
     nameKey: string;
     /**
      * True when the art is not on the CDN yet and the row is therefore a
-     * PROMISE rather than a choice. The picker hides these until the sheet
-     * lands; nothing else in the game reads the flag.
+     * PROMISE rather than a choice. No row carries it since the dome and the
+     * hut landed (2026-11-18); the geometry specs skip a row that does.
      */
     awaitingArt?: boolean;
     /**
@@ -248,27 +253,38 @@ const HERO_HOUSE_IDS: ReadonlySet<HouseId> = new Set(HERO_HOUSES.map(house => ho
 export const HOUSES: readonly HouseDef[] = [
     TENT,
     HOUSE,
-    // ─── the two the operator still has to cut (doc 33 §4) ───
+    // ─── the stone dome and the tree hut (2026-11-18, doc 33 §4) ───
+    // One held 112² frame each, like the legacy painting, and like it no
+    // night twin: no `visual`, lit by the generated grade. Both draw their
+    // doorway right of the middle, so `doorX` puts that doorway, not the
+    // middle of the art, on the door point (`house-doorway.spec.ts` reads it
+    // off the PNG). The ground they stand on is the plain house's 5×3,
+    // centred on the door as every footprint is: px 27-107 of the dome and
+    // 29-109 of the hut. Their walls run px 10-101 and 17-95, so like the
+    // plain house's eaves the far left of each base overhangs ground the yard
+    // keeps (17 and 12 px, against its 7).
     {
         id: 'dome',
         sheet: 'House_Dome.None',
         art: { w: 112, h: 112 },
+        // The open doorway is px 58-76.
+        doorX: 67,
         footprint: { w: 5, h: 3 },
         minTier: 2,
         style: 'dome',
         nameKey: 'story.home.house.dome.name',
-        awaitingArt: true,
     },
     {
         id: 'hut',
         sheet: 'House_Tree.None',
-        art: { w: 128, h: 144 },
+        art: { w: 112, h: 112 },
+        // The planked door is px 61-77, between its outlines at 60 and 78.
+        doorX: 69,
         // A tree hut is almost all canopy; the trunk is what you walk around.
         footprint: { w: 5, h: 3 },
         minTier: 3,
         style: 'hut',
         nameKey: 'story.home.house.hut.name',
-        awaitingArt: true,
     },
     // ─── the sixteen starter tents (tier 0 only, never picked) ───
     ...STARTER_TENTS,
@@ -277,6 +293,11 @@ export const HOUSES: readonly HouseDef[] = [
 ] as const;
 
 export const DEFAULT_HOUSE: HouseId = 'house';
+
+/** The art column that stands on the door point: `doorX`, or the middle. */
+export function houseDoorX(house: Pick<HouseDef, 'art' | 'doorX'>): number {
+    return house.doorX ?? house.art.w / 2;
+}
 
 export function getHouse(id: string | undefined): HouseDef | undefined {
     return HOUSES.find(house => house.id === id);
@@ -380,9 +401,10 @@ export function houseForTier(house: HouseId, tier: number, tent?: HouseId): Hous
  * the same question in turn: a hero house falls to the plain V2 house, and
  * that to the legacy painting, which has no `visual` and ends the chain — so
  * a CDN with none of them draws what a CDN without the legacy sheet always
- * drew. Every step keeps the 112² box and the 5×3 footprint. The other
- * awaiting rows (the dome, the hut) keep their own fallback in the scene,
- * which is no structure drawn at all.
+ * drew. Every step keeps the 112² box and the 5×3 footprint. The dome and
+ * the hut are one held frame with no `visual`, as the legacy painting is, so
+ * they end the chain the same way: a CDN without the sheet draws no
+ * structure at all, and the door still opens.
  *
  * `exists` is the caller's whole test for a usable sheet: the plot passes
  * the manifest AND the accepted geometry (`houseSheetUsable`), so a sheet

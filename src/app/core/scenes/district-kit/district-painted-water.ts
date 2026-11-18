@@ -23,8 +23,8 @@ export interface PaintedWaterOptions {
     fps: number;
     /**
      * The painting's pixels, when the caller already has them — a backdrop
-     * painted at runtime (`paintPlaceholderBeach`) has no URL to re-read.
-     * Absent, they are fetched from `spec.imageUrl`.
+     * drawn at runtime has no URL to re-read. Absent, they are fetched from
+     * `spec.imageUrl`.
      */
     pixels?: PixelBuffer;
     reducedMotion?: boolean;

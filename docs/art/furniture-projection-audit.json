@@ -11,9 +11,9 @@
   },
   "summary": {
     "rows": 259,
-    "ok": 249,
+    "ok": 250,
     "fixAnchor": 0,
-    "newArt": 10,
+    "newArt": 9,
     "byRule": {
       "width": 0,
       "shallow": 1,
@@ -117,7 +117,7 @@
     {"id":"vase","label":"Vase","sheet":"Vase_Flowers.None","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":20},"frame":{"w":24,"h":30},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"teaset","label":"Tea Set","sheet":"Tea_Set.None","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":24,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"candle","label":"Candle","sheet":"Candle_Brass.None","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":18},"frame":{"w":24,"h":27},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
-    {"id":"floor_tiles","label":"Floor Tiles","sheet":"","layer":"floor","footprint":{"w":2,"h":2},"rotations":1,"art":{"w":32,"h":32},"frame":null,"findings":[],"fix":null,"verdict":{"kind":"new-art","reason":"no art yet (placeholder)"},"kind3d":"floor-decal"},
+    {"id":"floor_tiles","label":"Floor Tiles","sheet":"Floor_Tiles.None","layer":"floor","footprint":{"w":2,"h":2},"rotations":1,"art":{"w":32,"h":32},"frame":{"w":32,"h":32},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
     {"id":"flowerbed","label":"Flower Bed","sheet":"Flowerbed.None","layer":"floor","footprint":{"w":2,"h":1},"rotations":2,"art":{"w":32,"h":22},"frame":{"w":48,"h":33},"findings":[{"rule":"one-box","rot":1,"detail":"rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×22 (sticks out sideways) — needs its own rot-1 view"}],"fix":null,"verdict":{"kind":"new-art","reason":"(e) one art box for every rotation: rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×22 (sticks out sideways) — needs its own rot-1 view"},"kind3d":"floor-decal"},
     {"id":"punching_bag","label":"Punching Bag","sheet":"Punching_Bag.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":24},"frame":{"w":24,"h":36},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"trophy_shelf","label":"Trophy Shelf","sheet":"Shelf_Trophy_Front.None","layer":"object","footprint":{"w":2,"h":1},"rotations":4,"art":{"w":32,"h":20},"frame":{"w":48,"h":30},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"box","boxTopProposed":12},

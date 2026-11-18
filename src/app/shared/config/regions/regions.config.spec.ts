@@ -9,7 +9,7 @@ import {
     threadsInRegion,
 } from './regions.config';
 import type { Gate, GateSnapshot } from '../../lib/progression-gate/gate';
-import { emptyGateSnapshot } from '../../lib/progression-gate/gate';
+import { emptyGateSnapshot, evaluateGate } from '../../lib/progression-gate/gate';
 import { evaluateUnlocks } from '../../../features/story/lib/progression/unlock';
 import { PIT_ID } from '../pit-config';
 import { RAID_ID } from '../raid-config';
@@ -283,6 +283,25 @@ describe('the progression web (doc 21 §2)', () => {
             for (const [id, placement] of allPlacements()) {
                 expect(satisfiableToday(placement.gate), id).toBe(true);
             }
+        });
+
+        /** Every token leaf in a gate: nothing in the game grants one. */
+        function tokenLeaves(gate: Gate): Gate[] {
+            if (gate.kind === 'all' || gate.kind === 'any') return gate.of.flatMap(tokenLeaves);
+            return gate.kind === 'token' ? [gate] : [];
+        }
+
+        it('asks for no token anywhere, since no token is ever granted', () => {
+            for (const region of REGIONS) expect(tokenLeaves(region.travel), region.id).toEqual([]);
+            for (const thread of THREADS) expect(tokenLeaves(thread.gate), thread.id).toEqual([]);
+            for (const [id, placement] of allPlacements()) expect(tokenLeaves(placement.gate), id).toEqual([]);
+        });
+
+        it("opens the Northern Reach on Act 3's road north alone", () => {
+            const reach = REGIONS.find(region => region.id === 'the-northern-reach');
+            const snapshot: GateSnapshot = { ...emptyGateSnapshot(), beats: new Set(['act3.the-road-north']) };
+            expect(reach && evaluateGate(reach.travel, snapshot)).toBe(true);
+            expect(reach && evaluateGate(reach.travel, emptyGateSnapshot())).toBe(false);
         });
     });
 });

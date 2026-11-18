@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { InputDeviceService, padGlyph } from '../../../../core/services/input/input-device.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { MapPreviewService } from '../../services/map-preview.service';
 import { MapBrowserDialogComponent } from '../dialog/map-browser-dialog/map-browser-dialog.component';
 
@@ -30,10 +30,10 @@ const PAD = { BROWSE: 'mapPreviewBrowse', BACK: 'mapPreviewReturn' } as const;
             <div class="banner" role="status" data-testid="map-preview-banner">
                 <span class="text">Map preview: {{ preview.entry()?.name ?? '…' }} · nothing here is saved</span>
                 <button type="button" libGameBtn variant="secondary" class="action" data-testid="map-preview-browse" (click)="browse()">
-                    @if (padHints()) {<span class="glyph" aria-hidden="true">{{ browseGlyph }}</span>}Maps
+                    @if (padHints()) {<span class="glyph" aria-hidden="true">{{ browseGlyph() }}</span>}Maps
                 </button>
                 <button type="button" libGameBtn variant="secondary" class="action" data-testid="map-preview-return" (click)="back()">
-                    @if (padHints()) {<span class="glyph" aria-hidden="true">{{ backGlyph }}</span>}Return
+                    @if (padHints()) {<span class="glyph" aria-hidden="true">{{ backGlyph() }}</span>}Return
                 </button>
             </div>
         }
@@ -89,8 +89,8 @@ export class MapPreviewBannerComponent {
     private readonly inputDevice = inject(InputDeviceService);
     private readonly gamepad = inject(LibGamepadService);
 
-    protected readonly browseGlyph = padGlyph(MAP_PREVIEW_PAD_BUTTONS.browse);
-    protected readonly backGlyph = padGlyph(MAP_PREVIEW_PAD_BUTTONS.back);
+    protected readonly browseGlyph = computed(() => this.inputDevice.padGlyph(MAP_PREVIEW_PAD_BUTTONS.browse));
+    protected readonly backGlyph = computed(() => this.inputDevice.padGlyph(MAP_PREVIEW_PAD_BUTTONS.back));
 
     constructor() {
         this.gamepad.registerAction(PAD.BROWSE, { gamepad: { buttons: [MAP_PREVIEW_PAD_BUTTONS.browse] } });

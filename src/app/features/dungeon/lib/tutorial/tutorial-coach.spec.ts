@@ -159,6 +159,15 @@ describe('TutorialCoach', () => {
         }
     });
 
+    it('prints that pad button the way the pad in hand does, and the touch deck its own Ⓨ', () => {
+        expect(tutorialTipLine('facing', 'gamepad', 'xbox').params).toEqual({ button: 'Ⓨ' });
+        expect(tutorialTipLine('facing', 'gamepad', 'playstation').params).toEqual({ button: '△' });
+        // The top face button is X on a Nintendo pad.
+        expect(tutorialTipLine('facing', 'gamepad', 'nintendo').params).toEqual({ button: 'Ⓧ' });
+        expect(tutorialTipLine('facing', 'touch', 'playstation').params).toEqual({ button: 'Ⓨ' });
+        expect(tutorialTipLine('facing', 'keyboard', 'nintendo').params).toEqual({ button: 'Z' });
+    });
+
     it('returns a detached fired record and keeps runs independent', () => {
         const coach = new TutorialCoach();
         coach.observe(snapshot());

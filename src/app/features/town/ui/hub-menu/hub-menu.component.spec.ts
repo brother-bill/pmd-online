@@ -7,6 +7,7 @@ import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { enInstant } from '../../../../../testing/en-pack';
 import { HubMenuComponent } from './hub-menu.component';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { HANDBOOK } from '../../../../core/services/handbook/handbook';
@@ -202,6 +203,28 @@ describe('hub move menu', () => {
             expect(row('story.hub_menu.moves').disabled).toBe(true);
             expect(row('story.hub_menu.team').disabled).toBe(false);
             expect(row('story.hub_menu.settings').disabled).toBe(false);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+describe('hub menu — rank line', () => {
+    it('words the rank under the title from the pack, with the ladder name as its param', async () => {
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            rankPoints: 100,
+            instant: (key, params) => (key === 'story.hub_menu.rank' ? enInstant(key, params) : key),
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            await fixture.whenStable();
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(root.querySelector('.rank-line')?.textContent?.trim()).toBe('Bronze Rank');
+            });
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();

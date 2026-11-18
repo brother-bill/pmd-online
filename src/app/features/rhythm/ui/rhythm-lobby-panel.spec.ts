@@ -7,7 +7,7 @@ import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { InputDeviceService, padGlyph } from '../../../core/services/input/input-device.service';
 import type {
     RhythmLobby,
     RhythmLobbyMember,
@@ -148,7 +148,7 @@ describe('the Stadium lobby panel', () => {
                 { provide: RhythmService, useValue: rhythm as unknown as RhythmService },
                 {
                     provide: InputDeviceService,
-                    useValue: { choose: (keyboard: string) => keyboard, device: () => 'keyboard' },
+                    useValue: { choose: (keyboard: string) => keyboard, device: () => 'keyboard', padGlyph: (button: number) => padGlyph(button) },
                 },
                 {
                     provide: TranslationService,

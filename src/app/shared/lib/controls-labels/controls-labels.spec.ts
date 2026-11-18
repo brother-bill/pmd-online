@@ -1,0 +1,59 @@
+import { LibGamepadButton } from '@singularity/ngx-ui';
+import { enInstant } from '../../../../testing/en-pack';
+import { PAD_FAMILIES } from '../../../core/services/input/pad-glyphs';
+import { PAD_STICK } from '../../config/input-bindings.config';
+import { BINDABLE_PAD_BUTTONS, padButtonName, padNamesJoined } from './controls-labels';
+
+const B = LibGamepadButton;
+const t = (key: string, params?: object) => enInstant(key, params as Record<string, unknown>);
+
+describe('padButtonName — a button aloud, in the printing of the pad in hand', () => {
+    it('Xbox (and the default) keeps the names Settings > Controls always said', () => {
+        expect([B.A, B.B, B.X, B.Y].map(b => padButtonName(b, t))).toEqual(['A button', 'B button', 'X button', 'Y button']);
+        expect(padButtonName(B.LB, t, 'xbox')).toBe('Left bumper (LB)');
+        expect(padButtonName(B.START, t, 'xbox')).toBe('Start');
+    });
+
+    it('PlayStation: Cross, Circle, Square, Triangle, L1–R2, Create and Options', () => {
+        expect([B.A, B.B, B.X, B.Y].map(b => padButtonName(b, t, 'playstation'))).toEqual([
+            'Cross button', 'Circle button', 'Square button', 'Triangle button',
+        ]);
+        expect([B.LB, B.RB, B.LT, B.RT].map(b => padButtonName(b, t, 'playstation'))).toEqual([
+            'L1 button', 'R1 button', 'L2 button', 'R2 button',
+        ]);
+        expect(padButtonName(B.SELECT, t, 'playstation')).toBe('Create button');
+        expect(padButtonName(B.START, t, 'playstation')).toBe('Options button');
+        expect(padButtonName(B.L3, t, 'playstation')).toBe('Left stick press (L3)');
+    });
+
+    it('Nintendo: A and B (and X and Y) swapped by position, L/R/ZL/ZR, Minus and Plus', () => {
+        expect([B.A, B.B, B.X, B.Y].map(b => padButtonName(b, t, 'nintendo'))).toEqual([
+            'B button', 'A button', 'Y button', 'X button',
+        ]);
+        expect([B.LB, B.RB, B.LT, B.RT].map(b => padButtonName(b, t, 'nintendo'))).toEqual([
+            'L button', 'R button', 'ZL button', 'ZR button',
+        ]);
+        expect(padButtonName(B.SELECT, t, 'nintendo')).toBe('Minus button (−)');
+        expect(padButtonName(B.START, t, 'nintendo')).toBe('Plus button (+)');
+    });
+
+    it.each(PAD_FAMILIES)('%s: every bindable button and stick flick has a name in en.json', family => {
+        for (const button of [...BINDABLE_PAD_BUTTONS, PAD_STICK.RIGHT_LEFT, PAD_STICK.RIGHT_RIGHT]) {
+            // enInstant throws on a key with no English row.
+            expect(padButtonName(button, t, family), String(button)).not.toMatch(/^story\./);
+        }
+        expect(padButtonName(B.DPAD_UP, t, family)).toBe('D-pad up');
+        expect(padButtonName(20, t, family)).toBe('Button 21');
+    });
+
+    it.each(PAD_FAMILIES)('%s: the twelve face, shoulder and system buttons have twelve different names', family => {
+        const standard = [B.A, B.B, B.X, B.Y, B.LB, B.RB, B.LT, B.RT, B.SELECT, B.START, B.L3, B.R3];
+        expect(new Set(standard.map(b => padButtonName(b, t, family))).size).toBe(standard.length);
+    });
+
+    it('joins two routes into one phrase, and none into nothing', () => {
+        expect(padNamesJoined([], t)).toBe('');
+        expect(padNamesJoined(['L1 button'], t)).toBe('L1 button');
+        expect(padNamesJoined(['L1 button', 'R1 button'], t)).toBe('L1 button or R1 button');
+    });
+});

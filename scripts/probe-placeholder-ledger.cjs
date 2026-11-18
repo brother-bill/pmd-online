@@ -1,12 +1,12 @@
 /**
  * Placeholder-ledger probe (job 611 — doc 31 §7, ticket W4).
  *
- * Two surfaces the unit tests cannot see, driven against a running app:
- *
- *   1. F3 → Asset gallery → Placeholders. The tab caption's count, the rows
- *      it renders, and the badge each row carries — read out of the DOM, not
- *      out of the service, so a template that never rendered them shows up.
- *   2. The Sudowoodo Wares counter's "no art yet" badge, per shelf.
+ * The surface the unit tests cannot see, driven against a running app:
+ * F3 → Asset gallery → Placeholders. The tab caption's count, the rows it
+ * renders, and the badge each row carries — read out of the DOM, not out of
+ * the service, so a template that never rendered them shows up. (Its second
+ * half read the Wares counter's "no art yet" badge, which went with the last
+ * placeholder furniture row on 2026-11-18.)
  *
  *   node scripts/probe-placeholder-ledger.cjs [baseUrl]
  *
@@ -81,36 +81,6 @@ async function boot(page) {
     );
     await page.screenshot({ path: '/tmp/w4-gallery.png' });
     await page.evaluate(() => window.__pmdTestApi.gallery.close());
-
-    // ── 2. the Wares counter ──
-    await page.evaluate(() => window.__pmdTestApi.openHubStation('wareshop'));
-    await page.waitForSelector('app-kecleon-shop-dialog .tab', { timeout: 20000 });
-    const tabs = await page.locator('app-kecleon-shop-dialog .tab').count();
-    console.log('\nSudowoodo Wares counter —', tabs, 'tabs');
-    for (let i = 0; i < tabs; i++) {
-        await page.locator('app-kecleon-shop-dialog .tab').nth(i).click();
-        await page.waitForTimeout(250);
-        const shelf = await page.evaluate(() => {
-            const active = document.querySelector('app-kecleon-shop-dialog .tab.active');
-            const rows = [...document.querySelectorAll('app-kecleon-shop-dialog .row')];
-            return {
-                tab: active?.textContent.trim(),
-                rows: rows.length,
-                noArt: rows.filter(r => r.querySelector('.no-art-mark')).length,
-                sample: rows
-                    .slice(0, 3)
-                    .map(r => r.querySelector('.name')?.textContent.replace(/\s+/g, ' ').trim()),
-            };
-        });
-        console.log(
-            `  ${String(shelf.tab).padEnd(10)} ${String(shelf.rows).padStart(2)} rows, ` +
-                `${shelf.noArt} badged — ${shelf.sample.join(' | ')}`,
-        );
-    }
-    // Back to a shelf that HAS a badged row, so the shot shows the thing.
-    await page.locator('app-kecleon-shop-dialog .tab').first().click();
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: '/tmp/w4-wares.png' });
 
     await browser.close();
 })();

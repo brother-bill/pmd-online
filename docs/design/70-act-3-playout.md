@@ -1431,12 +1431,16 @@ Act 4's payoffs are in doc 71 §18.
 
 ### §19.1 Decided by the builder, owner may revisit
 
-- **A3-0a waits for the Kecleon dinner.** It plays on the first square entry
-  after A2-5e's dinner. Its "Same time Thursday?" variant is gated on the
-  dinner beat, because `kecleon-messages` is not built (the dinner stands in
-  for it, doc 68 §8). So every save hears the variant today; the base
-  "…That was nice." plays once the quest exists and was not carried.
-- **A3-0b requires A3-0a.** If A3-0a is trimmed, gate A3-0b on the dinner.
+- **A3-0a follows the Kecleon dinner when there is one.** It plays on the
+  first square entry after the act card; when A2-5e's dinner is due on that
+  entry too, the dinner outranks it and plays first. Its "Same time
+  Thursday?" variant is gated on the dinner beat, because `kecleon-messages`
+  is not built (the dinner stands in for it, doc 68 §8). The dinner itself
+  is gated on `square.post-intro`, the save having opened Kecleon's trade
+  post (2026-11-18), and is never due once A3-0a has played, so a save that
+  never opened it hears the base "…That was nice." instead.
+- **A3-0b requires A3-0a.** If A3-0a is trimmed, A3-0b needs only the act's
+  gate.
 - **A3-1a, A3-2a, A3-2b, A3-3b and A3-4a are square scenes** (hub beats),
   told over a painting of the place or under an evening tint, because their
   sets do not exist (over black when this was decided; the paintings since
