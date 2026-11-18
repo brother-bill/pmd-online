@@ -53,7 +53,7 @@ describe('co-op revive — the teammate-down notice', () => {
                 isDownedShared: (peerId: string) => downed.has(peerId),
                 isSelfDowned: () => downed.has(SELF),
                 match: () => (options.sparring ? { seats: [SELF, FRIEND] } : null),
-                reviveTeammate: (peerId: string) => void revives.push(peerId),
+                reviveTeammate: (peerId: string) => revives.push(peerId) > 0,
             },
             revivesSent: new Set<string>(),
             fallenHinted: new Set<string>(),
@@ -161,7 +161,7 @@ describe('co-op revive — spending and refunding the seed', () => {
                 isDownedShared: (peerId: string) => downed.has(peerId),
                 isSelfDowned: () => downed.has(SELF),
                 match: () => null,
-                reviveTeammate: (peerId: string) => void revives.push(peerId),
+                reviveTeammate: (peerId: string) => revives.push(peerId) > 0,
             },
             revivesSent: new Set<string>(),
             fallenHinted: new Set<string>(),
@@ -264,5 +264,51 @@ describe('co-op revive — spending and refunding the seed', () => {
 
         expect(revives).toEqual([]);
         expect(store.inventory()).toEqual([{ itemKey: 'reviver_seed', count: 1 }]);
+    });
+    // ─── never silently lost (doc 55 §4.6) ───
+
+    it('a revive that could not even be queued puts the seed back at once', () => {
+        const { scene } = makeScene();
+        (scene as unknown as { floorSync: { reviveTeammate: () => boolean } }).floorSync.reviveTeammate = () => false;
+        call(scene, 'sendTeammateRevive', FRIEND, 'reviver_seed');
+
+        expect(store.inventory()).toEqual([{ itemKey: 'reviver_seed', count: 1 }]);
+        expect(ledger(scene).size).toBe(0);
+        expect(store.messages().map(m => m.key)).toEqual(['story.party.log.revive-unanswered']);
+        expect(store.messages()[0].params).toMatchObject({ item: 'Reviver Seed', name: 'Vulpix' });
+    });
+
+    it('a floor change with the revive unanswered refunds it, and says why', () => {
+        const { scene } = makeScene();
+        call(scene, 'sendTeammateRevive', FRIEND, 'max_reviver_seed');
+        call(scene, 'refundUnansweredRevives');
+
+        expect(store.inventory()).toEqual([{ itemKey: 'max_reviver_seed', count: 1 }]);
+        expect(ledger(scene).size).toBe(0);
+        expect(store.messages().map(m => m.key)).toEqual(['story.party.log.revive-unanswered']);
+        // Nothing left to refund twice.
+        call(scene, 'refundUnansweredRevives');
+        expect(store.inventory()).toEqual([{ itemKey: 'max_reviver_seed', count: 1 }]);
+    });
+
+    it('a floor change after the revive worked refunds nothing', () => {
+        const { scene } = makeScene();
+        call(scene, 'sendTeammateRevive', FRIEND, 'reviver_seed');
+        ledger(scene).delete(FRIEND); // what `onPeerRevived` does for OUR revive
+        call(scene, 'refundUnansweredRevives');
+
+        expect(store.inventory()).toEqual([]);
+        expect(store.messages()).toEqual([]);
+    });
+
+    it('an unanswered refund into a full bag says the seed could not come back', () => {
+        store.setBagCap(1);
+        store.addToInventory('apple', 1);
+        const { scene } = makeScene();
+        call(scene, 'sendTeammateRevive', FRIEND, 'reviver_seed');
+        call(scene, 'refundRevive', FRIEND, 'unanswered');
+
+        expect(store.inventory()).toEqual([{ itemKey: 'apple', count: 1 }]);
+        expect(store.messages().map(m => m.key)).toEqual(['story.party.log.revive-unanswered-full']);
     });
 });

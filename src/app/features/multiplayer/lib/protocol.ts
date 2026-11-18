@@ -760,7 +760,7 @@ export type FloorEventBody =
      */
     | { kind: 'peerWaited'; peerId: string; spd?: number; timedOut?: true }
     /** Everyone spent their allowance — run ONE world tick, start round+1. */
-    | { kind: 'roundAdvanced'; round: number }
+    | { kind: 'roundAdvanced'; round: number; decoys?: DecoyState[] }
     /**
      * The host resolved a claim: `peerId` got the item, everyone else
      * removes it from their floor. Broadcast for EVERY claim the host
@@ -884,6 +884,8 @@ export type FloorEventBody =
            * stands; onto one of the replaying client's own allies, a trade.
            */
           swap?: boolean;
+          /** The decoys standing once this action resolved (`DecoyState`). */
+          decoys?: DecoyState[];
       }
     /** Authoritative enemy HP (host-applied damage from any peer). */
     /**
@@ -1082,6 +1084,8 @@ export type FloorEventBody =
           hitDelayMs?: number;
           animMs?: number;
           followUp?: true;
+          /** The decoys standing once this strike resolved (`DecoyState`). */
+          decoys?: DecoyState[];
       }
     /** The host would not resolve that strike; the attacker's gate opens now. */
     | { kind: 'strikeRefused'; peerId: string; seq: number; reason: StrikeRefusal }
@@ -1114,6 +1118,8 @@ export type FloorEventBody =
           hitDelayMs?: number;
           animMs?: number;
           impactMs?: number;
+          /** The decoys standing once this item resolved (`DecoyState`). */
+          decoys?: DecoyState[];
       }
     /** A peer's level-up / mega / eating / giving cue, fanned out. */
     | {
@@ -1146,6 +1152,34 @@ export interface FloorHistoryPage extends FloorHistoryRequest {
     /** Null means the host cannot supply a contiguous suffix from afterSeq. */
     events: FloorEvent[] | null;
 }
+
+/**
+ * One decoy standing on the floor host's board (Substitute / Decoy Maker,
+ * doc 30 §1.1; doc 55 §4.12). Decoys are host-authoritative on a host-combat
+ * floor: the host's engine is the one that stands them up (its own strikes,
+ * every teammate's, and the enemies'), soaks hits on them and knocks them
+ * down. So the host sends the WHOLE list of decoys still standing on the
+ * events that can change it — `strikeResolved`, `itemUsed`, `enemyActed` —
+ * and on `roundAdvanced` as the back-stop, and every other client makes its
+ * own board match the list: a decoy it lacks is stood up with the same id
+ * on the same tile, one the list no longer names has fallen.
+ *
+ * Optional on all four, so an older client drops it like any field it does
+ * not know and keeps its seq; the host sends it only while a decoy stands,
+ * and once more, empty, when the last one falls.
+ */
+export interface DecoyState {
+    /** The host's entity id (`decoy-<owner>-<turn>`), the same on every board. */
+    id: string;
+    at: GridPos;
+    /** The caster's side: true for the party's decoys, false for a foe's. */
+    ally: boolean;
+    hp: number;
+    level: number;
+}
+
+/** The floor events that carry the host's decoy list (`DecoyState`). */
+export const DECOY_CARRIER_KINDS = ['roundAdvanced', 'strikeResolved', 'itemUsed', 'enemyActed'] as const;
 
 /**
  * One host-resolved hit of an enemy attack. At most one of targetPeerId /

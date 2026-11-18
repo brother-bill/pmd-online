@@ -111,9 +111,12 @@ Encore, Dusclops gets Curse.
 - **Rivalry is still `kind: 'none'`.** Entities carry a gender now, but the
   damage path has no gender term to thread it into (@smogon/calc defaults
   both sides genderless, and our explicit PMD modifiers don't ask).
-- **A decoy does not replicate in MP.** It is spawned locally by whoever
-  cast it; a peer sees nothing standing there. Everything else about it is
-  authoritative on the caster's client, which is where its foes resolve.
+- **A decoy replicates in MP (2026-11-18, doc 55 §4.12).** On a
+  host-combat floor the floor host's engine stands up every decoy, whoever
+  cast it, and sends the list of decoys standing on its board on the events
+  that can change it; every other client makes its board match, so every
+  screen has the same decoy on the same tile until it falls. On a sparring
+  or legacy floor it is still spawned locally by whoever cast it.
 - **The move menu does not gray a Taunted status move.** The engine refuses
   it with a message; `MoveSlotSnapshot.sealed` means "Seal Trap", and
   overloading it would lie about which rule shut the move.
@@ -811,8 +814,9 @@ Gap track (pure code, can run now):
 - ~~**G4b** Leech Seed, Curse, Taunt, Encore, Infatuation, Decoy, and the
   Bind/Wrap constriction.~~ Done 2026-09-14. What it does NOT do,
   deliberately: allies still tick no statuses at all (a pre-existing gap that
-  predates Leech Seed — see §1.1), decoys do not replicate to peers, Rivalry
-  stays unmodeled, and the move menu does not gray a Taunted move.
+  predates Leech Seed — see §1.1), decoys did not replicate to peers (they
+  do since 2026-11-18, doc 55 §4.12), Rivalry stays unmodeled, and the move
+  menu does not gray a Taunted move.
 - ~~**G5** stacking cap 99, non-stackable enforcement, sticky items + Cleanse Orb.~~
   Done 2026-09-14 — §1.4.
 - ~~**G5b** sticky HELD items: the trap can glue a worn item on, nothing takes

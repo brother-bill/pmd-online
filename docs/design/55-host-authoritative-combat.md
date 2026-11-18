@@ -485,6 +485,45 @@ retry mechanism.** The gaps that matter once outcomes are host-only:
 - `submitIntent` returns silently on `_desync()` and drops spending intents
   mid-recovery. In host mode the attacker must not swing at all then: input is
   closed while `isCatchingUp()` / recovering (ticket 7).
+
+  As built (2026-11-18, polish pass): the swing was refused, but a step, a
+  wait and an item were still spent locally and then dropped. Every action
+  now meets ONE gate at input, `FloorSyncService.dropsActions()`: true while
+  a desync waits for its resync, while the resync runs, while history is
+  recovered, mid-handover and before a cold join's snapshot (exactly the
+  windows `submitNumbered` drops in). The scene's `actionsHeld()` reads it
+  for any co-op floor, the floor host's and a legacy floor's included. A step
+  is refused in `DungeonPlayer` like a wall bump (the leader turns, nothing
+  is rolled or spent), a swing by `swingGate` (`'refuse'`), and a menu pick
+  (a wait, an item, a throw, an attack) by `DungeonActionService`'s input
+  gate before it reaches a prompt or the buffer. Each says
+  `story.party.log.action-held` once per hold. It is narrower than
+  `isCatchingUp()` on purpose: ordinary replay of a teammate's turn queues an
+  intent behind it rather than dropping it, so a step during one is not
+  refused. A host-combat strike still refuses for the whole of
+  `isCatchingUp()`, as ticket 7 built it.
+- **A revive is never silently lost** (doc 39 §2.12 Q3, re-decided). The
+  Reviver Seed leaves the bag when the revive is sent, so the scene keeps a
+  ledger (`pendingRevives`) and the seed comes back with one keyed line
+  whenever the request will never get a verdict:
+  - it could not be queued at all (`reviveTeammate` returns false on a
+    desynced floor), at once;
+  - a snapshot covered its seq without the verdict reaching us
+    (`onReviveUnanswered`): still down in the snapshot is a refund, up is
+    read as the revive having worked. `FloorSyncService` tracks its own
+    revives by outbox PAYLOAD, which survives a handover's renumbering. The
+    ordered path never needs this, because the host orders the receipt after
+    the verdict;
+  - the floor changed with it still in the outbox (`refundUnansweredRevives`
+    at the next floor build): the outbox went with the floor.
+
+  Not at the outbox's give-up itself, because since doc 39's rework a
+  given-up intent stays in the outbox and is resent once the snapshot lands:
+  a refund then would duplicate the seed when the late `peerRevived` arrives.
+  The give-up's end states are the three above, a delivery, or a desync whose
+  resync is another snapshot. Lines: `story.party.log.revive-unanswered`
+  (and `-full` when the bag cannot take it back); a refusal keeps
+  `revive-refunded`.
 - A host that has no living copy of the target resolves a miss-on-nothing,
   logged, rather than acking silently.
 - **Resync on mismatch:** each non-host client compares its local enemy
@@ -709,6 +748,44 @@ As built (`features/dungeon/lib/ghost-step-queue.ts`, drawn per frame by
 - **Sparring (doc 25) is out of scope.** Its owner-authoritative hit model
   stays. Ticket 7 enables host mode only on co-op floors
   (`!isSparringFloor()`).
+
+### §4.12 Decoys (polish pass, 2026-11-18)
+
+A decoy (Substitute / Decoy Maker, doc 30 §1.1) was spawned by whichever
+engine resolved the move and never crossed the wire. On a host-combat floor
+that engine is the floor host's for every caster (its own strikes, each
+teammate's, each enemy turn), so only the host's board ever had one: a
+teammate saw nothing, walked onto its tile, and aimed past it while the
+host's enemies hit it.
+
+- **The host's board is the source.** `standingDecoys` (`scenes/decoy-sync.ts`)
+  lists the decoys standing there (`DecoyState`: id, tile, side, HP, level).
+- **The list rides existing ordered events**, never a new kind: an older
+  client would drop an unknown kind, leave a hole in its seq and recover
+  history over it forever. It is an optional `decoys` field on
+  `strikeResolved`, `itemUsed`, `enemyActed` and, as the back-stop,
+  `roundAdvanced` (`DECOY_CARRIER_KINDS`). `FloorSyncService.withHostDecoys`
+  adds it in `broadcastAndApply` on a host-combat floor, only while a decoy
+  stands, plus once more, empty, after the last one falls. The journal
+  records the decorated event, so a history page carries it too. An older
+  client drops the field and keeps its seq; the parse drops a malformed list
+  and keeps the event.
+- **Every other board follows it.** `onDecoysSynced` → `syncDecoys` →
+  `reconcileDecoys`: a decoy it lacks is stood up with the host's id on the
+  host's tile (and the Substitute doll attached when the atlas lands), one it
+  has takes the host's HP, and one the list no longer names has fallen.
+  A tile held here (a ghost a step behind) waits for the next list. So a
+  teammate's step is blocked by it, their aim and predicted particles meet
+  it, and it vanishes when the host's copy falls.
+- **Not reducer state.** Decoys stay out of `FloorSimState`, so the state
+  hash and an older client's hash agree. A cold joiner sees a standing decoy
+  at the next carrier (one a round at the latest).
+- **Hits on a decoy** keep their old wire shape (an enemy-side decoy as
+  `targetEnemyId`, a party one dropped by `replicatedHitsFromResults`), which
+  no client's enemy lookup finds; the list carries its HP and its fall. A
+  number over a teammate's decoy is not drawn.
+- Sparring and legacy floors (no `combat: 'host'`) are unchanged: each client
+  resolves its own moves there.
 
 ## §5 Behavior decided by this run (the owner may override any)
 

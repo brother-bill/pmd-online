@@ -687,7 +687,11 @@ Three decisions, all of them "tell the player quietly, never block them".
 > `onIntentGiveUp`). **Q3's premise has changed:** a give-up no longer
 > drops payloads — they stay in the outbox until the host's watermark
 > retires them — so "never acked" now ends in delivery or a desync, and
-> the refund needs re-deciding before it is built.
+> the refund needs re-deciding before it is built. **Re-decided and built
+> for the Reviver Seed (2026-11-18, doc 55 §4.6):** it comes back when the
+> revive could not be queued, when a snapshot retires it with the body
+> still down, or when the floor ends with it still in the outbox, never at
+> the give-up itself.
 
 **Q1 — a sync chip while the outbox is non-empty.** Option (c): a subtle
 indicator, no modal, no input gate.
