@@ -118,6 +118,10 @@ export function calculatePMDDamage(
                 // type-keyed step below (STAB, the PMD chart) then reads.
                 ...(resolved.type ? { type: resolved.type } : {}),
             },
+        } : context.moveType ? {
+            // Ion Deluge (dungeon moves 2/2): the floor retypes a Normal
+            // move, read by the same type-keyed steps.
+            overrides: { type: context.moveType },
         } : {}),
         isCrit: context.isCritical ?? false,
         ...(context.hitsOverride !== undefined ? { hits: context.hitsOverride } : {}),
@@ -168,6 +172,11 @@ export function calculatePMDDamage(
     };
     const field = new Field({
         weather: context.weather ? SMOGON_WEATHER[context.weather] : undefined,
+        // Gravity and Wonder Room (dungeon moves 2/2): the calc's own rules
+        // ground the defender and trade its defenses. Gravity's half of the
+        // type chart is the effectiveness loop below.
+        ...(context.gravity ? { isGravity: true } : {}),
+        ...(context.wonderRoom ? { isWonderRoom: true } : {}),
     });
 
     // Fixed damage bypasses the power formula, variance, crit and stat/ability
@@ -233,7 +242,9 @@ export function calculatePMDDamage(
     let pmdTypeEff = 1.0;
     for (const defType of defenderTypes) {
         const typeData = gen.types.get(attackType);
-        const eff = typeData?.effectiveness?.[defType] ?? 1;
+        // Gravity: a Flying type is no longer out of a Ground move's reach.
+        const grounded = context.gravity === true && attackType === 'Ground' && defType === 'Flying';
+        const eff = grounded ? 1 : (typeData?.effectiveness?.[defType] ?? 1);
         mainlineTypeEff *= eff;
         pmdTypeEff *= toPMDEffectiveness(eff, attackType, defType, hasErratic);
     }

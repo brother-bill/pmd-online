@@ -19,7 +19,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
-import { castMoveSlot, moveCastRefusal } from './move-cast';
+import { castMoveSlot, MOVE_LOCK_REASON_KEYS, MOVE_LOCK_WORD_KEYS, moveCastRefusal } from './move-cast';
 
 /** Screen positions for the four move slots (up / right / down / left). */
 type WheelDir = 'up' | 'right' | 'down' | 'left';
@@ -81,8 +81,8 @@ const PAD = {
                     (pointerdown)="onSpoke($event, spoke.dir)">
                     <span class="key" aria-hidden="true">{{ spoke.glyph }}</span>
                     @if (spoke.slot; as slot) {
-                    <span class="move" [class.no-pp]="slot.currentPp <= 0 || slot.sealed">
-                        {{ slot.name }}{{ slot.sealed ? ' ' + t('dungeon.hud.move.sealed') : '' }}
+                    <span class="move" [class.no-pp]="slot.currentPp <= 0 || slot.sealed || !!slot.lockedBy">
+                        {{ slot.name }}{{ slotMark(slot) }}
                     </span>
                     <span class="pp">{{ slot.currentPp }}/{{ slot.maxPp }}</span>
                     @if (slot.hitsAllies) {
@@ -354,16 +354,28 @@ export class DungeonMoveWheelComponent {
 
     /**
      * The spoke's accessible name. It REPLACES the button's content, so it
-     * has to say everything the card shows: the move name and its sealed mark
-     * first, exactly as drawn (WCAG 2.5.3, label in name), then the PP left
-     * and the friendly-fire warning. Naming the move alone left a screen
+     * has to say everything the card shows: the move name and its sealed or
+     * status mark first, exactly as drawn (WCAG 2.5.3, label in name), then
+     * why a status shuts it, the PP left and the friendly-fire warning. Naming the move alone left a screen
      * reader unable to tell a sealed or empty slot from a ready one.
      */
     protected spokeAriaLabel(slot: MoveSlotSnapshot): string {
-        const name = slot.sealed ? `${slot.name} ${this.t('dungeon.hud.move.sealed')}` : slot.name;
-        const parts = [name, this.t('dungeon.hud.move.pp_aria', { current: slot.currentPp, max: slot.maxPp })];
+        const parts = [`${slot.name}${this.slotMark(slot)}`];
+        if (slot.lockedBy) parts.push(this.t(MOVE_LOCK_REASON_KEYS[slot.lockedBy]));
+        parts.push(this.t('dungeon.hud.move.pp_aria', { current: slot.currentPp, max: slot.maxPp }));
         if (slot.hitsAllies) parts.push(this.t('dungeon.hud.move.hits_allies'));
         return parts.join(', ');
+    }
+
+    /**
+     * The mark after a spoke's move name, as drawn: " (sealed)" for a Seal
+     * Trap, the status's word in brackets for a slot a status shuts
+     * (" (Taunted)"), nothing for an open slot.
+     */
+    protected slotMark(slot: MoveSlotSnapshot): string {
+        if (slot.sealed) return ` ${this.t('dungeon.hud.move.sealed')}`;
+        if (slot.lockedBy) return ` ${this.t('dungeon.hud.move.locked', { reason: this.t(MOVE_LOCK_WORD_KEYS[slot.lockedBy]) })}`;
+        return '';
     }
 
     /**

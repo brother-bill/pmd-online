@@ -1,23 +1,46 @@
-import type { MoveSlotSnapshot } from '../../lib/turn-system';
+import type { MoveLockReason, MoveSlotSnapshot } from '../../lib/turn-system';
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
 import type { DungeonActionService } from '../../services/dungeon-action.service';
 import { confirmFriendlyFire } from './friendly-fire-confirm';
 
 /** Why a slot cannot be cast right now, or null when it can. */
-export type MoveCastRefusal = 'empty' | 'sealed' | 'no-pp';
+export type MoveCastRefusal = 'empty' | 'sealed' | 'locked' | 'no-pp';
 
 /**
  * The guard both quick casters share (doc 69 §12 risk 2): the move wheel and
  * the bottom bar's move cards. A Seal Trap shuts a slot as surely as an
  * empty PP bar does; sealed is reported first because it is the stranger of
- * the two and the one a player will not guess.
+ * the two and the one a player will not guess. A status that shuts the slot
+ * (`lockedBy`: Taunt, Torment, Disable, Encore, Heal Block) comes next, so
+ * the player learns it here rather than from the log after casting.
  */
 export function moveCastRefusal(slot: MoveSlotSnapshot | null | undefined): MoveCastRefusal | null {
     if (!slot) return 'empty';
     if (slot.sealed) return 'sealed';
+    if (slot.lockedBy) return 'locked';
     if (slot.currentPp <= 0) return 'no-pp';
     return null;
 }
+
+/** The short word a menu shows on a slot a status shuts ("Taunted"). */
+export const MOVE_LOCK_WORD_KEYS: Readonly<Record<MoveLockReason, string>> = {
+    taunt: 'dungeon.hud.moves.locked.taunt',
+    terrified: 'dungeon.hud.moves.locked.terrified',
+    torment: 'dungeon.hud.moves.locked.torment',
+    disable: 'dungeon.hud.moves.locked.disable',
+    encore: 'dungeon.hud.moves.locked.encore',
+    healBlock: 'dungeon.hud.moves.locked.healBlock',
+};
+
+/** The reason in a sentence, for the slot's accessible name. */
+export const MOVE_LOCK_REASON_KEYS: Readonly<Record<MoveLockReason, string>> = {
+    taunt: 'dungeon.hud.moves.locked_aria.taunt',
+    terrified: 'dungeon.hud.moves.locked_aria.terrified',
+    torment: 'dungeon.hud.moves.locked_aria.torment',
+    disable: 'dungeon.hud.moves.locked_aria.disable',
+    encore: 'dungeon.hud.moves.locked_aria.encore',
+    healBlock: 'dungeon.hud.moves.locked_aria.healBlock',
+};
 
 /** What `castMoveSlot` did. */
 export type MoveCastOutcome = 'refused' | 'cast' | 'confirming';

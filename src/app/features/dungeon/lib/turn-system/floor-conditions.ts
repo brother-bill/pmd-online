@@ -1,0 +1,138 @@
+import type { TypeName } from '@pkmn/data';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
+import type { StatusType } from '../../../../shared/types/status';
+import type { DungeonEntity } from './entity-types';
+import {
+    GRASSY_HALVED_MOVES,
+    TERRAIN_TYPES,
+    TERRAINS,
+    type FloorConditionType,
+} from './move-support';
+import { hasStatus, SLEEP_STATUSES, STATUS_META } from './status-engine';
+
+/**
+ * What the floor conditions do (dungeon moves 2/2, `FLOOR_CONDITION_MOVES`):
+ * the rules, as pure reads of the list the store keeps
+ * (`DungeonTurnStore.floorConditions`), so the resolver, the status gate and
+ * natural recovery all ask the same questions. Weather's twin
+ * (`weather-rules.ts`): where a condition and a sky both touch a number, the
+ * sky has already been applied by the damage calc and this is a factor on
+ * top.
+ */
+
+/**
+ * Is this Pokémon on the ground? Not a Flying type, not Levitate, not
+ * floating on Magnet Rise — unless Gravity is on the floor, which grounds
+ * every one of them (EoS). Levitate under Gastro Acid is no Levitate.
+ */
+export function isGrounded(entity: DungeonEntity, conditions: readonly FloorConditionType[]): boolean {
+    if (conditions.includes('gravity')) return true;
+    if (entity.stats.types.includes('Flying')) return false;
+    if (entity.stats.ability === 'Levitate' && !hasStatus(entity, 'gastroAcid')) return false;
+    return !hasStatus(entity, 'magnetRise');
+}
+
+/** The terrain on the floor, if any: there is at most one. */
+export function activeTerrain(conditions: readonly FloorConditionType[]): FloorConditionType | null {
+    return conditions.find(condition => TERRAINS.has(condition)) ?? null;
+}
+
+/**
+ * Ion Deluge (Super Mystery Dungeon): a Normal move is Electric while it
+ * lasts. Returns the type to resolve with, or undefined for no change.
+ */
+export function floorMoveType(
+    moveType: string | undefined,
+    conditions: readonly FloorConditionType[],
+): TypeName | undefined {
+    if (moveType === 'Normal' && conditions.includes('ionDeluge')) return 'Electric';
+    return undefined;
+}
+
+/**
+ * The factor the floor puts on one landed move's damage: Mud Sport and
+ * Water Sport halve Electric and Fire (EoS); a terrain powers up a GROUNDED
+ * attacker's move of its type by half (Super); Misty Terrain halves a Dragon
+ * move into a grounded target, and Grassy Terrain halves Earthquake,
+ * Bulldoze and Magnitude into one. Exactly 1 when nothing applies, so a
+ * floor without conditions resolves byte-identically.
+ */
+export function floorConditionDamageScale(
+    conditions: readonly FloorConditionType[],
+    moveType: string | undefined,
+    moveName: string,
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+): number {
+    if (conditions.length === 0) return 1;
+    let scale = 1;
+    if (moveType === 'Electric' && conditions.includes('mudSport')) scale *= BALANCE.floorSportDamageScale;
+    if (moveType === 'Fire' && conditions.includes('waterSport')) scale *= BALANCE.floorSportDamageScale;
+    const terrain = activeTerrain(conditions);
+    if (terrain) {
+        if (moveType && TERRAIN_TYPES[terrain] === moveType && isGrounded(attacker, conditions)) {
+            scale *= BALANCE.terrainBoostScale;
+        }
+        if (terrain === 'mistyTerrain' && moveType === 'Dragon' && isGrounded(target, conditions)) {
+            scale *= BALANCE.terrainWeakenScale;
+        }
+        if (terrain === 'grassyTerrain' && GRASSY_HALVED_MOVES.has(moveName) && isGrounded(target, conditions)) {
+            scale *= BALANCE.terrainWeakenScale;
+        }
+    }
+    return scale;
+}
+
+/**
+ * Does the terrain keep this status off this Pokémon? Electric Terrain keeps
+ * the grounded awake (every sleep, and the drowsiness before one); Misty
+ * Terrain keeps every major status off them (Super Mystery Dungeon).
+ */
+export function terrainBlocksStatus(
+    entity: DungeonEntity,
+    status: StatusType,
+    conditions: readonly FloorConditionType[],
+): boolean {
+    const terrain = activeTerrain(conditions);
+    if (terrain !== 'electricTerrain' && terrain !== 'mistyTerrain') return false;
+    if (!isGrounded(entity, conditions)) return false;
+    if (terrain === 'electricTerrain') return status === 'yawn' || SLEEP_STATUSES.includes(status);
+    return STATUS_META[status]?.major === true;
+}
+
+/** Grassy Terrain's factor on a teammate's natural recovery (Super). */
+export function floorRegenScale(entity: DungeonEntity, conditions: readonly FloorConditionType[]): number {
+    return activeTerrain(conditions) === 'grassyTerrain' && isGrounded(entity, conditions)
+        ? BALANCE.grassyTerrainRegenScale
+        : 1;
+}
+
+/** Wonder Room (Super): Defense and Sp. Def trade places for every Pokémon. */
+export function wonderRoomActive(conditions: readonly FloorConditionType[]): boolean {
+    return conditions.includes('wonderRoom');
+}
+
+/** Magic Room (Gates to Infinity): no item is used, eaten or thrown. */
+export function magicRoomActive(conditions: readonly FloorConditionType[]): boolean {
+    return conditions.includes('magicRoom');
+}
+
+/** Each condition's name, as the nested line `dungeon.log.floor.*` reads. */
+const CONDITION_NAME_KEYS: Readonly<Record<FloorConditionType, string>> = {
+    mudSport: 'dungeon.log.floor.name.mudSport',
+    waterSport: 'dungeon.log.floor.name.waterSport',
+    gravity: 'dungeon.log.floor.name.gravity',
+    magicRoom: 'dungeon.log.floor.name.magicRoom',
+    wonderRoom: 'dungeon.log.floor.name.wonderRoom',
+    electricTerrain: 'dungeon.log.floor.name.electricTerrain',
+    grassyTerrain: 'dungeon.log.floor.name.grassyTerrain',
+    mistyTerrain: 'dungeon.log.floor.name.mistyTerrain',
+    psychicTerrain: 'dungeon.log.floor.name.psychicTerrain',
+    ionDeluge: 'dungeon.log.floor.name.ionDeluge',
+};
+
+/** A floor condition's translated name, for a log line's `condition`. */
+export function floorConditionLabel(type: FloorConditionType): LogLine {
+    return logLine(CONDITION_NAME_KEYS[type]);
+}

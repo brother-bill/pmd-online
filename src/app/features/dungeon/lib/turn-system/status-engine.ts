@@ -816,6 +816,53 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.followMe.applied'),
         expireMsg: msg('dungeon.log.status.followMe.expired'),
     },
+
+    // ─── The foe-facing states (dungeon moves 2/2) ───
+    // Each is the EoS status its move lays on an ENEMY, so every one is an
+    // affliction: a Wonder Tile, a Heal Bell or Natural Cure takes it off.
+    paused: {
+        label: 'Paused',
+        glyph: '⏸️',
+        icon: 'Question_White.None',
+        major: false,
+        duration: [BALANCE.pausedTurns.min, BALANCE.pausedTurns.max],
+        immuneTypes: [],
+        // Sleep's cap: a guardian that cannot act for a dozen turns is a
+        // boss fight won by one move.
+        bossMaxTurns: 1,
+        applyMsg: msg('dungeon.log.status.paused.applied'),
+        expireMsg: msg('dungeon.log.status.paused.expired'),
+    },
+    healBlock: {
+        label: 'Heal Block',
+        glyph: '🚫',
+        icon: 'Cycle_Pink.None',
+        major: false,
+        duration: [BALANCE.healBlockTurns.min, BALANCE.healBlockTurns.max],
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.healBlock.applied'),
+        expireMsg: msg('dungeon.log.status.healBlock.expired'),
+    },
+    gastroAcid: {
+        label: 'Gastro Acid',
+        glyph: '🧪',
+        icon: 'Skull_Yellow.None',
+        major: false,
+        duration: [BALANCE.gastroAcidTurns.min, BALANCE.gastroAcidTurns.max],
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.gastroAcid.applied'),
+        expireMsg: msg('dungeon.log.status.gastroAcid.expired'),
+    },
+    destinyBond: {
+        label: 'Destiny Bond',
+        glyph: '🔗',
+        icon: 'Skull_Red.None',
+        major: false,
+        duration: [BALANCE.destinyBondTurns, BALANCE.destinyBondTurns],
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.destinyBond.applied'),
+        expireMsg: msg('dungeon.log.status.destinyBond.expired'),
+    },
 };
 
 /** The four things a Pokémon may try to do on a turn it gets. */
@@ -884,6 +931,9 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     nightmare: { ...NOTHING, turn: 'lost', refusedKey: 'dungeon.log.status.nightmare.blocked' },
     freeze: { ...NOTHING, turn: 'lost', refusedKey: 'dungeon.log.status.freeze.blocked' },
     petrified: { ...NOTHING, turn: 'lost', refusedKey: 'dungeon.log.status.petrified.blocked' },
+    // Paused (Imprison, EoS): "incapable of action" — the whole turn, every
+    // turn it lasts. A new row, so no existing state's draw moves.
+    paused: { ...NOTHING, turn: 'lost', refusedKey: 'dungeon.log.status.paused.blocked' },
     paralysis: {
         ...FREE,
         turn: { skipChance: () => BALANCE.paralysisSkipChance },
@@ -948,6 +998,12 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     sureShot: FREE,
     luckyChant: FREE,
     followMe: FREE,
+    // Heal Block shuts HP coming back (`isHealBlocked`, at every heal), and
+    // its heal moves through `canEntityUseMove`; Gastro Acid shuts the
+    // ability (`ability-engine`'s `mechanicOf`). Destiny Bond takes nothing.
+    healBlock: FREE,
+    gastroAcid: FREE,
+    destinyBond: FREE,
 };
 
 /** The rows `canAct` asks, in table order. */
@@ -1268,6 +1324,31 @@ export function isBlinded(entity: DungeonEntity): boolean {
  */
 export function isMuzzled(entity: DungeonEntity): boolean {
     return hasStatus(entity, 'muzzled');
+}
+
+/**
+ * Heal Block (dungeon moves 2/2, EoS): "incapable of restoring HP", natural
+ * recovery included. Asked at every place HP comes back — a heal move, a
+ * drain, natural recovery, Aqua Ring, Ingrain, an Oran Berry — and by
+ * `canEntityUseMove`, which refuses a move whose whole effect is a heal
+ * (`HEAL_ONLY` in move-support.ts) so the menu can grey it.
+ */
+export function isHealBlocked(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'healBlock');
+}
+
+/**
+ * Destiny Bond (dungeon moves 2/2, EoS): every body `caster` has linked —
+ * each one holds a `destinyBond` whose `sourceId` is the caster. Read by
+ * `CombatResolver.shareDestinyBond` whenever the caster takes move damage.
+ */
+export function destinyBondedTo(caster: DungeonEntity, bodies: readonly DungeonEntity[]): DungeonEntity[] {
+    return bodies.filter(
+        body =>
+            body.id !== caster.id &&
+            body.stats.hp > 0 &&
+            (body.statuses ?? []).some(s => s.type === 'destinyBond' && s.data?.sourceId === caster.id),
+    );
 }
 
 /**
@@ -1727,8 +1808,9 @@ export class StatusEngine {
      * caller drops a negative one on the floor.
      */
     private wakeFromNap(entity: DungeonEntity, addMessage: AddMessage | undefined): void {
-        const healed = entity.stats.maxHp - entity.stats.hp;
-        entity.stats.hp = entity.stats.maxHp;
+        // Heal Block (dungeon moves 2/2) holds the HP back; the cure stands.
+        const healed = isHealBlocked(entity) ? 0 : entity.stats.maxHp - entity.stats.hp;
+        entity.stats.hp += healed;
         for (const status of [...(entity.statuses ?? [])]) {
             if (!STATUS_META[status.type].beneficial) this.remove(entity, status.type);
         }
@@ -1753,7 +1835,8 @@ export class StatusEngine {
         status.data.tickCounter = (status.data.tickCounter ?? 0) + 1;
         if (status.data.tickCounter % Math.max(1, regen.everyTurns) !== 0) return;
         const healed = Math.min(regen.heal, entity.stats.maxHp - entity.stats.hp);
-        if (healed <= 0) return;
+        // Heal Block (dungeon moves 2/2): the beat passes and restores nothing.
+        if (healed <= 0 || isHealBlocked(entity)) return;
         entity.stats.hp += healed;
         addMessage?.(regen.healedKey, {
             name: who(entity),
@@ -1819,7 +1902,8 @@ export class StatusEngine {
                 BALANCE.leechSeedEveryTurns,
                 scaleTickDamage(BALANCE.leechSeedDamage, scale),
                 d => {
-                    const healed = Math.min(d, seeder.stats.maxHp - seeder.stats.hp);
+                    // A Heal-Blocked seeder still drains; the HP goes nowhere.
+                    const healed = isHealBlocked(seeder) ? 0 : Math.min(d, seeder.stats.maxHp - seeder.stats.hp);
                     seeder.stats.hp += healed;
                     addMessage?.('dungeon.log.status.leechSeed.sapped', {
                         name: who(entity),
@@ -2116,6 +2200,14 @@ export function mapDexStatus(id: string): StatusType | null {
         // Whiffer and Sleepless have none to map: see MOVE_INFLICTED_STATUSES.
         case 'embargo':
             return 'embargo';
+        // Dungeon moves 2/2: the two foe states whose dex volatile is the EoS
+        // status itself. Imprison and Destiny Bond also carry a volatile, but
+        // the dex lays theirs on the USER and EoS lays its status on the
+        // enemy, so they ride MOVE_INFLICTED_STATUSES and stay unmapped here.
+        case 'healblock':
+            return 'healBlock';
+        case 'gastroacid':
+            return 'gastroAcid';
         // Dungeon moves 1/2: the self states whose dex volatile is the EoS
         // status itself. Laser Focus is Focus Energy here (its only PMD game,
         // Rescue Team DX, makes the next move a critical hit; EoS's Focus

@@ -26,11 +26,13 @@ import { statLabel } from '../../../../shared/lib/log-line/stat-label';
 import {
     blocksIncomingCrits,
     critAssured,
+    destinyBondedTo,
     floatsOverGround,
     hasAfflictingStatus,
     hasStatus,
     hasSureShot,
     isEnduring,
+    isHealBlocked,
     isMoveProof,
     isRooted,
     mapDexStatus,
@@ -62,6 +64,7 @@ import {
     abilityStatChangeScalar,
     abilitySuppressesExplosions,
     abilityWondersGuard,
+    activeAbility,
 } from './ability-engine';
 import { genderOf } from './gender';
 import {
@@ -90,6 +93,7 @@ import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { addTimedTravelSpeed } from './travel-speed';
+import { floorConditionDamageScale, floorMoveType, isGrounded, wonderRoomActive } from './floor-conditions';
 import {
     ACUPRESSURE_MOVE,
     ACUPRESSURE_STAGES,
@@ -98,25 +102,48 @@ import {
     BEAT_UP_MOVE,
     BELLY_DRUM_MOVE,
     BIDE_MOVE,
+    BLOW_AWAY_MOVES,
     COMEUPPANCE_MOVE,
     CURSE_MOVE,
     DECOY_MOVE,
+    DEFOG_CLEARS,
+    DEFOG_MOVE,
     FLING_MOVE,
+    FLOOR_CONDITION_MOVES,
     DEFENSIVE_STATUS_MOVES,
     GRUDGE_MOVE,
+    HAZE_MOVE,
     HEALING_WISH_MOVE,
+    isCallableMove,
+    metronomeMoves,
     MOVE_BOOSTS,
+    MOVE_CALLERS,
     MOVE_HEALS,
     MOVE_INFLICTED_STATUSES,
     NAPPING_MOVE,
     NON_GHOST_CURSE_BOOSTS,
+    PAIN_SPLIT_MOVE,
     PERISH_SONG_MOVE,
     PLUS_MINUS_MOVES,
+    POISONED_ONLY_BOOSTS,
     POWER_TRICK_MOVE,
+    PSYCH_UP_MOVE,
+    PSYCH_UP_STAGES,
+    PSYCHO_SHIFT_MOVE,
+    PURIFY_MOVE,
     SHED_TAIL_MOVE,
+    SOURCELESS_INFLICTED,
+    SPITE_MOVE,
+    STAGE_SWAP_MOVES,
+    STRENGTH_SAP_MOVE,
     TEAM_CURE_MOVES,
     TELEPORT_MOVE,
+    TOPSY_TURVY_MOVE,
+    TRICK_ROOM_MOVE,
+    TYPE_GATED_BOOSTS,
     WEATHER_SETTING_MOVES,
+    strikesOnCast,
+    type StageKey,
     type MoveHealRule,
 } from './move-support';
 import { who } from './log-ref';
@@ -200,6 +227,9 @@ function showStageArrows(
  * stat block, not the Normal-type move — Ghosts are not immune to a swing.
  */
 export const REGULAR_ATTACK_MOVE = 'Tackle';
+
+/** A stat stage with nothing on it, on the PMD 0–20 scale. */
+const NEUTRAL_STAGE = 10;
 
 /**
  * The VFX fields every CombatResult carries off its move, in one place —
@@ -370,6 +400,8 @@ interface MoveUse {
     presentPower?: number;
     /** Psywave's share of the user's level, in percent (`rollPsywave`). */
     psywavePercent?: number;
+    /** Me First's factor on the called move's damage (`EntityAction.damageScale`). */
+    damageScale?: number;
 }
 
 /**
@@ -588,10 +620,29 @@ export class CombatResolver {
             return this.resolveFling(attacker, action, moveData, context);
         }
 
+        // Dungeon moves 2/2's by-name moves that are not a hit on the tiles
+        // in range (move-support.ts): a move that calls another, Haze (the
+        // room AND its user), Trick Room (the whole floor but its user), and
+        // Roar / Whirlwind (the one in front, blown down the line).
+        if (MOVE_CALLERS[moveName]) {
+            return this.resolveCalledMove(attacker, action, moveName, moveData, context);
+        }
+        if (moveName === HAZE_MOVE) {
+            return this.resolveHaze(attacker, action, moveData, context);
+        }
+        if (moveName === TRICK_ROOM_MOVE) {
+            return this.resolveTrickRoom(attacker, moveData, context);
+        }
+        if (BLOW_AWAY_MOVES.has(moveName)) {
+            return this.resolveBlowAway(attacker, action, moveName, moveData, context);
+        }
+
         // Weather-setting moves (range 'floor'): no per-target resolution —
         // the engine flips the floor weather via checkWeatherMove on every
-        // execution path (local, host, puppet-replicated, MP-mirrored).
-        if (WEATHER_SETTING_MOVES[moveName]) {
+        // execution path (local, host, puppet-replicated, MP-mirrored). The
+        // floor conditions (dungeon moves 2/2) ride the same path, which is
+        // how every screen on a shared floor lays the same one.
+        if (WEATHER_SETTING_MOVES[moveName] || FLOOR_CONDITION_MOVES[moveName]) {
             context.addMessage(usedMove(attacker, moveName));
             return [
                 {
@@ -731,6 +782,7 @@ export class CombatResolver {
         // Magnitude's level: settled once here, read by every target.
         if (rule === 'present') use.presentPower = rollPresent();
         if (moveData?.id === 'psywave') use.psywavePercent = rollPsywave();
+        if (action.damageScale !== undefined) use.damageScale = action.damageScale;
 
         // One target at a time, in RangeResolver's order (doc 07 §3.5): its
         // announce line, then everything the hit does — damage, procs, the
@@ -1303,6 +1355,301 @@ export class CombatResolver {
     }
 
     /**
+     * A move that calls another (EoS, MOVE_CALLERS): pick the called move on
+     * the seeded stream, say which, and resolve it in the caller's place —
+     * the called move's own range, accuracy, damage and effects, at no PP of
+     * its own. Nothing to call is a failure. On a shared floor this runs
+     * where the strike resolves, so the host picks and every screen plays
+     * what it picked.
+     *
+     * `lastMoveUsed` is put back to the CALLER afterwards: it is the slot the
+     * caster owns, so an Encore or a Torment names a move it can see.
+     */
+    private static resolveCalledMove(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        moveName: string,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult[] {
+        context.addMessage(usedMove(attacker, moveName));
+        const caller = MOVE_CALLERS[moveName];
+        const front = this.frontEntity(attacker, action, context);
+        const pickFrom = (moves: readonly string[]): string | undefined => {
+            const pool = [...new Set(moves)].filter(isCallableMove).sort();
+            return pool.length > 0 ? pick(pool) : undefined;
+        };
+        let called: string | undefined;
+        switch (caller) {
+            case 'metronome':
+                called = pick(metronomeMoves());
+                break;
+            case 'assist':
+                called = pickFrom(
+                    this.everyoneOnFloor(context)
+                        .filter(body => body.id !== attacker.id)
+                        .flatMap(body => body.moves ?? []),
+                );
+                break;
+            case 'copycat': {
+                const last = front?.stats.lastMoveUsed;
+                called = last && isCallableMove(last) ? last : undefined;
+                break;
+            }
+            case 'meFirst':
+                called = pickFrom((front?.moves ?? []).filter(strikesOnCast));
+                break;
+        }
+        if (!called) {
+            const failed = logLine('dungeon.log.combat.failed');
+            context.addMessage(failed);
+            return [
+                {
+                    hit: false,
+                    damage: 0,
+                    messages: [failed],
+                    targetDefeated: false,
+                    ...moveVfx(moveData),
+                    attackerPosition: { ...attacker.position },
+                },
+            ];
+        }
+        context.addMessage('dungeon.log.combat.called-move', { name: who(attacker), move: called });
+        const results = this.resolveStrike(attacker, {
+            ...action,
+            moveName: called,
+            ...(caller === 'meFirst' ? { damageScale: BALANCE.meFirstDamageScale } : {}),
+        }, context);
+        attacker.stats.lastMoveUsed = moveName;
+        return results;
+    }
+
+    /**
+     * Haze (EoS): every Pokémon in the room, the user included, back to
+     * neutral stages. One result per body, carrying what moved, so every
+     * copy on a shared floor resets the same stages.
+     */
+    private static resolveHaze(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult[] {
+        context.addMessage(usedMove(attacker, HAZE_MOVE));
+        const bodies = [
+            attacker,
+            ...RangeResolver.findTargetsInRange(attacker, HAZE_MOVE, context, action.confused),
+        ];
+        return bodies.map(body => {
+            const boostDeltas: Record<string, number> = {};
+            for (const key of PSYCH_UP_STAGES) {
+                const stage = body.stats.statStages[key];
+                if (stage === undefined || stage === NEUTRAL_STAGE) continue;
+                boostDeltas[key] = NEUTRAL_STAGE - stage;
+                body.stats.statStages[key] = NEUTRAL_STAGE;
+            }
+            showStageArrows(context, body, boostDeltas);
+            const line = logLine('dungeon.log.combat.stats-reset', { name: who(body) });
+            context.addMessage(line);
+            return {
+                hit: true,
+                damage: 0,
+                messages: [line],
+                targetDefeated: false,
+                targetId: body.id,
+                ...moveVfx(moveData),
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...body.position },
+                boostDeltas,
+            };
+        });
+    }
+
+    /**
+     * Trick Room (EoS): every other Pokémon on the floor gains or loses one
+     * travel-speed level, one coin flip each in the floor's order — "even if
+     * already at maximum or minimum", which is the ceiling or floor line.
+     */
+    private static resolveTrickRoom(
+        attacker: DungeonEntity,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult[] {
+        context.addMessage(usedMove(attacker, TRICK_ROOM_MOVE));
+        const bodies = this.everyoneOnFloor(context).filter(
+            body => body.id !== attacker.id && body.stats.hp > 0 && !body.isDecoy,
+        );
+        const base = {
+            hit: true,
+            damage: 0,
+            targetDefeated: false,
+            ...moveVfx(moveData),
+            attackerPosition: { ...attacker.position },
+        };
+        if (bodies.length === 0) {
+            const failed = logLine('dungeon.log.combat.failed');
+            context.addMessage(failed);
+            return [{ ...base, messages: [failed] }];
+        }
+        return bodies.map(body => {
+            const lines: LogLine[] = [];
+            const step = this.stepTravelSpeed(body, chance(0.5) ? 1 : -1, lines);
+            for (const line of lines) context.addMessage(line);
+            return {
+                ...base,
+                messages: lines,
+                targetId: body.id,
+                targetPosition: { ...body.position },
+                boostDeltas: step !== 0 ? { speed: step } : ({} as Record<string, number>),
+            };
+        });
+    }
+
+    /**
+     * Roar and Whirlwind (EoS): the Pokémon in front is blown straight back,
+     * up to `BALANCE.blowAwayTiles`. A wall it meets costs it
+     * `BALANCE.blowAwayDamage`; a Pokémon it meets costs both of them that,
+     * and it stops on the tile before. What Fling cannot throw cannot be
+     * blown either: a boss, a calm shopkeeper, a decoy, a body behind
+     * Protect, an anchored one. A teammate's mirror on a shared floor is
+     * placed by its owner, so it is refused here rather than moved on one
+     * screen. Sound-based, so Soundproof turns it away.
+     */
+    private static resolveBlowAway(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        moveName: string,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult[] {
+        context.addMessage(usedMove(attacker, moveName));
+        const base: CombatResult = {
+            hit: false,
+            damage: 0,
+            messages: [],
+            targetDefeated: false,
+            ...moveVfx(moveData),
+            attackerPosition: { ...attacker.position },
+        };
+        const fail = (key = 'dungeon.log.combat.failed', params?: LogParams) => {
+            const line = logLine(key, params);
+            context.addMessage(line);
+            return [{ ...base, messages: [line] }];
+        };
+        const target = this.frontEntity(attacker, action, context);
+        if (!target || target.isBoss || target.isDecoy || target.isPassive || target.isRemotePeer) return fail();
+        if (isMoveProof(target)) return fail('dungeon.log.combat.protected', { name: who(target) });
+        if (abilityBlocksMoveFlag(target, pmdGenerations.get(9).moves.get(moveName)?.flags)) {
+            return fail('dungeon.log.ability.blocked-move', {
+                name: who(target),
+                ability: target.stats.ability ?? '',
+                move: moveName,
+            });
+        }
+        if (abilityResistsWarp(target)) {
+            return fail('dungeon.log.ability.suction-cups', {
+                name: who(target),
+                ability: target.stats.ability ?? '',
+            });
+        }
+        if (isRooted(target)) return fail('dungeon.log.status.ingrain.anchored', { name: who(target) });
+
+        const delta = dirToDelta(action.direction ?? attacker.direction);
+        let landing = { ...target.position };
+        let struck: DungeonEntity | undefined;
+        let hitWall = false;
+        for (let step = 0; step < BALANCE.blowAwayTiles; step++) {
+            const next = { x: landing.x + delta.x, y: landing.y + delta.y };
+            const body = context.getEntityAt(next);
+            if (body && body.stats.hp > 0) {
+                struck = body;
+                break;
+            }
+            if (!context.isWalkable(next) || !(context.isWalkableFor?.(target, next) ?? true)) {
+                hitWall = true;
+                break;
+            }
+            landing = next;
+        }
+        const blown = logLine('dungeon.log.combat.blown-away', { name: who(target) });
+        context.addMessage(blown);
+        if (landing.x !== target.position.x || landing.y !== target.position.y) {
+            context.placeEntity?.(target, landing, { quiet: true });
+        }
+        const results: CombatResult[] = [];
+        if (struck || hitWall) {
+            results.push(this.landFlatHit(attacker, target, moveName, BALANCE.blowAwayDamage, moveData, context));
+        }
+        if (struck && !struck.isDecoy) {
+            results.push(this.landFlatHit(attacker, struck, moveName, BALANCE.blowAwayDamage, moveData, context));
+        }
+        if (results.length === 0) {
+            results.push({ ...base, hit: true, targetId: target.id, targetPosition: { ...target.position } });
+        }
+        results[0].messages.unshift(blown);
+        return results;
+    }
+
+    /**
+     * Destiny Bond (EoS): damage `victim` takes from a move — a hit, its
+     * recoil, a fixed number — is dealt to every body it has linked as well,
+     * the same number, with its own line and its own faint. Only a move's
+     * damage, because that resolves where the strike resolves: on a shared
+     * floor, the floor host, which owns the linked enemies. Not passed on a
+     * second time, so two links cannot feed each other.
+     *
+     * `also` is a body the floor's list leaves out that may still be linked:
+     * the attacker, when it is a teammate's mirror the host is resolving for.
+     */
+    private static shareDestinyBond(
+        victim: DungeonEntity,
+        damage: number,
+        context: TurnEngineContext,
+        messages: LogLine[],
+        also?: DungeonEntity,
+    ): void {
+        if (damage <= 0) return;
+        const bodies = context.getAllCombatants?.() ?? [];
+        const candidates = also && !bodies.includes(also) ? [...bodies, also] : bodies;
+        for (const body of destinyBondedTo(victim, candidates)) {
+            context.recordFatalDamage?.(body, { source: victim.speciesName, move: 'Destiny Bond', damage });
+            body.stats.hp -= damage;
+            messages.push(
+                logLine('dungeon.log.status.destinyBond.shared', {
+                    name: who(body),
+                    source: who(victim),
+                    amount: damage,
+                }),
+            );
+            emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+                entityId: body.id,
+                damage,
+                remainingHp: Math.max(0, body.stats.hp),
+                visualDelayMs: 0,
+            });
+            if (body.stats.hp > 0) continue;
+            if ((body.isPlayer || body.isAlly) && context.tryReviverIntercept?.(body)) continue;
+            body.stats.hp = 0;
+            messages.push(fainted(body));
+            emitCombat(context, AppEvents.ENTITY_DEFEATED, {
+                entityId: body.id,
+                defeatedBy: victim.id,
+            });
+        }
+    }
+
+
+    /**
+     * Heal Block (EoS): "incapable of restoring HP". True when `target` holds
+     * it, after saying so in `messages`; the caller then restores nothing.
+     */
+    private static refuseHeal(target: DungeonEntity, messages: LogLine[]): boolean {
+        if (!isHealBlocked(target)) return false;
+        messages.push(logLine('dungeon.log.status.healBlock.blocked', { name: who(target) }));
+        return true;
+    }
+
+    /**
      * EoS Protect decay: the first guard of a streak always works, each
      * IMMEDIATE repeat multiplies the odds by BALANCE.protectConsecutiveDecay,
      * and a failure resets the streak (mainline rule) so spam self-corrects.
@@ -1728,7 +2075,11 @@ export class CombatResolver {
         // Type-Advantage Master can't sharpen it — Tackle's Normal typing is
         // an implementation detail of the damage roll, not a property of the
         // swing.
-        const effectType = typeless ? undefined : (variableType ?? move?.type);
+        // Ion Deluge (dungeon moves 2/2) retypes a Normal move — after the
+        // variable types, so a Hidden Power that rolled Normal is caught too.
+        const conditions = context.getFloorConditions?.() ?? [];
+        const floorType = typeless ? undefined : floorMoveType(variableType ?? move?.type, conditions);
+        const effectType = typeless ? undefined : (floorType ?? variableType ?? move?.type);
 
         // Roll for crit — always consume the RNG (keeps the seeded stream
         // stable), but Battle/Shell Armor and the Critical Dodger IQ skill
@@ -1781,8 +2132,10 @@ export class CombatResolver {
                 // Cheerleader IQ: an adjacent ally raises the attacker's offenses.
                 attackerStatStages: this.cheerleaderAdjustedStages(attacker, context),
                 defenderStatStages: target.stats.statStages,
-                attackerAbility: attacker.stats.ability,
-                defenderAbility: target.stats.ability,
+                // Gastro Acid (dungeon moves 2/2): a suppressed ability is
+                // no ability to the calc either.
+                attackerAbility: activeAbility(attacker),
+                defenderAbility: activeAbility(target),
                 // Live HP + status state: pinch abilities (Torrent etc.),
                 // engine-side HP gates (Defeatist/Multiscale), and the PMD
                 // Guts/Marvel Scale modifiers all read these — the full-HP/
@@ -1816,6 +2169,10 @@ export class CombatResolver {
                     attacker,
                     this.floorCompanionsOf(attacker, context),
                 ),
+                // The floor conditions the calc has to know (floor-conditions.ts).
+                ...(conditions.includes('gravity') ? { gravity: true } : {}),
+                ...(wonderRoomActive(conditions) ? { wonderRoom: true } : {}),
+                ...(floorType ? { moveType: floorType } : {}),
             });
         } catch (error) {
             // A missing rule or missing context is a bug, never a quiet 3–5:
@@ -1899,8 +2256,16 @@ export class CombatResolver {
         // than a pre-tuning number the player never sees. Floored, with a
         // 1-damage minimum — halving is a halving, never an immunity.
         const screenScalar = flat ? 1 : screenScalarFor(target, move?.category);
+        // The floor conditions' factor (dungeon moves 2/2: the sports, the
+        // terrains) and Me First's boost, on the same landed number. Exactly
+        // 1 on a floor without them, so the arithmetic below is unchanged.
+        const floorScalar = flat
+            ? 1
+            : floorConditionDamageScale(conditions, effectType, moveName, attacker, target) * (use.damageScale ?? 1);
         const screenedDamage =
-            screenScalar === 1 ? damage : Math.max(1, Math.floor(damage * screenScalar));
+            screenScalar * floorScalar === 1
+                ? damage
+                : Math.max(1, Math.floor(damage * screenScalar * floorScalar));
 
         // Magnet Rise (doc 30 §1.1, G4d): "levitates and can't be hit by
         // Ground-type moves". Read as the type immunity it is — the same
@@ -1911,7 +2276,8 @@ export class CombatResolver {
         // roll: every draw above has already happened either way, so a
         // levitating target costs the seeded stream exactly what a grounded
         // one does and the determinism golden is unmoved.
-        if (floatsOverGround(target, effectType)) {
+        // Gravity (EoS) pulls a Magnet Rise down with everything else.
+        if (floatsOverGround(target, effectType) && !conditions.includes('gravity')) {
             const floated = logLine('dungeon.log.status.magnetRise.floated', {
                 name: who(target),
             });
@@ -1936,7 +2302,10 @@ export class CombatResolver {
         if (absorb) {
             const ability = target.stats.ability;
             if (absorb.heal) {
-                const healed = Math.min(screenedDamage, target.stats.maxHp - target.stats.hp);
+                // Heal Block (EoS) drinks the hit and restores nothing.
+                const healed = isHealBlocked(target)
+                    ? 0
+                    : Math.min(screenedDamage, target.stats.maxHp - target.stats.hp);
                 target.stats.hp += healed;
                 messages.push(
                     healed > 0
@@ -2069,6 +2438,7 @@ export class CombatResolver {
         target.stats.hp -= finalDamage;
         noteDamageTaken(target, move?.category, finalDamage);
         messages.push(tookDamage(target, finalDamage));
+        this.shareDestinyBond(target, finalDamage, context, messages, attacker);
         if (sturdyGuard) {
             messages.push(
                 logLine('dungeon.log.ability.endured', {
@@ -2206,6 +2576,8 @@ export class CombatResolver {
                         defeatedBy: target.id,
                     });
                 }
+            } else if (isHealBlocked(attacker)) {
+                context.addMessage('dungeon.log.status.healBlock.blocked', { name: who(attacker) });
             } else {
                 const drained = Math.min(share, attacker.stats.maxHp - attacker.stats.hp);
                 if (drained > 0) {
@@ -2232,6 +2604,10 @@ export class CombatResolver {
             context.recordFatalDamage?.(attacker, { source: 'Recoil', move: moveName, damage: recoil });
             attacker.stats.hp = Math.max(0, attacker.stats.hp - recoil);
             context.addMessage('dungeon.log.combat.recoil', { name: who(attacker) });
+            // Destiny Bond counts recoil too (Bulbapedia, EoS).
+            const shared: LogLine[] = [];
+            this.shareDestinyBond(attacker, recoil, context, shared);
+            for (const line of shared) context.addMessage(line);
             emitCombat(context, AppEvents.ENTITY_DAMAGED, {
                 entityId: attacker.id,
                 damage: recoil,
@@ -2402,7 +2778,13 @@ export class CombatResolver {
             // Pokémon with the Truant ability."
             if (moveName === 'Worry Seed' && target.stats.ability === 'Truant') {
                 messages.push(statusUnaffectedMessage(target));
-            } else if (context.applyStatusToEntity?.(target, inflicted, attacker)) {
+            } else if (
+                context.applyStatusToEntity?.(
+                    target,
+                    inflicted,
+                    SOURCELESS_INFLICTED.has(inflicted) ? undefined : attacker,
+                )
+            ) {
                 statusApplied.push(inflicted);
             }
         } else if (moveData?.boosts) {
@@ -2470,6 +2852,20 @@ export class CombatResolver {
             healed += tabled.healed;
             cured.push(...tabled.cured);
         }
+        // Dungeon moves 2/2: the foe-facing effects, the same way round.
+        // Whatever they do to the USER (Psych Up's copy, Pain Split's share,
+        // Strength Sap's heal) is the user's body's, which its owner reads off
+        // the strike's own diff on a shared floor (`resolvePartyStrike`).
+        let damage = 0;
+        const foe = this.applyFoeEffect(attacker, target, moveName, context, messages);
+        if (foe) {
+            attempted = true;
+            addDeltas(boostDeltas, foe.boostDeltas);
+            statusApplied.push(...foe.statusApplied);
+            healed += foe.healed;
+            cured.push(...foe.cured);
+            damage = foe.damage;
+        }
 
         // `moveName !== NAPPING_MOVE`: Rest's dex heal is the nap's payout and
         // is paid by the status engine when the nap runs out, never here.
@@ -2482,7 +2878,9 @@ export class CombatResolver {
                 missing,
                 Math.max(1, Math.floor(((target.stats.maxHp * num) / den) * iqHealMultiplier(target))),
             );
-            if (healAmount > 0) {
+            if (this.refuseHeal(target, messages)) {
+                healed = 0;
+            } else if (healAmount > 0) {
                 target.stats.hp += healAmount;
                 healed = healAmount;
                 messages.push(recovered(target, healAmount));
@@ -2501,7 +2899,7 @@ export class CombatResolver {
 
         return {
             hit: true,
-            damage: 0,
+            damage,
             messages,
             targetDefeated: false,
             targetId: target.id,
@@ -2541,7 +2939,15 @@ export class CombatResolver {
         if (boosts) {
             handled = true;
             const ability = target.stats.ability ?? '';
+            // Flower Shield and Rototiller (dungeon moves 2/2) reach one type.
+            const gate = TYPE_GATED_BOOSTS[moveName];
+            const gatedOut =
+                !!gate &&
+                (!target.stats.types.includes(gate.type as never) ||
+                    (gate.grounded && !isGrounded(target, context.getFloorConditions?.() ?? [])));
             if (PLUS_MINUS_MOVES.has(moveName) && ability !== 'Plus' && ability !== 'Minus') {
+                messages.push(statusUnaffectedMessage(target));
+            } else if (gatedOut) {
                 messages.push(statusUnaffectedMessage(target));
             } else {
                 addDeltas(out.boostDeltas, this.applyStatStages(context, target, boosts, messages, attacker));
@@ -2628,6 +3034,8 @@ export class CombatResolver {
             const amount = this.tabledHealAmount(heal, target, context);
             if (amount === null) {
                 failed();
+            } else if (this.refuseHeal(target, messages)) {
+                out.healed = 0;
             } else {
                 const healAmount = Math.min(target.stats.maxHp - target.stats.hp, amount);
                 if (healAmount > 0) {
@@ -2641,6 +3049,221 @@ export class CombatResolver {
         }
 
         return handled ? out : null;
+    }
+
+    /**
+     * The per-target half of dungeon moves 2/2 (move-support.ts), or null for
+     * a move that is none of them. Same contract as `applySelfAndTeamEffect`:
+     * each branch is the EoS effect where the move is in Explorers of Sky,
+     * prints its own line, and fails out loud rather than doing nothing.
+     * `damage` is HP the TARGET lost (Pain Split's share), which goes on the
+     * result like a hit's.
+     */
+    private static applyFoeEffect(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        moveName: string,
+        context: TurnEngineContext,
+        messages: LogLine[],
+    ): {
+        boostDeltas: Record<string, number>;
+        statusApplied: string[];
+        healed: number;
+        cured: string[];
+        damage: number;
+    } | null {
+        const out = {
+            boostDeltas: {} as Record<string, number>,
+            statusApplied: [] as string[],
+            healed: 0,
+            cured: [] as string[],
+            damage: 0,
+        };
+        const failed = () => messages.push(logLine('dungeon.log.combat.failed'));
+        const stages = (body: DungeonEntity) => body.stats.statStages as Record<StageKey, number>;
+
+        // Power Swap, Guard Swap, Heart Swap (EoS): the stages trade places.
+        // Written as deltas, like Power Trick: nothing is raised or lowered,
+        // so Mist and Clear Body have no say.
+        const swapped = STAGE_SWAP_MOVES[moveName];
+        if (swapped) {
+            const mine: Record<string, number> = {};
+            for (const key of swapped) {
+                const own = stages(attacker)[key];
+                const theirs = stages(target)[key];
+                if (own === theirs) continue;
+                stages(attacker)[key] = theirs;
+                stages(target)[key] = own;
+                mine[key] = theirs - own;
+                out.boostDeltas[key] = own - theirs;
+            }
+            showStageArrows(context, attacker, mine);
+            showStageArrows(context, target, out.boostDeltas);
+            messages.push(logLine('dungeon.log.combat.stages-swapped', { name: who(attacker), target: who(target) }));
+            return out;
+        }
+
+        // Psych Up (EoS): the user takes the target's six stages as its own.
+        if (moveName === PSYCH_UP_MOVE) {
+            const mine: Record<string, number> = {};
+            for (const key of PSYCH_UP_STAGES) {
+                const delta = stages(target)[key] - stages(attacker)[key];
+                if (delta === 0) continue;
+                stages(attacker)[key] = stages(target)[key];
+                mine[key] = delta;
+            }
+            showStageArrows(context, attacker, mine);
+            messages.push(logLine('dungeon.log.combat.psyched-up', { name: who(attacker), target: who(target) }));
+            return out;
+        }
+
+        // Topsy-Turvy (Super): every stage turns over about neutral. Nothing
+        // to turn over is a failure, as in the mainline.
+        if (moveName === TOPSY_TURVY_MOVE) {
+            for (const key of PSYCH_UP_STAGES) {
+                const stage = stages(target)[key];
+                const turned = 2 * NEUTRAL_STAGE - stage;
+                if (turned === stage) continue;
+                stages(target)[key] = turned;
+                out.boostDeltas[key] = turned - stage;
+            }
+            if (Object.keys(out.boostDeltas).length === 0) {
+                failed();
+            } else {
+                showStageArrows(context, target, out.boostDeltas);
+                messages.push(logLine('dungeon.log.combat.stages-inverted', { name: who(target) }));
+            }
+            return out;
+        }
+
+        // Defog (EoS): one level of evasion down, and the target's screens
+        // and guards blown away. The Fog goes in the turn engine, with the
+        // weather, so every screen on a shared floor clears it.
+        if (moveName === DEFOG_MOVE) {
+            addDeltas(out.boostDeltas, this.applyStatStages(context, target, { evasion: -1 }, messages, attacker));
+            for (const state of DEFOG_CLEARS) {
+                if (!hasStatus(target, state)) continue;
+                context.cureStatusOnEntity?.(target, state);
+                out.cured.push(state);
+            }
+            if (out.cured.length > 0) {
+                messages.push(logLine('dungeon.log.combat.defogged', { name: who(target) }));
+            }
+            return out;
+        }
+
+        // Venom Drench (Super): only a poisoned target is drenched.
+        const drench = POISONED_ONLY_BOOSTS[moveName];
+        if (drench) {
+            if (hasStatus(target, 'poison') || hasStatus(target, 'badPoison')) {
+                addDeltas(out.boostDeltas, this.applyStatStages(context, target, drench, messages, attacker));
+            } else {
+                messages.push(statusUnaffectedMessage(target));
+            }
+            return out;
+        }
+
+        // Strength Sap: HP back equal to the target's Attack (its stage
+        // included), then that Attack one stage down. An Attack already at
+        // the bottom fails, as in the mainline.
+        if (moveName === STRENGTH_SAP_MOVE) {
+            if (stages(target).atk <= 0) {
+                failed();
+                return out;
+            }
+            const sapped = Math.max(1, Math.floor(target.stats.atk * stageToMultiplier(stages(target).atk)));
+            if (!this.refuseHeal(attacker, messages)) {
+                const healAmount = Math.min(sapped, attacker.stats.maxHp - attacker.stats.hp);
+                if (healAmount > 0) {
+                    attacker.stats.hp += healAmount;
+                    messages.push(recovered(attacker, healAmount));
+                }
+            }
+            addDeltas(out.boostDeltas, this.applyStatStages(context, target, { atk: -1 }, messages, attacker));
+            return out;
+        }
+
+        // Pain Split (EoS): both end on the floor of the two HP's average,
+        // never past either's maximum. A rise under Heal Block stays put.
+        if (moveName === PAIN_SPLIT_MOVE) {
+            const shared = Math.floor((attacker.stats.hp + target.stats.hp) / 2);
+            const settle = (body: DungeonEntity): number => {
+                const next = Math.min(body.stats.maxHp, shared);
+                if (next > body.stats.hp && isHealBlocked(body)) {
+                    this.refuseHeal(body, messages);
+                    return 0;
+                }
+                const change = next - body.stats.hp;
+                body.stats.hp = next;
+                if (change < 0) {
+                    emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+                        entityId: body.id,
+                        damage: -change,
+                        remainingHp: body.stats.hp,
+                        visualDelayMs: 0,
+                    });
+                }
+                return change;
+            };
+            settle(attacker);
+            const theirs = settle(target);
+            if (theirs < 0) out.damage = -theirs;
+            if (theirs > 0) out.healed = theirs;
+            messages.push(logLine('dungeon.log.combat.pain-split', { name: who(attacker), target: who(target) }));
+            return out;
+        }
+
+        // Psycho Shift (EoS): each of the user's afflictions the target can
+        // take moves across, and leaves the user. A state that names its
+        // author or a move stays (see PSYCHO_SHIFT_MOVE).
+        if (moveName === PSYCHO_SHIFT_MOVE) {
+            const movable = (attacker.statuses ?? []).filter(
+                status =>
+                    !STATUS_META[status.type].beneficial &&
+                    status.data?.sourceId === undefined &&
+                    status.data?.moveName === undefined,
+            );
+            for (const status of movable) {
+                if (!context.applyStatusToEntity?.(target, status.type)) continue;
+                out.statusApplied.push(status.type);
+                context.cureStatusOnEntity?.(attacker, status.type);
+            }
+            if (out.statusApplied.length === 0) failed();
+            return out;
+        }
+
+        // Purify (mainline): the target's afflictions cured, and half the
+        // user's max HP back for it.
+        if (moveName === PURIFY_MOVE) {
+            const lines: LogLine[] = [];
+            out.cured.push(...(context.cureAfflictions?.(target, collectInto(lines)) ?? []));
+            messages.push(...lines);
+            if (out.cured.length === 0) {
+                failed();
+            } else if (!this.refuseHeal(attacker, messages)) {
+                const healAmount = Math.min(Math.floor(attacker.stats.maxHp / 2), attacker.stats.maxHp - attacker.stats.hp);
+                if (healAmount > 0) {
+                    attacker.stats.hp += healAmount;
+                    messages.push(recovered(attacker, healAmount));
+                }
+            }
+            return out;
+        }
+
+        // Spite (EoS): the move the target last used drops to 0 PP.
+        if (moveName === SPITE_MOVE) {
+            const last = target.stats.lastMoveUsed;
+            if (!last || target.isRemotePeer) {
+                failed();
+            } else {
+                // 99 is more PP than any move carries; the spend stops at 0.
+                context.spendExtraPp?.(target, last, 99);
+                messages.push(logLine('dungeon.log.combat.spite', { name: who(target), move: last }));
+            }
+            return out;
+        }
+
+        return null;
     }
 
     /**
@@ -2968,6 +3591,9 @@ export class CombatResolver {
             remainingHp: Math.max(0, target.stats.hp),
             visualDelayMs: 0,
         });
+        const shared: LogLine[] = [];
+        this.shareDestinyBond(target, damage, context, shared, attacker);
+        for (const line of shared) context.addMessage(line);
         let targetDefeated = false;
         if (
             target.stats.hp <= 0 &&
@@ -3284,13 +3910,16 @@ export class CombatResolver {
         move: PMDMove | null,
         context: TurnEngineContext,
     ): CombatResult {
-        const heal = Math.min(
+        const blocked = isHealBlocked(target);
+        const heal = blocked ? 0 : Math.min(
             target.stats.maxHp - target.stats.hp,
             Math.max(1, Math.floor(target.stats.maxHp * PMD_VARIABLE_DAMAGE.presentHealFraction)),
         );
-        const line = heal > 0
-            ? recovered(target, heal)
-            : logLine('dungeon.log.combat.hp-full', { name: who(target) });
+        const line = blocked
+            ? logLine('dungeon.log.status.healBlock.blocked', { name: who(target) })
+            : heal > 0
+              ? recovered(target, heal)
+              : logLine('dungeon.log.combat.hp-full', { name: who(target) });
         if (heal > 0) target.stats.hp += heal;
         context.addMessage(line);
         return {

@@ -17,7 +17,14 @@ import { typeTint, type TypeTint } from '../../../../shared/config/type-colours.
 import { DHUD_PANEL_BG } from '../../../../shared/config/ui-colours.config';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
-import { castMoveSlot, moveCastRefusal, type MoveCastOutcome, type MoveCastRefusal } from './move-cast';
+import {
+    castMoveSlot,
+    MOVE_LOCK_REASON_KEYS,
+    MOVE_LOCK_WORD_KEYS,
+    moveCastRefusal,
+    type MoveCastOutcome,
+    type MoveCastRefusal,
+} from './move-cast';
 
 /** The card's short range word, by range (the long one is the Moves page's). */
 export const MOVE_CARD_RANGE_KEYS: Readonly<Record<PMDMoveRange, string>> = {
@@ -60,7 +67,7 @@ interface MoveCard {
  * The leader's four move cards, the bottom bar's centre (doc 69 §3 [H],
  * ticket H3): slot key and name, type chip and range, category and power,
  * PP and its pips, and the states a card can be in, each said in words as
- * well as drawn (sealed, no PP, allies in range, linked).
+ * well as drawn (sealed, shut by a status, no PP, allies in range, linked).
  *
  * Click, tap or the slot's key (1-4 by default, `dhud.move-*`, handled by
  * the overlay) casts it through `castMoveSlot`, the one guard the move
@@ -92,7 +99,7 @@ interface MoveCard {
                 libRovingToolbarItem
                 class="card"
                 [class.sealed]="card.refusal === 'sealed'"
-                [class.no-pp]="card.refusal === 'no-pp'"
+                [class.no-pp]="card.refusal === 'no-pp' || card.refusal === 'locked'"
                 [class.allies]="card.alliesInBlast > 0"
                 [attr.data-slot]="card.index + 1"
                 [attr.data-type]="details.type"
@@ -119,6 +126,8 @@ interface MoveCard {
                     <span class="words"><span class="type-word">{{ details.type }}</span> · {{ t(rangeKey(details.range)) }}</span>
                     @if (card.refusal === 'sealed') {
                     <span class="state">{{ t('dungeon.hud.moves.sealed') }}</span>
+                    } @else if (card.refusal === 'locked' && card.slot.lockedBy) {
+                    <span class="state">{{ t(lockWordKeys[card.slot.lockedBy]) }}</span>
                     } @else if (card.refusal === 'no-pp') {
                     <span class="state">{{ t('dungeon.hud.moves.no_pp') }}</span>
                     } @else if (card.alliesInBlast > 0) {
@@ -355,8 +364,10 @@ interface MoveCard {
                 text-decoration: line-through;
             }
 
-            /* No PP: dimmed to the text floor (the dim token holds AA), not
-               to an opacity a bright floor could wash out */
+            /* No PP, or shut by a status (it carries .no-pp too, and names
+               the status in its state word): dimmed to the text floor (the
+               dim token holds AA), not to an opacity a bright floor could
+               wash out */
             .card.no-pp .name,
             .card.no-pp .pp {
                 color: var(--dhud-text-dim);
@@ -445,6 +456,8 @@ interface MoveCard {
 })
 export class DungeonMoveCardsComponent {
     protected readonly store = inject(DungeonTurnStore);
+    /** The word a status-locked card shows in place of its range state. */
+    protected readonly lockWordKeys = MOVE_LOCK_WORD_KEYS;
     private readonly actions = inject(DungeonActionService);
     private readonly dialog = inject(DialogService);
     private readonly scenes = inject(SceneService);
@@ -530,6 +543,7 @@ export class DungeonMoveCardsComponent {
             this.t('dungeon.hud.moves.pp_aria', { current: slot.currentPp, max: slot.maxPp }),
         ];
         if (card.refusal === 'sealed') parts.push(this.t('dungeon.hud.moves.sealed'));
+        else if (card.refusal === 'locked' && slot.lockedBy) parts.push(this.t(MOVE_LOCK_REASON_KEYS[slot.lockedBy]));
         else if (card.refusal === 'no-pp') parts.push(this.t('dungeon.hud.moves.no_pp'));
         if (card.alliesInBlast > 0) parts.push(this.t('dungeon.hud.moves.allies'));
         if (slot.linkedToNext) parts.push(this.t('dungeon.hud.moves.linked'));

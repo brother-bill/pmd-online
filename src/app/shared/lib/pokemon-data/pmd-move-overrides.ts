@@ -185,6 +185,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     junglehealing: { range: 'room', target: 'party', cutsCorners: true },
     lunarblessing: { range: 'room', target: 'party', cutsCorners: true },
     floralhealing: { range: 'front-1', target: 'ally', cutsCorners: true },
+    roar: { range: 'front-1', target: 'enemy', cutsCorners: false },
 
     // ─── Deliberate deviations from canon ───
     // No charge-turn mechanic exists: Solar Beam plays as the line it fires,
@@ -384,9 +385,14 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     glare: { particleKey: 'Leer' }, // Leer IS the glare
     lockon: { particleKey: 'Lock_On' }, // its own art, hyphen aside
     mindreader: { particleKey: 'Lock_On' }, // the same sure-hit effect
-    imprison: { particleKey: 'X_RSE' }, // ditto, both ways round
+    // Imprison: EoS's range too (dungeon moves 2/2) — the enemy in front, not
+    // Gates to Infinity's whole floor, because its EoS effect is a Paused on
+    // that one enemy (MOVE_INFLICTED_STATUSES).
+    imprison: { particleKey: 'X_RSE', range: 'front-1', target: 'enemy', cutsCorners: false }, // ditto, both ways round
     block: { particleKey: 'Mean_Look.None' }, // the no-escape stare (one of its two versions)
-    whirlwind: { particleKey: 'Gust_Wind' }, // blown away
+    // Roar's and Whirlwind's EoS range (dungeon moves 2/2): the enemy in
+    // front, no corners; `CombatResolver.resolveBlowAway` blows it back.
+    whirlwind: { particleKey: 'Gust_Wind', range: 'front-1', target: 'enemy', cutsCorners: false }, // blown away
     smokescreen: { particleKey: 'Smoke_Black' },
     odorsleuth: { particleKey: 'Foresight_Glass' }, // the Foresight lens
     sweetscent: { particleKey: 'Puff_Pink' }, // a scent, not a hit

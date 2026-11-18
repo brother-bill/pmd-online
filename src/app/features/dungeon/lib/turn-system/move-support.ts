@@ -174,7 +174,33 @@ export const MOVE_INFLICTED_STATUSES: Readonly<Record<string, StatusType>> = {
     'Mind Reader': 'sureShot',
     'Lucky Chant': 'luckyChant',
     Wish: 'wish',
+    // Dungeon moves 2/2: the same shape, aimed at a foe.
+    //  - Block, Mean Look, Spider Web: EoS's Shadow Hold, which is this
+    //    engine's `immobilized` (cannot walk, may still attack). Laid with no
+    //    author (SOURCELESS_INFLICTED): a Shadow Hold is not a Bind, so
+    //    nobody squeezes and walking away frees nobody. Fairy Lock is Super
+    //    Mystery Dungeon's version for the foes around the user.
+    //  - Quash: Super Mystery Dungeon makes it the one status move that
+    //    flinches (Cringe).
+    //  - Imprison: EoS's Paused on the enemy in front, 5-12 turns.
+    //  - Destiny Bond: EoS lays the link on the ENEMY, remembering its caster.
+    // Heal Block and Gastro Acid are not here: their dex volatiles are the
+    // EoS statuses, and `mapDexStatus` maps them.
+    Block: 'immobilized',
+    'Mean Look': 'immobilized',
+    'Spider Web': 'immobilized',
+    'Fairy Lock': 'immobilized',
+    Quash: 'cringe',
+    Imprison: 'paused',
+    'Destiny Bond': 'destinyBond',
 };
+
+/**
+ * The MOVE_INFLICTED_STATUSES rows laid with no `sourceId`. An `immobilized`
+ * that remembers its author is a Bind, which the status tick squeezes and
+ * frees when the binder walks off; a Shadow Hold is neither.
+ */
+export const SOURCELESS_INFLICTED: ReadonlySet<StatusType> = new Set<StatusType>(['immobilized']);
 
 /** Uproar, named for the enemy AI, which has no model for a room-wide wake. */
 export const UPROAR_MOVE = 'Uproar';
@@ -337,40 +363,276 @@ export const GRUDGE_MOVE = 'Grudge';
 export const TELEPORT_MOVE = 'Teleport';
 
 /**
- * The self and team moves still withheld, each with why (dungeon moves 1/2).
- * A move here is never offered; the wiki lists the gap from the same check.
- * The foe-facing withheld moves are the second half's, and not listed here.
+ * Dungeon moves 2/2: the foe-facing and floor-wide moves whose effect the dex
+ * keeps in an `onHit`, a `condition` or a field hook we do not run. Same
+ * contract as the first half's tables: the resolver branches on exactly
+ * these names, `isMoveImplemented` whitelists exactly these names, the enemy
+ * AI reads them from here, and EoS's numbers win where the move is in
+ * Explorers of Sky.
+ */
+
+/** The stat stages a stage-copying or stage-swapping move moves, by key. */
+export type StageKey = 'atk' | 'def' | 'spAtk' | 'spDef' | 'accuracy' | 'evasion';
+const EVERY_STAGE: readonly StageKey[] = ['atk', 'def', 'spAtk', 'spDef', 'accuracy', 'evasion'];
+
+/**
+ * Moves that trade stat stages between the user and the Pokémon in front
+ * (EoS): Power Swap the two attacks, Guard Swap the two defenses, Heart
+ * Swap all six. Speed is a travel level here, never a stage, so no swap
+ * reaches it.
+ */
+export const STAGE_SWAP_MOVES: Readonly<Record<string, readonly StageKey[]>> = {
+    'Power Swap': ['atk', 'spAtk'],
+    'Guard Swap': ['def', 'spDef'],
+    'Heart Swap': EVERY_STAGE,
+};
+
+/** Psych Up (EoS): the user copies the six stages of the Pokémon in front. */
+export const PSYCH_UP_MOVE = 'Psych Up';
+export const PSYCH_UP_STAGES: readonly StageKey[] = EVERY_STAGE;
+
+/**
+ * Haze (EoS): every Pokémon in the room, the user too, goes back to neutral
+ * stages. Branched before range resolution so the user is one of them.
+ */
+export const HAZE_MOVE = 'Haze';
+
+/** Topsy-Turvy (Super Mystery Dungeon): the target's stages turn over. */
+export const TOPSY_TURVY_MOVE = 'Topsy-Turvy';
+
+/**
+ * Defog (EoS): each enemy in the room loses one level of evasion and its
+ * Mist, Safeguard, Reflect and Light Screen; a Fog on the floor clears.
+ */
+export const DEFOG_MOVE = 'Defog';
+export const DEFOG_CLEARS: readonly StatusType[] = ['mist', 'safeguard', 'reflect', 'lightScreen'];
+
+/**
+ * Stage drops that only land on a poisoned target (Venom Drench, Super
+ * Mystery Dungeon: Attack, Sp. Atk and travel speed).
+ */
+export const POISONED_ONLY_BOOSTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+    'Venom Drench': { atk: -1, spa: -1, spe: -1 },
+};
+
+/**
+ * Strength Sap (no PMD game; the mainline effect): the user regains HP equal
+ * to the target's Attack, and the target's Attack falls one stage.
+ */
+export const STRENGTH_SAP_MOVE = 'Strength Sap';
+
+/**
+ * Purify (no PMD game; the mainline effect): the target's afflictions are
+ * cured, and the user regains half its max HP for it. Nothing to cure is a
+ * failure.
+ */
+export const PURIFY_MOVE = 'Purify';
+
+/** Pain Split (EoS): the user's and the target's HP are shared out evenly. */
+export const PAIN_SPLIT_MOVE = 'Pain Split';
+
+/**
+ * Psycho Shift (EoS): the user's afflictions move onto the Pokémon in front.
+ * A state that names its author or a move (a Leech Seed, a Bind, an Encore)
+ * belongs to that author and stays where it is.
+ */
+export const PSYCHO_SHIFT_MOVE = 'Psycho Shift';
+
+/**
+ * Spite (EoS): the move the target last used drops to 0 PP. A teammate's
+ * mirror on a shared floor keeps its PP on its owner's screen, so Spite at
+ * one fails there rather than zero a copy nobody reads.
+ */
+export const SPITE_MOVE = 'Spite';
+
+/**
+ * Trick Room (EoS): every other Pokémon on the floor gains or loses one
+ * travel-speed level, a coin flip each (Gates to Infinity's speed reversal
+ * is a later game's).
+ */
+export const TRICK_ROOM_MOVE = 'Trick Room';
+
+/**
+ * Roar and Whirlwind (EoS): the target in front is blown up to
+ * `BALANCE.blowAwayTiles` straight back; a wall it hits costs it
+ * `BALANCE.blowAwayDamage`, and a Pokémon it hits costs both of them that.
+ */
+export const BLOW_AWAY_MOVES: ReadonlySet<string> = new Set(['Roar', 'Whirlwind']);
+
+/**
+ * MOVE_BOOSTS rows that reach only one type (Super Mystery Dungeon): Flower
+ * Shield the team's Grass types, Rototiller its grounded Grass types.
+ */
+export const TYPE_GATED_BOOSTS: Readonly<Record<string, { type: string; grounded: boolean }>> = {
+    'Flower Shield': { type: 'Grass', grounded: false },
+    Rototiller: { type: 'Grass', grounded: true },
+};
+
+/**
+ * The floor conditions (EoS's "dungeon status") the engine keeps beside the
+ * weather: one per move, each on the floor for `BALANCE.floorConditionTurns`.
+ *
+ *  - mudSport, waterSport (EoS): Electric, Fire moves deal half damage.
+ *  - gravity (EoS): Flying types, Levitate and Magnet Rise lose their
+ *    immunity to Ground moves, for the rest of the floor.
+ *  - magicRoom (Gates to Infinity): no item can be used, eaten or thrown.
+ *  - wonderRoom (Super): every Pokémon's Defense and Sp. Def trade places.
+ *  - the four terrains (Super; Psychic Terrain's numbers are the
+ *    mainline's): a grounded attacker's move of the terrain's type deals
+ *    half again as much; Electric Terrain keeps the grounded awake, Misty
+ *    Terrain halves Dragon moves on the grounded and keeps every major
+ *    status off them, Grassy Terrain triples the team's natural recovery and
+ *    halves Earthquake, Bulldoze and Magnitude. One terrain at a time.
+ *  - ionDeluge (Super): Normal moves become Electric.
+ */
+export type FloorConditionType =
+    | 'mudSport'
+    | 'waterSport'
+    | 'gravity'
+    | 'magicRoom'
+    | 'wonderRoom'
+    | 'electricTerrain'
+    | 'grassyTerrain'
+    | 'mistyTerrain'
+    | 'psychicTerrain'
+    | 'ionDeluge';
+
+export const FLOOR_CONDITION_MOVES: Readonly<Record<string, FloorConditionType>> = {
+    'Mud Sport': 'mudSport',
+    'Water Sport': 'waterSport',
+    Gravity: 'gravity',
+    'Magic Room': 'magicRoom',
+    'Wonder Room': 'wonderRoom',
+    'Electric Terrain': 'electricTerrain',
+    'Grassy Terrain': 'grassyTerrain',
+    'Misty Terrain': 'mistyTerrain',
+    'Psychic Terrain': 'psychicTerrain',
+    'Ion Deluge': 'ionDeluge',
+};
+
+/** The terrains, which replace one another (Super Mystery Dungeon). */
+export const TERRAINS: ReadonlySet<FloorConditionType> = new Set<FloorConditionType>([
+    'electricTerrain',
+    'grassyTerrain',
+    'mistyTerrain',
+    'psychicTerrain',
+]);
+
+/** The rooms: cast again while one stands, it ends (Gates to Infinity). */
+export const TOGGLED_CONDITIONS: ReadonlySet<FloorConditionType> = new Set<FloorConditionType>([
+    'magicRoom',
+    'wonderRoom',
+]);
+
+/** The move type each terrain powers up. */
+export const TERRAIN_TYPES: Readonly<Partial<Record<FloorConditionType, string>>> = {
+    electricTerrain: 'Electric',
+    grassyTerrain: 'Grass',
+    psychicTerrain: 'Psychic',
+};
+
+/** Grassy Terrain's halved quakes (Super Mystery Dungeon). */
+export const GRASSY_HALVED_MOVES: ReadonlySet<string> = new Set(['Earthquake', 'Bulldoze', 'Magnitude']);
+
+/**
+ * The moves that call another move (EoS): the called move resolves in the
+ * caller's place, costs no PP of its own and is picked on the seeded stream.
+ *
+ *  - Metronome: any move this game offers.
+ *  - Assist: any move a Pokémon on the floor knows.
+ *  - Copycat, Mimic: the last move the Pokémon in front used (EoS's Mimic
+ *    uses it at once; the copy for the floor is Super Mystery Dungeon's).
+ *  - Me First: a damaging move of the Pokémon in front's, at
+ *    `BALANCE.meFirstPowerScale` its damage; it fails if there is none.
+ *
+ * Never called (CALLED_MOVE_EXCLUDED): another caller, a two-turn charge,
+ * and the moves the turn engine finishes by the CASTER's name — the
+ * weather and floor-condition setters, Double Team — because on a shared
+ * floor every other screen only learns the caller's name.
+ */
+export type MoveCaller = 'metronome' | 'assist' | 'copycat' | 'meFirst';
+export const MOVE_CALLERS: Readonly<Record<string, MoveCaller>> = {
+    Metronome: 'metronome',
+    Assist: 'assist',
+    Copycat: 'copycat',
+    Mimic: 'copycat',
+    'Me First': 'meFirst',
+};
+
+/**
+ * Every status move still withheld, each with why (dungeon moves 1/2 and
+ * 2/2). A move here is never offered; the wiki lists the gap from the same
+ * check, and `move-support.spec.ts` fails on a withheld status move with no
+ * row here. Grouped by what is missing, so a future shared mechanic can see
+ * every move it would unlock.
  */
 export const WITHHELD_MOVE_REASONS: Readonly<Record<string, string>> = {
+    // No battle sides, turn order or switching in a dungeon.
     'Quick Guard': 'Guards a battle side against priority moves; a dungeon has no sides or priority.',
     'Wide Guard': 'Guards a battle side against spread moves; a dungeon has no sides to guard.',
     'Crafty Shield': 'Guards a battle side against status moves; a dungeon has no sides to guard.',
     'Mat Block': 'A first-turn side guard; a dungeon has no first turn or sides.',
+    'Court Change': 'Swaps the two battle sides’ conditions; a dungeon has no sides.',
+    'After You': 'Moves a target up the battle turn order; a dungeon turn has no such order.',
+    Instruct: 'Makes the target use its last move again at once; a dungeon turn has no such order.',
+    'Chilly Reception': 'Snow plus switching out; a dungeon has no switching, and Snowscape is the snow.',
     'Happy Hour': 'Doubles prize money after a battle; a dungeon pays no prize money.',
     Celebrate: 'Does nothing at all, by design; offering it would be a wasted move slot.',
+    // Moving bodies the resolver has no action for.
     'Ally Switch': 'Swaps battle positions with a partner; needs a swap-places action the resolver does not have.',
-    'After You': 'Moves a target up the battle turn order; a dungeon turn has no such order.',
     'Baton Pass': 'EoS swaps places with each Pokémon in the room in turn; no chained swap is built.',
-    'Revival Blessing': 'Revives a fainted party member; a fainted teammate leaves the floor.',
-    'Lunar Dance': 'EoS restores every teammate PP too; a teammate PP refill has no co-op wire field.',
+    'Parting Shot': 'Super also swaps the user with the teammate behind it; no swap-places action is built.',
+    Splash: 'EoS hops to a random adjacent tile; a hop with collision damage is not built.',
+    // Abilities and types are fixed for a body's floor (no co-op wire field).
+    'Skill Swap': 'Swaps abilities; a body’s ability is not on the co-op wire, so a swap would hold on one screen.',
+    'Role Play': 'Copies the target’s ability; a body’s ability is not on the co-op wire.',
+    Entrainment: 'Gives the target the user’s ability; a body’s ability is not on the co-op wire.',
+    'Simple Beam': 'Turns the target’s ability into Simple; a body’s ability is not on the co-op wire.',
+    Doodle: 'Copies the target’s ability onto the team; a body’s ability is not on the co-op wire.',
+    Conversion: 'Changes the user’s type; live type changes are not built.',
+    'Conversion 2': 'EoS retypes the user against each hit; live type changes are not built.',
+    Camouflage: 'Changes the user’s type to the terrain’s; live type changes are not built.',
+    Soak: 'Makes the target pure Water; live type changes are not built.',
+    'Magic Powder': 'Makes the target pure Psychic; live type changes are not built.',
+    "Forest's Curse": 'Adds Grass to the target’s types; live type changes are not built.',
+    'Trick-or-Treat': 'Adds Ghost to the target’s types; live type changes are not built.',
+    'Reflect Type': 'Copies the target’s types; live type changes are not built.',
+    Electrify: 'Super retypes every move the target uses to Electric; per-body move retyping is not built.',
+    Transform: 'EoS turns the user into another species; a body’s species, sprite and moves are fixed for the floor.',
+    Sketch: 'Rewrites the user’s saved moveset for good; a dungeon move cannot edit a moveset.',
+    // Raw stats: the damage calc rebuilds them from the species every hit.
+    'Power Split': 'Averages raw Attack stats; the damage calc rebuilds raw stats from the species, so a split would not reach it.',
+    'Guard Split': 'Averages raw Defense stats; the damage calc rebuilds raw stats from the species, so a split would not reach it.',
+    'Speed Swap': 'Swaps raw Speed; speed here is a timed travel level per body, with no swap.',
+    // Items.
+    Trick: 'Swaps held items with a foe; a team member’s held item is its owner’s save, with no co-op wire field for a swap.',
+    Switcheroo: 'Swaps held items with a foe; a team member’s held item is its owner’s save, with no co-op wire field for a swap.',
+    Bestow: 'Hands the held item to the target; a held item moving between bodies has no co-op wire field.',
     'Stuff Cheeks': 'Eats the held Berry; held-Berry eating from a move is not built.',
+    Teatime: 'Every Pokémon eats its held Berry; held-Berry eating from a move is not built.',
     Recycle: 'EoS repairs Used TMs, an item this game does not have.',
+    // Traps laid mid-floor: a floor's traps come from its seed.
+    Spikes: 'EoS lays a trap tile under the user; a floor’s traps come from its seed, and a laid one has no co-op wire field.',
+    'Toxic Spikes': 'EoS lays a trap tile under the user; a floor’s traps come from its seed, and a laid one has no co-op wire field.',
+    'Stealth Rock': 'EoS lays a trap tile under the user; a floor’s traps come from its seed, and a laid one has no co-op wire field.',
+    'Sticky Web': 'Super also makes the target’s held item sticky, and a held item’s state has no co-op wire field.',
     'Tidy Up': 'Its clearing of hazards and decoys has no dungeon rule.',
+    // States nothing here carries.
+    'Miracle Eye': 'Lifts a Dark type’s Psychic immunity for the floor; the damage calc has no switch for that immunity.',
+    Telekinesis: 'Gates to Infinity’s lift is a hold, an evasion drop and a Ground immunity at once; no state carries all three.',
+    Spotlight: 'Rescue Team DX makes the target a decoy its own side attacks; the Decoy state only steers the other side.',
+    Powder: 'Super makes the target’s next Fire move blow up in its face; a move that fails into damage is not built.',
+    Octolock: 'Holds the target and lowers its defenses every turn; a hold that drains stages each turn is not built.',
     'Dragon Cheer': 'Raises allies one critical stage; the engine has no critical stages, only Focus Energy.',
-    Assist: 'Calls another move; calling a move from inside a move is not built.',
-    Metronome: 'Calls a random move; calling a move from inside a move is not built.',
-    Copycat: 'Calls the foe’s last move; calling a move from inside a move is not built.',
-    'Sleep Talk': 'Calls one of its moves while asleep; calling a move from inside a move is not built.',
-    'Nature Power': 'Calls a terrain move; calling a move from inside a move is not built.',
+    // Reflecting, stealing and passive calling.
     'Mirror Move': 'EoS bounces moves back at their user; move reflection is not built.',
     'Magic Coat': 'EoS reflects status moves back; move reflection is not built.',
     Snatch: 'EoS steals the floor’s self moves; move stealing is not built.',
-    'Conversion 2': 'EoS retypes the user against each hit; live type changes are not built.',
-    Conversion: 'Changes the user’s type; live type changes are not built.',
-    Camouflage: 'Changes the user’s type to the terrain’s; live type changes are not built.',
-    Splash: 'EoS hops to a random adjacent tile; a hop with collision damage is not built.',
-    'Destiny Bond': 'EoS links the ENEMY in front; a foe-facing move, left to the second half.',
-    Imprison: 'EoS pauses the enemies on the floor; a foe-facing move, left to the second half.',
+    'Sleep Talk': 'Fires one of its moves while its user sleeps, and a sleeping Pokémon gets no turn here.',
+    'Nature Power': 'EoS picks the called move from each dungeon’s own table, which this game does not carry.',
+    // Revival and PP for the team.
+    'Revival Blessing': 'Revives a fainted party member; a fainted teammate leaves the floor.',
+    'Lunar Dance': 'EoS restores every teammate PP too; a teammate PP refill has no co-op wire field.',
 };
 
 /** Every name dungeon moves 1/2 branches on, for `isMoveImplemented`. */
@@ -387,6 +649,61 @@ const SELF_AND_TEAM_MOVES: ReadonlySet<string> = new Set([
     GRUDGE_MOVE,
     TELEPORT_MOVE,
 ]);
+
+/** Every name dungeon moves 2/2 branches on, for `isMoveImplemented`. */
+const FOE_AND_FLOOR_MOVES: ReadonlySet<string> = new Set([
+    ...Object.keys(STAGE_SWAP_MOVES),
+    ...Object.keys(POISONED_ONLY_BOOSTS),
+    ...Object.keys(TYPE_GATED_BOOSTS),
+    ...Object.keys(FLOOR_CONDITION_MOVES),
+    ...Object.keys(MOVE_CALLERS),
+    ...BLOW_AWAY_MOVES,
+    PSYCH_UP_MOVE,
+    HAZE_MOVE,
+    TOPSY_TURVY_MOVE,
+    DEFOG_MOVE,
+    STRENGTH_SAP_MOVE,
+    PAIN_SPLIT_MOVE,
+    PSYCHO_SHIFT_MOVE,
+    PURIFY_MOVE,
+    SPITE_MOVE,
+    TRICK_ROOM_MOVE,
+]);
+
+/**
+ * May a move caller call this move? Not another caller, not a two-turn
+ * charge, not a move the turn engine finishes by the caster's name (the
+ * weather and floor-condition setters, Double Team), and only a move this
+ * game offers at all.
+ */
+export function isCallableMove(moveName: string): boolean {
+    if (MOVE_CALLERS[moveName] || WEATHER_SETTING_MOVES[moveName] || FLOOR_CONDITION_MOVES[moveName]) return false;
+    if (moveName === 'Double Team' || moveName === 'Struggle' || moveName === BIDE_MOVE) return false;
+    const move = pmdGenerations.get(9).moves.get(moveName);
+    if (!move || move.flags.charge) return false;
+    return isMoveImplemented(moveName);
+}
+
+let metronomePool: readonly string[] | null = null;
+
+/** Metronome's pool: every callable move, in name order (one `pick` over it). */
+export function metronomeMoves(): readonly string[] {
+    metronomePool ??= [...pmdGenerations.get(9).moves]
+        .map(move => move.name)
+        .filter(isCallableMove)
+        .sort();
+    return metronomePool;
+}
+
+/**
+ * Is this a heal move Heal Block refuses (`canEntityUseMove`)? A status move
+ * the dex flags as healing — Recover, Moonlight, Wish, Strength Sap. A
+ * damaging drain still lands; its HP just does not come back.
+ */
+export function isHealBlockedMove(moveName: string): boolean {
+    const move = pmdGenerations.get(9).moves.get(moveName);
+    return !!move && move.category === 'Status' && !!move.flags.heal;
+}
 
 /**
  * Non-Ghost Curse's mainline spread, in the dex's own `boosts` shape so it
@@ -433,6 +750,7 @@ export function isMoveImplemented(moveName: string, genNum = 9): boolean {
     if (MOVE_INFLICTED_STATUSES[moveName]) return true;
     if (WITHHELD_MOVE_REASONS[moveName] !== undefined) return false;
     if (SELF_AND_TEAM_MOVES.has(moveName)) return true;
+    if (FOE_AND_FLOOR_MOVES.has(moveName)) return true;
     return !!(
         move.boosts ||
         (move.status && mapDexStatus(String(move.status))) ||

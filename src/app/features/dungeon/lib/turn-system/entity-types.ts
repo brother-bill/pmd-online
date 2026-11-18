@@ -9,6 +9,7 @@ import type { AppEvents, EventMap } from '../../../../shared/events/event-types'
 import type { CombatResult } from './combat-resolver';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
+import type { FloorConditionType } from './move-support';
 
 /**
  * One timed travel-speed change (`EntityStats.travelSpeedChanges`). Plain
@@ -161,6 +162,12 @@ export interface EntityAction {
      * draws no extra number from the seeded RNG stream.
      */
     accuracyScale?: number;
+    /**
+     * Me First's boost (dungeon moves 2/2): a factor on the damage this cast
+     * deals, set by the resolver when one move calls another. Never sent:
+     * the caller is what goes on the wire, and the host calls it again.
+     */
+    damageScale?: number;
     /**
      * The swing was committed without its animation (`SwingGate` 'defer'):
      * the floor host rolls where it goes, and the leader plays it when the
@@ -543,6 +550,12 @@ export interface TurnEngineContext {
     removeEntity(entity: DungeonEntity): void;
     canEntityUseMove?(entityId: string, moveName: string): boolean;
     getWeather?(): string | null;
+    /**
+     * The floor conditions standing on this floor (dungeon moves 2/2:
+     * Mud Sport, Gravity, the rooms, the terrains), beside the weather.
+     * Absent or empty is a floor without them.
+     */
+    getFloorConditions?(): readonly FloorConditionType[];
     getEntitiesById?(id: string): DungeonEntity | undefined;
     /** Whether the player is holding the run button (B key) */
     isRunning?(): boolean;
@@ -691,6 +704,9 @@ export interface DamageTrace {
     turn: number;
 }
 
+/** Why a status shuts one move slot (`MoveSlotSnapshot.lockedBy`). */
+export type MoveLockReason = 'taunt' | 'terrified' | 'torment' | 'disable' | 'encore' | 'healBlock';
+
 export interface MoveSlotSnapshot {
     name: string;
     currentPp: number;
@@ -708,6 +724,15 @@ export interface MoveSlotSnapshot {
     alliesInBlast?: number;
     /** Shut by a Seal Trap — the menu greys it out, the engine refuses it. */
     sealed?: boolean;
+    /**
+     * Shut by a status on the leader, and which one: Taunt and Terrified
+     * judge the move's category, Torment the move last used, Disable one
+     * named move, Heal Block a heal move, and Encore every move but the one
+     * it locked. The menus grey the slot and say this reason in words; the
+     * engine refuses the same casts (`TurnEngine.moveLockReason`), so the
+     * player learns it before casting, not from the log after.
+     */
+    lockedBy?: MoveLockReason;
     /**
      * Move linking (doc 30 §1.6): this slot chains into the NEXT one, so
      * casting it spends both on one turn. Player-only today — the engine

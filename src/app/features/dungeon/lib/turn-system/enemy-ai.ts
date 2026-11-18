@@ -30,13 +30,29 @@ import {
     FLING_MOVE,
     HEALING_WISH_MOVE,
     INGRAIN_MOVE,
+    FLOOR_CONDITION_MOVES,
+    HAZE_MOVE,
+    isCallableMove,
+    MOVE_CALLERS,
     MOVE_HEALS,
     MOVE_INFLICTED_STATUSES,
     NAPPING_MOVE,
+    PAIN_SPLIT_MOVE,
     PERISH_SONG_MOVE,
+    POISONED_ONLY_BOOSTS,
+    PSYCH_UP_MOVE,
+    PSYCH_UP_STAGES,
+    PSYCHO_SHIFT_MOVE,
+    PURIFY_MOVE,
+    SPITE_MOVE,
+    STAGE_SWAP_MOVES,
+    STRENGTH_SAP_MOVE,
+    strikesOnCast,
     TEAM_CURE_MOVES,
+    TOPSY_TURVY_MOVE,
     UPROAR_MOVE,
     WEATHER_SETTING_MOVES,
+    type StageKey,
 } from './move-support';
 import {
     drawsAttacks,
@@ -280,6 +296,18 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         // Lucky Chant covers the team in the room: steady utility.
         luckyChant: () => BALANCE.aiDefensiveUtilityScore,
 
+        // ─── Dungeon moves 2/2: the foe states ───
+        // A pause is worth a turn on a foe not already paused; Gastro Acid
+        // only on one whose ability is still working; Destiny Bond on one
+        // not yet linked. Heal Block is the plain affliction it looks like.
+        paused: s => scoreIfAnyTargetLacks(s, 'paused', BALANCE.aiStatusMoveScore),
+        gastroAcid: s =>
+            s.targets.some(t => !!t.stats.ability && !hasStatus(t, 'gastroAcid'))
+                ? BALANCE.aiStatusMoveScore
+                : 0,
+        destinyBond: s => scoreIfAnyTargetLacks(s, 'destinyBond', BALANCE.aiStatusMoveScore),
+        healBlock: undefined,
+
         // The plain afflictions are scored by the generic heuristic, not here.
         sleep: undefined,
         poison: undefined,
@@ -357,6 +385,53 @@ function teamSupportShare(
         return BALANCE.aiTeamCureScore;
     }
     return 0;
+}
+
+/** The net of a body's stat stages over `keys`, neutral = 0. */
+function stageNet(body: DungeonEntity, keys: readonly StageKey[]): number {
+    const stages = body.stats.statStages as Record<StageKey, number>;
+    return keys.reduce((sum, key) => sum + (stages[key] ?? 10) - 10, 0);
+}
+
+/**
+ * Dungeon moves 2/2's foe-facing moves that are not a state, scored by the
+ * one thing that makes each worth a turn (a share of the best damaging
+ * move, like every status move), or null for a move that is none of them,
+ * which the generic heuristic scores.
+ *
+ *  - Haze, Topsy-Turvy: a foe is boosted.
+ *  - Psych Up and the stage swaps: a foe's stages beat the user's.
+ *  - Pain Split, Strength Sap, Psycho Shift: the user is hurt, or afflicted.
+ *  - Spite and Copycat / Mimic: a foe has a last move to answer.
+ *  - Venom Drench: a foe is poisoned. Me First: a foe has a damaging move.
+ *  - Purify cures the Pokémon it hits, and the picker only aims at foes:
+ *    never worth a turn.
+ *  - Metronome and Assist are self-range, so the picker never reaches them.
+ */
+function foeTabledShare(user: DungeonEntity, moveName: string, targets: DungeonEntity[]): number | null {
+    const yes = (worth: boolean) => (worth ? BALANCE.aiStatusMoveScore : 0);
+    const swapped = STAGE_SWAP_MOVES[moveName];
+    if (swapped) return yes(targets.some(t => stageNet(t, swapped) > stageNet(user, swapped)));
+    if (moveName === PSYCH_UP_MOVE) {
+        return yes(targets.some(t => stageNet(t, PSYCH_UP_STAGES) > stageNet(user, PSYCH_UP_STAGES)));
+    }
+    if (moveName === HAZE_MOVE || moveName === TOPSY_TURVY_MOVE) {
+        return yes(targets.some(t => stageNet(t, PSYCH_UP_STAGES) > 0));
+    }
+    if (moveName === PAIN_SPLIT_MOVE) return yes(targets.some(t => t.stats.hp > user.stats.hp));
+    if (moveName === STRENGTH_SAP_MOVE) return yes(user.stats.hp < user.stats.maxHp * BALANCE.aiTeamHealHpFraction);
+    if (moveName === PSYCHO_SHIFT_MOVE) return yes(hasAfflictingStatus(user));
+    if (moveName === PURIFY_MOVE) return 0;
+    if (moveName === SPITE_MOVE) return yes(targets.some(t => !!t.stats.lastMoveUsed && !t.isRemotePeer));
+    if (POISONED_ONLY_BOOSTS[moveName]) {
+        return yes(targets.some(t => hasStatus(t, 'poison') || hasStatus(t, 'badPoison')));
+    }
+    const caller = MOVE_CALLERS[moveName];
+    if (caller === 'copycat') {
+        return yes(targets.some(t => !!t.stats.lastMoveUsed && isCallableMove(t.stats.lastMoveUsed)));
+    }
+    if (caller === 'meFirst') return yes(targets.some(t => t.moves.some(strikesOnCast)));
+    return null;
 }
 
 /**
@@ -1413,6 +1488,10 @@ export class EnemyAI {
                 // A weather-setter is wasted while its weather is already up
                 const setsWeather = WEATHER_SETTING_MOVES[moveName];
                 if (setsWeather && context?.getWeather?.() === setsWeather) continue;
+                // So is a floor condition already on the floor, and a room
+                // cast again would END it (Magic Room, Wonder Room).
+                const setsCondition = FLOOR_CONDITION_MOVES[moveName];
+                if (setsCondition && context?.getFloorConditions?.().includes(setsCondition)) continue;
                 // A self-cast setup already standing is never worth
                 // recasting — StatusEngine.apply would just refuse the
                 // duplicate, and a second decoy is refused outright.
@@ -1486,11 +1565,14 @@ export class EnemyAI {
                 // all, and its row is what keeps it out of melee range.
                 const state = SELF_SETUP_MOVES[name] ?? grantedStateOf(name);
                 const scorer = state ? STATUS_MOVE_SCORING[state] : undefined;
-                const share = scorer
-                    ? scorer(situation)
-                    : anyTargetUnafflicted
-                      ? BALANCE.aiStatusMoveScore
-                      : 0;
+                const tabled = foeTabledShare(entity, name, targets);
+                const share = tabled !== null
+                    ? tabled
+                    : scorer
+                      ? scorer(situation)
+                      : anyTargetUnafflicted
+                        ? BALANCE.aiStatusMoveScore
+                        : 0;
                 if (share > 0) candidates.push({ name, score: bestDamageScore * share });
             }
         }

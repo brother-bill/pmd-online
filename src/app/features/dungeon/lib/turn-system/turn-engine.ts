@@ -51,7 +51,7 @@ import {
     swapsPastShopkeeper,
 } from './entity-queries';
 import { DungeonPathfinder } from './dungeon-pathfinder';
-import type { ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStatus, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
+import type { ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import {
@@ -63,6 +63,7 @@ import {
     isAsleep,
     isBlinded,
     isExposed,
+    isHealBlocked,
     isRooted,
     statusBeamKey,
     walkBlocker,
@@ -82,6 +83,7 @@ import {
     abilitySleepAura,
     abilitySpeedBoostInterval,
     abilitySuppressesExplosions,
+    activeAbility,
 } from './ability-engine';
 import {
     applyLevelUps,
@@ -140,7 +142,18 @@ import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/c
 import { LINK_BOX_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef } from '../../../../shared/config/item-registry';
 import type { CombatResult } from './combat-resolver';
 import { EventBus, AppEvents } from '../../../../shared/events';
-import { hitsAllySide, strikesOnCast, WEATHER_SETTING_MOVES } from './move-support';
+import {
+    DEFOG_MOVE,
+    FLOOR_CONDITION_MOVES,
+    hitsAllySide,
+    isHealBlockedMove,
+    strikesOnCast,
+    TERRAINS,
+    TOGGLED_CONDITIONS,
+    WEATHER_SETTING_MOVES,
+    type FloorConditionType,
+} from './move-support';
+import { floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RangeResolver } from './range-resolver';
@@ -2427,6 +2440,11 @@ export class TurnEngine implements TurnEngineContext {
 
         // Weather tick — chip damage only every Nth turn (balance.config):
         // a turn is a single step, so per-step damage bled ~1 HP per tile.
+        // Floor conditions (dungeon moves 2/2) run down beside the weather.
+        for (const ended of this.store.tickFloorConditions?.() ?? []) {
+            this.addMessage('dungeon.log.floor.ended', { condition: floorConditionLabel(ended) });
+        }
+
         const weatherTick = this.store.tickWeather();
         if (
             isDamagingWeather(weatherTick) &&
@@ -2962,12 +2980,12 @@ export class TurnEngine implements TurnEngineContext {
         let action = playerAction;
         const moveName = playerAction.moveName;
         if (moveName) {
-            const categoryRefusal = this.categoryRefusal(adapter, moveName);
+            const lockRefusal = this.lockRefusalKey(adapter, moveName);
             let refused = true;
             if (this.isMoveSealed(adapter.id, moveName)) {
                 this.addMessage('dungeon.log.move.sealed', { move: moveName });
-            } else if (categoryRefusal) {
-                this.addMessage(categoryRefusal, { name: who(adapter), move: moveName });
+            } else if (lockRefusal) {
+                this.addMessage(lockRefusal, { name: who(adapter), move: moveName });
             } else if (this.mustStruggle(adapter, playerAction)) {
                 this.addMessage('dungeon.log.move.struggle', { name: who(adapter) });
                 action = { ...playerAction, moveName: undefined };
@@ -3087,12 +3105,14 @@ export class TurnEngine implements TurnEngineContext {
             // a Pokémon that is frightened is worse than silence.
             // `canEntityUseMove` merges the two because every gate downstream
             // only needs a yes or a no; this is the one place that needs to
-            // know which.
-            const categoryRefusal = this.categoryRefusal(this.playerAdapter, moveName);
+            // know which. Torment, Disable and Heal Block refuse here the same
+            // way (dungeon moves 2/2), each by name (`lockRefusalKey`); the
+            // menus already grey those slots and say why.
+            const lockRefusal = this.lockRefusalKey(this.playerAdapter, moveName);
             if (this.isMoveSealed(this.playerAdapter.id, moveName)) {
                 this.addMessage('dungeon.log.move.sealed', { move: moveName });
-            } else if (categoryRefusal) {
-                this.addMessage(categoryRefusal, {
+            } else if (lockRefusal) {
+                this.addMessage(lockRefusal, {
                     name: who(this.playerAdapter),
                     move: moveName,
                 });
@@ -3211,8 +3231,13 @@ export class TurnEngine implements TurnEngineContext {
                 hasStatus(member, 'badPoison') ||
                 hasStatus(member, 'burn') ||
                 (damagingWeather && !weatherImmune(member)) ||
-                (member.isPlayer && this.playerAttackedThisTurn);
+                (member.isPlayer && this.playerAttackedThisTurn) ||
+                // Heal Block (EoS): "including natural HP recovery".
+                isHealBlocked(member);
             if (paused) continue;
+            // Grassy Terrain (Super) triples natural recovery: a third of
+            // the interval, and three times a Wish's share. 1 elsewhere.
+            const terrainScale = floorRegenScale(member, this.getFloorConditions());
 
             // Wish (EoS): natural recovery becomes a share of max HP every
             // turn while it holds, in place of the 1 HP a cadence below. The
@@ -3221,7 +3246,7 @@ export class TurnEngine implements TurnEngineContext {
             const wished = wishRegenPerTurn(member);
             if (wished > 0) {
                 this.regenCounters.delete(member.id);
-                member.stats.hp = Math.min(member.stats.maxHp, member.stats.hp + wished);
+                member.stats.hp = Math.min(member.stats.maxHp, member.stats.hp + wished * terrainScale);
                 healed = true;
                 continue;
             }
@@ -3237,7 +3262,8 @@ export class TurnEngine implements TurnEngineContext {
                     (iqQuickHealer(member)
                         ? BALANCE.naturalRegenEveryTurns / 2
                         : BALANCE.naturalRegenEveryTurns) *
-                        abilityRegenIntervalScalar(member, weather),
+                        abilityRegenIntervalScalar(member, weather) /
+                        terrainScale,
                 ),
             );
             const progress = (this.regenCounters.get(member.id) ?? 0) + 1;
@@ -4509,7 +4535,8 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Shut by a Torment or a Disable (doc 30 §1.1, G4c) — the same ONE gate
+     * Shut by a Torment or a Disable (doc 30 §1.1, G4c), or a Heal Block on
+     * a heal move (dungeon moves 2/2) — the same ONE gate
      * Taunt already folds into, for the same reason: the AI's move scoring,
      * the ranged and setup pickers, the menu's greying and the player's own
      * cast all ask it, so neither state needs a branch anywhere else.
@@ -4523,13 +4550,59 @@ export class TurnEngine implements TurnEngineContext {
     private isMoveLockedOut(entityId: string, moveName: string): boolean {
         const entity = this.getEntitiesById(entityId);
         if (!entity) return false;
-        return tormentBlocksMove(entity, moveName) || disabledMove(entity) === moveName;
+        const reason = this.moveLockReason(entity, moveName);
+        return reason !== null && reason !== 'encore';
+    }
+
+    /**
+     * Which status shuts this move for this body, or null — the one answer
+     * the engine's gate and the menus' greying both read, so a slot the menu
+     * draws open is never one the cast refuses (dungeon moves 2/2: before
+     * this a Taunted leader only learned from the log). In the order a
+     * player can do something about: the category states first, then the
+     * named-move ones, then Heal Block (dungeon moves 2/2: a status move the
+     * dex flags as healing), then Encore — which never refuses a cast, it
+     * rewrites it (`applyEncore`), so it greys every slot but the locked one
+     * and is left out of `canEntityUseMove`.
+     */
+    moveLockReason(entity: DungeonEntity, moveName: string): MoveLockReason | null {
+        const category = this.categoryRefusal(entity, moveName);
+        if (category === 'dungeon.log.move.taunted') return 'taunt';
+        if (category !== null) return 'terrified';
+        if (tormentBlocksMove(entity, moveName)) return 'torment';
+        if (disabledMove(entity) === moveName) return 'disable';
+        if (isHealBlocked(entity) && isHealBlockedMove(moveName)) return 'healBlock';
+        const locked = encoredMove(entity);
+        if (locked && locked !== moveName) return 'encore';
+        return null;
     }
 
     /** Shut by a Seal Trap (doc 30 §1.2) — binds the AI and the leader alike. */
     private isMoveSealed(entityId: string, moveName: string): boolean {
         const entity = this.getEntitiesById(entityId);
         return entity?.stats.sealedMoves?.includes(moveName) === true;
+    }
+
+    /**
+     * The line the leader's cast prints when a status refuses it, by
+     * `moveLockReason`, or null. Encore is not a refusal: `applyEncore` has
+     * already rewritten the cast to the locked move by the time it gets here.
+     */
+    private lockRefusalKey(entity: DungeonEntity, moveName: string): string | null {
+        switch (this.moveLockReason(entity, moveName)) {
+            case 'taunt':
+                return 'dungeon.log.move.taunted';
+            case 'terrified':
+                return 'dungeon.log.status.terrified.blocked';
+            case 'torment':
+                return 'dungeon.log.move.tormented';
+            case 'disable':
+                return 'dungeon.log.move.disabled';
+            case 'healBlock':
+                return 'dungeon.log.move.heal-blocked';
+            default:
+                return null;
+        }
     }
 
     /**
@@ -4682,6 +4755,11 @@ export class TurnEngine implements TurnEngineContext {
 
     getWeather(): string | null {
         return this.store.currentWeather?.() ?? null;
+    }
+
+    /** The floor conditions standing on this floor (dungeon moves 2/2). */
+    getFloorConditions(): readonly FloorConditionType[] {
+        return this.store.floorConditions?.().map(condition => condition.type) ?? [];
     }
 
     setDungeonLevel(level: number): void {
@@ -4926,6 +5004,13 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage(statusUnaffectedMessage(target));
             return false;
         }
+        // Electric and Misty Terrain (dungeon moves 2/2) keep the grounded
+        // awake, and clear of every major status. A board question, so here
+        // beside Exposed's rather than in `StatusEngine`.
+        if (terrainBlocksStatus(target, status, this.getFloorConditions())) {
+            this.addMessage(statusUnaffectedMessage(target));
+            return false;
+        }
         const applied = this.statusEngine.apply(
             target,
             status,
@@ -4962,7 +5047,7 @@ export class TurnEngine implements TurnEngineContext {
      * level deep (via the raw StatusEngine) to avoid a chain-recursion loop.
      */
     private applySynchronize(source: DungeonEntity, status: StatusType): void {
-        if (getPMDAbilityMechanic(source.stats.ability)?.kind !== 'synchronize') return;
+        if (getPMDAbilityMechanic(activeAbility(source))?.kind !== 'synchronize') return;
         if (status !== 'burn' && status !== 'poison' && status !== 'badPoison' && status !== 'paralysis') {
             return;
         }
@@ -4998,7 +5083,7 @@ export class TurnEngine implements TurnEngineContext {
             spares?: (entity: DungeonEntity) => boolean;
         } = {},
     ): number {
-        if (getPMDAbilityMechanic(defeated.stats.ability)?.kind !== 'faintExplode') return 0;
+        if (getPMDAbilityMechanic(activeAbility(defeated))?.kind !== 'faintExplode') return 0;
         const say = opts.say ?? ((key: string, params?: LogParams) => this.addMessage(key, params));
         // Damp: "explosions cannot occur while this Pokémon is on the floor",
         // and Aftermath is an explosion. Same guard the Self-Destruct moves
@@ -5663,6 +5748,8 @@ export class TurnEngine implements TurnEngineContext {
         return slots?.map((slot, index) => {
             if (links[index]) slot = { ...slot, linkedToNext: true };
             if (sealed.includes(slot.name)) slot = { ...slot, sealed: true };
+            const lockedBy = this.moveLockReason(this.playerAdapter, slot.name);
+            if (lockedBy) slot = { ...slot, lockedBy };
             if (!hitsAllySide(slot.name)) return slot;
             let move;
             try {
@@ -6745,6 +6832,34 @@ export class TurnEngine implements TurnEngineContext {
             this.store.setWeather(weatherType, 10);
             this.addMessage('dungeon.log.weather.changed', { weather: weatherType });
         }
+        // Defog (EoS) blows a Fog off the floor, cast at anybody or nobody.
+        if (moveName === DEFOG_MOVE && this.getWeather() === 'fog') {
+            this.store.clearWeather();
+            this.addMessage('dungeon.log.weather.fog-cleared');
+        }
+        this.checkFloorConditionMove(moveName);
+    }
+
+    /**
+     * Dungeon moves 2/2: lay the floor condition a move names, on the same
+     * paths the weather moves take (every screen on a shared floor runs this
+     * for every cast it sees). A room already standing ENDS instead (Gates to
+     * Infinity); a terrain replaces any other terrain.
+     */
+    private checkFloorConditionMove(moveName: string): void {
+        const condition = FLOOR_CONDITION_MOVES[moveName];
+        if (!condition) return;
+        if (TOGGLED_CONDITIONS.has(condition) && this.getFloorConditions().includes(condition)) {
+            this.store.clearFloorCondition(condition);
+            this.addMessage('dungeon.log.floor.ended', { condition: floorConditionLabel(condition) });
+            return;
+        }
+        this.store.setFloorCondition(
+            condition,
+            BALANCE.floorConditionTurns[condition],
+            TERRAINS.has(condition) ? [...TERRAINS] : [],
+        );
+        this.addMessage('dungeon.log.floor.began', { condition: floorConditionLabel(condition) });
     }
 
     private async checkSpeedMove(moveName: string, entity: DungeonEntity): Promise<void> {
@@ -6840,6 +6955,7 @@ export class TurnEngine implements TurnEngineContext {
             removeEntity: entity => this.removeEntity(entity),
             canEntityUseMove: (entityId, moveName) => this.canEntityUseMove(entityId, moveName),
             getWeather: () => this.getWeather(),
+            getFloorConditions: () => this.getFloorConditions(),
             getEntitiesById: id => this.getEntitiesById(id),
             isRunning: () => this.isRunning(),
             stepDurationMs: () => this.stepDurationMs(),
