@@ -88,7 +88,34 @@ export type FurnitureCategory =
  * `CampPickupsService.available()`. It is in the union so its name and its
  * visitor rule live in `HOME_INTERACT` beside the others.
  */
-export type InteractVerb = 'sit' | 'sleep' | 'read' | 'chest' | 'water' | 'play' | 'craft' | 'pickup' | 'pull';
+export type InteractVerb =
+    | 'sit' | 'sleep' | 'read' | 'chest' | 'storage' | 'water' | 'play' | 'ring' | 'craft' | 'pickup' | 'pull';
+
+/**
+ * A piece that gives off light at dusk and night (the crafting v2
+ * follow-ups, 2026-11-18). It is the outdoor lighting's own bloom
+ * (`LightingTarget.bloom`, `town-lighting.ts`), the one Ampharos and the lit
+ * anchors use: a warm pool on the ground round the piece, at zero by day and
+ * up with the hour's `emissiveStrength`. So it follows the town's clock, and
+ * the yard only: a room has no outdoor lighting.
+ */
+export interface FurnitureEmissive {
+    /** The light's RGB. */
+    color: number;
+    /** The pool's half width, world px; it is drawn a little flatter than round. */
+    radius: number;
+    /**
+     * How far up the drawn piece the light sits, 0 (its feet) to 1 (its
+     * top): a lantern's is up on its post, a campfire's low. Absent:
+     * `BALANCE.furnitureGlow.liftOfArt`.
+     */
+    lift?: number;
+    /**
+     * A flame: the pool breathes with the shared pulse and flicker, which
+     * the player's Reduce Motion holds still. Absent: a steady glow.
+     */
+    flicker?: true;
+}
 
 /**
  * Price band (doc 22 §9) — the numbers themselves live in BALANCE.
@@ -229,6 +256,14 @@ export interface FurnitureDef extends ObjectConfig {
     station?: CraftStationId;
     /** Walk-up verb (doc 31 §2.3, D2 — `home-interact.ts` dispatches it). */
     interact?: InteractVerb;
+    /**
+     * What a `read` says, as story line keys, in order. Absent: `read` opens
+     * the Team Log, as the bookshelf does. A piece with something written on
+     * it (a map, a post box) says its own lines instead.
+     */
+    readLines?: readonly string[];
+    /** Light at dusk and night (`FurnitureEmissive`). */
+    emissive?: FurnitureEmissive;
     /** May be placed in the exterior yard slots. */
     outdoors?: boolean;
     /**
@@ -4401,6 +4436,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         outdoors: true,
+        emissive: { color: 0xfff0a0, radius: 16 },
         category: 'statues',
         size: 'small',
         source: 'craft',
@@ -4440,6 +4476,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         outdoors: true,
+        interact: 'storage',
         category: 'statues',
         size: 'medium',
         source: 'craft',
@@ -4453,6 +4490,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         outdoors: true,
+        emissive: { color: 0xb8a0ff, radius: 16 },
         category: 'statues',
         size: 'small',
         source: 'craft',
@@ -4526,6 +4564,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         outdoors: true,
+        emissive: { color: 0xffc46a, radius: 22, lift: 0.75, flicker: true },
         category: 'outdoor',
         size: 'small',
         source: 'craft',
@@ -4565,6 +4604,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         outdoors: true,
+        interact: 'ring',
         category: 'statues',
         size: 'small',
         source: 'craft',
@@ -4577,6 +4617,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 2, h: 1 },
         layer: 'wall',
         rotations: 1,
+        interact: 'read',
+        readLines: [
+            'story.home.interact.read-lines.expedition-map.0',
+            'story.home.interact.read-lines.expedition-map.1',
+            'story.home.interact.read-lines.expedition-map.2',
+        ],
         category: 'wall-art',
         size: 'medium',
         source: 'craft',
@@ -4655,6 +4701,12 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         outdoors: true,
+        interact: 'read',
+        readLines: [
+            'story.home.interact.read-lines.post-box.0',
+            'story.home.interact.read-lines.post-box.1',
+            'story.home.interact.read-lines.post-box.2',
+        ],
         category: 'outdoor',
         size: 'small',
         source: 'craft',
@@ -4680,6 +4732,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 1,
         outdoors: true,
+        emissive: { color: 0xff9a3c, radius: 34, lift: 0.25, flicker: true },
         category: 'outdoor',
         size: 'medium',
         source: 'craft',

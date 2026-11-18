@@ -5119,7 +5119,8 @@
                     "water-done": "Watered",
                     "water-wilted": "Water (wilting)",
                     "craft": "Craft",
-                    "pickup": "Gather"
+                    "pickup": "Gather",
+                    "ring": "Ring"
                 },
                 "stand": "Stand up",
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet. Flowers, and a can to water them with, are still to come.",
@@ -5131,7 +5132,19 @@
                 },
                 "slept": "You wake feeling rested. The garden keeps its own daily rhythm.",
                 "slept-already": "You doze for a while and wake in the same afternoon. One night to a day. The next one is not here yet.",
-                "well-rested": "You feel well rested. Your next expedition starts with a bigger Belly."
+                "well-rested": "You feel well rested. Your next expedition starts with a bigger Belly.",
+                "read-lines": {
+                    "expedition-map": {
+                        "0": "A map of the region, pinned flat and worn soft at the corners.",
+                        "1": "Pencil routes run between the towns, and a few dungeons are circled in red.",
+                        "2": "At the far edge, past the last circle, someone has drawn a small question mark."
+                    },
+                    "post-box": {
+                        "0": "A sturdy post box, with Pelipper's beak painted on the lid.",
+                        "1": "Inside are a few old letters, a stray feather, and a note: \"Rain or shine, the post gets through!\"",
+                        "2": "It smells faintly of sea spray."
+                    }
+                }
             },
             "pickup": {
                 "taken": "You gather {{item}} ×{{qty}}.",

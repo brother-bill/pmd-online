@@ -19,12 +19,13 @@ import type { Cell, PlacedItem, RoomLayout } from '../../../shared/lib/home-layo
  * dialog — and `plot.scene.ts` has exactly one dispatcher, keyed on this.
  *
  * MP-1 (doc 22 §6): a visitor renders somebody else's house and never writes
- * to it. Four of the eight furniture verbs write nothing of the owner's
- * (`sit`, `read`, `play`, whose table pays whoever sat at it out of their OWN
- * save, and `craft`, which spends and delivers into the crafter's own save
- * the same way, doc 53 §6) and are offered to a visitor; the four that touch
- * the owner's save (`sleep` advances their day, `chest` is their storage,
- * `water` and `pull` are their garden), and `pickup`, which no piece declares, are
+ * to it. Five of the ten furniture verbs write nothing of the owner's
+ * (`sit`, `read`, `ring`, `play`, whose table pays whoever sat at it out of
+ * their OWN save, and `craft`, which spends and delivers into the crafter's
+ * own save the same way, doc 53 §6) and are offered to a visitor; the five
+ * that touch the owner's save (`sleep` advances their day, `chest` and
+ * `storage` are their storage, `water` and `pull` are their garden), and
+ * `pickup`, which no piece declares, are
  * REFUSED OUT LOUD rather than hidden, because a chair you cannot sit in
  * with no explanation reads as a broken chair (doc 22 §10 / doc 19 §7).
  */
@@ -62,8 +63,15 @@ export const HOME_INTERACT: Record<InteractVerb, HomeInteractVerb> = {
     read: { verb: 'read', nameKey: 'story.home.interact.verb.read', visitor: true },
     sleep: { verb: 'sleep', nameKey: 'story.home.interact.verb.sleep', visitor: false },
     chest: { verb: 'chest', nameKey: 'story.home.interact.verb.chest', visitor: false },
+    // The Kangaskhan Rock (crafting v2 follow-ups): the same home storage the
+    // chest opens, from a piece that is not a chest. Its own verb so a row
+    // says what it is; the scene sends both down one path.
+    storage: { verb: 'storage', nameKey: 'story.home.interact.verb.chest', visitor: false },
     water: { verb: 'water', nameKey: 'story.home.interact.verb.water', visitor: false },
     play: { verb: 'play', nameKey: null, visitor: true },
+    // The Chimecho Bell Stand: a sound and a sway on the presser's own
+    // screen, nothing written anywhere, so a visitor may ring it.
+    ring: { verb: 'ring', nameKey: 'story.home.interact.verb.ring', visitor: true },
     // A visitor at the host's station crafts from their OWN bag into their
     // OWN save (doc 53 §6), so the host's is never touched: `play`'s shape.
     craft: { verb: 'craft', nameKey: 'story.home.interact.verb.craft', visitor: true },

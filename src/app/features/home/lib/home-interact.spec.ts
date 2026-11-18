@@ -105,6 +105,15 @@ describe('HOME_INTERACT — the verb table', () => {
         expect(HOME_INTERACT.pickup.visitor).toBe(false);
         // Pulling weeds clears a cell of the OWNER's garden (v2).
         expect(HOME_INTERACT.pull.visitor).toBe(false);
+        // The Kangaskhan Rock is the owner's storage, like the chest.
+        expect(HOME_INTERACT.storage.visitor).toBe(false);
+        // A rung bell is a sound and a sway on the presser's own screen.
+        expect(HOME_INTERACT.ring.visitor).toBe(true);
+    });
+
+    it('names the rock\'s storage as the chest\'s, and the bell stand\'s verb as Ring', () => {
+        expect(HOME_INTERACT.storage.nameKey).toBe(HOME_INTERACT.chest.nameKey);
+        expect(HOME_INTERACT.ring.nameKey).toBe('story.home.interact.verb.ring');
     });
 
     it('carries the pickup row the camp anchors prompt with (#3303 step 6)', () => {
@@ -186,6 +195,25 @@ describe('resolveHomeInteract — which piece the key is aimed at', () => {
         // the player happened to buy first.
         expect(forward!.target.item.furnitureId).toBe('stump_chair_indoors');
         expect(reversed!.target.item.furnitureId).toBe('stump_chair_indoors');
+    });
+
+    it('rings the Chimecho Bell Stand for anyone, and opens the Kangaskhan Rock for the owner only', () => {
+        const bell = at('chimecho_bell_stand', 2, 2);
+        const rock = at('kangaskhan_rock', 5, 2);
+        expect(resolveHomeInteract(room([bell]), { x: 2, y: 2 }, OWNER)).toMatchObject({ kind: 'verb', target: { verb: { verb: 'ring' } } });
+        expect(resolveHomeInteract(room([bell]), { x: 2, y: 2 }, VISITOR)).toMatchObject({ kind: 'verb', target: { verb: { verb: 'ring' } } });
+        expect(resolveHomeInteract(room([rock]), { x: 5, y: 2 }, OWNER)).toMatchObject({ kind: 'verb', target: { verb: { verb: 'storage' } } });
+        expect(resolveHomeInteract(room([rock]), { x: 5, y: 2 }, VISITOR)).toMatchObject({
+            kind: 'refused', lineKey: VISITOR_REFUSAL_KEY, target: { verb: { verb: 'storage' } },
+        });
+    });
+
+    it('reads the Expedition Map and the post box for a visitor too', () => {
+        for (const id of ['expedition_map_wall', 'pelipper_post_box']) {
+            const piece = at(id, 3, 3);
+            expect(resolveHomeInteract(room([piece]), { x: 3, y: 3 }, VISITOR), id)
+                .toMatchObject({ kind: 'verb', target: { verb: { verb: 'read' } } });
+        }
     });
 
     it('probes the cursor cell, then up, down, left, right', () => {

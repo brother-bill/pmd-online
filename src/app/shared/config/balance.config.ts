@@ -3929,6 +3929,23 @@ export const BALANCE = {
      */
     flowerDampMarkScale: 0.66,
     /**
+     * Furniture that lights up at night (`FurnitureDef.emissive`,
+     * `features/home/lib/furniture-glow.ts`). The row says the light's color
+     * and its half width; the pool is `heightOfWidth` as tall as it is wide,
+     * a ground light seen from the walking camera's pitch, and centers
+     * `liftOfArt` of the way up the drawn piece (a row's own `lift` wins) so
+     * the glow wraps the piece's lit part rather than only its feet.
+     */
+    furnitureGlow: { heightOfWidth: 0.7, liftOfArt: 0.45 },
+    /**
+     * A struck bell piece (the `ring` verb, `features/home/lib/bell-sway.ts`):
+     * a rock about its base, `degrees` at first, decaying to rest over `ms`
+     * in `cycles` swings. `volume` is the chime's (`EVT_Assembly_Bell`, the
+     * guild's bell), through `BattleSfxService` at a battle hit's 0.4, like
+     * the pickup sounds it plays among (`pickup-sfx.config.ts`).
+     */
+    homeBellRing: { ms: 900, cycles: 2.5, degrees: 7, volume: 0.4 },
+    /**
      * The `?debug` starter garden (`PlotScene.debugPlantGarden`, F3 → Garden).
      *
      * A FIXTURE, not balance — nothing in play reads it — but it lives on the
@@ -4655,7 +4672,7 @@ export const BALANCE = {
     },
 
     /**
-     * Plants that sway on their own (square v5, `features/town/lib/ambient/plant-sway.ts`).
+     * Plants that sway on their own (square v5, `shared/lib/motion/plant-sway.ts`).
      * Each plant draws its own period, amplitude and phase from its seed
      * inside these ranges; `gust` is a slow front crossing the map west to
      * east at `speedPxPerS`, every `everyMs`, lifting each plant it passes by

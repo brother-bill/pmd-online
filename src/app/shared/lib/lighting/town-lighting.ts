@@ -234,9 +234,13 @@ export class TownLighting implements LightingRenderer {
         }
         if (target.emissive && target.lightDepth !== undefined && !state.authored) {
             this.use(state, acquireGlowTexture(this.scene.textures), resource => {
-                state.bloom = this.scene.add.image(sprite.x, sprite.y, resource.texture.key, '__BASE')
-                    .setDisplaySize(config.glow.bloomWidth, config.glow.bloomHeight)
+                const style = target.bloom;
+                const bloom = this.scene.add.image(sprite.x, sprite.y, resource.texture.key, '__BASE')
+                    .setDisplaySize(style?.width ?? config.glow.bloomWidth, style?.height ?? config.glow.bloomHeight)
                     .setDepth(target.lightDepth ?? sprite.depth).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+                // A fill keeps the glow's falloff (its alpha) and swaps its warm RGB for the target's.
+                if (style?.color !== undefined) bloom.setTint(style.color).setTintMode(Phaser.TintModes.FILL);
+                state.bloom = bloom;
             });
         }
         this.renderTarget(state);
@@ -358,7 +362,9 @@ export class TownLighting implements LightingRenderer {
                 .setScale(sx, sy).setRotation(sprite.rotation).setVisible(visible).setAlpha(emission)
                 .setScrollFactor(sprite.scrollFactorX, sprite.scrollFactorY);
         }
-        state.bloom?.setPosition(sprite.x, sprite.y).setVisible(sprite.visible).setAlpha(emission)
+        const bloom = state.target.bloom;
+        state.bloom?.setPosition(sprite.x, sprite.y - (bloom?.lift ?? 0)).setVisible(sprite.visible)
+            .setAlpha(bloom?.steady ? frame.emissiveStrength * sprite.alpha : emission)
             .setScrollFactor(sprite.scrollFactorX, sprite.scrollFactorY);
         if (state.shadow && state.shadowResource) {
             // The feet's ellipse cast along the same capped vector as the buildings,

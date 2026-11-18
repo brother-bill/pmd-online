@@ -184,6 +184,9 @@ import type { InteriorSet, YardGroundArt } from './interior-set';
 import { isOutdoorRoom, yardGroundCut } from '../../../shared/lib/home-draw/yard-ground';
 import type { Home3dLotSign, Home3dRoomFrame, Home3dYardFacts, Home3dYardHouse } from '../services/home-3d-overlay.service';
 import { buildYardSet, yardPropDepth, yardStructureDepth, yardWalkerDepth } from './yard-set';
+import { FlowerStripSway } from './flower-strip-sway';
+import { placedPropName } from './placed-props';
+import { bellSwayAngle, bellSwayMs } from '../lib/bell-sway';
 import type { YardSet } from './yard-set';
 import type { ShadowArt } from './placed-props';
 import { SHADOW_SHEET, WALL_FACE_PX, worldToTile } from '../../../shared/lib/home-draw/furniture-draw';
@@ -240,6 +243,11 @@ import {
 import type { FriendPlotKey } from '../config/friend-plots';
 
 /** How a dialog opens over the plot: the yard stays visible behind it. */
+/** The bell a `ring` sounds: the guild's assembly bell (`act4-square-cutscenes`, the café's order bell). */
+const HOME_BELL_SFX = 'EVT_Assembly_Bell';
+/** Where a rung piece keeps its running rock, so a second ring restarts it. */
+const BELL_SWAY_DATA = 'bell-sway';
+
 const HOME_DIALOG = { backdropClass: 'cdk-overlay-transparent-backdrop' } as const;
 
 /** The home sign's question (doc 65): Friend Areas or friends' homes. */
@@ -611,6 +619,12 @@ export class PlotScene extends DistrictScene {
     private gardenDay?: string;
     /** `Aqua_Ring` frame 0 for the watered glint; null until the sheet lands. */
     private glintArt: { texture: string; frame: string } | null = null;
+    /**
+     * The strip beds' sway (`flower-strip-sway.ts`): one for the scene's
+     * life, so a bake made on one visit serves the next. Its rows leave it
+     * as their images are destroyed; `onDistrictReady` drives it.
+     */
+    private readonly flowerSway = new FlowerStripSway(this, () => prefersReducedMotion());
     /** True while the watering animation owns the scene (one can, one flower). */
     private wateringBusy = false;
     /**
@@ -1639,6 +1653,8 @@ export class PlotScene extends DistrictScene {
         // A live visit ends when its host does (doc 22 §6.1)
         const watchVisitHost = () => this.watchVisitHost();
         this.onFrame('update', watchVisitHost);
+        // The flower beds' sway, read off the scene clock (Reduce Motion: at rest).
+        this.onFrame('update', (time: number) => this.flowerSway.update(time));
         // The authored house's door and night flicker (the camp's structure,
         // or the yard pane's facade), before the lighting's postupdate.
         this.houseVisuals?.listen(this.events);
@@ -2431,6 +2447,7 @@ export class PlotScene extends DistrictScene {
             shadow: this.shadowArt,
             gardenDay: () => this.gardenDay,
             glintArt: () => this.glintArt,
+            flowerSway: this.flowerSway,
         });
     }
 
@@ -3699,15 +3716,26 @@ export class PlotScene extends DistrictScene {
                 void this.sleepHere();
                 return true;
             case 'read':
+                // A piece with something written on it says it; the rest
+                // (a bookshelf, the mission board) open the Team Log.
+                if (target.def.readLines?.length) {
+                    void this.sayLines([...target.def.readLines]);
+                    return true;
+                }
                 this.busyUntilClosed(this.dialogService.open(TeamLogDialogComponent, HOME_DIALOG));
                 return true;
-            case 'chest': {
+            case 'chest':
+            case 'storage':
                 // A second door onto home storage only (doc 58 §3.2): Base &
                 // garden, the home limit, no travelling Pokémon. Dungeon items
-                // are Kangaskhan's, at the counter in town.
+                // are Kangaskhan's, at the counter in town. The Kangaskhan
+                // Rock in a yard is the same door, from a piece that is not a
+                // chest.
                 this.busyUntilClosed(this.dialogService.openDialog(STORAGE_DIALOG, { ...HOME_DIALOG, data: { scope: 'home' } }));
                 return true;
-            }
+            case 'ring':
+                this.ringBell(target);
+                return true;
             case 'water':
                 // D2 left this saying what it was waiting for; D4 is that.
                 // A row carrying the verb that is neither a flower nor a crop
@@ -3759,6 +3787,31 @@ export class PlotScene extends DistrictScene {
                 // it (`takePickup`). Not spent, so the caller falls through.
                 return false;
         }
+    }
+
+    /**
+     * Ring a bell piece (the Chimecho Bell Stand): the guild's bell sound,
+     * and the piece rocks about its base and settles (`bell-sway.ts`). It is
+     * the presser's own moment, written nowhere and sent to nobody, so a
+     * visitor may ring it. Reduce Motion keeps the sound and drops the rock;
+     * a ring while it still rocks starts the rock again.
+     */
+    private ringBell(target: InteractTarget): void {
+        const sound = BALANCE.homeBellRing;
+        void this.battleSfx.play(HOME_BELL_SFX, { volume: sound.volume });
+        const sprite = this.children.getByName(placedPropName(target.item)) as Phaser.GameObjects.Image | null;
+        if (!sprite || this.prefersReducedMotion) return;
+        (sprite.getData(BELL_SWAY_DATA) as Phaser.Tweens.Tween | undefined)?.stop();
+        const settle = () => { if (sprite.active) sprite.setAngle(0); };
+        const rock = this.tweens.addCounter({
+            from: 0,
+            to: bellSwayMs(),
+            duration: bellSwayMs(),
+            onUpdate: tween => { if (sprite.active) sprite.setAngle(bellSwayAngle(tween.getValue() ?? 0)); },
+            onComplete: settle,
+            onStop: settle,
+        });
+        sprite.setData(BELL_SWAY_DATA, rock);
     }
 
     /**
@@ -4664,6 +4717,7 @@ export class PlotScene extends DistrictScene {
             shadow: this.shadowArt,
             gardenDay: () => this.gardenDay,
             glintArt: () => this.glintArt,
+            flowerSway: this.flowerSway,
             yardGround: () => this.yardGroundArt(this.viewRoom() ?? room),
             houseVisuals: this.houseVisuals,
         });
