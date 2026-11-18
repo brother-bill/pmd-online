@@ -16,6 +16,8 @@ export interface CombatSheetExtras {
     charging?: string;
     /** The moves' PP after this strike paid (`PPTracker`), slot by slot. */
     movePp?: readonly { currentPp: number; maxPp: number }[];
+    /** The team's Belly (the store's, not the body's): Belly Drum reads it. */
+    belly?: number;
 }
 
 /**
@@ -62,6 +64,7 @@ export function combatSheetOf(entity: DungeonEntity, extras: CombatSheetExtras =
     }
     if (stats.iq !== undefined) sheet.iq = stats.iq;
     if (stats.stockpile) sheet.stockpile = stats.stockpile;
+    if (extras.belly !== undefined) sheet.belly = Math.max(0, Math.round(extras.belly));
     if (extras.movePp) sheet.pp = extras.movePp.map(slot => ({ current: slot.currentPp, max: slot.maxPp }));
     return sheet;
 }

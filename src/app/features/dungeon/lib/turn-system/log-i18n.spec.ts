@@ -20,6 +20,29 @@ import { logLine, translateLine, type LogLine } from '../../../../shared/lib/log
  * English is exactly the bug this whole lane exists to kill.
  */
 
+/**
+ * Lines written in English only, by the owner's rule for the 2026-11-18
+ * polish pass: es and ja are the translation pass's to fill, and fall back to
+ * English through ngx-translate's default language until then. Named one by
+ * one so the guard still bites on every other key; a key leaves this list
+ * the day its es and ja rows land (dungeon moves 1/2's lines).
+ */
+const AWAITING_TRANSLATION: ReadonlySet<string> = new Set([
+    ...['enduring', 'focusEnergy', 'aquaRing', 'wish', 'sureShot', 'luckyChant', 'followMe'].flatMap(
+        type => [`dungeon.log.status.${type}.applied`, `dungeon.log.status.${type}.expired`],
+    ),
+    'dungeon.log.status.enduring.endured',
+    'dungeon.log.status.aquaRing.healed',
+    'dungeon.log.combat.hp-cost',
+    'dungeon.log.combat.healing-wish-cost',
+    'dungeon.log.combat.teleported',
+    'dungeon.log.combat.power-trick',
+    'dungeon.log.combat.belly-drum',
+    'dungeon.log.combat.attack-maxed',
+    'dungeon.log.combat.grudge',
+    'dungeon.log.combat.nothing-to-cure',
+]);
+
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
 // reach process via globalThis — a bare `process` fails the bundle step.
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
@@ -148,10 +171,22 @@ describe('dungeon log i18n', () => {
         for (const lang of ['en', 'es', 'ja']) {
             it(lang, () => {
                 const tree = pack(lang);
-                const missing = keys.filter(key => typeof resolve(tree, key) !== 'string');
+                const missing = keys.filter(
+                    key =>
+                        typeof resolve(tree, key) !== 'string' &&
+                        !(lang !== 'en' && AWAITING_TRANSLATION.has(key)),
+                );
                 expect(missing).toEqual([]);
             });
         }
+
+        it('awaits translation only for keys the engine still emits and English has', () => {
+            const en = pack('en');
+            const stale = [...AWAITING_TRANSLATION].filter(
+                key => !keys.includes(key) || typeof resolve(en, key) !== 'string',
+            );
+            expect(stale).toEqual([]);
+        });
     });
 
     it('re-renders history in the language chosen at RENDER time, not at log time', () => {

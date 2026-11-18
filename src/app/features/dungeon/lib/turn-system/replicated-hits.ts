@@ -60,6 +60,8 @@ export function replicatedHitsFromResults(
                     : undefined,
             heal: result.healed && result.healed > 0 ? result.healed : undefined,
         };
+        // A team cure (Heal Bell, Healing Wish): gone on every copy.
+        if (result.cured?.length) hit.cured = [...result.cured];
         if (!target) {
             hit.targetEscortId = result.targetId;
         } else if (target.isRemotePeer) {
