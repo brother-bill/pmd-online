@@ -39,7 +39,7 @@ registry row, a recipe and a learn source.
 - **Docs.** Doc 53: the §15 "New art" paragraph and two scroll-cycle lines.
   The art order's intro and its delivered section now say it is wired.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Footprints.** The art order says "up to about 28 px is one tile, wider is
   two". At 2/3 a 31 to 34 px piece draws 21 to 23 px wide. That breaks the
