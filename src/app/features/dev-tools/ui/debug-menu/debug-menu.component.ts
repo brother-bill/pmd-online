@@ -44,6 +44,7 @@ import { poolUsage } from '../../../../shared/lib/items/storage-pools';
 import { DebugAssetMapComponent } from './debug-asset-map.component';
 import { DebugAssetGalleryComponent } from './debug-asset-gallery.component';
 import { DebugZoneBrowserComponent } from './debug-zone-browser.component';
+import { DebugFurniture3dPanelComponent } from './debug-furniture-3d-panel.component';
 import { DebugGardenPanelComponent } from './debug-garden-panel.component';
 import { zoneDevToolsOpen } from '../../../town/scenes/zone/enter-zone';
 import { AssetGalleryService } from '../../services/gallery/asset-gallery.service';
@@ -192,6 +193,7 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
         DebugAssetGalleryComponent,
         DebugZoneBrowserComponent,
         DebugGardenPanelComponent,
+        DebugFurniture3dPanelComponent,
         SpriteViewerEntryComponent,
         SaveSlotsDevRowComponent,
         LibGameButtonDirective,
@@ -377,6 +379,10 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                          once, in the 2D plot and the 3D camp alike. -->
                     <h4 class="debug-subsection">{{ t('devTools.home.gardenLive') }}</h4>
                     <app-debug-garden-panel />
+                    <!-- Every furniture row's 3D draw in a room and a yard, for
+                         the operator making models/<id>.glb files. -->
+                    <h4 class="debug-subsection">{{ t('devTools.home.furniture3d') }}</h4>
+                    <app-debug-furniture-3d-panel />
                 </section>
 
                 <!-- Spinda's Café (#4264 item 13): only while the café is the

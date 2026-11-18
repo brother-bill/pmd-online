@@ -16519,7 +16519,8 @@
             "plant": "Plant a starter garden (needs the plot open)",
             "advanceDay": "Advance the garden one day",
             "sleep": "Sleep a night (once per real day)",
-            "gardenLive": "Garden (live)"
+            "gardenLive": "Garden (live)",
+            "furniture3d": "Furniture in 3D"
         },
         "cafe": {
             "unlock": "Unlock everything (top level, every dish, layout, record and cosmetic)",
@@ -16606,6 +16607,51 @@
             "not-in-dungeon": "Only on a dungeon floor.",
             "no-run": "No run is active.",
             "boss-floor": "Already on the boss floor."
+        },
+        "furniture3d": {
+            "group": "Furniture in 3D",
+            "show": "Show how every furniture row draws in 3D",
+            "hide": "Hide the furniture list",
+            "missingOnly": "Missing a model only",
+            "list": "Furniture rows",
+            "count": "{{shown}} listed · {{missing}} of {{rows}} rows missing a model ({{awaiting}} with a slot waiting on its file) · {{modeled}} modeled · {{flat}} draw flat · {{emissive}} glow at night",
+            "row": "{{name}} — room: {{room}} · yard: {{yard}}",
+            "rowGlows": "{{name}} — room: {{room}} · yard: {{yard}} · glows at night",
+            "kind": {
+                "box": "box",
+                "turnaround": "turnaround",
+                "card": "card",
+                "floorDecal": "floor decal",
+                "wallDecal": "wall decal"
+            },
+            "bed": {
+                "flower": "flower stages",
+                "crop": "crop stages"
+            },
+            "place": {
+                "room": "Room",
+                "roomViaYard": "Room (its yard slot)",
+                "yard": "Yard"
+            },
+            "draw": {
+                "notPlaced": "never placed",
+                "model": "model",
+                "modelTiered": "model (tiered)",
+                "pending": "{{picture}}, model pending",
+                "garden": "{{bed}} {{shipped}}/{{total}} shipped",
+                "noSlot": "{{picture}}, no model slot"
+            },
+            "status": {
+                "shipped": "shipped",
+                "shippedTiered": "shipped, one file a tier",
+                "placeholder": "placeholder, no file yet"
+            },
+            "detail": {
+                "slot": "{{place}}: models/{{id}}.glb, {{status}}",
+                "stage": "{{place}}, {{stage}}: models/{{id}}.glb, {{status}}",
+                "meanwhile": "Draws as a {{picture}} until the model is in",
+                "draw": "{{place}}: {{draw}}"
+            }
         }
     }
 }
