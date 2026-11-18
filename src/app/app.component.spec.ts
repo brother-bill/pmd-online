@@ -86,16 +86,16 @@ describe('AppComponent', () => {
 
     /*
      * What `e2e/tests/app-loads.spec.ts` held before it was demoted: the tab
-     * says "pmd-online" and the page mounts the app. Every cold-boot e2e spec
+     * says "PMD Online" and the page mounts the app. Every cold-boot e2e spec
      * still waits for `app-root` and `__pmdTestApi` in `openApp`, so the load
      * itself stays proven there; the title is a static line of the shell.
      */
-    it('ships an index.html titled pmd-online that mounts app-root', () => {
+    it('ships an index.html titled PMD Online that mounts app-root', () => {
         // Specs execute in Node, so reach `process` via globalThis — a bare
         // `process` fails the browser bundle step.
         const cwd = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
         const html = readFileSync(join(cwd, 'src/index.html'), 'utf8');
-        expect(html).toMatch(/<title>pmd-online<\/title>/);
+        expect(html).toMatch(/<title>PMD Online<\/title>/);
         expect(html).toContain('<app-root></app-root>');
     });
 
