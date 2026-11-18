@@ -510,7 +510,8 @@ Ownership is read from the bag **and** storage, as the can's is
   (`shop.config.spec.ts` walks one cycle and sees them all). The content
   ticket raised it to 5 a day when §10's pieces took the pool from 24 scroll
   recipes to 55, which keeps a cycle near eleven days rather than nineteen.
-  v2's 126 scroll recipes make that cycle about twenty-six days (§15).
+  v2's 126 scroll recipes made that cycle about twenty-six days, and its
+  wired art order's 198 make it about forty (§15).
 - **Ownership** of the table reads bag, storage and every placed room
   (`isFurniturePlaced`); a tool reads bag and storage.
 - **Every station, not just the table (2026-10-05, §13 Q2).** The shelf
@@ -1422,11 +1423,15 @@ least six and two kinds of thing:
   now names its recipe in `earnedBy` (`craft:<id>`), so the wardrobe says
   which station makes it.
 - `BALANCE.crafting.workshopScrolls` stays 5, so a shelf cycle is about
-  twenty-six days. Eight was tried and overflowed the Workshop shelf's first
+  forty days with the art order wired. Eight was tried and overflowed the Workshop shelf's first
   page of twelve cells, so raising it waits on that shelf paging. Haul
   discovery (§2.1) still teaches themed scrolls on clears.
 
-**New art** for statues, decorations, cosmetics and power-ups that do not
-exist yet is ordered in `docs/handoffs/2026-11-18-crafting-art-order.md`.
-Those rows get recipes in a follow-up, once their art is live.
+**New art** for statues, decorations, cosmetics and power-ups was ordered in
+`docs/handoffs/2026-11-18-crafting-art-order.md` and is now wired: 51 craft-only
+furniture rows (its 33 pieces, the sixteen starter tents, the juice press and
+the signal tile), stone, paper and dye, eight power-ups, ten Wardrobe looks and
+72 recipes, 206 in all and 198 from scrolls. Its story and rank learn sources
+do not exist yet, so those recipes are scrolls for now. Stone is a haul find in
+rock, cave, mountain and ruin dungeons.
 

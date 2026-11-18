@@ -44,7 +44,11 @@ if (!category || !CATEGORIES.includes(category)) {
 const MANIFEST_URL = `https://assets.tahatime.com/${category}/manifest.json`;
 const OUT = join(import.meta.dirname, `../src/testing/fixtures/${category}-manifest.json`);
 
-const manifest: SheetManifest = await fetch(MANIFEST_URL).then(res => {
+// The edge caches the manifest for hours and serves a stale copy on a hit
+// (a 438-sheet copy while the origin held 474, 2026-11-18), so ask past it.
+const manifest: SheetManifest = await fetch(`${MANIFEST_URL}?fresh=${Date.now()}`, {
+    cache: 'no-store',
+}).then(res => {
     if (!res.ok) throw new Error(`${MANIFEST_URL} → HTTP ${res.status}`);
     return res.json() as Promise<SheetManifest>;
 });

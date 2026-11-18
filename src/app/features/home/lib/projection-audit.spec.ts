@@ -514,7 +514,7 @@ describe('the box candidates (doc 58 §2.4)', () => {
     const all = Object.values(FURNITURE_REGISTRY);
     const candidates = all.filter(isBoxCandidate).map(def => def.id);
 
-    it("are the doc's 42 current box rows after stump turnarounds", () => {
+    it("are the doc's 42 current box rows after stump turnarounds, and crafting v2's four", () => {
         expect(candidates.sort()).toEqual(
             [
                 ...['chest', 'chest_open', 'storage_box', 'crate', 'extra_crates', 'winter_present'],
@@ -526,6 +526,7 @@ describe('the box candidates (doc 58 §2.4)', () => {
                 ...['crafting_table', 'stove', 'kitchen_stove_small', 'kitchen_counter', 'kitchen_fridge'],
                 ...['kitchen_microwave', 'bath_sink', 'fireplace', 'extra_fireplace_small', 'aquarium'],
                 ...['arcade_cabinet', 'piano_upright', 'market_stall'],
+                ...['apple_display', 'gummi_jar_shelf', 'kecleon_wares_crate', 'treasure_chest_deluxe'],
             ].sort(),
         );
     });

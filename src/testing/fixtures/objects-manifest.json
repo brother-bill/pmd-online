@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 441,
+    "count": 474,
     "frame_ms": null,
     "sheets": [
         {
@@ -8588,6 +8588,666 @@
             "flip_hint": false,
             "notes": [
                 "PixelLab 2026-11-18, styled after House_Normal"
+            ]
+        },
+        {
+            "key": "Apple_Display.None",
+            "name": "Apple_Display",
+            "suffix": "None",
+            "image": "Apple_Display.None.png",
+            "json": "Apple_Display.None.json",
+            "width": 33,
+            "height": 37,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 33,
+            "frame_height": 37,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Chimecho_Bell_Stand.None",
+            "name": "Chimecho_Bell_Stand",
+            "suffix": "None",
+            "image": "Chimecho_Bell_Stand.None.png",
+            "json": "Chimecho_Bell_Stand.None.json",
+            "width": 22,
+            "height": 35,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 22,
+            "frame_height": 35,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Dojo_Dummy.None",
+            "name": "Dojo_Dummy",
+            "suffix": "None",
+            "image": "Dojo_Dummy.None.png",
+            "json": "Dojo_Dummy.None.json",
+            "width": 31,
+            "height": 36,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 31,
+            "frame_height": 36,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Expedition_Map_Wall.None",
+            "name": "Expedition_Map_Wall",
+            "suffix": "None",
+            "image": "Expedition_Map_Wall.None.png",
+            "json": "Expedition_Map_Wall.None.json",
+            "width": 42,
+            "height": 31,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 42,
+            "frame_height": 31,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Explorer_Campfire_Set.None",
+            "name": "Explorer_Campfire_Set",
+            "suffix": "None",
+            "image": "Explorer_Campfire_Set.None.png",
+            "json": "Explorer_Campfire_Set.None.json",
+            "width": 42,
+            "height": 39,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 42,
+            "frame_height": 39,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Guild_Banner_Wigglytuff.None",
+            "name": "Guild_Banner_Wigglytuff",
+            "suffix": "None",
+            "image": "Guild_Banner_Wigglytuff.None.png",
+            "json": "Guild_Banner_Wigglytuff.None.json",
+            "width": 34,
+            "height": 36,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 34,
+            "frame_height": 36,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Guild_Lantern.None",
+            "name": "Guild_Lantern",
+            "suffix": "None",
+            "image": "Guild_Lantern.None.png",
+            "json": "Guild_Lantern.None.json",
+            "width": 20,
+            "height": 38,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 20,
+            "frame_height": 38,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Gummi_Jar_Shelf.None",
+            "name": "Gummi_Jar_Shelf",
+            "suffix": "None",
+            "image": "Gummi_Jar_Shelf.None.png",
+            "json": "Gummi_Jar_Shelf.None.json",
+            "width": 38,
+            "height": 33,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 38,
+            "frame_height": 33,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Kangaskhan_Rock.None",
+            "name": "Kangaskhan_Rock",
+            "suffix": "None",
+            "image": "Kangaskhan_Rock.None.png",
+            "json": "Kangaskhan_Rock.None.json",
+            "width": 33,
+            "height": 38,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 33,
+            "frame_height": 38,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Kecleon_Wares_Crate.None",
+            "name": "Kecleon_Wares_Crate",
+            "suffix": "None",
+            "image": "Kecleon_Wares_Crate.None.png",
+            "json": "Kecleon_Wares_Crate.None.json",
+            "width": 32,
+            "height": 35,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 32,
+            "frame_height": 35,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Outlaw_Board.None",
+            "name": "Outlaw_Board",
+            "suffix": "None",
+            "image": "Outlaw_Board.None.png",
+            "json": "Outlaw_Board.None.json",
+            "width": 61,
+            "height": 57,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 61,
+            "frame_height": 57,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Pelipper_Post_Box.None",
+            "name": "Pelipper_Post_Box",
+            "suffix": "None",
+            "image": "Pelipper_Post_Box.None.png",
+            "json": "Pelipper_Post_Box.None.json",
+            "width": 31,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 31,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Spinda_Juice_Bar.None",
+            "name": "Spinda_Juice_Bar",
+            "suffix": "None",
+            "image": "Spinda_Juice_Bar.None.png",
+            "json": "Spinda_Juice_Bar.None.json",
+            "width": 38,
+            "height": 39,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 38,
+            "frame_height": 39,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Statue_Chatot.None",
+            "name": "Statue_Chatot",
+            "suffix": "None",
+            "image": "Statue_Chatot.None.png",
+            "json": "Statue_Chatot.None.json",
+            "width": 23,
+            "height": 39,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 23,
+            "frame_height": 39,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Statue_Chikorita.None",
+            "name": "Statue_Chikorita",
+            "suffix": "None",
+            "image": "Statue_Chikorita.None.png",
+            "json": "Statue_Chikorita.None.json",
+            "width": 23,
+            "height": 35,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 23,
+            "frame_height": 35,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Statue_Cyndaquil.None",
+            "name": "Statue_Cyndaquil",
+            "suffix": "None",
+            "image": "Statue_Cyndaquil.None.png",
+            "json": "Statue_Cyndaquil.None.json",
+            "width": 27,
+            "height": 31,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 27,
+            "frame_height": 31,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Statue_Eevee.None",
+            "name": "Statue_Eevee",
+            "suffix": "None",
+            "image": "Statue_Eevee.None.png",
+            "json": "Statue_Eevee.None.json",
+            "width": 24,
+            "height": 33,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 33,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Statue_Groudon.None",
+            "name": "Statue_Groudon",
+            "suffix": "None",
+            "image": "Statue_Groudon.None.png",
+            "json": "Statue_Groudon.None.json",
+            "width": 34,
+            "height": 38,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 34,
+            "frame_height": 38,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Statue_Jirachi.None",
+            "name": "Statue_Jirachi",
+            "suffix": "None",
+            "image": "Statue_Jirachi.None.png",
+            "json": "Statue_Jirachi.None.json",
+            "width": 30,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 30,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Statue_Lugia.None",
+            "name": "Statue_Lugia",
+            "suffix": "None",
+            "image": "Statue_Lugia.None.png",
+            "json": "Statue_Lugia.None.json",
+            "width": 39,
+            "height": 36,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 39,
+            "frame_height": 36,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Statue_Manaphy.None",
+            "name": "Statue_Manaphy",
+            "suffix": "None",
+            "image": "Statue_Manaphy.None.png",
+            "json": "Statue_Manaphy.None.json",
+            "width": 28,
+            "height": 33,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 28,
+            "frame_height": 33,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Statue_Pikachu.None",
+            "name": "Statue_Pikachu",
+            "suffix": "None",
+            "image": "Statue_Pikachu.None.png",
+            "json": "Statue_Pikachu.None.json",
+            "width": 28,
+            "height": 34,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 28,
+            "frame_height": 34,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Statue_Piplup.None",
+            "name": "Statue_Piplup",
+            "suffix": "None",
+            "image": "Statue_Piplup.None.png",
+            "json": "Statue_Piplup.None.json",
+            "width": 22,
+            "height": 30,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 22,
+            "frame_height": 30,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Statue_Riolu.None",
+            "name": "Statue_Riolu",
+            "suffix": "None",
+            "image": "Statue_Riolu.None.png",
+            "json": "Statue_Riolu.None.json",
+            "width": 24,
+            "height": 35,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 35,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Statue_Totodile.None",
+            "name": "Statue_Totodile",
+            "suffix": "None",
+            "image": "Statue_Totodile.None.png",
+            "json": "Statue_Totodile.None.json",
+            "width": 22,
+            "height": 34,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 22,
+            "frame_height": 34,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Statue_Wigglytuff.None",
+            "name": "Statue_Wigglytuff",
+            "suffix": "None",
+            "image": "Statue_Wigglytuff.None.png",
+            "json": "Statue_Wigglytuff.None.json",
+            "width": 25,
+            "height": 39,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 25,
+            "frame_height": 39,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Treasure_Chest_Deluxe.None",
+            "name": "Treasure_Chest_Deluxe",
+            "suffix": "None",
+            "image": "Treasure_Chest_Deluxe.None.png",
+            "json": "Treasure_Chest_Deluxe.None.json",
+            "width": 32,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Trophy_Bronze.None",
+            "name": "Trophy_Bronze",
+            "suffix": "None",
+            "image": "Trophy_Bronze.None.png",
+            "json": "Trophy_Bronze.None.json",
+            "width": 28,
+            "height": 34,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 28,
+            "frame_height": 34,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Trophy_Diamond.None",
+            "name": "Trophy_Diamond",
+            "suffix": "None",
+            "image": "Trophy_Diamond.None.png",
+            "json": "Trophy_Diamond.None.json",
+            "width": 28,
+            "height": 33,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 28,
+            "frame_height": 33,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Trophy_Gold.None",
+            "name": "Trophy_Gold",
+            "suffix": "None",
+            "image": "Trophy_Gold.None.png",
+            "json": "Trophy_Gold.None.json",
+            "width": 30,
+            "height": 34,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 30,
+            "frame_height": 34,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Trophy_Master.None",
+            "name": "Trophy_Master",
+            "suffix": "None",
+            "image": "Trophy_Master.None.png",
+            "json": "Trophy_Master.None.json",
+            "width": 30,
+            "height": 39,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 30,
+            "frame_height": 39,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Trophy_Silver.None",
+            "name": "Trophy_Silver",
+            "suffix": "None",
+            "image": "Trophy_Silver.None.png",
+            "json": "Trophy_Silver.None.json",
+            "width": 28,
+            "height": 34,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 28,
+            "frame_height": 34,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Wonder_Tile_Plinth.None",
+            "name": "Wonder_Tile_Plinth",
+            "suffix": "None",
+            "image": "Wonder_Tile_Plinth.None.png",
+            "json": "Wonder_Tile_Plinth.None.json",
+            "width": 28,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 28,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, crafting v2 art order"
             ]
         }
     ]

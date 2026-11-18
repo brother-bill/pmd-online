@@ -15,12 +15,13 @@ import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY, getFurnitureDef } from './furnit
 import { ITEM_REGISTRY, WATERING_CAN_ID, getItemDef } from './item-registry';
 import { WORKSHOP_MATERIALS, scrollWareId, scrollWareRecipe } from './shops/shop.config';
 import { spendPlan } from '../lib/craft-resolver/craft-resolver';
-import { CRAFT_CATEGORIES, craftCategory, isNeverCraftable } from '../lib/craft-resolver/craft-catalog';
+import { CRAFT_CATEGORIES, craftCategory, isNeverCraftable, materialSources } from '../lib/craft-resolver/craft-catalog';
 import { FISHING_PRIZES } from './fishing/fishing.config';
 import { RANK_TIERS } from './rank.config';
 import { firstClearItem } from '../lib/rank/rank-engine';
 import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';
 import { landedArt } from '../../../testing/front-redraw';
+import { CRAFTING_V2_PIECES, STARTER_TENT_IDS } from '../../../testing/crafting-v2-art';
 
 /**
  * The crafting recipe table (doc 53 §3.1): every id it names is real, and
@@ -48,9 +49,10 @@ describe('craft-recipes.config', () => {
 
     it('ships the refining steps, every crafting tool, the crafted stations and v2\'s power-ups', () => {
         const refining = CRAFT_RECIPES.filter(recipe => getItemDef(recipe.output.id)?.category === 'material');
-        // Six steps, and v2's second way to string (from plant fiber).
+        // Six steps, v2's second way to string (from plant fiber), and its
+        // paper and dye.
         expect(refining.map(recipe => recipe.id).sort())
-            .toEqual(['cloth', 'glass', 'iron_ingot', 'nails', 'plank', 'string', 'string_fiber']);
+            .toEqual(['cloth', 'dye', 'glass', 'iron_ingot', 'nails', 'paper', 'plank', 'string', 'string_fiber']);
         const tools = Object.values(ITEM_REGISTRY)
             .filter(def => def.category === 'tool' && def.id !== WATERING_CAN_ID)
             .map(def => def.id)
@@ -150,11 +152,13 @@ describe('craft-recipes.config', () => {
     it('makes its wardrobe pieces, and leaves the café\'s earned pieces to the café', () => {
         const wearables = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'accessory');
         // Four made for crafting (doc 53 §10), fourteen taken off the
-        // Wardrobe shelf in v2 (doc 53 §15).
+        // Wardrobe shelf in v2 (doc 53 §15), and the art order's ten.
         expect(wearables.map(recipe => recipe.output.id).sort()).toEqual([
-            'bandana-head', 'beanie', 'bell-collar', 'cloth-scarf', 'clover-pin', 'feather-headband',
-            'feather-pin', 'flower-crown', 'flower-lei', 'goggles', 'knit-beanie', 'leaf-hat', 'neck-bandana',
-            'pith-helmet', 'round-glasses', 'scarf-red', 'scarf-striped', 'shell-necklace',
+            'bandana-head', 'beanie', 'bell-collar', 'cloth-scarf', 'clover-pin', 'defense-scarf-look',
+            'explorer-hat', 'feather-headband', 'feather-pin', 'flower-crown', 'flower-lei', 'goggles',
+            'guild-badge', 'insomniscope-look', 'knit-beanie', 'leaf-hat', 'neck-bandana', 'pecha-scarf-look',
+            'pith-helmet', 'power-band-look', 'ribbon-bow', 'round-glasses', 'scarf-red', 'scarf-striped',
+            'shell-necklace', 'special-band-look', 'xray-specs-look', 'zinc-band-look',
         ]);
         for (const recipe of wearables) {
             expect(recipe.id, recipe.id).toBe(recipe.output.id.replace(/-/g, '_'));
@@ -423,6 +427,40 @@ describe('craft-recipes.config', () => {
             for (const tier of RANK_TIERS) for (const reward of tier.rewardItems) rewards.add(reward.itemId);
             expect(rewards.size).toBeGreaterThan(2);
             for (const id of rewards) expect(isNeverCraftable(id), id).toBe(true);
+        });
+
+        it('wires the art order: one recipe a piece, on the station it names, each a scroll for now', () => {
+            // docs/handoffs/2026-11-18-crafting-art-order.md. Its story and
+            // rank learn sources (Lugia, Jirachi, Manaphy, Groudon, the five
+            // trophies, the guild badge) do not exist yet, so all are scrolls.
+            const station = (id: string) => getCraftRecipe(id)?.station;
+            for (const { id } of CRAFTING_V2_PIECES) {
+                expect(getCraftRecipe(id)?.output, id).toEqual({ kind: 'furniture', id, qty: 1 });
+                expect(getCraftRecipe(id)?.learn, id).toBe('scroll');
+            }
+            for (const id of [...STARTER_TENT_IDS, 'cafe_juice_press', 'tile_signal']) {
+                expect(getCraftRecipe(id)?.output.id, id).toBe(id);
+            }
+            for (const id of CRAFTING_V2_PIECES.map(piece => piece.id).filter(id => id.startsWith('statue_'))) {
+                expect(station(id), id).toBe('potter');
+                expect(getCraftRecipe(id)!.tools, id).toEqual(['chisel']);
+            }
+            for (const id of ['trophy_bronze', 'trophy_silver', 'trophy_gold', 'trophy_diamond', 'trophy_master']) {
+                expect(station(id), id).toBe('anvil');
+            }
+            for (const id of STARTER_TENT_IDS) expect(station(id), id).toBe('sewing');
+            expect(getCraftRecipe('stick')!.output).toEqual({ kind: 'item', id: 'stick', qty: 5 });
+            expect(getCraftRecipe('dye')!.output).toEqual({ kind: 'item', id: 'dye', qty: 4 });
+            for (const id of ['pecha_scarf_look', 'xray_specs_look', 'guild_badge', 'ribbon_bow']) {
+                expect(getCraftRecipe(id)?.output.kind, id).toBe('accessory');
+            }
+        });
+
+        it('hauls stone in rock, cave and mountain, and in ruins less often', () => {
+            const haul = materialSources('stone').find(source => source.kind === 'haul');
+            expect(haul && haul.kind === 'haul' && [...haul.tags].sort()).toEqual(['cave', 'mountain', 'rock', 'ruin']);
+            expect(materialSources('paper')).toEqual([{ kind: 'craft', stations: ['loom'] }]);
+            expect(materialSources('dye')).toEqual([{ kind: 'craft', stations: ['potter'] }]);
         });
 
         it('teaches every v2 recipe from a scroll, themed on a biome that hauls one of its inputs', () => {

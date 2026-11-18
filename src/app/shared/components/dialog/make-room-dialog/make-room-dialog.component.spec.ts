@@ -53,7 +53,7 @@ function render(
             itemId: i === 0 ? 'oran_berry' : `filler_${i}`,
             qty: i === 0 ? 4 : 1,
         })),
-        storage: opts.storage ?? [{ itemId: 'stone', qty: TIER1.storageCap }],
+        storage: opts.storage ?? [{ itemId: 'rubble', qty: TIER1.storageCap }],
     });
     const closed: unknown[] = [];
 
@@ -238,7 +238,7 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         it("shows only Kangaskhan's counter and rows for a berry with nowhere to go", async () => {
             const { fixture } = render(ONE, {
                 storage: [
-                    { itemId: 'stone', qty: TIER1.storageCap },
+                    { itemId: 'rubble', qty: TIER1.storageCap },
                     { itemId: CHAIR.id, qty: 3 },
                 ],
             });
@@ -251,7 +251,7 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
                 transStub.instant('capacity.aria.kangaskhan', { used: TIER1.storageCap, max: TIER1.storageCap }),
             );
             // Throwing a chair away would free no room for a berry.
-            expect(storageNames(fixture)).toEqual(['stone']);
+            expect(storageNames(fixture)).toEqual(['rubble']);
         });
 
         it("lands a chair in home storage while Kangaskhan's limit is full", async () => {
