@@ -1212,7 +1212,8 @@ describe('StorageDialogComponent', () => {
                     ['all', ROWS.map(row => row.itemId)],
                     ['dungeon', ['oran_berry', 'reviver_seed']],
                     ['held', ['power_band']],
-                    ['crafting', ['wood', 'chisel', 'watering_can', 'reviver_seed']],
+                    // The Oran Berry is a recipe input since crafting v2's berry baskets.
+                    ['crafting', ['oran_berry', 'wood', 'chisel', 'watering_can', 'reviver_seed']],
                     ['furniture', ['stump_chair', 'garden_sunflower', 'watering_can']],
                 ] as const) {
                     filter(el, kind);

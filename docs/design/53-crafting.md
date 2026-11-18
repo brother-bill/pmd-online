@@ -510,7 +510,7 @@ Ownership is read from the bag **and** storage, as the can's is
   (`shop.config.spec.ts` walks one cycle and sees them all). The content
   ticket raised it to 5 a day when §10's pieces took the pool from 24 scroll
   recipes to 55, which keeps a cycle near eleven days rather than nineteen.
-  v2 raised it to 8 for 126 scroll recipes, a sixteen-day cycle (§15).
+  v2's 126 scroll recipes make that cycle about twenty-six days (§15).
 - **Ownership** of the table reads bag, storage and every placed room
   (`isFurniturePlaced`); a tool reads bag and storage.
 - **Every station, not just the table (2026-10-05, §13 Q2).** The shelf
@@ -1421,8 +1421,10 @@ least six and two kinds of thing:
   Wardrobe-shelf pieces left their counters for their recipes. Each of the 14
   now names its recipe in `earnedBy` (`craft:<id>`), so the wardrobe says
   which station makes it.
-- `BALANCE.crafting.workshopScrolls` went from 5 to 8, so a shelf cycle is
-  sixteen days.
+- `BALANCE.crafting.workshopScrolls` stays 5, so a shelf cycle is about
+  twenty-six days. Eight was tried and overflowed the Workshop shelf's first
+  page of twelve cells, so raising it waits on that shelf paging. Haul
+  discovery (§2.1) still teaches themed scrolls on clears.
 
 **New art** for statues, decorations, cosmetics and power-ups that do not
 exist yet is ordered in `docs/handoffs/2026-11-18-crafting-art-order.md`.

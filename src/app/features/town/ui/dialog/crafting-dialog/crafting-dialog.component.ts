@@ -560,10 +560,11 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 opacity: 0.85;
             }
 
+            /* Padding clears the 5px inset focus ring (dialog-focus-indicator.spec.ts). */
             .step {
                 min-width: 32px;
                 min-height: 32px;
-                padding: 2px 6px;
+                padding: 6px 10px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }
