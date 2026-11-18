@@ -230,8 +230,9 @@ the wiring still to do: `docs/handoffs/2026-11-18-flower-growing-v2.md`.
   that breeds or clones gives a radiant seed (genes `'222+'`), a trait drawn
   with a sparkle (2D) and a gold ring (3D), with its own Ledger entry.
 - **Friends' water** raises tonight's chance (the owner applies it).
-- **Weeds** sprout beside a flower left dry; pulling them pays Plant Fiber
-  and sometimes a Lucky Clover.
+- **Weeds** sprout beside a flower left dry; pulling them pays Plant Fiber.
+  Now and then the patch that comes up is a **clover patch**, drawn with a
+  four-leaf clover in it, and pulling that one pays a Lucky Clover too.
 - **Compost** speeds a seed, sprout or bud one stage, once a day.
 - **Residents help**: Grass types water, Bug types pollinate, Combee leaves
   Honey beside a full bed.
@@ -249,6 +250,10 @@ the wiring still to do: `docs/handoffs/2026-11-18-flower-growing-v2.md`.
   recipe. Only the rose and the lavender are sold; the other first seeds
   wait on their systems. Drawing the strips and posing the models is the
   next ticket (`docs/handoffs/2026-11-18-flowers-v2-data.md`).
+- **Flower crafts** (2026-11-18, `docs/handoffs/2026-11-18-flower-crafts.md`):
+  picked blooms make a Bouquet and a Wreath (two looks each) and the Bloom
+  Crown; a Lucky Clover makes a **Lucky Charm**, which nudges every breed
+  roll up a little while it is in the bag, under the same cap.
 
 ## 3. Where the art comes from
 
