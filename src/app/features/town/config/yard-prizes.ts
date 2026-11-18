@@ -6,15 +6,16 @@
  * from a game you can also play against an NPC, so anything on this wall
  * that touched power would be a power slider with a daily quest attached.
  *
- * Three kinds, all of them things you take back to other people:
- * - `furniture` — a `table:` home object (doc 22) that opens the SAME table
- *   lobby the yard's props do, so a prize you buy is a place to play.
+ * Two kinds, both of them things you take back to other people:
+ * - `furniture` — a home piece (doc 22). The three tables are `table:`
+ *   objects that open the SAME lobby the yard's props do, so a prize you buy
+ *   is a place to play; the rest are prize-only pieces nothing else hands out
+ *   (doc 43 §1.3).
  * - `phrase` — a quick-chat line, which is the only thing the chat system
  *   (T1) lets a player say that they did not have yesterday.
- * - `title` — a tag beside your team name.
  */
 
-export type YardPrizeKind = 'furniture' | 'phrase' | 'title';
+export type YardPrizeKind = 'furniture' | 'phrase';
 
 export interface YardPrize {
     id: string;
@@ -26,13 +27,15 @@ export interface YardPrize {
     /** Play tickets. */
     cost: number;
     /**
-     * `furniture` only: the game id its `table:` object opens. The home
-     * object and the yard prop are the same lobby with different scenery.
+     * A table only: the game id its `table:` object opens. The home object
+     * and the yard prop are the same lobby with different scenery. Absent on
+     * a piece that is not a table.
      */
     gameId?: string;
     /**
      * `furniture` only: the `FURNITURE_REGISTRY` row the prize hands over.
-     * Its `table` names the same game as `gameId` (yard-prizes.spec.ts).
+     * Its `table` names the same game as `gameId`, or none when `gameId` is
+     * absent (yard-prizes.spec.ts).
      */
     furnitureId?: string;
     /**
@@ -95,37 +98,41 @@ export const YARD_PRIZES: readonly YardPrize[] = [
         phraseId: 'social.rematch',
     },
     {
-        id: 'yard-title-regular',
-        kind: 'title',
-        nameKey: 'story.yard.prize.title-regular.name',
-        blurbKey: 'story.yard.prize.title-regular.blurb',
+        id: 'yard-piece-bidoof-plaque',
+        kind: 'furniture',
+        nameKey: 'story.yard.prize.bidoof-plaque.name',
+        blurbKey: 'story.yard.prize.bidoof-plaque.blurb',
         cost: 12,
+        furnitureId: 'bidoof_plaque',
     },
     {
-        id: 'yard-title-good-sport',
-        kind: 'title',
-        nameKey: 'story.yard.prize.title-good-sport.name',
-        blurbKey: 'story.yard.prize.title-good-sport.blurb',
+        id: 'yard-piece-fish-mount',
+        kind: 'furniture',
+        nameKey: 'story.yard.prize.fish-mount.name',
+        blurbKey: 'story.yard.prize.fish-mount.blurb',
+        cost: 15,
+        furnitureId: 'fish_mount',
+    },
+    {
+        id: 'yard-piece-lantern-stone',
+        kind: 'furniture',
+        nameKey: 'story.yard.prize.lantern-stone.name',
+        blurbKey: 'story.yard.prize.lantern-stone.blurb',
+        cost: 20,
+        furnitureId: 'lantern_stone',
+    },
+    {
+        id: 'yard-piece-punching-bag',
+        kind: 'furniture',
+        nameKey: 'story.yard.prize.punching-bag.name',
+        blurbKey: 'story.yard.prize.punching-bag.blurb',
         cost: 24,
+        furnitureId: 'punching_bag',
     },
 ];
 
 export function getYardPrize(id: string): YardPrize | undefined {
     return YARD_PRIZES.find(prize => prize.id === id);
-}
-
-/**
- * Kinds the wall can hand over today. A `title` has nowhere to go yet:
- * nothing in the game grants, stores or shows a title (doc 19 §4's player
- * card carries no slot for one), and taking tickets for a receipt with
- * nothing behind it is the bug `fishing-prizes-placeable.spec.ts` guards the
- * pond against. So the wall lists titles, priced, and says they are not on
- * sale — until a title has an owner, at which point this set grows.
- */
-const KINDS_ON_SALE: ReadonlySet<YardPrizeKind> = new Set<YardPrizeKind>(['furniture', 'phrase']);
-
-export function yardPrizeOnSale(prize: YardPrize): boolean {
-    return KINDS_ON_SALE.has(prize.kind);
 }
 
 /**

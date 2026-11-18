@@ -176,7 +176,9 @@ dear. Unprompted." "…Financially, that is a catastrophe." "I have filed it
 as a credit. I decided." The gating is backwards: the fund and the jar
 belong to the Bidoof who was refused and chose to invest, but that exchange
 fires on **take** (doc 60 §7 R1 reported this on 2026-10-13; it is still
-there). Mew's quiz also asks what Bidoof called the treasure, which is the
+there). _(Fixed 2026-11-18: that exchange fires on `refuse`, Chansey's
+third line is "Form 12-C, dear: a credit. Filed.", and `take` has its own
+exchange, Persian and green Kecleon on the robbed Bidoof.)_ Mew's quiz also asks what Bidoof called the treasure, which is the
 one place the game later remembers this scene.
 
 ### §1.5 Team Alakazam
@@ -589,7 +591,7 @@ has never met Mewtwo can get the template because the host has.
 | The square's cold open asks "Is your name Anthony?" | doc 13's Act 1 table, doc 60 §2 (the Partner's grudge is Anthony) | Retired 2026-10-13; the question belongs to Snubbull; the Partner never says the word | Docs 13 and 60. The Partner's grudge now exists only in the bible |
 | Mewtwo says "small one"; Lugia's last line is "…Listen." | doc 60 §6 C4, C5 | `mewtwo.hook.1` has no "small one"; `lugia.aftermath.6` is the Partner's line and has no "Listen" (fixed 2026-10-14, `ec63d3c9`) | Doc 60 |
 | Mewtwo is "the Keeper, Act 1 end" | doc 60 §3 | Lugia is the act finale (doc 13, doc 15, the code) | Doc 60 |
-| `bidoof-business-partner` fires on `take` | `hub-chatter.ts:607` | The fund and jar are the refused Bidoof's; doc 60 R1 says flip it | Code (a known bug, 19 days old) |
+| `bidoof-business-partner` fires on `take` | `hub-chatter.ts:607` | The fund and jar are the refused Bidoof's; doc 60 R1 says flip it | Code (a known bug, 19 days old). **Fixed 2026-11-18**: it fires on `refuse`, and `bidoof-savings-taken` is the `take` entry |
 | The hero renders as "You"; no `{{partner}}` interpolation | doc 13 §13, doc 14 §1 gap table | Both shipped; every Act 1 line interpolates | Docs 13 and 14 |
 | Munchlax is the Play Together station, Xatu runs the quiz tent | doc 20 §4.1, doc 13 §10 | Chimecho runs Play Together, Munchlax the yard, Wobbuffet the quiz, Xatu the appraisal | Docs 13 and 20 |
 | The first wrongness posting needs "dungeon 6 unlocked" | doc 15 A1-8 | The campaign gates it on `act1.vignette-bell` (Mt. Blaze cleared) because the gate union cannot say "unlocked"; the board keeps its own index check | Both are true at once; the doc should say so |
@@ -632,7 +634,8 @@ break if those three never arrived.
 - `mt-blaze-quarrel`: read only by its own outro. Articuno's grudge line
   ("Moltres calls those scorch marks an improvement") is the obvious reader
   and does not read it.
-- `bidoof-savings`: two chatter readers, gated backwards; Mew's quiz
+- `bidoof-savings`: two chatter readers, gated backwards (fixed
+  2026-11-18, with a third reader for `take`); Mew's quiz
   question about the treasure does not vary on it.
 - The plea's yes/no count: not persisted at all.
 - The twenty-seven quest flags (`whismur_arc_started` … `ruin_ledger_recovered`):
@@ -698,7 +701,8 @@ break if those three never arrived.
   §4's table is still exactly the shipped patience numbers.
 - **Doc 60**: three of the six tic collisions are fixed and the table still
   lists them; R1 (the Bidoof gate) is still open and should be the next
-  ticket; the Partner's Anthony grudge is now an orphan.
+  ticket; the Partner's Anthony grudge is now an orphan. _(2026-11-18: R1
+  and the four remaining collisions, C1, C2, C3 and C6, are closed.)_
 - **Doc 05**: accurate; its "26 coded quests" is the right number.
 
 ---
@@ -882,8 +886,10 @@ One line each. Greenlighting a line files the ticket.
 
 **Fix now (no direction needed)**
 
-1. `bidoof-savings` chatter gate flip and Chimecho's line moved to the
-   Bidoof (doc 60 R1), with a `take` entry about robbing a Bidoof.
+1. ~~`bidoof-savings` chatter gate flip and Chimecho's line moved to the
+   Bidoof (doc 60 R1), with a `take` entry about robbing a Bidoof.~~ Done
+   2026-11-18 (Chimecho's line on 2026-11-03), with doc 60's C1, C2, C3
+   and C6 copy fixes.
 2. Delete the stale "Retain the template" comment on the Mt. Blaze row;
    extend `boss-encounters.config.spec.ts` to pass `storyState` and assert
    the first visit is the Moltres scene; update doc 15 A1-6a.
@@ -968,7 +974,7 @@ One line each. Greenlighting a line files the ticket.
 
 | Choice | Options | Written by | Read by |
 |---|---|---|---|
-| `bidoof-savings` | take, refuse | Tiny Woods first outro | two chatter entries (gated backwards) |
+| `bidoof-savings` | take, refuse | Tiny Woods first outro | three chatter entries (gated backwards until 2026-11-18: two on `refuse`, one on `take`) |
 | `bell-response` | ask, wait, sit-closer | hill vignette | nothing |
 | `mt-blaze-quarrel` | moltres, zapdos | Mt. Blaze intro (party vote) | Mt. Blaze outro |
 | `square-anthony-name` | no, yes | Snubbull | Snubbull |

@@ -4,11 +4,7 @@ import { TownRecordsService } from '../../../core/services/town-ledger/town-reco
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { ChatService } from '../../multiplayer/services/chat.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import {
-    getYardPrize,
-    yardPrizeGrantId,
-    yardPrizeOnSale,
-} from '../config/yard-prizes';
+import { getYardPrize, yardPrizeGrantId } from '../config/yard-prizes';
 import type { YardPrize } from '../config/yard-prizes';
 import {
     claimYardPrize,
@@ -19,16 +15,17 @@ import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 
 /**
  * Where a bought prize went.
- * - `bag` / `storage` — a table, handed over through the grant ledger.
- * - `delivered` — the ledger says this table was handed over before.
- * - `owed` — no room in the bag or the storeroom. The table stays owed and
+ * - `bag` / `storage` — a piece of furniture, handed over through the grant
+ *   ledger.
+ * - `delivered` — the ledger says this piece was handed over before.
+ * - `owed` — no room in the bag or the storeroom. The piece stays owed and
  *   the hub-entry drain offers it again with the make-room panel.
  * - `unlocked` — a Quick Chat phrase, in the stored unlock list.
  */
 export type YardDelivery = 'bag' | 'storage' | 'delivered' | 'owed' | 'unlocked';
 
 /** Why the wall said no. Every one of these is said in text by the wall. */
-export type YardPrizeRefusal = 'unknown' | 'not-on-sale' | 'owned' | 'short';
+export type YardPrizeRefusal = 'unknown' | 'owned' | 'short';
 
 export type YardPurchase =
     | { ok: true; prize: YardPrize; records: YardRecords; delivery: YardDelivery }
@@ -54,10 +51,10 @@ type Claim =
  *    against and the write that spends it cannot be split by a yard win (or
  *    a dojo win) landing in between. `claimYardPrize` is the rule; a refusal
  *    writes nothing but a healed day stamp.
- * 2. **Deliver** through the prize kind's existing owner: a table goes
- *    through `ItemGrantService` (the bag, else the storeroom — the path the
- *    pond's furniture prizes take) under a deterministic grant id, and a
- *    phrase goes into `pmdTownRecords.quickChatUnlocked` through
+ * 2. **Deliver** through the prize kind's existing owner: a piece of
+ *    furniture goes through `ItemGrantService` (the bag, else the storeroom —
+ *    the path the pond's furniture prizes take) under a deterministic grant
+ *    id, and a phrase goes into `pmdTownRecords.quickChatUnlocked` through
  *    `TownRecordsService.addQuickChatUnlocks`.
  *
  * Step 2 is idempotent and derivable from step 1 (`yard.prizes` says what
@@ -82,14 +79,8 @@ export class YardPrizeService {
 
     async buy(prizeId: string): Promise<YardPurchase> {
         const prize = getYardPrize(prizeId);
-        if (!prize || !yardPrizeOnSale(prize)) {
-            return {
-                ok: false,
-                reason: prize ? 'not-on-sale' : 'unknown',
-                ...(prize ? { prize } : {}),
-                records: await this.ledger(),
-                short: 0,
-            };
+        if (!prize) {
+            return { ok: false, reason: 'unknown', records: await this.ledger(), short: 0 };
         }
 
         const now = this.clock.now();
@@ -127,14 +118,14 @@ export class YardPrizeService {
     /**
      * Deliver everything the ledger says is owned. The backfill for a tab
      * that died between paying and delivering: the grant id refuses a second
-     * table and the unlock list refuses a second phrase, so running this on
+     * piece and the unlock list refuses a second phrase, so running this on
      * every visit hands over nothing twice. Returns the ledger it read.
      */
     async reconcile(): Promise<YardRecords> {
         const ledger = await this.ledger();
         for (const id of ledger.prizes) {
             const prize = getYardPrize(id);
-            if (prize && yardPrizeOnSale(prize)) await this.deliver(prize);
+            if (prize) await this.deliver(prize);
         }
         return ledger;
     }
