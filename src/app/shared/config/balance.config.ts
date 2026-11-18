@@ -1906,6 +1906,62 @@ export const BALANCE = {
     luckyChantTurns: { min: 8, max: 15 },
     followMeTurns: { min: 21, max: 50 },
     /**
+     * The foe-facing states of dungeon moves 2/2, at their Explorers of Sky
+     * numbers (Bulbapedia, "Pokémon Mystery Dungeon series"):
+     *
+     *  - Paused (Imprison): 5-12 turns, incapable of action.
+     *  - Heal Block: 5-7 turns, no HP restored.
+     *  - Gastro Acid: 6-8 turns, the ability does nothing.
+     *  - Destiny Bond: 11 turns, the damage its caster takes is shared.
+     */
+    pausedTurns: { min: 5, max: 12 },
+    healBlockTurns: { min: 5, max: 7 },
+    gastroAcidTurns: { min: 6, max: 8 },
+    destinyBondTurns: 11,
+    /**
+     * Roar and Whirlwind (EoS): the target is blown up to this many tiles
+     * straight back, and a wall or a Pokémon it hits on the way costs it (and
+     * the Pokémon it hit) this much HP.
+     */
+    blowAwayTiles: 10,
+    blowAwayDamage: 5,
+    /** Me First (EoS): the called move deals half again its damage. */
+    meFirstDamageScale: 1.5,
+    /**
+     * The floor conditions dungeon moves 2/2 lay (`FLOOR_CONDITION_MOVES`),
+     * in turns. Explorers of Sky's where the move is in it, the later games'
+     * where it is not (Bulbapedia, "Dungeon status"):
+     *
+     *  - Mud Sport, Water Sport: 10-11 turns in EoS; the low end, because a
+     *    roll here would draw on the stream every client has to agree on.
+     *  - Gravity: the rest of the floor in EoS (`null`).
+     *  - Magic Room, Wonder Room: 20 turns (Gates to Infinity, Super).
+     *  - The four terrains and Ion Deluge: 10 turns (Super Mystery Dungeon).
+     */
+    floorConditionTurns: {
+        mudSport: 10,
+        waterSport: 10,
+        gravity: null,
+        magicRoom: 20,
+        wonderRoom: 20,
+        electricTerrain: 10,
+        grassyTerrain: 10,
+        mistyTerrain: 10,
+        psychicTerrain: 10,
+        ionDeluge: 10,
+    },
+    /**
+     * Damage scales the floor conditions apply to a move of one type:
+     * Mud Sport and Water Sport halve Electric and Fire (EoS), a terrain
+     * boosts its type by half and Misty Terrain halves Dragon (Super), and
+     * Grassy Terrain halves Earthquake, Bulldoze and Magnitude.
+     */
+    floorSportDamageScale: 0.5,
+    terrainBoostScale: 1.5,
+    terrainWeakenScale: 0.5,
+    /** Grassy Terrain triples the team's natural recovery (Super). */
+    grassyTerrainRegenScale: 3,
+    /**
      * HP a body with no Belly pays for Belly Drum, as a share of max HP: the
      * mainline price (half). Only the team carries a Belly here, so a wild
      * Pokémon pays in HP, and the drum fails when that would leave it at 0.

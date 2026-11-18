@@ -218,6 +218,16 @@ export interface PMDDamageContext {
      * 1 — the default — is exactly no change.
      */
     pairSpecialScalar?: number;
+    /**
+     * The floor conditions the calc itself has to know (dungeon moves 2/2):
+     * Gravity grounds the defender (Flying types and Levitate lose their
+     * Ground immunity), Wonder Room trades every Defense with its Sp. Def,
+     * and `moveType` is the type Ion Deluge resolves a Normal move as.
+     * Absent is a floor without them.
+     */
+    gravity?: boolean;
+    wonderRoom?: boolean;
+    moveType?: TypeName;
 }
 
 /** Result of a PMD damage calculation */

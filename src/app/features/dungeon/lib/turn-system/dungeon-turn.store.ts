@@ -8,6 +8,7 @@ import { DEFAULT_ALLY_TACTIC, type AllyTactic } from './ally-tactics';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import type { DarknessLevel } from '../../../../shared/config/dungeon-registry';
 import type { TurnPhase, DungeonEntitySnapshot, DamageTrace } from './entity-types';
+import type { FloorConditionType } from './floor-condition-type';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
 import { addStacked, slotsUsed, stackCapFor } from '../../../../shared/lib/items/item-stacking';
 import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
@@ -92,6 +93,16 @@ export interface WeatherState {
     remainingTurns: number;
 }
 
+/**
+ * One floor condition (dungeon moves 2/2, `FLOOR_CONDITION_MOVES`): Mud
+ * Sport, Gravity, a room, a terrain. `remainingTurns: null` lasts the floor
+ * (Gravity, EoS). Kept beside the weather and cleared with it on a new floor.
+ */
+export interface FloorConditionState {
+    type: FloorConditionType;
+    remainingTurns: number | null;
+}
+
 /** A stairs marker on the minimap; `hidden` draws the secret-room one. */
 export interface MinimapStair {
     x: number;
@@ -142,6 +153,7 @@ export interface DungeonTurnState {
     inventory: InventoryItem[];
     statusEffects: StatusEffect[];
     weather: WeatherState | null;
+    floorConditions: FloorConditionState[];
     endReason: DungeonEndReason | null;
     fatalDamage: FatalDamage | null;
     defeatMessages: TurnMessage[];
@@ -282,6 +294,7 @@ const initialState: DungeonTurnState = {
     inventory: [],
     statusEffects: [],
     weather: null,
+    floorConditions: [],
     endReason: null,
     fatalDamage: null,
     defeatMessages: [],
@@ -385,6 +398,7 @@ export const DungeonTurnStore = signalStore(
                 inventory: [],
                 statusEffects: [],
                 weather: null,
+                floorConditions: [],
                 endReason: null,
                 fatalDamage: null,
                 defeatMessages: [],
@@ -906,6 +920,7 @@ export const DungeonTurnStore = signalStore(
             patchState(store, {
                 statusEffects: [],
                 weather: null,
+                floorConditions: [],
                 exploredTiles: [],
                 // Darkness is re-declared by the scene on every floor build
                 // (and a lit floor's light does not travel down the stairs).
@@ -980,6 +995,42 @@ export const DungeonTurnStore = signalStore(
         },
         clearWeather() {
             patchState(store, { weather: null });
+        },
+        /**
+         * Lay a floor condition for `turns` (null = the rest of the floor).
+         * A terrain replaces any other terrain; recasting a condition that
+         * stands refreshes it.
+         */
+        setFloorCondition(
+            type: FloorConditionType,
+            turns: number | null,
+            replaces: readonly FloorConditionType[] = [],
+        ): void {
+            const kept = store.floorConditions().filter(c => c.type !== type && !replaces.includes(c.type));
+            patchState(store, { floorConditions: [...kept, { type, remainingTurns: turns }] });
+        },
+        /** Take one condition off the floor (a room cast again). */
+        clearFloorCondition(type: FloorConditionType): void {
+            patchState(store, { floorConditions: store.floorConditions().filter(c => c.type !== type) });
+        },
+        /**
+         * One world turn off every timed condition. Returns the conditions
+         * that ran out this turn, for their lines.
+         */
+        tickFloorConditions(): FloorConditionType[] {
+            const ended: FloorConditionType[] = [];
+            const next: FloorConditionState[] = [];
+            for (const condition of store.floorConditions()) {
+                if (condition.remainingTurns === null) {
+                    next.push(condition);
+                } else if (condition.remainingTurns - 1 <= 0) {
+                    ended.push(condition.type);
+                } else {
+                    next.push({ ...condition, remainingTurns: condition.remainingTurns - 1 });
+                }
+            }
+            if (ended.length > 0 || next.length > 0) patchState(store, { floorConditions: next });
+            return ended;
         },
         setEndReason(reason: DungeonEndReason, fatalDamage: FatalDamage | null = null) {
             patchState(store, { endReason: reason, fatalDamage });

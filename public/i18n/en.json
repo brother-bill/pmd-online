@@ -7902,7 +7902,11 @@
                 "wish": "Natural recovery is {{percent}}% of max HP every turn.",
                 "sureShot": "Its moves never miss.",
                 "luckyChant": "Critical hits cannot land on it.",
-                "followMe": "Enemies in sight attack it first."
+                "followMe": "Enemies in sight attack it first.",
+                "paused": "Can't act at all.",
+                "healBlock": "No HP can be restored.",
+                "gastroAcid": "Its ability does nothing.",
+                "destinyBond": "Takes the damage its binder takes."
             }
         },
         "wiki": {
@@ -14883,7 +14887,16 @@
                 "belly-drum": "{{name}} drummed its Belly down to 1!",
                 "attack-maxed": "{{name}}'s {{stat}} rose to the maximum!",
                 "grudge": "{{name}} bears a grudge!",
-                "nothing-to-cure": "{{name}} has no status problems to heal."
+                "nothing-to-cure": "{{name}} has no status problems to heal.",
+                "called-move": "{{name}}'s move turned into {{move}}!",
+                "stats-reset": "{{name}}'s stat changes were removed!",
+                "blown-away": "{{name}} was blown away!",
+                "stages-swapped": "{{name}} switched stat changes with {{target}}!",
+                "psyched-up": "{{name}} copied {{target}}'s stat changes!",
+                "stages-inverted": "{{name}}'s stat changes were turned over!",
+                "defogged": "{{name}}'s protection was blown away!",
+                "pain-split": "{{name}} and {{target}} shared their pain!",
+                "spite": "{{name}}'s {{move}} lost all its PP!"
             },
             "stat": {
                 "rose": "{{name}}'s {{stat}} rose!",
@@ -15180,6 +15193,25 @@
                 "followMe": {
                     "applied": "{{name}} became the center of attention!",
                     "expired": "{{name}} is no longer drawing attention."
+                },
+                "paused": {
+                    "applied": "{{name}} is paused!",
+                    "expired": "{{name}} can act again.",
+                    "blocked": "{{name}} is paused and can't act!"
+                },
+                "healBlock": {
+                    "applied": "{{name}} is prevented from healing!",
+                    "expired": "{{name}}'s Heal Block wore off.",
+                    "blocked": "{{name}} can't restore HP under Heal Block!"
+                },
+                "gastroAcid": {
+                    "applied": "{{name}}'s ability was suppressed!",
+                    "expired": "{{name}}'s ability works again."
+                },
+                "destinyBond": {
+                    "applied": "{{name}} is bound by destiny!",
+                    "expired": "{{name}}'s Destiny Bond faded.",
+                    "shared": "Destiny Bond! {{name}} shares {{source}}'s pain and takes {{amount}} damage!"
                 }
             },
             "move": {
@@ -15194,7 +15226,10 @@
                 "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!",
                 "linked-chain": "{{name}} unleashed a linked {{chain}}!",
                 "link-box-spent": "The {{item}} clicks shut. {{first}} now chains into {{second}}!",
-                "link-no-box": "You need {{item}} to link moves together."
+                "link-no-box": "You need {{item}} to link moves together.",
+                "tormented": "{{name}} is tormented! It can't use {{move}} twice in a row!",
+                "disabled": "{{name}}'s {{move}} is disabled!",
+                "heal-blocked": "{{name}} is under Heal Block! It can't use {{move}}!"
             },
             "bag": {
                 "full-stepped-over": "Your bag is full ({{used}}/{{max}})! You stepped over the {{item}}.",
@@ -15218,6 +15253,24 @@
                     "snow": "Snow is falling!",
                     "cloudy": "The sky clouded over!",
                     "fog": "A thick fog swirls around the floor…"
+                },
+                "fog-cleared": "The fog was blown away!",
+                "condition": {
+                    "began": "{{condition}} took hold of the floor!",
+                    "ended": "{{condition}} wore off.",
+                    "magic-room-blocked": "Magic Room keeps the {{item}} from being used!",
+                    "name": {
+                        "mudSport": "Mud Sport",
+                        "waterSport": "Water Sport",
+                        "gravity": "Gravity",
+                        "magicRoom": "Magic Room",
+                        "wonderRoom": "Wonder Room",
+                        "electricTerrain": "Electric Terrain",
+                        "grassyTerrain": "Grassy Terrain",
+                        "mistyTerrain": "Misty Terrain",
+                        "psychicTerrain": "Psychic Terrain",
+                        "ionDeluge": "Ion Deluge"
+                    }
                 }
             },
             "floor": {
@@ -15398,7 +15451,8 @@
             "move": {
                 "sealed": "(sealed)",
                 "hits_allies": "Hits allies",
-                "pp_aria": "{{current}} of {{max}} PP"
+                "pp_aria": "{{current}} of {{max}} PP",
+                "locked": "({{reason}})"
             },
             "menu": {
                 "actions": "Actions",
@@ -15478,6 +15532,22 @@
                     "room": "Room",
                     "floor": "Floor",
                     "self": "Self"
+                },
+                "locked": {
+                    "taunt": "Taunted",
+                    "terrified": "Too scared",
+                    "torment": "Tormented",
+                    "disable": "Disabled",
+                    "encore": "Encore",
+                    "healBlock": "Heal Block"
+                },
+                "locked_aria": {
+                    "taunt": "Taunted: only damaging moves can be used",
+                    "terrified": "Terrified: only status moves can be used",
+                    "torment": "Tormented: it can't be used twice in a row",
+                    "disable": "Disabled for now",
+                    "encore": "Encore: only the encored move can be used",
+                    "healBlock": "Heal Block: healing moves can't be used"
                 }
             },
             "items": {
@@ -15604,7 +15674,11 @@
                 "wish": "Wish",
                 "sureShot": "Sure Shot",
                 "luckyChant": "Lucky Chant",
-                "followMe": "Decoy"
+                "followMe": "Decoy",
+                "paused": "Paused",
+                "healBlock": "Heal Block",
+                "gastroAcid": "Gastro Acid",
+                "destinyBond": "Destiny Bond"
             }
         }
     },

@@ -81,6 +81,8 @@ import { DIALOG_PAGE_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/in
 import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { confirmFriendlyFire } from './friendly-fire-confirm';
+import { MOVE_LOCK_REASON_KEYS, MOVE_LOCK_WORD_KEYS } from './move-cast';
+import type { MoveSlotSnapshot } from '../../lib/turn-system';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../../../shared/components/cursor-list/pmd-cursor-row.directive';
@@ -882,8 +884,8 @@ export class DungeonGroundMenuComponent {
     /** The leader's moves, then the row that opens Link Moves. */
     private readonly moveRows = computed((): GroundOption[] => {
         const rows = this.moveSlots().map((slot, i) =>
-            groundRow(`${slot.name}${slot.sealed ? ' (sealed)' : ''}`, () => this.selectMove(slot.name), {
-                disabled: slot.currentPp <= 0 || slot.sealed,
+            groundRow(`${slot.name}${this.moveSlotMark(slot)}`, () => this.selectMove(slot.name), {
+                disabled: slot.currentPp <= 0 || slot.sealed || !!slot.lockedBy,
                 ariaLabel: this.moveAriaLabel(i),
                 mark: this.linkGlyph(i) || undefined,
                 // Room-wide moves hit teammates too (canon) — flagged in the
@@ -1478,10 +1480,24 @@ export class DungeonGroundMenuComponent {
     protected moveAriaLabel(index: number): string {
         const slot = this.moveSlots()[index];
         if (!slot) return '';
-        const parts = [slot.name, `${slot.currentPp} of ${slot.maxPp} PP`];
+        const parts = [
+            `${slot.name}${this.moveSlotMark(slot)}`,
+            this.t('dungeon.hud.move.pp_aria', { current: slot.currentPp, max: slot.maxPp }),
+        ];
         if (slot.sealed) parts.push(this.t('story.moves.link.aria.sealed'));
+        if (slot.lockedBy) parts.push(this.t(MOVE_LOCK_REASON_KEYS[slot.lockedBy]));
         if (this.linkGlyph(index)) parts.push(this.t('story.moves.link.aria.in-chain'));
         return parts.join(', ');
+    }
+
+    /**
+     * The mark after a move row's name, as drawn: " (sealed)" for a Seal
+     * Trap, the status's word for a slot a status shuts (" (Taunted)").
+     */
+    private moveSlotMark(slot: MoveSlotSnapshot): string {
+        if (slot.sealed) return ` ${this.t('dungeon.hud.move.sealed')}`;
+        if (slot.lockedBy) return ` ${this.t('dungeon.hud.move.locked', { reason: this.t(MOVE_LOCK_WORD_KEYS[slot.lockedBy]) })}`;
+        return '';
     }
 
     protected openLinkMoves(): void {

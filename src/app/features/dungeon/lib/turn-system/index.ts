@@ -1,4 +1,4 @@
-export type { TurnPhase, EntityActionType, EntityAction, EntityStats, DungeonEntity, TurnEngineContext, DungeonEntitySnapshot, MoveSlotSnapshot, EntityStatus, DamageTrace, SwingGate } from './entity-types';
+export type { TurnPhase, EntityActionType, EntityAction, EntityStats, DungeonEntity, TurnEngineContext, DungeonEntitySnapshot, MoveSlotSnapshot, MoveLockReason, EntityStatus, DamageTrace, SwingGate } from './entity-types';
 export type { TurnMessage } from '../../../../shared/types/turn-message';
 export type { StatusType } from '../../../../shared/types/status';
 export type { GridPosition } from '../../../../shared/types/grid';

@@ -20,7 +20,8 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
-import { hasAfflictingStatus, isEmbargoed, isMuzzled, statusBeamKey } from './status-engine';
+import { hasAfflictingStatus, isEmbargoed, isHealBlocked, isMuzzled, statusBeamKey } from './status-engine';
+import { magicRoomActive } from './floor-conditions';
 import { raiseTimedTravelSpeedTo } from './travel-speed';
 import {
     iqHealMultiplier,
@@ -362,13 +363,7 @@ export class ItemUseHandler {
         // and a leader feeding an embargoed partner is not refused: that
         // partner is not the one using anything. Same refusal shape as the
         // muzzle: no item spent, no turn spent.
-        if (isEmbargoed(entity)) {
-            context.addMessage('dungeon.log.status.embargo.blocked', {
-                name: who(entity),
-                item: def.name,
-            });
-            return false;
-        }
+        if (this.itemsShut(entity, def.name, context)) return false;
 
         const target = this.resolveUseTarget(def, entity, context, targetId);
         if (!target) return false;
@@ -460,6 +455,7 @@ export class ItemUseHandler {
         if (!def || !EATEN_CATEGORIES.includes(def.category) || !isSupportiveEffect(def.effect.kind)) return false;
         if (!this.itemNeeded(def.effect, entity, true)) return false;
         if (isEmbargoed(entity) || isMuzzled(entity)) return false;
+        if (magicRoomActive(context.getFloorConditions?.() ?? [])) return false;
         // The heal and PP lines already say who ate what; a cure's lines
         // name only the condition, so the berry is named first.
         if (def.effect.kind === 'cure-status') {
@@ -546,13 +542,7 @@ export class ItemUseHandler {
         // other half of the bag menu's "use", and a Blast Seed hurled at a
         // foe is exactly the item use the move exists to shut. Checked
         // before the flight is even computed, so nothing is spent.
-        if (isEmbargoed(entity)) {
-            context.addMessage('dungeon.log.status.embargo.blocked', {
-                name: who(entity),
-                item: def.name,
-            });
-            return false;
-        }
+        if (this.itemsShut(entity, def.name, context)) return false;
 
         // Confusion (EoS): the item may fly off in a random direction. The
         // thrower turns to face it, so the flight, the sprite and the
@@ -927,13 +917,7 @@ export class ItemUseHandler {
         if (!this.hasItem(itemKey, context)) return false;
         const def = getItemDef(itemKey);
         if (!def || def.effect.kind !== 'revive') return false;
-        if (user && isEmbargoed(user)) {
-            context.addMessage('dungeon.log.status.embargo.blocked', {
-                name: who(user),
-                item: def.name,
-            });
-            return false;
-        }
+        if (user && this.itemsShut(user, def.name, context)) return false;
         const body = this.store.downedTeammates().find(p => p.peerId === peerId);
         if (!body) return false;
         this.store.removeFromInventory(itemKey);
@@ -1053,6 +1037,12 @@ export class ItemUseHandler {
         const name = def.name;
         switch (effect.kind) {
             case 'heal-hp': {
+                // Heal Block (EoS, dungeon moves 2/2): the berry is eaten and
+                // restores nothing.
+                if (isHealBlocked(target)) {
+                    context.addMessage('dungeon.log.status.healBlock.blocked', { name: who(target) });
+                    return true;
+                }
                 // Wise Healer IQ skill boosts healing by 15%.
                 const amount = Math.round(effect.amount * iqHealMultiplier(target));
                 const healed = Math.min(amount, target.stats.maxHp - target.stats.hp);
@@ -1656,6 +1646,24 @@ export class ItemUseHandler {
      * one, and holding only the stuck one is refused by name rather than
      * with the misleading "you don't have that item" (doc 30 §1.4).
      */
+    /**
+     * Is the bag shut to `entity` right now? Embargo on the user (doc 30
+     * §1.1), or Magic Room on the floor (dungeon moves 2/2, Gates to
+     * Infinity: "prevents the use, eating and throwing of items"). Says
+     * which, and nothing is spent: the callers return before the item goes.
+     */
+    private itemsShut(entity: DungeonEntity, item: string, context: TurnEngineContext): boolean {
+        if (isEmbargoed(entity)) {
+            context.addMessage('dungeon.log.status.embargo.blocked', { name: who(entity), item });
+            return true;
+        }
+        if (magicRoomActive(context.getFloorConditions?.() ?? [])) {
+            context.addMessage('dungeon.log.weather.condition.magic-room-blocked', { item });
+            return true;
+        }
+        return false;
+    }
+
     private hasItem(itemKey: string, context: TurnEngineContext): boolean {
         const inventory = this.store.inventory();
         if (inventory.some(i => i.itemKey === itemKey && i.count > 0 && !i.sticky)) return true;

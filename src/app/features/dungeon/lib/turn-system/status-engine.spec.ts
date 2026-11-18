@@ -330,6 +330,11 @@ describe('StatusEngine', () => {
                 'whiffer',
                 'sleepless',
                 'embargo',
+                // Dungeon moves 2/2: the four foe states, all timed.
+                'paused',
+                'healBlock',
+                'gastroAcid',
+                'destinyBond',
             ]);
         });
 
