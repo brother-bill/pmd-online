@@ -545,6 +545,10 @@ const MATERIAL: Record<string, { name: string; texture: string; band: MaterialBa
     iron_ingot: { name: 'Iron Ingot', texture: 'Mat_Iron_Ingot.None', band: 'rare' },
     gold_nugget: { name: 'Gold Nugget', texture: 'Mat_Gold_Nugget.None', band: 'rare' },
     crystal_shard: { name: 'Crystal Shard', texture: 'Mat_Crystal.None', band: 'rare' },
+    // Crafting v2 (doc 53 §15): stone is a haul find, paper and dye are made.
+    stone: { name: 'Stone', texture: 'Mat_Stone.None', band: 'common', article: 'some' },
+    paper: { name: 'Paper', texture: 'Mat_Paper.None', band: 'uncommon', article: 'some' },
+    dye: { name: 'Dye', texture: 'Mat_Dye.None', band: 'uncommon', article: 'some' },
 };
 const MATERIAL_DEFS: ItemDef[] = Object.entries(MATERIAL).map(([id, { name, texture, band, article }]) =>
     def({
@@ -708,6 +712,12 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'big_apple', name: 'Big Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 120, sellPrice: 35, effect: { kind: 'heal-belly', amount: 100 }, shopWeight: 4, floorLoot: true, stackable: true }),
         def({ id: 'grimy_food', name: 'Grimy Food', article: 'some', category: 'food', texture: 'Rock_Purple.None', buyPrice: 10, sellPrice: 2, effect: { kind: 'heal-belly', amount: 30, grimyRisk: true }, shopWeight: 0, floorLoot: true, stackable: true }),
         def({ id: 'rainbow_gummi', name: 'Rainbow Gummi', category: 'food', texture: 'Gummi_Gold.None', buyPrice: 800, sellPrice: 200, effect: { kind: 'heal-belly', amount: 30 }, shopWeight: 1, stackable: true }),
+        // Crafting v2 (doc 53 §15). The order asked for a belly fill AND a
+        // heal on each; an item has one effect, so each keeps its main one
+        // (the Meal Box its belly, the Berry Snack its heal). Neither drops
+        // on a floor, which would reshuffle every floor seed's loot.
+        def({ id: 'meal_box', name: 'Meal Box', category: 'food', texture: 'Meal_Box.None', buyPrice: 100, sellPrice: 30, effect: { kind: 'heal-belly', amount: 100 }, shopWeight: 2, stackable: true }),
+        def({ id: 'berry_snack', name: 'Berry Snack', category: 'food', texture: 'Berry_Snack.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'heal-hp', amount: 50 }, shopWeight: 3, stackable: true }),
 
         // ─── berries ───
         def({ id: 'oran_berry', name: 'Oran Berry', category: 'berry', texture: 'Berry_Oran.None', buyPrice: 50, sellPrice: 15, effect: { kind: 'heal-hp', amount: 100 }, throwable: { applyEffectOnHit: true }, shopWeight: 10, floorLoot: true, stackable: true }),
@@ -795,6 +805,11 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // stocks it and no floor drops it. It is bought at the bar or not at
         // all, which is the whole reason to walk over to the bar.
         def({ id: 'dream_juice', name: 'Dream Juice', article: 'some', category: 'drink', texture: 'Bottle_Purple.None', buyPrice: 80, sellPrice: 20, effect: { kind: 'heal-belly', amount: 50 }, shopWeight: 0, stackable: true }),
+        // Crafting v2's drinks (doc 53 §15): a Violent Seed's pair of stages,
+        // one each and up only, and a Quick Seed's speed, for one floor.
+        def({ id: 'power_drink', name: 'Power Drink', category: 'drink', texture: 'Drink_Power.None', buyPrice: 120, sellPrice: 35, effect: { kind: 'stat-stage', stats: ['atk', 'spAtk'], delta: 1 }, shopWeight: 2, stackable: true }),
+        def({ id: 'guard_drink', name: 'Guard Drink', category: 'drink', texture: 'Drink_Guard.None', buyPrice: 120, sellPrice: 35, effect: { kind: 'stat-stage', stats: ['def', 'spDef'], delta: 1 }, shopWeight: 2, stackable: true }),
+        def({ id: 'swift_drink', name: 'Swift Drink', category: 'drink', texture: 'Drink_Swift.None', buyPrice: 150, sellPrice: 45, effect: { kind: 'travel-speed' }, shopWeight: 2, stackable: true }),
 
         // ─── orbs (room scope) ───
         def({ id: 'wonder_orb', name: 'Wonder Orb', category: 'orb', texture: 'Orb_Blue.None', buyPrice: 250, sellPrice: 75, effect: { kind: 'room-effect', effect: 'reveal-map' }, shopWeight: 3, floorLoot: true, particle: 'Wish' }),
@@ -963,9 +978,8 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'iron_thorn', name: 'Iron Thorn', category: 'throwable', texture: 'Stick_DarkBlue.None', buyPrice: 40, sellPrice: 8, effect: { kind: 'damage', amount: 15 }, throwable: { damage: 15, pierce: true, range: 8 }, shopWeight: 5, floorLoot: true, stackable: true }),
         def({ id: 'silver_spike', name: 'Silver Spike', category: 'throwable', texture: 'Stick_White.None', buyPrice: 60, sellPrice: 15, effect: { kind: 'damage', amount: 20 }, throwable: { damage: 20, pierce: true, range: 10 }, shopWeight: 3, floorLoot: true, stackable: true }),
         // The two ENDS of the ammunition ladder, added 2026-09-20. The middle
-        // of PMD's list (Cacnea Spike, Corsola Twig, Gold Fang, Stick) is
-        // deliberately left out: those are re-tiers of the three rows above,
-        // and a bag full of interchangeable rocks is not more content.
+        // of PMD's list was left out then as re-tiers of the three rows
+        // above; crafting v2 added three of it, below.
         //
         // Geo Pebble: what a rank-1 team can afford by the dozen — lobbed
         // over walls like a Gravelerock, for less than half the damage.
@@ -973,6 +987,11 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // Golden Thorn: the top of the ladder, and the reason to keep a
         // throwing slot free late — a full-line pierce for 35.
         def({ id: 'golden_thorn', name: 'Golden Thorn', category: 'throwable', texture: 'Thorn_Yellow.None', buyPrice: 200, sellPrice: 50, effect: { kind: 'damage', amount: 35 }, throwable: { damage: 35, pierce: true, range: 10 }, shopWeight: 2, floorLoot: true, stackable: true }),
+        // Crafting v2 (doc 53 §15): the cheap straight throws a workshop
+        // makes by the handful. Not floor loot, so no floor seed changes.
+        def({ id: 'stick', name: 'Stick', category: 'throwable', texture: 'Stick.None', buyPrice: 10, sellPrice: 2, effect: { kind: 'damage', amount: 4 }, throwable: { damage: 4 }, shopWeight: 4, stackable: true }),
+        def({ id: 'corsola_twig', name: 'Corsola Twig', category: 'throwable', texture: 'Corsola_Twig.None', buyPrice: 30, sellPrice: 6, effect: { kind: 'damage', amount: 8 }, throwable: { damage: 8 }, shopWeight: 3, stackable: true }),
+        def({ id: 'cacnea_spike', name: 'Cacnea Spike', category: 'throwable', texture: 'Cacnea_Spike.None', buyPrice: 40, sellPrice: 8, effect: { kind: 'damage', amount: 12 }, throwable: { damage: 12 }, shopWeight: 3, stackable: true }),
 
         // ─── TMs (single-use, learnset-checked) ───
         // Generated from TM_LIST above — the disc colour is the move's

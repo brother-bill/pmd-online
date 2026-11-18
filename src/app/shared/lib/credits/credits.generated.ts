@@ -1429,6 +1429,39 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "Crafting v2 furniture (2026-11-18): stone statues, rank trophies and guild and dungeon decorations"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "33"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/ on the CDN, listed in docs/handoffs/2026-11-18-crafting-art-order.md"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "Turnaround sheets for the 3D home walk"
                                 }
                             ],
@@ -1478,7 +1511,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Pieces",
                                     "value": [
                                         {
-                                            "text": "48"
+                                            "text": "58"
                                         }
                                     ]
                                 },
@@ -1553,6 +1586,39 @@ export const CREDITS: CreditsData = {
                                     "value": [
                                         {
                                             "text": "item/Rank_Badge_*"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Item icons for crafting v2 (2026-11-18): stone, paper and dye, the meal box, berry snack, three drinks and three throwables"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "11"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "item/ on the CDN"
                                         }
                                     ]
                                 }

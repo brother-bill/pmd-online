@@ -136,7 +136,9 @@ async function readManifest(): Promise<{ source: string; sheets: Map<string, Man
         parsed = JSON.parse(readFileSync(path, 'utf-8'));
         source = existsSync(staged) ? 'staging manifest' : 'committed objects-manifest fixture';
     } else {
-        const response = await fetch(`${ASSET_BASE}/objects/manifest.json`);
+        // The edge can serve a stale manifest for hours after a publish
+        // (2026-11-18: 438 sheets against the origin's 474), so ask past it.
+        const response = await fetch(`${ASSET_BASE}/objects/manifest.json?fresh=${Date.now()}`, { cache: 'no-store' });
         if (!response.ok) fail(`objects/manifest.json: HTTP ${response.status}`);
         parsed = (await response.json()) as { sheets?: ManifestSheet[] };
         source = 'live CDN manifest';

@@ -2,9 +2,9 @@ import type { AccessorySlot } from '../sprites/accessory-pose';
 import type { CropRect } from './wardrobe-art';
 
 /**
- * The 48 PixelLab pieces in `docs/art/wardrobe-src/` (2026-10-04) and what
- * each one became: `Wear_<source>.None.png` → the `ACCESSORIES` row `id`, in
- * `slot`. Read by `scripts/convert-wardrobe-art.ts`, which prints each row's
+ * The 58 PixelLab pieces in `docs/art/wardrobe-src/` (48 from 2026-10-04,
+ * ten from crafting v2 on 2026-11-18) and what each one became:
+ * `Wear_<source>.None.png` → the `ACCESSORIES` row `id`, in `slot`. Read by `scripts/convert-wardrobe-art.ts`, which prints each row's
  * `pixels`, and by `wardrobe-art.spec.ts`, which re-runs that conversion and
  * fails when a committed row no longer matches its source PNG.
  *
@@ -23,6 +23,8 @@ const piece = (slot: AccessorySlot) => (source: string, crop?: CropRect): Wardro
 const hat = piece('hat');
 const face = piece('face');
 const neck = piece('neck');
+/** A held item's look (crafting v2): only a look, so its id says so. */
+const look = (row: WardrobeSource): WardrobeSource => ({ ...row, id: `${row.id}-look` });
 
 /** `Flower_Crown` → `flower-crown`, `3D_Glasses` → `3d-glasses`. */
 export function kebab(source: string): string {
@@ -42,4 +44,9 @@ export const WARDROBE_SOURCES: readonly WardrobeSource[] = [
     neck('Scarf_Red'), neck('Scarf_Striped'), neck('Neck_Bandana'), neck('Pearl_Necklace'), neck('Bell_Collar'),
     neck('Flower_Lei'), neck('Cape'), neck('Medal'), neck('Necktie'), neck('Choker'),
     neck('Bowtie_Polka'), neck('Clover_Pin'), neck('Feather_Pin'),
+
+    // Crafting v2 (doc 53 §15).
+    look(neck('Pecha_Scarf')), look(neck('Defense_Scarf')), look(hat('Power_Band')), look(hat('Special_Band')),
+    look(hat('Zinc_Band')), look(face('XRay_Specs')), look(face('Insomniscope')),
+    neck('Guild_Badge'), hat('Explorer_Hat'), hat('Ribbon_Bow'),
 ];

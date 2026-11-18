@@ -30,6 +30,7 @@ import { artSize, propDrawBox, shadowBox, turnedFrame } from '../lib/home-draw/f
 import { furniture3dKind } from '../lib/home-layout/furniture-3d-kind';
 import { JUDGED_SIDE_FACE, isBoxCandidate } from '../../features/home/lib/projection-audit';
 import { FRONT_REDRAWS, landedArt, shippedFrontRedraw } from '../../../testing/front-redraw';
+import { CRAFTING_V2_PIECES, STARTER_TENT_IDS } from '../../../testing/crafting-v2-art';
 
 describe('furniture registry (doc 22 §5.1/§8)', () => {
     const all = Object.values(FURNITURE_REGISTRY);
@@ -126,9 +127,11 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         // eighteen (dolls, bathroom, kitchen and three large pieces) followed,
         // and the seven crafting stations of doc 53 §4 (2026-10-05), then the
         // thirteen pieces they make (doc 53 §10). Doc 58's Reviver crop bed
-        // (H58-G1) now uses its landed crop sprite (H58-GA).
+        // (H58-G1) now uses its landed crop sprite (H58-GA). Crafting v2
+        // (2026-11-18) added the art order's 33 pieces, the sixteen starter
+        // tents, the juice press and the signal tile.
         const real = all.filter(def => !def.placeholder);
-        expect(real.length).toBe(259);
+        expect(real.length).toBe(310);
         expect(all.filter(def => def.placeholder).map(def => def.id)).toEqual([]);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',
@@ -342,6 +345,78 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
     it('lets no row declare `pickup`: a ground pickup is a camp anchor, never furniture (#3303 step 6)', () => {
         const declaring = all.filter(def => def.interact === 'pickup').map(def => def.id);
         expect(declaring).toEqual([]);
+    });
+
+    describe('crafting v2 (doc 53 §15, the 2026-11-18 art order)', () => {
+        const v2 = CRAFTING_V2_PIECES.map(piece => getFurnitureDef(piece.id)!);
+        const extras = [...STARTER_TENT_IDS, 'cafe_juice_press', 'tile_signal'].map(id => getFurnitureDef(id)!);
+
+        it('gives every delivered sheet, the tents, the press and the signal tile a craft-only row', () => {
+            expect(v2).toHaveLength(33);
+            expect(extras).toHaveLength(18);
+            for (const def of [...v2, ...extras]) {
+                expect(def, 'missing row').toBeDefined();
+                expect(def.source, def.id).toBe('craft');
+                expect(def.shopWeight, def.id).toBe(0);
+                expect(def.floorLoot, def.id).toBeUndefined();
+                expect(OBJECTS_MANIFEST.sheets.some(sheet => sheet.key === def.baseTexture), def.id).toBe(true);
+            }
+        });
+
+        it('files each piece where the order says, with only the verbs it names', () => {
+            const byCategory = (category: string) => v2.filter(def => def.category === category).map(def => def.id);
+            expect(byCategory('statues').filter(id => id.startsWith('trophy_'))).toHaveLength(5);
+            expect(byCategory('wall-art').sort()).toEqual(['expedition_map_wall', 'guild_banner_wigglytuff']);
+            expect(byCategory('storage').sort())
+                .toEqual(['apple_display', 'gummi_jar_shelf', 'kecleon_wares_crate', 'treasure_chest_deluxe']);
+            expect(Object.fromEntries(v2.filter(def => def.interact).map(def => [def.id, def.interact])))
+                .toEqual({ treasure_chest_deluxe: 'chest', outlaw_board: 'read' });
+            for (const def of v2.filter(def => def.layer === 'wall')) expect(def.outdoors, def.id).toBeUndefined();
+        });
+
+        it('stands each piece on its footprint: feet on the bottom row, overhang upward only', () => {
+            const origin = { x: 0, y: 0 };
+            for (const def of [...v2, ...extras]) {
+                const placed = { x: 1, y: 1, rot: 0 } as const;
+                const box = propDrawBox(def, placed, origin);
+                if (def.layer !== 'wall') {
+                    expect(box.y - box.feet, def.id).toBe((placed.y + def.footprint.h) * 16);
+                    expect(box.bottomRow, def.id).toBe(placed.y + def.footprint.h - 1);
+                }
+                expect(box.w, def.id).toBeLessThanOrEqual(def.footprint.w * 16 + 4);
+                expect(box.h, def.id).toBeGreaterThanOrEqual(def.layer === 'object' ? def.footprint.h * 16 : 0);
+            }
+        });
+
+        it('makes the starter tents yard pieces to sleep in, on their 120² sheets drawn at 64', () => {
+            for (const id of STARTER_TENT_IDS) {
+                const def = getFurnitureDef(id)!;
+                expect(def.footprint, id).toEqual({ w: 4, h: 3 });
+                expect(def.art, id).toEqual({ w: 64, h: 64 });
+                expect(def.yardOnly && def.outdoors, id).toBe(true);
+                expect(def.interact, id).toBe('sleep');
+            }
+            const signal = getFurnitureDef('tile_signal')!;
+            expect(signal.animated).toBe(true);
+            expect(signal.walkable).toBe(true);
+            expect(signal.layer).toBe('floor');
+        });
+
+        it('passes the projection audit, but for six pieces rule (d) reads as standing on a corner', () => {
+            // The five starter statues on a round plinth (a lens-shaped base,
+            // which rule (d)'s silhouette test cannot tell from a corner) and
+            // the deluxe chest, which is drawn corner-on: a redraw to ask the
+            // operator for. `new-art` keeps today's art on screen.
+            const audited = new Map(PROJECTION_AUDIT.rows.map(row => [row.id, row]));
+            const notOk = [...v2, ...extras].filter(def => audited.get(def.id)?.verdict.kind !== 'ok').map(def => def.id);
+            expect(notOk.sort()).toEqual([
+                'statue_chikorita', 'statue_cyndaquil', 'statue_eevee', 'statue_riolu', 'statue_totodile',
+                'treasure_chest_deluxe',
+            ]);
+            for (const id of notOk) {
+                expect(audited.get(id)!.findings.map(finding => finding.rule), id).toEqual(['angled']);
+            }
+        });
     });
 
     it('only lets surface pieces sit on something and only tables be tables', () => {

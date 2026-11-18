@@ -180,8 +180,9 @@ describe('crafting materials and tools (doc 53 §1)', () => {
     const tools = Object.values(ITEM_REGISTRY).filter(item => item.category === 'tool');
     const crafting = new Set([...materials, ...tools].map(item => item.id));
 
-    it('carries the 19 materials and 16 crafting tools, plus the Watering Can', () => {
-        expect(materials).toHaveLength(19);
+    it('carries the 22 materials and 16 crafting tools, plus the Watering Can', () => {
+        // 19 since doc 53 §1, and crafting v2's stone, paper and dye.
+        expect(materials).toHaveLength(22);
         expect(tools).toHaveLength(17);
         expect(ITEM_REGISTRY[WATERING_CAN_ID].category).toBe('tool');
     });
@@ -335,5 +336,36 @@ describe('the Specs (doc 06 §3.7–§3.8)', () => {
         expect(BALANCE.dungeonZoomRefusalCooldownMs).toBeLessThan(
             BALANCE.floorWindBannerMs,
         );
+    });
+});
+
+describe('crafting v2 items (doc 53 §15)', () => {
+    it('adds stone, paper and dye as materials, stone the common band', () => {
+        expect(['stone', 'paper', 'dye'].map(id => ITEM_REGISTRY[id]?.category)).toEqual(['material', 'material', 'material']);
+        expect(ITEM_REGISTRY['stone'].sellPrice).toBe(BALANCE.crafting.materialPrice.common.sell);
+        expect(ITEM_REGISTRY['paper'].sellPrice).toBe(BALANCE.crafting.materialPrice.uncommon.sell);
+        expect(ITEM_REGISTRY['dye'].sellPrice).toBe(BALANCE.crafting.materialPrice.uncommon.sell);
+    });
+
+    it('gives each power-up an effect the engine already runs, at the order\'s price', () => {
+        const rows = {
+            meal_box: [100, { kind: 'heal-belly', amount: 100 }],
+            berry_snack: [60, { kind: 'heal-hp', amount: 50 }],
+            power_drink: [120, { kind: 'stat-stage', stats: ['atk', 'spAtk'], delta: 1 }],
+            guard_drink: [120, { kind: 'stat-stage', stats: ['def', 'spDef'], delta: 1 }],
+            swift_drink: [150, { kind: 'travel-speed' }],
+            stick: [10, { kind: 'damage', amount: 4 }],
+            corsola_twig: [30, { kind: 'damage', amount: 8 }],
+            cacnea_spike: [40, { kind: 'damage', amount: 12 }],
+        } as const;
+        for (const [id, [buy, effect]] of Object.entries(rows)) {
+            const def = ITEM_REGISTRY[id];
+            expect(def.buyPrice, id).toBe(buy);
+            expect(def.effect, id).toEqual(effect);
+            expect(def.stackable, id).toBe(true);
+            // Off the floor: a new loot row would move every floor seed's drops.
+            expect(def.floorLoot, id).toBeUndefined();
+            if (def.category === 'throwable') expect(def.throwable?.damage, id).toBe((effect as { amount: number }).amount);
+        }
     });
 });

@@ -216,7 +216,8 @@ describe('wardrobe source art → ACCESSORIES', () => {
         const files = readdirSync(SOURCE_DIR).filter(name => name.endsWith('.png'));
         expect(files.map(name => /^Wear_(.+)\.None\.png$/.exec(name)?.[1]).sort())
             .toEqual(WARDROBE_SOURCES.map(piece => piece.source).sort());
-        expect(WARDROBE_SOURCES).toHaveLength(48);
+        // 48 from 2026-10-04, ten from crafting v2 (2026-11-18).
+        expect(WARDROBE_SOURCES).toHaveLength(58);
         expect(kebab('3D_Glasses')).toBe('3d-glasses');
     });
 
@@ -233,12 +234,23 @@ describe('wardrobe source art → ACCESSORIES', () => {
         }
     });
 
+    /**
+     * Crafting v2's pieces, named in English first (owner, 2026-11-18: new
+     * strings go into en.json only). es and ja show the English name until
+     * their translation lands; a piece leaves this set when it does.
+     */
+    const ENGLISH_FIRST = new Set([
+        'pecha-scarf-look', 'defense-scarf-look', 'power-band-look', 'special-band-look', 'zinc-band-look',
+        'xray-specs-look', 'insomniscope-look', 'guild-badge', 'explorer-hat', 'ribbon-bow',
+    ]);
+
     it('names every piece, and the Wares hint, in all three language packs', () => {
         for (const lang of ['en', 'es', 'ja']) {
             const pack = JSON.parse(readFileSync(join(APP, `public/i18n/${lang}.json`), 'utf8')) as Record<string, unknown>;
             const lookup = (key: string) => key.split('.').reduce<unknown>(
                 (node, part) => (node as Record<string, unknown> | undefined)?.[part], pack);
-            const missing = [...ACCESSORIES.map(def => wardrobeKey(def.id)), 'story.wardrobe.earn.wares',
+            const pieces = ACCESSORIES.filter(def => lang === 'en' || !ENGLISH_FIRST.has(def.id));
+            const missing = [...pieces.map(def => wardrobeKey(def.id)), 'story.wardrobe.earn.wares',
                 'story.shop.wardrobe.empty', 'story.shop.wardrobe.info', 'story.shop.wardrobe.bought']
                 .filter(key => typeof lookup(key) !== 'string' || !lookup(key));
             expect(missing, lang).toEqual([]);
