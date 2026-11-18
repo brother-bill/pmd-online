@@ -25,7 +25,9 @@
  *    gang tokens nor progression key items exist (M-E). A gate that needed
  *    one of those would be a door with no key — so where doc 21's worked
  *    examples name one, it appears inside an `any` whose other branch is
- *    reachable today.
+ *    reachable today. The one token doc 21 names (the Northern Reach's
+ *    three acorns) is left out altogether: nothing grants a token, and
+ *    `regions.config.spec.ts` fails a door that asks for one.
  *
  *    Not to be confused with the dungeon Keys #220 shipped: those open a
  *    sealed staircase, are spent on the floor that dropped them, and never
@@ -222,22 +224,14 @@ export const REGIONS: readonly RegionDef[] = [
     {
         id: 'the-northern-reach',
         keyBase: 'dungeon_select.region.the-northern-reach',
-        // Doc 21 §2.4d verbatim as the FIRST branch — the Act 3 beat plus
-        // the Bidoof gang's three acorns shifting the boulder — and then two
-        // branches that exist today, because neither the beat nor the token
-        // does. When M-E lands acorns and M-J lands Act 3, this road opens
-        // exactly as the document draws it and the others become the slow
-        // paths §4.1 requires anyway.
+        // The story road first: Act 3's road north (A3-7a). Doc 21 §2.4d also
+        // has the Bidoof gang's three acorns shift a boulder on it, but no
+        // token is ever granted, so that half could never be met and is not
+        // asked for. Then the two slow paths §4.1 requires anyway.
         travel: {
             kind: 'any',
             of: [
-                {
-                    kind: 'all',
-                    of: [
-                        { kind: 'beat', beat: 'act3.the-road-north' },
-                        { kind: 'token', tokenId: 'acorn', count: 3 },
-                    ],
-                },
+                { kind: 'beat', beat: 'act3.the-road-north' },
                 { kind: 'all', of: [region('the-riven-hours'), cleared('hidden-land')] },
                 rank(5),
             ],
