@@ -23,6 +23,8 @@ import { HomeRendererPreferenceService } from '../../services/home-renderer-pref
 import { HomeEditorControlsHintService } from '../../services/home-editor-controls-hint.service';
 import type { CatalogueRow } from '../../services/home-editor.store';
 import type { FurnitureSetProgress } from '../../lib/furniture-sets';
+import { flowerEditorThumb } from '../../lib/flower-strip';
+import type { FlowerEditorThumb } from '../../lib/flower-strip';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
@@ -272,12 +274,32 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                                  IS frame 0, because every strip's frames are
                                  square. Still an <img>, so a 404 falls back
                                  to the placeholder like every other row. -->
+                            @if (flowerThumb(row.furnitureId); as flower) {
+                            <!-- A flower bed on its stage strips (v2): the
+                                 bloom frame of the base strip, and the same
+                                 frame of the white petals strip multiplied by
+                                 the colour the stock blooms, as the garden
+                                 draws it. -->
+                            <span class="thumb flower">
+                                <img
+                                    alt=""
+                                    [src]="propUrl(flower.base)"
+                                    (error)="onBrokenAsset(row.furnitureId)" />
+                                <span
+                                    class="petals"
+                                    aria-hidden="true"
+                                    [style.background-image]="cssUrl(flower.petals)"
+                                    [style.mask-image]="cssUrl(flower.petals)"
+                                    [style.background-color]="tint(flower.tint)"></span>
+                            </span>
+                            } @else {
                             <span class="thumb" [class.strip]="row.def.animated">
                                 <img
                                     alt=""
                                     [src]="propUrl(row.def.baseTexture)"
                                     (error)="onBrokenAsset(row.furnitureId)" />
                             </span>
+                            }
                             } @else {
                             <!-- No art yet: a tinted SWATCH, never a broken
                                  image and never the bare word "art" (doc 22
@@ -990,6 +1012,35 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 width: auto;
                 max-width: none;
                 height: 100%;
+            }
+
+            /* A flower bed: the strip is five square frames, so the image is
+               scaled by height and shifted three frames left to show the
+               bloom. The petals layer is the same frame of the petals
+               strip, multiplied by the bed colour and masked to its own
+               pixels. */
+            .thumb.flower {
+                position: relative;
+                overflow: hidden;
+            }
+
+            .thumb.flower img {
+                width: auto;
+                max-width: none;
+                height: 100%;
+                margin-left: -300%;
+            }
+
+            .thumb.flower .petals {
+                position: absolute;
+                inset: 0;
+                background-size: 500% 100%;
+                background-position: 75% 0;
+                background-blend-mode: multiply;
+                mask-size: 500% 100%;
+                mask-position: 75% 0;
+                mask-repeat: no-repeat;
+                image-rendering: pixelated;
             }
 
             /* A colour SWATCH, with no text in it. The word that used to be
@@ -2131,6 +2182,15 @@ export class HomeEditorComponent {
      */
     protected isArtPending(row: CatalogueRow): boolean {
         return !row.def.baseTexture || this.isBroken(row.furnitureId);
+    }
+
+    /** A flower bed's stage-strip thumb (`flowerEditorThumb`), or null for any other row. */
+    protected flowerThumb(furnitureId: string): FlowerEditorThumb | null {
+        return flowerEditorThumb(furnitureId);
+    }
+
+    protected cssUrl(sheet: string): string {
+        return `url("${this.propUrl(sheet)}")`;
     }
 
     protected tint(value: number): string {

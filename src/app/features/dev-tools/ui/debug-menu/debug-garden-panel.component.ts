@@ -8,8 +8,13 @@ import { HomeVisitStore } from '../../../home/services/home-visit.store';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { CROPS } from '../../../../shared/config/crops.config';
-import { FLOWER_ROW_SEED_GENES } from '../../../../shared/config/flower-genetics';
-import { WATERING_CAN_ID } from '../../../../shared/config/item-registry';
+import {
+    COMPOST_ITEM_ID,
+    FLOWER_ROW_SEED_GENES,
+    SHOVEL_ITEM_ID,
+    wildRowFor,
+} from '../../../../shared/config/flower-genetics';
+import { GARDEN_CAN_IDS, WATERING_CAN_ID } from '../../../../shared/config/item-registry';
 import { gardenReadout, gardenRollLines } from '../../../home/lib/garden-debug';
 import type { GardenReadoutRow } from '../../../home/lib/garden-debug';
 
@@ -38,6 +43,9 @@ const GARDEN_BED_ROWS: readonly string[] = [
 
 /** Watering cans the assortment hands over, as the menu's own kit does. */
 const ASSORTMENT_CANS = 3;
+
+/** Compost the tools button hands over: enough to push a few beds a stage. */
+const ASSORTMENT_COMPOST = 5;
 
 /** A day loop's ceiling for "to bloom": the ladder's three rungs, plus one for a wilt. */
 const BLOOM_DAYS_MAX = 4;
@@ -95,6 +103,14 @@ const RAIN_CHOICES: readonly { readonly id: GardenDebugRain; readonly label: str
                 </button>
                 <button type="button" libGameBtn variant="secondary" (click)="run('Planted', plantAssortment)">
                     Plant one of every bed
+                </button>
+            </div>
+            <div class="row" role="group" aria-label="Garden v2 tools">
+                <button type="button" libGameBtn variant="secondary" (click)="run('Tools granted', grantTools)">
+                    Grant Shovel, Compost + cans
+                </button>
+                <button type="button" libGameBtn variant="secondary" (click)="run('Radiant daisy', plantRadiantDaisy)">
+                    Plant a 222 daisy
                 </button>
             </div>
             <div class="row" role="group" aria-label="Rain">
@@ -295,6 +311,38 @@ export class DebugGardenPanelComponent {
         if (bagged) parts.push(`${bagged} → bag`);
         if (refused) parts.push(`${refused} REFUSED (no room)`);
         return `${parts.join(', ')}; watering can ×${ASSORTMENT_CANS} ${cans ? '→ bag' : 'REFUSED (bag full)'}`;
+    };
+
+    /**
+     * The v2 tools (doc 31 §2.4) into the bag: a Shovel (dig up, seed
+     * bags), Compost, and the Copper and Gold cans (the radiant chain's
+     * first link is the Gold can).
+     */
+    protected readonly grantTools = async (): Promise<string> => {
+        const grants: [string, number][] = [
+            [SHOVEL_ITEM_ID, 1],
+            [COMPOST_ITEM_ID, ASSORTMENT_COMPOST],
+            ...GARDEN_CAN_IDS.filter(id => id !== WATERING_CAN_ID).map(id => [id, 1] as [string, number]),
+        ];
+        const parts: string[] = [];
+        for (const [itemId, qty] of grants) {
+            const ok = await this.save.addToBag(itemId, qty, { enforceCap: true });
+            parts.push(`${itemId} ×${qty} ${ok ? '→ bag' : 'REFUSED (bag full)'}`);
+        }
+        return parts.join(', ');
+    };
+
+    /**
+     * A Wild daisy (genes `222`, the hybrid) on the plot: the radiant
+     * chain's start. Water it with the Gold can, then grow a day.
+     */
+    protected readonly plantRadiantDaisy = async (): Promise<string> => {
+        const plot = this.plot();
+        if (!plot) return 'Not on the plot — walk the west road first, then press this';
+        const row = wildRowFor('daisy');
+        const result = await plot.debugPlantGarden([{ furnitureId: row, count: 1 }]);
+        if (result.planted === 0) return `Planted nothing (${result.reason ?? 'unknown'})`;
+        return `Planted a ${FLOWER_ROW_SEED_GENES[row]} daisy: water it with the Gold can, then grow a day`;
     };
 
     /** One of every bed into the yard's free cells, through the plot (it owns the yard's geometry). */

@@ -377,10 +377,9 @@ export interface FlowerSpeciesRow {
      * the CDN since 2026-11-18): one `base` strip (soil, stem, leaves,
      * outline, drawn as is) and one `petals` strip (white petals, tinted with
      * `FLOWER_COLOUR_TINT`), each five 32×32 frames in `FLOWER_STRIP_FRAMES`
-     * order, feet on pixel row 28. Every row has them. Until the 2D renderer
-     * reads them (the v2 handoff's item 8), a bed draws its own
-     * `baseTexture`: the first five species their swaying bed strip at
-     * `FLOWER_STAGE_DRAW`'s scale, the twelve new ones their whole base strip.
+     * order, feet on pixel row 28. Every row has them, and the 2D garden and
+     * the editor palette draw them (`features/home/lib/flower-strip.ts`).
+     * Until they load, a bed draws its own `baseTexture`.
      */
     readonly stageStrip?: { readonly base: string; readonly petals: string };
     /**

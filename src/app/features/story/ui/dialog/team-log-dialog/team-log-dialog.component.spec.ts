@@ -23,9 +23,10 @@ import type { StoryJournalRow } from '../../../lib/story-journal';
 
 /** ngx-translate stand-in over the real en.json; unknown keys echo back. */
 const transStub = {
-    instant: (key: string) => {
+    instant: (key: string, params?: Record<string, unknown>) => {
         try {
-            return enText(key);
+            return enText(key).replace(/\{\{\s*(\w+)\s*\}\}/g, (whole, name: string) =>
+                params && name in params ? String(params[name]) : whole);
         } catch {
             return key;
         }
@@ -139,8 +140,9 @@ describe('TeamLogDialogComponent', () => {
         expect(rows[0].textContent).toContain(enText('story.campaign.act1.name'));
         expect(rows[0].textContent).toContain(enText('story.square.log.story.state.complete'));
         expect(rows[1].textContent).toContain(enText('story.square.log.story.state.in-progress'));
-        // The stub translates without params, so the progress line is its key's text.
-        expect(rows[1].querySelector('.feature-keeper')?.textContent).toContain(enText('story.square.log.story.progress'));
+        // The stub fills `{{name}}` params, so the progress line reads as the player sees it.
+        expect(rows[1].querySelector('.feature-keeper')?.textContent)
+            .toMatch(new RegExp(enText('story.square.log.story.progress').replace(/\{\{\w+\}\}/g, '\\d+')));
         expect(rows[0].querySelector('.feature-keeper')).toBeNull();
     });
 
@@ -193,6 +195,39 @@ describe('TeamLogDialogComponent', () => {
         expect(rare.length).toBe(species.reduce((sum, def) => sum + def.hybrids.length, 0));
         // Nothing is a full set yet, so no species wears the completion mark.
         expect(el.querySelector('.garden-complete')).toBeNull();
+    });
+
+    it('marks a radiant species in words, and lists the seed bags (v2)', async () => {
+        const record: PmdGardenRecord = {
+            ...emptyGardenRecord(),
+            radiant: { daisy: '2026-11-18' },
+            seedBags: [{ species: 'rose', genes: '101' }, { species: 'daisy', genes: '222+' }],
+        };
+        const { fixture, el } = await render([], [], record);
+        (el.querySelectorAll('[role="tablist"] [role="tab"]')[1] as HTMLButtonElement).click();
+        fixture.detectChanges();
+
+        const headings = [...el.querySelectorAll('.garden-species')];
+        const radiant = headings.filter(heading => heading.querySelector('.garden-radiant'));
+        expect(radiant).toHaveLength(1);
+        expect(radiant[0].textContent).toContain(enText('story.home.garden.species.daisy'));
+        expect(radiant[0].textContent).toContain(enText('story.home.garden.radiant'));
+
+        expect(el.querySelector('.garden-bags')?.textContent).toContain(enText('story.home.garden.ledger.seed-bags'));
+        const bags = [...el.querySelectorAll('.garden-bag-row')];
+        expect(bags).toHaveLength(2);
+        expect(bags[0].textContent).toContain(enText('story.home.garden.species.rose'));
+        expect(bags[0].textContent).toContain(enText('story.home.garden.colour.pink'));
+        expect(bags[0].querySelector('.garden-radiant')).toBeNull();
+        expect(bags[1].textContent).toContain(enText('story.home.garden.radiant'));
+    });
+
+    it('says there are no seed bags when there are none', async () => {
+        const { fixture, el } = await render([], [], emptyGardenRecord());
+        (el.querySelectorAll('[role="tablist"] [role="tab"]')[1] as HTMLButtonElement).click();
+        fixture.detectChanges();
+        expect(el.querySelectorAll('.garden-bag-row')).toHaveLength(0);
+        expect(el.textContent).toContain(enText('story.home.garden.ledger.seed-bags-empty'));
     });
 
     it('marks a species complete only when every one of its colours is grown', async () => {

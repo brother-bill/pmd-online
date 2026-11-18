@@ -381,6 +381,7 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
             z: (FLAT_YARD_ORIGIN.y + (bench.y + 1) * CELL_PX) * field.worldPerPx,
             rot: 1,
             heading: 90,
+            cells: { w: 1, h: 2 },
         });
     });
 
@@ -397,6 +398,7 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
             z: (FLAT_YARD_ORIGIN.y + 5.1875 * CELL_PX) * field.worldPerPx,
             rot: 0,
             heading: 30,
+            cells: { w: 2, h: 1 },
         });
         const props = new Camp3dProps(facts({ yard }), field, textures(), { sheets, gardenDay: DAY, defs, models: modelSource({ bench: () => fakeModel(3) }) });
         await settle();
@@ -440,8 +442,9 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
         model.traverse(child => {
             if ((child as THREE.Mesh).isMesh) expect([child.castShadow, child.receiveShadow]).toEqual([true, true]);
         });
-        // Still five pieces, two of them models of four meshes between them.
-        expect(props.counts()).toMatchObject({ pieces: 5, models: 2, modelMeshes: 4 });
+        // Still five pieces, two of them models: the bench's three meshes,
+        // and the 2×2 flower bed's one plant on each of its four cells.
+        expect(props.counts()).toMatchObject({ pieces: 5, models: 2, modelMeshes: 7 });
         props.dispose();
     });
 

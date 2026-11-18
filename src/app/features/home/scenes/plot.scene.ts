@@ -84,6 +84,7 @@ import { lotCampFacts, lotCampFrame } from './lot-camp-view';
 import type { LotCamp } from './lot-camp-view';
 import { campDressingItems } from '../config/camp-dressing.config';
 import { drawPlacedItem } from './placed-props';
+import { flowerStripLoads } from '../lib/flower-strip';
 import { plotPropColliders } from './plot-prop-colliders';
 import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
 import { releaseCollider } from '../../../core/scenes/district-kit/collider-swap';
@@ -151,6 +152,7 @@ import {
     blockedCells,
     exteriorSize,
     footprintBox,
+    footprintSize,
     itemAt,
     roomDoor,
     slotCap,
@@ -187,9 +189,18 @@ import type { ShadowArt } from './placed-props';
 import { SHADOW_SHEET, WALL_FACE_PX, worldToTile } from '../../../shared/lib/home-draw/furniture-draw';
 import { stillFrameName } from '../../dungeon/lib/sheets/animated-prop';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
-import { asCrop, CROP_RIPE_STAGE, flowerLook, plantedFlower } from '../../../shared/lib/garden/garden';
+import { asCrop, asFlower, CROP_RIPE_STAGE, flowerLook, plantedFlower } from '../../../shared/lib/garden/garden';
+import { LUCKY_CLOVER_ITEM_ID } from '../../../shared/config/flower-genetics';
+import {
+    FLOWER_VERB_DONE_KEYS,
+    FLOWER_VERB_KEYS,
+    digTargetCell,
+    flowerVerbs,
+    gardenRefusalKey,
+} from '../lib/garden-verbs';
+import type { FlowerVerb } from '../lib/garden-verbs';
 import { GardenService, isFlowerPlacement } from '../services/garden.service';
-import type { GardenRollReport, WaterRefusal } from '../services/garden.service';
+import type { GardenRollReport, GardenToolResult, WaterRefusal } from '../services/garden.service';
 import { CampPickupsService } from '../services/camp-pickups.service';
 import type { PickupTakeResult } from '../services/camp-pickups.service';
 import { CAMP_PICKUP_ITEMS, CAMP_PICKUP_KEYS } from '../../../shared/config/camp/camp-pickups.config';
@@ -233,6 +244,11 @@ const HOME_DIALOG = { backdropClass: 'cdk-overlay-transparent-backdrop' } as con
 
 /** The home sign's question (doc 65): Friend Areas or friends' homes. */
 const CAMP_SIGN_CHOICE = 'camp-sign';
+/** The flower bed's verb choice and the carried flower's set-down choice (v2). */
+const FLOWER_VERB_CHOICE = 'flower-verb';
+const FLOWER_DIG_CHOICE = 'flower-dig';
+/** The outline of the cells a carried flower would be planted on. */
+const DIG_MARKER_COLOUR = 0xffe27a;
 
 /**
  * Is the camera following something (`startFollow`), or has a cutscene's
@@ -598,6 +614,15 @@ export class PlotScene extends DistrictScene {
     /** True while the watering animation owns the scene (one can, one flower). */
     private wateringBusy = false;
     /**
+     * A flower dug up with the Shovel and not yet set down (v2): which bed,
+     * in which room, and whether it was dug up indoors. Nothing has moved in
+     * the save while it is carried — `GardenService.transplant` moves it in
+     * one write when it is set down — so dropping this is the whole of a
+     * cancel. The marker is the cell outline where it would go.
+     */
+    private digging?: { roomId: string; instanceId: string; furnitureId: string; interior: boolean };
+    private digMarker?: Phaser.GameObjects.Rectangle;
+    /**
      * The ground pickups standing on this camp, by node id (ticket #3303,
      * step 6): what `syncPickups` drew from `CampPickupsService.available()`,
      * and so exactly the `pickup:<id>` anchors the prompt can offer.
@@ -941,6 +966,13 @@ export class PlotScene extends DistrictScene {
                 this.load.image(key, this.assetService.getAssetUrl(`objects/${sheet}.png`));
             }
         }
+        // Every species' stage strips (v2): a flower draws one frame of each,
+        // its stage's, so they load as plain images and `drawPlacedItem`
+        // cuts the frames. Two sheets a species, once each.
+        for (const { key, sheet } of flowerStripLoads()) {
+            if (this.textures.exists(key)) continue;
+            this.load.image(key, this.assetService.getAssetUrl(`objects/${sheet}.png`));
+        }
     }
 
     protected override resetVisitState(): void {
@@ -987,6 +1019,8 @@ export class PlotScene extends DistrictScene {
         this.gardenDay = undefined;
         this.lastRoll = undefined;
         this.wateringBusy = false;
+        this.digging = undefined;
+        this.digMarker = undefined;
         this.plotRead = null;
         this.plotReadTicket++;
         this.plotSigns = new Map();
@@ -1949,22 +1983,30 @@ export class PlotScene extends DistrictScene {
      * number.
      */
     private async narrateRoll(report: GardenRollReport): Promise<void> {
-        const lines: string[] = [];
-        if (report.rained) lines.push('story.home.garden.roll.rain');
+        const lines: { key: string; params?: Record<string, string> }[] = [];
+        const say = (key: string, params?: Record<string, string>) => lines.push(params ? { key, params } : { key });
+        if (report.rained) say('story.home.garden.roll.rain');
         if (report.events.some(event => event.kind === 'seeded')) {
-            lines.push('story.home.garden.roll.seeded');
+            say('story.home.garden.roll.seeded');
         } else if (report.events.some(event => event.kind === 'bloomed')) {
-            lines.push('story.home.garden.roll.bloomed');
+            say('story.home.garden.roll.bloomed');
         } else if (report.events.some(event => event.kind === 'grew')) {
-            lines.push('story.home.garden.roll.grew');
+            say('story.home.garden.roll.grew');
         }
         if (report.events.some(event => event.kind === 'died')) {
-            lines.push('story.home.garden.roll.died');
+            say('story.home.garden.roll.died');
         } else if (report.events.some(event => event.kind === 'wilted')) {
-            lines.push('story.home.garden.roll.wilted');
+            say('story.home.garden.roll.wilted');
         }
-        if (report.tickets > 0) lines.push('story.home.garden.roll.hybrid');
-        if (report.completed.length > 0) lines.push('story.home.garden.roll.set-complete');
+        // v2 (doc 31 §2.4): weeds beside a dry flower, a resident's water,
+        // a Combee's honey and the first radiant bloom of a species.
+        if (report.events.some(event => event.kind === 'weeds')) say('story.home.garden.roll.weeds');
+        const helper = report.events.find(event => event.kind === 'helped' && event.by)?.by;
+        if (helper) say('story.home.garden.roll.helped', { name: this.storyState.speciesName(helper) });
+        if (report.events.some(event => event.kind === 'honey')) say('story.home.garden.roll.honey');
+        if (report.firstRadiant?.length) say('story.home.garden.roll.radiant');
+        if (report.tickets > 0) say('story.home.garden.roll.hybrid');
+        if (report.completed.length > 0) say('story.home.garden.roll.set-complete');
         // A morning where nothing happened is still a morning that HAPPENED,
         // and the day boundary is the single least visible thing in this
         // feature: an unwatered garden rolls over in total silence, which
@@ -1973,9 +2015,265 @@ export class PlotScene extends DistrictScene {
         // — on a bare camp it would be a line about nothing, every morning.
         if (lines.length === 0) {
             if (this.garden.gardenState().length === 0) return;
-            lines.push('story.home.garden.roll.quiet');
+            say('story.home.garden.roll.quiet');
         }
-        await this.sayLines(lines);
+        await this.sayTexts(lines.map(line => this.storyText(line.key, line.params)));
+    }
+
+    // ─── v2 garden verbs (doc 31 §2.4) ───
+
+    /** The room a walk-up verb happens in: the room on screen, or the yard. */
+    private verbRoom(): RoomLayout | undefined {
+        return this.interiorOpen ? this.viewRoom() : this.yardRoom();
+    }
+
+    /**
+     * A flower bed's verbs: Water, Pick, Dig up or Put in a seed bag, and
+     * Compost (`flowerVerbs`). Water alone is done at once, as it always was;
+     * more than one is asked as a choice, with a way to leave it.
+     */
+    private async tendFlower(target: InteractTarget, origin: { x: number; y: number }): Promise<void> {
+        if (this.wateringBusy || this.dialogBusy) return;
+        const flower = asFlower(target.item);
+        if (!flower) return;
+        const [shovel, compost] = await Promise.all([this.garden.hasShovel(), this.garden.hasCompost()]);
+        if (!this.scene.isActive()) return;
+        const verbs = flowerVerbs(flower.state.stage, { shovel, compost });
+        if (verbs.length === 1) {
+            await this.waterFlower(target, origin);
+            return;
+        }
+        let pick: string | undefined;
+        this.dialogBusy = true;
+        try {
+            const answer = await this.sayStory([{
+                text: this.storyText('story.home.garden.verb.prompt'),
+                choice: {
+                    id: FLOWER_VERB_CHOICE,
+                    options: [
+                        ...verbs.map(verb => ({ key: verb, label: this.storyText(FLOWER_VERB_KEYS[verb]) })),
+                        { key: 'leave', label: this.storyText('story.home.garden.verb.leave') },
+                    ],
+                },
+            }]);
+            pick = answer[FLOWER_VERB_CHOICE];
+        } finally {
+            this.dialogBusy = false;
+        }
+        if (!this.scene.isActive() || !pick || pick === 'leave') return;
+        await this.doFlowerVerb(pick as FlowerVerb, target, origin);
+    }
+
+    private async doFlowerVerb(verb: FlowerVerb, target: InteractTarget, origin: { x: number; y: number }): Promise<void> {
+        const room = this.verbRoom();
+        if (!room) return;
+        const id = target.item.instanceId;
+        switch (verb) {
+            case 'water':
+                await this.waterFlower(target, origin);
+                return;
+            case 'pick':
+                await this.runGardenVerb(() => this.garden.pick(room.id, id), FLOWER_VERB_DONE_KEYS.pick);
+                return;
+            case 'bag':
+                await this.runGardenVerb(() => this.garden.bagSeed(room.id, id), FLOWER_VERB_DONE_KEYS.bag);
+                return;
+            case 'compost':
+                await this.runGardenVerb(() => this.garden.compost(room.id, id), FLOWER_VERB_DONE_KEYS.compost);
+                return;
+            case 'dig':
+                await this.startDig(target, room);
+                return;
+        }
+    }
+
+    /**
+     * One garden verb, its refusal or its line, then a redraw. Holds the
+     * same lock as the watering can, so two presses never run two verbs.
+     */
+    private async runGardenVerb(
+        work: () => Promise<GardenToolResult>,
+        doneKey: string | ((result: GardenToolResult & { ok: true }) => string[]),
+    ): Promise<boolean> {
+        if (this.wateringBusy) return false;
+        this.wateringBusy = true;
+        try {
+            const result = await work();
+            if (!this.scene.isActive()) return false;
+            if (!result.ok) {
+                await this.sayLines([gardenRefusalKey(result.reason)]);
+                return false;
+            }
+            this.gardenDay = result.dayKey;
+            this.refreshInterior();
+            await this.refreshYard();
+            await this.sayLines(typeof doneKey === 'string' ? [doneKey] : doneKey(result));
+            return true;
+        } finally {
+            this.wateringBusy = false;
+        }
+    }
+
+    /** Pull a weed patch (the `pull` verb): Plant Fiber, and a Lucky Clover from a clover patch. */
+    private async pullWeedsAt(target: InteractTarget): Promise<void> {
+        const room = this.verbRoom();
+        if (!room) return;
+        await this.runGardenVerb(
+            () => this.garden.pullWeeds(room.id, target.item.instanceId),
+            result => {
+                const items = (result as { items?: { itemId: string }[] }).items ?? [];
+                return items.some(item => item.itemId === LUCKY_CLOVER_ITEM_ID)
+                    ? ['story.home.garden.done.pull', 'story.home.garden.done.clover']
+                    : ['story.home.garden.done.pull'];
+            },
+        );
+    }
+
+    /**
+     * Dig up with the Shovel: the flower is carried, and the next press sets
+     * it down in front of the walker (`setDownDug`). Nothing is written yet.
+     */
+    private async startDig(target: InteractTarget, room: RoomLayout): Promise<void> {
+        if (!(await this.garden.hasShovel())) {
+            await this.sayLines([gardenRefusalKey('no-shovel')]);
+            return;
+        }
+        if (!this.scene.isActive()) return;
+        this.digging = {
+            roomId: room.id,
+            instanceId: target.item.instanceId,
+            furnitureId: target.item.furnitureId,
+            interior: this.interiorOpen,
+        };
+        await this.sayLines(['story.home.garden.done.carrying']);
+    }
+
+    /** The anchor a carried flower would be planted at, and the origin its room is drawn from. */
+    private digTarget(): { cell: { x: number; y: number }; origin: { x: number; y: number }; size: { w: number; h: number } } | null {
+        const digging = this.digging;
+        const sprite = this.player?.sprite;
+        const def = digging ? getFurnitureDef(digging.furnitureId) : undefined;
+        if (!digging || !sprite || !def) return null;
+        const origin = this.interiorOpen ? this.houseOrigin : this.yardOrigin;
+        const standing = this.interiorOpen ? this.cursorCell() : worldToCell(origin, sprite.x, sprite.y);
+        const size = footprintSize(def, { rot: 0 });
+        return { cell: digTargetCell(standing, this.player.direction, size), origin, size };
+    }
+
+    /**
+     * The prompt and the target outline while a flower is carried. True
+     * when it took the prompt. A carried flower is put down (in memory: it
+     * never moved) if the view it was dug up in is gone.
+     */
+    private updateDigPrompt(): boolean {
+        if (!this.digging) {
+            this.digMarker?.setVisible(false);
+            return false;
+        }
+        if (this.digging.interior !== this.interiorOpen || this.sitting) {
+            this.digging = undefined;
+            this.digMarker?.setVisible(false);
+            return false;
+        }
+        const target = this.digTarget();
+        if (!target) return false;
+        if (!this.digMarker?.scene) {
+            this.digMarker = this.add.rectangle(0, 0, CELL_PX, CELL_PX)
+                .setOrigin(0, 0)
+                .setStrokeStyle(1, DIG_MARKER_COLOUR, 0.95)
+                .setName('garden-dig-target');
+        }
+        const at = cellToWorld(target.origin, target.cell.x, target.cell.y);
+        this.digMarker
+            .setPosition(at.x, at.y)
+            .setSize(target.size.w * CELL_PX, target.size.h * CELL_PX)
+            // On the ground: under whoever stands on it, like the editor's cursor.
+            .setDepth(this.interiorOpen ? INTERIOR_DEPTHS.cursor : DISTRICT_DEPTHS.exitMarker)
+            .setVisible(!this.isUiCaptured());
+        this.interactPrompt
+            ?.setText(this.interactionPrompt(this.storyText('story.home.garden.verb.set-down')))
+            .setVisible(!this.isUiCaptured());
+        return true;
+    }
+
+    /**
+     * The press while carrying: plant it here, put it back, or keep looking.
+     * Planting is ONE write (`GardenService.transplant`), and a refusal says
+     * why in the editor's words ("Something is already there.").
+     */
+    private async setDownDug(): Promise<void> {
+        const digging = this.digging;
+        const target = this.digTarget();
+        if (!digging || !target || this.dialogBusy || this.wateringBusy) return;
+        let pick: string | undefined;
+        this.dialogBusy = true;
+        try {
+            const answer = await this.sayStory([{
+                text: this.storyText('story.home.garden.verb.set-down-prompt'),
+                choice: {
+                    id: FLOWER_DIG_CHOICE,
+                    options: [
+                        { key: 'plant', label: this.storyText('story.home.garden.verb.set-down') },
+                        { key: 'back', label: this.storyText('story.home.garden.verb.put-back') },
+                        { key: 'carry', label: this.storyText('story.home.garden.verb.keep-carrying') },
+                    ],
+                },
+            }]);
+            pick = answer[FLOWER_DIG_CHOICE];
+        } finally {
+            this.dialogBusy = false;
+        }
+        if (!this.scene.isActive() || this.digging !== digging) return;
+        if (pick === 'back') {
+            this.digging = undefined;
+            await this.sayLines(['story.home.garden.done.put-back']);
+            return;
+        }
+        if (pick !== 'plant') return;
+        const room = this.verbRoom();
+        if (!room) return;
+        const planted = await this.runGardenVerb(
+            () => this.garden.transplant(digging.roomId, digging.instanceId, room.id, target.cell),
+            FLOWER_VERB_DONE_KEYS.dig,
+        );
+        if (planted && this.digging === digging) this.digging = undefined;
+    }
+
+    /**
+     * A visitor may water a flower on a LIVE visit (v2): the owner is there
+     * to apply it. Anything else a visitor presses stays refused.
+     */
+    private canWaterAsVisitor(target: InteractTarget): boolean {
+        return target.verb.verb === 'water'
+            && !!asFlower(target.item)
+            && this.visits.visit()?.kind === 'live'
+            && !this.lotView();
+    }
+
+    /**
+     * A friend's water: the visitor's own can, the same drops and splash, and
+     * a `gardenWater` request to the owner (`HomeVisitStore.sendGardenWater`).
+     * Nothing of the owner's is written here (MP-1); the flower drinks on the
+     * owner's client and comes back in their next `homeSnap`.
+     */
+    private async waterAsVisitor(target: InteractTarget, origin: { x: number; y: number }): Promise<void> {
+        if (this.wateringBusy) return;
+        const room = this.verbRoom();
+        if (!room) return;
+        this.wateringBusy = true;
+        try {
+            if (!(await this.garden.hasWateringCan())) {
+                await this.sayLines(['story.home.garden.water.no-can']);
+                return;
+            }
+            const world = cellToWorld(origin, target.item.x, target.item.y);
+            await this.playWateringVfx(world.x + CELL_PX / 2, world.y + CELL_PX / 2);
+            if (!this.scene.isActive()) return;
+            const sent = this.visits.sendGardenWater(room.id, target.item.instanceId);
+            await this.sayLines([sent ? 'story.home.garden.done.visitor-sent' : 'story.home.visit.read-only']);
+        } finally {
+            this.wateringBusy = false;
+        }
     }
 
     private async harvestBed(target: InteractTarget): Promise<void> {
@@ -2414,6 +2712,9 @@ export class PlotScene extends DistrictScene {
         const sprite = this.player?.sprite;
         if (!sprite || !this.interactPrompt) return;
 
+        // Carrying a dug-up flower, the key plants it in front of the walker.
+        if (this.updateDigPrompt()) return;
+
         // Seated, the only thing on offer is standing up again, and every
         // input does it — so say that and nothing else.
         if (this.sitting) {
@@ -2816,6 +3117,11 @@ export class PlotScene extends DistrictScene {
         if (this.visitBusy) return;
         // While the editor owns input, Enter is the editor's (doc 22 §5.5)
         if (this.editor.open()) return;
+        // Carrying a dug-up flower (v2): the key sets it down, nothing else.
+        if (this.digging) {
+            void this.setDownDug();
+            return;
+        }
         if (this.interiorOpen) {
             // The keypress that opened the door must not instantly close it
             if (Date.now() - this.interiorEnteredAt <= INTERIOR_DOOR_GUARD_MS) return;
@@ -3375,6 +3681,12 @@ export class PlotScene extends DistrictScene {
     ): boolean {
         if (!interaction) return false;
         if (interaction.kind === 'refused') {
+            // A friend's water (v2): a visitor with a can may water a flower
+            // on a live visit. It writes nothing here; the owner applies it.
+            if (this.canWaterAsVisitor(interaction.target)) {
+                void this.waterAsVisitor(interaction.target, origin);
+                return true;
+            }
             void this.sayLines([interaction.lineKey]);
             return true;
         }
@@ -3409,7 +3721,16 @@ export class PlotScene extends DistrictScene {
                     void this.sayLines(['story.home.interact.nothing-to-water']);
                     return true;
                 }
+                // A flower may offer more than water (v2): `tendFlower` asks
+                // which, and waters straight away when water is all there is.
+                if (asFlower(target.item)) {
+                    void this.tendFlower(target, origin);
+                    return true;
+                }
                 void this.waterFlower(target, origin);
+                return true;
+            case 'pull':
+                void this.pullWeedsAt(target);
                 return true;
             case 'play': {
                 // The Play Yard's own lobby, opened straight into this

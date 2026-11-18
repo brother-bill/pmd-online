@@ -43,6 +43,8 @@ describe('GardenService daily watering and save recovery', () => {
     let applyRooms: ReturnType<typeof vi.fn>;
     let residents: { species: string }[];
     let extraBag: string[];
+    /** What the service handed the visit store for a friend's `gardenWater` request. */
+    let visitorWater: ((roomId: string, instanceId: string, visitorId: string) => void) | undefined;
 
     function configure(): void {
         TestBed.resetTestingModule();
@@ -93,7 +95,10 @@ describe('GardenService daily watering and save recovery', () => {
                     return next.result;
                 },
             } },
-            { provide: HomeVisitStore, useValue: { readOnly: () => visiting } },
+            { provide: HomeVisitStore, useValue: {
+                readOnly: () => visiting,
+                setVisitorWaterHandler: (handler: typeof visitorWater) => { visitorWater = handler; },
+            } },
             { provide: HomeResidentsService, useValue: { residents: async () => residents } },
             { provide: HomeEditorStore, useValue: {
                 rooms: () => rooms, tier: () => 4, blockedGround: () => new Set(), applyRooms,
@@ -470,6 +475,13 @@ describe('GardenService daily watering and save recovery', () => {
             expect(await garden.waterForVisitor('yard', 'a', '')).toEqual({ ok: false, reason: 'no-visitor' });
             visiting = true;
             expect(await garden.waterForVisitor('yard', 'a', 'friend-3')).toEqual({ ok: false, reason: 'visiting' });
+        });
+
+        it('takes a friend\'s water from the visit store\'s party message, as the owner', async () => {
+            expect(visitorWater).toBeTypeOf('function');
+            visitorWater!('yard', 'a', 'friend-1');
+            await vi.waitFor(() => expect(rec.tended?.['a']?.visitors).toEqual(['friend-1']));
+            expect(rooms[0].placed[0].state?.wateredDay).toBe(day);
         });
 
         it('drops tend marks once their night has rolled', async () => {

@@ -279,8 +279,10 @@ function lightingYard() {
         ellipse: (x: number, y: number) => make('ellipse', x, y),
     });
     // Every texture is loaded except floor_tiles', so it draws the labelled
-    // stand-in the lighting test needs beside real art.
-    scene.textures.exists = (key: string) => !key.includes('floor_tiles');
+    // stand-in the lighting test needs beside real art, and the flower
+    // stage strips (v2), so a flower draws its row's sway sprite: the strip
+    // draw path has its own spec (`placed-props-flower-strip.spec.ts`).
+    scene.textures.exists = (key: string) => !key.includes('floor_tiles') && !key.startsWith('furniture-strip-');
     const clock = {
         now: () => newYorkTime(2026, 9, 3, 21),
         profile: (profile: object) => profile,

@@ -10,6 +10,7 @@ import { StoryStateService } from '../../story/services/story-state.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EXTERIOR_ID, exteriorSize, roomDoor } from '../../../shared/lib/home-layout/placement';
 import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';
+import { SHOVEL_ITEM_ID } from '../../../shared/config/flower-genetics';
 
 /**
  * An in-memory stand-in for the save layer with the SAME cap semantics the
@@ -1847,6 +1848,38 @@ describe('Free placement (doc 73 §6, H2)', () => {
             .find(room => room.id === EXTERIOR_ID)!;
         expect(yard.placed[0]).toMatchObject({ x: 1, y: 1, rot: 0 });
         expect(yard.placed[0]).not.toHaveProperty('heading');
+    });
+
+    it('refuses to lift a flower without a Shovel, and lifts it whole with one (v2)', async () => {
+        const plant = async (shovel: boolean) => {
+            TestBed.resetTestingModule();
+            const harness = setup(s => {
+                stock(s, 'flowers_town_3');
+                if (shovel) s.bag.push({ itemId: SHOVEL_ITEM_ID, qty: 1 });
+            });
+            await harness.store.openEditor();
+            harness.store.selectRoom(harness.store.rooms().findIndex(room => room.id === EXTERIOR_ID));
+            harness.store.setCursor({ x: 1, y: 1 });
+            harness.store.select('flowers_town_3');
+            expect(await harness.store.place()).toBe(true);
+            harness.store.setCursor({ x: 1, y: 1 });
+            return harness;
+        };
+
+        const bare = await plant(false);
+        const before = bare.store.room()!.placed;
+        expect(bare.store.lift()).toBe(false);
+        expect(bare.store.announcement()).toMatchObject({ key: 'story.home.garden.refused.no-shovel', tone: 'refusal' });
+        expect(bare.store.lifting()).toBe(false);
+        expect(bare.store.room()!.placed).toEqual(before);
+
+        const dug = await plant(true);
+        const flower = dug.store.room()!.placed[0];
+        expect(dug.store.lift()).toBe(true);
+        dug.store.setCursor({ x: 3, y: 1 });
+        expect(await dug.store.place()).toBe(true);
+        // Moved whole: the genes, stage and water stamp went with it.
+        expect(dug.store.room()!.placed).toEqual([{ ...flower, x: 3, y: 1 }]);
     });
 
     it('outlines the box the rules test: a bench turned 30° is wider than its quarter-turn', async () => {

@@ -72,6 +72,9 @@ answers `unavailable` and changes nothing, so nothing half-works in play.
 
 ## Call-site changes for the wiring ticket (exact)
 
+Done: 1 to 5 and 8 to 12 in `2026-11-18-flowers-v2-in-play.md`; 6 and 7
+in #1517 and #1518.
+
 1. **`features/home/scenes/plot.scene.ts`, `narrateRoll`**: after the
    wilted/died lines add
    `if (report.events.some(e => e.kind === 'weeds')) lines.push('story.home.garden.roll.weeds');`,

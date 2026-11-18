@@ -23,6 +23,8 @@ import type { ExitDirection } from './core/scenes/district-kit/district-exit-sig
 import type { FriendsOutcomeCode } from './features/multiplayer/services/friends.service';
 import type { FriendPlotsOutcomeCode } from './features/home/services/friend-plots.service';
 import type { DeedRefusal } from './features/home/services/home-deeds.service';
+import type { GardenToolRefusal } from './features/home/services/garden.service';
+import { GARDEN_REFUSALS } from './features/home/lib/garden-verbs';
 import {
     RESIDENT_LINES,
     RESIDENT_MOODS,
@@ -479,6 +481,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
             'indoors-only', 'yard-only', 'bad-rotation', 'slots-full', 'blocks-door',
             'not-your-ground',
         ]),
+    ),
+    // A refused garden verb (v2, `gardenRefusalKey`): every refusal that is
+    // not a placement reason (those say `story.home.editor.blocked.*`).
+    'story.home.garden.refused.*': one(
+        members<Exclude<GardenToolRefusal, PlacementReason>>()(GARDEN_REFUSALS),
     ),
     // Room ids are positional (`index === 0 ? 'main' : 'ext'`) plus the yard.
     'story.home.room.*': one(['main', 'ext', EXTERIOR_ID]),

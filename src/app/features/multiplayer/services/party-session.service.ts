@@ -181,9 +181,10 @@ import type {
     PartyInviteReplyPayload,
     PartyWhereabouts,
     PlotDirtyPayload,
+    GardenWaterPayload,
     RunStartPayload,
 } from '../lib/protocol';
-import { PLOT_DIRTY_ACTION } from '../lib/protocol';
+import { GARDEN_WATER_ACTION, PLOT_DIRTY_ACTION } from '../lib/protocol';
 import {
     parseFloorEvent,
     parseFloorHistoryRequest,
@@ -196,6 +197,7 @@ import {
     parsePartyInvite,
     parsePartyInviteReply,
     parsePlotDirty,
+    parseGardenWater,
     parsePresence,
     parseRunStart,
     parseRhythmMessage,
@@ -1041,6 +1043,11 @@ export class PartySessionService {
      */
     onPlotDirty?: (payload: PlotDirtyPayload, fromPeerId: string) => void;
     /**
+     * A visitor watered a flower on my plot (v2, doc 31 §2.4). Parsed before
+     * it gets here; it is a request the owner may grant, never a write.
+     */
+    onGardenWater?: (payload: GardenWaterPayload, fromPeerId: string) => void;
+    /**
      * A party member sent chat (doc 23) — ChatService validates + logs it.
      * `via` is `'world'` for a line the world room carried (never Team Talk:
      * a `k: 't'` from the world is dropped here) and absent for the party
@@ -1140,6 +1147,7 @@ export class PartySessionService {
     private sendKitchenAction?: (message: KitchenMessage, to?: string) => void;
     private sendHomeSnapAction?: (payload: HomeSnapshot, to: string) => void;
     private sendPlotDirtyAction?: (payload: PlotDirtyPayload, to: string) => void;
+    private sendGardenWaterAction?: (payload: GardenWaterPayload, to: string) => void;
     private sendChatAction?: (payload: ChatPayload) => void;
     private sendWhereRequestAction?: () => void;
     private sendWhereaboutsAction?: (payload: PartyWhereabouts, to: string) => void;
@@ -1602,6 +1610,15 @@ export class PartySessionService {
             const hint = parsePlotDirty(payload);
             if (hint) this.onPlotDirty?.(hint, context.peerId);
         };
+        // A friend's water (v2): a visitor's request to the ONE owner whose
+        // plot they stand on. Party room only, like `plotDirty`.
+        const gardenWater = makeAction<GardenWaterPayload>(GARDEN_WATER_ACTION);
+        this.sendGardenWaterAction = (payload, to) => void gardenWater.send(payload, { target: to });
+        gardenWater.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const request = parseGardenWater(payload);
+            if (request) this.onGardenWater?.(request, context.peerId);
+        };
         // Party chat (doc 23): Quick Chat phrase ids + opt-in Team Talk on
         // one action. Payloads are UNTRUSTED — ChatService's receive path
         // validates, filters and rate-shapes; this layer only transports.
@@ -1788,6 +1805,7 @@ export class PartySessionService {
         if (room) this.onTradeSessionLeave?.();
         this.sendHomeSnapAction = undefined;
         this.sendPlotDirtyAction = undefined;
+        this.sendGardenWaterAction = undefined;
         this.sendChatAction = undefined;
         this.sendWhereRequestAction = undefined;
         this.sendWhereaboutsAction = undefined;
@@ -2521,6 +2539,13 @@ export class PartySessionService {
     /** Deed holder → the live host: my plot changed, re-read it (doc 22 §6.4). */
     sendPlotDirty(payload: PlotDirtyPayload, toPeerId: string): void {
         this.sendPlotDirtyAction?.(payload, toPeerId);
+    }
+
+    /** Visitor → the live owner: I watered this flower of yours (v2). False when no party room is open. */
+    sendGardenWater(payload: GardenWaterPayload, toPeerId: string): boolean {
+        if (!this.sendGardenWaterAction) return false;
+        this.sendGardenWaterAction(payload, toPeerId);
+        return true;
     }
 
     /**

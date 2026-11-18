@@ -19,12 +19,12 @@ import type { Cell, PlacedItem, RoomLayout } from '../../../shared/lib/home-layo
  * dialog — and `plot.scene.ts` has exactly one dispatcher, keyed on this.
  *
  * MP-1 (doc 22 §6): a visitor renders somebody else's house and never writes
- * to it. Four of the seven furniture verbs write nothing of the owner's
+ * to it. Four of the eight furniture verbs write nothing of the owner's
  * (`sit`, `read`, `play`, whose table pays whoever sat at it out of their OWN
  * save, and `craft`, which spends and delivers into the crafter's own save
- * the same way, doc 53 §6) and are offered to a visitor; the three that touch
+ * the same way, doc 53 §6) and are offered to a visitor; the four that touch
  * the owner's save (`sleep` advances their day, `chest` is their storage,
- * `water` is their garden), and `pickup`, which no piece declares, are
+ * `water` and `pull` are their garden), and `pickup`, which no piece declares, are
  * REFUSED OUT LOUD rather than hidden, because a chair you cannot sit in
  * with no explanation reads as a broken chair (doc 22 §10 / doc 19 §7).
  */
@@ -72,6 +72,9 @@ export const HOME_INTERACT: Record<InteractVerb, HomeInteractVerb> = {
     // It pays into the presser's save and stamps the OWNER's camp, which is
     // the owner's to write, so a visitor is refused out loud.
     pickup: { verb: 'pickup', nameKey: 'story.home.interact.verb.pickup', visitor: false },
+    // Pulling a weed patch (v2): it clears a cell of the owner's garden, so
+    // a visitor is refused out loud like `water`.
+    pull: { verb: 'pull', nameKey: 'story.home.garden.verb.pull', visitor: false },
 };
 
 /**

@@ -5182,7 +5182,10 @@
                     "found": "Grown",
                     "unfound": "Not yet",
                     "hybrid": "Rare",
-                    "complete": "Full set"
+                    "complete": "Full set",
+                    "seed-bags": "Seed bags",
+                    "seed-bags-empty": "No seed bags yet. Dig up a seed with a Shovel to keep it, genes and all.",
+                    "seed-bag": "{{species}} seed, blooms {{colour}}"
                 },
                 "harvest": {
                     "daily-cap": "The beds have given all they will today. Come back tomorrow.",
@@ -5214,7 +5217,13 @@
                     "compost": "Compost",
                     "pull": "Pull weeds",
                     "bag": "Put in a seed bag",
-                    "plant": "Plant a seed bag"
+                    "plant": "Plant a seed bag",
+                    "prompt": "What will you do with this flower?",
+                    "leave": "Leave it",
+                    "set-down": "Plant it here",
+                    "set-down-prompt": "Plant the flower in the marked spot?",
+                    "put-back": "Put it back",
+                    "keep-carrying": "Keep looking"
                 },
                 "done": {
                     "dig": "You dig it up, roots and all, and set it down again.",
@@ -5225,7 +5234,10 @@
                     "bag": "You tuck the seed into a seed bag. It keeps the genes it was bred with.",
                     "plant": "You plant the seed from the bag.",
                     "visitor": "{{name}} watered your flower. Care from friends helps flowers breed.",
-                    "received": "A seed bag arrived. Its seed keeps the genes it was bred with."
+                    "received": "A seed bag arrived. Its seed keeps the genes it was bred with.",
+                    "carrying": "You dig the flower up, roots and all. Walk to where it should grow and press the button again. The outline shows where it will go.",
+                    "put-back": "You set the flower back where it was.",
+                    "visitor-sent": "You water your friend's flower. Care from friends helps flowers breed."
                 },
                 "radiant": "Radiant",
                 "refused": {

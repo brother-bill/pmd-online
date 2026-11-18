@@ -153,6 +153,21 @@ describe('DebugGardenPanelComponent', () => {
         expect(off.text()).toContain('Not on the plot');
     });
 
+    it('grants the v2 tools: a Shovel, Compost, and the Copper and Gold cans', async () => {
+        const { press, save, text } = mount();
+        await press('Grant Shovel, Compost + cans');
+        const granted = save.addToBag.mock.calls.map(call => (call as unknown as [string, number])[0]);
+        expect(granted).toEqual(['shovel', 'compost', 'watering_can_copper', 'watering_can_gold']);
+        expect(text()).toContain('shovel ×1 → bag');
+    });
+
+    it('plants a 222 daisy (the Wild row) for the radiant chain, through the plot', async () => {
+        const { press, plot, text } = mount();
+        await press('Plant a 222 daisy');
+        expect(plot.debugPlantGarden).toHaveBeenCalledWith([{ furnitureId: 'flowers_daisy_wild', count: 1 }]);
+        expect(text()).toContain('Planted a 222 daisy');
+    });
+
     it('sets the rain, pressed state on the choice', async () => {
         const { press, garden, button } = mount();
         await press('Always');

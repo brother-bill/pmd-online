@@ -62,6 +62,9 @@ art needs. The next ticket draws it (v2 handoff items 8 and 9).
 
 ## Visible until the drawing ticket lands
 
+Resolved by `2026-11-18-flowers-v2-in-play.md`: the strips, the editor
+thumb and the 3D tint, poses and per-cell plants are drawn. Kept for history.
+
 - In 2D a new bed draws its WHOLE base strip (five stages, no petals) in its
   2×2 box, and the editor palette's thumb does the same. The 2D renderer must
   draw `row.stageStrip` (base, then tinted petals, frame

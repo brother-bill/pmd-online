@@ -41,11 +41,11 @@ import type { FlowerColour, FlowerSpeciesRow, FlowerStage } from './flower-speci
  * ## Art
  *
  * A colour is drawn as a TINT, `FLOWER_COLOUR_TINT`, never as its own
- * texture. Today the tint covers the bed's whole strip, stems included. The
- * art order's stage strips (`docs/handoffs/2026-11-18-flower-art-order.md`,
- * on every row as `stageStrip` since 2026-11-18) split white petals from an
- * untinted stem, so once the renderer draws them the tint reaches the petals
- * alone. The colours are named rather than numbered:
+ * texture. The art order's stage strips (`docs/handoffs/2026-11-18-flower-art-order.md`,
+ * on every row as `stageStrip`) split white petals from an untinted stem,
+ * and the 2D garden draws them (`features/home/lib/flower-strip.ts`), so the
+ * tint reaches the petals alone. A bed whose strips have not loaded falls
+ * back to its row art with the whole sprite tinted. The colours are named rather than numbered:
  * `story.home.garden.colour.blue` is a word a player reads, and the hex is
  * only how it is painted.
  */
@@ -76,10 +76,12 @@ export const FLOWER_STAGE_LADDER: readonly FlowerStage[] = [
 /**
  * How a stage DRAWS, relative to the bloom's own art.
  *
- * Until the renderer draws a species' stage strips (`stageStrip`, one frame
- * a stage), a seed is the bed drawn small and faint and a bud is the bed
- * drawn nearly full: the reading a player needs ("this one is not ready
- * yet") from the one picture a bed has. `wilted` keeps its size and goes grey and flat, which
+ * The fallback for a bed drawn from its row art (its stage strips not
+ * loaded, or the 3D placeholder card): a seed is the bed drawn small and
+ * faint and a bud is the bed drawn nearly full, the reading a player needs
+ * ("this one is not ready yet") from the one picture a bed has. A bed on
+ * its stage strips draws each stage's own frame instead and takes only the
+ * tint from here. `wilted` keeps its size and goes grey and flat, which
  * is doc 31 §2.1's "frame 0, desaturated tint" said in the one vocabulary
  * this renderer has.
  */

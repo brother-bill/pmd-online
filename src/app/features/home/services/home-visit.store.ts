@@ -4,7 +4,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { getModelHome } from '../config/model-homes';
 import { boundHomeSnapshot, sanitizeHomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
 import type { HomeSnapshot, SnapshotPlots } from '../../../shared/lib/home-snapshot/home-snapshot';
-import type { PlotDirtyPayload } from '../../multiplayer/lib/protocol';
+import type { GardenWaterPayload, PlotDirtyPayload } from '../../multiplayer/lib/protocol';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { HomeService } from './home.service';
 import { FriendPlotsService } from './friend-plots.service';
@@ -142,6 +142,7 @@ export class HomeVisitStore {
         if (this.hostTimer) return;
         this.session.onHomeSnap = (payload, fromPeerId) => this.receiveSnap(payload, fromPeerId);
         this.session.onPlotDirty = (payload, fromPeerId) => this.receivePlotDirty(payload, fromPeerId);
+        this.session.onGardenWater = (payload, fromPeerId) => this.receiveGardenWater(payload, fromPeerId);
         this.hostTimer = setInterval(() => void this.serveVisitors(), BALANCE.homeVisitHostTickMs);
     }
 
@@ -211,6 +212,49 @@ export class HomeVisitStore {
         const known = this.hostPlots?.plots.find(plot => plot.slot === hint.slot);
         if (known && known.version >= hint.version) return;
         this.hostPlotsStale = true;
+    }
+
+    // ─── hosting: a friend's water (v2, doc 31 §2.4) ───
+
+    /** Who grants a visitor's water: `GardenService` hands itself over (`setVisitorWaterHandler`). */
+    private visitorWaterHandler?: (roomId: string, instanceId: string, visitorId: string) => void;
+    /** When each visitor's last request was taken, for `BALANCE.gardenV2.visitorWaterMinMs`. */
+    private readonly visitorWaterAt = new Map<string, number>();
+
+    /**
+     * The garden's half of a friend's water. `GardenService` registers here
+     * rather than this store injecting it, because the garden already
+     * depends on this store (the visit is what makes it refuse), and the
+     * wire listener belongs to the host half above, armed in `installHost`.
+     */
+    setVisitorWaterHandler(handler: (roomId: string, instanceId: string, visitorId: string) => void): void {
+        this.visitorWaterHandler = handler;
+    }
+
+    /**
+     * A visitor watered a flower of mine. Believed only from someone standing
+     * on my plot, one request a visitor per window; what it names is looked
+     * up in MY layout by the garden, so a forged id waters nothing (MP-1).
+     */
+    private receiveGardenWater(request: GardenWaterPayload, fromPeerId: string): void {
+        if (this._visit()) return;
+        if (!this.session.visitorsOnMyPlot().some(peer => peer.peerId === fromPeerId)) return;
+        const now = Date.now();
+        const last = this.visitorWaterAt.get(fromPeerId);
+        if (last !== undefined && now - last < BALANCE.gardenV2.visitorWaterMinMs) return;
+        this.visitorWaterAt.set(fromPeerId, now);
+        this.visitorWaterHandler?.(request.roomId, request.instanceId, fromPeerId);
+    }
+
+    /**
+     * I watered a flower on the plot I am visiting live: ask its owner to
+     * apply it (`gardenWater`). False on an async or model visit, where there
+     * is nobody to ask, and when no party room is open.
+     */
+    sendGardenWater(roomId: string, instanceId: string): boolean {
+        const visit = this._visit();
+        if (visit?.kind !== 'live') return false;
+        return this.session.sendGardenWater({ roomId, instanceId }, visit.plotKey);
     }
 
     /**

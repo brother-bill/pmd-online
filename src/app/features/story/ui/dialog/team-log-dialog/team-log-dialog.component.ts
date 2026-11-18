@@ -10,7 +10,15 @@ import { TownRecordsService } from '../../../../../core/services/town-ledger/tow
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { ledgerRows, speciesComplete } from '../../../../../shared/lib/garden/garden';
 import type { LedgerRow } from '../../../../../shared/lib/garden/garden';
-import { flowerColourKey, flowerSpeciesKey } from '../../../../../shared/config/flower-genetics';
+import {
+    flowerColour,
+    flowerColourKey,
+    flowerSpeciesKey,
+    isRadiantGenes,
+} from '../../../../../shared/config/flower-genetics';
+import { sanitizeGardenRecord } from '../../../../../shared/lib/garden/garden-tend';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { AssetService } from '../../../../../core/services/asset.service';
 import type { FlowerSpecies } from '../../../../../shared/config/flower-genetics';
 import { StoryDirectorService } from '../../../services/story-director.service';
 import type { StoryJournalRow, StoryJournalStatus } from '../../../lib/story-journal';
@@ -140,6 +148,15 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                             {{ t('story.home.garden.ledger.complete') }}
                         </span>
                         }
+                        <!-- v2: a radiant flower of this species has bloomed
+                             here. Said in words beside its glyph, never
+                             colour alone. -->
+                        @if (group.radiant) {
+                        <span class="garden-radiant">
+                            <span aria-hidden="true">✧</span>
+                            {{ t('story.home.garden.radiant') }}
+                        </span>
+                        }
                     </span>
                 </h3>
                 <ul class="garden-rows" role="list">
@@ -171,6 +188,38 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                             @if (row.day) {
                             <span class="feature-keeper">{{ row.day }}</span>
                             }
+                        </button>
+                    </li>
+                    }
+                </ul>
+                }
+                <!-- v2: the seed bags this save holds, each a seed dug up or
+                     gifted with its genes kept, waiting to be planted. -->
+                <h3 class="garden-bags">
+                    <span class="garden-bags-title">
+                        <img class="garden-bag-icon" alt="" [src]="seedBagIcon" />
+                        {{ t('story.home.garden.ledger.seed-bags') }}
+                    </span>
+                    <span class="garden-count">{{ seedBags().length }} / {{ seedBagCap }}</span>
+                </h3>
+                @if (seedBags().length === 0) {
+                <p class="town-hint">{{ t('story.home.garden.ledger.seed-bags-empty') }}</p>
+                } @else {
+                <ul class="garden-rows" role="list">
+                    @for (bag of seedBags(); track $index) {
+                    <li>
+                        <button type="button" libGameBtn variant="card" class="feature-row garden-bag-row">
+                            <span class="feature-head">
+                                <span class="feature-name">
+                                    {{ seedBagLine(bag) }}
+                                    @if (bag.radiant) {
+                                    <small class="garden-radiant">
+                                        <span aria-hidden="true">✧</span>
+                                        {{ t('story.home.garden.radiant') }}
+                                    </small>
+                                    }
+                                </span>
+                            </span>
                         </button>
                     </li>
                     }
@@ -305,7 +354,8 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
             /* The Garden Ledger (doc 31 §2.1). Same row idiom as the Charter
                — a focusable button that selects nothing, so the dialog's
                roving walk has something to land on while you READ. */
-            .garden-species {
+            .garden-species,
+            .garden-bags {
                 display: flex;
                 justify-content: space-between;
                 align-items: baseline;
@@ -328,6 +378,23 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
             .garden-complete {
                 margin-left: 6px;
                 color: #9fe07f;
+            }
+
+            .garden-radiant {
+                margin-left: 6px;
+                color: var(--pmd-gold-bright);
+            }
+
+            .garden-bags-title {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+            }
+
+            .garden-bag-icon {
+                width: 1.2em;
+                height: 1.2em;
+                image-rendering: pixelated;
             }
 
             .garden-rows {
@@ -450,10 +517,17 @@ export class TeamLogDialogComponent {
              */
             nameKey: string;
             complete: boolean;
+            /** v2: the garden day this species' first radiant flower bloomed, if one has. */
+            radiant?: string;
             found: number;
             rows: (LedgerRow & { colourKey: string })[];
         }[]
     >([]);
+
+    /** v2: the seed bags this save holds, each with the colour its seed blooms. */
+    protected readonly seedBags = signal<{ nameKey: string; colourKey: string; radiant: boolean }[]>([]);
+    protected readonly seedBagCap = BALANCE.gardenV2.seedBagCap;
+    protected readonly seedBagIcon = inject(AssetService).getAssetUrl('item/Seed_Bag.None.png');
 
     constructor() {
         void this.director
@@ -468,7 +542,14 @@ export class TeamLogDialogComponent {
             .catch(this.crashReports.reportRejection('team-log/gates'));
         void this.records
             .garden()
-            .then(record => {
+            .then(stored => {
+                // A save is as untrusted as a peer: the v2 fields are clamped.
+                const record = sanitizeGardenRecord(stored);
+                this.seedBags.set((record.seedBags ?? []).map(bag => ({
+                    nameKey: flowerSpeciesKey(bag.species),
+                    colourKey: flowerColourKey(flowerColour(bag.species, bag.genes)),
+                    radiant: isRadiantGenes(bag.genes),
+                })));
                 const groups = new Map<string, (LedgerRow & { colourKey: string })[]>();
                 for (const row of ledgerRows(record)) {
                     const list = groups.get(row.species) ?? [];
@@ -485,6 +566,7 @@ export class TeamLogDialogComponent {
                         // the Wild unlock is what "complete" means to the shop,
                         // and two ways of asking would be two answers to disagree.
                         complete: speciesComplete(record, species as FlowerSpecies),
+                        radiant: record.radiant?.[species],
                     })),
                 );
             })
@@ -498,6 +580,15 @@ export class TeamLogDialogComponent {
     protected progress(row: StoryJournalRow): string {
         const value = this.trans.instant('story.square.log.story.progress', { done: row.done, total: row.total });
         return typeof value === 'string' ? value : `${row.done} / ${row.total}`;
+    }
+
+    /** One seed bag's row: its species and the colour its seed blooms. */
+    protected seedBagLine(bag: { nameKey: string; colourKey: string }): string {
+        const value = this.trans.instant('story.home.garden.ledger.seed-bag', {
+            species: this.t(bag.nameKey),
+            colour: this.t(bag.colourKey),
+        });
+        return typeof value === 'string' ? value : this.t(bag.nameKey);
     }
 
     /** Key → prose; a missing key renders AS the key (authors see gaps). */
