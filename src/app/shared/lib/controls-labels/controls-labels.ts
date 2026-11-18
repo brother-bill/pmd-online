@@ -1,12 +1,13 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { INPUT_ACTIONS, PAD_STICK } from '../../config/input-bindings.config';
 import type { InputAction, InputActionGroupId } from '../../config/input-bindings.config';
+import type { PadFamily } from '../../../core/services/input/pad-glyphs';
 
 /**
  * The words the Controls dialog says for an action, a surface, a key and a
  * pad button. Words, not glyphs: a row reading "Ⓨ" tells a screen reader
- * (and a player on a PlayStation pad) nothing, so every route is spelled out
- * and the i18n packs own the spelling.
+ * nothing, so every route is spelled out, in the printing of the pad in hand
+ * (`padButtonName`'s `family`), and the i18n packs own the spelling.
  *
  * Literal keys throughout rather than a template, so `i18n-keys.spec.ts`
  * sees each one, and `Record<InputAction, …>` makes a new action without a
@@ -143,6 +144,38 @@ const PAD_NAME_KEYS: Readonly<Record<number, string>> = {
 };
 
 /**
+ * What a PlayStation or a Nintendo pad calls a button where its print is
+ * not the Xbox one's (by W3C index, so by POSITION: a Nintendo pad's bottom
+ * button, index 0, is its B). Anything not listed reads as `PAD_NAME_KEYS`.
+ */
+const FAMILY_PAD_NAME_KEYS: Readonly<Record<Exclude<PadFamily, 'xbox'>, Readonly<Record<number, string>>>> = {
+    playstation: {
+        [LibGamepadButton.A]: 'story.controls.pad.playstation.cross',
+        [LibGamepadButton.B]: 'story.controls.pad.playstation.circle',
+        [LibGamepadButton.X]: 'story.controls.pad.playstation.square',
+        [LibGamepadButton.Y]: 'story.controls.pad.playstation.triangle',
+        [LibGamepadButton.LB]: 'story.controls.pad.playstation.l1',
+        [LibGamepadButton.RB]: 'story.controls.pad.playstation.r1',
+        [LibGamepadButton.LT]: 'story.controls.pad.playstation.l2',
+        [LibGamepadButton.RT]: 'story.controls.pad.playstation.r2',
+        [LibGamepadButton.SELECT]: 'story.controls.pad.playstation.create',
+        [LibGamepadButton.START]: 'story.controls.pad.playstation.options',
+    },
+    nintendo: {
+        [LibGamepadButton.A]: 'story.controls.pad.b',
+        [LibGamepadButton.B]: 'story.controls.pad.a',
+        [LibGamepadButton.X]: 'story.controls.pad.y',
+        [LibGamepadButton.Y]: 'story.controls.pad.x',
+        [LibGamepadButton.LB]: 'story.controls.pad.nintendo.l',
+        [LibGamepadButton.RB]: 'story.controls.pad.nintendo.r',
+        [LibGamepadButton.LT]: 'story.controls.pad.nintendo.zl',
+        [LibGamepadButton.RT]: 'story.controls.pad.nintendo.zr',
+        [LibGamepadButton.SELECT]: 'story.controls.pad.nintendo.minus',
+        [LibGamepadButton.START]: 'story.controls.pad.nintendo.plus',
+    },
+};
+
+/**
  * Every button a player can bind: the standard mapping's A through the
  * d-pad. META (the pad's home/logo button) belongs to the OS on most
  * platforms and never reaches the page reliably.
@@ -173,7 +206,21 @@ export function keyName(token: string, t: Translate): string {
         .join(' + ');
 }
 
-export function padButtonName(button: number, t: Translate): string {
-    const named = PAD_NAME_KEYS[button] ?? STICK_NAME_KEYS[button];
+/**
+ * A pad button's name, as the pad in hand prints it: pass
+ * `InputDeviceService.padFamily()` ("Cross button" on a DualSense, "ZR
+ * button" on a Switch pad). Without one it is named the Xbox way, which is
+ * also how an unknown pad and the touch deck are named.
+ */
+export function padButtonName(button: number, t: Translate, family: PadFamily = 'xbox'): string {
+    const named =
+        (family === 'xbox' ? undefined : FAMILY_PAD_NAME_KEYS[family][button]) ??
+        PAD_NAME_KEYS[button] ??
+        STICK_NAME_KEYS[button];
     return named ? t(named) : t('story.controls.pad.other', { n: button + 1 });
+}
+
+/** Two routes to one action, said as one ("L1 button or R1 button"). */
+export function padNamesJoined(names: readonly string[], t: Translate): string {
+    return names.length === 0 ? '' : names.reduce((first, second) => t('story.controls.pad.or', { first, second }));
 }

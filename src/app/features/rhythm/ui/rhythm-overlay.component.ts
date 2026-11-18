@@ -14,10 +14,7 @@ import { LibGameButtonDirective, LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import {
-    InputDeviceService,
-    padGlyph,
-} from '../../../core/services/input/input-device.service';
+import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import type {
     RhythmLobby,
     RhythmLobbyMember,
@@ -1478,7 +1475,11 @@ export class RhythmOverlayComponent {
     protected readonly lowEffects = inject(RhythmEffectsService).low;
     /** For the hint's pad glyph — the table is `padGlyph`'s, not ours. */
     protected readonly PAD = LibGamepadButton;
-    protected readonly padGlyph = padGlyph;
+
+    /** A pad button in the printing of the pad in hand (`InputDeviceService.padGlyph`). */
+    protected padGlyph(button: number): string {
+        return this.inputDevice.padGlyph(button);
+    }
 
     protected readonly snapshot = this.rhythm.snapshot;
     protected readonly result = this.rhythm.result;

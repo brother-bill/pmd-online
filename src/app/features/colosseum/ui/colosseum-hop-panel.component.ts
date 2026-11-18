@@ -467,17 +467,19 @@ export class ColosseumHopPanelComponent {
         const t = (key: string, params?: object) => this.t(key, params as Record<string, string | number>);
         if (device === 'touch') return this.t(pick ? 'story.colosseum.hop.tapPick' : 'story.colosseum.hop.tapOrder');
         const pad = device === 'gamepad';
+        // Named as the pad in hand prints them (a DualSense's "Cross button").
+        const family = pad ? this.device.padFamily() : 'xbox';
         const control = pad
-            ? padButtonName(this.bindings.buttonsFor(INPUT_ACTIONS.COLOSSEUM_CONTROL)[0] ?? LibGamepadButton.RB, t)
+            ? padButtonName(this.bindings.buttonsFor(INPUT_ACTIONS.COLOSSEUM_CONTROL)[0] ?? LibGamepadButton.RB, t, family)
             : keyName(this.bindings.keysFor(INPUT_ACTIONS.COLOSSEUM_CONTROL)[0] ?? 'h', t);
         // Keys and buttons are named by the controls dialog's own helpers, so
         // the prompt reads exactly as Settings > Controls does, in every language.
         const names = pad
             ? {
                   move: this.t('story.colosseum.hop.dpad'),
-                  confirm: padButtonName(LibGamepadButton.A, t),
-                  back: padButtonName(LibGamepadButton.B, t),
-                  face: padButtonName(FACE_IN_PLACE_BUTTON, t),
+                  confirm: padButtonName(LibGamepadButton.A, t, family),
+                  back: padButtonName(LibGamepadButton.B, t, family),
+                  face: padButtonName(FACE_IN_PLACE_BUTTON, t, family),
                   control,
               }
             : {

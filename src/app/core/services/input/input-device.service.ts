@@ -1,38 +1,21 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { LibGamepadButton } from '@singularity/ngx-ui';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { PAD_STICK, type InputAction } from '../../../shared/config/input-bindings.config';
+import { type InputAction } from '../../../shared/config/input-bindings.config';
 import { InputBindingsService } from './input-bindings.service';
+import { padFamilyOf, padGlyph, type PadFamily } from './pad-glyphs';
+import { padButtonName, padNamesJoined } from '../../../shared/lib/controls-labels/controls-labels';
 
 export type InputDevice = 'keyboard' | 'gamepad' | 'touch';
 
+/** A caller's translator, for the spoken button names (`story.controls.pad.*`). */
+export type PadTranslate = (key: string, params?: object) => string;
+
 /**
- * Standard-layout glyphs, shared by canvas prompts and Angular hints.
- *
- * Xbox names only, for now. The drawn glyphs (`lib-game-glyph`, audit
- * LIB-04) print the pad in hand: PlayStation ✕○□△ and L2/R2, Nintendo
- * B/A/Y/X, a position diamond on an unknown pad. The owner kept that
- * (2026-11-10), so the text and screen-reader prompts built here
- * (`shortcut`, `prompt`, a pager's or tab strip's sr-only hint) are to
- * name the same family, through `libGameGlyphForButton` and
- * `LibGamepadService.deviceFamily`. Until that follow-up lands, a
- * PlayStation player sees ✕ beside a hint that says "A".
+ * The pad glyph tables live in `pad-glyphs.ts`; `padGlyph` is exported from
+ * here too, where every caller has always imported it from.
  */
-export function padGlyph(button: number): string {
-    const glyphs: Record<number, string> = {
-        [LibGamepadButton.A]: 'Ⓐ', [LibGamepadButton.B]: 'Ⓑ',
-        [LibGamepadButton.X]: 'Ⓧ', [LibGamepadButton.Y]: 'Ⓨ',
-        [LibGamepadButton.LB]: 'LB', [LibGamepadButton.RB]: 'RB',
-        [LibGamepadButton.LT]: 'LT', [LibGamepadButton.RT]: 'RT',
-        [LibGamepadButton.SELECT]: 'SELECT', [LibGamepadButton.START]: 'START',
-        [LibGamepadButton.L3]: 'L3', [LibGamepadButton.R3]: 'R3',
-        [LibGamepadButton.DPAD_UP]: '↑', [LibGamepadButton.DPAD_DOWN]: '↓',
-        [LibGamepadButton.DPAD_LEFT]: '←', [LibGamepadButton.DPAD_RIGHT]: '→',
-        [PAD_STICK.RIGHT_LEFT]: 'R←', [PAD_STICK.RIGHT_RIGHT]: 'R→',
-    };
-    return glyphs[button] ?? `#${button + 1}`;
-}
+export { padGlyph, type PadFamily } from './pad-glyphs';
 
 /**
  * Presentation only: never dispatches actions or captures/default-prevents input.
@@ -51,6 +34,13 @@ export class InputDeviceService {
     private readonly current = signal<InputDevice>('keyboard');
     readonly device = this.current.asReadonly();
     readonly isTouch = computed(() => this.device() === 'touch');
+    private readonly family = signal<PadFamily>('xbox');
+    /**
+     * The printing of the hardware pad the player last pressed something on
+     * (`padFamilyOf` its `Gamepad.id`), Xbox before any. It outlives a switch
+     * to keys or touch, so a prompt is already right when the pad comes back.
+     */
+    readonly padFamily = this.family.asReadonly();
     private frames = new Map<number, { id: string; buttons: boolean[]; axes: number[] }>();
     private started = false;
 
@@ -118,6 +108,7 @@ export class InputDeviceService {
                 axes.push(active ? (moved ? x : px) : 0, active ? (moved ? y : py) : 0);
             }
             if (buttons.some((pressed, i) => pressed && !prev?.buttons[i]) || stickInput) {
+                this.family.set(padFamilyOf(pad.id));
                 this.use('gamepad');
             }
             next.set(pad.index, { id: pad.id, buttons, axes });
@@ -137,7 +128,29 @@ export class InputDeviceService {
             pageup: 'PgUp', pagedown: 'PgDn', delete: 'Del',
         };
         const key = keys[0]?.split('+').map(part => names[part] ?? part.toUpperCase()).join('+') ?? '';
-        return this.choose(key, buttons.map(padGlyph).join('/'));
+        return this.choose(key, buttons.map(button => this.padGlyph(button)).join('/'));
+    }
+
+    /** A pad button as text, in the printing of the pad in use (`padFamily`). */
+    padGlyph(button: number): string {
+        return padGlyph(button, this.family());
+    }
+
+    /**
+     * `shortcut` as a screen reader should say it: on a pad, each button's
+     * NAME in the pad's own printing ("Cross button", "ZR button"), where
+     * `shortcut` prints a glyph that is read out as a symbol. Keys and touch
+     * read as `shortcut` does. `translate` is the caller's: this root
+     * service is built in hosts and specs with no translation providers.
+     */
+    spokenShortcut(keys: readonly string[], buttons: readonly number[], translate: PadTranslate): string {
+        if (this.device() !== 'gamepad') return this.shortcut(keys, buttons);
+        return padNamesJoined(buttons.map(button => padButtonName(button, translate, this.family())), translate);
+    }
+
+    /** `binding` as a screen reader should say it (`spokenShortcut`). */
+    spokenBinding(action: InputAction, translate: PadTranslate): string {
+        return this.spokenShortcut(this.bindings.keysFor(action), this.bindings.buttonsFor(action), translate);
     }
 
     binding(action: InputAction): string {

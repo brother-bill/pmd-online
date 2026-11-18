@@ -6,7 +6,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import type { PlayerGift } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { GiftService, type MenuPromptKind } from '../../../../core/services/grant/gift.service';
-import { InputDeviceService, type InputDevice } from '../../../../core/services/input/input-device.service';
+import { InputDeviceService, padGlyph, type InputDevice, type PadFamily } from '../../../../core/services/input/input-device.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { GiftsDialogComponent } from '../dialog/gifts-dialog/gifts-dialog.component';
@@ -36,6 +36,7 @@ async function setup(kind: MenuPromptKind | null = 'gift') {
     const open = vi.fn();
     const pad = new Subject<LibGamepadButtonEvent>();
     const device = signal<InputDevice>('keyboard');
+    const family = signal<PadFamily>('xbox');
     const registerAction = vi.fn();
     const unregisterAction = vi.fn();
     await TestBed.configureTestingModule({
@@ -45,7 +46,7 @@ async function setup(kind: MenuPromptKind | null = 'gift') {
             { provide: SceneService, useValue: { currentScene: scene } },
             { provide: DialogService, useValue: { open, hasOpenDialogs: dialogsOpen } },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
-            { provide: InputDeviceService, useValue: { device } },
+            { provide: InputDeviceService, useValue: { device, padGlyph: (button: number) => padGlyph(button, family()) } },
             {
                 provide: LibGamepadService,
                 useValue: { registerAction, unregisterAction, buttonEvents: () => pad.asObservable() },
@@ -68,7 +69,7 @@ async function setup(kind: MenuPromptKind | null = 'gift') {
         send('up', button);
     };
     const button = (name: 'open' | 'dismiss') => root.querySelector<HTMLButtonElement>(`button.${name}`);
-    return { fixture, root, gifts, promptKind, scene, dialogsOpen, open, device, send, press, button, unregisterAction };
+    return { fixture, root, gifts, promptKind, scene, dialogsOpen, open, device, family, send, press, button, unregisterAction };
 }
 
 describe('GiftPromptComponent', () => {
@@ -198,6 +199,18 @@ describe('GiftPromptComponent', () => {
         const glyphs = [...root.querySelectorAll('.glyph')];
         expect(glyphs.map(g => g.textContent)).toEqual(['Ⓧ', 'Ⓑ']);
         expect(glyphs.every(g => g.getAttribute('aria-hidden') === 'true')).toBe(true);
+    });
+
+    it('prints the buttons of the pad in hand: □ and ○ on a PlayStation pad, Ⓨ and Ⓐ on a Nintendo one', async () => {
+        const { root, device, family, fixture } = await setup();
+        device.set('gamepad');
+        family.set('playstation');
+        fixture.detectChanges();
+        const glyphs = () => [...root.querySelectorAll('.glyph')].map(g => g.textContent);
+        expect(glyphs()).toEqual(['□', '○']);
+        family.set('nintendo');
+        fixture.detectChanges();
+        expect(glyphs()).toEqual(['Ⓨ', 'Ⓐ']);
     });
 
     it('lets go of its pad actions when it goes', async () => {
