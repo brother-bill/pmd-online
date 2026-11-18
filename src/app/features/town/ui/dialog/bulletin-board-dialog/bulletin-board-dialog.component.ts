@@ -81,6 +81,8 @@ import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-boar
 import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
 
+/** Per-instance ids for the notes region's label. */
+let notesLabelSeq = 0;
 
 /**
  * One posting on the board, whichever tab pinned it up.
@@ -227,8 +229,8 @@ interface BoardRow {
         '[class.short]': 'short()',
     },
     template: `
-        <app-pmd-dialog-frame label="Bulletin board" scroll="none">
-            <h2 class="title" pmdDialogHeader>Bulletin Board</h2>
+        <app-pmd-dialog-frame [label]="t('story.board.label')" scroll="none">
+            <h2 class="title" pmdDialogHeader>{{ t('story.board.title') }}</h2>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
                 class="tabs"
@@ -236,7 +238,7 @@ interface BoardRow {
                 [tabs]="tabs"
                 [selected]="tab()"
                 (selectedChange)="switchTab($event)"
-                ariaLabel="Bulletin board sections" />
+                [ariaLabel]="t('story.board.tabs-label')" />
             <!-- One panel per tab, so the strip's aria-controls points at
                  something and a shoulder press can land focus back in the
                  list. A flex COLUMN that takes the body's leftover height
@@ -335,15 +337,22 @@ interface BoardRow {
         </app-pmd-dialog-frame>
         <!-- The notes, in the panel or inside the short screen's
              disclosure: one copy of the markup either way. -->
+        <!-- The region's name by aria-labelledby, not a bound aria-label:
+             appPmdDialogScroll keeps a region's OWN name only as the static
+             attribute it reads at construction, and host-binds aria-label
+             over a bound one. A hidden element still names by reference,
+             and the scrollbar reads the same name. The label sits inside
+             the region, so the panel keeps its two sections. -->
         <ng-template #notes>
             <app-pmd-scroll-shell class="stacked-section">
             <div
                 class="notes"
                 role="region"
-                aria-label="Announcements"
+                [attr.aria-labelledby]="notesLabelId"
                 appAutoScrollOverflow
                 autoScrollAxis="y"
                 appPmdDialogScroll>
+                <span hidden [id]="notesLabelId">{{ t('story.board.announcements') }}</span>
                 <!-- Trade Post opening notice (doc 24 §5): the town learns about
                      the counter from the board, and regulation 7-C is stated where
                      everyone reads it. -->
@@ -729,12 +738,14 @@ export class BulletinBoardDialogComponent {
      * (up to `BOARD.completeTimeoutMs` for the server's word on a board job).
      */
     private readonly claiming = signal<ReadonlySet<string>>(new Set());
+    /** Above `tabs`: their labels are read as the field initializes. */
+    private readonly trans = inject(TranslationService);
     protected readonly tabs = [
-        { key: 'daily' as const, label: 'Daily' },
-        { key: 'story' as const, label: 'Story' },
-        { key: 'rescue' as const, label: 'Rescues' },
-        { key: 'accepted' as const, label: 'Accepted' },
-        { key: 'expeditions' as const, label: 'Expeditions' },
+        { key: 'daily' as const, label: this.t('story.board.tab.daily') },
+        { key: 'story' as const, label: this.t('story.board.tab.story') },
+        { key: 'rescue' as const, label: this.t('story.board.tab.rescue') },
+        { key: 'accepted' as const, label: this.t('story.board.tab.accepted') },
+        { key: 'expeditions' as const, label: this.t('story.board.tab.expeditions') },
     ];
     protected readonly tab = signal<
         'daily' | 'story' | 'rescue' | 'accepted' | 'expeditions'
@@ -829,7 +840,7 @@ export class BulletinBoardDialogComponent {
     /** `+ 🎁 Oran Berry + 🎁 Reviver Seed`, or '' when a posting pays none. */
     private bonusLabel(...itemIds: (string | null | undefined)[]): string {
         const names = itemIds.filter((id): id is string => !!id).map(id => this.itemLabel(id));
-        return names.length ? names.map(name => `+ 🎁 ${name}`).join(' ') : '';
+        return names.map(name => this.t('story.board.bonus', { item: name })).join(' ');
     }
 
     /**
@@ -852,17 +863,22 @@ export class BulletinBoardDialogComponent {
                     return {
                         id: mission.id,
                         title,
-                        detail:
-                            `${this.dungeonName(mission.dungeonId)} · ${this.jobFloor(mission)} · ` +
-                            `${'★'.repeat(mission.difficulty)} · ${mission.reward.money}P + ` +
-                            `${mission.reward.rp} RP`,
+                        detail: this.t('story.board.detail.daily', {
+                            dungeon: this.dungeonName(mission.dungeonId),
+                            floor: this.jobFloor(mission),
+                            stars: '★'.repeat(mission.difficulty),
+                            money: mission.reward.money,
+                            rp: mission.reward.rp,
+                        }),
                         bonus: this.bonusLabel(mission.reward.item),
-                        action: claimed ? 'Claimed' : taken ? 'Accepted' : 'Accept',
-                        actionAria: claimed
-                            ? `${title} — already claimed`
+                        action: this.t(claimed
+                            ? 'story.board.action.claimed'
+                            : taken ? 'story.board.action.accepted' : 'story.board.action.accept'),
+                        actionAria: this.t(claimed
+                            ? 'story.board.aria.already-claimed'
                             : taken
-                              ? `${title} — already accepted`
-                              : `Accept mission ${title}`,
+                              ? 'story.board.aria.already-accepted'
+                              : 'story.board.aria.accept-mission', { title }),
                         claim: false,
                         disabled: taken,
                         run: () => this.accept(mission),
@@ -871,14 +887,16 @@ export class BulletinBoardDialogComponent {
             case 'story':
                 return this.storyQuests().map(quest => ({
                     id: quest.id,
-                    title: `📜 ${quest.title}`,
-                    detail:
-                        `${this.dungeonName(quest.mission.dungeonId)} · ` +
-                        `${this.jobFloor(quest.mission)} · ${quest.reward.money}P + ` +
-                        `${quest.reward.rp} RP`,
+                    title: this.t('story.board.quest-title', { title: quest.title }),
+                    detail: this.t('story.board.detail.reward', {
+                        dungeon: this.dungeonName(quest.mission.dungeonId),
+                        floor: this.jobFloor(quest.mission),
+                        money: quest.reward.money,
+                        rp: quest.reward.rp,
+                    }),
                     bonus: this.bonusLabel(quest.reward.item),
-                    action: 'Accept',
-                    actionAria: `Accept quest ${quest.title}`,
+                    action: this.t('story.board.action.accept'),
+                    actionAria: this.t('story.board.aria.accept-quest', { title: quest.title }),
                     claim: false,
                     disabled: false,
                     run: () => this.acceptStory(quest),
@@ -895,16 +913,20 @@ export class BulletinBoardDialogComponent {
                         id: doc.id,
                         title,
                         detail:
-                            `${this.dungeonName(mission.dungeonId)} · ${this.jobFloor(mission)} · ` +
-                            `${mission.reward.money}P + ${mission.reward.rp} RP` +
+                            this.t('story.board.detail.reward', {
+                                dungeon: this.dungeonName(mission.dungeonId),
+                                floor: this.jobFloor(mission),
+                                money: mission.reward.money,
+                                rp: mission.reward.rp,
+                            }) +
                             this.claimDetail(this.mineJobs().find(job => job.id === rescueJobIdFrom(doc.id))),
                         bonus: this.bonusLabel(mission.reward.item, mission.reward.bonusItem),
                         action: pending
                             ? this.t('story.board.turn-in.pending-action')
-                            : done ? 'Claim' : 'Abandon',
-                        actionAria: pending
-                            ? this.t('story.board.turn-in.pending-aria', { title })
-                            : done ? `Claim reward for ${title}` : `Abandon ${title}`,
+                            : this.t(done ? 'story.board.action.claim' : 'story.board.action.abandon'),
+                        actionAria: this.t(pending
+                            ? 'story.board.turn-in.pending-aria'
+                            : done ? 'story.board.aria.claim-reward' : 'story.board.aria.abandon', { title }),
                         claim: done,
                         disabled: pending,
                         run: () => (done ? this.claim(doc) : this.abandon(doc)),
@@ -916,14 +938,15 @@ export class BulletinBoardDialogComponent {
                     const lost = state.status === 'awaiting-rescue';
                     return {
                         id: state.id,
-                        title: `${lost ? '🆘' : '⛺'} ${name}`,
-                        detail:
-                            `B${state.floorNumber}F · Belly ${state.belly} · ` +
-                            `${state.money ?? 0}P carried · ` +
-                            `${lost ? 'awaiting rescue' : 'resting (parked)'}`,
+                        title: this.t(lost ? 'story.board.expedition.title-lost' : 'story.board.expedition.title-parked', { name }),
+                        detail: this.t(lost ? 'story.board.expedition.detail-lost' : 'story.board.expedition.detail-parked', {
+                            floor: state.floorNumber,
+                            belly: state.belly,
+                            money: state.money ?? 0,
+                        }),
                         bonus: '',
-                        action: 'Resume / review',
-                        actionAria: `Review expedition in ${name}`,
+                        action: this.t('story.board.action.review'),
+                        actionAria: this.t('story.board.aria.review-expedition', { name }),
                         claim: false,
                         disabled: false,
                         run: () => this.reviewExpeditions(),
@@ -936,21 +959,21 @@ export class BulletinBoardDialogComponent {
                 const codes: BoardRow[] = [
                     {
                         id: 'rescue-codes',
-                        title: '📨 Rescue codes',
+                        title: this.t('story.board.codes.title'),
                         // Signed out this row IS the rescue tab, so it also
                         // carries the reason the live board below it is
                         // empty — that sentence used to be the tab's empty
                         // message, which a non-empty list no longer shows.
-                        detail:
-                            (this.myCode()
-                                ? 'Read out your own SOS code, or type in a friend’s'
-                                : 'Type in a code a friend gave you — no account needed') +
-                            (this.signedIn()
-                                ? ''
-                                : '. Sign in from the main menu to see live rescue jobs'),
+                        // Four whole sentences rather than a joined suffix,
+                        // so a translation is never two halves glued.
+                        detail: this.t(
+                            this.myCode()
+                                ? this.signedIn() ? 'story.board.codes.detail-mine' : 'story.board.codes.detail-mine-signed-out'
+                                : this.signedIn() ? 'story.board.codes.detail-friend' : 'story.board.codes.detail-friend-signed-out',
+                        ),
                         bonus: '',
-                        action: 'Open',
-                        actionAria: 'Open rescue codes',
+                        action: this.t('story.board.action.open'),
+                        actionAria: this.t('story.board.aria.open-codes'),
                         claim: false,
                         disabled: false,
                         run: () => this.openRescueCodes(),
@@ -974,7 +997,10 @@ export class BulletinBoardDialogComponent {
                         (job.status === 'open' || job.status === 'claimed') && this.ownsSos(job))
                     .map(job => ({
                         id: `my-sos-${job.id}`,
-                        title: `${String(this.trans.instant('story.rescue.my-sos'))} · ${this.dungeonName(job.dungeonId)}`,
+                        title: this.t('story.board.my-sos-title', {
+                            label: this.t('story.rescue.my-sos'),
+                            dungeon: this.dungeonName(job.dungeonId),
+                        }),
                         detail: String(this.trans.instant({ open: 'story.rescue.status-open', claimed: 'story.rescue.status-claimed' }[job.status])) + this.claimDetail(job),
                         bonus: '',
                         action: String(this.trans.instant('story.rescue.withdraw')),
@@ -985,13 +1011,15 @@ export class BulletinBoardDialogComponent {
                     }));
                 return codes.concat(owned, this.rescueJobs().map(job => ({
                     id: String(job.id),
-                    title: `🆘 ${job.teamName} (${job.leaderSpecies})`,
-                    detail:
-                        `Fell in ${this.dungeonName(job.dungeonId)} · B${job.floor}F · ` +
-                        `same-seed run · ${this.rescueRp} RP`,
+                    title: this.t('story.board.rescue-job.title', { team: job.teamName, species: job.leaderSpecies }),
+                    detail: this.t('story.board.rescue-job.detail', {
+                        dungeon: this.dungeonName(job.dungeonId),
+                        floor: job.floor,
+                        rp: this.rescueRp,
+                    }),
                     bonus: this.bonusLabel(job.rewardItemId),
-                    action: 'Claim',
-                    actionAria: `Claim rescue for ${job.teamName}`,
+                    action: this.t('story.board.action.claim'),
+                    actionAria: this.t('story.board.aria.claim-rescue', { team: job.teamName }),
                     claim: true,
                     disabled: false,
                     run: () => this.claimRescue(job),
@@ -1024,44 +1052,45 @@ export class BulletinBoardDialogComponent {
                 ? {
                       show: {
                           code,
-                          title: 'Your team’s SOS code',
-                          body: 'Give this to anyone with the game. They can reach you without signing in — and send back an all-clear code when they do.',
+                          title: this.t('story.board.codes.sos-title'),
+                          body: this.t('story.board.codes.sos-body'),
                       },
                   }
                 : {},
         });
         const result = await firstValueFrom(ref.closed);
         if (result?.action === 'accepted') {
-            this.notice.set(
-                `Rescue taken on! Enter ${result.dungeonName} — the floors will match theirs exactly.`,
-            );
+            this.notice.set(this.t('story.board.notice.rescue-taken', { dungeon: result.dungeonName }));
         } else if (result?.action === 'revived') {
-            this.notice.set(
-                `Your team is safe — resume the expedition in ${result.dungeonName} from the Expeditions tab.`,
-            );
+            this.notice.set(this.t('story.board.notice.rescue-revived', { dungeon: result.dungeonName }));
         }
         await this.refresh();
         void this.db.listRunStates().then(states => this.runStates.set(states));
     }
 
-    protected readonly listLabel = computed(
-        () => `${this.tabs.find(t => t.key === this.tab())?.label ?? 'Board'} postings`,
-    );
+    /** One whole key per tab, so a translation never glues a tab name to a suffix. */
+    private static readonly LIST_LABELS = {
+        daily: 'story.board.list-label.daily',
+        story: 'story.board.list-label.story',
+        rescue: 'story.board.list-label.rescue',
+        accepted: 'story.board.list-label.accepted',
+        expeditions: 'story.board.list-label.expeditions',
+    } as const;
+
+    protected readonly listLabel = computed(() => this.t(BulletinBoardDialogComponent.LIST_LABELS[this.tab()]));
 
     protected readonly emptyMessage = computed(() => {
         switch (this.tab()) {
             case 'daily':
-                return 'The board is bare today — come back tomorrow.';
+                return this.t('story.board.empty.daily');
             case 'story':
-                return 'No story leads right now — clear more dungeons and check back.';
+                return this.t('story.board.empty.story');
             case 'accepted':
-                return "You haven't accepted any missions.";
+                return this.t('story.board.empty.accepted');
             case 'expeditions':
-                return 'No expeditions in progress.';
+                return this.t('story.board.empty.expeditions');
             default:
-                return this.signedIn()
-                    ? 'No open rescue jobs right now — fallen teams will appear here.'
-                    : 'Sign in from the main menu to see live rescue jobs.';
+                return this.t(this.signedIn() ? 'story.board.empty.rescue' : 'story.board.empty.rescue-signed-out');
         }
     });
 
@@ -1099,7 +1128,6 @@ export class BulletinBoardDialogComponent {
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly storyQuestService = inject(StoryQuestService);
-    private readonly trans = inject(TranslationService);
     private readonly rewardScene = inject(RewardSceneService);
     private readonly crashReports = inject(CrashReportService);
 
@@ -1112,11 +1140,13 @@ export class BulletinBoardDialogComponent {
 
     protected readonly wrongnessTalkLabel = String(this.trans.instant('story.act1.wrongness1.talk'));
 
-    /** Standing Trade Post notice (doc 24 §5) — keyed, unlike the legacy rows. */
+    /** Standing Trade Post notice (doc 24 §5). */
     protected readonly postNotice = String(
         this.trans.instant('story.square.post.board-notice'),
     );
     /** Generic board notices this visit (board-notices.ts), resolved. */
+    /** Names the notes region (see the template's note on aria-labelledby). */
+    protected readonly notesLabelId = `board-notes-label-${++notesLabelSeq}`;
     protected readonly boardNotices = signal<{ id: string; text: string; once: boolean }[]>([]);
 
     protected t(key: string, params?: Record<string, string | number>): string {
@@ -1407,43 +1437,39 @@ export class BulletinBoardDialogComponent {
     }
 
     /** One shared notice for every job type blocked by a parked expedition. */
-    private static readonly EXPEDITION_NOTICE =
-        'You have a pending expedition — finish or abandon it before taking new jobs.';
+    private expeditionNotice(): string {
+        return this.t('story.board.notice.expedition');
+    }
 
     /** …and one for the mission cap, which `acceptMission` enforces. */
-    private static readonly FULL_NOTICE =
-        `You already carry ${BOARD.maxAcceptedMissions} missions — finish or abandon one first.`;
+    private fullNotice(): string {
+        return this.t('story.board.notice.full', { count: BOARD.maxAcceptedMissions });
+    }
 
     /** Claim locks the job server-side, then rides the mission runtime. */
     protected async claimRescue(job: RescueJob): Promise<void> {
         // Check capacity/expedition BEFORE locking the job for everyone else
         if ((await this.db.listRunStates()).length > 0) {
-            this.notice.set(BulletinBoardDialogComponent.EXPEDITION_NOTICE);
+            this.notice.set(this.expeditionNotice());
             return;
         }
         const active = (await this.save.getMissions()).filter(m => m.status !== 'claimed');
         if (active.length >= BOARD.maxAcceptedMissions) {
-            this.notice.set(BulletinBoardDialogComponent.FULL_NOTICE);
+            this.notice.set(this.fullNotice());
             return;
         }
         const claimed = await this.rescueService.claim(job.id);
         if (!claimed) {
-            this.notice.set('Could not claim — someone may have beaten you to it.');
+            this.notice.set(this.t('story.board.notice.claim-failed'));
             await this.loadRescues();
             return;
         }
         const result = await this.save.acceptMission(rescueJobToMission(claimed));
         if (result === 'full' || result === 'expedition') {
-            this.notice.set(
-                result === 'expedition'
-                    ? BulletinBoardDialogComponent.EXPEDITION_NOTICE
-                    : BulletinBoardDialogComponent.FULL_NOTICE,
-            );
+            this.notice.set(result === 'expedition' ? this.expeditionNotice() : this.fullNotice());
             return;
         }
-        this.notice.set(
-            `Rescue claimed! Enter ${this.dungeonName(job.dungeonId)} — the floors will match theirs exactly.`,
-        );
+        this.notice.set(this.t('story.board.notice.rescue-claimed', { dungeon: this.dungeonName(job.dungeonId) }));
         await Promise.all([this.refresh(), this.loadRescues()]);
     }
 
@@ -1462,19 +1488,19 @@ export class BulletinBoardDialogComponent {
         const result = await this.save.acceptMission(mission);
         this.notice.set(
             result === 'accepted'
-                ? 'Mission accepted! Objectives appear on the target floor.'
+                ? this.t('story.board.notice.accepted')
                 : result === 'expedition'
-                  ? BulletinBoardDialogComponent.EXPEDITION_NOTICE
+                  ? this.expeditionNotice()
                   : result === 'full'
-                    ? BulletinBoardDialogComponent.FULL_NOTICE
-                    : 'Already accepted.',
+                    ? this.fullNotice()
+                    : this.t('story.board.notice.already-accepted'),
         );
         await this.refresh();
     }
 
     protected async abandon(doc: PmdMissionDoc): Promise<void> {
         await this.save.abandonMission(doc.id);
-        this.notice.set('Mission abandoned.');
+        this.notice.set(this.t('story.board.notice.abandoned'));
         await this.refresh();
     }
 
@@ -1601,7 +1627,7 @@ export class BulletinBoardDialogComponent {
         // never completed), nothing below is paid — the reward item above
         // is keyed by its grant id, so a genuine claim later cannot double it.
         if (!(await this.save.setMissionStatus(doc.id, 'claimed'))) {
-            this.notice.set('That job has already been turned in.');
+            this.notice.set(this.t('story.board.notice.already-turned-in'));
             await this.refresh();
             return;
         }
@@ -1610,10 +1636,11 @@ export class BulletinBoardDialogComponent {
         const itemNames = [mission.reward.item, mission.reward.bonusItem]
             .filter((id): id is string => !!id)
             .map(id => getItemDef(id)?.name ?? id);
+        const reward = { money: mission.reward.money, rp: mission.reward.rp };
         this.notice.set(
-            `Claimed ${mission.reward.money}P + ${mission.reward.rp} RP` +
-                (itemNames.length ? ` + ${itemNames.join(' + ')}` : '') +
-                '!' +
+            (itemNames.length
+                ? this.t('story.board.notice.claimed-items', { ...reward, items: itemNames.join(' + ') })
+                : this.t('story.board.notice.claimed', reward)) +
                 (completion?.kind === 'recorded' && completion.credited
                     ? ` ${this.vaultCreditLine(mission)}`
                     : ''),
@@ -1665,7 +1692,7 @@ export class BulletinBoardDialogComponent {
                 {
                     data: {
                         lines: [
-                            'Congratulations! Your team ranked up!',
+                            this.t('story.board.rank-up.congrats'),
                             // The badge is an ELEMENT on this line, not a
                             // character in it: it is drawn from the one
                             // definition (doc 04 §Badges), so the day art
@@ -1673,12 +1700,12 @@ export class BulletinBoardDialogComponent {
                             // still names the tier, which is what a screen
                             // reader gets.
                             {
-                                text: `You are now a ${tier.name} Rank rescue team!`,
+                                text: this.t('story.board.rank-up.now', { rank: tier.name }),
                                 badge: rankBadgeView(tier.tier),
                             },
                             tier.rewardMoney > 0
-                                ? `Tier reward: ${tier.rewardMoney} Poké! Bag expanded to ${tier.bagSlots} slots.`
-                                : `Bag expanded to ${tier.bagSlots} slots.`,
+                                ? this.t('story.board.rank-up.reward', { money: tier.rewardMoney, slots: tier.bagSlots })
+                                : this.t('story.board.rank-up.bag', { slots: tier.bagSlots }),
                         ],
                     },
                 },
@@ -1764,7 +1791,9 @@ export class BulletinBoardDialogComponent {
     /** "B3F": the floor the job is staged on in that dungeon (`missionFloorFor`). */
     private jobFloor(mission: Pick<Mission, 'dungeonId' | 'targetFloor'>): string {
         const def = getDungeonById(mission.dungeonId);
-        return `B${def ? missionFloorFor(mission.targetFloor, def.floors) : mission.targetFloor}F`;
+        return this.t('story.board.floor', {
+            floor: def ? missionFloorFor(mission.targetFloor, def.floors) : mission.targetFloor,
+        });
     }
 
     /** The item's registry name — a notice that says "heal_seed" names nothing you own. */
@@ -1775,15 +1804,15 @@ export class BulletinBoardDialogComponent {
     protected missionTitle(mission: Mission): string {
         switch (mission.type) {
             case 'rescue':
-                return `${mission.client}: "Please rescue ${mission.target}!"`;
+                return this.t('story.board.mission-title.rescue', { client: mission.client, target: mission.target ?? '' });
             case 'defeat-outlaw':
-                return `WANTED: ${mission.target}`;
+                return this.t('story.board.mission-title.defeat-outlaw', { target: mission.target ?? '' });
             case 'find-item':
-                return `${mission.client}: "Find my ${this.itemName(mission.target)}!"`;
+                return this.t('story.board.mission-title.find-item', { client: mission.client, item: this.itemName(mission.target) });
             case 'deliver-item':
-                return `${mission.client}: "Deliver a ${this.itemName(mission.target)}!"`;
+                return this.t('story.board.mission-title.deliver-item', { client: mission.client, item: this.itemName(mission.target) });
             case 'escort':
-                return `${mission.client}: "Escort me, please!"`;
+                return this.t('story.board.mission-title.escort', { client: mission.client });
         }
     }
 }
