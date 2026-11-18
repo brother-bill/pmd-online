@@ -4755,9 +4755,10 @@ export class DungeonScene extends BaseScene {
             }
         });
 
-        // A take empties the held slot (ticket #3111), persisted at once like
-        // the equip above. Load-bearing: the item is in the bag now, and a
-        // roster entry still naming it would hand it out again on every
+        // A take empties the held slot (ticket #3111), and so does an Item
+        // Master ally eating what it held (IQ), persisted at once like the
+        // equip above. Load-bearing: the item is in the bag or eaten now, and
+        // a roster entry still naming it would hand it out again on every
         // floor rebuild and collapse. Nothing goes on the wire here (see
         // `mirrorActionToParty`).
         this.onBus(AppEvents.ITEM_TAKEN, data => {

@@ -38,7 +38,7 @@ which rank badges have art, and where the first-clear level cap starts
 A hand-kept list of 900 moves is wrong within a week and nothing tells you;
 a derived one cannot be.
 
-Four things a registry genuinely cannot state are curated here and **fenced
+Five things a registry genuinely cannot state are curated here and **fenced
 by `wiki.content.spec.ts`**, which fails the moment the registry moves:
 
 | Constant | Fence |
@@ -46,6 +46,7 @@ by `wiki.content.spec.ts`**, which fails the moment the registry moves:
 | `TRAP_EFFECTS` | keys must equal `TRAP_DEFS` exactly |
 | `ABILITY_HANDLED_ELSEWHERE` | each name must still have `mechanic.kind === 'none'` |
 | `IQ_SKILLS_INERT` | each name must be a real `IQ_SKILLS` entry |
+| `IQ_SKILLS_ADAPTED` | each name must be a real `IQ_SKILLS` entry, on no other IQ list, and its text is the table's Effect cell |
 | `UNMODELLED_STATUSES` | no name may appear as a `STATUS_META` label |
 
 The Specs are found by the `held` flags the engine itself gates on

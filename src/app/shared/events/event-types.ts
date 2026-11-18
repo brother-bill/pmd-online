@@ -30,7 +30,7 @@ export const AppEvents = {
     PEER_REVIVE_REQUEST: 'peer-revive-request',
     PEER_ATTACK_HIT: 'peer-attack-hit',
     ITEM_GIVEN: 'item-given',
-    /** A held item was taken back into the bag (ticket #3111); see its payload. */
+    /** A held item left its holder's hand (taken into the bag, or eaten); see its payload. */
     ITEM_TAKEN: 'item-taken',
     HELD_ITEM_STICKY: 'held-item-sticky',
     ITEM_DROPPED: 'item-dropped',
@@ -222,15 +222,16 @@ export interface EventMap {
         returnedItemKey: string | null;
     };
     /**
-     * A held item was taken back into the bag in-dungeon (ticket #3111), the
-     * mirror of `ITEM_GIVEN`; the scene persists the empty slot to the
-     * holder's roster entry. Without that the item would be in the bag AND
-     * still on the roster, and every floor rebuild would hand it out again.
+     * A held item left its holder's hand in-dungeon: taken back into the bag
+     * (ticket #3111, the mirror of `ITEM_GIVEN`), or used up by an Item
+     * Master ally (IQ). The scene persists the empty slot to the holder's
+     * roster entry. Without that the item would still be on the roster, and
+     * every floor rebuild would hand it out again.
      */
     [AppEvents.ITEM_TAKEN]: {
         /** 'player' for the leader, otherwise the ally's roster id. */
         targetId: string;
-        /** The item that went into the bag. */
+        /** The item that left the hand: into the bag, or eaten. */
         itemKey: string;
     };
     /**
