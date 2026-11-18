@@ -16615,8 +16615,8 @@
             "missingOnly": "Missing a model only",
             "list": "Furniture rows",
             "count": "{{shown}} listed · {{missing}} of {{rows}} rows missing a model ({{awaiting}} with a slot waiting on its file) · {{modeled}} modeled · {{flat}} draw flat · {{emissive}} glow at night",
-            "row": "{{name}} — room: {{room}} · yard: {{yard}}",
-            "rowGlows": "{{name}} — room: {{room}} · yard: {{yard}} · glows at night",
+            "row": "{{name}} · room: {{room}} · yard: {{yard}}",
+            "rowGlows": "{{name}} · room: {{room}} · yard: {{yard}} · glows at night",
             "kind": {
                 "box": "box",
                 "turnaround": "turnaround",
