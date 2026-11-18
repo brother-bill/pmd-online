@@ -167,12 +167,11 @@ describe('the prize wall (doc 26 §5)', () => {
     });
 
     it('is entirely cosmetic — no prize grants power (doc 26 §5)', () => {
-        expect(YARD_PRIZES.every(prize => ['furniture', 'phrase', 'title'].includes(prize.kind)));
         for (const prize of YARD_PRIZES) {
-            expect(['furniture', 'phrase', 'title']).toContain(prize.kind);
+            expect(['furniture', 'phrase']).toContain(prize.kind);
             expect(prize.cost).toBeGreaterThan(0);
-            // Furniture opens a real table; everything else opens nothing.
-            if (prize.kind === 'furniture') expect(prize.gameId).toBeTruthy();
+            // Only a piece of furniture can open a table; a phrase opens nothing.
+            if (prize.kind === 'furniture') expect(prize.furnitureId).toBeTruthy();
             else expect(prize.gameId).toBeUndefined();
         }
     });

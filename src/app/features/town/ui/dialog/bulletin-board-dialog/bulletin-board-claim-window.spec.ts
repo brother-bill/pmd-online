@@ -184,7 +184,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             const notice = await turnIn(job(TODAY));
 
             expect(earnMoney).toHaveBeenCalledTimes(1);
-            expect(notice).toMatch(/^Claimed /);
+            expect(notice).toMatch(/^story\.board\.notice\.claimed/);
             expect(notice).not.toContain('vault-credit');
         });
 
@@ -207,7 +207,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             expect(completeBoardMission).toHaveBeenCalledWith(TOMORROW, target.id);
             expect(abandonMission).not.toHaveBeenCalled();
             expect(earnMoney).toHaveBeenCalledTimes(1);
-            expect(notice).toMatch(/^Claimed /);
+            expect(notice).toMatch(/^story\.board\.notice\.claimed/);
         });
     });
 
@@ -256,8 +256,8 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             fixture.detectChanges();
 
             expect(earnMoney).toHaveBeenCalledTimes(1);
-            expect(instance['notice']()).toMatch(/^Claimed /);
-            expect(status.textContent?.trim()).toMatch(/^Claimed /);
+            expect(instance['notice']()).toMatch(/^story\.board\.notice\.claimed/);
+            expect(status.textContent?.trim()).toMatch(/^story\.board\.notice\.claimed/);
             expect(instance['claiming']().has(target.id)).toBe(false);
         });
 
@@ -338,7 +338,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             const notice = await turnIn(job(TODAY));
 
             expect(earnMoney).toHaveBeenCalledTimes(1);
-            expect(notice).toMatch(/^Claimed /);
+            expect(notice).toMatch(/^story\.board\.notice\.claimed/);
             expect(notice).not.toContain('vault-credit');
         });
 
