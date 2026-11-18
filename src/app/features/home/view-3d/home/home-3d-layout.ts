@@ -258,8 +258,9 @@ function groundRect(grid: WorldGrid, rect: YardRect): Home3dGroundRect {
  *  - `pane`: generic grass under the grid and its margin (`yardPaneRect`);
  *  - `ground`: the camp painting's cut, where `cut.at` puts it, or null;
  *  - `bands`: the margin's four bands, which the view dims — the open plot;
- *  - `house`: the structure's facade, its bottom edge on the door point, as
- *    the plot stands its sprite; null without one;
+ *  - `house`: the structure's facade, its bottom edge on the door point and
+ *    its drawn doorway over it, as the plot stands its sprite; null without
+ *    one;
  *  - `sign`: a friend-plot slot's sign (doc 22 §6.4), feet on its point,
  *    the same way; absent everywhere but a slot's view.
  */
@@ -289,11 +290,17 @@ export interface Home3dYardStanding {
 export function home3dYardShell(
     room: Pick<RoomLayout, 'w' | 'h'>,
     cut: YardGroundCut | null,
-    house: { readonly w: number; readonly h: number; readonly door: { readonly x: number; readonly y: number } } | null,
+    house: {
+        readonly w: number; readonly h: number;
+        readonly door: { readonly x: number; readonly y: number };
+        /** The picture's column over the door (`Home3dYardHouse.doorX`); absent, the middle. */
+        readonly doorX?: number;
+    } | null,
     sign: Home3dYardStanding | null = null,
 ): Home3dYardShell {
     const grid = homeGrid(room);
-    const door = house ? ground(grid, house.door.x, house.door.y) : null;
+    // The facade's centre: its drawn doorway, not its middle, is over the door.
+    const door = house ? ground(grid, house.door.x + house.w / 2 - (house.doorX ?? house.w / 2), house.door.y) : null;
     const signAt = sign ? ground(grid, sign.at.x, sign.at.y) : null;
     return {
         pane: groundRect(grid, yardPaneRect(room)),

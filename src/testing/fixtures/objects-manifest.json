@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 439,
+    "count": 441,
     "frame_ms": null,
     "sheets": [
         {
@@ -8548,6 +8548,46 @@
             "flip_hint": false,
             "notes": [
                 "PixelLab 2026-11-18, widened to the 2x2 footprint"
+            ]
+        },
+        {
+            "key": "House_Dome.None",
+            "name": "House_Dome",
+            "suffix": "None",
+            "image": "House_Dome.None.png",
+            "json": "House_Dome.None.json",
+            "width": 112,
+            "height": 112,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 112,
+            "frame_height": 112,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, styled after House_Normal"
+            ]
+        },
+        {
+            "key": "House_Tree.None",
+            "name": "House_Tree",
+            "suffix": "None",
+            "image": "House_Tree.None.png",
+            "json": "House_Tree.None.json",
+            "width": 112,
+            "height": 112,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 112,
+            "frame_height": 112,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, styled after House_Normal"
             ]
         }
     ]
