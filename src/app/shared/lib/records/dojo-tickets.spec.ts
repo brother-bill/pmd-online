@@ -232,8 +232,9 @@ describe('what a bout pays (owner decision 2026-09-28, doc 25 §5.3)', () => {
 });
 
 describe('the spar record (doc 25 §4.6)', () => {
-    it('starts at no games', () => {
+    it('starts at no games, and reads no record yet as no games', () => {
         expect(sparTally(emptyDojoRecord())).toEqual({ wins: 0, losses: 0, draws: 0 });
+        expect(sparTally(null)).toEqual({ wins: 0, losses: 0, draws: 0 });
     });
 
     it('reads an old save with no tally, or a malformed one, as 0', () => {

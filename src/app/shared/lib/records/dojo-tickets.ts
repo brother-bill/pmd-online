@@ -116,10 +116,11 @@ function sparCount(value: unknown): number {
 
 /**
  * The spar record as it reads, whatever the save holds: an old save's
- * missing tally, or a count that is not a whole number, is 0.
+ * missing tally, or a count that is not a whole number, is 0. So is a
+ * record not loaded yet (null).
  */
-export function sparTally(record: Pick<PmdDojoRecord, 'spar'>): DojoSparTally {
-    const spar: Partial<Record<keyof DojoSparTally, unknown>> = record.spar ?? {};
+export function sparTally(record: PmdDojoRecord | null | undefined): DojoSparTally {
+    const spar: Partial<Record<keyof DojoSparTally, unknown>> = record?.spar ?? {};
     return { wins: sparCount(spar.wins), losses: sparCount(spar.losses), draws: sparCount(spar.draws) };
 }
 

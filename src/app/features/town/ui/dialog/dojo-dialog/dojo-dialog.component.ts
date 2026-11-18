@@ -646,7 +646,7 @@ export class DojoDialogComponent {
 
     /** This save's spar record; an old save, or one not loaded yet, reads 0. */
     protected sparRecord(): DojoSparTally {
-        return sparTally(this.record() ?? {});
+        return sparTally(this.record());
     }
 
     protected tickets(): number {
