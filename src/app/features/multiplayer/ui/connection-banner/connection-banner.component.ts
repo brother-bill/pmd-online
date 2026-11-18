@@ -9,7 +9,7 @@ import {
     LibGamepadService,
 } from '@singularity/ngx-ui';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { InputDeviceService, padGlyph } from '../../../../core/services/input/input-device.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { PartyRejoinService } from '../../services/party-rejoin.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { CONNECTION_STATUS_PAD_BUTTON } from '../../../../shared/config/connection.config';
@@ -60,7 +60,7 @@ export class ConnectionBannerComponent {
     });
 
     protected readonly hint = computed(() =>
-        this.inputDevice.device() === 'gamepad' && this.padReaches() ? padGlyph(CONNECTION_STATUS_PAD_BUTTON) : null,
+        this.inputDevice.device() === 'gamepad' && this.padReaches() ? this.inputDevice.padGlyph(CONNECTION_STATUS_PAD_BUTTON) : null,
     );
 
     constructor() {

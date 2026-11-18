@@ -123,7 +123,7 @@ export class ColosseumViewToggleComponent {
         const t = (key: string, params?: object) => this.t(key, params as Record<string, string | number>);
         if (this.device.device() === 'gamepad') {
             const button = this.bindings.buttonsFor(this.action)[0];
-            return button === undefined ? '' : padButtonName(button, t);
+            return button === undefined ? '' : padButtonName(button, t, this.device.padFamily());
         }
         const key = this.bindings.keysFor(this.action)[0];
         return key ? keyName(key, t) : '';

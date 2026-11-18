@@ -6,7 +6,7 @@ import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { InputDeviceService, padGlyph } from '../../../core/services/input/input-device.service';
 import type {
     RhythmActiveRun,
     RhythmParticipantRow,
@@ -173,7 +173,7 @@ describe('the Stadium results panel is reachable with a controller', () => {
                 { provide: RhythmService, useValue: rhythm as unknown as RhythmService },
                 {
                     provide: InputDeviceService,
-                    useValue: { choose: (keyboard: string) => keyboard, device: () => 'gamepad' },
+                    useValue: { choose: (keyboard: string) => keyboard, device: () => 'gamepad', padGlyph: (button: number) => padGlyph(button) },
                 },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 {

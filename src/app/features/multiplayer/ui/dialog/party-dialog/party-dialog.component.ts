@@ -87,8 +87,8 @@ let nextPartyDialogId = 0;
         ZosmaRowComponent,
     ],
     template: `
-        <app-pmd-dialog-frame label="Play together">
-            <h2 class="title" pmdDialogHeader>Play Together</h2>
+        <app-pmd-dialog-frame [label]="t('story.party.dialog.label')">
+            <h2 class="title" pmdDialogHeader>{{ t('story.party.dialog.title') }}</h2>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
                 class="tabs"
@@ -96,7 +96,7 @@ let nextPartyDialogId = 0;
                 [tabs]="tabs"
                 [selected]="tab()"
                 (selectedChange)="tab.set($event)"
-                ariaLabel="Play together sections" />
+                [ariaLabel]="t('story.party.dialog.tabs-aria')" />
 
             <div class="content">
             @if (tab() === 'spar') {
@@ -113,19 +113,19 @@ let nextPartyDialogId = 0;
                 [attr.aria-labelledby]="strip.tabId('party')">
             <app-zosma-row (rosterRequested)="openRoster()" />
             @if (session.unavailable()) {
-            <p class="notice">Multiplayer is unavailable right now — the game is fully playable solo.</p>
+            <p class="notice">{{ t('story.party.dialog.unavailable') }}</p>
             } @if (session.isActive()) {
             <p class="code-row">
-                Party code: <strong class="code">{{ session.shareCode() }}</strong>
+                {{ t('story.party.dialog.code-label') }} <strong class="code">{{ session.shareCode() }}</strong>
             </p>
-            <p class="hint">Share it with up to {{ session.maxPlayers - 1 }} friends, then enter any dungeon through the gate.</p>
+            <p class="hint">{{ t('story.party.dialog.share-hint', { count: session.maxPlayers - 1 }) }}</p>
             <!-- The 2026-09-12 playtest found chat by not finding it. This is
                  the screen a player is already on when they want to talk to
                  the people they just invited, so it is where the shortcut
                  goes; the widget's own hint row is the other copy. -->
             <p class="hint">{{ chatHint() }}</p>
             <ul class="peer-list">
-                <li class="peer self">You</li>
+                <li class="peer self">{{ t('story.party.dialog.you') }}</li>
                 @for (peer of session.peers(); track peer.peerId) {
                 <li class="peer">
                     <app-rank-badge [rank]="rankBadge(peer)" />
@@ -141,7 +141,7 @@ let nextPartyDialogId = 0;
                     </button>
                 </li>
                 } @empty {
-                <li class="peer waiting">Waiting for teammates…</li>
+                <li class="peer waiting">{{ t('story.party.dialog.waiting-teammates') }}</li>
                 }
             </ul>
             @if (session.peers().length > 0) {
@@ -154,9 +154,9 @@ let nextPartyDialogId = 0;
             <button type="button" libGameBtn variant="secondary" (click)="openStatus()">
                 {{ trans.instant('story.party.status.open') }}
             </button>
-            <button type="button" libGameBtn variant="secondary" (click)="leave()">Leave party</button>
+            <button type="button" libGameBtn variant="secondary" (click)="leave()">{{ t('story.party.dialog.leave') }}</button>
             } @else {
-            <button type="button" libGameBtn variant="secondary" (click)="create()">Create a party</button>
+            <button type="button" libGameBtn variant="secondary" (click)="create()">{{ t('story.party.dialog.create') }}</button>
             @if (session.connectionAttemptsRecorded() > 0) {
             <!-- After a join that failed or ended, the attempt is still on
                  record; Party Status opens straight onto it. -->
@@ -168,7 +168,7 @@ let nextPartyDialogId = 0;
                  visible name (and its accessible one, through for/id), at the
                  body's size rather than a caption under the button above. -->
             <div class="join">
-                <label class="join-label" [for]="codeInputId">Party code</label>
+                <label class="join-label" [for]="codeInputId">{{ t('story.party.dialog.code-field') }}</label>
                 <div class="join-row">
                     <!-- No maxlength: a pasted " QK7PW3 " or "QK7-PW3" is
                          longer than six, and truncating it before
@@ -182,8 +182,8 @@ let nextPartyDialogId = 0;
                         autocapitalize="characters"
                         autocomplete="off"
                         spellcheck="false"
-                        placeholder="e.g. QK7PW3" />
-                    <button type="button" libGameBtn variant="secondary" (click)="join()">Join</button>
+                        [placeholder]="t('story.party.dialog.code-placeholder')" />
+                    <button type="button" libGameBtn variant="secondary" (click)="join()">{{ t('story.party.dialog.join') }}</button>
                 </div>
             </div>
             } @if (session.refusedFull(); as code) {
@@ -419,6 +419,11 @@ export class PartyDialogComponent {
         return rankBadgeView(peer.rankTier ?? 0, peer.badge);
     }
 
+    /** One keyed line of this dialog, as a string. */
+    protected t(key: string, params?: Record<string, unknown>): string {
+        return String(this.trans.instant(key, params));
+    }
+
     protected chatHint(): string {
         return this.trans.instant(this.inputDevice.isTouch() ? 'story.chat.hintTouch' : 'story.chat.hint', {
             key: this.inputDevice.choose('Y', 'SELECT'),
@@ -465,8 +470,8 @@ export class PartyDialogComponent {
     });
     protected readonly tab = signal<'party' | 'spar'>('party');
     protected readonly tabs = [
-        { key: 'party' as const, label: 'Party' },
-        { key: 'spar' as const, label: 'Spar' },
+        { key: 'party' as const, label: this.t('story.party.dialog.tab-party') },
+        { key: 'spar' as const, label: this.t('story.party.dialog.tab-spar') },
     ];
 
     constructor() {
@@ -488,19 +493,23 @@ export class PartyDialogComponent {
     protected async create(): Promise<void> {
         this.joinedCode.set(null);
         const code = await this.session.createParty();
-        this.notice.set(code ? `Party created! Code: ${code}` : 'Could not reach the signaling network.');
+        this.notice.set(
+            code
+                ? this.t('story.party.dialog.created', { code })
+                : this.t('story.party.dialog.no-signaling'),
+        );
     }
 
     protected async join(): Promise<void> {
         const code = normalizeShareCode(this.joinCode());
         if (!code) {
-            this.notice.set('Codes are 6 letters/numbers, e.g. QK7PW3.');
+            this.notice.set(this.t('story.party.dialog.bad-code'));
             return;
         }
         this.joinedCode.set(null);
         const joined = await this.session.joinParty(code);
         this.joinedCode.set(joined ? code : null);
-        this.notice.set(joined ? '' : 'Could not reach the signaling network.');
+        this.notice.set(joined ? '' : this.t('story.party.dialog.no-signaling'));
     }
 
     protected openStatus(): void {
@@ -582,6 +591,6 @@ export class PartyDialogComponent {
     protected async leave(): Promise<void> {
         this.joinedCode.set(null);
         await this.session.leaveParty();
-        this.notice.set('Left the party.');
+        this.notice.set(this.t('story.party.dialog.left'));
     }
 }

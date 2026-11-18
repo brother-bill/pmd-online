@@ -19,6 +19,7 @@ import {
     iqLavaEvader,
     iqHouseAvoider,
     iqDedicatedTraveler,
+    iqEscapistFleeing,
 } from './iq-skills';
 import {
     CURSE_MOVE,
@@ -513,8 +514,12 @@ export class EnemyAI {
 
             // "Get away from here": break off from every visible foe — but a
             // CORNERED ally (no retreat step available) falls through and
-            // fights normally.
-            if (orders?.flee && orders.roam && !movementOnly) {
+            // fights normally. Escapist IQ is the same retreat, taken by the
+            // holder itself once its HP runs low; "Wait there" still holds it
+            // to its tile, and a Pokémon with no orders (an enemy) has none
+            // to forbid it.
+            const fleeing = orders?.flee || iqEscapistFleeing(entity);
+            if (fleeing && orders?.roam !== false && !movementOnly) {
                 const away = this.retreatStep(entity, player.position, context, moveWalkable);
                 if (away) return away;
             }

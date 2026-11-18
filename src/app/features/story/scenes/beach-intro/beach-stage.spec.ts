@@ -1,120 +1,216 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { BEACH_STAGE, PLACEHOLDER_BANDS, beachCoverRect, paintPlaceholderBeach } from './beach-stage';
+import { BEACH_PAINTING_URL, BEACH_STAGE, BEACH_ZONE_SLUG, beachCoverRect } from './beach-stage';
+import { planBeachExit } from './beach-plea-cutscene';
 import { centredWorldView, offViewPoint } from '../../../../shared/lib/cutscene-stage/off-view';
+import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { GAME_HEIGHT, gameWidthForViewport } from '../../../../core/components/phaser-game/game-aspect';
-import { extractWaterMask, isWaterPixel } from '../../../../core/scenes/district-kit/district-water-mask';
+import { extractWaterMask, isWaterPixel, rgbToHsl } from '../../../../core/scenes/district-kit/district-water-mask';
 import { waterShimmerFrame } from '../../../../core/scenes/district-kit/district-water-shimmer';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
+import { decodePng } from '../../../../shared/lib/wardrobe/wardrobe-art';
 
 /**
- * The placeholder beach, judged on the pixels the scene puts on screen: the
- * water window has to find the sea, all of the sea that moves, and nothing
- * else — the sky shares its hue family, which is the mistake to catch.
+ * The Explorers beach, judged on the committed PNG the CDN serves (the
+ * staging copy, held to the manifest's hash): the stage window has to fit
+ * inside it, the water window has to find the lit sea and nothing else, and
+ * every spot the cast stands on, and every line it walks, has to be sand.
  */
-const { width, height } = BEACH_STAGE;
-const painted = paintPlaceholderBeach(width, height);
+const { width, height, backdrop } = BEACH_STAGE;
+/** The CDN's tree as staged for upload: a key under it is the CDN key. */
+const STAGING = 'docs/reference/explorers-backgrounds/staging';
+const bytes = readFileSync(`${STAGING}/${BEACH_PAINTING_URL}`);
+const painting = decodePng(bytes, inflateSync);
+const pixel = (x: number, y: number): [number, number, number] => {
+    const at = (y * painting.width + x) * 4;
+    return [painting.data[at], painting.data[at + 1], painting.data[at + 2]];
+};
+/** The painting pixel under stage px (x, y). */
+const stagePixel = (x: number, y: number) => pixel(backdrop.crop.x + Math.round(x), backdrop.crop.y + Math.round(y));
 
-describe('the placeholder beach', () => {
-    it('fills the stage, opaque, and paints the same beach every visit', () => {
-        expect(painted.data.length).toBe(width * height * 4);
-        const again = paintPlaceholderBeach(width, height).data;
-        // Plain loops: `toEqual` over 900k bytes costs seconds on a busy box.
-        let transparent = 0;
-        let different = 0;
-        for (let at = 0; at < painted.data.length; at++) {
-            if (at % 4 === 3 && painted.data[at] !== 255) transparent++;
-            if (again[at] !== painted.data[at]) different++;
+/**
+ * Sand, wet or dry, and the pale trail of the west cliffs: warm (red over
+ * green over blue) and light, with green at least 0.7 of red. The beach's
+ * rocks are the same warm family but redder (green ≤ 0.64 of red, their
+ * highlights included), the sea is blue and the palms and grass are green,
+ * so none of them passes.
+ */
+const isFloor = ([r, g, b]: readonly number[]): boolean => r >= 160 && r > g && g > b && g / r >= 0.7;
+
+/** The ground under a sprite's feet: a tile wide, a few px deep. */
+function standsOnSand(point: StagePoint): string[] {
+    const off: string[] = [];
+    for (let dy = -2; dy <= 1; dy++) {
+        for (let dx = -6; dx <= 6; dx++) {
+            if (!isFloor(stagePixel(point.x + dx, point.y + dy))) off.push(`(${point.x + dx},${point.y + dy})`);
         }
-        expect(transparent).toBe(0);
-        expect(different).toBe(0);
+    }
+    return off;
+}
+
+/** Every stage px a straight walk from `a` to `b` puts feet on, inside the art. */
+function walkOffSand(a: StagePoint, b: StagePoint): string[] {
+    const off: string[] = [];
+    const steps = Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)));
+    for (let i = 0; i <= steps; i++) {
+        const x = a.x + ((b.x - a.x) * i) / Math.max(1, steps);
+        const y = a.y + ((b.y - a.y) * i) / Math.max(1, steps);
+        if (x < 0 || x > width - 1) continue;
+        if (!isFloor(stagePixel(x, y))) off.push(`(${Math.round(x)},${Math.round(y)})`);
+    }
+    return off;
+}
+
+describe('the Explorers beach painting', () => {
+    it('is the zone registry row the brief names, committed byte for byte as the manifest has it', () => {
+        const row = ZONE_REGISTRY.find(entry => entry.slug === BEACH_ZONE_SLUG);
+        expect(row?.image).toBe('feature/zone/eos/d01p11a-png-878/frame0.png');
+        expect(backdrop.url).toBe(row?.image);
+        const manifest = JSON.parse(readFileSync(`${STAGING}/feature/zone/manifest.json`, 'utf8')) as {
+            zones: { slug: string; image: string; width: number; height: number; sha256: string }[];
+        };
+        const record = manifest.zones.find(entry => entry.slug === BEACH_ZONE_SLUG);
+        expect(record?.image).toBe(backdrop.url);
+        expect(createHash('sha256').update(bytes).digest('hex')).toBe(record?.sha256);
+        expect([painting.width, painting.height]).toEqual([backdrop.width, backdrop.height]);
+        expect([record?.width, record?.height]).toEqual([backdrop.width, backdrop.height]);
     });
 
     it('fills a whole 1920×1080 canvas at the outdoor zoom', () => {
         expect([width * BEACH_STAGE.zoom, height * BEACH_STAGE.zoom]).toEqual([1920, 1080]);
     });
 
-    it('the water window finds the sea and only the sea', () => {
-        const mask = extractWaterMask(painted, BEACH_STAGE.water.mask);
-        const { horizon, foam } = PLACEHOLDER_BANDS;
-        expect(mask.regions).toHaveLength(1);
-        expect(mask.bounds).not.toBeNull();
-        expect(mask.bounds!.y).toBeGreaterThanOrEqual(horizon);
-        expect(mask.bounds!.y + mask.bounds!.h).toBeLessThanOrEqual(foam + 6);
-        // Most of the open sea moves — the shoreline keeps its erosion.
-        expect(mask.px).toBeGreaterThan(width * (foam - horizon) * 0.8);
-        for (let y = 0; y < horizon; y++) {
-            for (let x = 0; x < width; x++) {
-                const at = (y * width + x) * 4;
-                const d = painted.data;
-                if (isWaterPixel(d[at], d[at + 1], d[at + 2], BEACH_STAGE.water.mask)) {
-                    throw new Error(`sky pixel (${x},${y}) reads as water`);
-                }
-            }
-        }
+    it('cuts the stage out of the painting at 1:1, whole pixels, inside its edges', () => {
+        const { x, y } = backdrop.crop;
+        expect(Number.isInteger(x) && Number.isInteger(y)).toBe(true);
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(x + width).toBeLessThanOrEqual(backdrop.width);
+        expect(y + height).toBeLessThanOrEqual(backdrop.height);
     });
 
-    it('paints the sea one flat colour under its glints, so the shimmer has no grid', () => {
-        // Anything in the water window that is not the surface colour fades
-        // in 16px cells; only glints (brighter than the surface) may differ.
-        const mask = extractWaterMask(painted, BEACH_STAGE.water.mask);
-        const surface = BEACH_STAGE.water.surface;
-        let darker = 0;
+    it('the water window finds the lit sea inside the stage, and nothing else', () => {
+        const mask = extractWaterMask(painting, BEACH_STAGE.water.mask);
+        expect(mask.regions.length).toBeGreaterThanOrEqual(1);
+        expect(mask.bounds).not.toBeNull();
+        const bounds = mask.bounds!;
+        // Inside the stage's window of the painting, and above the shallows.
+        expect(bounds.x).toBeGreaterThanOrEqual(backdrop.crop.x);
+        expect(bounds.y).toBeGreaterThanOrEqual(backdrop.crop.y);
+        expect(bounds.x + bounds.w).toBeLessThanOrEqual(backdrop.crop.x + width);
+        expect(bounds.y + bounds.h).toBeLessThanOrEqual(121);
+        // Most of it is one sea, not specks.
+        expect(mask.regions[0].px).toBeGreaterThan(mask.px * 0.9);
+        let sea = 0;
+        let surface = 0;
+        const [sr, sg, sb] = BEACH_STAGE.water.surface;
         for (let i = 0; i < mask.data.length; i++) {
             if (!mask.data[i]) continue;
-            const at = i * 4;
-            if (painted.data[at] < surface[0] || painted.data[at + 2] < surface[2]) darker++;
+            const [r, g, b] = pixel(i % painting.width, Math.floor(i / painting.width));
+            const [hue] = rgbToHsl(r, g, b);
+            // Blue with no red to speak of: never a rock, the sand or a palm.
+            expect(b).toBe(255);
+            expect(hue).toBeGreaterThanOrEqual(190);
+            sea++;
+            if (r === sr && g === sg && b === sb) surface++;
         }
-        expect(darker).toBe(0);
+        // The surface is the sea's own flat colour: nearly all of it.
+        expect(surface).toBeGreaterThan(sea * 0.85);
+        // The lit sea across the stage moves (rows 46-120 of the painting
+        // hold it from cliff to cliff in the middle of the window).
+        expect(mask.px).toBeGreaterThan(20_000);
     });
 
-    it('has glints for the shimmer to breathe, densest under the sun', () => {
-        const mask = extractWaterMask(painted, BEACH_STAGE.water.mask);
-        const surface = BEACH_STAGE.water.surface;
+    it('leaves the deep band along the top painted, so no two blues breathe into each other', () => {
+        const deep = pixel(backdrop.crop.x + width / 2, backdrop.crop.y + 4);
+        expect(deep).toEqual([31, 151, 207]);
+        expect(isWaterPixel(...deep, BEACH_STAGE.water.mask)).toBe(false);
+        expect(isWaterPixel(...BEACH_STAGE.water.surface, BEACH_STAGE.water.mask)).toBe(true);
+    });
+
+    it('has glints and wave lines for the shimmer to breathe', () => {
+        const mask = extractWaterMask(painting, BEACH_STAGE.water.mask);
         const frames = [0, BALANCE.districtWaterShimmerFrames / 2].map(frame =>
-            waterShimmerFrame(painted, mask, surface, frame),
+            waterShimmerFrame(painting, mask, BEACH_STAGE.water.surface, frame),
         );
         let moving = 0;
         for (let at = 0; at < frames[0].length; at++) if (frames[0][at] !== frames[1][at]) moving++;
         expect(moving).toBeGreaterThan(1000);
+    });
+});
 
-        const glintsIn = (x0: number, x1: number): number => {
-            let count = 0;
-            for (let y = PLACEHOLDER_BANDS.horizon; y < PLACEHOLDER_BANDS.foam; y++) {
-                for (let x = x0; x < x1; x++) {
-                    const at = (y * width + x) * 4;
-                    if (painted.data[at] > surface[0] + 40) count++;
-                }
-            }
-            return count;
-        };
-        const sun = PLACEHOLDER_BANDS.sun.x;
-        expect(glintsIn(sun - 30, sun + 30)).toBeGreaterThan(glintsIn(40, 100) * 4);
+describe('the cast on the beach', () => {
+    const points = { hero: BEACH_STAGE.hero, partnerStop: BEACH_STAGE.partnerStop, parentStop: BEACH_STAGE.parentStop };
+
+    it('the sand check bites: the rocks, the sea and the palms are not floor', () => {
+        // Painting px, read off the art: the western cliff, the rock in the
+        // middle of the sand, the lit sea, a palm frond and the grass.
+        for (const [x, y] of [[40, 120], [448, 233], [396, 80], [360, 262], [396, 330]]) {
+            expect(isFloor(pixel(x, y)), `(${x},${y})`).toBe(false);
+        }
     });
 
-    it('lays the hero and the Partner on dry sand, and their ways in and out on rows of their own', () => {
-        for (const point of [BEACH_STAGE.hero, BEACH_STAGE.partnerStop, BEACH_STAGE.parentStop]) {
-            expect(point.x).toBeGreaterThan(0);
-            expect(point.x).toBeLessThan(width);
-            expect(point.y).toBeGreaterThan(PLACEHOLDER_BANDS.dry);
-            expect(point.y).toBeLessThan(height);
-        }
-        // The Partner comes from the east, Smeargle and the way into town
-        // are west (where they are along x is the camera's: below).
-        expect(BEACH_STAGE.partnerEntry.side).toBe('east');
-        expect(BEACH_STAGE.exit.side).toBe('west');
+    for (const [name, point] of Object.entries(points)) {
+        it(`${name} stands on sand`, () => {
+            expect(standsOnSand(point)).toEqual([]);
+        });
+    }
+
+    it('stands everyone clear of the story box, in the upper three quarters', () => {
         // The story box covers the bottom quarter of the canvas for most of
         // the scene; a sprite's feet there would be a body under the dialog
         // (the first runtime pass, 2026-10-13, staged both under it).
         const boxTop = height * 0.75;
-        for (const point of [BEACH_STAGE.hero, BEACH_STAGE.partnerStop, BEACH_STAGE.partnerEntry, BEACH_STAGE.parentStop]) {
+        for (const point of [...Object.values(points), BEACH_STAGE.partnerEntry, BEACH_STAGE.exit]) {
             expect(point.y).toBeLessThan(boxTop - 24);
         }
-        // Smeargle comes from town and stops on the town side of the pair.
-        expect(BEACH_STAGE.parentStop.x).toBeLessThan(BEACH_STAGE.hero.x);
-        // The Partner walks in along the wet sand, never through the sea.
-        expect(BEACH_STAGE.partnerEntry.y).toBeGreaterThan(PLACEHOLDER_BANDS.foam + 6);
-        expect(BEACH_STAGE.partnerEntry.y).toBeLessThan(PLACEHOLDER_BANDS.dry - 4);
+        for (const point of Object.values(points)) {
+            expect(point.x).toBeGreaterThan(0);
+            expect(point.x).toBeLessThan(width);
+        }
     });
+
+    it('brings the Partner from the east and Smeargle from town, on the town side of the pair', () => {
+        // Where they are along x is the camera's: below.
+        expect(BEACH_STAGE.partnerEntry.side).toBe('east');
+        expect(BEACH_STAGE.exit.side).toBe('west');
+        expect(BEACH_STAGE.parentStop.x).toBeLessThan(BEACH_STAGE.hero.x);
+        // A step toward the sea from the hero.
+        expect(BEACH_STAGE.partnerStop.y).toBeLessThan(BEACH_STAGE.hero.y);
+    });
+
+    it('walks the Partner in over sand: its row from the east edge, and on to its stop', () => {
+        // The Partner ambles in along its row, then hurries over to its stop
+        // (`playBeachIntro`); any straight walk inside this box is on sand.
+        const { partnerEntry: entry, partnerStop: stop } = BEACH_STAGE;
+        const off: string[] = [];
+        for (let y = Math.min(entry.y, stop.y); y <= Math.max(entry.y, stop.y); y++) {
+            off.push(...walkOffSand({ x: stop.x, y }, { x: width - 1, y }));
+        }
+        expect(off).toEqual([]);
+    });
+
+    it('runs Smeargle in from the west edge over sand', () => {
+        expect(walkOffSand({ x: 0, y: BEACH_STAGE.exit.y }, BEACH_STAGE.parentStop)).toEqual([]);
+    });
+
+    for (const choice of ['go', 'unanswered'] as const) {
+        it(`runs everyone out to the west edge over sand (${choice})`, () => {
+            const plan = planBeachExit(
+                { hero: BEACH_STAGE.hero, partner: BEACH_STAGE.partnerStop, parent: BEACH_STAGE.parentStop },
+                { x: -48, y: BEACH_STAGE.exit.y },
+                choice,
+            );
+            for (const run of plan) {
+                const legs = [run.from, ...run.path];
+                const off = legs.slice(1).flatMap((to, i) => walkOffSand(legs[i], to));
+                expect(off, run.role).toEqual([]);
+            }
+        });
+    }
 });
 
 /**

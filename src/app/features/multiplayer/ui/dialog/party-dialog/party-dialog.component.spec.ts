@@ -4,6 +4,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { Subject } from 'rxjs';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { enInstant } from '../../../../../../testing/en-pack';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../services/party-session.service';
 import { DojoSessionService } from '../../../services/dojo-session.service';
@@ -103,8 +104,14 @@ async function setup(opts: { confirm?: boolean } = {}) {
             {
                 provide: TranslationService,
                 useValue: {
+                    // The dialog's own lines read as the English that ships
+                    // (so a dropped key fails here); every other key echoes.
                     instant: (key: string, params?: Record<string, unknown>) =>
-                        params ? `${key} ${JSON.stringify(params)}` : key,
+                        key.startsWith('story.party.dialog.')
+                            ? enInstant(key, params)
+                            : params
+                              ? `${key} ${JSON.stringify(params)}`
+                              : key,
                 },
             },
             {
@@ -133,6 +140,17 @@ async function setup(opts: { confirm?: boolean } = {}) {
 }
 
 afterEach(() => TestBed.resetTestingModule());
+
+describe('PartyDialogComponent — keyed chrome', () => {
+    it('names the dialog, its heading and both tabs from the English pack', async () => {
+        const ui = await setup();
+        expect(ui.root.querySelector('h2.title')?.textContent?.trim()).toBe('Play Together');
+        const tabs = Array.from(ui.root.querySelectorAll('[role="tab"]')).map(tab => tab.textContent?.trim());
+        expect(tabs).toEqual(['Party', 'Spar']);
+        expect(ui.root.querySelector('[role="tablist"]')?.getAttribute('aria-label')).toBe('Play together sections');
+        expect(ui.root.querySelector<HTMLInputElement>('.code-input')?.placeholder).toBe('e.g. QK7PW3');
+    });
+});
 
 describe('PartyDialogComponent — Create a party', () => {
     it('offers Create a party while there is no session', async () => {
