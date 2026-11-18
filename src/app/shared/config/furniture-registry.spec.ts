@@ -121,14 +121,15 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         // and the animated `stove` strip. On 2026-10-04 thirty placeholders
         // (weeds among them) got PixelLab art, and later that day rug_long
         // did too, with the 122-piece collection beside it — leaving
-        // floor_tiles as the only labelled primitive. The second batch's
+        // floor_tiles as the only labelled primitive until its own art
+        // landed on 2026-11-18, which left none. The second batch's
         // eighteen (dolls, bathroom, kitchen and three large pieces) followed,
         // and the seven crafting stations of doc 53 §4 (2026-10-05), then the
         // thirteen pieces they make (doc 53 §10). Doc 58's Reviver crop bed
         // (H58-G1) now uses its landed crop sprite (H58-GA).
         const real = all.filter(def => !def.placeholder);
-        expect(real.length).toBe(258);
-        expect(all.filter(def => def.placeholder).map(def => def.id)).toEqual(['floor_tiles']);
+        expect(real.length).toBe(259);
+        expect(all.filter(def => def.placeholder).map(def => def.id)).toEqual([]);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',
             'stump_chair', 'stump_chair_indoors', 'stump_table', 'stump_table_indoors',

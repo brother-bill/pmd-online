@@ -113,7 +113,9 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
     });
 
     it('retains superseded directional art without declaring playback or orphaning its replacement', () => {
-        expect(MANIFEST.count).toBe(406); // + House_Normal_V2 day/night, then Aquarium/Desk_Study/Shelf_Trophy _Front (2026-10-19)
+        // + House_Normal_V2 day/night, then Aquarium/Desk_Study/Shelf_Trophy _Front (2026-10-19),
+        // then the 32 hero-house day/night stills and Floor_Tiles.None (2026-11-18).
+        expect(MANIFEST.count).toBe(439);
         for (const [retained, { replacement, retainedFrames, replacementFrames, notes }] of supersededTurnarounds) {
             expect(turnaroundSheets.has(retained), retained).toBe(false);
             expect(turnaroundSheets.has(replacement), replacement).toBe(true);
@@ -324,7 +326,8 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
         const derived = all.filter(
             def => !def.placeholder && !def.animated && !HAND_SIZED.has(def.id) && !AUTHORED_24.has(def.id),
         );
-        expect(derived.length).toBe(34);
+        // 35 since floor_tiles' 32×32 still landed (2026-11-18) on its 2×2.
+        expect(derived.length).toBe(35);
         for (const def of derived) {
             const sheet = SHEETS.get(def.baseTexture);
             expect(sheet, `${def.id} → ${def.baseTexture}`).toBeDefined();

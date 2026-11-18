@@ -50,7 +50,8 @@ export function itemIconChain(itemId: string): readonly ItemIcon[] {
  * The piece's own picture, if it has one.
  *
  * Furniture: `objects/<baseTexture>.png` for a `prop()`/`animatedProp()` row,
- * nothing for a `placeholder()` (its `baseTexture` is '' on purpose).
+ * nothing for a row flagged `placeholder` or with no `baseTexture` (none is,
+ * since `floor_tiles` got its art on 2026-11-18).
  *
  * Swatches: a SHEET swatch's strip is an `objects/` PNG like any prop's, so
  * frame 0 of it is a fair crop of the fill. An ATLAS swatch has no picture

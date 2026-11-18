@@ -209,11 +209,14 @@ export function drawPlacedItem(
         return out;
     }
 
-    // PLACEHOLDER (doc 22 §8): a coloured FOOTPRINT with the piece's NAME on
-    // it — the label is what keeps a room of primitives legible, so it is not
-    // hidden behind ?debug the way the dev markers are. The box is the
-    // footprint and not the art: a diagram of where a piece goes is more
-    // useful than a diagram of how tall it will be.
+    // STAND-IN (doc 22 §8): a coloured FOOTPRINT with the piece's NAME on
+    // it. Every registry row has art since `floor_tiles` got its sheet
+    // (2026-11-18), so this draws only while a piece's texture is not in the
+    // scene: a CDN miss or timeout, or an animated strip that has not loaded.
+    // The label is what keeps such a room legible, so it is not hidden
+    // behind ?debug the way the dev markers are. The box is the footprint and
+    // not the art: a diagram of where a piece goes is more useful than a
+    // diagram of how tall it would be.
     //
     // It has to read as a DIAGRAM and not as bad art (playtest 2026-09-15 —
     // the palette's own placeholder swatch said the bare word "art", which is

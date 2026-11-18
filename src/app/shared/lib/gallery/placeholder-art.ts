@@ -9,13 +9,14 @@ import type { GalleryRow } from './asset-gallery';
  * the builder's own declaration along with the rows, sees nothing of the
  * swatch strips the pipeline has not exported, and cannot be put in a design
  * doc or shown in-game. So placeholder art stops being something you discover
- * and becomes something three surfaces read off ONE model:
+ * and becomes something two surfaces read off ONE model:
  *
  *   - `scripts/audit-placeholder-art.ts` — the report, and the doc §7 table
  *     it writes with `--write-doc`.
  *   - the F3 Asset gallery's "placeholders" tab, beside the verdict marks.
- *   - (indirectly) the Wares counter's "no art yet" badge, which reads the
- *     furniture row's own `placeholder` flag — the same fact, one hop earlier.
+ *
+ * (A third, the Wares counter's "no art yet" badge, went with the last
+ * placeholder furniture row on 2026-11-18.)
  *
  * **Nothing here imports at runtime.** The audit script runs under
  * `node --experimental-strip-types`, which cannot resolve the app's
@@ -31,7 +32,8 @@ import type { GalleryRow } from './asset-gallery';
  *
  *   - **furniture** — a row with an empty `baseTexture`. The renderer draws a
  *     labelled, tinted footprint primitive (doc 22 §8). A first-class state:
- *     the piece is buyable, placeable, persisted and visitable today.
+ *     the piece is buyable, placeable, persisted and visitable. None since
+ *     `floor_tiles` got its art on 2026-11-18.
  *   - **sheet** — an `objects/` manifest key the app NAMES that the manifest
  *     does not list. The candidates are the doc 31 §2.2 batch-2 swatch strips
  *     waiting on the D5 exporter and `SHADOW_SHEET`, the drop shadow every

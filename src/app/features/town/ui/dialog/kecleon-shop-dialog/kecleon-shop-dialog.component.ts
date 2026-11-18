@@ -67,7 +67,6 @@ import { getEmoteDef } from '../../../../../shared/config/emotes/emote-registry'
 import { EmoteService } from '../../../../multiplayer/services/emote.service';
 import type { ShopStockEntry, WaresCategory } from '../../../../../shared/config/shops/shop.config';
 import type { ShopKind } from '../../../../../shared/types/records/shop-sales';
-import { isPlaceholderFurniture } from '../../../../../shared/config/furniture-registry';
 import { CraftingService } from '../../../../../core/services/craft-bench/crafting.service';
 import { isFurniturePlaced, ownedCopies } from '../../../../../shared/lib/save-repair/transfer-recovery';
 import { rankForRp } from '../../../../dungeon/lib/progression';
@@ -130,14 +129,6 @@ interface ShopRow {
     price: number;
     /** Stuck copies (doc 30 §1.4), Sell side only. */
     stickyQty: number;
-    /**
-     * This piece still draws as a labelled primitive (doc 31 §7, W4). Said
-     * out loud on the shelf, because the counter is where you decide to spend
-     * Poké on it and the bag icon beside the name is a real sprite either
-     * way — buying a "Bed" and getting a pink rectangle is a surprise the row
-     * can cheaply avoid.
-     */
-    noArt: boolean;
     /** Sold out, or a pile Kecleon will not take. */
     disabled: boolean;
     action: string;
@@ -250,12 +241,9 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
  * beneath it. `showQty` moved onto the ENTRY for the same reason — asking
  * "which tab am I on" would have got that row wrong.
  *
- * Wares whose art has not been drawn say so (doc 31 §7, W4): the ✎ marker on
- * the cell plus the words in its label and in the Buy panel, marker + word
- * like the sticky one beside it, so a piece that will place as a labelled
- * rectangle is not a surprise you pay Poké for. The flag is the registry's
- * own `placeholder`, read through `isPlaceholderFurniture()` — the same fact
- * `pnpm run audit:placeholders` counts and the F3 gallery lists.
+ * Wares used to badge a piece with no art (doc 31 §7, W4: a ✎ marker plus
+ * words). Every furniture row has art since `floor_tiles` got its sheet on
+ * 2026-11-18, so the badge went with the last placeholder row.
  */
 @Component({
     selector: 'app-kecleon-shop-dialog',
@@ -860,7 +848,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
             }
 
             /* line-height 1 against its own size, not UI_FONT_LINE_HEIGHT:
-               ✕ ⚠ 🔒 ✎ are glyphs Pokemon-MD does not have and the game
+               ✕ ⚠ 🔒 are glyphs Pokemon-MD does not have and the game
                font's 0.625 box would collapse the fallback face that renders
                them. */
             .mark {
@@ -1349,7 +1337,6 @@ export class KecleonShopDialogComponent {
                 showQty: true,
                 price: row.sellPrice,
                 stickyQty: row.stickyQty,
-                noArt: isPlaceholderFurniture(row.itemId),
                 action: 'Sell',
                 disabled: row.qty - row.stickyQty <= 0,
                 actionAria: `Sell ${row.name} for ${row.sellPrice}`,
@@ -1381,7 +1368,6 @@ export class KecleonShopDialogComponent {
             showQty: !entry.unique,
             price: entry.buyPrice,
             stickyQty: 0,
-            noArt: isPlaceholderFurniture(entry.itemKey),
             disabled: entry.qty === 0,
             // The Friend Areas row is a list of camps, each priced on its
             // own: its button opens the list rather than buying anything.
@@ -1590,13 +1576,12 @@ export class KecleonShopDialogComponent {
      * WORDS are all in the label and the Buy panel, so which one wins is a
      * question of what a player most needs to see from across the grid.
      * Blocked first (there is no point pricing a sold-out row), then the
-     * shortfall, then the two ledger marks.
+     * shortfall, then the sticky mark.
      */
     protected markFor(row: ShopRow): string {
         if (row.disabled) return '✕';
         if (this.short(row)) return '⚠';
         if (row.stickyQty > 0) return '🔒';
-        if (row.noArt) return '✎';
         return '';
     }
 
@@ -1632,7 +1617,6 @@ export class KecleonShopDialogComponent {
         }
         // Marker + word, never colour alone (WCAG 1.4.1).
         if (row.stickyQty > 0) parts.push(`${this.stickyMark()} ×${row.stickyQty}`);
-        if (row.noArt) parts.push(this.noArtMark());
         const reason = this.reasonFor(row);
         if (reason) parts.push(reason);
         return parts.join(' · ');
@@ -2108,11 +2092,6 @@ export class KecleonShopDialogComponent {
     /** One word for the sticky state, beside the 🔒 marker. */
     protected stickyMark(): string {
         return this.t('story.bag.sticky.marker');
-    }
-
-    /** One phrase for the placeholder state, beside the ✎ marker. */
-    protected noArtMark(): string {
-        return this.t('story.shop.noArt.marker');
     }
 
     protected async sell(row: BagRow): Promise<void> {
