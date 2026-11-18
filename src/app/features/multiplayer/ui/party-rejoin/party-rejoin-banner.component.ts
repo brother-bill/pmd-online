@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { InputDeviceService, padGlyph } from '../../../../core/services/input/input-device.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { PartyRejoinService } from '../../services/party-rejoin.service';
 import { PartySessionService } from '../../services/party-session.service';
 
@@ -57,18 +57,18 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
             <span class="text">{{ message() }}</span>
             @if (rejoin.status() === 'rejoining') {
             <button type="button" libGameBtn variant="secondary" class="action" (click)="rejoin.cancel()">
-                @if (padHints()) {<span class="glyph" aria-hidden="true">{{ closeGlyph }}</span>}
+                @if (padHints()) {<span class="glyph" aria-hidden="true">{{ closeGlyph() }}</span>}
                 Cancel
             </button>
             } @else {
             @if (rejoin.canTryAgain()) {
             <button type="button" libGameBtn variant="secondary" class="action" (click)="rejoin.tryAgain()">
-                @if (padHints()) {<span class="glyph" aria-hidden="true">{{ retryGlyph }}</span>}
+                @if (padHints()) {<span class="glyph" aria-hidden="true">{{ retryGlyph() }}</span>}
                 Try again
             </button>
             }
             <button type="button" libGameBtn variant="secondary" class="action" (click)="rejoin.dismiss()">
-                @if (padHints()) {<span class="glyph" aria-hidden="true">{{ closeGlyph }}</span>}
+                @if (padHints()) {<span class="glyph" aria-hidden="true">{{ closeGlyph() }}</span>}
                 Dismiss
             </button>
             }
@@ -139,8 +139,8 @@ export class PartyRejoinBannerComponent {
     private readonly inputDevice = inject(InputDeviceService);
     private readonly gamepad = inject(LibGamepadService);
 
-    protected readonly retryGlyph = padGlyph(REJOIN_PAD_BUTTONS.retry);
-    protected readonly closeGlyph = padGlyph(REJOIN_PAD_BUTTONS.close);
+    protected readonly retryGlyph = computed(() => this.inputDevice.padGlyph(REJOIN_PAD_BUTTONS.retry));
+    protected readonly closeGlyph = computed(() => this.inputDevice.padGlyph(REJOIN_PAD_BUTTONS.close));
 
     constructor() {
         this.gamepad.registerAction(PAD.RETRY, { gamepad: { buttons: [REJOIN_PAD_BUTTONS.retry] } });

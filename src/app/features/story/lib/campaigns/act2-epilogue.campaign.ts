@@ -7,13 +7,21 @@
  * required for Act 2, and nothing reads these beats as a gate yet.
  *
  * - **The Kecleon brothers' dinner** (the square): the next square entry
- *   after the act card. Doc 68 makes it conditional on the Kecleon board
- *   quest (`kecleon-messages`), which is not built, so it plays for every
- *   save for now (a builder's decision, doc 68 §8); when the quest lands,
- *   gate this beat on it.
- * - **Ampharos goes to Saltlight** (told from the Landing over black, the
- *   same staging A2-1a uses: Saltlight has no map yet). Found there, never
- *   pushed; the square nudges.
+ *   after the act card, for a Kecleon customer. Doc 68 makes it conditional
+ *   on the Kecleon board quest (`kecleon-messages`), which is not built, so
+ *   the gate is the nearest fact the save already records:
+ *   `square.post-intro`, the first time the player opened the trade post,
+ *   whose Charter keeper is Kecleon and whose reference stall is Kecleon
+ *   Imports (`KECLEON_CUSTOMER_GATE`). The beat is optional, and once Act 3's
+ *   opener (`act3.square-skips`) has played without it, it is never due:
+ *   that scene and Act 4's festival each have a "the brothers stayed apart"
+ *   line for a save without the dinner. Its priority sits above that opener
+ *   so a customer always sees the dinner first.
+ * - **Ampharos goes to Saltlight**: told from the Landing over the
+ *   `saltlight-dusk` painting, the same staging A2-1a uses. Saltlight has
+ *   its own map (`SaltlightScene`, `region-saltlight`), which draws the lamp
+ *   lit once this beat has played. Found at the Landing, never pushed; the
+ *   square nudges.
  *
  * Mewtwo's pay-off (the third A2-5e beat) is not built: it needs a revisit
  * home in Western Cave, long cleared by then. Persian's water rights are
@@ -25,9 +33,17 @@
 import { Scenes } from '../../../../shared/enums/scenes';
 import type { Gate } from '../../../../shared/lib/progression-gate/gate';
 import { defineCampaign } from '../campaign';
+import { ACT3_BEATS } from './act3.campaign';
 
 /** The epilogue opens once Act 2's completion beat is stamped (after the old well). */
 export const ACT2_EPILOGUE_GATE: Gate = { kind: 'beat', beat: 'act2.complete' };
+
+/**
+ * "This player has been a Kecleon customer": they have opened the trade post,
+ * Kecleon's counter (`TOWN_FEATURES` row `post`, keeper Kecleon). Its one
+ * writer is `LandingScene.openTradePost`.
+ */
+export const KECLEON_CUSTOMER_GATE: Gate = { kind: 'beat', beat: 'square.post-intro' };
 
 export const KECLEON_DINNER_BEAT = 'act2.epilogue.kecleon-dinner';
 export const SALTLIGHT_EPILOGUE_BEAT = 'act2.epilogue.saltlight';
@@ -44,9 +60,14 @@ export const ACT2_EPILOGUE_CAMPAIGN = defineCampaign({
         {
             // A2-5e: one table, two shops, no apology (`act2-kecleon-dinner.ts`).
             id: KECLEON_DINNER_BEAT,
+            requires: KECLEON_CUSTOMER_GATE,
             home: { kind: 'hub' },
             patience: 0,
-            priority: 40,
+            // Above Act 3's opener (92), which is due on the same square entry.
+            priority: 95,
+            required: false,
+            // A3-0a played without it: the brothers' Act 3 has begun apart.
+            excludes: [ACT3_BEATS.squareSkips],
         },
         {
             // A2-5e: Ampharos and Lanturn light the lighthouse for one night

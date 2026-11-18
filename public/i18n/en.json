@@ -3634,7 +3634,13 @@
                 "about": "About the ladder"
             },
             "spar": {
-                "empty": "The mats are empty."
+                "empty": "No spar games on your record yet.",
+                "start": "Sparring starts from Play Together: seat your party in its Spar tab.",
+                "record": "Your spar record",
+                "wins": "Wins",
+                "losses": "Losses",
+                "draws": "Draws",
+                "claimed": "Each fighter counts their own games on their own save, so this record is claimed, not ranked."
             },
             "belts": {
                 "lede": "Marowak sweeps the honor wall every morning. Most of it is blank.",
@@ -7089,6 +7095,16 @@
                 }
             }
         },
+        "grounds": {
+            "road-west": {
+                "1": "Logs are stacked across the road out to the west. Past them, the path runs on into the trees, and nobody has cleared it yet.",
+                "name": "Log Pile"
+            },
+            "road-north": {
+                "1": "A woodpile blocks the north road. Someone stacked it neatly, which suggests they meant it to stay.",
+                "name": "Log Pile"
+            }
+        },
         "town": {
             "talkTo": "Talk to {{name}}"
         },
@@ -8920,6 +8936,27 @@
                 "period": "Full stop"
             },
             "pad": {
+                "playstation": {
+                    "cross": "Cross button",
+                    "circle": "Circle button",
+                    "square": "Square button",
+                    "triangle": "Triangle button",
+                    "l1": "L1 button",
+                    "r1": "R1 button",
+                    "l2": "L2 button",
+                    "r2": "R2 button",
+                    "create": "Create button",
+                    "options": "Options button"
+                },
+                "nintendo": {
+                    "l": "L button",
+                    "r": "R button",
+                    "zl": "ZL button",
+                    "zr": "ZR button",
+                    "minus": "Minus button (−)",
+                    "plus": "Plus button (+)"
+                },
+                "or": "{{first}} or {{second}}",
                 "a": "A button",
                 "b": "B button",
                 "x": "X button",

@@ -60,7 +60,8 @@ local, with no escrow transfers between peers.
 
 In this checkout, `DojoSessionService.pendingStart` has **no consumer** and
 `DungeonScene` calls `startFloor(floor)` without a sparring payload. The dojo
-station's Spar tab is also still placeholder copy. Thus the existing party
+station's Spar tab was also placeholder copy (since 2026-11-18 it shows the
+spar record and points to Play Together, doc 25 §6). Thus the existing party
 spar lobby does not launch a playable PvP arena. This change supplies the
 betting window there and the verified settlement seam in `FloorSyncService`;
 it does not quietly substitute PvE results or build a second arena launcher.

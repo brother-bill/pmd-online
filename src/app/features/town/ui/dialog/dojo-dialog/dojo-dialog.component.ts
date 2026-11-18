@@ -18,7 +18,8 @@ import {
 } from '../../../../../shared/config/dojo/dojo.config';
 import type { DojoBout } from '../../../../../shared/config/dojo/dojo.config';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
-import type { PmdDojoRecord } from '../../../../../shared/lib/records/dojo-tickets';
+import { sparTally } from '../../../../../shared/lib/records/dojo-tickets';
+import type { DojoSparTally, PmdDojoRecord } from '../../../../../shared/lib/records/dojo-tickets';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { LibGameButtonDirective, LibInfoTipComponent } from '@singularity/ngx-ui';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
@@ -43,10 +44,11 @@ export type DojoChoice = DojoBoutChoice;
  * The Marowak Dojo (doc 19 §1, T5a).
  *
  * Three tabs: **Mazes** (the belt ladder of solo bouts against the town's
- * cast), **Spar** (player-versus-player, T5b — one authored line until it
- * lands, because an empty tab that says nothing reads as a bug), and
- * **Belts & Prizes** (the ladder as a page: what each belt opened and what
- * the next one costs).
+ * cast), **Spar** (this save's spar record, wins, losses and draws, and the
+ * one line that sends the player to where sparring starts: the Spar tab of
+ * Play Together, the party dialog, which the town feature does not import),
+ * and **Belts & Prizes** (the ladder as a page: what each belt opened and
+ * what the next one costs).
  *
  * Closing with a `DojoBoutChoice` starts that bout on those terms; closing
  * with undefined walks away.
@@ -211,7 +213,29 @@ export type DojoChoice = DojoBoutChoice;
                     <app-pmd-cursor-rail [list]="list" />
                 </div>
                 } @else if (tab() === 'spar') {
+                <!-- Nothing here is pressable, so nothing takes a cursor;
+                     the tab strip keeps focus, and the body scrolls. -->
+                <p class="lede">{{ t('story.dojo.spar.start') }}</p>
+                @let tally = sparRecord();
+                <h3 class="spar-heading" id="dojo-spar-record">{{ t('story.dojo.spar.record') }}</h3>
+                <dl class="spar-record" aria-labelledby="dojo-spar-record">
+                    <div class="tally">
+                        <dt>{{ t('story.dojo.spar.wins') }}</dt>
+                        <dd>{{ tally.wins }}</dd>
+                    </div>
+                    <div class="tally">
+                        <dt>{{ t('story.dojo.spar.losses') }}</dt>
+                        <dd>{{ tally.losses }}</dd>
+                    </div>
+                    <div class="tally">
+                        <dt>{{ t('story.dojo.spar.draws') }}</dt>
+                        <dd>{{ tally.draws }}</dd>
+                    </div>
+                </dl>
+                @if (tally.wins + tally.losses + tally.draws === 0) {
                 <p class="lede empty">{{ t('story.dojo.spar.empty') }}</p>
+                }
+                <p class="lede">{{ t('story.dojo.spar.claimed') }}</p>
                 } @else {
                 <p class="lede">{{ t('story.dojo.belts.lede') }}</p>
                 <ul class="rows">
@@ -298,6 +322,39 @@ export type DojoChoice = DojoBoutChoice;
             .lede.empty {
                 opacity: 0.7;
                 font-style: italic;
+            }
+
+            .spar-heading {
+                margin: 4px 0 6px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                font-weight: normal;
+            }
+
+            /* Three tallies side by side, each a label over its count; they
+               wrap rather than clip if a language runs long. */
+            .spar-record {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin: 0 0 10px;
+            }
+
+            .tally {
+                flex: 1 1 0;
+                min-width: calc(80px * var(--ui-font-scale, 1));
+                padding: 6px 8px;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            }
+
+            .tally dt {
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                opacity: 0.8;
+            }
+
+            .tally dd {
+                margin: 2px 0 0;
+                font-size: calc(16px * var(--ui-font-scale, 1));
+                color: var(--pmd-gold);
             }
 
             .tickets {
@@ -585,6 +642,11 @@ export class DojoDialogComponent {
     protected t(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
+    }
+
+    /** This save's spar record; an old save, or one not loaded yet, reads 0. */
+    protected sparRecord(): DojoSparTally {
+        return sparTally(this.record());
     }
 
     protected tickets(): number {

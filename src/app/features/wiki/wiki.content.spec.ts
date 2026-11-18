@@ -7,7 +7,7 @@ import {
     BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES, COLOSSEUM_PAD_NAMES,
     COLOSSEUM_RUN_CEILING, COLOSSEUM_TOKEN_TABLE, COLOSSEUM_TURN_LIMIT, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE, DUNGEON_SCALE_TABLE, FIRST_CLEAR_CAP,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
-    HUB_MENU_ROWS, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE,
+    HUB_MENU_ROWS, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, iqGapSentence,
     MATERIAL_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, REGION_TABLE, SEED_ORB_TABLE,
     SPECS_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
@@ -265,6 +265,38 @@ describe('player wiki derived tables', () => {
         // onto either curated list without this going red first.
         expect(inert).not.toContain('No-Charger');
         expect(covered).not.toContain('No-Charger');
+    });
+
+    it('prints how the adapted IQ skills work here, on no other list', () => {
+        const known = new Set(IQ_SKILLS.map(skill => skill.name));
+        const adapted = Object.keys(WIKI_CURATED.iqSkillsAdapted);
+        const elsewhere = [
+            ...Object.keys(WIKI_CURATED.iqSkillsInert),
+            ...Object.keys(WIKI_CURATED.iqSkillsAlreadyCovered),
+        ];
+        // The five that were inert until 2026-11-18 all do something now.
+        expect([...adapted].sort()).toEqual(
+            ['Collector', 'Escapist', 'Item Catcher', 'Item Master', 'Nature Gifter'],
+        );
+        expect(IQ_COUNTS.adapted).toBe(adapted.length);
+        for (const name of adapted) {
+            expect(known.has(name), `${name} is not an IQ skill`).toBe(true);
+            expect(elsewhere, `${name} is listed twice`).not.toContain(name);
+            const row = IQ_TABLE.rows.find(r => r[0] === name)!;
+            expect(row[3]).toBe('Works — this game’s closest version');
+            expect(row[4]).toBe(WIKI_CURATED.iqSkillsAdapted[name]);
+        }
+    });
+
+    it('says every IQ skill works rather than "0 unlock" when none is inert', () => {
+        const sentence = iqGapSentence();
+        expect(sentence).toContain(String(IQ_COUNTS.total));
+        if (IQ_COUNTS.inert === 0) {
+            expect(sentence).toMatch(/every one of them does something/);
+            expect(sentence).not.toMatch(/\b0 unlock\b/);
+        } else {
+            expect(sentence).toContain(String(IQ_COUNTS.inert));
+        }
     });
 
     it('says "none are" rather than "0 are" when the gap closes', () => {

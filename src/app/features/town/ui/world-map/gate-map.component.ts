@@ -31,12 +31,14 @@ import {
     worldMapCurrentRegion,
     worldMapEdges,
     worldMapFit,
+    worldMapFurthestRegion,
     worldMapOffset,
     worldMapRegionState,
 } from '../../../../shared/config/town/world-map.config';
 import { nearestInDirection, type NavDirection } from '../../../../shared/lib/input/nearest-in-direction';
 import { onReducedMotionChange, prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { lockReasonLabel } from '../../../story/lib/progression/lock-reason-label';
+import { WorldMapHereService } from '../../services/world-map-here.service';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRowDirective } from '../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { RegionIconComponent } from '../../../../shared/components/region-icon/region-icon.component';
@@ -93,7 +95,8 @@ const MIN_HIT_PX = 24;
  * this component only answers two things:
  *
  * - **`cursorChange`**: the node under the cursor (focus, an arrow, a mouse
- *   hover). The gate's detail pane follows it, the way the list's cursor
+ *   hover), and "you are here" when the map opens with no node from the
+ *   gate. The gate's detail pane follows it, the way the list's cursor
  *   drives it. Selection, never activation.
  * - **`choose`**: a node activated (click, Enter, Space, pad A). The gate
  *   scopes its list to that region (or opens the Pit's or the Raid's row).
@@ -613,12 +616,13 @@ export class GateMapComponent {
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly art = inject(WorldMapArtService);
+    private readonly here = inject(WorldMapHereService);
     private readonly trans = inject(TranslationService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     /** The story route, beacons and party flags (decoration; facts in words below). */
     readonly story = input<StoryLayerView | null>(null);
-    /** The node the gate has selected (controlled); null puts it on "you are here". */
+    /** The node the gate has selected (controlled); null puts it on "you are here", announced through `cursorChange`. */
     readonly cursor = input<string | null>(null);
     /** The region the gate's list is scoped to, ringed on the map. */
     readonly scope = input<string | null>(null);
@@ -710,7 +714,14 @@ export class GateMapComponent {
 
     // ─── nodes ───
 
-    private readonly currentRegion = computed(() => worldMapCurrentRegion(this.progress));
+    /**
+     * "You are here": the region the player last set out to, else the
+     * furthest one (`worldMapCurrentRegion`), so a replay of an early
+     * region is marked there.
+     */
+    private readonly currentRegion = computed(() => worldMapCurrentRegion(this.progress, this.here.region()));
+    /** The head of the road, where the next road starts (doc 41 §4), wherever the player stands. */
+    private readonly furthestRegion = computed(() => worldMapFurthestRegion(this.progress));
 
     /** Every node, in road order (the DOM, Tab and screen-reader order). */
     protected readonly nodes = computed<GateMapNode[]>(() => {
@@ -775,7 +786,7 @@ export class GateMapComponent {
     }
 
     protected readonly roads = computed<RoadView[]>(() => {
-        const current = this.currentRegion();
+        const furthest = this.furthestRegion();
         const out: RoadView[] = [];
         for (const node of this.nodes()) {
             if (node.def.kind === 'region' && node.id !== 'the-hometown-wilds') continue;
@@ -787,7 +798,7 @@ export class GateMapComponent {
             if (!from || !to) continue;
             const state: RoadView['state'] = this.progress.isRegionArrived(edge.to)
                 ? 'arrived'
-                : edge.from === current
+                : edge.from === furthest
                   ? 'next'
                   : 'shut';
             out.push({ id: `${edge.from}>${edge.to}`, d: this.curve(from, to), state });
@@ -853,12 +864,16 @@ export class GateMapComponent {
         // Keep the list's cursor on the gate's node. Guarded on a change, so
         // it settles in one pass: moving the cursor re-renders, and the next
         // run finds them equal. `moveTo` is silent and never takes focus.
+        // With no node from the gate the cursor sits on "you are here", and
+        // that is announced as the selection, so the gate's detail is the
+        // region the map rings rather than a guess of the gate's own.
         afterRenderEffect(() => {
             const list = this.list();
             const index = this.wantedIndex();
             if (!list) return;
             untracked(() => {
                 if (list.cursor() !== index) list.moveTo(index);
+                if (this.cursor() === null) this.emitCursor(index);
             });
         });
 

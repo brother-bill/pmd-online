@@ -4,8 +4,9 @@
 > landed as #1172 and reverted in #1174: build-sites run 40656350368 had 47
 > e2e failures, because the curtain took pointer input and stayed down over a
 > Colosseum that resumes a bout inside its create. Re-landed with §6. The
-> keyboard/controller walk of every path is still owed: fleet jobs cannot
-> run a browser, so it is the operator's or the nightly suite's.
+> keyboard and controller walk of every state of the curtain was done in
+> specs on 2026-11-18 (§2, "Input"); it found that Tab left the stall's
+> buttons and that focus was never handed back, and both are fixed.
 > Owner request, 2026-10-28: moving between town maps and rooms, entering a
 > dungeon or a floor, or any other handoff that waits on assets or the
 > network shows a real loading screen, never a frozen or blank one. That
@@ -69,6 +70,28 @@ overlay, so it covers the incoming scene's HUD too).
   Enter or Space. Pad: D-pad left and right, then A. Mouse and touch: click.
   While the curtain is down over a dungeon floor the floor takes no input,
   as before.
+- **Focus, state by state** (walked by keyboard and pad in
+  `scene-loading-curtain.component.spec.ts`, 2026-11-18, against a tab stop
+  on each side of the curtain):
+  - *Loading, slow, offline:* the curtain takes no focus and has no tab
+    stop, so focus stays where it was. That is §6's rule for the keyboard: a
+    scene ready under the curtain keeps its input. The pad does nothing.
+  - *Stalled* (the build threw): focus lands on the first action, Try again,
+    or Main menu where it is the only one (the dungeon). The ring is
+    `libGameBtn`'s gold inset `:focus` ring, on black. Tab and Shift+Tab
+    wrap between the buttons and never reach the HUD under the curtain or
+    the canvas siblings after it (`cdkTrapFocus` on the row). Enter and
+    Space press the focused button, and the game's key capture leaves both
+    keys to it (`domOwnsKey`). The D-pad steps along the row, and A presses
+    the focused button. After a click has put focus under the curtain
+    (pointer input still passes through, §6), A presses nothing and the
+    D-pad brings focus back to the row.
+  - *Afterwards:* when the buttons go (Try again starts the new visit, Main
+    menu clears, or the time limit lifts the curtain), focus goes back to
+    whatever had it before they appeared. A second failure takes it again.
+  - Found and fixed in that walk: Tab and Shift+Tab used to leave the row
+    into the scene under the curtain, and focus fell to the page body when
+    the buttons went.
 - **Screen readers.** The status line is the one live region. On a town
   place it names the place, and on a floor the message log already
   announces the card (FLOOR_CARD), so the title is `aria-hidden` there.

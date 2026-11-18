@@ -331,14 +331,33 @@ describe('appPmdCursorList', () => {
             expect(cues().map(cue => cue.textContent!.trim())).toEqual(['PgUp', 'PgDn']);
             await use('gamepad');
             expect(cues().map(cue => cue.textContent!.trim())).toEqual(['LT', 'RT']);
+            // Said by name, not as the glyph's letters.
             expect(description()).toBe(
-                'Page 1 of 3, 12 entries. Press LT for the previous page and RT for the next page.',
+                'Page 1 of 3, 12 entries. Press Left trigger (LT) for the previous page and Right trigger (RT) for the next page.',
             );
             // Decoration: the sentence above is what a screen reader hears.
             for (const cue of cues()) expect(cue.getAttribute('aria-hidden')).toBe('true');
             // …and the counter stays between the chevrons, the cues outside them.
             const order = Array.from(host.querySelector('.rail')!.querySelectorAll('.cue, .chev'));
             expect(order.map(el => (el.classList.contains('cue') ? 'cue' : 'chev'))).toEqual(['cue', 'chev', 'chev', 'cue']);
+        });
+
+        it('names the triggers the way a PlayStation pad prints them, to the glyph and to AT alike', async () => {
+            const playstation = signal<LibGamepadDeviceFamily>('playstation').asReadonly();
+            Object.defineProperty(TestBed.inject(LibGamepadService), 'deviceFamily', { configurable: true, get: () => playstation });
+            const dualSense = {
+                id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)',
+                index: 0,
+                connected: true,
+                axes: [0, 0, 0, 0],
+                buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 0 })),
+            } as unknown as Gamepad;
+            TestBed.inject(InputDeviceService).observeGamepads([dualSense]);
+            await use('gamepad');
+            expect(cues().map(cue => cue.textContent!.trim())).toEqual(['L2', 'R2']);
+            expect(description()).toBe(
+                'Page 1 of 3, 12 entries. Press L2 button for the previous page and R2 button for the next page.',
+            );
         });
 
         it('says nothing on touch, where the chevrons are a tap away', async () => {

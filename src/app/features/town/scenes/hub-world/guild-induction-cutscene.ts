@@ -13,6 +13,7 @@ import type { StoryScript } from '../../../story/lib/story-script';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
+import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 
 /** Everything the guild induction needs from the hub scene. */
 export interface GuildInductionContext {
@@ -55,10 +56,57 @@ export function guildInductionAnimations(script: StoryScript): CutsceneAnimation
 }
 
 /**
- * Actors sit above the placeholder interior overlay; the whole set stays
- * BELOW the director's emote glyphs (depth 8000), so '!' marks still show.
+ * The guild room is drawn over the square; the whole set stays BELOW the
+ * director's emote glyphs (depth 8000), so '!' marks still show.
  */
 const INTERIOR_DEPTH = 7500;
+
+/**
+ * The guild's interior: Explorers' "Guild middle level" (G01P03A, a grassy
+ * hall under the ladder, notice boards either side), the zone registry row
+ * the CDN already hosts. Drawn at its native 696×456, 1:1.
+ */
+export const GUILD_INTERIOR_ZONE = 'eos-g01p03a-png-878';
+
+/** The painting's surround colour: the fill behind it, and all there is if it fails to load. */
+export const GUILD_INTERIOR_SURROUND = 0x17173f;
+
+/**
+ * The room inside the painting, in its own pixels: the bounding box of
+ * everything that is not the surround, ladder top to front hedge
+ * (`guild-induction-cutscene.spec.ts` measures it off the committed PNG).
+ * This box is what the camera centres and fits.
+ */
+export const GUILD_INTERIOR_ROOM = { x: 77, y: 32, width: 542, height: 342 } as const;
+
+/**
+ * Where each of the cast stands, in painting pixels (a sprite's stand point):
+ * all on the grass and the cobbles of the hall floor, read off the image and
+ * pinned to floor-coloured pixels by the spec. The clerk works the left
+ * notice board, the Guildmaster arrives at the foot of the ladder, and the
+ * team faces him from the cobbles, all above the story box (the view's
+ * bottom quarter, whose top is never above y 288 at a fitting zoom).
+ */
+export const GUILD_INTERIOR_MARKS = {
+    clerk: { x: 272, y: 240 },
+    master: { x: 344, y: 228 },
+    hero: { x: 330, y: 270 },
+    partner: { x: 358, y: 270 },
+} as const;
+
+/** How long the induction waits for the painting before it plays on the plain fill. */
+export const GUILD_INTERIOR_LOAD_TIMEOUT_MS = 2500;
+
+/**
+ * The camera zoom that shows the whole room: the largest whole zoom it fits
+ * at, so every texel is a whole number of screen px; a view too small for
+ * zoom 1 takes the fractional fit instead of cutting the room.
+ */
+export function guildInteriorZoom(view: { width: number; height: number }): number {
+    const fit = Math.min(view.width / GUILD_INTERIOR_ROOM.width, view.height / GUILD_INTERIOR_ROOM.height);
+    if (!(fit > 0) || !Number.isFinite(fit)) return 1;
+    return fit >= 1 ? Math.floor(fit) : fit;
+}
 
 /**
  * Doc 15 A1-4 `guild-induction` — the Lampkeepers' Guild stops being a name.
@@ -66,9 +114,9 @@ const INTERIOR_DEPTH = 7500;
  * entrance, the lamp oath in call-and-echo (its words return in Act 8), the
  * badge, and a pointer at the board.
  *
- * The interior is a PLACEHOLDER SET drawn from primitives (labelled as such
- * on screen) — swap for a Tiled interior map when one exists. The scene
- * plays identically either way; only `buildInterior` changes.
+ * It plays inside the guild hall painting (`GUILD_INTERIOR_ZONE`), centred
+ * on the camera at a zoom that shows the whole room; a painting that fails
+ * to load leaves a plain dark fill and the scene plays the same.
  */
 export async function playGuildInduction(ctx: GuildInductionContext): Promise<void> {
     const { scene, stage, director, script } = ctx;
@@ -79,30 +127,28 @@ export async function playGuildInduction(ctx: GuildInductionContext): Promise<vo
     const clerk = script.as({ ...CLERK, name: ctx.speciesName(CLERK.species) });
 
     // ─── Into the interior (fade through black; player is "inside") ───
+    // The painting loads while the square fades out.
+    const painting = loadGuildInterior(scene);
     await fadeCameraOut(scene.cameras.main, 400, CAMERA_FADE_EVENTS);
     ctx.setPlayerVisible(false);
-    const camera = scene.cameras.main;
-    camera.stopFollow();
-    const center = { x: ctx.playerSprite.x, y: ctx.playerSprite.y };
-    camera.centerOn(center.x, center.y);
-    const interior = buildInterior(scene, camera);
+    const interior = buildInterior(scene, scene.cameras.main, ctx.playerSprite, await painting);
     ctx.playGuildTheme();
 
     // Stage the cast inside the set: a room drawn over the square, so the
     // square's ground and y-sort are not theirs (`StageFooting` 'air').
     await stage.spawn(
         CLERK.species,
-        { x: center.x - 44, y: center.y - 22 },
+        interior.at(GUILD_INTERIOR_MARKS.clerk),
         { facing: 'down', depth: INTERIOR_DEPTH + 10, footing: 'air' },
     );
     await stage.spawn(
         script.cast.hero.species,
-        { x: center.x - 8, y: center.y + 28 },
+        interior.at(GUILD_INTERIOR_MARKS.hero),
         { facing: 'up', depth: INTERIOR_DEPTH + 10, footing: 'air', variant: spriteVariantFor(script.cast.hero) },
     );
     await stage.spawn(
         script.cast.partner.species,
-        { x: center.x + 18, y: center.y + 28 },
+        interior.at(GUILD_INTERIOR_MARKS.partner),
         { facing: 'up', depth: INTERIOR_DEPTH + 10, footing: 'air', variant: spriteVariantFor(script.cast.partner) },
     );
     scene.cameras.main.fadeIn(400, 0, 0, 0);
@@ -121,7 +167,7 @@ export async function playGuildInduction(ctx: GuildInductionContext): Promise<vo
     await director.flashWhite(1);
     const masterActor = await stage.spawn(
         GUILDMASTER.species,
-        { x: center.x - 2, y: center.y - 34 },
+        interior.at(GUILD_INTERIOR_MARKS.master),
         { facing: 'down', depth: INTERIOR_DEPTH + 10, footing: 'air' },
     );
     if (masterActor) await director.exclaim(masterActor.sprite);
@@ -152,73 +198,100 @@ export async function playGuildInduction(ctx: GuildInductionContext): Promise<vo
     scene.cameras.main.fadeIn(400, 0, 0, 0);
 }
 
+/** A scene that can join a CDN path into a URL (`DistrictScene.assetUrl`, the joiner the story backdrops load through). */
+interface AssetUrlHost {
+    assetUrl?(path: string): string;
+}
+
 /**
- * PLACEHOLDER interior set (user-approved stopgap): a primitive-drawn room —
- * dark surround, lit floor with a tile grid, wall band — with an explicit
- * on-screen label so nobody mistakes it for final art. Replace with a Tier-1
- * Tiled map assembled from the existing dungeon tilesets (doc 14 §5).
+ * Load the guild painting onto `scene`: its texture key once it is in the
+ * cache, null on a load error, a scene with no asset joiner, or the timeout.
+ * Never rejects.
  */
-function buildInterior(
+export function loadGuildInterior(
+    scene: Phaser.Scene,
+    timeoutMs = GUILD_INTERIOR_LOAD_TIMEOUT_MS,
+): Promise<string | null> {
+    const path = ZONE_REGISTRY.find(row => row.slug === GUILD_INTERIOR_ZONE)?.image;
+    const key = `guild-interior:${path}`;
+    const host = scene as unknown as AssetUrlHost;
+    if (!path || typeof host.assetUrl !== 'function' || !scene.load || !scene.textures) return Promise.resolve(null);
+    if (scene.textures.exists(key)) return Promise.resolve(key);
+    const url = host.assetUrl(path);
+    if (!url) return Promise.resolve(null);
+    return new Promise<string | null>(resolve => {
+        let done = false;
+        const finish = (ok: boolean) => {
+            if (done) return;
+            done = true;
+            scene.load.off(`filecomplete-image-${key}`, onFile);
+            scene.load.off('loaderror', onError);
+            resolve(ok ? key : null);
+        };
+        const onFile = () => finish(true);
+        const onError = (file: { key?: string }) => {
+            if (file?.key === key) finish(false);
+        };
+        scene.load.once(`filecomplete-image-${key}`, onFile);
+        scene.load.on('loaderror', onError);
+        scene.time?.delayedCall(timeoutMs, () => finish(scene.textures.exists(key)));
+        scene.load.image(key, url);
+        if (!scene.load.isLoading()) scene.load.start();
+    });
+}
+
+/** The interior on screen: where a painting point is in the world, and how to take it down. */
+export interface GuildInterior {
+    at(point: { x: number; y: number }): { x: number; y: number };
+    destroy(): void;
+}
+
+/**
+ * Put the guild hall on the camera: the painting at 1:1 (whole world px,
+ * the game's nearest-neighbour sampling), its room centred on the camera at
+ * `guildInteriorZoom`, over a surround-coloured fill the size of the view.
+ * `texture` null (the load failed) leaves the fill alone. The camera's zoom
+ * and bounds come back on `destroy`, before the hub's follow resumes.
+ */
+export function buildInterior(
     scene: Phaser.Scene,
     camera: Phaser.Cameras.Scene2D.Camera,
-): { destroy(): void } {
-    const cx = camera.midPoint.x;
-    const cy = camera.midPoint.y;
-    // Visible world size at the hub's 4x zoom
-    const viewW = camera.width / camera.zoom;
-    const viewH = camera.height / camera.zoom;
-    const objects: Phaser.GameObjects.GameObject[] = [];
+    near: { x: number; y: number },
+    texture: string | null,
+): GuildInterior {
+    const room = GUILD_INTERIOR_ROOM;
+    // The painting's top-left on a whole world px, the room's middle where the player stood.
+    const origin = {
+        x: Math.round(near.x - (room.x + room.width / 2)),
+        y: Math.round(near.y - (room.y + room.height / 2)),
+    };
+    const centre = { x: origin.x + room.x + room.width / 2, y: origin.y + room.y + room.height / 2 };
 
-    // Void surround
-    objects.push(
+    const zoomBefore = camera.zoom;
+    const boundsBefore = camera.useBounds;
+    const zoom = guildInteriorZoom({ width: camera.width, height: camera.height });
+    camera.stopFollow();
+    // The square's bounds would pull a room near its edge off centre.
+    camera.useBounds = false;
+    camera.setZoom(zoom);
+    camera.centerOn(centre.x, centre.y);
+
+    const objects: Phaser.GameObjects.GameObject[] = [
         scene.add
-            .rectangle(cx, cy, viewW + 8, viewH + 8, 0x0a0c14)
+            .rectangle(centre.x, centre.y, camera.width / zoom + 8, camera.height / zoom + 8, GUILD_INTERIOR_SURROUND)
             .setDepth(INTERIOR_DEPTH),
-    );
-    // Wall band + floor
-    const floorW = Math.round(viewW * 0.72);
-    const floorH = Math.round(viewH * 0.62);
-    objects.push(
-        scene.add
-            .rectangle(cx, cy - 6, floorW + 12, floorH + 24, 0x3a3226)
-            .setDepth(INTERIOR_DEPTH + 1),
-    );
-    const floor = scene.add
-        .rectangle(cx, cy, floorW, floorH, 0x6b5a3e)
-        .setDepth(INTERIOR_DEPTH + 2);
-    objects.push(floor);
-    // Tile grid so the floor reads as tiles, not a flat rect
-    const grid = scene.add.graphics().setDepth(INTERIOR_DEPTH + 3);
-    grid.lineStyle(1, 0x5a4b33, 0.8);
-    const tile = 12;
-    for (let gx = -floorW / 2; gx <= floorW / 2; gx += tile) {
-        grid.lineBetween(cx + gx, cy - floorH / 2, cx + gx, cy + floorH / 2);
+    ];
+    if (texture) {
+        objects.push(scene.add.image(origin.x, origin.y, texture).setOrigin(0, 0).setDepth(INTERIOR_DEPTH + 1));
     }
-    for (let gy = -floorH / 2; gy <= floorH / 2; gy += tile) {
-        grid.lineBetween(cx - floorW / 2, cy + gy, cx + floorW / 2, cy + gy);
-    }
-    objects.push(grid);
-    // Lamp dots along the walls (it IS the Lampkeepers' Guild)
-    const lamps = scene.add.graphics().setDepth(INTERIOR_DEPTH + 3);
-    lamps.fillStyle(0xffd76a, 1);
-    for (const lx of [-floorW / 2 + 8, 0, floorW / 2 - 8]) {
-        lamps.fillCircle(cx + lx, cy - floorH / 2 - 8, 2.5);
-    }
-    objects.push(lamps);
-    // The explicit placeholder marker (user request: mark stand-in sets)
-    const label = scene.add
-        .text(cx, cy - floorH / 2 - 22, 'PLACEHOLDER SET — guild interior (needs Tiled map)', {
-            fontFamily: '"Pokemon-MD", sans-serif',
-            fontSize: '8px',
-            color: '#8892a8',
-        })
-        .setOrigin(0.5, 1)
-        .setDepth(INTERIOR_DEPTH + 4);
-    objects.push(label);
 
     return {
+        at: point => ({ x: origin.x + point.x, y: origin.y + point.y }),
         destroy() {
             for (const o of objects) o.destroy();
+            // A resize while inside scaled the zoom by its own factor; undo only ours.
+            camera.setZoom(camera.zoom * (zoomBefore / zoom));
+            camera.useBounds = boundsBefore;
         },
     };
 }

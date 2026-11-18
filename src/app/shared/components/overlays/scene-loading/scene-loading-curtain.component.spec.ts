@@ -1,13 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { InteractivityChecker } from '@angular/cdk/a11y';
 import { Subject } from 'rxjs';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import {
+    LibGamepadInputDevice,
+    LibGamepadService,
+    pressActivationKey,
+    type LibGamepadButtonEvent,
+} from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SceneLoadingCurtainComponent } from './scene-loading-curtain.component';
 import { SceneLoadingService } from '../../../../core/services/scene/scene-loading.service';
 import { CONNECTION_HEALTH } from '../../../../core/services/scene/connection-health';
 import { BALANCE } from '../../../config/balance.config';
+import { domOwnsKey } from '../../../lib/input/scope-phaser-keyboard';
+
+/**
+ * jsdom lays nothing out, so the CDK's checker would call every control
+ * invisible and the trap would find no button to focus.
+ */
+const CHECKER = {
+    isDisabled: (el: HTMLElement) => (el as HTMLButtonElement).disabled === true,
+    isVisible: () => true,
+    isTabbable: (el: HTMLElement) => el.tagName === 'BUTTON' && !(el as HTMLButtonElement).disabled,
+    isFocusable: (el: HTMLElement) => el.tagName === 'BUTTON' && !(el as HTMLButtonElement).disabled,
+};
 
 /**
  * The curtain is never in the way (the revert of #1172: build-sites run
@@ -17,8 +35,10 @@ import { BALANCE } from '../../../config/balance.config';
  */
 describe('SceneLoadingCurtainComponent', () => {
     let loading: SceneLoadingService;
+    let pad: Subject<LibGamepadButtonEvent>;
 
     beforeEach(() => {
+        pad = new Subject();
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
         vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
         TestBed.configureTestingModule({
@@ -27,8 +47,9 @@ describe('SceneLoadingCurtainComponent', () => {
                 { provide: CONNECTION_HEALTH, useValue: signal('good') },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 { provide: LibGamepadService, useValue: {
-                    registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => new Subject(),
+                    registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
                 } },
+                { provide: InteractivityChecker, useValue: CHECKER },
             ],
         });
         loading = TestBed.inject(SceneLoadingService);
@@ -137,5 +158,242 @@ describe('SceneLoadingCurtainComponent', () => {
         expect(curtain.style.getPropertyValue('--curtain-fade-ms')).toBe(`${fade}ms`);
         expect(curtain.style.getPropertyValue('--curtain-card-lift-ms')).toBe(`${fade * BALANCE.sceneLoading.cardLiftShare}ms`);
         expect(BALANCE.sceneLoading.cardLiftShare).toBeLessThan(1);
+    });
+
+    /**
+     * The keyboard and controller walk of every state (doc 66 §2, "Input"),
+     * against real tab stops on both sides of the curtain: a HUD button the
+     * scene under it mounted before it, and a canvas sibling after it (the
+     * chat, the touch deck). Tab is walked the way a browser walks it,
+     * through every tab stop in document order, so the CDK trap's anchors
+     * are crossed exactly as they would be on a page.
+     */
+    describe('keyboard and pad', () => {
+        let hud: HTMLButtonElement;
+        let after: HTMLButtonElement;
+
+        beforeEach(() => {
+            hud = document.createElement('button');
+            hud.textContent = 'HUD under the curtain';
+            after = document.createElement('button');
+            after.textContent = 'canvas sibling';
+            document.body.prepend(hud);
+            document.body.append(after);
+        });
+
+        afterEach(() => {
+            hud.remove();
+            after.remove();
+        });
+
+        function mount() {
+            const fixture = TestBed.createComponent(SceneLoadingCurtainComponent);
+            fixture.detectChanges();
+            // The tab stop after the curtain stays after it in document order.
+            document.body.append(after);
+            const host = fixture.nativeElement as HTMLElement;
+            const update = () => fixture.detectChanges();
+            return { fixture, host, update, buttons: () => [...host.querySelectorAll<HTMLButtonElement>('.actions button')] };
+        }
+
+        /** Sequential focus navigation, as the browser does it. */
+        function tab(shift = false): void {
+            const stops = [...document.querySelectorAll<HTMLElement>('button, [tabindex]')]
+                .filter(el => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled);
+            const at = stops.indexOf(document.activeElement as HTMLElement);
+            const next = shift ? (at <= 0 ? stops.length - 1 : at - 1) : (at + 1) % stops.length;
+            stops[next].focus();
+        }
+
+        function press(action: string): void {
+            pad.next({ type: 'down', action, button: 0, device: LibGamepadInputDevice.GAMEPAD, timestamp: 0 });
+        }
+
+        function stallWith(options: { retry?: () => void; exit?: () => void }, target = 'ClubScene') {
+            hud.focus();
+            loading.begin(target, { title: { place: { key: 'story.loading.place.club' } }, ...options });
+            const view = mount();
+            loading.fail(target);
+            view.update();
+            return view;
+        }
+
+        it('normal: a curtain that is only loading takes no focus and offers no tab stop', async () => {
+            hud.focus();
+            loading.begin('PlotScene', { title: { place: { text: 'West Camp' } }, retry: vi.fn(), exit: vi.fn() });
+            const { host, update } = mount();
+            for (const ms of [BALANCE.sceneLoading.indicatorAfterMs, BALANCE.sceneLoading.slowAfterMs]) {
+                await vi.advanceTimersByTimeAsync(ms);
+                update();
+                expect(loading.status()).not.toBe('stalled');
+                expect(document.activeElement).toBe(hud);
+                expect(host.querySelectorAll('button, [tabindex]')).toHaveLength(0);
+            }
+            // The pad has nothing to walk either.
+            press('loadingCurtainRight');
+            press('loadingCurtainSelect');
+            expect(document.activeElement).toBe(hud);
+        });
+
+        it('normal, offline: the copy changes and focus still stays put', () => {
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({
+                imports: [SceneLoadingCurtainComponent],
+                providers: [
+                    { provide: CONNECTION_HEALTH, useValue: signal('offline') },
+                    { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                    { provide: LibGamepadService, useValue: {
+                        registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
+                    } },
+                    { provide: InteractivityChecker, useValue: CHECKER },
+                ],
+            });
+            loading = TestBed.inject(SceneLoadingService);
+            hud.focus();
+            loading.begin('PlotScene', { retry: vi.fn(), exit: vi.fn() });
+            const { host } = mount();
+            expect(loading.status()).toBe('offline');
+            expect(document.activeElement).toBe(hud);
+            expect(host.querySelector('.actions')).toBeNull();
+        });
+
+        it('stalled: focus lands on Try again, the first action, with the game ring', () => {
+            const { buttons } = stallWith({ retry: vi.fn(), exit: vi.fn() });
+            const [retry, exit] = buttons();
+            expect(retry.textContent?.trim()).toBe('story.loading.retry');
+            expect(exit.textContent?.trim()).toBe('story.loading.exit');
+            expect(document.activeElement).toBe(retry);
+            // Visible: a libGameBtn draws the gold inset `:focus` ring itself
+            // (dialog-focus-indicator.spec.ts holds the ring), and nothing
+            // here opts the button out of it or parks focus on a ringless panel.
+            expect(retry.classList.contains('lib-game-btn')).toBe(true);
+            expect(retry.closest('[data-lib-focus-target], [aria-hidden="true"]')).toBeNull();
+        });
+
+        it('stalled with only the way out (the dungeon): focus lands on Main menu', () => {
+            const { buttons } = stallWith({ exit: vi.fn() }, 'DungeonScene');
+            expect(buttons()).toHaveLength(1);
+            expect(document.activeElement).toBe(buttons()[0]);
+            tab();
+            expect(document.activeElement).toBe(buttons()[0]);
+            tab(true);
+            expect(document.activeElement).toBe(buttons()[0]);
+        });
+
+        it('stalled: Tab and Shift+Tab stay on the two buttons, never the HUD under or the page after', () => {
+            const { buttons } = stallWith({ retry: vi.fn(), exit: vi.fn() });
+            const [retry, exit] = buttons();
+            const seen: Element[] = [];
+            for (let i = 0; i < 6; i++) {
+                tab();
+                seen.push(document.activeElement!);
+            }
+            expect(seen).toEqual([exit, retry, exit, retry, exit, retry]);
+            seen.length = 0;
+            for (let i = 0; i < 4; i++) {
+                tab(true);
+                seen.push(document.activeElement!);
+            }
+            expect(seen).toEqual([exit, retry, exit, retry]);
+        });
+
+        it('stalled: Enter and Space press the focused button, and the game does not cancel either key', () => {
+            const retry = vi.fn();
+            const exit = vi.fn();
+            const { buttons } = stallWith({ retry, exit });
+            for (const key of ['Enter', ' '] as const) {
+                const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+                buttons()[0].dispatchEvent(event);
+                expect(domOwnsKey(event)).toBe(true);
+            }
+            tab();
+            expect(pressActivationKey(document.activeElement as HTMLElement, ' ')).toBe(true);
+            expect(exit).toHaveBeenCalledTimes(1);
+            expect(retry).not.toHaveBeenCalled();
+        });
+
+        it('stalled: Enter on Try again restarts, and focus returns to where it was once the buttons go', () => {
+            const retry = vi.fn();
+            const { buttons, update } = stallWith({ retry, exit: vi.fn() });
+            expect(pressActivationKey(buttons()[0], 'Enter')).toBe(true);
+            expect(retry).toHaveBeenCalledTimes(1);
+            update();
+            expect(buttons()).toHaveLength(0);
+            expect(document.activeElement).toBe(hud);
+            // A second failure takes focus again, and gives it back again.
+            loading.fail('ClubScene');
+            update();
+            expect(document.activeElement).toBe(buttons()[0]);
+            loading.clear();
+            update();
+            expect(document.activeElement).toBe(hud);
+        });
+
+        it('stalled: Main menu clears the curtain and focus returns', () => {
+            const exit = vi.fn();
+            const { host, buttons, update } = stallWith({ retry: vi.fn(), exit });
+            tab();
+            expect(pressActivationKey(document.activeElement as HTMLElement, 'Enter')).toBe(true);
+            expect(exit).toHaveBeenCalledTimes(1);
+            update();
+            expect(host.querySelector('.curtain')).toBeNull();
+            expect(buttons()).toHaveLength(0);
+            expect(document.activeElement).toBe(hud);
+        });
+
+        it('failed and left alone: the time limit lifts the curtain and focus returns', async () => {
+            const { host, update } = stallWith({ retry: vi.fn(), exit: vi.fn() });
+            loading.markCreated('ClubScene');
+            expect(document.activeElement).toBe(host.querySelector('.actions button'));
+            await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs);
+            update();
+            expect(host.querySelector('.actions')).toBeNull();
+            expect(document.activeElement).toBe(hud);
+            await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.fadeInMs + 1);
+            update();
+            expect(host.querySelector('.curtain')).toBeNull();
+        });
+
+        it('pad: the D-pad walks the buttons, A presses the focused one', () => {
+            const retry = vi.fn();
+            const exit = vi.fn();
+            const { buttons } = stallWith({ retry, exit });
+            const [first, second] = buttons();
+            press('loadingCurtainRight');
+            expect(document.activeElement).toBe(second);
+            press('loadingCurtainRight');
+            expect(document.activeElement).toBe(second);
+            press('loadingCurtainLeft');
+            expect(document.activeElement).toBe(first);
+            press('loadingCurtainLeft');
+            expect(document.activeElement).toBe(first);
+            press('loadingCurtainSelect');
+            expect(retry).toHaveBeenCalledTimes(1);
+            expect(exit).not.toHaveBeenCalled();
+        });
+
+        it('pad: from focus clicked away under the curtain, A presses nothing and the D-pad brings focus back', () => {
+            const retry = vi.fn();
+            const exit = vi.fn();
+            const { buttons } = stallWith({ retry, exit });
+            // A pointer click passes through the curtain (§6) and can focus the HUD.
+            hud.focus();
+            press('loadingCurtainSelect');
+            expect(retry).not.toHaveBeenCalled();
+            expect(exit).not.toHaveBeenCalled();
+            press('loadingCurtainRight');
+            expect(document.activeElement).toBe(buttons()[0]);
+        });
+
+        it('pad: Main menu by A, and focus returns', () => {
+            const exit = vi.fn();
+            const { buttons, update } = stallWith({ retry: vi.fn(), exit });
+            press('loadingCurtainRight');
+            press('loadingCurtainSelect');
+            expect(exit).toHaveBeenCalledTimes(1);
+            update();
+            expect(buttons()).toHaveLength(0);
+            expect(document.activeElement).toBe(hud);
+        });
     });
 });

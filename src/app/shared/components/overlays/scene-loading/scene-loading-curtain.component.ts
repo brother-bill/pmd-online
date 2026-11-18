@@ -1,15 +1,6 @@
-import {
-    afterRenderEffect,
-    ChangeDetectionStrategy,
-    Component,
-    computed,
-    DestroyRef,
-    ElementRef,
-    inject,
-    untracked,
-    viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService, LibProgressBarComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -30,9 +21,17 @@ const PAD = {
  * The loading curtain (doc 66, concept A, owner 2026-10-28): black over
  * the whole game while a scene stages (faded on over a room left by a
  * door), with the place's title card, and after half a second a status
- * line and a progress bar. Past the time limit it offers Retry and the way
- * out, which take the keyboard (Tab, Enter / Space), the pad (D-pad left and
- * right, A) and a click alike.
+ * line and a progress bar. A build that throws offers Try again and the
+ * way out, which take the keyboard (Tab, Enter / Space), the pad (D-pad left
+ * and right, A) and a click alike.
+ *
+ * Focus (doc 66 §2, "Input"): a curtain that is only loading takes none and
+ * leaves it where it was, because a scene ready under it keeps its input
+ * (§6). When the stall's buttons appear, `cdkTrapFocus` with auto-capture
+ * puts focus on the first of them, holds Tab and Shift+Tab inside the pair
+ * while they are up, and hands focus back to whatever had it once they go
+ * (Try again, Main menu, or the time limit lifting the curtain). The ring is
+ * `libGameBtn`'s own gold `:focus` ring, on black.
  *
  * Design space, mounted last in the overlay wrapper so it covers every HUD
  * the incoming scene has already mounted. State is `SceneLoadingService`'s.
@@ -53,7 +52,7 @@ const PAD = {
 @Component({
     selector: 'app-scene-loading-curtain',
     standalone: true,
-    imports: [LibGameButtonDirective, LibProgressBarComponent, RegionIconComponent],
+    imports: [CdkTrapFocus, LibGameButtonDirective, LibProgressBarComponent, RegionIconComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (loading.curtain(); as curtain) {
@@ -91,14 +90,14 @@ const PAD = {
                             [ariaLabel]="t('story.loading.progress')" />
                     }
                 </div>
-                @if (loading.status() === 'stalled') {
-                    <div class="actions">
+                @if (loading.status() === 'stalled' && (curtain.canRetry || curtain.canExit)) {
+                    <div class="actions" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
                         @if (curtain.canRetry) {
-                            <button #first type="button" libGameBtn variant="secondary"
+                            <button type="button" libGameBtn variant="secondary"
                                 (click)="loading.retry()">{{ t('story.loading.retry') }}</button>
                         }
                         @if (curtain.canExit) {
-                            <button #exit type="button" libGameBtn variant="secondary"
+                            <button type="button" libGameBtn variant="secondary"
                                 (click)="loading.exit()">{{ t('story.loading.exit') }}</button>
                         }
                     </div>
@@ -227,8 +226,6 @@ export class SceneLoadingCurtainComponent {
     private readonly pad = inject(LibGamepadService);
     private readonly document = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-    private readonly first = viewChild<ElementRef<HTMLButtonElement>>('first');
-    private readonly exitButton = viewChild<ElementRef<HTMLButtonElement>>('exit');
     protected readonly cardLiftShare = BALANCE.sceneLoading.cardLiftShare;
 
     /** The cover fade reached black on screen: a 3D view may go behind it now (`whenCoverPainted`). */
@@ -273,12 +270,9 @@ export class SceneLoadingCurtainComponent {
 
     constructor() {
         const destroy = inject(DestroyRef);
-        // The stall's buttons take focus as they appear, so Enter or the
-        // pad's A is Retry with nothing else to find first.
-        afterRenderEffect(() => {
-            const button = this.first()?.nativeElement ?? this.exitButton()?.nativeElement;
-            if (button) untracked(() => button.focus());
-        });
+        // The pad walks the stall's buttons by focus, the same cursor the
+        // keyboard moves: A presses the focused one, the D-pad steps along
+        // the row (and brings focus back to it from anywhere else).
         this.pad.registerAction(PAD.select, { gamepad: { buttons: [LibGamepadButton.A] } });
         this.pad.registerAction(PAD.left, { gamepad: { buttons: [LibGamepadButton.DPAD_LEFT] } });
         this.pad.registerAction(PAD.right, { gamepad: { buttons: [LibGamepadButton.DPAD_RIGHT] } });

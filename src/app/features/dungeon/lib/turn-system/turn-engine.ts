@@ -71,7 +71,7 @@ import {
     terrifiedBlocksMove,
     tormentBlocksMove,
 } from './status-engine';
-import { chance, gameplayRng, randInt } from '../../../../shared/lib/util/rng';
+import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
 import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMove } from '../../../../shared/lib/pokemon-data';
 import {
     abilityDoubleStrikes,
@@ -118,6 +118,10 @@ import {
     iqAcuteSniffer,
     iqBellyCapMultiplier,
     applyDeepBreatherOnEntry,
+    iqItemMaster,
+    iqCollector,
+    COLLECTOR_BOX_DROP_CHANCE,
+    COLLECTOR_BOXES,
 } from './iq-skills';
 import { addCombatBonus } from './entity-stats-factory';
 import type { CombatSheet, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
@@ -1006,12 +1010,13 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Put an item from our bag onto a floor tile — the ONE path for bag→floor
-     * scatter (Trip trap today). Walks outward for a free tile so a drop onto
-     * an occupied tile isn't silently swallowed, and emits ITEM_DROPPED, which
-     * the scene both re-renders and replicates to the party.
+     * Put an item onto a floor tile — the ONE path for scatter onto the floor
+     * (the Trip trap, Collector's box, the debug drop). Walks outward for
+     * a free tile so a drop onto an occupied tile isn't silently swallowed,
+     * and emits ITEM_DROPPED, which the scene both re-renders and replicates
+     * to the party. False when every tile around was taken.
      */
-    private scatterItem(itemKey: string, from: GridPosition): void {
+    private scatterItem(itemKey: string, from: GridPosition): boolean {
         const candidates: GridPosition[] = [from, ...ALL_OFFSETS.map(o => ({
             x: from.x + o.x,
             y: from.y + o.y,
@@ -1022,8 +1027,9 @@ export class TurnEngine implements TurnEngineContext {
             if (existing && !existing.pickedUp) continue;
             this.dungeonState.setItemAt(pos.x, pos.y, itemKey, 1);
             EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey });
-            return;
+            return true;
         }
+        return false;
     }
 
     /** Fires after every world phase — bossScript runners hook in here (doc 03 §1). */
@@ -3459,6 +3465,12 @@ export class TurnEngine implements TurnEngineContext {
             this.store.syncEntities(this.snapshotEntities());
             return;
         }
+        // Item Master IQ: an ally in need eats what it is holding, and that
+        // is its turn.
+        if (await this.useHeldItemIfNeeded(entity)) {
+            this.store.syncEntities(this.snapshotEntities());
+            return;
+        }
         let decided: EntityAction;
         try {
             decided = await entity.waitForAction(this);
@@ -3501,6 +3513,56 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
         this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * Item Master IQ, the turn half (`ItemUseHandler.useHeldItem`). The scene
+     * persists the emptied hand through `ITEM_TAKEN`, the event a held item
+     * leaving a Pokémon's hand already raises, or the next floor would build
+     * the ally holding the berry it ate.
+     */
+    private async useHeldItemIfNeeded(entity: DungeonEntity): Promise<boolean> {
+        const itemKey = entity.heldItem;
+        if (!itemKey || !(await this.itemHandler.useHeldItem(entity, this))) return false;
+        EventBus.emit(AppEvents.ITEM_TAKEN, { targetId: entity.id, itemKey });
+        return true;
+    }
+
+    /**
+     * Item Master IQ, the faint half: an ally's HELD Reviver Seed revives it
+     * as the leader's bag seed revives the leader — at once, with no prompt,
+     * and nothing spent from the bag. The emptied hand is persisted the way
+     * `useHeldItemIfNeeded` does it. A stuck seed cannot be used (doc 30 §1.4).
+     */
+    private reviveFromHeldSeed(ally: DungeonEntity): boolean {
+        if (!ally.isAlly || ally.stats.hp > 0 || ally.heldItemSticky || !iqItemMaster(ally)) return false;
+        const itemKey = ally.heldItem;
+        const def = itemKey ? getItemDef(itemKey) : undefined;
+        if (!itemKey || def?.effect.kind !== 'revive') return false;
+        ally.heldItem = null;
+        this.applyRevive(ally, def.effect.full === true);
+        this.addMessage(REVIVED, { item: def.name, name: who(ally) });
+        EventBus.emit(AppEvents.ITEM_TAKEN, { targetId: ally.id, itemKey });
+        this.store.syncEntities(this.snapshotEntities());
+        return true;
+    }
+
+    /**
+     * Collector IQ (`iqCollector`): a foe the holder knocked out may leave a
+     * tier-1 deposit box where it fell. Only the KO'ing Pokémon's own client
+     * gets here with a local killer (a teammate's KO arrives with their
+     * mirror as the killer), so one screen rolls and `scatterItem`'s
+     * `ITEM_DROPPED` replicates the box to the party. Nothing is drawn for a
+     * killer without the skill, so the seeded stream is untouched for them.
+     */
+    private rollCollectorDrop(killer: DungeonEntity | undefined, at: GridPosition): void {
+        if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly) || !iqCollector(killer)) return;
+        if (gameplayRng() >= COLLECTOR_BOX_DROP_CHANCE) return;
+        const box = pick(COLLECTOR_BOXES);
+        if (!this.scatterItem(box, at)) return;
+        // "The Nifty Box fell to the ground." — the line a thrown item's
+        // landing prints, said here of the box the foe left.
+        this.addMessage('dungeon.log.item.throw-landed', { item: getItemDef(box)?.name ?? box });
     }
 
     private getSortedEnemies(): DungeonEntity[] {
@@ -6840,6 +6902,10 @@ export class TurnEngine implements TurnEngineContext {
             return;
         }
 
+        // Item Master IQ: an ally's own held Reviver Seed goes first, and
+        // asks nothing — it is the ally's to use.
+        if (this.reviveFromHeldSeed(defeated)) return;
+
         // Ally faint + a Reviver Seed in the bag: ASK before spending it
         // (the leader's own faint still auto-consumes, sync path). Solo-only
         // by construction — party runs are leader-only (doc 10 §1).
@@ -6902,6 +6968,12 @@ export class TurnEngine implements TurnEngineContext {
         // rolled after removal so the recruit can take the fallen tile
         if (killer?.isPlayer && recruitCandidate.isEnemy && !recruitCandidate.isBoss) {
             await this.tracked('recruit', this.tryWildRecruit(recruitCandidate));
+        }
+
+        // Collector IQ: after the recruit roll, so that roll draws exactly
+        // what it always did. A boss already pays its own drop at the clear.
+        if (recruitCandidate.isEnemy && !recruitCandidate.isBoss && this.running) {
+            this.rollCollectorDrop(killer, recruitCandidate.position);
         }
     }
 
