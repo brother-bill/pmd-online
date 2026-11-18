@@ -4,6 +4,7 @@ import {
     WORKSHOP_STATIONS,
     WORKSHOP_TOOLS,
     dailyShopStock,
+    gardenShelf,
     isCraftGated,
     scrollWareId,
     scrollWareRecipe,
@@ -20,7 +21,7 @@ import { CRAFTING_TABLE_ID, furniturePrice, getFurnitureDef } from '../furniture
 import { ACCESSORIES, waresAccessories } from '../accessories.config';
 import { getEmoteDef } from '../emotes/emote-registry';
 import { ITEM_CONFIGS } from '../../types/dungeon-item-types';
-import { ITEM_REGISTRY } from '../item-registry';
+import { GARDEN_CAN_IDS, ITEM_REGISTRY, WATERING_CAN_ID } from '../item-registry';
 import { BALANCE } from '../balance.config';
 import { DUNGEON_REGISTRY } from '../dungeon-registry';
 
@@ -116,6 +117,36 @@ describe("Kecleon Wares — the fourth counter (doc 22 §5.2)", () => {
                 expect(entry.itemKey.startsWith('swatch_'), entry.itemKey).toBe(false);
             }
         }
+    });
+});
+
+describe('gardenShelf — the cans and the Wild beds (doc 31 §2.1, v2)', () => {
+    const cans = (options: Parameters<typeof gardenShelf>[0]) =>
+        gardenShelf(options).filter(entry => entry.itemKey.startsWith('watering_can')).map(entry => entry.itemKey);
+
+    it('offers the one can above the best the player owns, each once', () => {
+        expect(cans({ ownsWateringCan: false, wildRows: [] })).toEqual([WATERING_CAN_ID]);
+        expect(cans({ ownsWateringCan: true, wildRows: [] })).toEqual(['watering_can_copper']);
+        expect(cans({ ownsWateringCan: true, ownedCans: ['watering_can_copper'], wildRows: [] })).toEqual(['watering_can_gold']);
+        expect(cans({ ownsWateringCan: true, ownedCans: GARDEN_CAN_IDS, wildRows: [] })).toEqual([]);
+        // A Copper can sold the plain one off: Gold is next, never the plain can again.
+        expect(cans({ ownsWateringCan: false, ownedCans: ['watering_can_copper'], wildRows: [] })).toEqual(['watering_can_gold']);
+        expect(cans({ ownsWateringCan: false, ownedCans: ['watering_can_gold'], wildRows: [] })).toEqual([]);
+    });
+
+    it('sells a better can at its registry price, one of a kind, on the Plants shelf', () => {
+        for (const id of GARDEN_CAN_IDS) {
+            const owned = GARDEN_CAN_IDS.slice(0, GARDEN_CAN_IDS.indexOf(id));
+            const [entry] = gardenShelf({ ownsWateringCan: true, ownedCans: owned, wildRows: [] });
+            expect(entry, id).toMatchObject({ itemKey: id, buyPrice: ITEM_REGISTRY[id].buyPrice, unique: true });
+            expect(waresCategory(id), id).toBe('plants');
+        }
+    });
+
+    it('stocks every Wild bed the ledger unlocked, a new breed\'s too', () => {
+        const ids = gardenShelf({ ownsWateringCan: true, ownedCans: GARDEN_CAN_IDS, wildRows: ['flowers_rose_wild', 'flowers_daisy_wild'] })
+            .map(entry => entry.itemKey);
+        expect(ids).toEqual(['flowers_daisy_wild', 'flowers_rose_wild']);
     });
 });
 

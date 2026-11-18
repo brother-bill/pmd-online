@@ -1,3 +1,4 @@
+import { FLOWER_STAGE_STRIP_SHEETS } from '../../config/flower-genetics';
 import { getFurnitureDef } from '../../config/furniture-registry';
 import { getItemDef } from '../../config/item-registry';
 import { getSwatchDef } from '../../config/swatch-registry';
@@ -51,7 +52,10 @@ export function itemIconChain(itemId: string): readonly ItemIcon[] {
  *
  * Furniture: `objects/<baseTexture>.png` for a `prop()`/`animatedProp()` row,
  * nothing for a row flagged `placeholder` or with no `baseTexture` (none is,
- * since `floor_tiles` got its art on 2026-11-18).
+ * since `floor_tiles` got its art on 2026-11-18). Nothing either for a bed
+ * drawn on a flower stage strip (`FLOWER_STAGE_STRIP_SHEETS`): that sheet is
+ * five stages, not sway frames, and its petals are a second sheet, so no one
+ * frame of it is the plant. Its seed icon (`itemTexture`) is the picture.
  *
  * Swatches: a SHEET swatch's strip is an `objects/` PNG like any prop's, so
  * frame 0 of it is a fair crop of the fill. An ATLAS swatch has no picture
@@ -64,6 +68,7 @@ function ownArt(itemId: string): ItemIcon | undefined {
     const furniture = getFurnitureDef(itemId);
     if (furniture) {
         if (furniture.placeholder || !furniture.baseTexture) return undefined;
+        if (FLOWER_STAGE_STRIP_SHEETS.has(furniture.baseTexture)) return undefined;
         return { path: `objects/${furniture.baseTexture}.png`, strip: furniture.animated === true };
     }
     const swatch = getSwatchDef(itemId);

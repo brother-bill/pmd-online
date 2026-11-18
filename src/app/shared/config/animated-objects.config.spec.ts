@@ -11,6 +11,8 @@ import { HOUSES } from './home/house-registry';
 import { artSize } from '../lib/home-draw/furniture-draw';
 import { isUnpaddedRedraw } from '../../../testing/front-redraw';
 import { CRAFTING_V2_IDS, CRAFTING_V2_PIECES } from '../../../testing/crafting-v2-art';
+import { FLOWER_STAGE_STRIP_SHEETS, FLOWER_SPECIES, FLOWER_SPECIES_DEFS } from './flower-genetics';
+import { FLOWER_STRIP_FRAMES } from './flower-species.config';
 
 /**
  * The animated `objects/` strips, held against the shipped manifest
@@ -84,10 +86,26 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
     // read by the house renderer through its `visual`, never played as a strip.
     const houseAtlases = new Set(HOUSES.flatMap(house => house.visual ? [house.visual.day, house.visual.night] : []));
     // A 2:1 still the pipeline slices in two is not a strip to declare a
-    // rate for (`objects-manifest-stills.ts`).
+    // rate for (`objects-manifest-stills.ts`), and neither is a flower's
+    // stage strip: the garden draws one frame of it a stage.
     const animatedInManifest = MANIFEST.sheets.filter(
-        s => realFramesPerRow(s) > 1 && !turnaroundSheets.has(s.key) && !supersededTurnarounds.has(s.key) && !houseAtlases.has(s.key),
+        s => realFramesPerRow(s) > 1 && !turnaroundSheets.has(s.key) && !supersededTurnarounds.has(s.key) &&
+            !houseAtlases.has(s.key) && !FLOWER_STAGE_STRIP_SHEETS.has(s.key),
     );
+
+    it('ships every flower stage strip as five 32² frames, and never plays one (art order §2)', () => {
+        expect(FLOWER_STAGE_STRIP_SHEETS.size).toBe(2 * FLOWER_SPECIES.length);
+        for (const species of FLOWER_SPECIES) {
+            const strip = FLOWER_SPECIES_DEFS[species].stageStrip;
+            expect(strip, species).toBeDefined();
+            for (const key of [strip!.base, strip!.petals]) {
+                expect(SHEETS.get(key), key).toMatchObject({
+                    rows: 1, frames_per_row: FLOWER_STRIP_FRAMES.length, frame_width: 32, frame_height: 32,
+                });
+                expect(ANIMATED_OBJECTS[key], `${key} must not animate`).toBeUndefined();
+            }
+        }
+    });
 
     it('leaves the house door atlases to the house renderer, unanimated', () => {
         // The plain V2 pair and the sixteen hero houses' pairs (#2474), which
@@ -117,8 +135,9 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
         // + House_Normal_V2 day/night, then Aquarium/Desk_Study/Shelf_Trophy _Front (2026-10-19),
         // then the 32 hero-house day/night stills and Floor_Tiles.None (2026-11-18),
         // then House_Dome.None and House_Tree.None (2026-11-18),
-        // then crafting v2's 33 pieces (2026-11-18).
-        expect(MANIFEST.count).toBe(474);
+        // then crafting v2's 33 pieces (2026-11-18),
+        // then the flower art order's 34 stage strips (2026-11-18).
+        expect(MANIFEST.count).toBe(508);
         for (const [retained, { replacement, retainedFrames, replacementFrames, notes }] of supersededTurnarounds) {
             expect(turnaroundSheets.has(retained), retained).toBe(false);
             expect(turnaroundSheets.has(replacement), replacement).toBe(true);
@@ -204,7 +223,9 @@ describe('animated furniture rows resolve to a real strip', () => {
             if (!def.baseTexture) continue;
             const sheet = SHEETS.get(def.baseTexture);
             expect(sheet, `${def.id} → ${def.baseTexture} is not a manifest key`).toBeDefined();
-            expect(!!def.animated, `${def.id}`).toBe(realFramesPerRow(sheet!) > 1);
+            // A bed on a flower's stage strip is a still drawn one stage at a time.
+            const strip = realFramesPerRow(sheet!) > 1 && !FLOWER_STAGE_STRIP_SHEETS.has(def.baseTexture);
+            expect(!!def.animated, `${def.id}`).toBe(strip);
         }
     });
 
@@ -333,8 +354,9 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
                 !CRAFTING_V2_IDS.has(def.id),
         );
         // 35 since floor_tiles' 32×32 still landed (2026-11-18) on its 2×2,
-        // and 51 with crafting v2's sixteen starter tents (120² frames, 4×3).
-        expect(derived.length).toBe(51);
+        // 51 with crafting v2's sixteen starter tents (120² frames, 4×3), and
+        // 87 with the twelve new flowers' 36 beds (one 32² stage frame, 2×2).
+        expect(derived.length).toBe(87);
         for (const def of derived) {
             const sheet = SHEETS.get(def.baseTexture);
             expect(sheet, `${def.id} → ${def.baseTexture}`).toBeDefined();

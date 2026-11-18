@@ -305,6 +305,8 @@ const ARTICLES: Partial<Record<string, IndefiniteArticle>> = {
     flowers_tropical_1: 'some', flowers_tropical_3: 'some', flowers_tropical_5: 'some',
     weeds: 'some', craft_barrel_of_wood: 'a', extra_crates: 'some',
     extra_fireplace_tools: 'some', toys_blocks: 'some',
+    // "Cosmos" is singular as well as plural: a cosmos.
+    flowers_cosmos_1: 'a', flowers_cosmos_2: 'a', flowers_cosmos_wild: 'a',
 };
 
 /** The label and, when it has one, the declared article of a row. */
@@ -371,6 +373,21 @@ const LABELS: Record<string, string> = {
     flowers_daisy_wild: 'Wild Daisy', flowers_tulip_wild: 'Wild Tulip',
     flowers_pansy_wild: 'Wild Pansy', flowers_hibiscus_wild: 'Wild Hibiscus',
     flowers_lily_wild: 'Wild Lily',
+    // The art order's twelve new breeds (2026-11-18): two stock beds and a
+    // Wild row each, named for the colour the stock blooms. Rose, orchid and
+    // gracidea bloom pink from both, so the `021` bed is the Cutting.
+    flowers_rose_1: 'Rose Cutting', flowers_rose_2: 'Pink Rose', flowers_rose_wild: 'Wild Rose',
+    flowers_sunflower_1: 'Yellow Sunflower', flowers_sunflower_2: 'Orange Sunflower', flowers_sunflower_wild: 'Wild Sunflower',
+    flowers_cosmos_1: 'Pink Cosmos', flowers_cosmos_2: 'Red Cosmos', flowers_cosmos_wild: 'Wild Cosmos',
+    flowers_hyacinth_1: 'Blue Hyacinth', flowers_hyacinth_2: 'Pink Hyacinth', flowers_hyacinth_wild: 'Wild Hyacinth',
+    flowers_mum_1: 'Yellow Mum', flowers_mum_2: 'Red Mum', flowers_mum_wild: 'Wild Mum',
+    flowers_windflower_1: 'Blue Windflower', flowers_windflower_2: 'Red Windflower', flowers_windflower_wild: 'Wild Windflower',
+    flowers_lavender_1: 'Purple Lavender', flowers_lavender_2: 'Pink Lavender', flowers_lavender_wild: 'Wild Lavender',
+    flowers_bellflower_1: 'Blue Bellflower', flowers_bellflower_2: 'Purple Bellflower', flowers_bellflower_wild: 'Wild Bellflower',
+    flowers_orchid_1: 'Orchid Cutting', flowers_orchid_2: 'Pink Orchid', flowers_orchid_wild: 'Wild Orchid',
+    flowers_poppy_1: 'Orange Poppy', flowers_poppy_2: 'Red Poppy', flowers_poppy_wild: 'Wild Poppy',
+    flowers_lotus_1: 'Yellow Lotus', flowers_lotus_2: 'Pink Lotus', flowers_lotus_wild: 'Wild Lotus',
+    flowers_gracidea_1: 'Gracidea Cutting', flowers_gracidea_2: 'Pink Gracidea', flowers_gracidea_wild: 'Wild Gracidea',
     // Crop beds (doc 58 §4.2): a garden bed that grows an item.
     crop_bed_reviver: 'Reviver Seed Bed',
     // The 2026-10-04 collection (docs/art/new-furniture-2026-10-04.json):
@@ -535,6 +552,35 @@ function prop(id: string, baseTexture: string, rest: FurnitureRow): FurnitureDef
  */
 function animatedProp(id: string, baseTexture: string, rest: FurnitureRow): FurnitureDef {
     return { ...prop(id, baseTexture, rest), animated: true };
+}
+
+/**
+ * The rest of a bed of one of the art order's twelve new breeds (2026-11-18),
+ * a still `prop()` on
+ * the species' base strip (`Flower_<Species>_Base.None`), five 32×32 stage
+ * frames the garden draws one at a time (`FLOWER_STRIP_FRAMES`), never a
+ * sway. A 32 px frame is two cells, as on the 32 px sway strips
+ * (`flowers_town_1`), and every frame stands on pixel row 28, three empty
+ * rows above the frame's bottom edge (measured on the delivered PNGs), so
+ * `feet` is 3. A `shopWeight` above 0 is a `shop` species' bed on the
+ * Wares roll; every other bed is reached through its species' `firstSeed`.
+ * The row stays a `prop('<id>', '<sheet>', …)` call with its `itemTexture`
+ * spelled out, which is the shape `scripts/audit-item-assets.ts` reads.
+ */
+function stageStripBed(stock: Pick<FurnitureRow, 'shopWeight' | 'tint' | 'itemTexture'>): FurnitureRow {
+    return {
+        footprint: { w: 2, h: 2 },
+        feet: 3,
+        layer: 'floor',
+        rotations: 1,
+        walkable: true,
+        interact: 'water',
+        outdoors: true,
+        category: 'plants',
+        size: 'decor',
+        source: 'wares',
+        ...stock,
+    };
 }
 
 const FURNITURE_LIST: readonly FurnitureDef[] = [
@@ -797,7 +843,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Stick_White.None',
     }),
 
-    // The five WILD variants: doc 31 §2.1's "a full species set unlocks the
+    // The first five species' WILD variants: doc 31 §2.1's "a full species set unlocks the
     // species' *Wild* variant as a Wares item". They are ordinary flower rows
     // in every respect — same art as the species' first bed, same verb, same
     // band — and differ in exactly two facts: they are never in the daily
@@ -877,6 +923,47 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x4a4459,
         itemTexture: 'Seed_Green.None',
     }),
+
+    // ─── the twelve new breeds (art order §1, 2026-11-18) ───
+    // `flower-species.config.ts` names each row's species and seed stock; the
+    // stand-in fill is the colour that stock blooms (the Wild row's, its
+    // hybrid). Only the rose and the lavender are on the Wares roll.
+    prop('flowers_rose_1', 'Flower_Rose_Base.None', stageStripBed({ shopWeight: 3, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_rose_2', 'Flower_Rose_Base.None', stageStripBed({ shopWeight: 3, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_rose_wild', 'Flower_Rose_Base.None', stageStripBed({ shopWeight: 0, tint: 0x5a86e0, itemTexture: 'Seed_Blue.None' })),
+    prop('flowers_sunflower_1', 'Flower_Sunflower_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf0d24a, itemTexture: 'Seed_Yellow.None' })),
+    prop('flowers_sunflower_2', 'Flower_Sunflower_Base.None', stageStripBed({ shopWeight: 0, tint: 0xe8873a, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_sunflower_wild', 'Flower_Sunflower_Base.None', stageStripBed({ shopWeight: 0, tint: 0xd8503c, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_cosmos_1', 'Flower_Cosmos_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_cosmos_2', 'Flower_Cosmos_Base.None', stageStripBed({ shopWeight: 0, tint: 0xd8503c, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_cosmos_wild', 'Flower_Cosmos_Base.None', stageStripBed({ shopWeight: 0, tint: 0x4a4459, itemTexture: 'Seed_DarkBlue.None' })),
+    prop('flowers_hyacinth_1', 'Flower_Hyacinth_Base.None', stageStripBed({ shopWeight: 0, tint: 0x5a86e0, itemTexture: 'Seed_Blue.None' })),
+    prop('flowers_hyacinth_2', 'Flower_Hyacinth_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_hyacinth_wild', 'Flower_Hyacinth_Base.None', stageStripBed({ shopWeight: 0, tint: 0x9a5fc4, itemTexture: 'Seed_DarkBlue.None' })),
+    prop('flowers_mum_1', 'Flower_Mum_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf0d24a, itemTexture: 'Seed_Yellow.None' })),
+    prop('flowers_mum_2', 'Flower_Mum_Base.None', stageStripBed({ shopWeight: 0, tint: 0xd8503c, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_mum_wild', 'Flower_Mum_Base.None', stageStripBed({ shopWeight: 0, tint: 0x6fbf5a, itemTexture: 'Seed_Green.None' })),
+    prop('flowers_windflower_1', 'Flower_Windflower_Base.None', stageStripBed({ shopWeight: 0, tint: 0x5a86e0, itemTexture: 'Seed_Blue.None' })),
+    prop('flowers_windflower_2', 'Flower_Windflower_Base.None', stageStripBed({ shopWeight: 0, tint: 0xd8503c, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_windflower_wild', 'Flower_Windflower_Base.None', stageStripBed({ shopWeight: 0, tint: 0x9a5fc4, itemTexture: 'Seed_DarkBlue.None' })),
+    prop('flowers_lavender_1', 'Flower_Lavender_Base.None', stageStripBed({ shopWeight: 3, tint: 0x9a5fc4, itemTexture: 'Seed_DarkBlue.None' })),
+    prop('flowers_lavender_2', 'Flower_Lavender_Base.None', stageStripBed({ shopWeight: 3, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_lavender_wild', 'Flower_Lavender_Base.None', stageStripBed({ shopWeight: 0, tint: 0x5a86e0, itemTexture: 'Seed_Blue.None' })),
+    prop('flowers_bellflower_1', 'Flower_Bellflower_Base.None', stageStripBed({ shopWeight: 0, tint: 0x5a86e0, itemTexture: 'Seed_Blue.None' })),
+    prop('flowers_bellflower_2', 'Flower_Bellflower_Base.None', stageStripBed({ shopWeight: 0, tint: 0x9a5fc4, itemTexture: 'Seed_DarkBlue.None' })),
+    prop('flowers_bellflower_wild', 'Flower_Bellflower_Base.None', stageStripBed({ shopWeight: 0, tint: 0xffd76b, itemTexture: 'Seed_Yellow.None' })),
+    prop('flowers_orchid_1', 'Flower_Orchid_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_orchid_2', 'Flower_Orchid_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_orchid_wild', 'Flower_Orchid_Base.None', stageStripBed({ shopWeight: 0, tint: 0x4a4459, itemTexture: 'Seed_DarkBlue.None' })),
+    prop('flowers_poppy_1', 'Flower_Poppy_Base.None', stageStripBed({ shopWeight: 0, tint: 0xe8873a, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_poppy_2', 'Flower_Poppy_Base.None', stageStripBed({ shopWeight: 0, tint: 0xd8503c, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_poppy_wild', 'Flower_Poppy_Base.None', stageStripBed({ shopWeight: 0, tint: 0x5a86e0, itemTexture: 'Seed_Blue.None' })),
+    prop('flowers_lotus_1', 'Flower_Lotus_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf0d24a, itemTexture: 'Seed_Yellow.None' })),
+    prop('flowers_lotus_2', 'Flower_Lotus_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_lotus_wild', 'Flower_Lotus_Base.None', stageStripBed({ shopWeight: 0, tint: 0xffd76b, itemTexture: 'Seed_Yellow.None' })),
+    prop('flowers_gracidea_1', 'Flower_Gracidea_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_gracidea_2', 'Flower_Gracidea_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
+    prop('flowers_gracidea_wild', 'Flower_Gracidea_Base.None', stageStripBed({ shopWeight: 0, tint: 0xf09ac0, itemTexture: 'Seed_Red.None' })),
 
     // ─── crop beds (doc 58 §4.2, item 4) ───
     //

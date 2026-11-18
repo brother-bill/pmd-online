@@ -739,12 +739,15 @@ describe('the Garden Ledger (doc 31 §2.1)', () => {
         );
         expect(rows).toHaveLength(total);
         expect(rows.every(row => row.day === undefined)).toBe(true);
-        expect(rows.filter(row => row.hybrid)).toHaveLength(4);
+        // One hybrid a species, bar the hibiscus and the gracidea.
+        const hybrids = Object.values(FLOWER_SPECIES_DEFS).filter(def => def.hybrids.length > 0);
+        expect(hybrids).toHaveLength(15);
+        expect(rows.filter(row => row.hybrid)).toHaveLength(hybrids.length);
     });
 
     it('ignores a species it does not know when listing Wild rows', () => {
         // A save written by a later build, read by this one.
-        const rec: PmdGardenRecord = { ...emptyGardenRecord(), wild: ['orchid', 'lily'] };
+        const rec: PmdGardenRecord = { ...emptyGardenRecord(), wild: ['bramble', 'lily'] };
         expect(unlockedWildRows(rec)).toEqual(['flowers_lily_wild']);
     });
 });

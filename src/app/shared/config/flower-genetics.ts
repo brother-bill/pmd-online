@@ -40,16 +40,14 @@ import type { FlowerColour, FlowerSpeciesRow, FlowerStage } from './flower-speci
  *
  * ## Art
  *
- * The colour dimension has no art yet (doc 31 §4 D6 B4 is the recolour
- * batch), so a colour is drawn as a TINT over the species' shipped strip —
- * `FLOWER_COLOUR_TINT`. Tinting is the honest placeholder here rather than a
- * shortcut: the ten beds are the art, the colour is the new fact about them,
- * and the day the recolours land the tint table becomes a texture table with
- * nothing else moving. It is also why the colours are named rather than
- * numbered — `story.home.garden.colour.blue` is a word a player reads, and
- * the hex is only how it is painted today. The art order
- * (`docs/handoffs/2026-11-18-flower-art-order.md`) keeps that contract:
- * white-petal strips, tinted in code.
+ * A colour is drawn as a TINT, `FLOWER_COLOUR_TINT`, never as its own
+ * texture. Today the tint covers the bed's whole strip, stems included. The
+ * art order's stage strips (`docs/handoffs/2026-11-18-flower-art-order.md`,
+ * on every row as `stageStrip` since 2026-11-18) split white petals from an
+ * untinted stem, so once the renderer draws them the tint reaches the petals
+ * alone. The colours are named rather than numbered:
+ * `story.home.garden.colour.blue` is a word a player reads, and the hex is
+ * only how it is painted.
  */
 
 /** Every species there is: the keys of `FLOWER_SPECIES_ROWS`. */
@@ -78,10 +76,10 @@ export const FLOWER_STAGE_LADDER: readonly FlowerStage[] = [
 /**
  * How a stage DRAWS, relative to the bloom's own art.
  *
- * Per-stage sprites are the same unfinished art batch as the colours, so a
- * seed is the bed drawn small and faint and a bud is the bed drawn nearly
- * full — the reading a player needs ("this one is not ready yet") without
- * inventing a sprite. `wilted` keeps its size and goes grey and flat, which
+ * Until the renderer draws a species' stage strips (`stageStrip`, one frame
+ * a stage), a seed is the bed drawn small and faint and a bud is the bed
+ * drawn nearly full: the reading a player needs ("this one is not ready
+ * yet") from the one picture a bed has. `wilted` keeps its size and goes grey and flat, which
  * is doc 31 §2.1's "frame 0, desaturated tint" said in the one vocabulary
  * this renderer has.
  */
@@ -118,8 +116,9 @@ export const FLOWER_SPECIES_DEFS = FLOWER_SPECIES_ROWS as Readonly<Record<Flower
 /**
  * Furniture row → species. Doc 31 §2.1's mapping lives on the rows
  * (`FlowerSpeciesRow.beds`): Town 1/2 → Daisy, Town 3 → Tulip, Town 4/5 →
- * Pansy, Tropical 1/3 → Hibiscus, Tropical 2/4/5 → Lily, plus each species'
- * `_wild` reward row (doc 31 §2.1's "a full species set unlocks the species'
+ * Pansy, Tropical 1/3 → Hibiscus, Tropical 2/4/5 → Lily; each of the twelve
+ * new breeds (the art order's) has its own `flowers_<species>_1` and `_2`;
+ * and every species has a `_wild` reward row (doc 31 §2.1's "a full species set unlocks the species'
  * Wild variant as a Wares item": the same species, sold already carrying the
  * hybrid genotype).
  */
@@ -151,16 +150,30 @@ export const FLOWER_SPECIES_ROW: Readonly<Record<FlowerSpecies, string>> = Objec
     FLOWER_SPECIES.map(species => [species, FLOWER_SPECIES_DEFS[species].seedRow]),
 ) as Record<FlowerSpecies, string>;
 
+/**
+ * Every species' stage strips, base and petals (`FlowerSpeciesRow.stageStrip`).
+ * They are five-frame sheets in `objects/manifest.json`, but not sway
+ * strips: the garden draws ONE frame of each, the stage's
+ * (`FLOWER_STRIP_FRAMES`), so nothing plays them as an animation. The
+ * manifest specs and the projection audit read this set to tell the two
+ * kinds of strip apart.
+ */
+export const FLOWER_STAGE_STRIP_SHEETS: ReadonlySet<string> = new Set(
+    FLOWER_SPECIES.flatMap(species => {
+        const strip = FLOWER_SPECIES_DEFS[species].stageStrip;
+        return strip ? [strip.base, strip.petals] : [];
+    }),
+);
+
 /** What a flower that died of thirst leaves behind, and what neglect sprouts (doc 31 §2.1, v2). */
 export const WEEDS_FURNITURE_ID = 'weeds';
 
 // ─── the garden's items (doc 31 v2) ───
 //
-// Item ids the garden rules name. Only the Watering Can, the Shovel and Plant
-// Fiber have `item-registry.ts` rows today; the rest are the wiring ticket's
-// to add (docs/handoffs/2026-11-18-flower-art-order.md lists each row). Until
-// a row exists, `GardenService` refuses the verb that would grant or spend it,
-// so nothing is ever granted that the bag cannot hold.
+// Item ids the garden rules name. Every one has an `item-registry.ts` row
+// (the blooms, Compost, Lucky Clover and Honey since 2026-11-18). Without a
+// row, `GardenService` refuses the verb that would grant or spend it, so
+// nothing is ever granted that the bag cannot hold.
 
 /** Digs a flower up whole (genes, stage, water) so it can be replanted. */
 export const SHOVEL_ITEM_ID = 'shovel';

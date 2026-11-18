@@ -10038,6 +10038,196 @@
       ],
       "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D (the 3D room's furniture): the room's own leafy potted plant sprite (objects/Plant_Leafy.None, furniture-registry row `plant_leafy`), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task ea3de31b-1fcd-46db-989d-ce3814dc2ffb, 5 credits), then image_to_3d v3.1 (master task ad8743bd-d9ba-4fb8-8a5c-fa40ec82c3fd; face_limit 8000, geometry standard, texture v3.5-20260815 standard, delight on, PBR off, no seed set; 30 credits; master 7,606 triangles). Tiers derived with `pnpm run models:tiers derive <master> plant_leafy --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/7.6k triangles (the master has only 7,606 triangles, so the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
       "sha256": "15729d5e6339a5779f6644f8bc411e043615d97c2d811fed7ef029086ab8b7e5"
+    },
+    {
+      "path": "models/flower_seed.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the seed mound every flower shares, modeled from the seed and sprout frames of the flowers' PixelLab stage strips (objects/Flower_<Species>_Base.None, frames 0 and 1). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. One mesh node, `soil`, under the root; no `head` or `petals`, so it is never tinted. Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.6k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "6ef37deb9a4270c1d9b7945df5eaf1f1f18f459a26f3c5ed3fc8ac6526fe9e70"
+    },
+    {
+      "path": "models/flower_sprout.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the sprout every flower shares, modeled from the seed and sprout frames of the flowers' PixelLab stage strips (objects/Flower_<Species>_Base.None, frames 0 and 1). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. One mesh node, `soil`, under the root; no `head` or `petals`, so it is never tinted. Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.8k/13.2k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "3e12d12c779c817185bc1fb845e4c86e35840dce7af5c3b8ca32a377496f83d6"
+    },
+    {
+      "path": "models/flower_daisy_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the daisy's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Daisy_Base.None and objects/Flower_Daisy_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_daisy > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "43e796984135d4c2053ff93f332de908140373f06130d0518c897935df7e1803"
+    },
+    {
+      "path": "models/flower_tulip_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the tulip's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Tulip_Base.None and objects/Flower_Tulip_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_tulip > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.0k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "7f50d3a341656a3a5b6b841958f0be8aa430b5b967623215b6c8c6b6fcd5cfc4"
+    },
+    {
+      "path": "models/flower_pansy_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the pansy's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Pansy_Base.None and objects/Flower_Pansy_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_pansy > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.4k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "883a5d73f7acccbd4310e58e247a0b71a03b38fd96c1f458d8686c68c2bd586a"
+    },
+    {
+      "path": "models/flower_hibiscus_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the hibiscus's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Hibiscus_Base.None and objects/Flower_Hibiscus_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_hibiscus > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.6k/12.7k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "0fd1d8ea217c7c01d1e1932198b4e837e1397d89c09a7e93cf442ae2988646ee"
+    },
+    {
+      "path": "models/flower_lily_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the lily's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Lily_Base.None and objects/Flower_Lily_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_lily > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.3k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "ebcd3c5f43203921806c0b5ed3bfe21e975983fed247100e2236b3a438f9d2f1"
+    },
+    {
+      "path": "models/flower_rose_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the rose's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Rose_Base.None and objects/Flower_Rose_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_rose > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "eea3fb383699b2608a0c9c297d80d5e77bd19c768d3c5b98af2ef57c801fa58b"
+    },
+    {
+      "path": "models/flower_sunflower_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the sunflower's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Sunflower_Base.None and objects/Flower_Sunflower_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_sunflower > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.9k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "7de7c9ef5740f01782bb33b08d6022310fbefb4cda7a6c54e457fda954bd3194"
+    },
+    {
+      "path": "models/flower_cosmos_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the cosmos's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Cosmos_Base.None and objects/Flower_Cosmos_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_cosmos > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.8k/4.5k/13.9k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "4012ad93cfea272c272093ef7cbefecdf851199c6eaab79dc3860983d3dfeb56"
+    },
+    {
+      "path": "models/flower_hyacinth_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the hyacinth's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Hyacinth_Base.None and objects/Flower_Hyacinth_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_hyacinth > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.3k/4.5k/13.9k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "6430df90bc3509841ed3490facb8c2faa96701d695e6daf543af2062409f6912"
+    },
+    {
+      "path": "models/flower_mum_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the mum's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Mum_Base.None and objects/Flower_Mum_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_mum > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 2.2k/4.7k/13.8k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "ac942289107808e280a036e662a038ff63c0d5af9b5e5ca39b7003d3df906f60"
+    },
+    {
+      "path": "models/flower_windflower_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the windflower's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Windflower_Base.None and objects/Flower_Windflower_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_windflower > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/12.6k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "027815ca79334a7550458899c8f9520b2f73c2991e7ae8741376cc40697ac69a"
+    },
+    {
+      "path": "models/flower_lavender_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the lavender's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Lavender_Base.None and objects/Flower_Lavender_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_lavender > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 3.2k/4.5k/13.7k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "9e5121c191918d91df0a5a99c4f4636f2ce88abc24d9f511cc0e7cae44ea1ca0"
+    },
+    {
+      "path": "models/flower_bellflower_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the bellflower's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Bellflower_Base.None and objects/Flower_Bellflower_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_bellflower > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/12.4k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "4fc5f18b7f33f21775fc0d33a9d02218487846fa2ef00904d782f75258d83e4a"
+    },
+    {
+      "path": "models/flower_orchid_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the orchid's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Orchid_Base.None and objects/Flower_Orchid_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_orchid > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.1k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "067589e5948669fd25a3757eee69b9620bb0680aa83182b115caa5415bea1633"
+    },
+    {
+      "path": "models/flower_poppy_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the poppy's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Poppy_Base.None and objects/Flower_Poppy_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_poppy > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/12.8k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "95eccdc9027ecc85f7d7005b1ea13dda5e01f70a21fe5858d7406c3c6047b9f5"
+    },
+    {
+      "path": "models/flower_lotus_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the lotus's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Lotus_Base.None and objects/Flower_Lotus_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_lotus > mesh `pad` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.3k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "c7b6ea78ac05273de00ae0a9f344b4dfb5194a605f7a8785b77c2b6204f2daea"
+    },
+    {
+      "path": "models/flower_gracidea_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-18 with Tripo3D (the flower art order, docs/handoffs/2026-11-18-flower-art-order.md §3): the gracidea's bloom, also posed as its bud and its wilt, modeled from its own PixelLab stage strips (objects/Flower_Gracidea_Base.None and objects/Flower_Gracidea_Petals.None, the bloom frame). Front faces +Z, pivot at the stem's base (y = 0), footprint within 1 × 1 units; the registry row draws it at scale 0.5. Nodes: root flower_gracidea > mesh `stem` (untinted) and node `head` > mesh `petals` (its own white `petals` material, tinted in code). Tiers cut to the `models:tiers` small-prop sizes (`--small`). The task ids were not recorded. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.6k/13.6k triangles, WebP textures, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "9a00d0ca9d321f1a6f378bd1d55af265b4242fc61e02832f80a67364f6156f1b"
     }
   ]
 }

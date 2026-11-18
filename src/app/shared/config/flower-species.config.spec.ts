@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FLOWER_SPECIES_ROWS, FLOWER_STRIP_FRAMES } from './flower-species.config';
+import { FLOWER_COLOUR_TINT, FLOWER_SPECIES_ROWS, FLOWER_STRIP_FRAMES } from './flower-species.config';
 import type { FlowerSpeciesRow } from './flower-species.config';
 import {
     FLOWER_COLOURS,
@@ -15,6 +15,7 @@ import {
 } from './flower-genetics';
 import { FLOWER_MODEL_STAGES, MODEL_REGISTRY, flowerModelId, gardenModelIds } from './model-registry';
 import { FURNITURE_REGISTRY } from './furniture-registry';
+import { DUNGEON_REGISTRY } from './dungeon-registry';
 
 /**
  * A species is ONE row (doc 31 §2.4, owner 2026-11-18). This spec is what
@@ -32,6 +33,7 @@ function lookup(key: string): unknown {
 }
 
 const ROWS = Object.entries(FLOWER_SPECIES_ROWS) as [string, FlowerSpeciesRow][];
+const FIRST_FIVE = ['daisy', 'tulip', 'pansy', 'hibiscus', 'lily'];
 const ALL_GENOTYPES: string[] = [];
 for (let r = 0; r <= 2; r++) for (let y = 0; y <= 2; y++) for (let w = 0; w <= 2; w++) ALL_GENOTYPES.push(`${r}${y}${w}`);
 
@@ -45,7 +47,33 @@ describe('flower species rows (doc 31 §2.4: a species is a table row)', () => {
         expect([...FLOWER_SPECIES].sort()).toEqual(Object.keys(FLOWER_SPECIES_ROWS).sort());
         for (const species of FLOWER_SPECIES) expect(isFlowerSpecies(species)).toBe(true);
         expect(isFlowerSpecies('toString')).toBe(false);
-        expect(isFlowerSpecies('rose')).toBe(false);
+        expect(isFlowerSpecies('bramble')).toBe(false);
+    });
+
+    it('ships the first five species and the art order\'s twelve new breeds, with its two new colours', () => {
+        expect(FLOWER_SPECIES).toEqual([
+            'daisy', 'tulip', 'pansy', 'hibiscus', 'lily',
+            'rose', 'sunflower', 'cosmos', 'hyacinth', 'mum', 'windflower',
+            'lavender', 'bellflower', 'orchid', 'poppy', 'lotus', 'gracidea',
+        ]);
+        expect(FLOWER_COLOUR_TINT.pink).toBe(0xf09ac0);
+        expect(FLOWER_COLOUR_TINT.green).toBe(0x6fbf5a);
+        // The art order's first seeds, one system each.
+        expect(Object.fromEntries(ROWS.filter(([, row]) => row.firstSeed.kind !== 'shop').map(([id, row]) => [id, row.firstSeed]))).toEqual({
+            sunflower: { kind: 'resident', species: 'grass' },
+            cosmos: { kind: 'dungeon', theme: 'meadow' },
+            hyacinth: { kind: 'fishing' },
+            mum: { kind: 'story', act: 2 },
+            windflower: { kind: 'dungeon', theme: 'sky' },
+            bellflower: { kind: 'resident', species: 'chimecho' },
+            orchid: { kind: 'dungeon', theme: 'jungle' },
+            poppy: { kind: 'dungeon', theme: 'grass' },
+            lotus: { kind: 'fishing' },
+            gracidea: { kind: 'story', act: 3 },
+        });
+        // A dungeon first seed names a theme some dungeon really has.
+        const themes = new Set(DUNGEON_REGISTRY.flatMap(dungeon => dungeon.themeTags));
+        for (const [id, row] of ROWS) if (row.firstSeed.kind === 'dungeon') expect(themes, id).toContain(row.firstSeed.theme);
     });
 
     for (const [key, row] of ROWS) {
@@ -109,12 +137,19 @@ describe('flower species rows (doc 31 §2.4: a species is a table row)', () => {
                 }
             });
 
-            it('says how its first seed is found', () => {
+            it('says how its first seed is found, and is on the Wares roll only if that is the shop', () => {
                 expect(['shop', 'dungeon', 'fishing', 'resident', 'story']).toContain(row.firstSeed.kind);
-                if (row.firstSeed.kind === 'shop') {
-                    // A shop species is bought as a bed: at least one bed is on the counter.
-                    const sold = Object.keys(row.beds).filter(id => id !== row.wildRow && FURNITURE_REGISTRY[id].shopWeight !== 0);
-                    expect(sold.length).toBeGreaterThan(0);
+                // A shop species is bought as a bed: at least one bed is on the
+                // counter. Any other species' first seed is its system's to hand out.
+                const sold = Object.keys(row.beds).filter(id => id !== row.wildRow && FURNITURE_REGISTRY[id].shopWeight !== 0);
+                if (row.firstSeed.kind === 'shop') expect(sold.length).toBeGreaterThan(0);
+                else expect(sold).toEqual([]);
+            });
+
+            it('stocks beds that bloom in colour, so a shelf never sells a white that reads as nothing', () => {
+                for (const [bedId, bed] of Object.entries(row.beds)) {
+                    if (bedId === row.wildRow) continue;
+                    expect(row.table[bed.genes], bedId).not.toBe('white');
                 }
             });
 
@@ -126,11 +161,20 @@ describe('flower species rows (doc 31 §2.4: a species is a table row)', () => {
                 }
             });
 
-            it('names its stage strips in the art order\'s shape, when it has them', () => {
-                if (!row.stageStrip) return;
+            it('names its stage strips in the art order\'s shape', () => {
                 const name = key[0].toUpperCase() + key.slice(1);
-                expect(row.stageStrip.base).toBe(`Flower_${name}_Base.None`);
-                expect(row.stageStrip.petals).toBe(`Flower_${name}_Petals.None`);
+                expect(row.stageStrip?.base).toBe(`Flower_${name}_Base.None`);
+                expect(row.stageStrip?.petals).toBe(`Flower_${name}_Petals.None`);
+                // A new breed's beds draw its own base strip; the first five keep their sway strips.
+                if (FIRST_FIVE.includes(key)) return;
+                for (const bed of Object.values(row.beds)) expect(bed.strip).toBe(row.stageStrip?.base);
+            });
+
+            it('stands as the shared seed and sprout models and its own bloom (art order §3)', () => {
+                expect(row.models).toEqual({
+                    seed: 'flower_seed', sprout: 'flower_sprout',
+                    bud: `flower_${key}_bloom`, bloom: `flower_${key}_bloom`, wilted: `flower_${key}_bloom`,
+                });
             });
         });
     }

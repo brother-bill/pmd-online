@@ -1,6 +1,6 @@
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { ITEM_CONFIGS } from '../../types/dungeon-item-types';
-import { ITEM_REGISTRY, WATERING_CAN_ID } from '../item-registry';
+import { GARDEN_CAN_IDS, ITEM_REGISTRY, WATERING_CAN_ID } from '../item-registry';
 import { BALANCE } from '../balance.config';
 import { getSwatchDef, unlockedSwatches } from '../swatch-registry';
 import { emotePrice, getEmoteDef, shopEmotes } from '../emotes/emote-registry';
@@ -173,8 +173,9 @@ export function waresCategory(itemKey: string): WaresCategory | undefined {
     // swatch (doc 31 §2.1, D4): a tool you keep in the bag, sold on the shelf
     // it belongs to — next to the flowers it is for. Answered here rather
     // than by giving the item a furniture category, which would also have put
-    // it in the editor's palette and the daily roll.
-    if (itemKey === WATERING_CAN_ID) return 'plants';
+    // it in the editor's palette and the daily roll. The better cans sit
+    // beside it.
+    if (itemKey === WATERING_CAN_ID || GARDEN_CAN_IDS.includes(itemKey)) return 'plants';
     // The workshop's rows that are not furniture (doc 53 §2.3): a scroll is
     // a recipe, not an item, and its tools and bulk materials are the
     // shelf's whole point. The Crafting Table answers from its own row.
@@ -340,7 +341,7 @@ export function emoteShelf(owned: ReadonlySet<string>): ShopStockEntry[] {
 }
 
 /**
- * The garden shelf at the Wares counter (doc 31 §2.1, D4) — the Watering Can
+ * The garden shelf at the Wares counter (doc 31 §2.1, D4) — a Watering Can
  * and whichever Wild variants the Garden Ledger has earned.
  *
  * Not a daily roll, for the two reasons the swatch shelf is not one. The can
@@ -350,22 +351,32 @@ export function emoteShelf(owned: ReadonlySet<string>): ShopStockEntry[] {
  * have bred, which is the fiction gating the list, not a dice roll they have
  * to sit out.
  *
- * `owned` is what makes "one-time" true: a player holding the can is not
- * offered a second, and the row simply leaves the shelf. Sorted by id, so two
- * saves with the same ledger render the same shelf.
+ * The cans are a ladder (doc 31 v2): the plain can, then Copper, then Gold
+ * (`GARDEN_CAN_IDS`). The shelf offers the one can above the best the player
+ * owns, so a new player sees the plain can, its owner the Copper can, and an
+ * owner of the Gold can none. Owning is what makes "one-time" true: a can
+ * you hold is never offered again. Sorted by id, so two saves with the same
+ * ledger render the same shelf.
  */
 export function gardenShelf(options: {
     /** The bag/storage already holds a Watering Can. */
     ownsWateringCan: boolean;
+    /** The better cans (`GARDEN_CAN_IDS`) the bag/storage already holds. */
+    ownedCans?: readonly string[];
     /** Wild furniture ids unlocked (`unlockedWildRows` off the ledger). */
     wildRows: readonly string[];
 }): ShopStockEntry[] {
     const entries: ShopStockEntry[] = [];
-    if (!options.ownsWateringCan) {
-        const can = ITEM_REGISTRY[WATERING_CAN_ID];
+    const ladder = [WATERING_CAN_ID, ...GARDEN_CAN_IDS];
+    const owned = new Set(options.ownedCans ?? []);
+    if (options.ownsWateringCan) owned.add(WATERING_CAN_ID);
+    const best = ladder.reduce((top, id, index) => (owned.has(id) ? index : top), -1);
+    const next = ladder[best + 1];
+    const can = next ? ITEM_REGISTRY[next] : undefined;
+    if (next && can) {
         entries.push({
-            itemKey: WATERING_CAN_ID,
-            name: ITEM_CONFIGS[WATERING_CAN_ID]?.name ?? can.name,
+            itemKey: next,
+            name: ITEM_CONFIGS[next]?.name ?? can.name,
             qty: 1,
             buyPrice: can.buyPrice,
             sellPrice: can.sellPrice,

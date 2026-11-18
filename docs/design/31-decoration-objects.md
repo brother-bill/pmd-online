@@ -241,7 +241,14 @@ the wiring still to do: `docs/handoffs/2026-11-18-flower-growing-v2.md`.
 - Art: twelve new breeds, the 2D stage strips (base plus white petals, five
   frames) and 19 models in place of 85 (shared seed and sprout, one bloom a
   species, bud and wilted posed in code):
-  `docs/handoffs/2026-11-18-flower-art-order.md`.
+  `docs/handoffs/2026-11-18-flower-art-order.md`. All of it landed on
+  2026-11-18 and is wired as data: 17 species rows (pink and green are new
+  colors), each new breed's two stock beds and Wild row on its base strip,
+  the 19 models shipped, the bloom, Compost, Lucky Clover and Honey items,
+  the Copper and Gold cans (garden shelf and Crafting Table) and the Compost
+  recipe. Only the rose and the lavender are sold; the other first seeds
+  wait on their systems. Drawing the strips and posing the models is the
+  next ticket (`docs/handoffs/2026-11-18-flowers-v2-data.md`).
 
 ## 3. Where the art comes from
 

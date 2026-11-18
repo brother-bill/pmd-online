@@ -488,12 +488,16 @@ describe('GardenService daily watering and save recovery', () => {
             expect(rooms[0].placed[0].state).toEqual({ genes: '222', stage: 'bud', birthDay: '2026-09-01', wateredDay: day });
         });
 
-        it('will not pick a bloom into an item the bag has no row for, and changes nothing', async () => {
-            const before = copy(rooms);
-            expect(await garden.pick('yard', 'a')).toEqual({ ok: false, reason: 'unavailable' });
-            expect(rooms).toEqual(before);
-            expect(grant).not.toHaveBeenCalled();
-            rooms[0].placed[0].state = { genes: '111', stage: 'bud', birthDay: day };
+        it('picks a bloom into its colour\'s item and drops the plant back to a bud', async () => {
+            // Materials go to storage, which this stand-in save does not model.
+            grant.mockImplementation(async () => {
+                writes.push('grant');
+                return 'storage';
+            });
+            // The tulip's `111` blooms yellow.
+            expect(await garden.pick('yard', 'a')).toEqual({ ok: true, dayKey: day, itemId: 'bloom_yellow' });
+            expect(rooms[0].placed[0].state?.stage).toBe(BALANCE.gardenV2.pickRegrowStage);
+            expect(grant).toHaveBeenCalledWith({ id: `pick:a:${day}`, itemId: 'bloom_yellow', qty: 1, source: 'harvest' });
             expect(await garden.pick('yard', 'a')).toEqual({ ok: false, reason: 'not-in-bloom' });
         });
 
@@ -514,8 +518,8 @@ describe('GardenService daily watering and save recovery', () => {
             expect(await garden.pullWeeds('yard', 'a')).toEqual({ ok: false, reason: 'not-weeds' });
         });
 
-        it('refuses Compost until the item exists', async () => {
-            expect(await garden.compost('yard', 'a')).toEqual({ ok: false, reason: 'unavailable' });
+        it('refuses Compost the bag does not hold', async () => {
+            expect(await garden.compost('yard', 'a')).toEqual({ ok: false, reason: 'no-compost' });
         });
 
         it('bags a seed with the Shovel, plants it again, and gifts it as a token', async () => {
@@ -534,7 +538,7 @@ describe('GardenService daily watering and save recovery', () => {
             expect(await garden.plantSeedBag(0, 'yard', { x: 1, y: 1 })).toEqual({ ok: false, reason: 'no-seed-bag' });
 
             expect(await garden.receiveSeedBag('pansy:222')).toMatchObject({ ok: true, bag: { species: 'pansy', genes: '222' } });
-            expect(await garden.receiveSeedBag('rose:111')).toEqual({ ok: false, reason: 'no-seed-bag' });
+            expect(await garden.receiveSeedBag('bramble:111')).toEqual({ ok: false, reason: 'no-seed-bag' });
             expect(await garden.giveSeedBag(0)).toMatchObject({ ok: true, token: 'pansy:222' });
             expect(await garden.seedBags()).toEqual([]);
         });

@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 474,
+    "count": 508,
     "frame_ms": null,
     "sheets": [
         {
@@ -9248,6 +9248,686 @@
             "flip_hint": false,
             "notes": [
                 "PixelLab 2026-11-18, crafting v2 art order"
+            ]
+        },
+        {
+            "key": "Flower_Bellflower_Base.None",
+            "name": "Flower_Bellflower_Base",
+            "suffix": "None",
+            "image": "Flower_Bellflower_Base.None.png",
+            "json": "Flower_Bellflower_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Bellflower_Petals.None",
+            "name": "Flower_Bellflower_Petals",
+            "suffix": "None",
+            "image": "Flower_Bellflower_Petals.None.png",
+            "json": "Flower_Bellflower_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Cosmos_Base.None",
+            "name": "Flower_Cosmos_Base",
+            "suffix": "None",
+            "image": "Flower_Cosmos_Base.None.png",
+            "json": "Flower_Cosmos_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Cosmos_Petals.None",
+            "name": "Flower_Cosmos_Petals",
+            "suffix": "None",
+            "image": "Flower_Cosmos_Petals.None.png",
+            "json": "Flower_Cosmos_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Daisy_Base.None",
+            "name": "Flower_Daisy_Base",
+            "suffix": "None",
+            "image": "Flower_Daisy_Base.None.png",
+            "json": "Flower_Daisy_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Daisy_Petals.None",
+            "name": "Flower_Daisy_Petals",
+            "suffix": "None",
+            "image": "Flower_Daisy_Petals.None.png",
+            "json": "Flower_Daisy_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Gracidea_Base.None",
+            "name": "Flower_Gracidea_Base",
+            "suffix": "None",
+            "image": "Flower_Gracidea_Base.None.png",
+            "json": "Flower_Gracidea_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Gracidea_Petals.None",
+            "name": "Flower_Gracidea_Petals",
+            "suffix": "None",
+            "image": "Flower_Gracidea_Petals.None.png",
+            "json": "Flower_Gracidea_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Hibiscus_Base.None",
+            "name": "Flower_Hibiscus_Base",
+            "suffix": "None",
+            "image": "Flower_Hibiscus_Base.None.png",
+            "json": "Flower_Hibiscus_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Hibiscus_Petals.None",
+            "name": "Flower_Hibiscus_Petals",
+            "suffix": "None",
+            "image": "Flower_Hibiscus_Petals.None.png",
+            "json": "Flower_Hibiscus_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Hyacinth_Base.None",
+            "name": "Flower_Hyacinth_Base",
+            "suffix": "None",
+            "image": "Flower_Hyacinth_Base.None.png",
+            "json": "Flower_Hyacinth_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Hyacinth_Petals.None",
+            "name": "Flower_Hyacinth_Petals",
+            "suffix": "None",
+            "image": "Flower_Hyacinth_Petals.None.png",
+            "json": "Flower_Hyacinth_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Lavender_Base.None",
+            "name": "Flower_Lavender_Base",
+            "suffix": "None",
+            "image": "Flower_Lavender_Base.None.png",
+            "json": "Flower_Lavender_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Lavender_Petals.None",
+            "name": "Flower_Lavender_Petals",
+            "suffix": "None",
+            "image": "Flower_Lavender_Petals.None.png",
+            "json": "Flower_Lavender_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Lily_Base.None",
+            "name": "Flower_Lily_Base",
+            "suffix": "None",
+            "image": "Flower_Lily_Base.None.png",
+            "json": "Flower_Lily_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Lily_Petals.None",
+            "name": "Flower_Lily_Petals",
+            "suffix": "None",
+            "image": "Flower_Lily_Petals.None.png",
+            "json": "Flower_Lily_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Lotus_Base.None",
+            "name": "Flower_Lotus_Base",
+            "suffix": "None",
+            "image": "Flower_Lotus_Base.None.png",
+            "json": "Flower_Lotus_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Lotus_Petals.None",
+            "name": "Flower_Lotus_Petals",
+            "suffix": "None",
+            "image": "Flower_Lotus_Petals.None.png",
+            "json": "Flower_Lotus_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Mum_Base.None",
+            "name": "Flower_Mum_Base",
+            "suffix": "None",
+            "image": "Flower_Mum_Base.None.png",
+            "json": "Flower_Mum_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Mum_Petals.None",
+            "name": "Flower_Mum_Petals",
+            "suffix": "None",
+            "image": "Flower_Mum_Petals.None.png",
+            "json": "Flower_Mum_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Orchid_Base.None",
+            "name": "Flower_Orchid_Base",
+            "suffix": "None",
+            "image": "Flower_Orchid_Base.None.png",
+            "json": "Flower_Orchid_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Orchid_Petals.None",
+            "name": "Flower_Orchid_Petals",
+            "suffix": "None",
+            "image": "Flower_Orchid_Petals.None.png",
+            "json": "Flower_Orchid_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Pansy_Base.None",
+            "name": "Flower_Pansy_Base",
+            "suffix": "None",
+            "image": "Flower_Pansy_Base.None.png",
+            "json": "Flower_Pansy_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Pansy_Petals.None",
+            "name": "Flower_Pansy_Petals",
+            "suffix": "None",
+            "image": "Flower_Pansy_Petals.None.png",
+            "json": "Flower_Pansy_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Poppy_Base.None",
+            "name": "Flower_Poppy_Base",
+            "suffix": "None",
+            "image": "Flower_Poppy_Base.None.png",
+            "json": "Flower_Poppy_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Poppy_Petals.None",
+            "name": "Flower_Poppy_Petals",
+            "suffix": "None",
+            "image": "Flower_Poppy_Petals.None.png",
+            "json": "Flower_Poppy_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Rose_Base.None",
+            "name": "Flower_Rose_Base",
+            "suffix": "None",
+            "image": "Flower_Rose_Base.None.png",
+            "json": "Flower_Rose_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Rose_Petals.None",
+            "name": "Flower_Rose_Petals",
+            "suffix": "None",
+            "image": "Flower_Rose_Petals.None.png",
+            "json": "Flower_Rose_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Sunflower_Base.None",
+            "name": "Flower_Sunflower_Base",
+            "suffix": "None",
+            "image": "Flower_Sunflower_Base.None.png",
+            "json": "Flower_Sunflower_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Sunflower_Petals.None",
+            "name": "Flower_Sunflower_Petals",
+            "suffix": "None",
+            "image": "Flower_Sunflower_Petals.None.png",
+            "json": "Flower_Sunflower_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Tulip_Base.None",
+            "name": "Flower_Tulip_Base",
+            "suffix": "None",
+            "image": "Flower_Tulip_Base.None.png",
+            "json": "Flower_Tulip_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Tulip_Petals.None",
+            "name": "Flower_Tulip_Petals",
+            "suffix": "None",
+            "image": "Flower_Tulip_Petals.None.png",
+            "json": "Flower_Tulip_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
+            ]
+        },
+        {
+            "key": "Flower_Windflower_Base.None",
+            "name": "Flower_Windflower_Base",
+            "suffix": "None",
+            "image": "Flower_Windflower_Base.None.png",
+            "json": "Flower_Windflower_Base.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; soil, stem and leaves, never tinted"
+            ]
+        },
+        {
+            "key": "Flower_Windflower_Petals.None",
+            "name": "Flower_Windflower_Petals",
+            "suffix": "None",
+            "image": "Flower_Windflower_Petals.None.png",
+            "json": "Flower_Windflower_Petals.None.json",
+            "width": 160,
+            "height": 32,
+            "rows": 1,
+            "frames_per_row": 5,
+            "frame_width": 32,
+            "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "PixelLab 2026-11-18, flower v2 art order: frames seed, sprout, bud, bloom, wilted; white petal ramp, tinted in code"
             ]
         }
     ]

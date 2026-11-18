@@ -48,6 +48,9 @@ export const FLOWER_COLOUR_TINT = {
     purple: 0x9a5fc4,
     blue: 0x5a86e0,
     black: 0x4a4459,
+    // The art order's two new colours (2026-11-18).
+    pink: 0xf09ac0,
+    green: 0x6fbf5a,
 } as const satisfies Readonly<Record<string, number>>;
 
 /**
@@ -138,21 +141,193 @@ const LILY_TABLE: Record<string, FlowerColour> = {
 };
 
 /**
+ * Rose: yellow alone leaves it white, and red shows pink, then red. Its
+ * hybrid is the blue rose.
+ */
+const ROSE_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'white',  '012': 'white',
+    '020': 'white', '021': 'pink',   '022': 'pink',
+    '100': 'white', '101': 'pink',   '102': 'pink',
+    '110': 'white', '111': 'pink',   '112': 'pink',
+    '120': 'white', '121': 'red',    '122': 'red',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'red',    '212': 'red',
+    '220': 'white', '221': 'red',    '222': 'blue',
+};
+
+/** Sunflower: yellow-led, and red pigment reads orange on it. Its hybrid is red. */
+const SUNFLOWER_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'yellow', '012': 'yellow',
+    '020': 'white', '021': 'yellow', '022': 'yellow',
+    '100': 'white', '101': 'orange', '102': 'orange',
+    '110': 'white', '111': 'orange', '112': 'orange',
+    '120': 'white', '121': 'yellow', '122': 'yellow',
+    '200': 'white', '201': 'orange', '202': 'orange',
+    '210': 'white', '211': 'orange', '212': 'orange',
+    '220': 'white', '221': 'orange', '222': 'red',
+};
+
+/**
+ * Cosmos: yellow alone never colours it (its whole r = 0 row is white), so
+ * both of its shop beds carry red. Its hybrid is black.
+ */
+const COSMOS_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'white',  '012': 'white',
+    '020': 'white', '021': 'white',  '022': 'white',
+    '100': 'white', '101': 'red',    '102': 'red',
+    '110': 'white', '111': 'pink',   '112': 'pink',
+    '120': 'white', '121': 'pink',   '122': 'pink',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'red',    '212': 'red',
+    '220': 'white', '221': 'red',    '222': 'black',
+};
+
+/**
+ * Hyacinth: yellow pigment reads blue, and red reads pink until the yellow
+ * locus is doubled. Its hybrid is purple.
+ */
+const HYACINTH_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'blue',   '012': 'blue',
+    '020': 'white', '021': 'blue',   '022': 'blue',
+    '100': 'white', '101': 'pink',   '102': 'pink',
+    '110': 'white', '111': 'pink',   '112': 'pink',
+    '120': 'white', '121': 'blue',   '122': 'blue',
+    '200': 'white', '201': 'pink',   '202': 'pink',
+    '210': 'white', '211': 'pink',   '212': 'pink',
+    '220': 'white', '221': 'blue',   '222': 'purple',
+};
+
+/** Mum: red-leaning like the daisy, yellow where red is absent. Its hybrid is green. */
+const MUM_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'yellow', '012': 'yellow',
+    '020': 'white', '021': 'yellow', '022': 'yellow',
+    '100': 'white', '101': 'red',    '102': 'red',
+    '110': 'white', '111': 'red',    '112': 'red',
+    '120': 'white', '121': 'yellow', '122': 'yellow',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'red',    '212': 'red',
+    '220': 'white', '221': 'red',    '222': 'green',
+};
+
+/** Windflower: yellow pigment reads blue, red reads red. Its hybrid is purple. */
+const WINDFLOWER_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'blue',   '012': 'blue',
+    '020': 'white', '021': 'blue',   '022': 'blue',
+    '100': 'white', '101': 'red',    '102': 'red',
+    '110': 'white', '111': 'red',    '112': 'red',
+    '120': 'white', '121': 'blue',   '122': 'blue',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'red',    '212': 'red',
+    '220': 'white', '221': 'red',    '222': 'purple',
+};
+
+/** Lavender: purple almost everywhere, pink where red outweighs yellow. Its hybrid is blue. */
+const LAVENDER_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'purple', '012': 'purple',
+    '020': 'white', '021': 'purple', '022': 'purple',
+    '100': 'white', '101': 'pink',   '102': 'pink',
+    '110': 'white', '111': 'purple', '112': 'purple',
+    '120': 'white', '121': 'purple', '122': 'purple',
+    '200': 'white', '201': 'pink',   '202': 'pink',
+    '210': 'white', '211': 'pink',   '212': 'pink',
+    '220': 'white', '221': 'purple', '222': 'blue',
+};
+
+/** Bellflower: only cool colours, blue and purple. Its hybrid is gold. */
+const BELLFLOWER_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'blue',   '012': 'blue',
+    '020': 'white', '021': 'blue',   '022': 'blue',
+    '100': 'white', '101': 'purple', '102': 'purple',
+    '110': 'white', '111': 'blue',   '112': 'blue',
+    '120': 'white', '121': 'blue',   '122': 'blue',
+    '200': 'white', '201': 'purple', '202': 'purple',
+    '210': 'white', '211': 'purple', '212': 'purple',
+    '220': 'white', '221': 'purple', '222': 'gold',
+};
+
+/** Orchid: pink, turning purple as red builds up. Its hybrid is black. */
+const ORCHID_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'white',  '012': 'white',
+    '020': 'white', '021': 'pink',   '022': 'pink',
+    '100': 'white', '101': 'pink',   '102': 'pink',
+    '110': 'white', '111': 'pink',   '112': 'pink',
+    '120': 'white', '121': 'purple', '122': 'purple',
+    '200': 'white', '201': 'purple', '202': 'purple',
+    '210': 'white', '211': 'purple', '212': 'purple',
+    '220': 'white', '221': 'purple', '222': 'black',
+};
+
+/** Poppy: yellow pigment reads orange, doubled red reads red. Its hybrid is blue. */
+const POPPY_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'orange', '012': 'orange',
+    '020': 'white', '021': 'orange', '022': 'orange',
+    '100': 'white', '101': 'red',    '102': 'red',
+    '110': 'white', '111': 'orange', '112': 'orange',
+    '120': 'white', '121': 'orange', '122': 'orange',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'red',    '212': 'red',
+    '220': 'white', '221': 'red',    '222': 'blue',
+};
+
+/** Lotus: yellow and pink. Its hybrid is gold. */
+const LOTUS_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'yellow', '012': 'yellow',
+    '020': 'white', '021': 'yellow', '022': 'yellow',
+    '100': 'white', '101': 'pink',   '102': 'pink',
+    '110': 'white', '111': 'pink',   '112': 'pink',
+    '120': 'white', '121': 'yellow', '122': 'yellow',
+    '200': 'white', '201': 'pink',   '202': 'pink',
+    '210': 'white', '211': 'pink',   '212': 'pink',
+    '220': 'white', '221': 'pink',   '222': 'gold',
+};
+
+/**
+ * Gracidea: pink nearly everywhere, red with doubled red and little yellow.
+ * Like the hibiscus it has no hybrid; its special form is radiant
+ * (doc 31 v2), which is a trait, not a colour.
+ */
+const GRACIDEA_TABLE: Record<string, FlowerColour> = {
+    '000': 'white', '001': 'white',  '002': 'white',
+    '010': 'white', '011': 'white',  '012': 'white',
+    '020': 'white', '021': 'pink',   '022': 'pink',
+    '100': 'white', '101': 'pink',   '102': 'pink',
+    '110': 'white', '111': 'pink',   '112': 'pink',
+    '120': 'white', '121': 'pink',   '122': 'pink',
+    '200': 'white', '201': 'red',    '202': 'red',
+    '210': 'white', '211': 'red',    '212': 'red',
+    '220': 'white', '221': 'pink',   '222': 'pink',
+};
+
+/**
  * How a player gets the species' FIRST seed. Everything after the first is
  * bred, cloned, dug up or gifted.
  *
  *  - `shop`: its beds are on the Wares counter at the `decor` price band
  *    (`BALANCE.furniturePriceBand.decor`, set on the furniture rows).
- *  - `dungeon`: a seed in the haul of a dungeon whose theme is `theme`.
+ *  - `dungeon`: a seed in the haul of a dungeon whose theme is `theme`, a
+ *    `ThemeTag` (`dungeon-registry.ts`; a string here, since importing that
+ *    file would close an import cycle through `balance.config.ts`).
  *  - `fishing`: a seed on the line at the pond.
  *  - `resident`: a gift from a resident of `species` (`'grass'` = any
  *    Grass-type resident).
  *  - `story`: handed over in story act `act`.
  *
- * Only `shop` is wired today (the five shipped species). The other kinds are
- * what the art order's twelve new breeds ask for
- * (`docs/handoffs/2026-11-18-flower-art-order.md`), and each names the system
- * that has to hand the seed out.
+ * Only `shop` is wired today (the five first species, the rose and the
+ * lavender). The other kinds are what the art order's twelve new breeds ask
+ * for (`docs/handoffs/2026-11-18-flower-art-order.md`), and each names the
+ * system that has to hand the seed out. Until it does, that species is only
+ * reachable through a gift, a trade or the Dev tools.
  */
 export type FlowerFirstSeed =
     | { readonly kind: 'shop' }
@@ -197,15 +372,22 @@ export interface FlowerSpeciesRow {
     readonly wildRow: string;
     readonly firstSeed: FlowerFirstSeed;
     /**
-     * The species' stage strips, once the art lands (the art order's 2D
-     * spec, `docs/handoffs/2026-11-18-flower-art-order.md`): one `base` strip
-     * (stem, leaves, outline, drawn as is) and one `petals` strip (white
-     * petals, tinted with `FLOWER_COLOUR_TINT`), each five 32×32 frames in
-     * `FLOWER_STRIP_FRAMES` order. Absent, every stage draws the bed's own
-     * strip at `FLOWER_STAGE_DRAW`'s scale, which is every species today.
+     * The species' stage strips (the art order's 2D spec,
+     * `docs/handoffs/2026-11-18-flower-art-order.md`, all seventeen live on
+     * the CDN since 2026-11-18): one `base` strip (soil, stem, leaves,
+     * outline, drawn as is) and one `petals` strip (white petals, tinted with
+     * `FLOWER_COLOUR_TINT`), each five 32×32 frames in `FLOWER_STRIP_FRAMES`
+     * order, feet on pixel row 28. Every row has them. Until the 2D renderer
+     * reads them (the v2 handoff's item 8), a bed draws its own
+     * `baseTexture`: the first five species their swaying bed strip at
+     * `FLOWER_STAGE_DRAW`'s scale, the twelve new ones their whole base strip.
      */
     readonly stageStrip?: { readonly base: string; readonly petals: string };
-    /** The camp's 3D model slot per stage (`model-registry.ts` ids). */
+    /**
+     * The camp's 3D model slot per stage (`model-registry.ts` ids, the art
+     * order's §3): seed and sprout are two models every species shares, and
+     * bud, bloom and wilted are the species' one bloom model, posed by code.
+     */
     readonly models: Readonly<Record<FlowerStage, string>>;
 }
 
@@ -213,22 +395,43 @@ export interface FlowerSpeciesRow {
 export const FLOWER_STRIP_FRAMES: readonly FlowerStage[] = ['seed', 'sprout', 'bud', 'bloom', 'wilted'];
 
 /**
- * The standard per-species model slots, `flower_<species>_<stage>` (the
- * shape `model-registry.ts`'s `flowerModelId` spells). The art order proposes
- * sharing the seed and sprout slots across species; when those models land,
- * a row names the shared slot here instead.
+ * A species' model slots (art order §3, the shape `model-registry.ts`'s
+ * `flowerModelId` spells): the shared `flower_seed` and `flower_sprout`,
+ * and `flower_<species>_bloom` for the bud, the bloom and the wilt. The bud
+ * is the bloom with its `head` node scaled down and the wilt the bloom with
+ * its head tipped forward (the camp renderer poses both), so 17 species cost
+ * 19 models, not 85.
  */
 function speciesModels(id: string): Record<FlowerStage, string> {
+    const bloom = `flower_${id}_bloom`;
+    return { seed: 'flower_seed', sprout: 'flower_sprout', bud: bloom, bloom, wilted: bloom };
+}
+
+/** A species' two stage strips: `Flower_<Species>_Base.None` and `_Petals.None`. */
+function stageStrip(id: string): { base: string; petals: string } {
+    const name = id[0].toUpperCase() + id.slice(1);
+    return { base: `Flower_${name}_Base.None`, petals: `Flower_${name}_Petals.None` };
+}
+
+/**
+ * A new breed's three beds (art order §1): two stock beds and the Wild row,
+ * `flowers_<species>_1`, `_2` and `_wild`. All three draw the species' own
+ * base strip, so they differ only in the seed stock they carry. `_1` is the
+ * species' seed row.
+ */
+function stripBeds(id: string, stock: readonly [string, string]): Record<string, FlowerBedRow> {
+    const strip = stageStrip(id).base;
     return {
-        seed: `flower_${id}_seed`,
-        sprout: `flower_${id}_sprout`,
-        bud: `flower_${id}_bud`,
-        bloom: `flower_${id}_bloom`,
-        wilted: `flower_${id}_wilted`,
+        [`flowers_${id}_1`]: { genes: stock[0], strip },
+        [`flowers_${id}_2`]: { genes: stock[1], strip },
+        [`flowers_${id}_wild`]: { genes: '222', strip },
     };
 }
 
-/** The furniture row → species mapping is doc 31 §2.1's, verbatim. */
+/**
+ * The first five species' furniture rows are doc 31 §2.1's mapping, verbatim;
+ * the twelve after them are the art order's.
+ */
 export const FLOWER_SPECIES_ROWS = {
     daisy: {
         id: 'daisy',
@@ -245,6 +448,7 @@ export const FLOWER_SPECIES_ROWS = {
         seedRow: 'flowers_town_1',
         wildRow: 'flowers_daisy_wild',
         firstSeed: { kind: 'shop' },
+        stageStrip: stageStrip('daisy'),
         models: speciesModels('daisy'),
     },
     tulip: {
@@ -262,6 +466,7 @@ export const FLOWER_SPECIES_ROWS = {
         seedRow: 'flowers_town_3',
         wildRow: 'flowers_tulip_wild',
         firstSeed: { kind: 'shop' },
+        stageStrip: stageStrip('tulip'),
         models: speciesModels('tulip'),
     },
     pansy: {
@@ -279,6 +484,7 @@ export const FLOWER_SPECIES_ROWS = {
         seedRow: 'flowers_town_4',
         wildRow: 'flowers_pansy_wild',
         firstSeed: { kind: 'shop' },
+        stageStrip: stageStrip('pansy'),
         models: speciesModels('pansy'),
     },
     hibiscus: {
@@ -296,6 +502,7 @@ export const FLOWER_SPECIES_ROWS = {
         seedRow: 'flowers_tropical_1',
         wildRow: 'flowers_hibiscus_wild',
         firstSeed: { kind: 'shop' },
+        stageStrip: stageStrip('hibiscus'),
         models: speciesModels('hibiscus'),
     },
     lily: {
@@ -314,6 +521,183 @@ export const FLOWER_SPECIES_ROWS = {
         seedRow: 'flowers_tropical_2',
         wildRow: 'flowers_lily_wild',
         firstSeed: { kind: 'shop' },
+        stageStrip: stageStrip('lily'),
         models: speciesModels('lily'),
+    },
+    // ─── the twelve new breeds (art order §1, owner 2026-11-18) ───
+    // Each table, colour list and seed stock is the art order's. Two stock
+    // beds per species carry opposite heterozygotes (`011` and `101`); rose,
+    // orchid and gracidea take `021` instead of `011`, which would bloom
+    // white on them, and cosmos `111`, since its whole r = 0 row is white.
+    // The "unusual" rule each one names in the art order (the sunflower's
+    // shade, the lotus on water, …) is not a field yet: each is a garden
+    // rule for the ticket that adds it.
+    rose: {
+        id: 'rose',
+        nameKey: 'story.home.garden.species.rose',
+        pollenSpecies: ['rose'],
+        colours: ['white', 'pink', 'red', 'blue'],
+        hybrids: ['blue'],
+        table: ROSE_TABLE,
+        beds: stripBeds('rose', ['021', '101']),
+        seedRow: 'flowers_rose_1',
+        wildRow: 'flowers_rose_wild',
+        firstSeed: { kind: 'shop' },
+        stageStrip: stageStrip('rose'),
+        models: speciesModels('rose'),
+    },
+    sunflower: {
+        id: 'sunflower',
+        nameKey: 'story.home.garden.species.sunflower',
+        pollenSpecies: ['sunflower'],
+        colours: ['white', 'yellow', 'orange', 'red'],
+        hybrids: ['red'],
+        table: SUNFLOWER_TABLE,
+        beds: stripBeds('sunflower', ['011', '101']),
+        seedRow: 'flowers_sunflower_1',
+        wildRow: 'flowers_sunflower_wild',
+        firstSeed: { kind: 'resident', species: 'grass' },
+        stageStrip: stageStrip('sunflower'),
+        models: speciesModels('sunflower'),
+    },
+    cosmos: {
+        id: 'cosmos',
+        nameKey: 'story.home.garden.species.cosmos',
+        pollenSpecies: ['cosmos'],
+        colours: ['white', 'pink', 'red', 'black'],
+        hybrids: ['black'],
+        table: COSMOS_TABLE,
+        beds: stripBeds('cosmos', ['111', '101']),
+        seedRow: 'flowers_cosmos_1',
+        wildRow: 'flowers_cosmos_wild',
+        firstSeed: { kind: 'dungeon', theme: 'meadow' },
+        stageStrip: stageStrip('cosmos'),
+        models: speciesModels('cosmos'),
+    },
+    hyacinth: {
+        id: 'hyacinth',
+        nameKey: 'story.home.garden.species.hyacinth',
+        pollenSpecies: ['hyacinth'],
+        colours: ['white', 'blue', 'pink', 'purple'],
+        hybrids: ['purple'],
+        table: HYACINTH_TABLE,
+        beds: stripBeds('hyacinth', ['011', '101']),
+        seedRow: 'flowers_hyacinth_1',
+        wildRow: 'flowers_hyacinth_wild',
+        firstSeed: { kind: 'fishing' },
+        stageStrip: stageStrip('hyacinth'),
+        models: speciesModels('hyacinth'),
+    },
+    mum: {
+        id: 'mum',
+        nameKey: 'story.home.garden.species.mum',
+        pollenSpecies: ['mum'],
+        colours: ['white', 'yellow', 'red', 'green'],
+        hybrids: ['green'],
+        table: MUM_TABLE,
+        beds: stripBeds('mum', ['011', '101']),
+        seedRow: 'flowers_mum_1',
+        wildRow: 'flowers_mum_wild',
+        firstSeed: { kind: 'story', act: 2 },
+        stageStrip: stageStrip('mum'),
+        models: speciesModels('mum'),
+    },
+    windflower: {
+        id: 'windflower',
+        nameKey: 'story.home.garden.species.windflower',
+        pollenSpecies: ['windflower'],
+        colours: ['white', 'blue', 'red', 'purple'],
+        hybrids: ['purple'],
+        table: WINDFLOWER_TABLE,
+        beds: stripBeds('windflower', ['011', '101']),
+        seedRow: 'flowers_windflower_1',
+        wildRow: 'flowers_windflower_wild',
+        firstSeed: { kind: 'dungeon', theme: 'sky' },
+        stageStrip: stageStrip('windflower'),
+        models: speciesModels('windflower'),
+    },
+    lavender: {
+        id: 'lavender',
+        nameKey: 'story.home.garden.species.lavender',
+        pollenSpecies: ['lavender'],
+        colours: ['white', 'pink', 'purple', 'blue'],
+        hybrids: ['blue'],
+        table: LAVENDER_TABLE,
+        beds: stripBeds('lavender', ['011', '101']),
+        seedRow: 'flowers_lavender_1',
+        wildRow: 'flowers_lavender_wild',
+        firstSeed: { kind: 'shop' },
+        stageStrip: stageStrip('lavender'),
+        models: speciesModels('lavender'),
+    },
+    bellflower: {
+        id: 'bellflower',
+        nameKey: 'story.home.garden.species.bellflower',
+        pollenSpecies: ['bellflower'],
+        colours: ['white', 'blue', 'purple', 'gold'],
+        hybrids: ['gold'],
+        table: BELLFLOWER_TABLE,
+        beds: stripBeds('bellflower', ['011', '101']),
+        seedRow: 'flowers_bellflower_1',
+        wildRow: 'flowers_bellflower_wild',
+        firstSeed: { kind: 'resident', species: 'chimecho' },
+        stageStrip: stageStrip('bellflower'),
+        models: speciesModels('bellflower'),
+    },
+    orchid: {
+        id: 'orchid',
+        nameKey: 'story.home.garden.species.orchid',
+        pollenSpecies: ['orchid'],
+        colours: ['white', 'pink', 'purple', 'black'],
+        hybrids: ['black'],
+        table: ORCHID_TABLE,
+        beds: stripBeds('orchid', ['021', '101']),
+        seedRow: 'flowers_orchid_1',
+        wildRow: 'flowers_orchid_wild',
+        firstSeed: { kind: 'dungeon', theme: 'jungle' },
+        stageStrip: stageStrip('orchid'),
+        models: speciesModels('orchid'),
+    },
+    poppy: {
+        id: 'poppy',
+        nameKey: 'story.home.garden.species.poppy',
+        pollenSpecies: ['poppy'],
+        colours: ['white', 'red', 'orange', 'blue'],
+        hybrids: ['blue'],
+        table: POPPY_TABLE,
+        beds: stripBeds('poppy', ['011', '101']),
+        seedRow: 'flowers_poppy_1',
+        wildRow: 'flowers_poppy_wild',
+        firstSeed: { kind: 'dungeon', theme: 'grass' },
+        stageStrip: stageStrip('poppy'),
+        models: speciesModels('poppy'),
+    },
+    lotus: {
+        id: 'lotus',
+        nameKey: 'story.home.garden.species.lotus',
+        pollenSpecies: ['lotus'],
+        colours: ['white', 'yellow', 'pink', 'gold'],
+        hybrids: ['gold'],
+        table: LOTUS_TABLE,
+        beds: stripBeds('lotus', ['011', '101']),
+        seedRow: 'flowers_lotus_1',
+        wildRow: 'flowers_lotus_wild',
+        firstSeed: { kind: 'fishing' },
+        stageStrip: stageStrip('lotus'),
+        models: speciesModels('lotus'),
+    },
+    gracidea: {
+        id: 'gracidea',
+        nameKey: 'story.home.garden.species.gracidea',
+        pollenSpecies: ['gracidea'],
+        colours: ['white', 'pink', 'red'],
+        hybrids: [],
+        table: GRACIDEA_TABLE,
+        beds: stripBeds('gracidea', ['021', '101']),
+        seedRow: 'flowers_gracidea_1',
+        wildRow: 'flowers_gracidea_wild',
+        firstSeed: { kind: 'story', act: 3 },
+        stageStrip: stageStrip('gracidea'),
+        models: speciesModels('gracidea'),
     },
 } satisfies Readonly<Record<string, FlowerSpeciesRow>>;

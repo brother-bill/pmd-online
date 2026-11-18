@@ -160,7 +160,7 @@ describe('the v2 record (saves migrate by having nothing to migrate)', () => {
     it('clamps everything a later build or a bad write could leave behind', () => {
         const dirty = {
             ...emptyGardenRecord(),
-            radiant: { daisy: '2026-05-02', rose: '2026-05-02', lily: 'soon' },
+            radiant: { daisy: '2026-05-02', bramble: '2026-05-02', lily: 'soon' },
             tended: {
                 a: { day: '2026-05-01', can: 99, visitors: ['x', 'x', 7, ''] },
                 b: { day: 'yesterday' },
@@ -169,7 +169,7 @@ describe('the v2 record (saves migrate by having nothing to migrate)', () => {
             seedBags: [
                 { species: 'pansy', genes: '222' },
                 { species: 'pansy', genes: '333' },
-                { species: 'rose', genes: '111' },
+                { species: 'bramble', genes: '111' },
                 { species: 'daisy', genes: '012+' },
                 'pansy:222',
             ],

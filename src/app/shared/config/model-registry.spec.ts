@@ -3,12 +3,14 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { CAMP_PICKUP_ITEMS } from './camp/camp-pickups.config';
+import { FLOWER_SPECIES } from './flower-genetics';
 import { FURNITURE_REGISTRY } from './furniture-registry';
 import { heroHouseFor, HOUSES } from './home/house-registry';
 import { STARTER_HOME_THEMES, type StarterHomeTheme } from './home/starter-home.config';
 import { CAMPS } from './terrain-registry';
 import {
     CAMP_SCENERY_KINDS,
+    flowerModelId,
     gardenModelIds,
     hasYardModel,
     houseModelId,
@@ -166,11 +168,23 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
         expect(roomModelId('rug_round')).toBeNull();
     });
 
-    it('a flower has a slot per stage of its look, the wilt included, and a crop per rung', () => {
-        expect(ids.has('flower_daisy_seed')).toBe(true);
-        expect(ids.has('flower_lily_wilted')).toBe(true);
+    it('a flower stands as a shared seed or sprout, or its species\' bloom posed, and a crop has a slot per rung', () => {
+        // Art order §3: 2 shared models and one bloom a species, never a slot a stage.
+        expect(flowerModelId('daisy', 'seed')).toBe('flower_seed');
+        expect(flowerModelId('lotus', 'sprout')).toBe('flower_sprout');
+        for (const stage of ['bud', 'bloom', 'wilted'] as const) expect(flowerModelId('lily', stage)).toBe('flower_lily_bloom');
+        const flowers = MODEL_IDS.filter(id => id.startsWith('flower_'));
+        expect(flowers).toHaveLength(2 + FLOWER_SPECIES.length);
+        expect(ids.has('flower_daisy_seed')).toBe(false);
+        expect(ids.has('flower_lily_wilted')).toBe(false);
         expect(ids.has('crop_reviver_bloom')).toBe(true);
         expect(ids.has('crop_reviver_wilted')).toBe(false);
+    });
+
+    it('ships every flower model at half a unit a plant, standing on its own base (art order §3)', () => {
+        for (const id of MODEL_IDS.filter(id => id.startsWith('flower_'))) {
+            expect(MODEL_REGISTRY[id], id).toEqual({ path: `models/${id}.glb`, scale: 0.5, yOffset: 0, status: 'shipped', tiered: true });
+        }
     });
 
     it('stands only outdoor object rows as models: a floor decal, a bed and an indoor row are not', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
 import { realFramesPerRow } from '../../../../testing/objects-manifest-stills';
+import { FLOWER_STAGE_STRIP_SHEETS } from '../../config/flower-genetics';
 import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
 import { getItemDef } from '../../config/item-registry';
 import { SWATCH_LIST } from '../../config/swatch-registry';
@@ -38,8 +39,16 @@ describe('itemIconChain', () => {
         // The last one, floor_tiles, got its art on 2026-11-18.
         expect(FURNITURE.filter(f => f.placeholder).map(f => f.id)).toEqual([]);
         for (const f of FURNITURE) {
+            if (FLOWER_STAGE_STRIP_SHEETS.has(f.baseTexture)) continue;
             expect(itemIconChain(f.id)[0]?.path, f.id).toBe(`objects/${f.baseTexture}.png`);
         }
+    });
+
+    it('draws a bed on a flower stage strip by its seed icon: no one frame of the strip is the plant', () => {
+        const beds = FURNITURE.filter(f => FLOWER_STAGE_STRIP_SHEETS.has(f.baseTexture));
+        // The art order's twelve new breeds, three beds each.
+        expect(beds).toHaveLength(36);
+        for (const f of beds) expect(itemIconChain(f.id), f.id).toEqual([{ path: `item/${f.itemTexture}.png`, strip: false }]);
     });
 
     it('leaves a dungeon item exactly as it was', () => {
@@ -67,7 +76,7 @@ describe('itemIconChain', () => {
         for (const def of FURNITURE) {
             const chain = itemIconChain(def.id);
             expect(chain.at(-1), def.id).toEqual({ path: `item/${def.itemTexture}.png`, strip: false });
-            expect(chain.length, def.id).toBe(def.placeholder ? 1 : 2);
+            expect(chain.length, def.id).toBe(def.placeholder || FLOWER_STAGE_STRIP_SHEETS.has(def.baseTexture) ? 1 : 2);
         }
     });
 
