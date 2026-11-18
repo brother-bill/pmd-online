@@ -2,7 +2,7 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import { APRON, PIT_WALL, RIM, STAND_FROM, TILE, inTunnel, ringOf, type ArenaLayout } from './colosseum-layout';
 
 /**
- * The arena's painted ground (doc 64 §8.1, phase-1 placeholder art), one
+ * The arena's painted ground (doc 64 §8.1; owner-approved 2026-11-18), one
  * RGBA image over the whole grid, from the same rings as the layout:
  *
  *  - the pit: packed earth, mottled and pebbled, with chalk markings (an
