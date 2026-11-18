@@ -14,6 +14,7 @@ import type { StoryScript } from '../../../story/lib/story-script';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
+import { BACKDROP_LOAD_TIMEOUT_MS } from '../../../story/scenes/story-backdrops';
 
 /** Everything the bell vignette needs from the hub scene. */
 export interface VignetteBellContext {
@@ -29,10 +30,63 @@ export interface VignetteBellContext {
     playEveningTheme(): void;
     crossfadeToHubTheme(): void;
     restoreCamera(): void;
+    /**
+     * The bell's art (`loadVignetteBell`), asked for beside the cast's
+     * portraits and animations, before the scene starts: true once it is in
+     * the texture cache.
+     */
+    bellArt: Promise<boolean>;
 }
 
 /** The tone choice this vignette records (doc 15 A1-6). */
 export const BELL_CHOICE_ID = 'bell-response';
+
+/**
+ * The Partner's hand bell (doc 15 A1-6, the act's one new art asset):
+ * 16x16, PixelLab, drawn at its native pixels.
+ */
+export const VIGNETTE_BELL_ART = {
+    key: 'story-prop-hand-bell',
+    path: 'feature/story/hand-bell.png',
+} as const;
+
+/** A scene that can join a CDN path into a URL (`DistrictScene.assetUrl`). */
+interface AssetUrlHost {
+    assetUrl?(path: string): string;
+}
+
+/**
+ * Load the bell onto `scene`: true once its texture is in the cache, false
+ * on a load error, a scene with no asset joiner, or the timeout. Never
+ * rejects.
+ */
+export function loadVignetteBell(scene: Phaser.Scene, timeoutMs = BACKDROP_LOAD_TIMEOUT_MS): Promise<boolean> {
+    const { key, path } = VIGNETTE_BELL_ART;
+    const host = scene as unknown as AssetUrlHost;
+    if (typeof host.assetUrl !== 'function' || !scene.load || !scene.textures) return Promise.resolve(false);
+    if (scene.textures.exists(key)) return Promise.resolve(true);
+    const url = host.assetUrl(path);
+    if (!url) return Promise.resolve(false);
+    return new Promise<boolean>(resolve => {
+        let done = false;
+        const finish = (ok: boolean) => {
+            if (done) return;
+            done = true;
+            scene.load.off(`filecomplete-image-${key}`, onFile);
+            scene.load.off('loaderror', onError);
+            resolve(ok);
+        };
+        const onFile = () => finish(true);
+        const onError = (file: { key?: string }) => {
+            if (file?.key === key) finish(false);
+        };
+        scene.load.once(`filecomplete-image-${key}`, onFile);
+        scene.load.on('loaderror', onError);
+        scene.time?.delayedCall(timeoutMs, () => finish(scene.textures.exists(key)));
+        scene.load.image(key, url);
+        if (!scene.load.isLoading()) scene.load.start();
+    });
+}
 
 /**
  * What this scene asks of its cast (see `CutsceneStage.ensureLoaded`).
@@ -93,14 +147,16 @@ export async function playVignetteBell(ctx: VignetteBellContext): Promise<StoryT
     camera.fadeIn(900, 0, 0, 0);
     await director.wait(1400);
 
-    // The bell comes out — PLACEHOLDER prop (the act's single new art asset
-    // is a 16px bell sprite; a glyph stands in until it exists)
-    const bell = scene.add
-        .text(hill.x + 18, hill.y - 10, '🔔', { fontSize: '10px' })
-        .setOrigin(0.5, 1)
-        .setDepth(41)
-        .setAlpha(0);
-    scene.tweens.add({ targets: bell, alpha: 1, duration: 500 });
+    // The bell comes out. No art (a load error or the timeout) leaves the
+    // hill without it; the lines that name it still say it.
+    const bell = (await ctx.bellArt)
+        ? scene.add
+            .image(Math.round(hill.x + 18), Math.round(hill.y - 10), VIGNETTE_BELL_ART.key)
+            .setOrigin(0.5, 1)
+            .setDepth(41)
+            .setAlpha(0)
+        : null;
+    if (bell) scene.tweens.add({ targets: bell, alpha: 1, duration: 500 });
     await director.wait(700);
 
     await ctx.say([
@@ -127,7 +183,7 @@ export async function playVignetteBell(ctx: VignetteBellContext): Promise<StoryT
     await ctx.say([script.partner(`story.act1.bell.reply.${tone}`)]);
 
     // The bell goes away; the day count lands, unexplained
-    scene.tweens.add({ targets: bell, alpha: 0, duration: 400 });
+    if (bell) scene.tweens.add({ targets: bell, alpha: 0, duration: 400 });
     await director.wait(500);
     await ctx.say([
         script.partner('story.act1.bell.close.1'),
@@ -139,7 +195,7 @@ export async function playVignetteBell(ctx: VignetteBellContext): Promise<StoryT
     await director.wait(900);
     await fadeCameraOut(camera, 1200, CAMERA_FADE_EVENTS);
 
-    bell.destroy();
+    bell?.destroy();
     evening.destroy();
     dusk.destroy();
     stage.destroyAll();

@@ -30,6 +30,10 @@ describe('rank badge metadata (doc 04 §Badges)', () => {
         }
     });
 
+    it('has art for every tier (Super, Ultra, Hyper and Guildmaster since 2026-11-18)', () => {
+        expect(RANK_TIERS.filter(tier => tier.badge.image === null).map(tier => tier.name)).toEqual([]);
+    });
+
     it('keeps the glyph populated whatever the art situation is', () => {
         // The glyph is the text form as well as the fallback: it rides the
         // multiplayer wire, and a log line or a dialog message wants one
@@ -116,9 +120,11 @@ describe('RankBadgeComponent', () => {
     }
 
     it('announces the tier by name, which the glyph never did', async () => {
-        // Super has no art, so this is the glyph branch: 🌟 reads as
-        // "glowing star". The badge reads as "Super Rank".
+        // Super's glyph, drawn when its image does not load, is 🌟, which
+        // reads as "glowing star". The badge reads as "Super Rank".
         const el = await render(rankBadgeView(6));
+        el.querySelector('img.art')!.dispatchEvent(new Event('error'));
+        await TestBed.inject(ApplicationRef).whenStable();
         const badge = el.querySelector('.rank-badge')!;
         expect(badge.getAttribute('role')).toBe('img');
         expect(badge.getAttribute('aria-label')).toBe('Super Rank');

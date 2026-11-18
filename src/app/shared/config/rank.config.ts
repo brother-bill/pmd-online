@@ -21,10 +21,11 @@ import { RANK_TIER_RP } from '@singularity/pmd-contracts';
  * drawn when there is no image — and the plain-text form a log line or a
  * chat wire wants whatever the art situation is, so it is never empty.
  *
- * **Art, 2026-10-04:** six tiers have a badge — `Rank_Badge_Normal`,
+ * **Art, 2026-10-04:** six tiers got a badge — `Rank_Badge_Normal`,
  * `_Bronze`, `_Silver`, `_Gold`, `_Diamond` and `_Master` (PixelLab, 16x16,
- * styled from the dump's item sprites, uploaded to `item/`). Super, Ultra,
- * Hyper and Guildmaster have none yet and stay on their glyph. Before that
+ * styled from the dump's item sprites, uploaded to `item/`). The other four,
+ * `_Super`, `_Ultra`, `_Hyper` and `_Guildmaster`, followed on 2026-11-18
+ * (PixelLab, 16x16, styled after those six), so every tier has art. Before that
  * the CDN carried no rank badge art at all (`pnpm run audit:rank-badges`,
  * 2026-09-21), and the shape was an `icon/` strip key + frame for a set
  * that never arrived; one image per tier is what was drawn, so that is the
@@ -39,11 +40,11 @@ export interface RankBadge {
      * `rankBadgeView()` still reads a tier back out of it.
      */
     readonly glyph: string;
-    /** `item/` texture key (`Rank_Badge_Bronze.None`), or null while the tier has no art. */
+    /** `item/` texture key (`Rank_Badge_Bronze.None`); null only for a glyph that names no known tier. */
     readonly image: string | null;
 }
 
-/** A tier's badge while its art is still emoji. */
+/** A badge with no art: only a glyph off the wire that names no tier of ours (`rankBadgeView`). */
 const glyphBadge = (glyph: string): RankBadge => ({ glyph, image: null });
 
 /** A tier's badge with its own `item/` image; the glyph stays its text form. */
@@ -82,11 +83,11 @@ const RANK_TIER_ROWS: readonly Omit<RankTier, 'rpNeeded'>[] = [
     { tier: 3, name: 'Silver', bagSlots: 24, storageCap: 128, recruitBonus: 0.01, rewardMoney: 1000, rewardItems: [{ itemId: 'power_band', qty: 1 }], badge: artBadge('🥈', 'Rank_Badge_Silver.None'), unlocksPhrases: ['combat.got-it', 'navigation.lets-split-up'] },
     { tier: 4, name: 'Gold', bagSlots: 28, storageCap: 192, recruitBonus: 0.015, rewardMoney: 2000, rewardItems: [{ itemId: 'friend_bow', qty: 1 }], badge: artBadge('🥇', 'Rank_Badge_Gold.None'), unlocksPhrases: ['items.sharing-loot', 'social.lets-play-again'] },
     { tier: 5, name: 'Diamond', bagSlots: 32, storageCap: 256, recruitBonus: 0.02, rewardMoney: 4000, rewardItems: [{ itemId: 'wonder_orb', qty: 1 }, { itemId: 'luminous_orb', qty: 1 }, { itemId: 'all_mach_orb', qty: 1 }], badge: artBadge('💎', 'Rank_Badge_Diamond.None'), unlocksPhrases: ['social.haha'] },
-    { tier: 6, name: 'Super', bagSlots: 36, storageCap: 320, recruitBonus: 0.025, rewardMoney: 6000, rewardItems: [], badge: glyphBadge('🌟') },
-    { tier: 7, name: 'Ultra', bagSlots: 40, storageCap: 384, recruitBonus: 0.03, rewardMoney: 10000, rewardItems: [{ itemId: 'joy_ribbon', qty: 1 }], badge: glyphBadge('⚡') },
-    { tier: 8, name: 'Hyper', bagSlots: 44, storageCap: 448, recruitBonus: 0.04, rewardMoney: 15000, rewardItems: [], badge: glyphBadge('🔥') },
+    { tier: 6, name: 'Super', bagSlots: 36, storageCap: 320, recruitBonus: 0.025, rewardMoney: 6000, rewardItems: [], badge: artBadge('🌟', 'Rank_Badge_Super.None') },
+    { tier: 7, name: 'Ultra', bagSlots: 40, storageCap: 384, recruitBonus: 0.03, rewardMoney: 10000, rewardItems: [{ itemId: 'joy_ribbon', qty: 1 }], badge: artBadge('⚡', 'Rank_Badge_Ultra.None') },
+    { tier: 8, name: 'Hyper', bagSlots: 44, storageCap: 448, recruitBonus: 0.04, rewardMoney: 15000, rewardItems: [], badge: artBadge('🔥', 'Rank_Badge_Hyper.None') },
     { tier: 9, name: 'Master', bagSlots: 48, storageCap: 512, recruitBonus: 0.05, rewardMoney: 25000, rewardItems: [], badge: artBadge('👑', 'Rank_Badge_Master.None') },
-    { tier: 10, name: 'Guildmaster', bagSlots: 56, storageCap: 999, recruitBonus: 0.05, rewardMoney: 0, rewardItems: [], badge: glyphBadge('🏆') },
+    { tier: 10, name: 'Guildmaster', bagSlots: 56, storageCap: 999, recruitBonus: 0.05, rewardMoney: 0, rewardItems: [], badge: artBadge('🏆', 'Rank_Badge_Guildmaster.None') },
 ];
 
 /**

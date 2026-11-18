@@ -265,6 +265,7 @@ import {
     GUILD_DEX_NOS,
 } from './guild-induction-cutscene';
 import {
+    loadVignetteBell,
     playVignetteBell,
     vignetteBellAnimations,
     BELL_CHOICE_ID,
@@ -3651,6 +3652,8 @@ export class HubWorldScene extends DistrictScene {
 
     /** A1-6 vignette #1: hub entry after dungeon 4, plays once. */
     private async playVignetteBell(script: StoryScript): Promise<void> {
+        // The bell's art loads with the cast's portraits and animations.
+        const bellArt = loadVignetteBell(this);
         const picks = await this.runStoryScene(
             script,
             [script.cast.hero.dexNo, script.cast.partner.dexNo],
@@ -3667,6 +3670,7 @@ export class HubWorldScene extends DistrictScene {
                         this.musicService.play(STORY_BGM.endOfDay, { fadeInMs: 1500 }),
                     crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1200),
                     restoreCamera: () => this.restoreCameraFollow(),
+                    bellArt,
                 }),
             vignetteBellAnimations(script),
         );

@@ -6,9 +6,10 @@
  * CDN if present … else commission a 10-icon set" — and this script is what
  * answers it. Run 2026-09-21 it said NO, and every tier drew an emoji. On
  * 2026-10-04 the commissioned set landed as flat `item/Rank_Badge_<Tier>.None`
- * images for six tiers (`rank.config.ts`'s `artBadge` rows, which
- * `audit:items` now HEAD-checks); this script still answers "is there MORE
- * art" for the four tiers on a glyph.
+ * images for six tiers, and the other four followed on 2026-11-18
+ * (`rank.config.ts`'s `artBadge` rows, which `audit:items` now HEAD-checks),
+ * so no tier is on a glyph any more; this script still answers "what badge
+ * art does the CDN carry".
  *
  * Two passes, because the CDN has two kinds of category:
  *

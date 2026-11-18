@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BELL_CHOICE_ID, playVignetteBell, type VignetteBellContext } from './vignette-bell-cutscene';
+import {
+    BELL_CHOICE_ID,
+    loadVignetteBell,
+    playVignetteBell,
+    VIGNETTE_BELL_ART,
+    type VignetteBellContext,
+} from './vignette-bell-cutscene';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
@@ -10,7 +16,7 @@ import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-
  * gone, player shown, the hub theme back and the camera the player's. It
  * was only reached in a browser through `story-dev-panel`'s dev-tool jump.
  */
-function context(pick?: 'ask' | 'wait' | 'sit-closer', spawns = true) {
+function context(pick?: 'ask' | 'wait' | 'sit-closer', spawns = true, bellArt = true) {
     const log: string[] = [];
     const said: string[] = [];
     const destroyed: string[] = [];
@@ -44,7 +50,8 @@ function context(pick?: 'ask' | 'wait' | 'sit-closer', spawns = true) {
         cameras: { main: camera },
         add: {
             rectangle: vi.fn(() => gameObject(`rect${rectangles++}`)),
-            text: vi.fn(() => gameObject('bell')),
+            image: vi.fn(() => gameObject('bell')),
+            text: vi.fn(() => gameObject('text')),
         },
         tweens: { add: vi.fn() },
     };
@@ -69,8 +76,9 @@ function context(pick?: 'ask' | 'wait' | 'sit-closer', spawns = true) {
         playEveningTheme: vi.fn(() => void log.push('evening')),
         crossfadeToHubTheme: vi.fn(() => void log.push('hubTheme')),
         restoreCamera: vi.fn(() => void log.push('restoreCamera')),
+        bellArt: Promise.resolve(bellArt),
     };
-    return { ctx, log, said, destroyed };
+    return { ctx, scene, log, said, destroyed };
 }
 
 describe('playVignetteBell — the evening bell', () => {
@@ -100,5 +108,68 @@ describe('playVignetteBell — the evening bell', () => {
             expect(log.indexOf('player:false')).toBeLessThan(log.indexOf('player:true'));
             expect(log.slice(-5)).toEqual(['destroyAll', 'player:true', 'hubTheme', 'restoreCamera', 'fadeIn']);
         }
+    });
+
+    it('draws the bell as its art, at native pixels beside the Partner, and no glyph', async () => {
+        const { ctx, scene } = context('wait');
+        await playVignetteBell(ctx);
+        expect(scene.add.image).toHaveBeenCalledOnce();
+        expect(scene.add.image).toHaveBeenCalledWith(418, 110, VIGNETTE_BELL_ART.key);
+        expect(scene.add.text).not.toHaveBeenCalled();
+        // Faded in, and out again before the close.
+        const fades = scene.tweens.add.mock.calls.map(([tween]) => (tween as { alpha: number }).alpha);
+        expect(fades).toEqual([1, 0]);
+    });
+
+    it('plays on without the bell when its art did not load', async () => {
+        const { ctx, scene, said, log, destroyed } = context('ask', true, false);
+        await playVignetteBell(ctx);
+        expect(scene.add.image).not.toHaveBeenCalled();
+        expect(scene.add.text).not.toHaveBeenCalled();
+        expect(scene.tweens.add).not.toHaveBeenCalled();
+        expect(said).toContain('story.act1.bell.1');
+        expect(destroyed.sort()).toEqual(['rect0', 'rect1']);
+        expect(log.slice(-5)).toEqual(['destroyAll', 'player:true', 'hubTheme', 'restoreCamera', 'fadeIn']);
+    });
+});
+
+describe('loadVignetteBell — the bell art', () => {
+    function loaderScene(cached = false) {
+        const handlers = new Map<string, (file?: { key?: string }) => void>();
+        const load = {
+            once: vi.fn((event: string, fn: () => void) => void handlers.set(event, fn)),
+            on: vi.fn((event: string, fn: (file?: { key?: string }) => void) => void handlers.set(event, fn)),
+            off: vi.fn(),
+            image: vi.fn(),
+            isLoading: vi.fn(() => false),
+            start: vi.fn(),
+        };
+        const scene = {
+            load,
+            textures: { exists: vi.fn(() => cached) },
+            time: { delayedCall: vi.fn() },
+            assetUrl: (path: string) => `https://cdn.test/${path}`,
+        };
+        return { scene, load, handlers };
+    }
+
+    it('asks the CDN for feature/story/hand-bell.png and resolves once it is in', async () => {
+        const { scene, load, handlers } = loaderScene();
+        const loaded = loadVignetteBell(scene as unknown as Parameters<typeof loadVignetteBell>[0]);
+        expect(load.image).toHaveBeenCalledWith(VIGNETTE_BELL_ART.key, 'https://cdn.test/feature/story/hand-bell.png');
+        expect(load.start).toHaveBeenCalled();
+        handlers.get(`filecomplete-image-${VIGNETTE_BELL_ART.key}`)!();
+        await expect(loaded).resolves.toBe(true);
+    });
+
+    it('resolves false on its own load error, and never asks twice for a cached bell', async () => {
+        const { scene, handlers } = loaderScene();
+        const loaded = loadVignetteBell(scene as unknown as Parameters<typeof loadVignetteBell>[0]);
+        handlers.get('loaderror')!({ key: VIGNETTE_BELL_ART.key });
+        await expect(loaded).resolves.toBe(false);
+
+        const warm = loaderScene(true);
+        await expect(loadVignetteBell(warm.scene as unknown as Parameters<typeof loadVignetteBell>[0])).resolves.toBe(true);
+        expect(warm.load.image).not.toHaveBeenCalled();
     });
 });
