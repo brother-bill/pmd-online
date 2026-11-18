@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
-import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
@@ -22,7 +21,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
-import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import { injectDialogData, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
 
 

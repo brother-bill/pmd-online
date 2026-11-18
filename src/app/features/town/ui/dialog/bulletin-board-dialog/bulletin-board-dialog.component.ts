@@ -10,7 +10,7 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import type { DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
 import type { Subscription } from 'rxjs';
 import type { EffectRef } from '@angular/core';

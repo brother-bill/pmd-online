@@ -6,7 +6,6 @@ import {
     inject,
     signal,
 } from '@angular/core';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { TableSessionService } from '../../../../multiplayer/services/table-session.service';

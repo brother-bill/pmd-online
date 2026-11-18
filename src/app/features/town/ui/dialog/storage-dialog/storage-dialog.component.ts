@@ -11,7 +11,6 @@ import {
     viewChild,
 } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -59,8 +58,8 @@ import {
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { STORAGE_DIALOG } from '../../../../../core/dialogs/storage.dialog';
-import type { StorageDialogData, StorageScope } from '../../../../../core/dialogs/storage.dialog';
-import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import type { StorageScope } from '../../../../../core/dialogs/storage.dialog';
+import { injectDialogData, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
 
 /**

@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { DIALOG_DATA } from '@angular/cdk/dialog';
-import type { DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -36,7 +34,7 @@ import {
     padButtonName,
 } from '../../../../../shared/lib/controls-labels/controls-labels';
 import { CONTROLS_DIALOG } from '../../../../../core/dialogs/controls.dialog';
-import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import { injectDialogData, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
 
 /** The pad action this dialog listens on while it is waiting for a press. */

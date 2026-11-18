@@ -9,9 +9,7 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import type { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import type { FeedbackOutcome } from '../../../../../core/services/crash-report/crash-report.service';
 import {
     IssueReportService,
@@ -21,7 +19,7 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 import { ISSUE_REPORT_DIALOG } from '../../../../../core/dialogs/issue-report.dialog';
-import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import { provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
 
 type Phase = 'editing' | 'sending' | FeedbackOutcome;

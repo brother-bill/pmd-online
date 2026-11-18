@@ -1,6 +1,5 @@
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { SaveSlotsSectionComponent } from './save-slots-section.component';
@@ -48,7 +47,7 @@ import {
     isGameLanguage,
 } from '../../../../../shared/config/language.config';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../../core/dialogs/audio-settings.dialog';
-import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import { injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
 
 /**

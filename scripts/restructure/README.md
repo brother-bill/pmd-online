@@ -32,19 +32,29 @@ Between features the direction is `FEATURE_ORDER`
 (`pmd/feature-order`, eslint-rules/feature-order.mjs; specs are exempt): a
 feature imports the features listed before it. The order was read off the
 import counts, each pair placed so the smaller side is the back edge. The
-back edges that predate the rule (198 in 70 files at first, 68 in 30 now)
+back edges that predate the rule (198 in 70 files at first, 49 in 26 now)
 are counted in
 `eslint-suppressions.json`, which only shrinks: a new one fails lint and a
 removed one must be pruned (`pnpm exec eslint . --prune-suppressions`, with
 the lint script's `NODE_OPTIONS`). What is left is two features that
 really work both ways: the chat widget is the dungeon's log and the party
-session knows runs (multiplayer and dungeon), a plot is a district and
-opens town's dialogs (home and town), the dungeon opens the Kecleon
-counter and the world map (dungeon and town).
+session knows runs (multiplayer and dungeon), a plot is a district (home
+and town), the gate shows the world map (dungeon and town).
 
 To remove one: move the piece several features share down into `core/` or
 `shared/`, or have the feature hand itself to the platform (a registry, an
 injection token) instead of being named by it.
+
+A dialog another feature opens has a key (`core/services/dialog/dialog-key.ts`,
+the keys in `core/dialogs/`): `STORAGE_DIALOG = dialogKey<StorageDialogData |
+undefined>('storage')` carries the data the dialog takes and the result it
+closes with. The caller writes `dialogs.openDialog(STORAGE_DIALOG, { data })`
+and does not import the component; the compiler checks the data and the
+result against the key. The component names its key (`static readonly
+dialogKey`), reads its data and ref through it (`injectDialogData`,
+`injectDialogRef`), and is registered by a `provideStorageDialog()` beside
+it that `app.config.ts` calls. A key nobody registered throws by name when
+opened. A dialog opened only inside its own feature needs no key.
 
 Above both sits the shell, `src/app/shell/`: the composition root, the few
 files that know every feature at once. It hands them to the platform through

@@ -47,7 +47,7 @@
       "count": 7
     },
     "pmd/feature-order": {
-      "count": 7
+      "count": 3
     }
   },
   "src/app/features/dungeon/scenes/keeper-scene.ts": {
@@ -80,24 +80,9 @@
       "count": 1
     }
   },
-  "src/app/features/dungeon/ui/dialog/secret-bazaar-dialog/secret-bazaar-dialog.component.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
   "src/app/features/dungeon/ui/dialog/set-out-dialog/set-out-dialog.component.ts": {
     "pmd/feature-order": {
-      "count": 3
-    }
-  },
-  "src/app/features/dungeon/ui/hud/dungeon-ground-menu.component.ts": {
-    "pmd/feature-order": {
-      "count": 1
-    }
-  },
-  "src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts": {
-    "pmd/feature-order": {
-      "count": 1
+      "count": 2
     }
   },
   "src/app/features/home/scenes/plot.scene.ts": {
@@ -105,12 +90,7 @@
       "count": 4
     },
     "pmd/feature-order": {
-      "count": 12
-    }
-  },
-  "src/app/features/home/ui/home-editor/home-editor.component.ts": {
-    "pmd/feature-order": {
-      "count": 1
+      "count": 5
     }
   },
   "src/app/features/home/view-3d/camp/camp-3d-props.ts": {
@@ -175,7 +155,7 @@
   },
   "src/app/features/multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component.ts": {
     "pmd/feature-order": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/features/multiplayer/ui/dialog/world-roster/world-roster-dialog.component.ts": {
@@ -190,7 +170,7 @@
   },
   "src/app/features/restaurant/scenes/restaurant.scene.ts": {
     "pmd/feature-order": {
-      "count": 4
+      "count": 3
     }
   },
   "src/app/features/rhythm/scenes/club.scene.ts": {
@@ -253,7 +233,7 @@
   },
   "src/app/features/town/ui/hub-menu/hub-menu.component.ts": {
     "pmd/feature-order": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/shell/scenes/main-menu/main-menu.scene.ts": {
