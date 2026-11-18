@@ -6159,6 +6159,11 @@
                 "body": "Your game and your party’s stopped agreeing about this floor, and it could not be repaired automatically. Rejoin reloads the game and reconnects you to your party, on the floor they are on.",
                 "rejoin": "Rejoin",
                 "not-now": "Not now"
+            },
+            "log": {
+                "action-held": "The floor is catching up with the host. Nothing was spent: try again in a moment.",
+                "revive-unanswered": "{{name}}'s revive never reached the host. The {{item}} is back in your bag.",
+                "revive-unanswered-full": "{{name}}'s revive never reached the host, but your bag is too full to take the {{item}} back!"
             }
         },
         "settings": {

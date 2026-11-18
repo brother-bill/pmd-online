@@ -101,6 +101,7 @@ function screen(opts: { strikesViaHost?: boolean; catchingUp?: boolean; confused
         submitStrike: vi.fn(() => SEQ),
         abandonStrike: vi.fn(),
         strikesViaHost: () => opts.strikesViaHost ?? true,
+        dropsActions: () => false,
         isCatchingUp: () => opts.catchingUp ?? false,
         isHosting: () => false,
         hostResolvesCombat: () => false,

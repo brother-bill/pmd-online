@@ -482,7 +482,7 @@ describe('player wiki, the 2026-10-13 refresh', () => {
         for (const name of RANK_BADGE_GLYPH) expect(text).toContain(name);
     });
 
-    it('says the log is translated only while every dungeon.log key really is', () => {
+    it('says the log is wholly translated only while every dungeon.log key really is', () => {
         const flat = (node: unknown, prefix = ''): string[] =>
             typeof node === 'object' && node !== null
                 ? Object.entries(node).flatMap(([k, v]) => flat(v, `${prefix}${k}.`))
@@ -492,11 +492,17 @@ describe('player wiki, the 2026-10-13 refresh', () => {
         ) as { dungeon?: { log?: unknown } };
         const en = flat(enNode('dungeon.log'));
         expect(en.length).toBeGreaterThan(100);
-        for (const lang of ['es', 'ja']) {
+        const untranslated = ['es', 'ja'].flatMap(lang => {
             const keys = new Set(flat(pack(lang).dungeon?.log));
-            expect(en.filter(key => !keys.has(key)), lang).toEqual([]);
-        }
+            return en.filter(key => !keys.has(key));
+        });
         expect(prose('floors')).toMatch(/written in English, Spanish and Japanese/);
+        // A polish pass adds English rows only (owner, 2026-11-18), so the
+        // page may claim the whole log only while the packs bear it out.
+        if (untranslated.length > 0) {
+            expect(prose('floors')).toMatch(/A line added since the last translation pass shows in English/);
+        }
+        expect(prose('floors')).not.toMatch(/Every line of the log is written/);
     });
 
     it('lists trade categories from the trade table, every category once', () => {

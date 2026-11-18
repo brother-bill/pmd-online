@@ -154,6 +154,16 @@ export class DungeonPlayer {
      * run and every floor whose strikes resolve here.
      */
     public swingGate?: () => SwingGate;
+    /**
+     * Co-op (doc 55 §4.6), wired by the scene: true while the floor would
+     * drop an action instead of sending it (a desync and its resync, a
+     * history recovery, a handover, a cold join). A step is then refused
+     * like a wall bump: the leader turns, nothing is spent, and
+     * `onActionHeld` lets the scene say why. Unset is never held.
+     */
+    public actionsHeld?: () => boolean;
+    /** A step or swing `actionsHeld` (or `swingGate`) just refused. */
+    public onActionHeld?: () => void;
     private debugText?: Phaser.GameObjects.Text;
     private currentActionName: string | null = null;
 
@@ -320,6 +330,13 @@ export class DungeonPlayer {
             filter(() => !this.isMoving && !this.isAttacking), // Only process new movement when not already moving
             map(([input, _tick]) => {
                 this.updateDirection(input.dx, input.dy);
+
+                // The floor would drop this step (co-op recovery): turn, do
+                // not walk, and roll nothing — before confusion's draw.
+                if (this.actionsHeld?.()) {
+                    this.onActionHeld?.();
+                    return null;
+                }
 
                 // Confusion (doc 07 §1): the step goes somewhere else. Rolled
                 // here, before the tween starts, so the sprite and the grid
@@ -1476,6 +1493,7 @@ export class DungeonPlayer {
         const gate = this.swingGate?.() ?? 'swing';
         if (gate === 'refuse') {
             this.isAttacking = false;
+            if (this.actionsHeld?.()) this.onActionHeld?.();
             return;
         }
         this.isMoving = false;
