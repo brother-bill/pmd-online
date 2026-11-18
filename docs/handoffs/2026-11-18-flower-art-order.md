@@ -19,23 +19,23 @@ the white suppressor (`flower-genetics.ts`). Every table follows the same
 three rules the five shipped species follow:
 
 - **w = 0 is white**, whatever r and y say.
-- For **w = 1 or w = 2**, the colour is the grid below (rows r = 0, 1, 2;
+- For **w = 1 or w = 2**, the color is the grid below (rows r = 0, 1, 2;
   columns y = 0, 1, 2).
 - **`222` is the hybrid slot.** The grid's bottom-right cell is what `221`
   and `122`-style genotypes wear; only `222` itself wears the hybrid.
 
-At most four colours a species (white included), and the hybrid only at
+At most four colors a species (white included), and the hybrid only at
 `222`. Both are spec rules today (`flower-genetics.spec.ts`,
 `flower-species.config.spec.ts`).
 
-Two new colours are needed: **pink** (proposed tint `0xf09ac0`) and **green**
+Two new colors are needed: **pink** (proposed tint `0xf09ac0`) and **green**
 (`0x6fbf5a`). Each is one row in `FLOWER_COLOUR_TINT` plus
 `story.home.garden.colour.<colour>` in en.json.
 
 ### The breeds
 
 Silhouettes are for a plant drawn in a 32×32 frame at 16 to 24 px. Each one
-must read as itself from its outline alone, in one colour, because petals
+must read as itself from its outline alone, in one color, because petals
 are tinted (section 2).
 
 | # | id | Silhouette at 16–24 px | Why it is in a Mystery Dungeon world |
@@ -53,11 +53,11 @@ are tinted (section 2).
 | 11 | `lotus` | A flat pad on water with one cup bloom on it | Pond tiles; Lotad and Lombre |
 | 12 | `gracidea` | Low tuft, two small bow-shaped blooms | Shaymin's gratitude flower; the special one |
 
-### Colours and genotype tables
+### Colors and genotype tables
 
 Grid rows are r = 0, 1, 2; each row lists y = 0 / y = 1 / y = 2 (for w ≥ 1).
 
-| id | Colours (Ledger order) | Hybrid (`222`) | r = 0 | r = 1 | r = 2 |
+| id | Colors (Ledger order) | Hybrid (`222`) | r = 0 | r = 1 | r = 2 |
 |---|---|---|---|---|---|
 | `rose` | white, pink, red, blue | blue | white / white / pink | pink / pink / red | red / red / red |
 | `sunflower` | white, yellow, orange, red | red | white / yellow / yellow | orange / orange / yellow | orange / orange / orange |
@@ -75,12 +75,12 @@ Grid rows are r = 0, 1, 2; each row lists y = 0 / y = 1 / y = 2 (for w ≥ 1).
 Shop seed stock follows the shipped pattern: two shop beds per species carry
 `011` and `101` (opposite heterozygotes), a single-bed species carries `111`,
 and the Wild row carries `222`. Every table above passes the spec's rules for
-that stock (checked 2026-11-18: at most four colours, the hybrid at `222`
+that stock (checked 2026-11-18: at most four colors, the hybrid at `222`
 alone, no shop bed at `..0` or on the hybrid). One note: `011` shows WHITE on
-rose, cosmos, orchid and gracidea (yellow alone does not colour them). Give
+rose, cosmos, orchid and gracidea (yellow alone does not color them). Give
 rose, orchid and gracidea `021` and `101` as their two shop beds, and cosmos
 (whose r = 0 row is all white) `111` and `101`, so every shop bed reads as
-coloured on the shelf.
+colored on the shelf.
 
 ### First seed, and what is unusual
 
@@ -117,7 +117,7 @@ holding a clump about **16 px** across, 4 or 10 frames of sway
 (`animated-objects.config.ts`). **Style reference: `objects/Flowers_Town_3.Flip`**
 (the tulip, a 1×1 bed): its outline weight, palette and light direction are
 what a new strip should match. Today every stage is that bloom strip scaled
-down (`FLOWER_STAGE_DRAW`) and every colour is a whole-sprite tint
+down (`FLOWER_STAGE_DRAW`) and every color is a whole-sprite tint
 (`FLOWER_COLOUR_TINT`), which tints the stems too.
 
 ### The new strips (two per species)
@@ -126,21 +126,21 @@ Each species ships **two** strips with the same frame layout:
 
 | Strip | File | CDN key | What it holds |
 |---|---|---|---|
-| Base | `Flower_<Species>_Base.None.png` | `objects/Flower_<Species>_Base.None` | Soil, stem, leaves and the 1 px grey-purple outline, in full colour. Never tinted. |
-| Petals | `Flower_<Species>_Petals.None.png` | `objects/Flower_<Species>_Petals.None` | Only the petals, in a WHITE ramp (3 to 4 values from `#ffffff` to a light grey), on transparency. Tinted in code. |
+| Base | `Flower_<Species>_Base.None.png` | `objects/Flower_<Species>_Base.None` | Soil, stem, leaves and the 1 px gray-purple outline, in full color. Never tinted. |
+| Petals | `Flower_<Species>_Petals.None.png` | `objects/Flower_<Species>_Petals.None` | Only the petals, in a WHITE ramp (3 to 4 values from `#ffffff` to a light gray), on transparency. Tinted in code. |
 
 `<Species>` is the id with a capital first letter (`Flower_Rose_Base.None`).
 The spec holds this shape (`stageStrip` in `flower-species.config.spec.ts`).
 
 - **Frame size**: 32×32 px, plant drawn inside 16 to 24 px of it,
-  bottom-centred with its feet on row 28 (PMDO pads object frames, and the
+  bottom-centered with its feet on row 28 (PMDO pads object frames, and the
   renderer anchors the bed's bottom edge).
 - **Frame order** (`FLOWER_STRIP_FRAMES`): frame 0 `seed`, 1 `sprout`,
   2 `bud`, 3 `bloom`, 4 `wilted`. One frame each: 160×32 px a strip.
 - **Seed**: a soil mound with one visible seed. **Sprout**: two leaves.
   **Bud**: the full stem with a closed head (petals strip: a small closed
   tip). **Bloom**: the full plant. **Wilted**: the bloom drooping, petals
-  fewer. The code still greys the wilt (`FlowerLook.tint`), so draw its
+  fewer. The code still grays the wilt (`FlowerLook.tint`), so draw its
   petals white like the rest.
 - **No sway frames.** The sway is code (`BALANCE` ambient `flower` motion);
   `.None` because the plant is not mirrored per frame.
@@ -172,7 +172,7 @@ slots (`flower_<species>_<stage>` for 5 species × 5 stages, all
 | `flower_sprout` | 1 | All species | Two leaves on a short stem. |
 | `flower_<species>_bloom` | 17 | One per species | The full plant. |
 | bud | 0 | Uses the bloom | Code scales the `head` node to 0.4 and closes it (petals scaled toward the head's pivot). |
-| wilted | 0 | Uses the bloom | Code rotates the `head` node 35° forward and down about its pivot, and greys the petal tint (the 2D `FlowerLook.tint` already is). |
+| wilted | 0 | Uses the bloom | Code rotates the `head` node 35° forward and down about its pivot, and grays the petal tint (the 2D `FlowerLook.tint` already is). |
 
 So: **2 shared + 17 blooms**. For the five shipped species that is
 `flower_seed`, `flower_sprout` and `flower_{daisy,tulip,pansy,hibiscus,lily}_bloom`;
@@ -181,14 +181,14 @@ their 20 other slots retire.
 ### What every bloom model must have
 
 - **Named meshes** (the code finds them by name, case-sensitive):
-  - `petals`: every petal, one mesh, material base colour WHITE (or a
-    white-to-light-grey texture). Code multiplies it by the colour's tint,
+  - `petals`: every petal, one mesh, material base color WHITE (or a
+    white-to-light-gray texture). Code multiplies it by the color's tint,
     exactly as the 2D petals strip. Nothing else may be in this mesh.
-  - `stem` and `leaves`: full colour, never tinted.
-  - A node `head` holding `petals` (and the flower centre if it has one),
+  - `stem` and `leaves`: full color, never tinted.
+  - A node `head` holding `petals` (and the flower center if it has one),
     its pivot at the base of the flower head. Bud and wilted pose this node.
   - The lotus: a `pad` mesh for the water pad, untinted.
-- **Size**: author ONE plant, centred on the origin, standing in a box about
+- **Size**: author ONE plant, centered on the origin, standing in a box about
   1.0 × 1.0 units across and 0.8 to 1.6 tall (sunflower the tallest, lotus
   and gracidea the lowest). The registry row's `scale` takes it to camp
   units: one plant is 0.5 world units across, one cell (`CAMP_3D.worldPerPx`

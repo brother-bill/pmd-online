@@ -217,7 +217,7 @@ with an Object-only build for furniture (ticket D5 makes that the default).
 plot (never `gameplayRng`), every number in `BALANCE.gardenV2`. Decisions and
 the wiring still to do: `docs/handoffs/2026-11-18-flower-growing-v2.md`.
 
-- **A species is one row** (`flower-species.config.ts`): colours, its 27-row
+- **A species is one row** (`flower-species.config.ts`): colors, its 27-row
   table, hybrid, beds and seed stock, seed and Wild rows, how its first seed
   is found, stage strips and model slots. `FlowerSpecies` is the table's
   keys; `flower-species.config.spec.ts` fails a row missing any part.

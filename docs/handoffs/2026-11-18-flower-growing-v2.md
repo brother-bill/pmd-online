@@ -16,7 +16,7 @@ answers `unavailable` and changes nothing, so nothing half-works in play.
 
 | File | What |
 |---|---|
-| `shared/config/flower-species.config.ts` (new) | One row per species: colours, 27-row table, hybrid, beds and seed stock, seed row, Wild row, `firstSeed`, `stageStrip`, model slots. The tables moved here from `balance.config.ts`. |
+| `shared/config/flower-species.config.ts` (new) | One row per species: colors, 27-row table, hybrid, beds and seed stock, seed row, Wild row, `firstSeed`, `stageStrip`, model slots. The tables moved here from `balance.config.ts`. |
 | `shared/config/flower-genetics.ts` | `FlowerSpecies` and `FlowerColour` are now the keys of their tables; every lookup reads the rows. Item ids (`SHOVEL_ITEM_ID`, `COMPOST_ITEM_ID`, …, `bloomItemId`), the radiant mark (`RADIANT_MARK`, `lociOf`, `isGenotype`, `isRadiantGenes`). |
 | `shared/config/balance.config.ts` | `BALANCE.gardenV2`: every v2 number (cans, visitors, cap, radiant, weeds, compost, helpers, seasons, seed bags). `flowerCrossPollination` is gone (it is the rows now). |
 | `shared/lib/garden/garden-tend.ts` (new) | Cans, seasons, resident helpers, the breed-chance sum and cap, the radiant chain test, and the clamp for the record's v2 fields. |
@@ -28,7 +28,7 @@ answers `unavailable` and changes nothing, so nothing half-works in play.
 | `scripts/validate-story-keys.ts` | Reads species and Wild rows off `flower-species.config.ts` instead of a hand list. |
 | `public/i18n/en.json` | `story.home.garden.roll.{helped,weeds,honey,radiant}`, `.verb.*`, `.done.*`, `.radiant`, `.refused.*` (English only, owner rule). |
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Moving a flower.** With a Shovel, a flower is dug up whole: genes,
   stage, water stamp, birth day and instance id all go with it, so a
@@ -46,7 +46,7 @@ answers `unavailable` and changes nothing, so nothing half-works in play.
   adds 0.1 and is the radiant chain's first link. The bag's best can is used.
 - **Friends** who water add 0.1 each (two at most) to that flower's chance
   tonight. The visitor never writes: the owner's client applies it.
-- **Radiant** is a trait, not a colour: a hybrid-genotype (`222`) bloom of a
+- **Radiant** is a trait, not a color: a hybrid-genotype (`222`) bloom of a
   species that has a hybrid, watered with the Gold can, that breeds or
   clones that night gives a radiant seed 20% of the time. It rides `genes`
   as a `+` suffix (`'222+'`), the one field the wire already carries, so no
@@ -107,19 +107,19 @@ answers `unavailable` and changes nothing, so nothing half-works in play.
 6. **Item rows** (`shared/config/item-registry.ts`): `bloom_white`,
    `bloom_yellow`, `bloom_red`, `bloom_orange`, `bloom_gold`, `bloom_purple`,
    `bloom_blue`, `bloom_black` (and `bloom_pink`, `bloom_green` with the new
-   colours), `compost`, `lucky_clover`, `honey` (materials), and the tools
+   colors), `compost`, `lucky_clover`, `honey` (materials), and the tools
    `watering_can_copper` and `watering_can_gold` (on `gardenShelf()` after the
    plain can, or crafted). The service starts granting each the moment its
    row exists.
 7. **Crafting recipes** (the crafting ticket, `craft-recipes.config.ts`):
-   - Bouquet (decor): 5 blooms of any colours + 1 String.
+   - Bouquet (decor): 5 blooms of any colors + 1 String.
    - Flower Crown (wardrobe): 4 blooms + 2 Plant Fiber.
    - Wreath (wall decor): 6 blooms + 3 Twigs.
    - Compost: 3 Plant Fiber + 1 berry (a fishing junk berry or any).
    - Copper Watering Can: Watering Can + 3 Copper Ore + Hammer.
    - Gold Watering Can: Copper Watering Can + 2 Gold Nugget + Hammer.
    - Lucky Charm (a trinket): 1 Lucky Clover + 1 String.
-   Blooms are by colour so a recipe can ask for "3 red blooms".
+   Blooms are by color so a recipe can ask for "3 red blooms".
 8. **2D drawing** (`features/home/scenes/placed-props.ts`): draw a sparkle
    when `FlowerLook.radiant`, and draw `row.stageStrip` (base, then tinted
    petals, frame `FLOWER_STRIP_FRAMES.indexOf(stage)`) when a row has one.
@@ -131,7 +131,7 @@ answers `unavailable` and changes nothing, so nothing half-works in play.
    `flowerModelId` and the rows' `models` together.
 10. **Team Log Ledger** (`features/story/ui/dialog/team-log-dialog`): show
     `rec.radiant` per species (a "Radiant" mark, `story.home.garden.radiant`,
-    in words, not colour alone) and a seed bag list.
+    in words, not color alone) and a seed bag list.
 11. **Wiki** (`features/wiki/wiki.content.ts`): it reads `FLOWER_SPECIES_DEFS`
     and still compiles. Add the v2 mechanics to the garden page (typed
     English).
