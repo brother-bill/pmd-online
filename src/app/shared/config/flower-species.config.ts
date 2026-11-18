@@ -1,6 +1,4 @@
 
-import type { ThemeTag } from './dungeon-registry';
-
 /**
  * Flower species, one ROW each (doc 31 §2.1 and its v2 section, "Species are
  * table rows").
@@ -317,7 +315,9 @@ const GRACIDEA_TABLE: Record<string, FlowerColour> = {
  *
  *  - `shop`: its beds are on the Wares counter at the `decor` price band
  *    (`BALANCE.furniturePriceBand.decor`, set on the furniture rows).
- *  - `dungeon`: a seed in the haul of a dungeon whose theme is `theme`.
+ *  - `dungeon`: a seed in the haul of a dungeon whose theme is `theme`, a
+ *    `ThemeTag` (`dungeon-registry.ts`; a string here, since importing that
+ *    file would close an import cycle through `balance.config.ts`).
  *  - `fishing`: a seed on the line at the pond.
  *  - `resident`: a gift from a resident of `species` (`'grass'` = any
  *    Grass-type resident).
@@ -331,7 +331,7 @@ const GRACIDEA_TABLE: Record<string, FlowerColour> = {
  */
 export type FlowerFirstSeed =
     | { readonly kind: 'shop' }
-    | { readonly kind: 'dungeon'; readonly theme: ThemeTag }
+    | { readonly kind: 'dungeon'; readonly theme: string }
     | { readonly kind: 'fishing' }
     | { readonly kind: 'resident'; readonly species: string }
     | { readonly kind: 'story'; readonly act: number };

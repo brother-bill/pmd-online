@@ -15,6 +15,7 @@ import {
 } from './flower-genetics';
 import { FLOWER_MODEL_STAGES, MODEL_REGISTRY, flowerModelId, gardenModelIds } from './model-registry';
 import { FURNITURE_REGISTRY } from './furniture-registry';
+import { DUNGEON_REGISTRY } from './dungeon-registry';
 
 /**
  * A species is ONE row (doc 31 §2.4, owner 2026-11-18). This spec is what
@@ -70,6 +71,9 @@ describe('flower species rows (doc 31 §2.4: a species is a table row)', () => {
             lotus: { kind: 'fishing' },
             gracidea: { kind: 'story', act: 3 },
         });
+        // A dungeon first seed names a theme some dungeon really has.
+        const themes = new Set(DUNGEON_REGISTRY.flatMap(dungeon => dungeon.themeTags));
+        for (const [id, row] of ROWS) if (row.firstSeed.kind === 'dungeon') expect(themes, id).toContain(row.firstSeed.theme);
     });
 
     for (const [key, row] of ROWS) {
