@@ -5,8 +5,10 @@ import {
     dojoTicketsFor,
     earnDojoTickets,
     emptyDojoRecord,
+    recordSparGame,
     refundDojoTickets,
     sparOutcome,
+    sparTally,
     spendDojoTickets,
     ticketsEarnableToday,
 } from './dojo-tickets';
@@ -226,5 +228,35 @@ describe('what a bout pays (owner decision 2026-09-28, doc 25 §5.3)', () => {
         expect(last.granted).toBe(BALANCE.dojoTicketCapPerDay - 11);
         expect(last.capped).toBe(BALANCE.dojoTicketsPerWin - (BALANCE.dojoTicketCapPerDay - 11));
         expect(last.record.tickets).toBe(BALANCE.dojoTicketCapPerDay);
+    });
+});
+
+describe('the spar record (doc 25 §4.6)', () => {
+    it('starts at no games', () => {
+        expect(sparTally(emptyDojoRecord())).toEqual({ wins: 0, losses: 0, draws: 0 });
+    });
+
+    it('reads an old save with no tally, or a malformed one, as 0', () => {
+        const { spar: _none, ...old } = emptyDojoRecord();
+        expect(sparTally(old)).toEqual({ wins: 0, losses: 0, draws: 0 });
+        const odd = { spar: { wins: 2, losses: -1, draws: 1.5 } } as unknown as PmdDojoRecord;
+        expect(sparTally(odd)).toEqual({ wins: 2, losses: 0, draws: 0 });
+        expect(sparTally({ spar: { wins: '3' } } as unknown as PmdDojoRecord).wins).toBe(0);
+    });
+
+    it('counts each outcome in its own column and leaves the rest of the record alone', () => {
+        const before = { ...emptyDojoRecord(), tickets: 4 };
+        let record = recordSparGame(before, 'win');
+        record = recordSparGame(record, 'win');
+        record = recordSparGame(record, 'loss');
+        record = recordSparGame(record, 'draw');
+        expect(sparTally(record)).toEqual({ wins: 2, losses: 1, draws: 1 });
+        expect(record.tickets).toBe(4);
+        expect(sparTally(before)).toEqual({ wins: 0, losses: 0, draws: 0 });
+    });
+
+    it('starts an old save\'s tally from 0 on its first game', () => {
+        const { spar: _none, ...old } = emptyDojoRecord();
+        expect(recordSparGame(old, 'loss').spar).toEqual({ wins: 0, losses: 1, draws: 0 });
     });
 });

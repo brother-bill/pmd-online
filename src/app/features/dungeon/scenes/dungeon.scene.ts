@@ -2705,7 +2705,8 @@ export class DungeonScene extends BaseScene {
     /**
      * Pay one spar game from OUR side (owner's call, 2026-09-28): a win
      * `dojoTicketsPerWin`, a loss or a draw `dojoTicketsPerLoss`, all under
-     * the one daily cap the mazes earn into. Every client pays only itself —
+     * the one daily cap the mazes earn into, and the game counts on our spar
+     * record (wins, losses, draws). Every client pays only itself —
      * tickets are a local ledger — and a spectator fought nothing, so is
      * paid nothing. The forfeiter is never here: `leaveSparArena` drops this
      * callback before it forfeits, so walking out pays nothing, as in a maze.
@@ -2720,7 +2721,7 @@ export class DungeonScene extends BaseScene {
         if (this.sparPaidGame === key) return undefined;
         this.sparPaidGame = key;
         try {
-            return await this.townRecords.recordDojoOutcome(
+            return await this.townRecords.recordSparOutcome(
                 sparOutcome(result.winnerTeam, this.floorSync.myTeam()),
             );
         } catch (error) {

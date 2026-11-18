@@ -3634,7 +3634,13 @@
                 "about": "About the ladder"
             },
             "spar": {
-                "empty": "The mats are empty."
+                "empty": "No spar games on your record yet.",
+                "start": "Sparring starts from Play Together: seat your party in its Spar tab.",
+                "record": "Your spar record",
+                "wins": "Wins",
+                "losses": "Losses",
+                "draws": "Draws",
+                "claimed": "Each fighter counts their own games on their own save, so this record is claimed, not ranked."
             },
             "belts": {
                 "lede": "Marowak sweeps the honor wall every morning. Most of it is blank.",
