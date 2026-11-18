@@ -22,6 +22,21 @@ const readPack = (lang: string) =>
     JSON.parse(readFileSync(join(ROOT, `public/i18n/${lang}.json`), 'utf8')) as Pack;
 const PACKS = { en: readPack('en'), es: readPack('es'), ja: readPack('ja') };
 
+/**
+ * Chips named in English only, by the owner's rule for the 2026-11-18 polish
+ * pass (es and ja are the translation pass's to fill; until then they fall
+ * back to English). A type leaves this list the day its es and ja rows land.
+ */
+const AWAITING_TRANSLATION: ReadonlySet<StatusType> = new Set<StatusType>([
+    'enduring',
+    'focusEnergy',
+    'aquaRing',
+    'wish',
+    'sureShot',
+    'luckyChant',
+    'followMe',
+]);
+
 function resolve(pack: Pack, key: string): unknown {
     let node: unknown = pack;
     for (const part of key.split('.')) {
@@ -35,7 +50,7 @@ const TYPES = Object.keys(STATUS_META) as StatusType[];
 
 describe('status names', () => {
     it('covers every status in STATUS_META', () => {
-        expect(TYPES).toHaveLength(40);
+        expect(TYPES).toHaveLength(47);
         expect([...STATUS_NAME_TYPES].sort()).toEqual([...TYPES].sort());
     });
 
@@ -45,6 +60,7 @@ describe('status names', () => {
 
     it.each(Object.keys(PACKS) as (keyof typeof PACKS)[])('has a non-empty %s row for every status', lang => {
         const missing = TYPES.filter(type => {
+            if (lang !== 'en' && AWAITING_TRANSLATION.has(type)) return false;
             const row = resolve(PACKS[lang], statusNameKey(type));
             return typeof row !== 'string' || row.trim() === '';
         });
@@ -59,6 +75,15 @@ describe('status names', () => {
     it.each(['es', 'ja'] as const)('no %s row is its own key', lang => {
         const raw = TYPES.filter(type => resolve(PACKS[lang], statusNameKey(type)) === statusNameKey(type));
         expect(raw).toEqual([]);
+    });
+
+    it('awaits translation only for statuses that are still missing a row', () => {
+        const translated = [...AWAITING_TRANSLATION].filter(
+            type =>
+                typeof resolve(PACKS.es, statusNameKey(type)) === 'string' &&
+                typeof resolve(PACKS.ja, statusNameKey(type)) === 'string',
+        );
+        expect(translated).toEqual([]);
     });
 
     it('statusName resolves through the translator it is handed', () => {

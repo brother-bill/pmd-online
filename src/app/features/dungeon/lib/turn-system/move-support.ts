@@ -26,10 +26,14 @@ export const WEATHER_SETTING_MOVES: Record<string, WeatherType> = {
  * learnset and then shrug in the log.
  *
  * The whole protect family collapses onto one state, which is what PMD does
- * too — Detect and King's Shield are Protect with a different animation.
+ * too — Detect and King's Shield are Protect with a different animation, and
+ * so are the later guards (Obstruct, Silk Trap, Burning Bulwark, Max Guard):
+ * none of them is in a Mystery Dungeon game, and their contact punishments
+ * are a mainline flourish on the same block.
  * Deliberately NOT here: Barrier / Iron Defense / Amnesia, which are stat
  * stages the resolver already applies, and the guard-the-side moves
- * (Quick Guard, Wide Guard, Crafty Shield) — PMD has no side to guard.
+ * (Quick Guard, Wide Guard, Crafty Shield) — PMD has no side to guard
+ * (WITHHELD_MOVE_REASONS).
  */
 export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
     Protect: 'protect',
@@ -37,6 +41,10 @@ export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
     "King's Shield": 'protect',
     'Spiky Shield': 'protect',
     'Baneful Bunker': 'protect',
+    Obstruct: 'protect',
+    'Silk Trap': 'protect',
+    'Burning Bulwark': 'protect',
+    'Max Guard': 'protect',
     Reflect: 'reflect',
     'Light Screen': 'lightScreen',
     Safeguard: 'safeguard',
@@ -154,6 +162,18 @@ export const MOVE_INFLICTED_STATUSES: Readonly<Record<string, StatusType>> = {
     Smokescreen: 'whiffer',
     'Worry Seed': 'sleepless',
     Uproar: 'sleepless',
+    // Dungeon moves 1/2: the same shape, cast on the user or its team. The
+    // dex keeps each of these in a hook or a side/slot condition we do not
+    // run, and EoS gives each a status of its own:
+    //  - Lock-On and Mind Reader give the USER Sure Shot (the dex aims them
+    //    at the foe; the canon range table already files them as the user).
+    //  - Lucky Chant gives the team in the room Lucky Chant.
+    //  - Wish gives the user Wish, a raised natural recovery — not the
+    //    mainline's delayed heal a turn later.
+    'Lock-On': 'sureShot',
+    'Mind Reader': 'sureShot',
+    'Lucky Chant': 'luckyChant',
+    Wish: 'wish',
 };
 
 /** Uproar, named for the enemy AI, which has no model for a room-wide wake. */
@@ -176,6 +196,197 @@ export const BIDE_MOVE = 'Bide';
 export const BEAT_UP_MOVE = 'Beat Up';
 export const FLING_MOVE = 'Fling';
 export const COMEUPPANCE_MOVE = 'Comeuppance';
+
+/**
+ * Dungeon moves 1/2: the self and team moves whose effect the dex keeps in
+ * an `onHit`, a `condition` or a side condition we do not run. Like every
+ * table above, each is the single source of truth: the resolver branches on
+ * exactly these names, `isMoveImplemented` whitelists exactly these names,
+ * and the enemy AI reads them from here. Where a move is in Explorers of
+ * Sky its numbers are EoS's (Bulbapedia, "Pokémon Mystery Dungeon series");
+ * where it is not, the mainline effect is the base.
+ */
+
+/**
+ * Stat stages these moves raise, in the dex's own `boosts` shape so each
+ * drops straight into `applyStatStages` (Speed moves the travel level, as
+ * every Speed change does). One EoS level is one mainline stage.
+ *
+ *  - Stockpile: +1 Defense and Sp. Def per stock (EoS), on top of the stock
+ *    it stores for Spit Up and Swallow.
+ *  - Tailwind: the team in the room +1 travel speed (EoS).
+ *  - Helping Hand: the room's teammates, not the user, +1 Attack and
+ *    Sp. Atk (EoS).
+ *  - Take Heart: +1 Sp. Atk and Sp. Def, and its user's afflictions cured
+ *    (TEAM_CURE_MOVES).
+ *  - Gear Up, Magnetic Flux: only a Plus or Minus holder (PLUS_MINUS_MOVES).
+ *    Magnetic Flux is +2 each, Super Mystery Dungeon's "sharply".
+ */
+export const MOVE_BOOSTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+    Stockpile: { def: 1, spd: 1 },
+    Tailwind: { spe: 1 },
+    'Helping Hand': { atk: 1, spa: 1 },
+    'Take Heart': { spa: 1, spd: 1 },
+    'Gear Up': { atk: 1, spa: 1 },
+    'Magnetic Flux': { def: 2, spd: 2 },
+};
+
+/** The MOVE_BOOSTS rows that reach only a Pokémon with Plus or Minus. */
+export const PLUS_MINUS_MOVES: ReadonlySet<string> = new Set(['Gear Up', 'Magnetic Flux']);
+
+/**
+ * Acupressure (EoS): each Pokémon it reaches gets +2 in ONE of Attack,
+ * Defense, Sp. Atk and Sp. Def, rolled per Pokémon among the four that are
+ * not already at the top. All four maxed is a failure.
+ */
+export const ACUPRESSURE_MOVE = 'Acupressure';
+export const ACUPRESSURE_STATS: readonly string[] = ['atk', 'def', 'spa', 'spd'];
+export const ACUPRESSURE_STAGES = 2;
+
+/** Power Trick (EoS): the user's Attack and Defense stages trade places. */
+export const POWER_TRICK_MOVE = 'Power Trick';
+
+/**
+ * Belly Drum (EoS): Attack to the top stage, Belly down to 1; no effect at a
+ * Belly of 1 or less. A body with no Belly (only the team has one) pays the
+ * mainline price in HP instead (`BALANCE.bellyDrumHpFraction`).
+ */
+export const BELLY_DRUM_MOVE = 'Belly Drum';
+
+/**
+ * Moves that cure every AFFLICTION of each Pokémon they reach
+ * (`StatusEngine.cureAfflictions`): Heal Bell, Aromatherapy and Refresh on
+ * the team in the room (EoS), Take Heart on its user, Jungle Healing and
+ * Lunar Blessing on the team beside their heal (no PMD counterpart).
+ * Healing Wish cures as well, in its own branch (HEALING_WISH_MOVE).
+ */
+export const TEAM_CURE_MOVES: ReadonlySet<string> = new Set([
+    'Refresh',
+    'Heal Bell',
+    'Aromatherapy',
+    'Take Heart',
+    'Jungle Healing',
+    'Lunar Blessing',
+]);
+
+/**
+ * How a heal the dex keeps in an `onHit` is sized:
+ *  - `fraction`: a share of the target's max HP, with a larger share in a
+ *    sandstorm for Shore Up (mainline).
+ *  - `weather`: Explorers of Sky's fixed HP by the floor's weather
+ *    (`BALANCE.weatherHealHp`) — Moonlight, Morning Sun, Synthesis.
+ *  - `stockpile`: Swallow, by the stocks it spends (`BALANCE.swallowHealHp`);
+ *    no stocks is a failure.
+ */
+export type MoveHealRule =
+    | { kind: 'fraction'; num: number; den: number; sandstorm?: readonly [number, number] }
+    | { kind: 'weather' }
+    | { kind: 'stockpile' };
+
+/**
+ * The heals. Heal Pulse is Gates to Infinity's 25% (its first PMD game);
+ * Floral Healing, Jungle Healing, Lunar Blessing and Shore Up are in no PMD
+ * game and keep the mainline share. Moonlight and Morning Sun reach the team
+ * on the whole floor (EoS), which `RangeResolver` answers for a floor-wide
+ * `party` range.
+ */
+export const MOVE_HEALS: Readonly<Record<string, MoveHealRule>> = {
+    'Heal Pulse': { kind: 'fraction', num: 1, den: 4 },
+    'Floral Healing': { kind: 'fraction', num: 1, den: 2 },
+    'Jungle Healing': { kind: 'fraction', num: 1, den: 4 },
+    'Lunar Blessing': { kind: 'fraction', num: 1, den: 4 },
+    'Shore Up': { kind: 'fraction', num: 1, den: 2, sandstorm: [2, 3] },
+    Moonlight: { kind: 'weather' },
+    'Morning Sun': { kind: 'weather' },
+    Synthesis: { kind: 'weather' },
+    Swallow: { kind: 'stockpile' },
+};
+
+/**
+ * Healing Wish (EoS): the user's teammates in the room are restored to full
+ * HP and cured, then the user drops to 1 HP. With no teammate in reach it
+ * fails and costs nothing. Branched by name because the canon range is the
+ * team INCLUDING the user, and the user is the one body it does not heal.
+ */
+export const HEALING_WISH_MOVE = 'Healing Wish';
+
+/**
+ * Aurora Veil (Rescue Team DX, its one PMD game): the team in the room is
+ * screened against every move — this engine's Reflect AND Light Screen —
+ * and it fails unless the floor's weather is Hail (or Snow, Hail's
+ * successor).
+ */
+export const AURORA_VEIL_MOVE = 'Aurora Veil';
+
+/**
+ * Shed Tail: Substitute's decoy (DECOY_MOVE) for half the user's HP. The
+ * mainline switch-out has no dungeon meaning; the body it leaves is the
+ * whole of the move here. Not enough HP to pay is a failure.
+ */
+export const SHED_TAIL_MOVE = 'Shed Tail';
+
+/**
+ * Grudge (EoS): a Grudge for the rest of the floor — if the user faints,
+ * the move that knocked it out loses all its PP. It is the Grudge Trap's
+ * flag (`EntityStats.grudge`), which the engine already settles when the
+ * user falls and clears on the next floor.
+ */
+export const GRUDGE_MOVE = 'Grudge';
+
+/** Teleport (EoS): the user warps somewhere else on the floor (`warpEntity`). */
+export const TELEPORT_MOVE = 'Teleport';
+
+/**
+ * The self and team moves still withheld, each with why (dungeon moves 1/2).
+ * A move here is never offered; the wiki lists the gap from the same check.
+ * The foe-facing withheld moves are the second half's, and not listed here.
+ */
+export const WITHHELD_MOVE_REASONS: Readonly<Record<string, string>> = {
+    'Quick Guard': 'Guards a battle side against priority moves; a dungeon has no sides or priority.',
+    'Wide Guard': 'Guards a battle side against spread moves; a dungeon has no sides to guard.',
+    'Crafty Shield': 'Guards a battle side against status moves; a dungeon has no sides to guard.',
+    'Mat Block': 'A first-turn side guard; a dungeon has no first turn or sides.',
+    'Happy Hour': 'Doubles prize money after a battle; a dungeon pays no prize money.',
+    Celebrate: 'Does nothing at all, by design; offering it would be a wasted move slot.',
+    'Ally Switch': 'Swaps battle positions with a partner; needs a swap-places action the resolver does not have.',
+    'After You': 'Moves a target up the battle turn order; a dungeon turn has no such order.',
+    'Baton Pass': 'EoS swaps places with each Pokémon in the room in turn; no chained swap is built.',
+    'Revival Blessing': 'Revives a fainted party member; a fainted teammate leaves the floor.',
+    'Lunar Dance': 'EoS restores every teammate PP too; a teammate PP refill has no co-op wire field.',
+    'Stuff Cheeks': 'Eats the held Berry; held-Berry eating from a move is not built.',
+    Recycle: 'EoS repairs Used TMs, an item this game does not have.',
+    'Tidy Up': 'Its clearing of hazards and decoys has no dungeon rule.',
+    'Dragon Cheer': 'Raises allies one critical stage; the engine has no critical stages, only Focus Energy.',
+    Assist: 'Calls another move; calling a move from inside a move is not built.',
+    Metronome: 'Calls a random move; calling a move from inside a move is not built.',
+    Copycat: 'Calls the foe’s last move; calling a move from inside a move is not built.',
+    'Sleep Talk': 'Calls one of its moves while asleep; calling a move from inside a move is not built.',
+    'Nature Power': 'Calls a terrain move; calling a move from inside a move is not built.',
+    'Mirror Move': 'EoS bounces moves back at their user; move reflection is not built.',
+    'Magic Coat': 'EoS reflects status moves back; move reflection is not built.',
+    Snatch: 'EoS steals the floor’s self moves; move stealing is not built.',
+    'Conversion 2': 'EoS retypes the user against each hit; live type changes are not built.',
+    Conversion: 'Changes the user’s type; live type changes are not built.',
+    Camouflage: 'Changes the user’s type to the terrain’s; live type changes are not built.',
+    Splash: 'EoS hops to a random adjacent tile; a hop with collision damage is not built.',
+    'Destiny Bond': 'EoS links the ENEMY in front; a foe-facing move, left to the second half.',
+    Imprison: 'EoS pauses the enemies on the floor; a foe-facing move, left to the second half.',
+};
+
+/** Every name dungeon moves 1/2 branches on, for `isMoveImplemented`. */
+const SELF_AND_TEAM_MOVES: ReadonlySet<string> = new Set([
+    ...Object.keys(MOVE_BOOSTS),
+    ...TEAM_CURE_MOVES,
+    ...Object.keys(MOVE_HEALS),
+    ACUPRESSURE_MOVE,
+    POWER_TRICK_MOVE,
+    BELLY_DRUM_MOVE,
+    HEALING_WISH_MOVE,
+    AURORA_VEIL_MOVE,
+    SHED_TAIL_MOVE,
+    GRUDGE_MOVE,
+    TELEPORT_MOVE,
+]);
 
 /**
  * Non-Ghost Curse's mainline spread, in the dex's own `boosts` shape so it
@@ -201,8 +412,11 @@ export const NON_GHOST_CURSE_BOOSTS: Record<string, number> = { atk: 1, def: 1, 
  *    grant one of the defensive states (DEFENSIVE_STATUS_MOVES), or they are
  *    one of the four moves the dex can't describe (CURSE_MOVE, DECOY_MOVE,
  *    PERISH_SONG_MOVE, NAPPING_MOVE), or they inflict a status the dex
- *    does not describe (MOVE_INFLICTED_STATUSES). Hazards, cures,
- *    side-wide buffs and the like are still not modelled → still blocked.
+ *    does not describe (MOVE_INFLICTED_STATUSES), or they are one of the
+ *    self and team moves dungeon moves 1/2 tabled (MOVE_BOOSTS,
+ *    TEAM_CURE_MOVES, MOVE_HEALS and the names beside them). Hazards,
+ *    side guards, move-callers and the moves in WITHHELD_MOVE_REASONS are
+ *    still not modelled → still blocked.
  *
  * Runtime keeps its own honesty net for legacy saved movesets: an
  * unimplemented status move that still reaches the resolver prints
@@ -217,6 +431,8 @@ export function isMoveImplemented(moveName: string, genNum = 9): boolean {
     if (moveName === CURSE_MOVE || moveName === DECOY_MOVE) return true;
     if (moveName === PERISH_SONG_MOVE || moveName === NAPPING_MOVE) return true;
     if (MOVE_INFLICTED_STATUSES[moveName]) return true;
+    if (WITHHELD_MOVE_REASONS[moveName] !== undefined) return false;
+    if (SELF_AND_TEAM_MOVES.has(moveName)) return true;
     return !!(
         move.boosts ||
         (move.status && mapDexStatus(String(move.status))) ||

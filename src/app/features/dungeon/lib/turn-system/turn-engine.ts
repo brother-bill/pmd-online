@@ -70,6 +70,7 @@ import {
     tauntBlocksMove,
     terrifiedBlocksMove,
     tormentBlocksMove,
+    wishRegenPerTurn,
 } from './status-engine';
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
 import { DEFAULT_PMD_STAT_STAGES, getPMDSpecies, getPMDAbilityMechanic, getPMDMove } from '../../../../shared/lib/pokemon-data';
@@ -130,7 +131,7 @@ import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
 import { alliesFrontToBack } from './ally-order';
-import { entityRef, logLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
+import { entityRef, logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
@@ -2993,6 +2994,7 @@ export class TurnEngine implements TurnEngineContext {
                 moveLinks: this.getMoveLinks(),
                 charging: action.chargedRelease ? moveName : undefined,
                 movePp: this.ppTracker.getMoveSlotsForEntity(adapter.id),
+                belly: this.store.belly(),
             }),
             hitDelayMs,
             animMs: Math.round(adapter.getAttackAnimMs?.() ?? 0),
@@ -3211,6 +3213,18 @@ export class TurnEngine implements TurnEngineContext {
                 (damagingWeather && !weatherImmune(member)) ||
                 (member.isPlayer && this.playerAttackedThisTurn);
             if (paused) continue;
+
+            // Wish (EoS): natural recovery becomes a share of max HP every
+            // turn while it holds, in place of the 1 HP a cadence below. The
+            // pauses above still hold it — Wish raises the rate, it does not
+            // heal through a poison.
+            const wished = wishRegenPerTurn(member);
+            if (wished > 0) {
+                this.regenCounters.delete(member.id);
+                member.stats.hp = Math.min(member.stats.maxHp, member.stats.hp + wished);
+                healed = true;
+                continue;
+            }
 
             // Quick Healer IQ halves the regen interval (recovery doubled);
             // Rain Dish scales it again while its weather holds. Both are
@@ -4867,6 +4881,35 @@ export class TurnEngine implements TurnEngineContext {
         this.store.addDamageTrace(trace);
     }
 
+    /** TurnEngineContext: the team cures' half (`StatusEngine.cureAfflictions`). */
+    cureAfflictions(target: DungeonEntity, addMessage?: AddMessage): StatusType[] {
+        return this.statusEngine.cureAfflictions(
+            target,
+            addMessage ?? ((key, params) => this.addMessage(key, params)),
+        );
+    }
+
+    /** TurnEngineContext: a replicated cure, one status by name. */
+    cureStatusOnEntity(target: DungeonEntity, status: StatusType): boolean {
+        return this.statusEngine.cure(target, status, (key, params) => this.addMessage(key, params));
+    }
+
+    /**
+     * TurnEngineContext: Belly Drum's price. The Belly is the TEAM's — one
+     * number in the store — so the leader and a local ally both pay from it;
+     * a wild Pokémon, a peer's mirror or an escort carries none here.
+     */
+    payBelly(entity: DungeonEntity, keep: number): 'paid' | 'short' | 'none' {
+        const local =
+            entity === this.playerAdapter ||
+            (entity.isAlly && !entity.isRemotePeer && !entity.isDecoy && !entity.id.startsWith('escort-'));
+        if (!local) return 'none';
+        const belly = this.store.belly();
+        if (belly <= keep) return 'short';
+        this.store.depleteBelly(belly - keep);
+        return 'paid';
+    }
+
     applyStatusToEntity(
         target: DungeonEntity,
         status: StatusType,
@@ -5782,6 +5825,16 @@ export class TurnEngine implements TurnEngineContext {
             CombatResolver.applyStatStageDeltas(adapter, self.boosts, []);
         }
         if (self.stockpile !== undefined) adapter.stats.stockpile = self.stockpile;
+        // Dungeon moves 1/2: what lives only on this client — the cures of
+        // a Refresh or a Take Heart, the team's Belly after a Belly Drum, a
+        // Grudge's flag, and Teleport's tile, picked on this board.
+        for (const status of self.cured ?? []) this.statusEngine.cure(adapter, status as StatusType);
+        if (self.belly !== undefined) {
+            const belly = this.store.belly();
+            if (self.belly < belly) this.store.depleteBelly(belly - self.belly);
+        }
+        if (self.grudge) adapter.stats.grudge = true;
+        if (self.warp) this.warpEntity(adapter);
         this.store.syncEntities(this.snapshotEntities());
     }
 
@@ -6798,6 +6851,9 @@ export class TurnEngine implements TurnEngineContext {
             recordFatalDamage: (target, hit) => this.recordFatalDamage(target, hit),
             applyStatusToEntity: (target, status, source, data) =>
                 this.applyStatusToEntity(target, status, source, data),
+            cureAfflictions: (target, addMessage) => this.cureAfflictions(target, addMessage),
+            cureStatusOnEntity: (target, status) => this.cureStatusOnEntity(target, status),
+            payBelly: (entity, keep) => this.payBelly(entity, keep),
             spawnDecoy: owner => this.spawnDecoy(owner),
             notifyEntityDamaged: (target, moveType) => this.notifyEntityDamaged(target, moveType),
             getAllEnemies: () => this.getAllEnemies(),

@@ -71,6 +71,11 @@ export class RemotePeerEntity implements DungeonEntity {
     moveLinks: boolean[] = [];
     /** The owner's PP after paying for the strike, by move (`CombatSheet.pp`). */
     movePp: Record<string, { current: number; max: number }> = {};
+    /**
+     * The owner's team Belly as its last strike carried it (`CombatSheet.belly`):
+     * what Belly Drum reads on the floor host. The owner keeps the real one.
+     */
+    belly?: number;
 
     constructor(
         readonly peerId: string,
@@ -295,6 +300,7 @@ export function applyCombatSheet(
     }
     if (sheet.combatBonuses !== undefined) stats.combatBonuses = { ...sheet.combatBonuses };
     if (sheet.gender !== undefined) stats.gender = sheet.gender;
+    if (sheet.belly !== undefined) mirror.belly = sheet.belly;
     // The owner runs the speed counters (`travel-speed.ts`) and the sheet
     // carries the level they add up to. A counter this mirror laid when the
     // host resolved a String Shot on it is the owner's to run, not ours.

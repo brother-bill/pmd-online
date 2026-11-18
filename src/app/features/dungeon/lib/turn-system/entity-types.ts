@@ -4,7 +4,7 @@ import type { TypeName } from '@pkmn/data';
 import type { PMDStatStages } from '../../../../shared/lib/pokemon-data';
 import type { TerrainTraversal } from './terrain-traversal';
 import type { AllyTactic } from './ally-tactics';
-import type { LogLine, LogParams } from '../../../../shared/lib/log-line/log-line';
+import type { AddMessage, LogLine, LogParams } from '../../../../shared/lib/log-line/log-line';
 import type { AppEvents, EventMap } from '../../../../shared/events/event-types';
 import type { CombatResult } from './combat-resolver';
 import type { GridPosition } from '../../../../shared/types/grid';
@@ -580,6 +580,21 @@ export interface TurnEngineContext {
         source?: DungeonEntity,
         data?: EntityStatus['data'],
     ): boolean;
+    /**
+     * Take every AFFLICTION off `target` (`StatusEngine.cureAfflictions`):
+     * the team cures of dungeon moves 1/2. Returns what came off; its lines
+     * go to `addMessage` (the engine's log when absent).
+     */
+    cureAfflictions?(target: DungeonEntity, addMessage?: AddMessage): StatusType[];
+    /** Take one named status off `target` (a replicated cure). True if it was there. */
+    cureStatusOnEntity?(target: DungeonEntity, status: StatusType): boolean;
+    /**
+     * Belly Drum's price (move-support `BELLY_DRUM_MOVE`): set `entity`'s
+     * Belly to `keep`. `'paid'` when it had more than that, `'short'` when it
+     * did not (the drum fails), `'none'` for a body that carries no Belly —
+     * only the team does — which pays in HP instead.
+     */
+    payBelly?(entity: DungeonEntity, keep: number): 'paid' | 'short' | 'none';
     /**
      * Stand a decoy up next to `owner` (Substitute / Decoy Maker). Returns
      * the decoy, or null when there is no free adjacent tile — the caller

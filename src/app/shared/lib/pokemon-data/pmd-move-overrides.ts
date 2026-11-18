@@ -177,6 +177,15 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     earthquake: { particleKey: 'Earthquake_Ranger' },
     growl: { particleKey: 'Growl' },
 
+    // ─── Team heals in no Mystery Dungeon game (dungeon moves 1/2) ───
+    // The classifier would aim each at the foe in front. Jungle Healing and
+    // Lunar Blessing reach the user and its team (mainline `allies`), which
+    // is the room-party range Heal Bell has; Floral Healing heals the one
+    // teammate in front.
+    junglehealing: { range: 'room', target: 'party', cutsCorners: true },
+    lunarblessing: { range: 'room', target: 'party', cutsCorners: true },
+    floralhealing: { range: 'front-1', target: 'ally', cutsCorners: true },
+
     // ─── Deliberate deviations from canon ───
     // No charge-turn mechanic exists: Solar Beam plays as the line it fires,
     // instead of canon's charge-then-front-hit.

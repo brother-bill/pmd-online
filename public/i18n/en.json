@@ -7830,7 +7830,14 @@
                 "embargo": "Cannot use or throw items. Its held item still works.",
                 "counter": "Physical moves that hit it come back at their user.",
                 "mirrorCoat": "Special moves from an adjacent foe come back at it.",
-                "metalBurst": "Half of any hit from an adjacent foe goes back at it."
+                "metalBurst": "Half of any hit from an adjacent foe goes back at it.",
+                "enduring": "A hit that would knock it out leaves it at 1 HP.",
+                "focusEnergy": "Every move it lands is a critical hit.",
+                "aquaRing": "Heals {{heal}} HP every {{turns}} turns.",
+                "wish": "Natural recovery is {{percent}}% of max HP every turn.",
+                "sureShot": "Its moves never miss.",
+                "luckyChant": "Critical hits cannot land on it.",
+                "followMe": "Enemies in sight attack it first."
             }
         },
         "wiki": {
@@ -14697,7 +14704,15 @@
                 "mega-evolved": "{{name}} mega-evolved into {{forme}}!",
                 "bide-storing": "{{name}} is storing energy!",
                 "beat-up": "{{name}} called its team! {{count}} came running!",
-                "flung": "{{name}} hurled {{target}} at {{other}}!"
+                "flung": "{{name}} hurled {{target}} at {{other}}!",
+                "hp-cost": "{{name}} paid {{amount}} HP!",
+                "healing-wish-cost": "{{name}} gave up its own strength for its team!",
+                "teleported": "{{name}} warped away!",
+                "power-trick": "{{name}} switched its Attack and Defense!",
+                "belly-drum": "{{name}} drummed its Belly down to 1!",
+                "attack-maxed": "{{name}}'s {{stat}} rose to the maximum!",
+                "grudge": "{{name}} bears a grudge!",
+                "nothing-to-cure": "{{name}} has no status problems to heal."
             },
             "stat": {
                 "rose": "{{name}}'s {{stat}} rose!",
@@ -14964,6 +14979,36 @@
                     "applied": "{{name}} is primed to burst!",
                     "expired": "{{name}}'s Metal Burst wore off.",
                     "reflected": "{{source}}'s Metal Burst struck back! {{name}} took {{amount}} damage!"
+                },
+                "enduring": {
+                    "applied": "{{name}} braced itself!",
+                    "expired": "{{name}} is no longer enduring.",
+                    "endured": "{{name}} endured the hit!"
+                },
+                "focusEnergy": {
+                    "applied": "{{name}} is getting pumped!",
+                    "expired": "{{name}}'s focus faded."
+                },
+                "aquaRing": {
+                    "applied": "{{name}} surrounded itself with a veil of water!",
+                    "expired": "{{name}}'s Aqua Ring faded.",
+                    "healed": "{{name}}'s Aqua Ring restored {{amount}} HP!"
+                },
+                "wish": {
+                    "applied": "{{name}} made a wish!",
+                    "expired": "{{name}}'s wish faded."
+                },
+                "sureShot": {
+                    "applied": "{{name}} took aim!",
+                    "expired": "{{name}}'s aim is no longer sure."
+                },
+                "luckyChant": {
+                    "applied": "{{name}} is shielded from critical hits!",
+                    "expired": "{{name}}'s Lucky Chant wore off."
+                },
+                "followMe": {
+                    "applied": "{{name}} became the center of attention!",
+                    "expired": "{{name}} is no longer drawing attention."
                 }
             },
             "move": {
@@ -15381,7 +15426,14 @@
                 "embargo": "Embargo",
                 "counter": "Counter",
                 "mirrorCoat": "Mirror Coat",
-                "metalBurst": "Metal Burst"
+                "metalBurst": "Metal Burst",
+                "enduring": "Enduring",
+                "focusEnergy": "Focus Energy",
+                "aquaRing": "Aqua Ring",
+                "wish": "Wish",
+                "sureShot": "Sure Shot",
+                "luckyChant": "Lucky Chant",
+                "followMe": "Decoy"
             }
         }
     },

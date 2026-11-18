@@ -725,6 +725,97 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.metalBurst.applied'),
         expireMsg: msg('dungeon.log.status.metalBurst.expired'),
     },
+
+    // ─── The self and team states (dungeon moves 1/2) ───
+    // Each is the EoS status its move gives, cast on the user or its team,
+    // so every one is beneficial: a Wonder Tile, Hydration and Natural Cure
+    // leave them standing, and the AI's "is it statused" read ignores them.
+    // Durations are EoS's (BALANCE), and the boss cap is the defensive
+    // half's, for the defensive half's reason.
+    enduring: {
+        label: 'Enduring',
+        glyph: '🧱',
+        icon: 'Shield_Red.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.enduringTurns.min, BALANCE.enduringTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.enduring.applied'),
+        expireMsg: msg('dungeon.log.status.enduring.expired'),
+    },
+    focusEnergy: {
+        label: 'Focus Energy',
+        glyph: '🎯',
+        icon: 'Fist_Yellow.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.focusEnergyTurns.min, BALANCE.focusEnergyTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.focusEnergy.applied'),
+        expireMsg: msg('dungeon.log.status.focusEnergy.expired'),
+    },
+    aquaRing: {
+        label: 'Aqua Ring',
+        glyph: '💧',
+        icon: 'Cycle_Purple.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.aquaRingTurns.min, BALANCE.aquaRingTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.aquaRing.applied'),
+        expireMsg: msg('dungeon.log.status.aquaRing.expired'),
+    },
+    wish: {
+        label: 'Wish',
+        glyph: '🌠',
+        icon: 'Exclaim_White.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.wishTurns.min, BALANCE.wishTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.wish.applied'),
+        expireMsg: msg('dungeon.log.status.wish.expired'),
+    },
+    sureShot: {
+        label: 'Sure Shot',
+        glyph: '🔭',
+        icon: 'Question_Yellow.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.sureShotTurns.min, BALANCE.sureShotTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.sureShot.applied'),
+        expireMsg: msg('dungeon.log.status.sureShot.expired'),
+    },
+    luckyChant: {
+        label: 'Lucky Chant',
+        glyph: '🍀',
+        icon: 'Shield_Pink.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.luckyChantTurns.min, BALANCE.luckyChantTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.luckyChant.applied'),
+        expireMsg: msg('dungeon.log.status.luckyChant.expired'),
+    },
+    followMe: {
+        label: 'Decoy',
+        glyph: '📣',
+        icon: 'Exclaim_Pink.None',
+        major: false,
+        beneficial: true,
+        duration: [BALANCE.followMeTurns.min, BALANCE.followMeTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.followMe.applied'),
+        expireMsg: msg('dungeon.log.status.followMe.expired'),
+    },
 };
 
 /** The four things a Pokémon may try to do on a turn it gets. */
@@ -850,6 +941,13 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     counter: FREE,
     mirrorCoat: FREE,
     metalBurst: FREE,
+    enduring: FREE,
+    focusEnergy: FREE,
+    aquaRing: FREE,
+    wish: FREE,
+    sureShot: FREE,
+    luckyChant: FREE,
+    followMe: FREE,
 };
 
 /** The rows `canAct` asks, in table order. */
@@ -937,6 +1035,32 @@ const DOT_TABLE: Partial<Record<StatusType, { damage: number; everyTurns: number
     nightmare: {
         damage: BALANCE.nightmareDamage,
         everyTurns: BALANCE.nightmareEveryTurns,
+    },
+};
+
+/** A state that hands HP back on a cadence (`StatusEngine.tickRegen`). */
+interface RegenRule {
+    heal: number;
+    everyTurns: number;
+    /** The `dungeon.log.*` line each beat prints. */
+    healedKey: string;
+}
+
+/**
+ * The regen states: Ingrain (G4c, rooted for it) and Aqua Ring (EoS: 8 HP
+ * every 4 turns, free to walk). The numbers are BALANCE knobs; this table
+ * only says WHICH states heal, the way DOT_TABLE says which ones bleed.
+ */
+const REGEN_TABLE: Partial<Record<StatusType, RegenRule>> = {
+    ingrain: {
+        heal: BALANCE.ingrainHeal,
+        everyTurns: BALANCE.ingrainEveryTurns,
+        healedKey: 'dungeon.log.status.ingrain.healed',
+    },
+    aquaRing: {
+        heal: BALANCE.aquaRingHeal,
+        everyTurns: BALANCE.aquaRingEveryTurns,
+        healedKey: 'dungeon.log.status.aquaRing.healed',
     },
 };
 
@@ -1211,6 +1335,53 @@ export function isEmbargoed(entity: DungeonEntity): boolean {
 }
 
 /**
+ * Enduring (Endure, EoS): a hit that would knock the holder out leaves it at
+ * 1 HP instead, for as long as the state lasts. Read where move damage
+ * lands (`CombatResolver`), beside Sturdy, which is the same rule with a
+ * full-HP condition on it.
+ */
+export function isEnduring(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'enduring');
+}
+
+/**
+ * Focus Energy (EoS): the critical ratio becomes 999%, so every move the
+ * holder lands is a critical hit. Battle Armor, Shell Armor, the Critical
+ * Dodger IQ skill and Lucky Chant still turn it away, as EoS's do.
+ */
+export function critAssured(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'focusEnergy');
+}
+
+/** Lucky Chant (EoS): no critical hit lands on the holder. */
+export function blocksIncomingCrits(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'luckyChant');
+}
+
+/**
+ * Sure Shot (Lock-On, Mind Reader, EoS): the holder's moves skip the
+ * accuracy and evasion check altogether, the way a sure-hit move does.
+ */
+export function hasSureShot(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'sureShot');
+}
+
+/**
+ * Decoy (Follow Me, Rage Powder, EoS): enemies attack the holder first.
+ * `EnemyAI.findTarget` ranks it with a Substitute's decoy body, above every
+ * other target in sight.
+ */
+export function drawsAttacks(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'followMe');
+}
+
+/** Wish (EoS): natural HP recovery runs at this many HP a turn while it holds. */
+export function wishRegenPerTurn(entity: DungeonEntity): number {
+    if (!hasStatus(entity, 'wish')) return 0;
+    return Math.max(1, Math.round(entity.stats.maxHp * BALANCE.wishRegenFraction));
+}
+
+/**
  * PMD status condition engine (design doc 07). Pure logic — no Phaser.
  * All randomness flows through the injected rng so tests (and later the
  * M2 seeded-RNG determinism work) can pin outcomes.
@@ -1462,13 +1633,12 @@ export class StatusEngine {
                 }
             }
 
-            // Ingrain's regen (G4c). Heals rather than reports, for the same
-            // reason Leech Seed heals its seeder inline: `tick` answers in
-            // DAMAGE, and a negative one would be silently dropped by every
-            // caller's `if (damage > 0)`.
-            if (status.type === 'ingrain') {
-                this.tickIngrain(entity, status, addMessage);
-            }
+            // Ingrain's and Aqua Ring's regen (REGEN_TABLE). Heals rather
+            // than reports, for the same reason Leech Seed heals its seeder
+            // inline: `tick` answers in DAMAGE, and a negative one would be
+            // silently dropped by every caller's `if (damage > 0)`.
+            const regen = REGEN_TABLE[status.type];
+            if (regen) this.tickRegen(entity, status, regen, addMessage);
 
             // The G4b sourced bleeds. Each answers with the damage it dealt
             // this tick and whether the state should end (the seeder gone,
@@ -1569,22 +1739,23 @@ export class StatusEngine {
     }
 
     /**
-     * Ingrain's regen beat (G4c): `BALANCE.ingrainHeal` back every
-     * `ingrainEveryTurns` ticks, clamped at full. The root that pays for it
-     * is not here — it is two read-only gates in the engine (`isRooted`).
+     * One regen beat (REGEN_TABLE): `heal` back every `everyTurns` ticks,
+     * clamped at full. Ingrain's root, which is the price of its regen, is
+     * not here — it is two read-only gates in the engine (`isRooted`).
      */
-    private tickIngrain(
+    private tickRegen(
         entity: DungeonEntity,
         status: EntityStatus,
+        regen: RegenRule,
         addMessage: AddMessage | undefined,
     ): void {
         status.data ??= {};
         status.data.tickCounter = (status.data.tickCounter ?? 0) + 1;
-        if (status.data.tickCounter % Math.max(1, BALANCE.ingrainEveryTurns) !== 0) return;
-        const healed = Math.min(BALANCE.ingrainHeal, entity.stats.maxHp - entity.stats.hp);
+        if (status.data.tickCounter % Math.max(1, regen.everyTurns) !== 0) return;
+        const healed = Math.min(regen.heal, entity.stats.maxHp - entity.stats.hp);
         if (healed <= 0) return;
         entity.stats.hp += healed;
-        addMessage?.('dungeon.log.status.ingrain.healed', {
+        addMessage?.(regen.healedKey, {
             name: who(entity),
             amount: healed,
         });
@@ -1821,6 +1992,28 @@ export class StatusEngine {
         return cured;
     }
 
+    /**
+     * The team cures (Heal Bell, Aromatherapy, Refresh, Take Heart, Healing
+     * Wish …): every AFFLICTION comes off, and the holder's own beneficial
+     * states stay — "heals all status problems" is the shipped wording, and
+     * a Reflect is not a problem, the same reading Hydration, Natural Cure
+     * and a nap's payout use. Returns what came off, in the holder's order.
+     * No RNG.
+     */
+    cureAfflictions(entity: DungeonEntity, addMessage?: AddMessage): StatusType[] {
+        const cured = getStatuses(entity)
+            .map(s => s.type)
+            .filter(type => !STATUS_META[type].beneficial);
+        if (cured.length === 0) return [];
+        for (const type of cured) {
+            this.remove(entity, type);
+            const msg = STATUS_META[type].expireMsg(who(entity));
+            if (msg) addMessage?.(msg);
+        }
+        this.redrawIndicator(entity, entity.statuses ?? []);
+        return cured;
+    }
+
     /** Floor transition: clear every status (PMD rule). Stat stages reset separately. */
     clearAll(entity: DungeonEntity): void {
         const cleared = entity.statuses ?? [];
@@ -1923,6 +2116,21 @@ export function mapDexStatus(id: string): StatusType | null {
         // Whiffer and Sleepless have none to map: see MOVE_INFLICTED_STATUSES.
         case 'embargo':
             return 'embargo';
+        // Dungeon moves 1/2: the self states whose dex volatile is the EoS
+        // status itself. Laser Focus is Focus Energy here (its only PMD game,
+        // Rescue Team DX, makes the next move a critical hit; EoS's Focus
+        // Energy makes every one), and Rage Powder is Follow Me's Decoy, which
+        // is what Gates to Infinity made of it.
+        case 'endure':
+            return 'enduring';
+        case 'focusenergy':
+        case 'laserfocus':
+            return 'focusEnergy';
+        case 'aquaring':
+            return 'aquaRing';
+        case 'followme':
+        case 'ragepowder':
+            return 'followMe';
         default:
             return null;
     }
