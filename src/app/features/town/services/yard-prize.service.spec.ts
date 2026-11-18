@@ -16,7 +16,7 @@ import { FakeServerClock } from '../../../../testing/fake-server-clock';
 /**
  * The prize wall end to end, over the real save layer: `SaveService`'s
  * serialised town-records mutation for the payment, the real
- * `ItemGrantService` for a table, the real `TownRecordsService` unlock list
+ * `ItemGrantService` for a piece of furniture, the real `TownRecordsService` unlock list
  * for a phrase. Only the chat is a stand-in — its unlock set is the one
  * thing read here, and the real service boots the whole party layer.
  */
@@ -25,7 +25,7 @@ import { FakeServerClock } from '../../../../testing/fake-server-clock';
 const NOW = '2026-09-28T16:00:00Z';
 const CHESS = 'yard-table-chess';
 const GOOD_GAME = 'yard-phrase-good-game';
-const REGULAR = 'yard-title-regular';
+const PLAQUE = 'yard-piece-bidoof-plaque';
 
 function setup(yard: Partial<YardRecords> = {}) {
     const fake = fakeDatabaseService({
@@ -95,13 +95,17 @@ describe('YardPrizeService — buying (doc 26 §5)', () => {
         expect(h.bag()).toEqual([]);
     });
 
-    it('a title: refused as not on sale, with nothing spent — nothing can hand one over yet', async () => {
-        const h = setup({ tickets: 50 });
+    it('a piece that is not a table: handed over the same way, to home storage', async () => {
+        const h = setup({ tickets: 12 });
 
-        const refused = await h.wall.buy(REGULAR);
+        const bought = await h.wall.buy(PLAQUE);
 
-        expect(refused).toMatchObject({ ok: false, reason: 'not-on-sale', short: 0 });
-        expect(h.town().yard).toMatchObject({ tickets: 50, prizes: [] });
+        expect(bought).toMatchObject({ ok: true, delivery: 'storage' });
+        expect(h.town().yard).toMatchObject({ tickets: 0, prizes: [PLAQUE] });
+        expect(h.storage()).toEqual([{ itemId: 'bidoof_plaque', qty: 1 }]);
+        expect(h.grants()).toEqual([
+            expect.objectContaining({ id: yardPrizeGrantId(PLAQUE), status: 'settled', source: 'yard' }),
+        ]);
     });
 
     it('refuses when the tickets are short, says by how many, and writes nothing', async () => {

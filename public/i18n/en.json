@@ -2017,7 +2017,7 @@
             },
             "guild": {
                 "closed": {
-                    "1": "Mm. New faces. The Guild opens its books once the town has seen what you can do. Go on, the forest gate is that way."
+                    "1": "…New faces. The Guild opens its books once the town has seen what you can do. …You'll get there. The forest gate is that way."
                 },
                 "done": {
                     "1": "Lamps lit, friend? The board posts new work daily. …And the pen came back. It always does."
@@ -2810,7 +2810,7 @@
                     "2": "\"Nothing worth importing today,\" says the green Kecleon. The purple one says something rude about his taste."
                 },
                 "name": "The Trade Post",
-                "hint": "There was a trade post! Licensed! Fair prices! Eighty means eighty! When it comes back, I'll run it. Properly. Signed, Kecleon",
+                "hint": "There was a trade post! Licensed! Fair prices! Eighty means eighty. …Eighty! When it comes back, I'll run it. Signed, Kecleon",
                 "open": "The trade post's shutters are up. Kecleon is already arguing about margins.",
                 "closed": "A shuttered stall with a faded price board. Somebody has crossed out 'seventy-five' and written 'EIGHTY'.",
                 "soon": "The trade post reopens for barter with a later expedition. All trades will be licensed. And eighty.",
@@ -2894,11 +2894,11 @@
                 "ok": "OK"
             },
             "charter": {
-                "1": "…The ledger. The founding ledger. I've been meaning to ask after it for… mm. Eleven years. Today I'm asking.",
+                "1": "…The ledger. The founding ledger. I've been meaning to ask after it for… eleven years. …I got there. Today I'm asking.",
                 "2": "Kangaskhan. The guild's ledger. You have it.",
                 "3": "Mm.",
                 "4": "…You've kept it safe. That was the right thing. Now I'll keep it lit, which is also the right thing. They're different jobs.",
-                "5": "Third shelf. It was never lost, dear. It was waiting to be asked for.",
+                "5": "Third shelf. It was never lost. It was waiting to be asked for.",
                 "6": "The Town Charter. Every place a Lampkeepers' town keeps lit. …We've been keeping fewer of them than we ought. I'd like that corrected. Slowly.",
                 "7": "(The Town Charter has been copied into your Team Log.)",
                 "notice": "NOTICE: Has anyone seen the guild's founding ledger? Green cover. Smells of lamp oil. I am not accusing anyone. Signed, Ampharos"
@@ -4102,6 +4102,22 @@
                 "title-good-sport": {
                     "name": "Title: Good Sport",
                     "blurb": "Awarded for the games you lost well."
+                },
+                "bidoof-plaque": {
+                    "name": "Bidoof plaque",
+                    "blurb": "For the wall. Nobody remembers what it was awarded for, least of all Bidoof."
+                },
+                "fish-mount": {
+                    "name": "Fish mount",
+                    "blurb": "For the wall. Munchlax swears it was this big when he caught it."
+                },
+                "lantern-stone": {
+                    "name": "Stone lantern",
+                    "blurb": "For outside. It looks like it has stood there for a hundred years."
+                },
+                "punching-bag": {
+                    "name": "Punching bag",
+                    "blurb": "Practice your form between games. It never hits back."
                 }
             },
             "prizes": {
@@ -4119,6 +4135,7 @@
                 "refused-short": "Not enough tickets: {{name}} needs {{n}} more.",
                 "refused-owned": "{{name}} is already yours. Each prize comes off the wall once.",
                 "refused-not-on-sale": "{{name}} is not on sale yet.",
+                "refused-unknown": "{{name}} is not on the wall.",
                 "left": "{{n}} tickets left.",
                 "bought": "{{name}} is yours.",
                 "bought-bag": "{{name}} is in your bag. Place it from the home editor.",
@@ -6485,7 +6502,7 @@
             },
             "marowak-bow": {
                 "1": "Come in, bow. Go out, bow. The middle is negotiable.",
-                "2": "They hand out tickets in the yard for winning. We hand out nothing. Notice the difference."
+                "2": "They hand out tickets in the yard for winning. Here, the bow is the prize. Bow."
             },
             "whiscash-water": {
                 "1": "Ho ho. The water remembers more than I do, and it never says a word.",
@@ -6522,7 +6539,11 @@
             "bidoof-handed-back": {
                 "1": "They handed a whole life's savings back to a Bidoof, dear. Unprompted.",
                 "2": "…Financially, that is a catastrophe.",
-                "3": "I have filed it as a credit. I decided."
+                "3": "Form 12-C, dear: a credit. Filed."
+            },
+            "bidoof-savings-taken": {
+                "1": "They took a Bidoof's whole life savings. …Sound. I'd have advised it myself.",
+                "2": "Its whole savings! Whole. And not one Poké of it spent at my stall."
             },
             "sudowoodo-watering": {
                 "1": "Your leaves look a little dry, dear. I’ll fetch a watering can.",
@@ -6736,8 +6757,8 @@
                 "stored": "Stored {{count}} {{item}}.",
                 "took": "Took back {{count}} {{item}}.",
                 "claimed": "Claimed {{count}} {{item}} from the locked deliveries.",
-                "vaultFull": "Kangaskhan: “The vault is full, dear! Rank up for more room.”",
-                "bagFull": "Kangaskhan: “Your bag has no free slot for that, dear!”"
+                "vaultFull": "Kangaskhan: “Full. Rank up, and I'll find another shelf.”",
+                "bagFull": "Kangaskhan: “Mm. Your bag has no free slot for that one.”"
             },
             "bulk": {
                 "button": "Deposit whole bag",
@@ -6773,7 +6794,7 @@
                 "marker": "Stuck",
                 "blocked": "The {{item}} is stuck to your bag! It won't come loose.",
                 "heldBlocked": "The {{item}} is stuck to {{pokemon}}! It won't come off. Find a Cleanse Orb.",
-                "cantDeposit": "Kangaskhan: “That one is stuck fast to your bag, dear! Find a Cleanse Orb.”"
+                "cantDeposit": "Kangaskhan: “Mm. That one is stuck fast to your bag. A Cleanse Orb, then.”"
             },
             "target": {
                 "title": "Use the {{item}} on…",
