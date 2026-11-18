@@ -4102,6 +4102,22 @@
                 "title-good-sport": {
                     "name": "Title: Good Sport",
                     "blurb": "Awarded for the games you lost well."
+                },
+                "bidoof-plaque": {
+                    "name": "Bidoof plaque",
+                    "blurb": "For the wall. Nobody remembers what it was awarded for, least of all Bidoof."
+                },
+                "fish-mount": {
+                    "name": "Fish mount",
+                    "blurb": "For the wall. Munchlax swears it was this big when he caught it."
+                },
+                "lantern-stone": {
+                    "name": "Stone lantern",
+                    "blurb": "For outside. It looks like it has stood there for a hundred years."
+                },
+                "punching-bag": {
+                    "name": "Punching bag",
+                    "blurb": "Practice your form between games. It never hits back."
                 }
             },
             "prizes": {
@@ -4119,6 +4135,7 @@
                 "refused-short": "Not enough tickets: {{name}} needs {{n}} more.",
                 "refused-owned": "{{name}} is already yours. Each prize comes off the wall once.",
                 "refused-not-on-sale": "{{name}} is not on sale yet.",
+                "refused-unknown": "{{name}} is not on the wall.",
                 "left": "{{n}} tickets left.",
                 "bought": "{{name}} is yours.",
                 "bought-bag": "{{name}} is in your bag. Place it from the home editor.",

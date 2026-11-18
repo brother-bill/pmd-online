@@ -33,13 +33,13 @@ the operator machine. §4 is the full list with the next action on every row.
 **What is missing is not art alone — it is a place to say *when* and *how* a
 thing can be had.** Five registries each describe what a thing *is*; none says
 when it was released, whether it is seasonal, or whether anything in the game
-actually hands it out. That last gap is already biting: **nine furniture rows
+actually hands it out. That last gap was already biting: **nine furniture rows
 (`bell`, `bidoof_plaque`, `card_table`, `chess_table`, `fish_mount`,
-`lantern_paper`, `lantern_stone`, `punching_bag`, `trophy_shelf`) declare a
-prize or fishing source, are never stocked, and no code awards them** — they are
-unobtainable except by looking at a model home (§1.3). Nothing can catch
-that today, because "where does this come from" is not a question any one
-file can answer.
+`lantern_paper`, `lantern_stone`, `punching_bag`, `trophy_shelf`) declared a
+prize or fishing source, were never stocked, and no code awarded them** (§1.3).
+All nine are awarded now (2026-11-18): six on the Play Yard prize wall, three
+as café milestones. Nothing would have caught the next one, because "where
+does this come from" is not a question any one file can answer.
 
 **What this proposes.**
 
@@ -48,7 +48,7 @@ file can answer.
    is *obtainable*; a generated, checked-in `item-manifest.generated.json` is
    the join, and every consumer (market generator, placeholder audit, F3
    gallery, Wares, wiki, patch notes) reads that one view. Validators catch the
-   nine rows above on day one.
+   next row like the nine above on day one.
 2. **`introducedIn` is derived, not typed** (§2.5): the release version is
    minted *after* merge, so nobody can write it into a PR. It comes from the
    release tags, with the running build's own version as the answer for
@@ -67,7 +67,7 @@ file can answer.
 | --- | --- | --- |
 | **O-1** | Manifest shape: registries generated from one file, or one sidecar joined with the registries? | Sidecar + generated join (§2.1) |
 | **O-2** | Scope: cosmetics only, or every obtainable id including consumables? | Every id, defaulting to `always` (§2.2) |
-| **O-3** | The nine unobtainable prize rows: wire them to prize tables, put them on Wares, or keep them as model-home-only showpieces? | Wire them. The manifest ticket lists them and a content ticket assigns them (§1.3) |
+| **O-3** | The nine unobtainable prize rows: wire them to prize tables, put them on Wares, or keep them as model-home-only showpieces? | **Done (2026-11-18):** all nine wired to prize tables (§1.3) |
 | **R-1** | How `introducedIn` is produced | Derived from release tags + the build's own version (§2.5) |
 | **W-1** | Are accessories earned or free? (doc 42 §10.3) | **Not decided here.** Options and what the manifest changes about them in §2.4 |
 | **C-1** | Which recurring seasons exist, and on whose clock? | Events only at first. UTC, no hemispheres (§3.1) |
@@ -132,38 +132,38 @@ Festival (doc 13 §4, §6 and §10; doc 20's lantern wall) with no code behind i
 - **Wardrobe:** 3 accessories, code-authored pixels, no CDN, no ownership.
   Doc 42 §10.2 designs ten more.
 
-### 1.3 A finding the manifest would have caught: nine rows nobody can get
+### 1.3 A finding the manifest would have caught: nine rows nobody could get
 
 Every `source: 'prize'` furniture row, and one of the three `fishing` rows,
-has `shopWeight: 0` and **no award site anywhere in `src/app`**. Grepping each
-id outside `furniture-registry.ts`, `model-homes.ts` and specs finds nothing:
+had `shopWeight: 0` and **no award site anywhere in `src/app`**: grepping each
+id outside `furniture-registry.ts`, `model-homes.ts` and specs found nothing.
+They appeared in two model homes (`model-homes.ts`), which are showcases, not
+grants. All nine were also placeholders, so they had been invisible twice
+over: no art to notice, and no way to get one to notice it.
 
-| Row | Declared source | Doc 42 says it is | Awarded by |
-| --- | --- | --- | --- |
-| `punching_bag` | prize | Marowak Dojo prize | — |
-| `trophy_shelf` | prize | prize wall | — |
-| `chess_table` | prize | Play Yard prize (`table: 'chess'`) | — (`YARD_PRIZES`' `yard-table-chess` is its own id, not this row). **2026-09-28:** now the Play Yard prize wall, `yard-table-chess` → `furnitureId` (`yard-prize.service.ts`) |
-| `card_table` | prize | Play Yard prize (`table: 'cards'`) | —. **2026-09-28:** now the Play Yard prize wall, as the Concentration table (`table: 'concentration'`) |
-| `bell` | prize | prize | — |
-| `lantern_paper` | prize | prize | — |
-| `lantern_stone` | prize | prize | — |
-| `bidoof_plaque` | prize | prize (the joke reward) | — |
-| `fish_mount` | fishing | Whiscash Pond prize | — (`FISHING_PRIZES` awards `aquarium`; `FISHING_JUNK` awards `driftwood_table`) |
+All nine are awarded now. Each goes through `ItemGrantService` once, under a
+deterministic grant id:
 
-They appear in two model homes (`model-homes.ts`), which are showcases, not
-grants. All nine are also placeholders, so they have been invisible twice
-over: no art to notice, and no way to get one to notice it. Landing their
-art in D6 without fixing this would ship art no player can see.
+| Row | Declared source | Awarded by |
+| --- | --- | --- |
+| `chess_table` | prize | Play Yard prize wall, `yard-table-chess`, 30 tickets (2026-09-28) |
+| `card_table` | prize | Play Yard prize wall, `yard-table-memory` (the Concentration table, `table: 'concentration'`), 18 tickets (2026-09-28) |
+| `bidoof_plaque` | prize | Play Yard prize wall, `yard-piece-bidoof-plaque`, 12 tickets (2026-11-18) |
+| `fish_mount` | fishing | Play Yard prize wall, `yard-piece-fish-mount`, 15 tickets (2026-11-18). The pond never stocked it (`FISHING_PRIZES` awards `aquarium`, `FISHING_JUNK` `driftwood_table`), and its registry row still says `fishing` |
+| `lantern_stone` | prize | Play Yard prize wall, `yard-piece-lantern-stone`, 20 tickets (2026-11-18) |
+| `punching_bag` | prize | Play Yard prize wall, `yard-piece-punching-bag`, 24 tickets (2026-11-18). Doc 42 had it as a Marowak Dojo prize; the dojo has no prize table |
+| `lantern_paper` | prize | café milestone `three_star_x3` (`restaurant-quests.config.ts` `MILESTONES`) |
+| `trophy_shelf` | prize | café milestone `complete` |
+| `bell` | prize | café milestone `complete_remix` |
 
-> **Decision for the owner — O-3: what to do with the nine.**
-> (a) Wire each one into the prize table its doc 42 row names (dojo, yard,
-> pond; the rest to a new prize wall). (b) Give them a Wares `shopWeight`.
-> (c) Leave them as model-home-only pieces and say so with an explicit
-> `source: 'showcase'`.
-> **Recommendation: (a)**, as a small content ticket alongside M1, which is
-> the ticket whose validator turns this from a grep into a red spec. The
-> `lantern_*` pair is worth holding for E1 if the owner wants them to be the
-> Lantern Festival's pieces (§3.6).
+The wall's rows are `YARD_PRIZES` (`features/town/config/yard-prizes.ts`), and
+`yard-prizes.spec.ts` holds each to a placeable registry row that is off
+Kecleon's shelf and sold nowhere else.
+
+> **Owner's decision O-3, as it landed.** Option (a), wire each one into a
+> prize table, over (b) a Wares `shopWeight` and (c) a model-home-only
+> `source: 'showcase'`. The `lantern_stone` went to the yard rather than
+> being held for E1 (§3.6).
 
 ---
 
@@ -308,7 +308,7 @@ Three things are deliberately **not** in it:
 | Rule | What it catches today |
 | --- | --- |
 | Every registry id has exactly one entry, and every entry names a registry id | a row added to one registry and forgotten in the join; a `releases.ts` row for a typo |
-| `sources.length ≥ 1` unless `retiredIn` is set | **the nine rows of §1.3** — fails on the first run, so M1 either lands with O-3 or with an explicit, commented allowlist that O-3's ticket empties |
+| `sources.length ≥ 1` unless `retiredIn` is set | the next row like the nine of §1.3 (all nine are awarded now, so M1 needs no allowlist for them) |
 | `sources` includes `event` ⇔ `availability.kind` is `event` | an event item quietly on sale all year because nobody wrote its window |
 | `availability` names a season/event the calendar declares; a `window` has `from ≤ to` | a dangling event id |
 | A `retiredIn` entry is in no live source pool (Wares candidates, prize tables, loot, board pools) | a retired piece still dropping |
@@ -617,8 +617,9 @@ and gets a **New items** section automatically (§2.5).
 A starting set for E1 to propose (not decided here):
 
 - **The two lantern rows that already exist**, `lantern_paper` and
-  `lantern_stone`, if O-3 assigns them here instead of to a prize table.
-  They are B4 animated rows, and their art is already prompted in doc 42 §6.
+  `lantern_stone`, as event dressing beside the permanent routes they now
+  have (a café milestone and the Play Yard wall, §1.3). They are B4 animated
+  rows, and their art is already prompted in doc 42 §6.
 - **A lantern string / garland wall piece** from the uncleaned
   `Garland_White` crop (§4.4), which has no row today.
 - **One emote**, e.g. an `emoji` row with a 🏮 glyph (no new art: glyph
@@ -663,11 +664,11 @@ the code landing (doc 42 §9b). **Upload before landing**, because
 | `chair_soft` | generate | RD Plus 24×36 | `art {16,24}` |
 | `bed` | generate | RD Plus 48×72 | — |
 | `bookshelf` | crop (PostOffice), else generate | crop-decor / RD Plus 24×48 | `art {16,32}` |
-| `trophy_shelf` | generate | RD Plus 48×72 | `art {32,48}`; **unobtainable (§1.3)** |
+| `trophy_shelf` | generate | RD Plus 48×72 | `art {32,48}`; café milestone (§1.3) |
 | `driftwood_table` | generate | RD Plus 48×48 | fishing junk |
-| `chess_table` | generate | RD Plus 48×48 | **unobtainable (§1.3)** |
-| `card_table` | generate | RD Plus 48×48 | **unobtainable (§1.3)** |
-| `punching_bag` | generate | RD Plus 24×48 | `art {16,32}`; **unobtainable (§1.3)** |
+| `chess_table` | generate | RD Plus 48×48 | yard prize (§1.3) |
+| `card_table` | generate | RD Plus 48×48 | yard prize (§1.3) |
+| `punching_bag` | generate | RD Plus 24×48 | `art {16,32}`; yard prize (§1.3) |
 
 **B2 — underfoot and on the table (6), doc 42 §4.** After: 28.
 
@@ -690,8 +691,8 @@ the code landing (doc 42 §9b). **Upload before landing**, because
 | `clock` | crop (PostOffice / InsideHut), else generate | RD Plus 24×24 | — |
 | `painting_large` | crop, else generate | RD Plus 48×24 | — |
 | `banner` | crop (PostOffice), else generate | RD Plus 24×24 | still; sway later |
-| `fish_mount` | crop, else generate | RD Plus 24×24 | **unobtainable (§1.3)** |
-| `bidoof_plaque` | generate | RD Plus 24×24 | **unobtainable (§1.3)** |
+| `fish_mount` | crop, else generate | RD Plus 24×24 | yard prize (§1.3) |
+| `bidoof_plaque` | generate | RD Plus 24×24 | yard prize (§1.3) |
 
 **B4 — things that flicker (6, animated), doc 42 §6.** Each also needs an
 `ANIMATED_OBJECTS` entry (code) the same day as the upload. After: 15.
@@ -701,8 +702,8 @@ the code landing (doc 42 §9b). **Upload before landing**, because
 | `candle` | generate | RD Animation 4 f @ 4 fps | floor loot |
 | `lamp` | generate | RD Animation 4 f @ 4 fps | `art {16,32}` |
 | `stove` | generate | RD Animation 4 f @ 6 fps | `art {32,32}` |
-| `lantern_paper` | generate | RD Animation 4 f @ 4 fps | **unobtainable (§1.3)**; E1 candidate |
-| `lantern_stone` | crop, else generate | RD Animation 4 f @ 4 fps | **unobtainable (§1.3)**; E1 candidate |
+| `lantern_paper` | generate | RD Animation 4 f @ 4 fps | café milestone (§1.3); E1 candidate |
+| `lantern_stone` | crop, else generate | RD Animation 4 f @ 4 fps | yard prize (§1.3); E1 candidate |
 | `aquarium` | generate | RD Animation 6 f @ 6 fps | pond prize (the one that is awarded) |
 
 **B5 — the yard (10), doc 42 §7.** Judge against the West terrains (doc 33).
@@ -719,7 +720,7 @@ After: 5, and every furniture row has real art.
 | `plant_tall` | recolor, else generate | RD Plus 24×72 | `art {16,48}` |
 | `flowerbed` | recolor, else generate | RD Plus 48×24 | the empty bed |
 | `weeds` | recolor, else generate | RD Plus 24×24 | never sold |
-| `bell` | generate | RD Plus 24×48 | **unobtainable (§1.3)** |
+| `bell` | generate | RD Plus 24×48 | café milestone (§1.3) |
 
 **B6 — the five animated fill strips, doc 42 §8. Blocked on D5's exporter.**
 After: 0, and doc 31 §7 regenerates empty.
@@ -790,8 +791,8 @@ machine (`~/pokemon-assets`); no fleet job can run it.
 
 | Ticket | Owner of the work | Size | Depends on | Scope |
 | --- | --- | --- | --- | --- |
-| **M1 — Item manifest** | code (pmd-online) | M | O-1, O-2 | `catalogue/releases.ts` (empty of events), `buildItemManifest()`, `item-manifest.generated.json` + `generate:item-manifest` (`--check` in `validate:content`), `item-manifest.spec.ts` (§2.3), F3 gallery columns + Catalog filter. **No behavior change.** Lands red on §1.3 unless O-3 is answered: either with O-3's content change or with a commented allowlist O-3's ticket empties |
-| **M1b — The nine prize rows** | content | S | O-3 | wire each into its prize table (or the owner's alternative); empties M1's allowlist |
+| **M1 — Item manifest** | code (pmd-online) | M | O-1, O-2 | `catalogue/releases.ts` (empty of events), `buildItemManifest()`, `item-manifest.generated.json` + `generate:item-manifest` (`--check` in `validate:content`), `item-manifest.spec.ts` (§2.3), F3 gallery columns + Catalog filter. **No behavior change.** §1.3's nine rows are awarded already, so it needs no allowlist for them |
+| **M1b — The nine prize rows** | content | S | O-3 | **Done** (2026-11-18): each is wired into a prize table (§1.3) |
 | **M2 — `introducedIn` + release notes** | code (pmd-online + singularity tagger) | S–M | M1, R-1 | `generate:item-releases` over tags → `item-releases.generated.json`; runtime `ledger[id] ?? build version`; `pmd-release.mjs` appends **New items** to the draft from the manifest diff |
 | **M3 — Calendar + endpoint** | api-time + contracts + client | M | C-1, C-2, C-3 | `calendar.ts` (`OCCASIONS`, `activeOccasions`, `isAvailable`) + response schema in contracts; `GET /pmd/calendar` `@Public()`, cached; client `CalendarService` on `DailyCycleService`'s pattern (server first, local compute, per-day cache). Declares no events yet |
 | **M4 — Availability applied** | code (client + api-time) | M | M1, M3, C-4, C-5 | Wares candidate filter + event shelf; prize tables filter; `TRADE_RULES` gains `availability`; Import stall filters server-side; validators for "never in loot/board pools". Golden: with no events declared, every `dailyShopStock` output is unchanged (a spec over a year of day keys) |
@@ -817,5 +818,5 @@ soon as O-1/O-2 are answered.
   Lantern Festival's items. Those belong to E1, inside whatever C-6 says.
 - It does not replace doc 42. Doc 42 is still the D6 work order, prompt by
   prompt. §4 here is the index over it, plus the items doc 42 does not
-  cover (flower colors, the crops, the pipeline gaps, the nine unobtainable
-  rows).
+  cover (flower colors, the crops, the pipeline gaps, and where the nine
+  once-unobtainable rows are awarded).
