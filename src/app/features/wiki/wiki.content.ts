@@ -1330,7 +1330,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The log beside the floor', paragraphs: [
                 'Everything that happens is written down the side of the screen: hits and misses, damage, what a trap did, what a condition is doing to you, what an item was worth. It is the one place that tells you why a number was what it was.',
                 'The log speaks your language now. It used to be English wherever you played, because each line was written out as a finished English sentence the moment it happened; the log now records what happened rather than a sentence about it, and the words are chosen when the line is drawn. Switching language therefore re-reads the whole scrollback, including lines from twenty floors ago, instead of leaving old entries frozen in the language you were playing in.',
-            ], note: 'Every line of the log is written in English, Spanish and Japanese. What stays English is the names inside a line — a Pokémon, a move, an item, a trap — because they come from the game\'s own registries, which are not translated yet.' },
+            ], note: 'The log is written in English, Spanish and Japanese, though the newest lines read in English until they are translated. What stays English is the names inside a line — a Pokémon, a move, an item, a trap — because they come from the game\'s own registries, which are not translated yet.' },
         ],
     },
     {
@@ -2152,7 +2152,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Darkness is built but not switched on anywhere. Dark floors, the Luminous Orb lifting them and the map only remembering what you saw all work; no dungeon is set dark yet, so in practice every floor is lit.',
                 `Move linking arranges adjacent slots only, the way the original games draw it, and caps a chain at ${BALANCE.maxLinkedMoves} moves rather than a full moveset. Each link made in a dungeon spends a Link Box, an item the original games have too.`,
                 'Some moves use a stand-in effect chosen by their type when their own effect art is unavailable. This is a visual approximation rather than the original move animation.',
-                'The dungeon log is written in English, Spanish and Japanese, but the names inside every line — a Pokémon, a move, an item, a trap — stay English whatever the sentence around them is in.',
+                'The dungeon log is written in English, Spanish and Japanese (the newest lines read in English until they are translated), but the names inside every line — a Pokémon, a move, an item, a trap — stay English whatever the sentence around them is in.',
             ] },
             { title: 'Around the game', bullets: [
                 `Dungeon unlocking is a web now — ${REGIONS.length} regions, ${THREADS.length} lateral routes, and gates on the same declarative predicate the town places use. What has not moved with it is difficulty: a dungeon's level and its floor count are still computed from its number in the list, so a region's tier band is a label rather than a promise, and the back half is still long.`,

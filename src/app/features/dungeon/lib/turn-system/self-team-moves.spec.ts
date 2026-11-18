@@ -221,16 +221,25 @@ describe('the self states (dungeon moves 1/2)', () => {
     });
 
     it('Follow Me: the holder draws an enemy in sight before a nearer body', () => {
-        const { leader, ally, foe, context } = team();
-        ally.position = { x: 4, y: 2 };
-        foe.position = { x: 5, y: 2 };
-        foe.moves = ['Tackle'];
+        const decide = (followMe: boolean) => {
+            const { leader, ally, foe, context, statusEngine } = team();
+            ally.position = { x: 5, y: 3 }; // adjacent to the foe, below it
+            foe.position = { x: 5, y: 2 };
+            if (followMe) statusEngine.apply(leader, 'followMe');
+            setGameplayRng(() => 0.5);
+            return EnemyAI.decide(foe, context);
+        };
+        // Without it the foe swings at the ally beside it; with it, it leaves
+        // the ally and heads for the leader three tiles west.
+        expect(decide(false)).toMatchObject({ type: 'attack', direction: 'down' });
+        const drawn = decide(true);
+        expect(drawn.type === 'attack' && drawn.direction === 'down').toBe(false);
+    });
+
+    it('Follow Me lays the Decoy state on its user', () => {
+        const { leader, context } = team();
         cast(leader, 'Follow Me', context);
         expect(drawsAttacks(leader)).toBe(true);
-        setGameplayRng(() => 0.5);
-        const action = EnemyAI.decide(foe, context);
-        // It closes on the leader (west, past the ally) rather than swinging at the ally.
-        expect(action.type === 'attack' && action.direction === 'left' && !action.moveName).toBe(false);
     });
 
     it('Grudge raises the Grudge Trap flag, once', () => {
@@ -466,16 +475,33 @@ describe('the enemy AI and the team moves', () => {
         expect(EnemyAI.mayChoose('Synthesis')).toBe(true);
     });
 
-    it('reaches for Endure with a foe adjacent and its HP low', () => {
-        const { leader, foe, context } = team();
-        foe.position = { x: 3, y: 2 };
-        foe.moves = ['Endure'];
-        // Only Tackle's score stands beside it, so a low weighted roll picks Endure.
-        foe.stats.hp = 1;
-        setGameplayRng(() => 0);
-        const action = EnemyAI.decide(foe, context);
-        expect(action.moveName === 'Endure' || action.moveName === undefined || action.moveName === 'Tackle').toBe(true);
-        void leader;
+    it('reaches for Endure with a foe adjacent and its HP low, and never at full HP', () => {
+        const decide = (hpFraction: number) => {
+            const { foe, context } = team();
+            foe.position = { x: 3, y: 2 };
+            foe.moves = ['Tackle', 'Endure'];
+            foe.stats.hp = Math.max(1, Math.floor(foe.stats.maxHp * hpFraction));
+            // The top of the weighted pick: the last candidate, Endure, when it is one.
+            setGameplayRng(() => 0.99);
+            return EnemyAI.decide(foe, context).moveName;
+        };
+        expect(decide(0.1)).toBe('Endure');
+        expect(decide(1)).not.toBe('Endure');
+    });
+
+    it('casts a team cure only when someone it reaches is afflicted', () => {
+        const decide = (afflicted: boolean) => {
+            const { leader, foe, context, statusEngine } = team();
+            foe.position = { x: 3, y: 2 };
+            foe.direction = 'left';
+            foe.moves = ['Tackle', 'Refresh'];
+            if (afflicted) statusEngine.apply(foe, 'burn');
+            setGameplayRng(() => 0.99);
+            void leader;
+            return EnemyAI.decide(foe, context).moveName;
+        };
+        expect(decide(true)).toBe('Refresh');
+        expect(decide(false)).not.toBe('Refresh');
     });
 });
 

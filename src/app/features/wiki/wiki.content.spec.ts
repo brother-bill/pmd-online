@@ -514,7 +514,7 @@ describe('player wiki, the 2026-10-13 refresh', () => {
         for (const name of RANK_BADGE_GLYPH) expect(text).toContain(name);
     });
 
-    it('says the log is translated only while every dungeon.log key really is', () => {
+    it('says the log is translated, and owns up to the lines that are not yet', () => {
         const flat = (node: unknown, prefix = ''): string[] =>
             typeof node === 'object' && node !== null
                 ? Object.entries(node).flatMap(([k, v]) => flat(v, `${prefix}${k}.`))
@@ -524,11 +524,14 @@ describe('player wiki, the 2026-10-13 refresh', () => {
         ) as { dungeon?: { log?: unknown } };
         const en = flat(enNode('dungeon.log'));
         expect(en.length).toBeGreaterThan(100);
-        for (const lang of ['es', 'ja']) {
+        const untranslated = ['es', 'ja'].flatMap(lang => {
             const keys = new Set(flat(pack(lang).dungeon?.log));
-            expect(en.filter(key => !keys.has(key)), lang).toEqual([]);
-        }
+            return en.filter(key => !keys.has(key));
+        });
         expect(prose('floors')).toMatch(/written in English, Spanish and Japanese/);
+        // English-only lines are allowed while the translation pass catches
+        // up (owner, 2026-11-18), and only while the page says they exist.
+        if (untranslated.length > 0) expect(prose('floors')).toMatch(/newest lines read in English/);
     });
 
     it('lists trade categories from the trade table, every category once', () => {

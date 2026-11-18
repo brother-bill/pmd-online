@@ -470,9 +470,10 @@ export class EnemyAI {
      */
     /**
      * Could this AI ever spend a turn on `moveName`? False for a self-cast
-     * status move outside the setup tables (Double Team, Swords Dance,
-     * Recover: neither the setup picker nor the move picker models them),
-     * for the moves the picker declines by name, and for an unknown move.
+     * status move outside the setup tables and the team cures and heals
+     * (Double Team, Swords Dance, Recover: neither the setup picker nor the
+     * move picker models them), for the moves the picker declines by name
+     * (Healing Wish among them), and for an unknown move.
      * Static: it reads the tables, not a board. The Colosseum's moveset
      * builder skips what this refuses (doc 64 §2.3).
      */
