@@ -251,7 +251,10 @@ describe('neutralSides: the two colours fight as equals', () => {
     });
 
     it('both sides see the whole pit and close in from turn one (no fog, no leader to follow)', () => {
-        const m = matchup([MACHOP], [{ ...MACHOP, moves: [...MACHOP.moves] }], 34, 20);
+        // No setup move: a Focus Energy in sight of a foe out of reach is a
+        // turn spent on itself (the AI's setup picker), not a step.
+        const walker = { ...MACHOP, moves: MACHOP.moves.filter(move => move !== 'Focus Energy') };
+        const m = matchup([walker], [{ ...walker, moves: [...walker.moves] }], 34, 20);
         const events = new ColosseumSim(m, { seed: 9, record: true }).step();
         const steps = events.filter((e): e is Extract<ColosseumEvent, { k: 'step' }> => e.k === 'step');
         const red = steps.find(s => s.id === 'r0');
