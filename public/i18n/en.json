@@ -15189,7 +15189,24 @@
                     "cloudy": "The sky clouded over!",
                     "fog": "A thick fog swirls around the floor…"
                 },
-                "fog-cleared": "The fog was blown away!"
+                "fog-cleared": "The fog was blown away!",
+                "condition": {
+                    "began": "{{condition}} took hold of the floor!",
+                    "ended": "{{condition}} wore off.",
+                    "magic-room-blocked": "Magic Room keeps the {{item}} from being used!",
+                    "name": {
+                        "mudSport": "Mud Sport",
+                        "waterSport": "Water Sport",
+                        "gravity": "Gravity",
+                        "magicRoom": "Magic Room",
+                        "wonderRoom": "Wonder Room",
+                        "electricTerrain": "Electric Terrain",
+                        "grassyTerrain": "Grassy Terrain",
+                        "mistyTerrain": "Misty Terrain",
+                        "psychicTerrain": "Psychic Terrain",
+                        "ionDeluge": "Ion Deluge"
+                    }
+                }
             },
             "floor": {
                 "reinforcement": "Something is stirring...",
@@ -15331,23 +15348,6 @@
             "cafeMeal": {
                 "hearty": "A hearty café meal! Your Belly can hold {{bonus}} more this expedition, and it empties more slowly for {{floors}} floors.",
                 "bright": "A bright café meal! Your Belly can hold {{bonus}} more this expedition, and you earn a little more EXP for {{floors}} floors."
-            },
-            "condition": {
-                "began": "{{condition}} took hold of the floor!",
-                "ended": "{{condition}} wore off.",
-                "magic-room-blocked": "Magic Room keeps the {{item}} from being used!",
-                "name": {
-                    "mudSport": "Mud Sport",
-                    "waterSport": "Water Sport",
-                    "gravity": "Gravity",
-                    "magicRoom": "Magic Room",
-                    "wonderRoom": "Wonder Room",
-                    "electricTerrain": "Electric Terrain",
-                    "grassyTerrain": "Grassy Terrain",
-                    "mistyTerrain": "Misty Terrain",
-                    "psychicTerrain": "Psychic Terrain",
-                    "ionDeluge": "Ion Deluge"
-                }
             }
         },
         "hud": {

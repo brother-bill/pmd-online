@@ -1658,7 +1658,7 @@ export class ItemUseHandler {
             return true;
         }
         if (magicRoomActive(context.getFloorConditions?.() ?? [])) {
-            context.addMessage('dungeon.log.condition.magic-room-blocked', { item });
+            context.addMessage('dungeon.log.weather.condition.magic-room-blocked', { item });
             return true;
         }
         return false;

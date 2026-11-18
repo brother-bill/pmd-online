@@ -132,18 +132,18 @@ export function magicRoomActive(conditions: readonly FloorConditionType[]): bool
     return conditions.includes('magicRoom');
 }
 
-/** Each condition's name, as the nested line `dungeon.log.condition.*` reads. */
+/** Each condition's name, as the nested line `dungeon.log.weather.condition.*` reads. */
 const CONDITION_NAME_KEYS: Readonly<Record<FloorConditionType, string>> = {
-    mudSport: 'dungeon.log.condition.name.mudSport',
-    waterSport: 'dungeon.log.condition.name.waterSport',
-    gravity: 'dungeon.log.condition.name.gravity',
-    magicRoom: 'dungeon.log.condition.name.magicRoom',
-    wonderRoom: 'dungeon.log.condition.name.wonderRoom',
-    electricTerrain: 'dungeon.log.condition.name.electricTerrain',
-    grassyTerrain: 'dungeon.log.condition.name.grassyTerrain',
-    mistyTerrain: 'dungeon.log.condition.name.mistyTerrain',
-    psychicTerrain: 'dungeon.log.condition.name.psychicTerrain',
-    ionDeluge: 'dungeon.log.condition.name.ionDeluge',
+    mudSport: 'dungeon.log.weather.condition.name.mudSport',
+    waterSport: 'dungeon.log.weather.condition.name.waterSport',
+    gravity: 'dungeon.log.weather.condition.name.gravity',
+    magicRoom: 'dungeon.log.weather.condition.name.magicRoom',
+    wonderRoom: 'dungeon.log.weather.condition.name.wonderRoom',
+    electricTerrain: 'dungeon.log.weather.condition.name.electricTerrain',
+    grassyTerrain: 'dungeon.log.weather.condition.name.grassyTerrain',
+    mistyTerrain: 'dungeon.log.weather.condition.name.mistyTerrain',
+    psychicTerrain: 'dungeon.log.weather.condition.name.psychicTerrain',
+    ionDeluge: 'dungeon.log.weather.condition.name.ionDeluge',
 };
 
 /** A floor condition's translated name, for a log line's `condition`. */
