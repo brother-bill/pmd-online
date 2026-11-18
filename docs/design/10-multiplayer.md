@@ -564,6 +564,13 @@ running around them.
 > fainting and Reviver Seeds but never says a teammate can revive you, or
 > how — the separate post-release ticket the audit named, unchanged by this
 > work.
+>
+> ✅ **Status 2026-11-18: closed.** The wiki's co-op page has a "When a
+> teammate goes down" section (`wiki.content.ts`): falling in a party does
+> not end the run, a teammate revives you with a Reviver Seed from their own
+> bag (walk onto you, pick you from the seed's list, or throw it), you come
+> back with half HP and half PP, and reaching the next floor brings you back
+> at 1 HP. Its note says your own seed cannot help once you are down.
 
 ## Definition of done (M8)
 

@@ -569,6 +569,10 @@ same floor shows it over the crater.
    are visible at both sizes. Found, not fixed: with three teammates (or a
    job list) at 1920 the rail still gives way at its bottom edge, which is
    the shell's documented order (the tracker first, then the last cards).
+   _Status 2026-11-18: fixed by the integration pass below (2026-11-06):
+   the party panel takes the pointer and scrolls, the party column spans
+   the grid down to the log, and the busiest party (an ally and two peers)
+   fits at 1920x1080 with the last card's HP showing._
 
 ## After: the whole revamped HUD (integration pass, 2026-11-06)
 

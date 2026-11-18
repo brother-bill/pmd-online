@@ -25,9 +25,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * what buying one does is `features/dungeon/lib/secret-bazaar.ts`; this only
  * draws the sheet it was handed.
  *
- * Copy is i18n-keyed (`story.bazaar.*` in public/i18n/{en,es,ja}.json). The
- * dungeon MESSAGE LOG stays inline English like the rest of the log — see
- * CLAUDE.md's note on that known gap.
+ * Copy is i18n-keyed (`story.bazaar.*` in public/i18n/{en,es,ja}.json), and
+ * so is what a purchase writes to the dungeon message log
+ * (`dungeon.log.bazaar.*`): only the names inside those lines (species,
+ * items) stay English, as they do across the whole log.
  */
 const BAZAAR_STYLES = `
     /* Swalot lists a row per bag stack and there can be dozens, so this one

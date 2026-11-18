@@ -3094,19 +3094,20 @@ export const BALANCE = {
     acquisitionSlotWaitMs: 1_500,
     // ─── Retro lists (doc 29) ───
     /**
-     * Rows an `appPmdCursorList` renders at once — the window the cursor moves,
-     * in place of a scroll position. Nothing scrolls, so this is a HARD
-     * ceiling rather than a hint: a window taller than the dialog frame's
+     * Rows an `appPmdCursorList` under `pageSize="auto"` renders before its
+     * box has been measured (and wherever there is no layout to measure,
+     * jsdom included) — the window the cursor moves, in place of a scroll
+     * position. Nothing scrolls, so a window taller than the dialog frame's
      * `92dvh × --ui-dialog-zoom-inv` cap clips rows with no way to recover
-     * them.
+     * them; once measured, the list's own box sets the window instead.
      *
-     * Six, not the eight a short row would allow, because the first adopter
+     * Six, not the eight a short row would allow, because the tallest row
      * sets the floor: a dungeon row stacks a name, a boss line, a rank band,
      * a level range and a readiness chip, so it is roughly twice the height
      * of a plain menu entry. Six of those plus the pinned pit/raid rows and
      * the page rail fit a 900px-tall viewport at the 1.3 legibility floor;
-     * eight do not. A measured `pageSize="auto"` is the follow-up (doc 29
-     * §11) — until then a consumer with shorter rows binds a larger value.
+     * eight do not. A list that binds a number instead of `"auto"` gets
+     * that number.
      */
     cursorListWindow: 6,
     /**

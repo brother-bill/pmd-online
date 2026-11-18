@@ -1228,14 +1228,6 @@ export class DungeonScene extends BaseScene {
             'Stairs_Down.None',
             this.assetService.getAssetUrl('objects/Stairs_Down.None.png'),
         );
-        this.load.spritesheet(
-            'Portal_Small.None',
-            this.assetService.getAssetUrl('objects/Portal_Small.None.png'),
-            {
-                frameWidth: 64,
-                frameHeight: 64,
-            },
-        );
 
         // Kecleon's carpet marker (doc 30 §1.3). 404-tolerant like every
         // other object texture: the tinted wash under it is what guarantees

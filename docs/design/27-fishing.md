@@ -142,6 +142,13 @@ upgrade gate; this document owns what happens when you cast.
 
 ### 2.3 Dungeon water — designed, deferred
 
+> **Status 2026-11-18: dungeon water generates.** `dungeon-generator.ts` sets
+> `f_secondary_terrain_generation: true` (doc 30 §1.3): rivers and lakes
+> convert wall tiles only and are reverted on stairs, shop and Monster House
+> tiles, so they cannot flood a room or cut off the way out. The tutorial
+> floor keeps it off. The fishing half described below (dungeon spots and a
+> ground-menu cast) is still not built.
+
 `f_secondary_terrain_generation` is `false` in
 `dungeon-generator.ts:133`, so no dungeon has ever generated a water tile.
 Traversal, lava/water kinds and Water-type wading are all wired

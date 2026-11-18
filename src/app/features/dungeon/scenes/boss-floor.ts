@@ -1842,9 +1842,9 @@ export class BossFloor {
     }
 
     /**
-     * One keyed line for the Guild Register's in-dungeon messages (doc 28).
-     * The combat log is otherwise inline English — a known gap — but these
-     * are new REGISTER content, and register content is keyed. A missing key
+     * One keyed line for the Guild Register's in-dungeon messages (doc 28),
+     * resolved here because it is shown in a story box, not the combat log
+     * (which carries keys and resolves them at render). A missing key
      * renders as the key, same convention as StoryScript.t.
      */
     private registerText(key: string, params?: Record<string, string>): string {

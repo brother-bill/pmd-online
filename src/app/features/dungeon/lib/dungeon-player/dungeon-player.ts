@@ -1173,7 +1173,14 @@ export class DungeonPlayer {
         this.pendingWalkToIdle = false;
     }
 
-    // todo-bt important, this gets called on tick. not gud
+    /**
+     * Settle the body into its idle pose. The walk-to-idle hand-off waits on
+     * the walk cycle's `animationrepeat` (`scheduleIdleAfterWalkCycle`), but
+     * that method's fallback still lands here on every frame the player
+     * stands with no key held, so this must be cheap when nothing changed:
+     * the driver's `setIdle` leaves an idle loop that is already playing
+     * alone. The non-driver path (no manifest sprite) re-sets one frame.
+     */
     private setIdleFrame() {
         if (!this.sprite || !this.shadow) return;
 

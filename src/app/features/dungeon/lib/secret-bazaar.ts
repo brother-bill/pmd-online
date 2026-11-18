@@ -79,7 +79,7 @@ export interface BazaarParty {
 /** What `applyBazaarOffer` did, for the log and for the scene. */
 export interface BazaarPurchase {
     ok: boolean;
-    /** Lines for the dungeon message log (inline English, like the rest). */
+    /** Keyed lines for the dungeon message log (`dungeon.log.bazaar.*`). */
     messages: LogLine[];
     /** Set when Shedinja was paid: the scene ends the run as an escape. */
     escaped?: boolean;

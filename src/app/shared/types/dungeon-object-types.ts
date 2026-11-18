@@ -38,15 +38,6 @@ export const OBJECT_CONFIGS: Record<string, ObjectConfig> = {
         frameType: ObjectFrameType.Single,
         baseTexture: 'Locked_Stairs.None',
     },
-    portal_small: {
-        name: 'Mystery Portal',
-        frameType: ObjectFrameType.MultiFrame,
-        frameCount: 6,
-        frameTime: 150, // Adjust this for speed
-        frameWidth: 64,
-        frameHeight: 64,
-        baseTexture: 'Portal_Small.None',
-    },
     assembly_snow: {
         name: 'Snow Assembly',
         frameType: ObjectFrameType.Directional,
