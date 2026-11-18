@@ -257,20 +257,32 @@
     // The app-level reduced-motion opt-out. Every decorative movement
     // multiplies its travel/scale offset by this, so 0 removes the MOTION
     // while leaving the fade (and therefore the thing the animation exists
-    // to hide) intact — see @keyframes pmd-dialog-in below and the fishing
-    // bobber. Consumers all spell it `var(--ui-motion-shift, 1)`; the
-    // declaration here is what the media query underneath has to override.
+    // to hide) intact — see @keyframes pmd-dialog-in below, and the
+    // slide-ins in rps-dialog and colosseum-log-panel. Consumers all spell
+    // it `var(--ui-motion-shift, 1)`; the declaration here is what the
+    // rules underneath override.
     --ui-motion-shift: 1;
 }
 
 // WCAG 2.2.2 / 2.3.3: a player who has asked their OS for less motion gets
-// fades instead of movement everywhere the token is honoured. One source of
-// truth for the preference — the three Phaser scenes that call matchMedia()
-// themselves are a separate (larger) convergence.
+// fades instead of movement everywhere the token is honoured.
 @media (prefers-reduced-motion: reduce) {
     :root {
         --ui-motion-shift: 0;
     }
+}
+
+// Settings → Reduce motion, which wins over the OS in EITHER direction.
+// `setReducedMotionOverride` (shared/lib/motion/reduced-motion.ts) writes
+// the attribute, and removes it when the player has never chosen, so the
+// media query above decides. `:root[attr]` outranks the media query's
+// `:root`, whatever the order.
+:root[data-pmd-motion='reduced'] {
+    --ui-motion-shift: 0;
+}
+
+:root[data-pmd-motion='full'] {
+    --ui-motion-shift: 1;
 }
 
 // Screen-space game UI. CDK dialogs render in the body-level overlay
