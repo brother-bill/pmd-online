@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GRAPHICS } from '../../../shared/config/graphics.config';
 import { type ModelRow } from '../../../shared/config/model-registry';
 import { AssetService } from '../asset.service';
+import { BuildVersionService } from '../build-version/build-version.service';
 import { ModelPrefetchService } from './model-prefetch.service';
 
 /**
@@ -92,5 +93,12 @@ describe('ModelPrefetchService', () => {
         expect(prefetch.take(`${CDN}models/house.desktop.glb`)).not.toBeNull();
         await prefetch.prefetch(['well'], 'desktop', REGISTRY);
         expect(prefetch.take(`${CDN}models/well.desktop.glb`)).not.toBeNull();
+    });
+
+    it('asks for the manifest under the build\'s stamp, so an upload is never read stale', async () => {
+        const prefetch = service();
+        vi.spyOn(TestBed.inject(BuildVersionService), 'version').mockReturnValue('2026.11.18+abc1234');
+        await prefetch.manifest();
+        expect(fetch.mock.calls.map(call => call[0])).toEqual([`${CDN}models/manifest.json?v=2026.11.18%2Babc1234`]);
     });
 });

@@ -208,10 +208,15 @@ export class GardenService {
     private readonly residents = inject(HomeResidentsService);
     private readonly crashReports = inject(CrashReportService);
 
-    constructor() {
-        // A friend's water (v2): the visit store hears the party message and
-        // hands each accepted request here. A plain hand-off, no listener of
-        // this service's own: the wire is armed by `HomeVisitStore.installHost`.
+    /**
+     * A friend's water (v2): the visit store hears the party message and
+     * hands each accepted request here. A plain hand-off, no listener of
+     * this service's own: the wire is armed by `HomeVisitStore.installHost`.
+     * `AppComponent` calls this at boot beside `installHost`, so a request is
+     * granted from the first frame, wherever the owner stands, and never
+     * waits on something else having injected this service first.
+     */
+    startVisitorWater(): void {
         this.visits.setVisitorWaterHandler((roomId, instanceId, visitorId) => {
             void this.waterForVisitor(roomId, instanceId, visitorId)
                 .catch(this.crashReports.reportRejection('GardenService.waterForVisitor'));

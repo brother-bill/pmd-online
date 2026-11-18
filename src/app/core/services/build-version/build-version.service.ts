@@ -14,6 +14,21 @@ export interface BuildRevision {
 /** What `version()` reads when there is no stamped build to report. */
 export const DEV_BUILD_VERSION = 'dev';
 
+/**
+ * `path` under one build's stamp: `<path>?v=<version>`, or the bare path
+ * when there is no stamp to add (`ng serve`, the unit specs, the e2e build).
+ * Every deploy then asks for a URL no browser or CDN edge has cached yet.
+ * The language packs (`translationUrl`) and the CDN's manifests that keep
+ * their URL across uploads (`objects/manifest.json` and the other sheet
+ * manifests, `models/manifest.json`) use it: the CDN serves them with
+ * `max-age=3600, stale-while-revalidate=86400`, so a bare URL could read a
+ * copy from before the last upload for a day (2026-11-18: no flower rows).
+ */
+export function withBuildStamp(path: string, version: string): string {
+    if (version === DEV_BUILD_VERSION) return path;
+    return `${path}${path.includes('?') ? '&' : '?'}v=${encodeURIComponent(version)}`;
+}
+
 /** Where the deploy writes the stamp — the root of the browser output. */
 export const BUILD_VERSION_URL = '/version.json';
 
