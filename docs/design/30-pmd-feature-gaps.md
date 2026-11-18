@@ -793,6 +793,10 @@ Asset track (A1 is the seam every other asset ticket needs):
   has a walk-up interaction yet — `interact` is still a declared verb with no
   handler, so that is a plumbing ticket, not an art one), and `Tile_Signal` /
   `Assembly_Snow`, which are rated but mounted nowhere.
+  _Status 2026-11-18:_ the plumbing half is done. Furniture `interact` verbs
+  are dispatched: `home-interact.ts` (doc 31 §2.3, ticket D2) picks the piece
+  and its verb, and the plot scene has one dispatcher keyed on it. The
+  `Diary_*` journal prop itself is still unbuilt.
 - ~~**A7** `bg/` becomes a first-class category once its manifest is
   published: the weather overlays load through `SheetLoaderService` like
   everything else and A3's filename table + load-time slicer are deleted.~~

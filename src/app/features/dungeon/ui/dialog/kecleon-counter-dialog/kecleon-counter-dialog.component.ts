@@ -15,8 +15,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * dialog on purpose: same brother, same counter, different floor.
  *
  * Copy is i18n-keyed (`story.shop.*` in public/i18n/{en,es,ja}.json). The
- * dungeon MESSAGE LOG stays inline English like the rest of the log — see
- * CLAUDE.md's note on that known gap.
+ * dungeon message log is keyed too (`dungeon.log.*`); only the names inside
+ * its lines (species, items) stay English.
  */
 
 /**

@@ -1109,6 +1109,14 @@ second does not.
 
 ## §10.4a Wiring the door — what is NOT done here
 
+> **Status 2026-11-18: done.** The club has its entrance: the Guild Grounds'
+> `stadium` station leads in, and `guild-grounds.scene.ts` hands off with
+> `transitionToLazy(Scenes.Club, { from: this.scene.key })`, so a player who
+> leaves comes back to the Grounds, at the `stadium-door` anchor
+> (`guild-grounds-stations.ts`). The steps below are kept as the record of
+> how it was planned; the eager `ClubScene` import they mention is gone (the
+> scene is its own chunk, loaded through `shell/game-scenes.ts`).
+
 `ClubScene` ships with **no entrance in the world**: the district scenes were
 owned by another change while this was built. The door is one station row and
 one handler. To place it:
