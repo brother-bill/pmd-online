@@ -255,7 +255,10 @@ export function wildRowFor(species: FlowerSpecies): string {
 
 /** i18n key for a species name — spelled here so the validator can find it. */
 export function flowerSpeciesKey(species: FlowerSpecies): string {
-    return FLOWER_SPECIES_DEFS[species].nameKey;
+    // Built, not read off the row: `i18n-keys.spec.ts` registers this family
+    // from `FLOWER_SPECIES`, and `flower-species.config.spec.ts` holds each
+    // row's `nameKey` equal to it.
+    return `story.home.garden.species.${species}`;
 }
 
 export function flowerColourKey(colour: FlowerColour): string {
