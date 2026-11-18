@@ -190,7 +190,7 @@ with a red scarf, to sit with the starter statues.
 
 Bag icons, live on the CDN, 16×16: `item/Berry_Snack.None.png`, `item/Cacnea_Spike.None.png`, `item/Corsola_Twig.None.png`, `item/Drink_Guard.None.png`, `item/Drink_Power.None.png`, `item/Drink_Swift.None.png`, `item/Mat_Dye.None.png`, `item/Mat_Paper.None.png`, `item/Mat_Stone.None.png`, `item/Meal_Box.None.png`, `item/Stick.None.png`.
 
-Wardrobe sources, committed under `docs/art/wardrobe-src/`, 16×16:
+Wardrobe sources, committed under `docs/art/crafting-v2-wardrobe/` (a spec holds `docs/art/wardrobe-src/` equal to WARDROBE_SOURCES, so the wiring ticket moves each file there with its row), 16×16:
 `Wear_Defense_Scarf.None.png`, `Wear_Explorer_Hat.None.png`, `Wear_Guild_Badge.None.png`, `Wear_Insomniscope.None.png`, `Wear_Pecha_Scarf.None.png`, `Wear_Power_Band.None.png`, `Wear_Ribbon_Bow.None.png`, `Wear_Special_Band.None.png`, `Wear_XRay_Specs.None.png`, `Wear_Zinc_Band.None.png`. Run `pnpm run convert:wardrobe-art`
 when wiring them.
 
