@@ -5,7 +5,7 @@ import {
     UI_SCALE_PREF_MIN,
     UI_SCALE_PREF_STEPS,
 } from '../../../shared/config/ui-scale.config';
-import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import { MOTION_OVERRIDE_ATTRIBUTE, prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { UiSettingsService } from './ui-settings.service';
 
 const STORAGE_KEY = 'pmd:ui-settings';
@@ -130,6 +130,22 @@ describe('Always daytime persistence', () => {
         expect(off.alwaysDaytime()).toBe(false);
         expect(off.scale()).toBe(1.25);
         expect(off.reduceMotion()).toBe(false);
+    });
+
+    // The stylesheet keys --ui-motion-shift on this attribute, so the toggle,
+    // and a reload carrying the choice, must write it; an untouched install
+    // leaves it off and the OS media query decides.
+    it('puts the Reduce motion choice on <html> for the CSS, live and after a reload', () => {
+        const html = document.documentElement;
+        const service = freshService();
+        expect(html.hasAttribute(MOTION_OVERRIDE_ATTRIBUTE)).toBe(false);
+        service.setReduceMotion(true);
+        expect(html.getAttribute(MOTION_OVERRIDE_ATTRIBUTE)).toBe('reduced');
+        service.setReduceMotion(false);
+        expect(html.getAttribute(MOTION_OVERRIDE_ATTRIBUTE)).toBe('full');
+        html.removeAttribute(MOTION_OVERRIDE_ATTRIBUTE);
+        freshService();
+        expect(html.getAttribute(MOTION_OVERRIDE_ATTRIBUTE)).toBe('full');
     });
 
     it('does not freeze the OS motion preference when only daytime is chosen', () => {

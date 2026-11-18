@@ -694,12 +694,16 @@ export const HUB_CHATTER: readonly ChatterDef[] = [
     },
 
     // ── (c) villagers about your choices — recorded ripples, said out loud ──
+    // `bidoof-savings` (the Tiny Woods outro): on `refuse` the Bidoof keeps its
+    // savings and INVESTS them, naming you its business associate, so the
+    // partner, the fund and the jar belong to that branch (doc 60 §7 R1). On
+    // `take` the town notices you robbed a Bidoof.
     {
         id: 'bidoof-business-partner',
         speakers: ['party', 'shop'],
         keyBase: 'story.chatter.bidoof-business-partner',
         lines: 3,
-        requires: { choice: { id: 'bidoof-savings', is: 'take' } },
+        requires: { choice: { id: 'bidoof-savings', is: 'refuse' } },
         weight: 2,
     },
     {
@@ -708,6 +712,14 @@ export const HUB_CHATTER: readonly ChatterDef[] = [
         keyBase: 'story.chatter.bidoof-handed-back',
         lines: 3,
         requires: { choice: { id: 'bidoof-savings', is: 'refuse' } },
+        weight: 2,
+    },
+    {
+        id: 'bidoof-savings-taken',
+        speakers: ['bank', 'shop'],
+        keyBase: 'story.chatter.bidoof-savings-taken',
+        lines: 2,
+        requires: { choice: { id: 'bidoof-savings', is: 'take' } },
         weight: 2,
     },
 ];

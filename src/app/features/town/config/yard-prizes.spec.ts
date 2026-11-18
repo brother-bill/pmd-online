@@ -4,7 +4,7 @@ import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { QUICK_CHAT_GROUPS, baseQuickChatIds, findQuickChatGroup } from '../../multiplayer/config/quick-chat.config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
-import { YARD_PRIZES, yardPrizeOnSale } from './yard-prizes';
+import { YARD_PRIZES } from './yard-prizes';
 import { YARD_GAMES } from '../../../shared/lib/minigames/yard-games';
 
 /**
@@ -20,20 +20,33 @@ describe('Play Yard prize wall (doc 26 §5)', () => {
         expect(new Set(ids).size).toBe(ids.length);
     });
 
-    it('every table is placeable furniture that opens the game it is named for', () => {
+    it('every piece is placeable furniture, and a table opens the game it is named for', () => {
         for (const prize of YARD_PRIZES.filter(p => p.kind === 'furniture')) {
-            expect(prize.gameId && YARD_GAMES[prize.gameId], prize.id).toBeTruthy();
             const def = prize.furnitureId ? getFurnitureDef(prize.furnitureId) : undefined;
             expect(def, `${prize.id} names no FURNITURE_REGISTRY row`).toBeDefined();
+            if (prize.gameId !== undefined) expect(YARD_GAMES[prize.gameId], prize.id).toBeTruthy();
+            // A table carries the game; a piece that is not one carries none.
             expect(def?.table, prize.id).toBe(prize.gameId);
-            expect(def?.source, prize.id).toBe('prize');
+            expect(def?.shopWeight, `${prize.id} is also on Kecleon's shelf`).toBe(0);
+            // `fish_mount`'s registry row still declares the pond (doc 43
+            // §1.3), which never stocked it; the wall is where it is had now.
+            expect(['prize', ...(prize.furnitureId === 'fish_mount' ? ['fishing'] : [])], prize.id).toContain(
+                def?.source,
+            );
             // The grant puts an ITEM in the bag; the editor palette counts it.
             expect(getItemDef(prize.furnitureId!)?.category, prize.id).toBe('furniture');
             expect(prize.phraseId, prize.id).toBeUndefined();
         }
     });
 
-    it('no table is sold twice, here or at the pond', () => {
+    it('hands out the prize pieces nothing else awards (doc 43 §1.3)', () => {
+        const pieces = new Set(YARD_PRIZES.map(p => p.furnitureId));
+        for (const id of ['bidoof_plaque', 'fish_mount', 'lantern_stone', 'punching_bag']) {
+            expect(pieces.has(id), id).toBe(true);
+        }
+    });
+
+    it('no piece is sold twice, here or at the pond', () => {
         const pieces = YARD_PRIZES.flatMap(p => (p.furnitureId ? [p.furnitureId] : []));
         const pond = new Set(FISHING_PRIZES.map(p => p.furnitureId).filter(Boolean));
         expect(new Set(pieces).size).toBe(pieces.length);
@@ -63,9 +76,10 @@ describe('Play Yard prize wall (doc 26 §5)', () => {
         }
     });
 
-    it('sells tables and phrases, and not titles, which nothing can hand over yet', () => {
+    it('every prize carries what its kind hands over, so nothing is sold with nothing behind it', () => {
         for (const prize of YARD_PRIZES) {
-            expect(yardPrizeOnSale(prize), prize.id).toBe(prize.kind !== 'title');
+            const payload = prize.kind === 'furniture' ? prize.furnitureId : prize.phraseId;
+            expect(payload, prize.id).toBeTruthy();
         }
     });
 });

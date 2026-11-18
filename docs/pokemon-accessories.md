@@ -35,8 +35,24 @@ it to known catalog ids, deduplicate and enforce one item per slot. Missing or
 malformed fields become bare; peers cannot supply asset URLs, pixel art or stats.
 Hub, district/plot and dungeon ghosts apply changes, including removing all items.
 Repeated identical updates reuse the rig. These remain cosmetic presence updates,
-never combat intents or events. Offline/visited-house resident snapshots and
-cutscene stand-ins do not carry appearances in this pass.
+never combat intents or events.
+
+Cutscene actors and visited-house residents carry a look through the same ids.
+`CutsceneStage.spawn(species, at, { accessories })` dresses one actor, the
+hero, the Partner or a peer's stand-in, and leaves an NPC of the same species
+bare. The look is the actor's, not its species' shared sprite manager's. The
+rig mounts after the stage's feet sort, so a hat follows the body's depth in
+the same frame, and `actorFrames()` reports what each actor wears.
+`HomeResidentSnap.accessories` is the resident's look in a home snapshot
+(`homeResidentSnap` builds one). `sanitizeHomeSnapshot` keeps known catalog ids
+only, one per slot, and reads no more ids than there are slots. A snapshot
+without the field, or with a malformed one, loads bare.
+api-time's home schema allows a resident only `{ species, shiny }`, so
+`publishableHomeSnapshot` strips the looks before `PUT /pmd/homes/mine`. Only a
+live visit carries them until that schema accepts the field. Each caller has to
+pass the ids in: a cutscene's hero and Partner from their saved appearance, and
+the host's residents into its snapshot. A visited resident is drawn from its
+`accessories`.
 
 ## Try it
 
@@ -145,7 +161,8 @@ from rotating art under nonuniform scaling are outside this pass.
 - Full clothing, partial occlusion and directional replacement artwork: these
   need authored masks/layers and species fitting, not just more offsets.
 - Ownership/unlocks and shop prices should be designed separately from rendering.
-- Cutscene stand-ins and resident snapshots currently omit accessories.
+- Residents of an async (server-copy) visit show bare: api-time's home schema
+  refuses a resident look, so the upload strips it (`publishableHomeSnapshot`).
 
 Unit coverage includes every captured walk frame/direction, sparse and missing
 markers, authored rotation and hide rules, tween movement, flips/origins, depth,

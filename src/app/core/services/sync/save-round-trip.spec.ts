@@ -8,6 +8,8 @@ import { SaveService } from '../save/save.service';
 import { SyncService } from './sync.service';
 import { recordShopSale, shopSalesRecordOf, soldThrough } from '../../../features/town/services/shop-sales';
 import { ShopRefreshService } from '../../../features/town/services/shop-refresh.service';
+import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/crafting-records';
+import { writeSaveOwner } from './save-owner';
 
 /**
  * The M-A regression suite (doc 21 §3.6). `buildSaveBlob()` ends with
@@ -337,7 +339,7 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
         // the keys are simply not applied (offline-safe, doc 21 §6).
         await expect(
             save.importBlob({ ...blob, home: [{ id: 'main' }], townRecords: [{ id: 'dojo' }] }),
-        ).resolves.toBeUndefined();
+        ).resolves.toBe(0);
     });
 
     it('round-trips home and townRecords once their collections exist', async () => {
@@ -397,6 +399,123 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
         expect(refreshes.getRefreshCountToday(after.shopRefreshes, 'items', day)).toBe(1);
         expect(soldThrough(shopSalesRecordOf(after.shopSales), day, 'items', 1)).toEqual({
             'oran-berry': 2,
+        });
+    });
+
+    /**
+     * Doc 53 §5: a recipe is never unlearned, so a restore of the same
+     * account's snapshot unions `crafting.known` instead of replacing it.
+     * Two devices, one account: A learned a scroll and pushed; B learned a
+     * different one offline, then took A's snapshot.
+     */
+    describe('known recipes across two devices (doc 53 §5)', () => {
+        const ACCOUNT = 7;
+
+        function registerTownRecords() {
+            const town = new FakeCollection('id');
+            db.store['pmdTownRecords'] = town;
+            db.extras['pmdTownRecords'] = town;
+        }
+
+        async function learn(...ids: string[]) {
+            await save.mutateTownRecords(current => ({
+                patch: { crafting: learnRecipes(craftingRecordOf(current.crafting), ids) },
+                result: undefined,
+            }));
+        }
+
+        async function known() {
+            return craftingRecordOf((await save.getTownRecords()).crafting).known;
+        }
+
+        /** Device A's push: the starter recipe, a scroll, and a Kecleon refresh. */
+        async function deviceAPush() {
+            registerTownRecords();
+            await seedStoriedProfile();
+            await learn('starter-plank', 'scroll-from-a');
+            await save.updateTownRecords({ shopRefreshes: { day: '2026-11-18', items: 2 } as never });
+            const pushed = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob())));
+            // Now the same database plays device B, which never saw A's
+            // scroll and learned one of its own offline.
+            await save.updateTownRecords({ crafting: undefined, shopRefreshes: undefined });
+            await learn('starter-plank', 'scroll-from-b');
+            return pushed;
+        }
+
+        it("keeps device B's recipe when B restores A's snapshot, and queues a push of the union", async () => {
+            const fromA = await deviceAPush();
+            writeSaveOwner(ACCOUNT);
+            const push = vi.spyOn(sync, 'markDirty').mockImplementation(() => undefined);
+
+            await sync.restoreFromServer(fromA, ACCOUNT);
+
+            expect(await known()).toEqual(['scroll-from-a', 'scroll-from-b', 'starter-plank']);
+            // Every other town record is the snapshot's.
+            expect((await save.getTownRecords()).shopRefreshes).toEqual({ day: '2026-11-18', items: 2 });
+            expect(push).toHaveBeenCalledTimes(1);
+            // And the next push carries the union back up for device A.
+            const next = await sync.buildSaveBlob();
+            const town = (next.townRecords as Row[]).find(doc => doc['id'] === 'main');
+            expect(craftingRecordOf(town?.['crafting']).known).toEqual([
+                'scroll-from-a',
+                'scroll-from-b',
+                'starter-plank',
+            ]);
+        });
+
+        it('queues no push when the snapshot already knew every local recipe', async () => {
+            const fromA = await deviceAPush();
+            await save.updateTownRecords({ crafting: undefined });
+            await learn('scroll-from-a');
+            writeSaveOwner(ACCOUNT);
+            const push = vi.spyOn(sync, 'markDirty').mockImplementation(() => undefined);
+
+            await sync.restoreFromServer(fromA, ACCOUNT);
+
+            expect(await known()).toEqual(['scroll-from-a', 'starter-plank']);
+            expect(push).not.toHaveBeenCalled();
+        });
+
+        it('keeps the recipes when the snapshot carries no town-records doc at all', async () => {
+            registerTownRecords();
+            await seedStoriedProfile();
+            const bare = PmdSaveBlobSchema.parse({ ...(await sync.buildSaveBlob()), townRecords: [] });
+            await learn('scroll-from-b');
+            writeSaveOwner(ACCOUNT);
+            vi.spyOn(sync, 'markDirty').mockImplementation(() => undefined);
+
+            await sync.restoreFromServer(bare, ACCOUNT);
+
+            expect(await known()).toEqual(['scroll-from-b']);
+        });
+
+        it("replaces them whole for another account's save", async () => {
+            const fromA = await deviceAPush();
+            // The local save is account 8's: account 7's cloud save must not
+            // inherit 8's recipes.
+            writeSaveOwner(8);
+            const push = vi.spyOn(sync, 'markDirty').mockImplementation(() => undefined);
+
+            await sync.restoreFromServer(fromA, ACCOUNT);
+
+            expect(await known()).toEqual(['scroll-from-a', 'starter-plank']);
+            expect(push).not.toHaveBeenCalled();
+        });
+
+        it("replaces them whole for a guest's save", async () => {
+            const fromA = await deviceAPush();
+
+            await sync.restoreFromServer(fromA, ACCOUNT);
+
+            expect(await known()).toEqual(['scroll-from-a', 'starter-plank']);
+        });
+
+        it('replaces them whole on a plain importBlob (dev tools, a parked save coming back)', async () => {
+            const fromA = await deviceAPush();
+
+            await expect(save.importBlob(fromA)).resolves.toBe(0);
+
+            expect(await known()).toEqual(['scroll-from-a', 'starter-plank']);
         });
     });
 

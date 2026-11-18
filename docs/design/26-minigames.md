@@ -474,11 +474,14 @@ the daily cap bounds even that. Tickets are written locally when
 seat's result in your own state.
 
 **The prize wall** is Munchlax's second dialog tab: furniture tables for the
-home (doc 22 §5's `table:` items — the chess table furniture costs
-`BALANCE.yardPrizeChessTable` tickets, default 30), quick-chat phrases
-(doc 23's "Good game" family, 5 tickets each), and titles for the player
-card (doc 19 §4; "Munchlax's Nemesis" at 10 wins against him). Prices are a
-`yard-prizes.ts` config table, and every prize is cosmetic. **Nothing here
+home (doc 22 §5's `table:` items — the chess table costs 30 tickets), four
+prize-only pieces nothing else awards (doc 43 §1.3: the Bidoof plaque, the
+fish mount, the stone lantern and the punching bag, 12 to 24 tickets), and
+quick-chat phrases (doc 23's "Good game" family, 6 to 9 tickets each).
+Prices are a `yard-prizes.ts` config table, and every prize is cosmetic.
+There are no titles: nothing in the game grants, stores or shows one, and
+the owner took them off the wall (2026-11-18) rather than list them as not
+on sale. **Nothing here
 gates progression**, and the Charter page says so under the yard's row.
 
 **Records** live in `pmdTownRecords.yard` (doc 19 §8): per game, per
@@ -640,7 +643,7 @@ way it will read `hub-chatter.ts`).
 - [x] `TableDialogComponent` with lobby + game states, `BoardGridComponent`, all three input worlds — shipped
 - [x] Five personas with six line families each, keyed in en/es/ja; validator reads `yard-personas.ts` — shipped (`validate-story-keys.ts` reads the `keyBase` values out of that file)
 - [x] Tickets, cap, `pmdTownRecords.yard`; identical NPC/peer rates — shipped (`yard-tickets.ts`, `SaveService.recordYardTable`)
-- [ ] Prize wall — tables and phrases shipped 2026-09-28; titles open. It is the table dialog's Prizes tab (`table-dialog/yard-prize-wall.component.ts`), paying through one `mutateTownRecords` + `claimYardPrize` (`features/town/services/yard-prize.service.ts`), prices in `yard-prizes.ts`. Tables go through `ItemGrantService` to the bag or storeroom as `chess_table`, `card_table` (Concentration) and `gummi_table`; phrases go into `pmdTownRecords.quickChatUnlocked` via `TownRecordsService.addQuickChatUnlocks` (`social.good-game`, `social.your-move`, `social.rematch`). **Titles are listed, priced, and not on sale**: nothing in the game grants, stores or shows a title yet (doc 19 §4's player card has no slot for one). Owner's call (2026-09-28): they stay listed and not on sale until a title owner exists (a stored titles list and a player-card slot), which is its own ticket; turning them on is adding `'title'` to `KINDS_ON_SALE` in `yard-prizes.ts`. The 2026-09-28 audit found this line ticked with only the config table and an uncalled `claimYardPrize` behind it
+- [x] Prize wall — tables and phrases shipped 2026-09-28; the four prize-only pieces 2026-11-18. It is the table dialog's Prizes tab (`table-dialog/yard-prize-wall.component.ts`), paying through one `mutateTownRecords` + `claimYardPrize` (`features/town/services/yard-prize.service.ts`), prices in `yard-prizes.ts`. Furniture goes through `ItemGrantService` to the bag or storeroom: the tables `chess_table`, `card_table` (Concentration) and `gummi_table`, and the pieces `bidoof_plaque`, `fish_mount`, `lantern_stone` and `punching_bag` (doc 43 §1.3's unawarded rows). Phrases go into `pmdTownRecords.quickChatUnlocked` via `TownRecordsService.addQuickChatUnlocks` (`social.good-game`, `social.your-move`, `social.rematch`). The two titles that were listed and never on sale were dropped by the owner on 2026-11-18, and with them the wall's "not on sale yet" state, so every row is a thing it can hand over. The 2026-09-28 audit found this line ticked with only the config table and an uncalled `claimYardPrize` behind it
 - [x] `square.yard` scene, Charter row, board notices — shipped (`yard-opening-cutscene.ts:42,89`; Charter row `town-features.ts:128`; notice `board-notices.ts:51`)
 - [x] Every §9 spec green; `combat-replay.golden.spec.ts` untouched and green — the golden fixture is unchanged by the whole Play Yard line of work
 - [ ] WCAG 2.2 AA per §8
