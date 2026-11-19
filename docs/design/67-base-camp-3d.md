@@ -983,8 +983,19 @@ the row existed.
   the asset pipeline's `upload.sh models`; it is a dry run without `--live`.
   The tools live in their own prefix (the script's header), not in the
   workspace.
-- **Only the camp reads it today.** The home, Colosseum and lake views still
-  read the two-step `ThreeQualitySettingService` (Auto/Full/Light).
+- **The camp and the home room read it.** The room applies the row and the
+  caps live, as the camp does (`Home3dScene.setGraphics` / `setLimits`): the
+  pixel ratio (`graphicsPixelRatio`, render scale under the player's cap),
+  the key light's shadow map (`shadowMapSize`; the furniture models cast it,
+  the floor and walls take it, the contact blobs stay under it at
+  `underShadowMap`), and the model tier, swapped in place
+  (`Home3dRoom.reloadModels`, then `releaseUnused`). On the phone model tier
+  its lamps glow and its surfaces sample at Light's anisotropy
+  (`home3dQualityOf`). The room never probes or watches for Auto: it tells
+  the store its GPU before the first frame (`device`, `noteSoftwareRenderer`,
+  `recordAutoGuess`), so a software rasterizer opens at the `software` row.
+  The Colosseum and lake views still read the two-step
+  `ThreeQualitySettingService` (Auto/Full/Light).
 
 - **Owner, 2026-11-02: the slice's table overrides the original brief.** The
   brief said both tiers would have no shadow map and Light would have a pixel

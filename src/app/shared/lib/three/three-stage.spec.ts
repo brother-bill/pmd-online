@@ -303,6 +303,39 @@ describe('ThreeStage — size and the density cap per quality', () => {
         }
     });
 
+    it("draws at the owner's pixel-ratio rule over any cap, and `refit` re-reads it at the last size", () => {
+        let scale = 1;
+        const rule = vi.fn((dpr: number) => Math.min(dpr, 2) * scale);
+        const subject = stage({ pixelRatio: rule });
+        try {
+            expect(subject.refit()).toBeNull();
+            subject.resize(1920, 1080, 3);
+            expect(rule).toHaveBeenLastCalledWith(3, 'full');
+            expect(subject.gpu.setPixelRatio).toHaveBeenLastCalledWith(2);
+            // The rule's inputs move (a new preset's render scale): the buffer follows on refit.
+            scale = 0.75;
+            expect(subject.refit()).toEqual({ width: 1920, height: 1080, dpr: 3, cssWidth: 640, cssHeight: 360 });
+            expect(subject.gpu.setPixelRatio).toHaveBeenLastCalledWith(1.5);
+            expect(subject.viewport.toArray()).toEqual([960, 540]);
+            // A rule that answers nonsense draws at 1, never at 0 or NaN.
+            scale = Number.NaN;
+            subject.refit();
+            expect(subject.gpu.setPixelRatio).toHaveBeenLastCalledWith(1);
+        } finally {
+            subject.dispose();
+        }
+    });
+
+    it('draws at the device density with neither a cap nor a rule', () => {
+        const subject = stage({ maxDevicePixelRatio: undefined });
+        try {
+            subject.resize(1920, 1080, 3);
+            expect(subject.gpu.setPixelRatio).toHaveBeenLastCalledWith(3);
+        } finally {
+            subject.dispose();
+        }
+    });
+
     it('treats a missing or sub-1 density as 1, and sizes nothing for an empty box or after dispose', () => {
         const subject = stage();
         expect(subject.resize(800, 600, Number.NaN)?.dpr).toBe(1);

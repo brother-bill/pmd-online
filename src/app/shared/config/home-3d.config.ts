@@ -177,6 +177,15 @@ export const HOME_3D = {
         indoor: { ambient: { colour: 0xfff1d2, intensity: 2.4 }, key: { colour: 0xffe4b0, intensity: 2.2 } },
         outdoor: { ambient: { colour: 0xffffff, intensity: 2.6 }, key: { colour: 0xffffff, intensity: 2 } },
         keyPosition: { x: -3, y: 6, z: 5 },
+        /**
+         * The key light's shadow map, on a video preset that has one
+         * (`GraphicsSettings.shadowMapSize`, `Home3dScene.setGraphics`): the
+         * furniture models cast it onto the floor, the walls and each other.
+         * The pictures and the walls never cast. Its box is the room's
+         * (`home3dKeyShadowFrame`), `margin` world units wider all round;
+         * the PCF radius and darkness are the camp's, softer indoors.
+         */
+        shadow: { radius: 3, intensity: 0.6, bias: -0.0004, normalBias: 0.02, margin: 0.5 },
         /** How often the yard re-reads the clock: the sky moves over minutes. */
         outdoorSampleMs: 1_000,
         /**
@@ -311,16 +320,6 @@ export const HOME_3D = {
              */
             frameLight: { strength: 0.32, moonStrength: 0.12, face: 0.3, lip: 0.22 },
         },
-    },
-    maxDevicePixelRatio: 2,
-    light: {
-        /** Pixel art gains little from density above one on a phone. */
-        maxDevicePixelRatio: 1,
-    },
-    autoQuality: {
-        warmupMs: 1_000,
-        sampleMs: 2_000,
-        minFps: 30,
     },
     /** The chunk's budget: three, the shared lib and this view. */
     maxGzipBytes: 155 * 1024,

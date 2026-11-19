@@ -23,7 +23,6 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { yardDoorCell, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
-import { ThreeQualitySettingService } from '../../../../shared/lib/three/three-quality.service';
 import { fakeDialogService } from '../../../../../testing/fakes/dialog';
 import { enTranslation } from '../../../../../testing/fakes/translation';
 import { home3dLotSignArt } from './home-3d-art';
@@ -85,7 +84,6 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
                 }) } },
                 { provide: TranslationService, useValue: enTranslation() },
                 { provide: UiSettingsService, useValue: { reduceMotion: signal(false) } },
-                { provide: ThreeQualitySettingService, useValue: { mode: signal('full'), autoPicked: signal(null) } },
                 // Outdoors at noon, always: the slot's view is lit like the yard.
                 { provide: TownLightingService, useValue: { now: () => new Date('2026-10-16T16:00:00Z'), profile: () => ({ alwaysDaytime: true }) } },
             ],
