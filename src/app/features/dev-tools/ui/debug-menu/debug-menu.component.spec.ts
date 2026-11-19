@@ -287,6 +287,12 @@ describe('the Dev tools hub: keys inside it', () => {
         const { el } = await openMenu(true);
         expect(el.querySelector('app-debug-garden-panel [role="group"][aria-label="Garden controls"]')).not.toBeNull();
     });
+
+    it('carries the Furniture in 3D panel under Home and garden', async () => {
+        const { el } = await openMenu(true);
+        const panel = el.querySelector('section[aria-labelledby="dev-sec-home"] app-debug-furniture-3d-panel');
+        expect(panel?.querySelector('[data-testid="dev-f3d-toggle"]')).not.toBeNull();
+    });
 });
 
 describe('the Dev tools hub: the Café section (#4264 item 13)', () => {

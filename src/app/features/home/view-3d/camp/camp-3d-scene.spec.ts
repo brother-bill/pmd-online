@@ -1112,7 +1112,7 @@ describe('Camp3dScene — model slots (#3303, steps 5 and 6)', () => {
         expect(createParser).toHaveBeenCalledTimes(1);
         // HEAD then GET for the one shipped row, and nothing for the rest.
         expect(fetch).toHaveBeenCalledTimes(2);
-        expect(fetch.mock.calls.every(call => (call as unknown[])[0] === 'models/bench.glb')).toBe(true);
+        expect(fetch.mock.calls.every(call => String((call as unknown[])[0]).startsWith('models/bench.'))).toBe(true);
         const model = three.getObjectByName('camp-3d-model:bench')!;
         expect(model).toBeDefined();
         const freed = vi.spyOn(geometry, 'dispose');

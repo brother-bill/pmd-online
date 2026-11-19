@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+
+import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
+import { furniture3dKind } from '../../../shared/lib/home-layout/furniture-3d-kind';
+import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
+import { campTestField, FLAT_YARD_ORIGIN } from '../../../../testing/camp-3d-field';
+import { camp3dYardPieces } from '../view-3d/camp/camp-3d-props';
+import { home3dPieces, type Home3dPiece } from '../view-3d/home/home-3d-layout';
+import { home3dModelSpots } from '../view-3d/home/home-3d-models';
+import {
+    awaitingFile,
+    furniture3dCoverage,
+    furniture3dCoverageCounts,
+    missingModel,
+    type Furniture3dCoverageRow,
+    type Furniture3dDraw,
+    type Furniture3dPicture,
+} from './furniture-3d-coverage';
+
+/**
+ * The coverage list (what each furniture row draws as in 3D) is the views'
+ * own answer: every row resolves, and on a sample room and yard holding the
+ * row it names the slot `home3dModelSpots` and `camp3dYardPieces` ask for,
+ * and the picture `home3dPieces` draws.
+ */
+
+const COVERAGE = furniture3dCoverage();
+const byId = new Map(COVERAGE.map(row => [row.id, row]));
+const row = (id: string): Furniture3dCoverageRow => {
+    const found = byId.get(id);
+    if (!found) throw new Error(`no coverage row for ${id}`);
+    return found;
+};
+
+const PICTURES: readonly Furniture3dPicture[] = ['box', 'turnaround', 'card', 'floor-decal', 'wall-decal'];
+
+/** The layout's piece kind, in the coverage's words. */
+function pictureOf(piece: Home3dPiece): Furniture3dPicture {
+    switch (piece.kind) {
+        case 'floor': return 'floor-decal';
+        case 'wall': return 'wall-decal';
+        default: return piece.kind;
+    }
+}
+
+function placed(id: string, x: number, y: number, state?: PlacedItem['state']): PlacedItem {
+    const def = getFurnitureDef(id)!;
+    return { instanceId: `${id}-1`, furnitureId: id, x, y, rot: 0, layer: def.layer, ...(state ? { state } : {}) };
+}
+
+/** A room holding one piece, off the wall row. */
+function sampleRoom(id: string): RoomLayout {
+    return { id: 'room_1', w: 12, h: 12, placed: [placed(id, 1, 1)] };
+}
+
+function sampleYard(item: PlacedItem): RoomLayout {
+    return { id: EXTERIOR_ID, w: 6, h: 6, placed: [item] };
+}
+
+/** The picture a draw shows with no model in, whatever its kind. */
+function meanwhileOf(draw: Furniture3dDraw): Furniture3dPicture | null {
+    if (draw.kind === 'not-placed') return null;
+    return 'meanwhile' in draw ? draw.meanwhile : draw.kind as Furniture3dPicture;
+}
+
+describe('furniture3dCoverage', () => {
+    it('gives every registry row, in order, a draw in a room and in a yard', () => {
+        expect(COVERAGE.map(entry => entry.id)).toEqual(Object.keys(FURNITURE_REGISTRY));
+        const kinds = new Set<string>([...PICTURES, 'model', 'model-pending', 'garden', 'not-placed']);
+        for (const entry of COVERAGE) {
+            expect(kinds.has(entry.room.kind), `${entry.id} room`).toBe(true);
+            expect(kinds.has(entry.yard.kind), `${entry.id} yard`).toBe(true);
+            // Every row goes somewhere.
+            expect([entry.room.kind, entry.yard.kind], entry.id).not.toEqual(['not-placed', 'not-placed']);
+            for (const draw of [entry.room, entry.yard]) {
+                if (draw.kind === 'model' || draw.kind === 'model-pending') {
+                    expect(MODEL_REGISTRY, `${entry.id} → ${draw.modelId}`).toHaveProperty(draw.modelId);
+                }
+                if (draw.kind === 'garden') {
+                    expect(draw.total).toBe(draw.stages.length);
+                    expect(draw.total).toBeGreaterThan(0);
+                    expect(draw.shipped).toBe(draw.stages.filter(stage => stage.shipped).length);
+                }
+            }
+        }
+    });
+
+    it('agrees with home3dModelSpots and home3dPieces on a room holding each row', () => {
+        for (const entry of COVERAGE) {
+            if (entry.room.kind === 'not-placed') continue;
+            const room = sampleRoom(entry.id);
+            const spots = home3dModelSpots(room);
+            const pieces = home3dPieces(room);
+            expect(pieces, entry.id).toHaveLength(1);
+            expect(meanwhileOf(entry.room), `${entry.id} picture`).toBe(pictureOf(pieces[0]));
+            const modeled = entry.room.kind === 'model' || entry.room.kind === 'model-pending';
+            expect(spots.map(spot => spot.modelId), `${entry.id} room slot`).toEqual(
+                modeled ? [(entry.room as { modelId: string }).modelId] : [],
+            );
+        }
+    });
+
+    it('agrees with camp3dYardPieces on a yard holding each row, a bed at each stage', () => {
+        const field = campTestField();
+        for (const entry of COVERAGE) {
+            const draw = entry.yard;
+            if (draw.kind === 'not-placed') continue;
+            if (draw.kind === 'garden') {
+                for (const stage of draw.stages) {
+                    const yard = sampleYard(placed(entry.id, 0, 0, { genes: '111', stage: stage.stage, birthDay: '2026-01-01' }));
+                    const [piece] = camp3dYardPieces(yard, FLAT_YARD_ORIGIN, field);
+                    expect(piece.model?.id, `${entry.id} at ${stage.stage}`).toBe(stage.modelId);
+                    expect(pictureOf(piece.piece)).toBe(draw.meanwhile);
+                }
+                continue;
+            }
+            const pieces = camp3dYardPieces(sampleYard(placed(entry.id, 0, 0)), FLAT_YARD_ORIGIN, field);
+            expect(pieces, entry.id).toHaveLength(1);
+            const [piece] = pieces;
+            expect(pictureOf(piece.piece), `${entry.id} picture`).toBe(meanwhileOf(draw));
+            const slot = draw.kind === 'model' || draw.kind === 'model-pending' ? draw.modelId : null;
+            // A slot with no registry row draws its picture, so it reads as the picture here.
+            const asked = piece.model && Object.prototype.hasOwnProperty.call(MODEL_REGISTRY, piece.model.id) ? piece.model.id : null;
+            expect(asked, `${entry.id} yard slot`).toBe(slot);
+        }
+    });
+
+    it('names the rows the views stand as models today', () => {
+        // An indoor-only row with a room slot of its own, tiered; never in the yard.
+        expect(row('bed').room).toEqual({ kind: 'model', modelId: 'bed', tiered: true, slot: 'room', meanwhile: expect.any(String) });
+        expect(row('bed').yard).toEqual({ kind: 'not-placed' });
+        // An outdoor row: its yard slot in the yard and, standing in a room, the same slot.
+        expect(row('barrel').yard).toMatchObject({ kind: 'model', modelId: 'barrel', tiered: true });
+        expect(row('barrel').room).toMatchObject({ kind: 'model', modelId: 'barrel', slot: 'yard' });
+        // A placeholder slot: the picture meanwhile.
+        expect(row('sign').yard).toMatchObject({ kind: 'model-pending', modelId: 'sign' });
+        // A flower bed ships every stage; the crop bed none yet.
+        expect(row('flowers_town_1').yard).toMatchObject({ kind: 'garden', bed: 'flower', shipped: 5, total: 5 });
+        expect(row('crop_bed_reviver').yard).toMatchObject({ kind: 'garden', bed: 'crop', shipped: 0, total: 4 });
+        expect(missingModel(row('crop_bed_reviver'))).toBe(true);
+        expect(awaitingFile(row('crop_bed_reviver'))).toBe(true);
+    });
+
+    it('marks a row that lights up at night', () => {
+        const lit = Object.values(FURNITURE_REGISTRY).filter(def => def.emissive).map(def => def.id);
+        expect(lit.length).toBeGreaterThan(0);
+        expect(COVERAGE.filter(entry => entry.emissive).map(entry => entry.id)).toEqual(lit);
+    });
+
+    it('reads the model registry it is handed: shipping a placeholder slot makes it a model', () => {
+        const sign = getFurnitureDef('sign')!;
+        const models: Record<string, ModelRow> = { ...MODEL_REGISTRY, sign: { ...MODEL_REGISTRY.sign, status: 'shipped' } };
+        const [shipped] = furniture3dCoverage([sign], models);
+        expect(shipped.yard).toMatchObject({ kind: 'model', modelId: 'sign', tiered: false });
+        // And a slot with no row at all draws the picture.
+        const { sign: _gone, ...without } = MODEL_REGISTRY;
+        const [bare] = furniture3dCoverage([sign], without);
+        expect(bare.yard).toEqual({ kind: furniture3dKind(sign), slotless: true });
+        expect(missingModel(bare)).toBe(true);
+        expect(awaitingFile(bare)).toBe(false);
+    });
+
+    it('never asks a model of a piece that draws flat, and asks one of a standing piece with no slot', () => {
+        const rug = Object.values(FURNITURE_REGISTRY).find(def => def.layer === 'rug')!;
+        expect(row(rug.id).room).toEqual({ kind: 'floor-decal', slotless: false });
+        const wall = Object.values(FURNITURE_REGISTRY).find(def => def.layer === 'wall')!;
+        expect(row(wall.id).room).toEqual({ kind: 'wall-decal', slotless: false });
+        expect(row(wall.id).yard).toEqual({ kind: 'not-placed' });
+        expect(missingModel(row(rug.id))).toBe(false);
+        expect(missingModel(row(wall.id))).toBe(false);
+        // An indoor object row outside ROOM_MODEL_FURNITURE: the picture, a slot is what it lacks.
+        const standing = COVERAGE.find(entry => entry.room.kind !== 'not-placed' && 'slotless' in entry.room && entry.room.slotless)!;
+        expect(getFurnitureDef(standing.id)!.layer).toBe('object');
+        expect(missingModel(standing)).toBe(true);
+    });
+
+    it('counts what still lacks a model', () => {
+        const counts = furniture3dCoverageCounts(COVERAGE);
+        expect(counts.rows).toBe(COVERAGE.length);
+        expect(counts.modeled + counts.missing + counts.flat).toBe(counts.rows);
+        expect(counts.flat).toBeGreaterThan(0);
+        expect(counts.missing).toBe(COVERAGE.filter(missingModel).length);
+        expect(counts.awaitingFile).toBeLessThanOrEqual(counts.missing);
+        expect(counts.modeled).toBeGreaterThan(0);
+        expect(missingModel(row('bed'))).toBe(false);
+    });
+});
