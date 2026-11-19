@@ -659,6 +659,22 @@ describe('Camp3dScene — video settings (#3531)', () => {
         scene.dispose();
     });
 
+    it('draws the ground\'s grain flat on the phone model tier and bumped on the desktop ones, live, rebuilt or not', async () => {
+        const { scene, three } = build({ graphics: graphicsPreset('low') });
+        await run(scene, 1);
+        const detail = () => {
+            const ground = three.getObjectByName('camp-3d-ground') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+            return ground.material.defines!['CAMP_GROUND_DETAIL'];
+        };
+        expect(detail()).toBe(1);
+        scene.setGraphics(graphicsPreset('high'));
+        expect(detail()).toBe(2);
+        // The software row rebuilds the ground; the new one comes up at its own tier's level.
+        scene.setGraphics(graphicsPreset('software'));
+        expect(detail()).toBe(1);
+        scene.dispose();
+    });
+
     it('the software row coarsens the ground outside the camp, live, and leaves the camp\'s own grid and every draw as Low has them', async () => {
         const { scene, three } = build({ graphics: graphicsPreset('low') });
         await run(scene, 1);

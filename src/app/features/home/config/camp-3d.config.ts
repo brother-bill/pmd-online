@@ -345,6 +345,39 @@ export const CAMP_3D = {
         /** A camp texel this high is the tree bank under the 2D map's edge trees. */
         bankMinHeight: 0.64,
     },
+    /**
+     * The ground's fine detail (`camp-3d-ground.ts`): a grain per surface
+     * (grass, dirt, rock, sand, mud), the dirt's edge made crisp, and on the
+     * desktop tiers a bump in the light. All procedural, in the ground's own
+     * shader: no texture. Full near the camera, eased back to the plain
+     * vertex blend from `fadeFrom` to `fadeTo` world units off it (the
+     * camera stands 4 to 15 off its pivot, `camera.minDistance` to
+     * `maxDistance`), so the far hills keep their look and pay for no more
+     * than the fade's test. `grainScale` is the noise's two frequencies, per
+     * world unit (a yard cell is 1); `edgeJitter` how far the dirt's edge
+     * wanders off the painted one, in dirt weight.
+     */
+    groundDetail: {
+        fadeFrom: 16,
+        fadeTo: 30,
+        grainScale: [2.3, 7],
+        edgeJitter: 0.35,
+        /** The bump's strength (desktop tiers only), in slope per unit of grain. */
+        bump: 0.06,
+    },
+    /**
+     * Tilled soil under every flower and crop bed (`camp-3d-garden.ts`): its
+     * footprint, under the damp mark and the radiant ring, one instanced draw.
+     * Lit as the ground is. `furrows` across a cell; `edge` the soft border,
+     * as a share of the patch's half-width.
+     */
+    bedSoil: {
+        flower: 0x6e4b30,
+        crop: 0x5a3c25,
+        furrows: 3,
+        edge: 0.35,
+        opacity: 0.92,
+    },
     /** The pond's water (`camp-3d-water.ts`, the shared water's waves and sky). */
     water: {
         shallow: 0x7fd3c4, deep: 0x2b6f8c, foam: 0xf4f7ee,
@@ -352,6 +385,21 @@ export const CAMP_3D = {
         /** Shallow to deep over this depth; foam under `foamDepth`. */
         fullDepth: 0.5,
         foamDepth: 0.07,
+        /**
+         * The shore, camp-side only (the lake's water is untouched): the bed
+         * (the biome's sand, eased to `nightShore` by night) shows through
+         * the water `shoreTint` of the way over `shoreDepth`,
+         * the surface fades in over `softEdge` of depth instead of stopping
+         * at the contour, past `fullDepth` the deep water darkens toward
+         * `deepShade` by twice it, and the foam laps in a broken band out to
+         * `lapDepth`.
+         */
+        nightShore: 0x2c3035,
+        shoreDepth: 0.12,
+        shoreTint: 0.5,
+        softEdge: 0.03,
+        deepShade: 0.7,
+        lapDepth: 0.14,
         waveAmp: 0.15,
         ripple: 1,
         /** The baked height texture's side. */
@@ -460,10 +508,14 @@ export const CAMP_3D = {
      * instanced draw at both (+1). Neither casts nor is seen by GTAO, and a
      * billboard casts nothing, so the shadow and AO passes are unchanged;
      * the billboards' sampling of the sun's map is inside their own draws.
+     * 2026-11-19 again: +1 main at both, the tilled soil under every flower
+     * and crop bed (`camp-3d-garden.ts`, one instanced draw, the case's two
+     * beds), casting nothing and kept from GTAO. The ground's and the
+     * water's new detail is inside their own one draw each.
      */
     drawBudget: {
-        full: { main: 74, shadow: 41, ao: 18 },
-        light: { main: 73, shadow: 0, ao: 0 },
+        full: { main: 75, shadow: 41, ao: 18 },
+        light: { main: 74, shadow: 0, ao: 0 },
     },
     /**
      * What the Forest's authored scenery adds to `drawBudget` once every
@@ -546,7 +598,9 @@ export const CAMP_3D = {
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 156,263 B
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 158,823 B
+     * (2026-11-19: the surfaces' detail, the ground's grain and crisp dirt
+     * edge, the beds' soil and the water's shore, all shader text); 156,263 B
      * (2026-11-19: the yard's parity effects, `camp-3d-effects.ts`, the
      * dig outline and the watering through the shared `ParticleFlipbook`,
      * and the props' ring rock); 151,870 B
@@ -567,5 +621,5 @@ export const CAMP_3D = {
      * never above 175 KB. The spec holds it to that rounding both ways,
      * so a chunk that shrinks a whole step re-records it too.
      */
-    maxGzipBytes: 155 * 1024,
+    maxGzipBytes: 160 * 1024,
 } as const;
