@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
+import { patchProgram } from '../../../../shared/lib/three/card-lighting';
 import type { Home3dShell } from './home-3d-layout';
 
 /**
@@ -10,12 +11,20 @@ import type { Home3dShell } from './home-3d-layout';
  *  - A floor SLAB under the planks, its edge showing along the open front
  *    and the open right, so the room reads as a piece set on a table.
  *  - A chunky wooden BEAM along the top of the two standing walls, the back
- *    and the left, meeting in a corner post; a low lip along the open sides.
+ *    and the left, meeting in a corner post, a bead moulding under its room
+ *    edge; a low lip along the open sides.
+ *  - A BASEBOARD along the foot of both standing walls, capped by a lighter
+ *    moulding. Beam, bead, baseboard, lip and window frame are shaded as
+ *    trim (`trimShade`): a face turned up catches the light, one turned
+ *    down sits in shadow, so each reads as a moulded piece, not a slab.
  *  - A WINDOW in the left wall, its glass lit by the hour, and a shaft of
  *    sunlight from it across the floor, with the warm patch it lands on;
- *    at night the same shaft is moonlight, cool and faint.
- *  - Soft CORNER SHADE where the floor meets the walls and down the inside
- *    corner: the ambient-occlusion feel, painted, at no per-frame cost.
+ *    at night the same shaft is moonlight, cool and faint. The same light
+ *    falls on the wood (`window.frameLight`): the frame's reveal and sill,
+ *    a share of its room face, and the lip's room side and top.
+ *
+ * The corner shade where the floor meets the walls is the surfaces' own
+ * occlusion now (`home-3d-surfaces.ts`), no longer a strip laid over them.
  *
  * Three.js objects only, no renderer and no loop, so a spec builds it in
  * jsdom. None of it is a collider or a cell: the 2D room is the room, and
@@ -27,21 +36,6 @@ export interface Home3dDiorama {
     setDaylight(day: number): void;
     /** Frees the dressing's own textures. Its geometry and materials go with the room's `disposeObject`. */
     dispose(): void;
-}
-
-/** One gradient strip's texture: opaque black at v=0 fading to clear at v=1. Built once per room. */
-function shadeTexture(): THREE.DataTexture {
-    const height = 32;
-    const data = new Uint8Array(height * 4);
-    for (let y = 0; y < height; y++) {
-        const t = y / (height - 1);
-        data[y * 4 + 3] = Math.round(255 * Math.pow(1 - t, 2.2));
-    }
-    const texture = new THREE.DataTexture(data, 1, height, THREE.RGBAFormat);
-    texture.magFilter = THREE.LinearFilter;
-    texture.minFilter = THREE.LinearFilter;
-    texture.needsUpdate = true;
-    return texture;
 }
 
 /**
@@ -118,32 +112,58 @@ function shaftMaterial(colour: number): THREE.ShaderMaterial {
     });
 }
 
+/** How one piece of the batch is finished: shaded as trim, and how much of the window's light each face takes. */
+interface BatchFinish {
+    /** Shade its faces as trim (`HOME_3D.diorama.trimShade`): up lighter, down darker. */
+    readonly trim?: boolean;
+    /** The share of the window's light a face takes, from its normal and position (world). */
+    readonly windowLight?: (normal: THREE.Vector3, position: THREE.Vector3) => number;
+}
+
+/**
+ * The trim's shade for a face with this normal: `top` turned up, `under`
+ * turned down, 1 for a side, so a beam or a baseboard reads as a moulded
+ * piece of wood under the room's light, whatever that light is.
+ */
+export function home3dTrimShade(normalY: number): number {
+    const { top, under } = HOME_3D.diorama.trimShade;
+    if (normalY > 0.5) return top;
+    if (normalY < -0.5) return under;
+    return 1;
+}
+
 /**
  * Several pieces as ONE geometry, each a box (or a plane) placed by its own
  * matrix and painted its own colour per vertex: the dressing's wood is one
- * draw call, however many beams and frame bars it has.
+ * draw call, however many beams, mouldings and frame bars it has. Each
+ * vertex also carries its share of the window's light (`windowLight`).
  */
 class Batch {
     private readonly positions: number[] = [];
     private readonly normals: number[] = [];
     private readonly colours: number[] = [];
     private readonly uvs: number[] = [];
+    private readonly windowLights: number[] = [];
     private readonly colour = new THREE.Color();
-    private readonly normalMatrix = new THREE.Matrix3();
+    private readonly normal = new THREE.Vector3();
+    private readonly position = new THREE.Vector3();
 
-    add(geometry: THREE.BufferGeometry, at: THREE.Matrix4, colour: number): void {
+    add(geometry: THREE.BufferGeometry, at: THREE.Matrix4, colour: number, finish: BatchFinish = {}): void {
         const flat = geometry.index ? geometry.toNonIndexed() : geometry;
         flat.applyMatrix4(at);
-        this.normalMatrix.getNormalMatrix(at);
         const position = flat.getAttribute('position');
         const normal = flat.getAttribute('normal');
         const uv = flat.getAttribute('uv');
-        this.colour.set(colour);
         for (let i = 0; i < position.count; i++) {
-            this.positions.push(position.getX(i), position.getY(i), position.getZ(i));
-            this.normals.push(normal.getX(i), normal.getY(i), normal.getZ(i));
+            this.position.fromBufferAttribute(position, i);
+            this.normal.fromBufferAttribute(normal, i);
+            const shade = finish.trim ? home3dTrimShade(this.normal.y) : 1;
+            this.colour.set(colour).multiplyScalar(shade);
+            this.positions.push(this.position.x, this.position.y, this.position.z);
+            this.normals.push(this.normal.x, this.normal.y, this.normal.z);
             this.colours.push(this.colour.r, this.colour.g, this.colour.b);
             this.uvs.push(uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0);
+            this.windowLights.push(finish.windowLight ? Math.min(1, Math.max(0, finish.windowLight(this.normal, this.position))) : 0);
         }
         if (flat !== geometry) flat.dispose();
         geometry.dispose();
@@ -155,8 +175,34 @@ class Batch {
         geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3));
         geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colours, 3));
         geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2));
+        geometry.setAttribute('windowLight', new THREE.Float32BufferAttribute(this.windowLights, 1));
         return geometry;
     }
+}
+
+const WINDOW_LIGHT_KEY = 'pmd-window-light';
+
+/**
+ * The wood's Lambert program with the window's light added: each vertex's
+ * share (`windowLight`) of one colour (`pmdWindowLight`, the sun's or the
+ * moon's, set by `setDaylight`) as emitted light, after three's own lights
+ * and before its tone mapping, so the room's ambient, key and lamps still
+ * light the wood as they light everything else. One program, no draw.
+ */
+function windowLitWood(colour: THREE.Color): THREE.MeshLambertMaterial {
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const uniform = { value: colour };
+    patchProgram(material, WINDOW_LIGHT_KEY, shader => {
+        shader.uniforms['pmdWindowLight'] = uniform;
+        shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nattribute float windowLight;\nvarying float vWindowLight;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvWindowLight = windowLight;');
+        shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', '#include <common>\nuniform vec3 pmdWindowLight;\nvarying float vWindowLight;')
+            .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += pmdWindowLight * vWindowLight;');
+    });
+    material.userData['windowLight'] = uniform;
+    return material;
 }
 
 /** A matrix placing a piece at (x, y, z), turned by the Euler angles given. */
@@ -171,8 +217,8 @@ function place(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.M
 /**
  * Build the dressing for a room's shell. `wallX` is the left wall's inner
  * face, `wallTop` the standing walls' height; both are the room's, drawn by
- * `Home3dRoom.buildWalls`. Five draw calls: the wood, the shade, the glass,
- * the shaft and its patch on the floor.
+ * `Home3dRoom.buildWalls`. Four draw calls: the wood, the glass, the shaft
+ * and its patch on the floor.
  */
 export function buildHome3dDiorama(shell: Home3dShell, wallX: number, wallTop: number): Home3dDiorama {
     const config = HOME_3D.diorama;
@@ -193,6 +239,7 @@ export function buildHome3dDiorama(shell: Home3dShell, wallX: number, wallTop: n
     const slabD = (front - back) + thick + config.lipThickness;
     wood.add(new THREE.BoxGeometry(slabW, config.slabDepth, slabD),
         place(left - thick + slabW / 2, -config.slabDepth / 2 - 0.001, back - thick + slabD / 2), config.slabColour);
+    const trim = { trim: true };
 
     // The beam along the two standing walls; their open ends finish in a
     // short drop, as the reference's do.
@@ -200,19 +247,39 @@ export function buildHome3dDiorama(shell: Home3dShell, wallX: number, wallTop: n
     const beamD = config.beamDepth;
     const backBeamW = floor.w + thick + beamD / 2;
     wood.add(new THREE.BoxGeometry(backBeamW, beamH, beamD),
-        place(left - thick + backBeamW / 2, wallTop + beamH / 2, back - thick / 2), config.beamColour);
+        place(left - thick + backBeamW / 2, wallTop + beamH / 2, back - thick / 2), config.beamColour, trim);
     const sideDepth = front - back + thick + beamD / 2;
     wood.add(new THREE.BoxGeometry(beamD, beamH, sideDepth),
-        place(wallX - thick / 2, wallTop + beamH / 2, back - thick + sideDepth / 2), config.beamColour);
+        place(wallX - thick / 2, wallTop + beamH / 2, back - thick + sideDepth / 2), config.beamColour, trim);
     for (const [x, z] of [[right + beamD / 4, back - thick / 2], [wallX - thick / 2, front + beamD / 4]] as const) {
-        wood.add(new THREE.BoxGeometry(beamD, beamH * 1.6, beamD), place(x, wallTop + beamH * 0.2, z), config.beamColour);
+        wood.add(new THREE.BoxGeometry(beamD, beamH * 1.6, beamD), place(x, wallTop + beamH * 0.2, z), config.beamColour, trim);
     }
+
+    // The trim on the two standing walls' faces: a bead moulding under the
+    // beam's room edge, and a baseboard, capped, along the floor. The back
+    // wall's runs end to end; the left wall's start where the back's stop,
+    // so no two faces lie in one plane.
+    const { bead, baseboard } = config;
+    const cap = baseboard.cap;
+    const along = front - back;
+    const trimRun = (h: number, depth: number, y: number, colour: number) => {
+        wood.add(new THREE.BoxGeometry(floor.w, h, depth), place(floor.x, y, back + depth / 2), colour, trim);
+        wood.add(new THREE.BoxGeometry(depth, h, along - depth), place(wallX + depth / 2, y, back + depth + (along - depth) / 2), colour, trim);
+    };
+    trimRun(bead.height, bead.depth, wallTop - bead.height / 2, bead.colour);
+    trimRun(baseboard.height, baseboard.depth, baseboard.height / 2, baseboard.colour);
+    trimRun(cap.height, baseboard.depth + cap.overhang, baseboard.height + cap.height / 2, cap.colour);
 
     // The lip along the open front: the cut wall. The open right keeps the
     // room's low side wall, which is already its lip.
     const lipW = floor.w + thick + HOME_3D.sideWallThickness;
+    // Its room side and its top catch a share of the window's light.
+    const frameLight = config.window.frameLight;
     wood.add(new THREE.BoxGeometry(lipW, config.lipHeight, config.lipThickness),
-        place(left - thick + lipW / 2, config.lipHeight / 2, front + config.lipThickness / 2), config.lipColour);
+        place(left - thick + lipW / 2, config.lipHeight / 2, front + config.lipThickness / 2), config.lipColour, {
+            trim: true,
+            windowLight: normal => (normal.z < -0.5 || normal.y > 0.5 ? frameLight.lip : 0),
+        });
 
     // The window, in the left wall: a frame and its cross, round lit glass.
     const win = config.window;
@@ -220,19 +287,35 @@ export function buildHome3dDiorama(shell: Home3dShell, wallX: number, wallTop: n
     const winY = win.sill + win.h / 2;
     const bar = win.frame;
     const frameDepth = 0.05;
-    const bars: [number, number, number, number][] = [
-        // [width along z, height, centre z offset, centre y offset]
-        [win.w + bar * 2, bar, 0, win.h / 2 + bar / 2],
-        [win.w + bar * 2, bar * 1.6, 0, -win.h / 2 - bar * 0.8],
-        [bar, win.h, -win.w / 2 - bar / 2, 0],
-        [bar, win.h, win.w / 2 + bar / 2, 0],
-        [bar * 0.6, win.h, 0, 0],
-        [win.w, bar * 0.6, 0, 0],
+    const bars: [number, number, number, number, boolean][] = [
+        // [width along z, height, centre z offset, centre y offset, a cross bar (inside the opening)]
+        [win.w + bar * 2, bar, 0, win.h / 2 + bar / 2, false],
+        [win.w + bar * 2, bar * 1.6, 0, -win.h / 2 - bar * 0.8, false],
+        [bar, win.h, -win.w / 2 - bar / 2, 0, false],
+        [bar, win.h, win.w / 2 + bar / 2, 0, false],
+        [bar * 0.6, win.h, 0, 0, true],
+        [win.w, bar * 0.6, 0, 0, true],
     ];
-    for (const [w, h, dz, dy] of bars) {
-        wood.add(new THREE.BoxGeometry(frameDepth, h, w), place(wallX + frameDepth / 2, winY + dy, winZ + dz), config.beamColour);
+    // The window's light on its frame: all of it on a face turned to the
+    // opening (the reveal and the sill's top, and every side of the cross
+    // bars, which stand in it), a share on the room face, none on the back
+    // against the wall.
+    const openingCentre = new THREE.Vector3(wallX, winY, winZ);
+    const toOpening = new THREE.Vector3();
+    const frameShare = (cross: boolean) => (normal: THREE.Vector3, position: THREE.Vector3) => {
+        if (normal.x > 0.5) return frameLight.face;
+        if (normal.x < -0.5) return 0;
+        if (cross) return 1;
+        return toOpening.subVectors(openingCentre, position).dot(normal) > 0 ? 1 : 0;
+    };
+    for (const [w, h, dz, dy, cross] of bars) {
+        wood.add(new THREE.BoxGeometry(frameDepth, h, w), place(wallX + frameDepth / 2, winY + dy, winZ + dz), config.beamColour, {
+            trim: true,
+            windowLight: frameShare(cross),
+        });
     }
-    const woodMesh = new THREE.Mesh(wood.build(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    const windowLight = new THREE.Color();
+    const woodMesh = new THREE.Mesh(wood.build(), windowLitWood(windowLight));
     woodMesh.name = 'home-3d-diorama-wood';
     group.add(woodMesh);
 
@@ -242,24 +325,6 @@ export function buildHome3dDiorama(shell: Home3dShell, wallX: number, wallTop: n
     glass.rotation.y = Math.PI / 2;
     glass.position.set(wallX + 0.004, winY, winZ);
     group.add(glass);
-
-    // Corner shade: strips on the floor along both walls, and up both walls
-    // from the floor, dark at the corner (v=0) and clear away from it.
-    const shadeMap = shadeTexture();
-    textures.push(shadeMap);
-    const strips = new Batch();
-    const reach = config.shadeReach;
-    const depth = front - back;
-    strips.add(new THREE.PlaneGeometry(floor.w, reach), place(floor.x, 0.003, back + reach / 2, -Math.PI / 2, 0, Math.PI), 0);
-    strips.add(new THREE.PlaneGeometry(depth, reach), place(wallX + reach / 2, 0.003, (back + front) / 2, -Math.PI / 2, 0, -Math.PI / 2), 0);
-    strips.add(new THREE.PlaneGeometry(floor.w, reach * 0.8), place(floor.x, reach * 0.4, back + 0.003), 0);
-    strips.add(new THREE.PlaneGeometry(depth, reach * 0.8), place(wallX + 0.003, reach * 0.4, (back + front) / 2, 0, Math.PI / 2), 0);
-    const shadeMesh = new THREE.Mesh(strips.build(), new THREE.MeshBasicMaterial({
-        color: 0x000000, transparent: true, opacity: config.shadeAlpha, alphaMap: shadeMap, depthWrite: false,
-    }));
-    shadeMesh.name = 'home-3d-shade';
-    shadeMesh.renderOrder = 1;
-    group.add(shadeMesh);
 
     // The shaft: from the opening, down and across to the floor patch.
     const toward = new THREE.Vector3(win.shaft.x, -win.shaft.y, win.shaft.z).normalize();
@@ -307,6 +372,7 @@ export function buildHome3dDiorama(shell: Home3dShell, wallX: number, wallTop: n
         glassMaterial.color.copy(nightGlass).lerp(dayGlass, k);
         shaftColour.copy(moon).lerp(sun, k);
         shaftMat.uniforms['strength'].value = win.moonStrength + (win.shaftStrength - win.moonStrength) * k;
+        windowLight.copy(shaftColour).multiplyScalar(frameLight.moonStrength + (frameLight.strength - frameLight.moonStrength) * k);
         patchMaterial.color.copy(shaftColour);
         patchMaterial.opacity = win.moonPatchAlpha + (win.patchAlpha - win.moonPatchAlpha) * k;
     };

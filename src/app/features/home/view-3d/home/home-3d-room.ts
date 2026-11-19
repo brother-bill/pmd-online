@@ -7,12 +7,14 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card-lighting';
 import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
+import { crispSurfaceSampling, crispSurfaceTexture } from '../../../../shared/lib/three/crisp-surface';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { home3dTurnaroundArt } from './home-3d-art';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
 import { home3dModelKey, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
 import type { Home3dArt, Home3dHouseArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
 import { Home3dHouseFacade, type Home3dHouseLook } from './home-3d-house';
+import { home3dFloorOcclusion, home3dOcclusionTexture, home3dWallOcclusion } from './home-3d-surfaces';
 import {
     HOME_3D_WORLD_PER_PX,
     home3dYardShell,
@@ -265,6 +267,11 @@ export function home3dTurnKey(piece: Home3dPiece): string {
  * draw, so a spec can build a room in jsdom and read it back.
  *
  * - The floor is ONE plane, its picture repeated once per cell.
+ * - A room's floor and wall faces are sampled CRISP (`crispSurfaceSampling`:
+ *   square texels close up, mipmapped and anisotropic at the stage camera's
+ *   grazing angle, `setSurfaceAnisotropy` per tier) and carry an occlusion
+ *   map (`home-3d-surfaces.ts`): soft shade where the floor meets a wall,
+ *   and a light that varies from cell to cell. No draw of their own.
  * - …except in the YARD (owner playtest 2026-10-07), which is outdoors: no
  *   floor and no walls, but generic grass under the camp painting's cut,
  *   the margin round the grid dimmed, and the structure's facade standing
@@ -301,6 +308,10 @@ export class Home3dRoom {
     private readonly pieces = new Map<string, PieceVisual>();
     /** Repeating copies of shared textures: the registry owns the originals, this owns these. */
     private readonly repeats: THREE.Texture[] = [];
+    /** The surfaces' occlusion maps (`home-3d-surfaces.ts`), made here and freed here. */
+    private readonly occlusion: THREE.Texture[] = [];
+    /** The surfaces' anisotropy (`setSurfaceAnisotropy`): 1 until the scene gives its tier's. */
+    private surfaceAnisotropy = 1;
     /** The town's tint in the yard (`setLightTint`), on the slot's unlit sign: white indoors. */
     private readonly lightTint = new THREE.Color(0xffffff);
     /** The town's tint as given and its dusk, for the authored house (`setDuskMix`). */
@@ -505,6 +516,23 @@ export class Home3dRoom {
         return [...this.models.values()].filter(visual => visual.holder?.visible).map(visual => visual.spot.instanceId);
     }
 
+    /**
+     * The anisotropy the floor's and walls' pictures are sampled with: the
+     * tier's, capped by the GPU (`HOME_3D.surfaces.anisotropy`). A change
+     * re-uploads only those few small pictures.
+     */
+    setSurfaceAnisotropy(anisotropy: number): void {
+        const next = Math.max(1, Math.floor(Number.isFinite(anisotropy) ? anisotropy : 1));
+        if (this.disposed || next === this.surfaceAnisotropy) return;
+        this.surfaceAnisotropy = next;
+        for (const texture of this.repeats) crispSurfaceTexture(texture, next);
+    }
+
+    /** The surfaces' anisotropy now: for a spec and the probe. */
+    surfaceSampling(): { readonly anisotropy: number; readonly surfaces: number } {
+        return { anisotropy: this.surfaceAnisotropy, surfaces: this.repeats.length };
+    }
+
     /** How much daylight comes through the window, 0 (night) to 1: the shaft and the glass. A yard has none. */
     setDaylight(day: number): void {
         if (!this.disposed) this.diorama?.setDaylight(day);
@@ -582,6 +610,8 @@ export class Home3dRoom {
         disposeObject(this.group);
         for (const texture of this.repeats) texture.dispose();
         this.repeats.length = 0;
+        for (const texture of this.occlusion) texture.dispose();
+        this.occlusion.length = 0;
         this.cards.length = 0;
         this.pieces.clear();
         this.standing = null;
@@ -794,7 +824,7 @@ export class Home3dRoom {
 
     private buildFloor(surface: Home3dSurfaceArt): void {
         const { floor } = this.shell;
-        const material = new THREE.MeshLambertMaterial({ color: HOME_3D.fallback.floor });
+        const material = this.surfaceMaterial(HOME_3D.fallback.floor, home3dOcclusionTexture(home3dFloorOcclusion(this.shell)));
         const mesh = new THREE.Mesh(new THREE.PlaneGeometry(floor.w, floor.d), material);
         mesh.name = 'home-3d-floor';
         mesh.rotation.x = -Math.PI / 2;
@@ -807,7 +837,7 @@ export class Home3dRoom {
         const { floor, wallZ, faceHeight } = this.shell;
         const thickness = HOME_3D.wallThickness;
         const plain = new THREE.MeshLambertMaterial({ color: trim });
-        const face = new THREE.MeshLambertMaterial({ color: HOME_3D.fallback.wall });
+        const face = this.surfaceMaterial(HOME_3D.fallback.wall, home3dOcclusionTexture(home3dWallOcclusion(this.shell, 'back')));
         // BoxGeometry's groups: +x, -x, +y, -y, +z, -z. The face is +z.
         const back = new THREE.Mesh(new THREE.BoxGeometry(floor.w, faceHeight, thickness), [
             plain,
@@ -826,7 +856,7 @@ export class Home3dRoom {
         // (+x) towards the room; the right stays low and the front open: the
         // cutaway of the diorama reference (owner 2026-11-04).
         const depth = floor.d + thickness;
-        const leftFace = new THREE.MeshLambertMaterial({ color: HOME_3D.fallback.wall });
+        const leftFace = this.surfaceMaterial(HOME_3D.fallback.wall, home3dOcclusionTexture(home3dWallOcclusion(this.shell, 'left')));
         const leftGeometry = new THREE.BoxGeometry(thickness, faceHeight, depth);
         // Two draw calls, not six: the face (+x, the box's first group) and the rest, contiguous.
         leftGeometry.clearGroups();
@@ -850,7 +880,21 @@ export class Home3dRoom {
         this.group.add(this.diorama.group);
     }
 
-    /** Map a surface picture, repeated, onto a material once it arrives; flat colour until then. */
+    /**
+     * A floor or wall face's material: lit, sampled crisp, and shaded by its
+     * occlusion map, which this room owns. Its flat colour until the picture.
+     */
+    private surfaceMaterial(colour: number, occlusion: THREE.Texture): THREE.MeshLambertMaterial {
+        this.occlusion.push(occlusion);
+        return crispSurfaceSampling(new THREE.MeshLambertMaterial({ color: colour, aoMap: occlusion }));
+    }
+
+    /**
+     * Map a surface picture, repeated, onto a material once it arrives; flat
+     * colour until then. The copy is linear, mipmapped and anisotropic
+     * (`crispSurfaceTexture`), the material's crisp sampler keeping its
+     * texels square close up.
+     */
     private paint(material: THREE.MeshLambertMaterial, art: Home3dArt | null, repeatX: number, repeatY: number): void {
         if (!art) return;
         void this.textures.load(art).then(
@@ -860,7 +904,7 @@ export class Home3dRoom {
                 repeat.wrapS = THREE.RepeatWrapping;
                 repeat.wrapT = THREE.RepeatWrapping;
                 repeat.repeat.set(repeatX, repeatY);
-                repeat.needsUpdate = true;
+                crispSurfaceTexture(repeat, this.surfaceAnisotropy);
                 this.repeats.push(repeat);
                 material.map = repeat;
                 material.color.set(0xffffff);

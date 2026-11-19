@@ -240,7 +240,8 @@ SwiftShader floor (doc 44 §9.3) is the reference.
   12×8 room is about 60 pieces, so about 80 calls. Today the home has no
   assertion. The scene spec gains one. (2026-11-18: the shell and the
   diorama's dressing are 16, and the lamps' glow decal on Light is one
-  more, so the spec asserts pieces + 17 + actors; §1.9.)
+  more, so the spec asserts pieces + 17 + actors; §1.9. 2026-11-19: the
+  painted corner shade's draw is gone, so pieces + 16 + actors; §1.10.)
 - **Phaser headless.** Arcade physics for one body against at most 96
   colliders. The PR body reports `bench()` with Phaser stepping, against
   Phaser parked.
@@ -323,7 +324,68 @@ the models and the floor do.
   (Lambert shades per fragment in today's three.js), whatever the room
   holds, and no extra draw. `light`: no point light, and one
   draw call for the glow when any lamp is lit at that hour, none otherwise.
-  The walk budget is pieces + 17 + actors.
+  The walk budget is pieces + 17 + actors (16 since §1.10).
+
+### 1.10 Surfaces — Decided (2026-11-19)
+
+The floor and the walls read with depth, from the style's own pictures and
+no new art file. The numbers are `HOME_3D.surfaces` and the diorama's
+`baseboard`, `bead`, `trimShade` and `window.frameLight`.
+
+- **Sampling.** three.js gives no anisotropy to a map whose `magFilter` is
+  Nearest, and a Nearest map with no mipmaps shimmers as the floor runs
+  away from the stage camera. So the floor's and walls' repeats are Linear,
+  mipmapped and anisotropic (`crispSurfaceTexture`), and their Lambert
+  program samples them crisp (`crispSurfaceSampling`,
+  `shared/lib/three/crisp-surface.ts`). Where a texel covers more than a
+  pixel, the sample is snapped to its centre and eases across a seam over
+  one pixel, the cards' rule (`crispTexelPosition`). Where it covers less,
+  the hardware filters it with `textureGrad` on the true derivatives.
+  Close up the texels stay square, and far off they neither shimmer nor
+  smear. Anisotropy is 8 on Full and 2 on Light, capped by the GPU, and
+  both tiers are mipmapped. A tier switch re-uploads only those few
+  pictures.
+- **Corner occlusion.** The painted black strips are gone, and with them
+  one transparent draw. Each papered surface (the floor and both standing
+  wall faces) carries an `aoMap` made at runtime (`home-3d-surfaces.ts`,
+  one R8 byte a texel, 8 texels a cell). The floor darkens towards the back
+  and left walls, and a little towards the low side wall and the front lip.
+  A wall face darkens up from the floor, down from the beam and out of the
+  inside corner. Shades multiply, so the corner is the darkest. An `aoMap`
+  takes down only indirect light, so the shaft, the key and a lamp still
+  fall into the corner.
+- **Per-cell light.** In the same map, each floor cell's indirect light is
+  taken down by up to `cellVariation` (10%). The amount comes from a fixed
+  `mulberry32` stream (`cellSeed`), never the gameplay stream. It steps on
+  the cell grid, which is the editor's grid, so a big floor stops reading
+  as one stamp without blurring where a cell is.
+- **Trim.** A capped baseboard runs along the foot of both standing walls,
+  and a bead moulding runs under the beam's room edge. Beam, posts, bead,
+  baseboard, lip and window frame are shaded as trim: a face turned up is
+  ×1.25, one turned down ×0.7. All of it is in the wood's one batch.
+- **The window's light on the wood.** The wood's Lambert program gains one
+  emissive term: each vertex's share of `pmdWindowLight`, which
+  `setDaylight` turns from the sun's colour (×0.32) to the moon's (×0.12)
+  as it turns the shaft. The frame's reveal and sill and the cross bars
+  take it all, the frame's room face 0.3 of it, and the lip's room side
+  and top 0.22. Three's own lights (the room's mood ambient, the key with
+  its moon rim, a lamp's point light on Full) still light the wood as
+  before. It is the same on both tiers, with no light and no draw added.
+- **Unchanged.** The see-through occluders, the open front and low right
+  side (the cutaway), the cursor and the editor's grid (one picture a
+  cell, one a column), the yard, and the pieces.
+- **Cost** (a 12×8 room, the house style's 24×24 floor and 24×48 wall,
+  `home-3d-surfaces.spec.ts` holds both):
+
+  | | Light | Full |
+  |---|---|---|
+  | Shell draws, before → after | 15 → 14 | 15 → 14 |
+  | Shell textures, before → after | 11,136 B → 23,742 B | 11,136 B → 23,742 B |
+  Outside the shell, and unchanged: the contact shadows (+1 draw on both
+  tiers) and, on Light, the lamps' glow (+1 when a lamp is lit). The
+  +12.6 KB is the mip chains (+760 B floor, +1,528 B wall) and the
+  three occlusion maps (7,162, 2,050 and 1,234 B), less the shade strip's
+  128 B. The walk budget is pieces + 16 + actors.
 
 ## §2 Furniture that reads in 3D
 

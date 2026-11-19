@@ -171,6 +171,8 @@ export class Home3dScene {
     private inset = 0;
     private reducedMotion: boolean;
     private disposed = false;
+    /** The GPU's anisotropy cap, read once from the renderer (1 where it gives none, as a headless spec's). */
+    private maxAnisotropy = 1;
 
     constructor(
         canvas: HTMLCanvasElement,
@@ -211,6 +213,8 @@ export class Home3dScene {
             if (actorShadows) this.stage.scene.add(actorShadows);
             this.lamps.setMode(this.lampMode(this.stage.quality));
 
+            const capabilities = (this.stage.renderer as Partial<Pick<THREE.WebGLRenderer, 'capabilities'>>).capabilities;
+            this.maxAnisotropy = Math.max(1, capabilities ? capabilities.getMaxAnisotropy() : 1);
             this.layout = layout;
             this.surfaceKey = surfaceKey;
             room = this.buildRoom(layout, options.art);
@@ -513,13 +517,20 @@ export class Home3dScene {
     /**
      * Light: one pixel per CSS pixel, and the lamps glow rather than cast.
      * The room itself is the same, its contact shadows included: one draw
-     * at every tier.
+     * at every tier. Its floor and walls are mipmapped on both tiers; Light
+     * samples them with less anisotropy (`HOME_3D.surfaces.anisotropy`).
      */
     setQuality(quality: Home3dQuality): void {
         if (this.disposed || quality === this.stage.quality) return;
         this.stage.setQuality(quality);
         // The pool hides on Light (one recompile, here) and the glow takes over.
         this.lamps.setMode(this.lampMode(quality));
+        this.room.setSurfaceAnisotropy(this.surfaceAnisotropy());
+    }
+
+    /** The floor's and walls' anisotropy on this tier, within the GPU's cap (`HOME_3D.surfaces.anisotropy`). */
+    private surfaceAnisotropy(): number {
+        return Math.min(this.maxAnisotropy, HOME_3D.surfaces.anisotropy[this.stage.quality]);
     }
 
     get currentQuality(): Home3dQuality {
@@ -579,6 +590,7 @@ export class Home3dScene {
         this.pivot.set(shell.centre.x, shell.centre.y, shell.centre.z);
         const pieces = home3dPieces(layout);
         const room = new Home3dRoom(shell, pieces, art, { load: next => this.track(this.loadArt(next)) });
+        room.setSurfaceAnisotropy(this.surfaceAnisotropy());
         room.syncModels(home3dModelSpots(layout), this.modelSource);
         this.lamps.setSources(home3dLampSources(pieces));
         this.roomLight = this.roomLightOf(layout, shell.outdoors);
