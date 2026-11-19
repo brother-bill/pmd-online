@@ -1,5 +1,5 @@
 import type { PlotFrame } from '../../services/camp-3d-walk.service';
-import type { WalkActorFrame } from '../../services/walk-frame';
+import { walkActorAnimation, type WalkActorFrame } from '../../services/walk-frame';
 import { CUTSCENE_WALK_ANIMATIONS, HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import type { StageSetPoint } from '../../../../shared/lib/three/stage-set-camera';
@@ -37,7 +37,7 @@ export function camp3dActors(field: CampHeightfield, frame: PlotFrame | null): C
             anchor: { x: feet.x, z: feet.z },
             feetY: feet.y,
             facing: { x: direction.x, z: direction.y },
-            animation: actor.moving ? 'Walk' : 'Idle',
+            animation: walkActorAnimation(actor),
         };
     };
     // One list, filled in place: this runs every drawn frame.

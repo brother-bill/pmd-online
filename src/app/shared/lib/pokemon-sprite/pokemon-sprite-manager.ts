@@ -11,16 +11,10 @@ import { pickSpriteVariant } from '../sprites/sprite-variant';
 import type { SpriteVariant } from '../sprites/sprite-variant';
 import type { SpriteFaultReason } from './sprite-fallback';
 import type { PokemonVariant, AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
+import { isLoopingAnimation } from './looping-animation';
 
-/**
- * Does this animation loop on its own? The one rule, shared by the atlas
- * registration below and by a driver that substitutes one animation for
- * another (a looping Idle standing in for a one-shot Attack must still END,
- * or whatever waits on it waits forever).
- */
-export function isLoopingAnimation(animName: string): boolean {
-    return animName === '' || /idle|sleep|breathe/i.test(animName);
-}
+// The looping rule lives in its own Phaser-free file, so a 3D chunk reads it too.
+export { isLoopingAnimation };
 
 export class PokemonSpriteManager {
     // IDs are local to a scene; the WeakMap never owns a scene's lifetime.

@@ -17,6 +17,7 @@ import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 import { Camp3dGardenMarks, type Camp3dGardenGround } from '../camp/camp-3d-garden';
 import type { PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dTurnaroundArt } from './home-3d-art';
+import { Home3dStrips } from './home-3d-strip';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
 import { home3dModelKey, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
 import type { Home3dArt, Home3dHouseArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
@@ -151,6 +152,14 @@ export interface Home3dPieceLook {
      * stays unlit.
      */
     readonly lit?: boolean;
+    /**
+     * The view's animated pieces (`Home3dStrips`): an animated strip's card
+     * or decal plays its frames there once its picture is in. Absent (the
+     * cursor's ghost), the piece stands on frame one.
+     */
+    readonly strips?: Home3dStrips;
+    /** While true the strip holds frame one (`Home3dStripPiece.held`): a bed whose flower is a seed or wilted. */
+    readonly stripHeld?: () => boolean;
 }
 
 /** Where a piece's picture is cut, in its texels' own alpha: the GPU compares it with alpha times opacity. */
@@ -213,12 +222,14 @@ export function home3dPieceMesh(
 
     let disposed = false;
     let boxTexture: THREE.Texture | null = null;
+    let unstrip = (): void => undefined;
     // disposeObject also disposes materials for removed pieces and cursor ghosts.
     // Only this generated atlas belongs to the mesh; the source stays cached.
     material.addEventListener('dispose', () => {
         if (disposed) return;
         disposed = true;
         boxTexture?.dispose();
+        unstrip();
     });
     const fail = () => {
         if (disposed || !alive()) return;
@@ -227,8 +238,9 @@ export function home3dPieceMesh(
         mesh.visible = true;
     };
     if (!art) return mesh;
+    const drawn = art;
     mesh.visible = false;
-    void textures.load(art).then(
+    void textures.load(drawn).then(
         texture => {
             if (disposed || !alive()) return;
             try {
@@ -243,6 +255,15 @@ export function home3dPieceMesh(
                     material.map = boxTexture;
                 } else {
                     material.map = texture;
+                    // An animated strip plays on its card or decal (a box keeps its frame-0 faces).
+                    const strip = piece.strip;
+                    if (look.strips && strip && drawn.region && drawn.stripFrames !== undefined && drawn.stripFrames > 1) {
+                        unstrip = look.strips.add({
+                            mesh, material, art: drawn, frames: drawn.stripFrames, play: strip,
+                            load: frame => textures.load(frame),
+                            ...(look.stripHeld ? { held: look.stripHeld } : {}),
+                        });
+                    }
                 }
                 material.needsUpdate = true;
                 mesh.visible = true;
@@ -379,6 +400,10 @@ export class Home3dRoom {
     };
     /** The pieces rocking last draw (`setRocks`), by instance id: a ring that ends sets its piece back at rest. */
     private readonly rocking = new Set<string>();
+    /** The animated strips standing in the room (a flower bed's sway, a carpet's gust), stepped by `stepStrips`. */
+    private readonly strips = new Home3dStrips();
+    /** The beds whose flower stands still today (a seed, a wilt: `FlowerLook.still`), as `syncGarden` last read them. */
+    private readonly stillFlowers = new Set<string>();
     /** Scratch: the axis a rock turns about, towards the lens on the plan. */
     private readonly rockAxis = new THREE.Vector3();
     /** A room's cutaway dressing: walls' beam, slab, window and shaft. Never the yard's. */
@@ -642,9 +667,11 @@ export class Home3dRoom {
         this.garden.draw(room, { x: 0, y: 0 }, home3dGardenGround(room), day, defs);
         const before = new Map(this.flowerTints);
         this.flowerTints.clear();
+        this.stillFlowers.clear();
         for (const item of room.placed) {
             const look = flowerLook(item, day);
             if (look) this.flowerTints.set(item.instanceId, look.tint);
+            if (look?.still) this.stillFlowers.add(item.instanceId);
         }
         for (const visual of this.pieces.values()) {
             const id = visual.piece.instanceId;
@@ -751,6 +778,16 @@ export class Home3dRoom {
         if (!this.disposed) this.house?.step(nowMs, reducedMotion);
     }
 
+    /** Every animated strip's frame for this draw (Reduce Motion holds frame one, as 2D does). */
+    stepStrips(nowMs: number, reducedMotion: boolean): void {
+        if (!this.disposed) this.strips.step(nowMs, reducedMotion);
+    }
+
+    /** How many pieces play an animated strip — for a spec and the probe. */
+    stripCount(): number {
+        return this.strips.size;
+    }
+
     /** What the authored house shows now, or null without one — for a spec and the probe. */
     houseLook(): Home3dHouseLook | null {
         return this.house?.look() ?? null;
@@ -780,6 +817,8 @@ export class Home3dRoom {
         for (const material of this.petals.values()) material.dispose();
         this.petals.clear();
         this.garden.dispose();
+        this.strips.dispose();
+        this.stillFlowers.clear();
         this.flowerTints.clear();
         this.diorama?.dispose();
         this.diorama = null;
@@ -1114,7 +1153,11 @@ export class Home3dRoom {
     }
 
     private addPiece(piece: Home3dPiece, art: Home3dImageArt | null): PieceVisual {
-        const mesh = home3dPieceMesh(piece, art, this.textures, () => !this.disposed && mesh.parent !== null, { lit: true });
+        const mesh = home3dPieceMesh(piece, art, this.textures, () => !this.disposed && mesh.parent !== null, {
+            lit: true,
+            strips: this.strips,
+            stripHeld: () => this.stillFlowers.has(piece.instanceId),
+        });
         let shadow: ContactBlob | null = null;
         if (piece.kind === 'card' || piece.kind === 'turnaround') {
             liftCardNormals(mesh.geometry);

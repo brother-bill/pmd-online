@@ -82,6 +82,7 @@ import { Home3dStageCamera } from './home-3d-stage-camera';
 import { LibGameButtonDirective, type LibIconName } from '@singularity/ngx-ui';
 import { View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
 import { promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
+import { ScreenShade, sameEmoteChips, type EmoteChip } from './home-3d-walk-overlay';
 
 /** The editor's keys the canvas answers to: its four directions and confirm. W/A/S/D are fixed beside them. */
 const CANVAS_EDITOR_ACTIONS: readonly InputAction[] = [
@@ -222,7 +223,16 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
                          assistive tech; this is its visual twin. -->
                     <span class="chat-chip" aria-hidden="true" [style.left.px]="line.x" [style.top.px]="line.y">@for (run of line.runs; track $index) {<span [class.ink-shift]="run.shiftEm !== 0" [style.top.em]="run.shiftEm || null">{{ run.text }}</span>}</span>
                 }
+                @for (emote of emoteChips(); track $index) {
+                    <!-- A story's emotion glyph over a body, as the 2D room
+                         pops it (CutsceneDirector.emote): the story box
+                         carries the words; this is the glyph's visual twin. -->
+                    <span class="emote-chip" aria-hidden="true" [style.left.px]="emote.x" [style.top.px]="emote.y" [style.color]="emote.color">{{ emote.glyph }}</span>
+                }
             }
+            <!-- The room camera's fade or flash (sleep's fade to black),
+                 laid over the room as 2D lays it. Set per frame. -->
+            <div #shade class="screen-shade" aria-hidden="true"></div>
             @if (signChip(); as sign) {
                 <!-- The slot's sign, its words over it as the 2D road paints
                      them. The canvas's name already reads them; this is
@@ -283,6 +293,10 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
         .chat-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; padding: 4px 8px; background: #fff; color: #101722; border: 2px solid #101722; border-radius: 6px; line-height: 1.35; overflow-wrap: anywhere; text-align: center; }
         /* An emoji run moved onto the capitals' middle (emojiInkSegments): relative, so the line box stays put. */
         .chat-chip .ink-shift { position: relative; }
+        /* A story's glyph: the 2D director's colour on its dark stroke (#20242c). */
+        .emote-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; font-size: 1.6em; line-height: 1; text-shadow: 0.08em 0 #20242c, -0.08em 0 #20242c, 0 0.08em #20242c, 0 -0.08em #20242c; }
+        /* Over the canvas and its chips, under the camera tools (z-index 3) and the lost-context notice. */
+        .screen-shade { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: #000; }
         .interrupted { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; gap: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); text-align: center; background: #17130f; }
         .interrupted p { margin: 0; line-height: 1.35; }
         .interrupted .lib-game-btn { min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
@@ -330,6 +344,9 @@ export class Home3dViewComponent {
         pageBy: () => undefined,
     };
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+    /** The room camera's fade over the room (`Home3dRoomFrame.shade`), written straight to its style each frame. */
+    private readonly shade = viewChild.required<ElementRef<HTMLElement>>('shade');
+    private readonly shadeLook = new ScreenShade();
     private readonly frameArea = viewChild.required<ElementRef<HTMLElement>>('frameArea');
 
     /**
@@ -438,6 +455,8 @@ export class Home3dViewComponent {
     protected readonly nameChip = signal<{ text: string; x: number; y: number } | null>(null);
     /** Chat lines over their speakers, walk mode only (doc 23 §2). Set only when one moves or changes. */
     protected readonly chatChips = signal<readonly ChatChip[]>([]);
+    /** A story's emotion glyphs over their bodies (`Home3dRoomFrame.emotes`). Set only when one moves, comes or goes. */
+    protected readonly emoteChips = signal<readonly EmoteChip[]>([]);
     /** The chips' font, read once: what an emoji run's shift is measured in. */
     private chipFontFamily: string | null = null;
     private readonly chatPoint = new THREE.Vector3();
@@ -869,11 +888,13 @@ export class Home3dViewComponent {
     private updateWalkFrame(frame: Home3dRoomFrame | null): void {
         const room = this.room();
         const shell = this.shell();
+        this.shadeLook.apply(this.shade().nativeElement, this.walk() ? frame?.shade : null);
         if (!this.walk() || !frame || !room || !shell) {
             this.walkSaid = null;
             this.walkPosition.set('');
             this.promptChip.set(null);
             if (this.chatChips().length) this.chatChips.set([]);
+            if (this.emoteChips().length) this.emoteChips.set([]);
             return;
         }
         const cellPx = HOME_3D.cellWorld / HOME_3D_WORLD_PER_PX;
@@ -893,6 +914,7 @@ export class Home3dViewComponent {
         if (!at) {
             this.promptChip.set(null);
             if (this.chatChips().length) this.chatChips.set([]);
+            if (this.emoteChips().length) this.emoteChips.set([]);
             return;
         }
         const canvas = this.canvas().nativeElement;
@@ -903,6 +925,7 @@ export class Home3dViewComponent {
         this.promptCamera.updateProjectionMatrix();
         this.promptCamera.updateMatrixWorld();
         this.updateChatChips(frame, room, canvas);
+        this.updateEmoteChips(frame, room, canvas);
         if (!prompt) {
             this.promptChip.set(null);
             return;
@@ -962,6 +985,28 @@ export class Home3dViewComponent {
         const same = now.length === chips.length && now.every((chip, i) =>
             chip.speaker === chips[i].speaker && chip.text === chips[i].text && chip.x === chips[i].x && chip.y === chips[i].y);
         if (!same) this.chatChips.set(chips);
+    }
+
+    /**
+     * Each story glyph over its body's head, through the prompt's camera, as
+     * a chat line is: whole px, and set only when one moves, comes or goes.
+     */
+    private updateEmoteChips(frame: Home3dRoomFrame, room: { w: number; h: number }, canvas: HTMLCanvasElement): void {
+        const chips: EmoteChip[] = [];
+        for (const emote of frame.emotes ?? []) {
+            this.chatPoint.set(
+                emote.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2,
+                HOME_3D.chatHeadWorld,
+                emote.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2,
+            ).project(this.promptCamera);
+            chips.push({
+                glyph: emote.glyph,
+                color: emote.color,
+                x: Math.round((this.chatPoint.x + 1) / 2 * canvas.clientWidth),
+                y: Math.round((1 - this.chatPoint.y) / 2 * canvas.clientHeight),
+            });
+        }
+        if (!sameEmoteChips(this.emoteChips(), chips)) this.emoteChips.set(chips);
     }
 
     /**

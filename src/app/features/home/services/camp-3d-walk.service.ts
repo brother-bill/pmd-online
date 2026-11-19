@@ -14,10 +14,12 @@ import type {
     WalkChatLine,
     WalkDigFrame,
     WalkEffectFrame,
+    WalkEmoteFrame,
     WalkKeyedActorFrame,
     WalkLeaderFrame,
     WalkPickupFrame,
     WalkPromptFrame,
+    WalkShadeFrame,
     WalkStageActorFrame,
 } from './walk-frame';
 
@@ -144,6 +146,13 @@ export interface PlotGardenFrame {
  *  - `lotSigns`: the friend-plot slot signs standing on the 2D camp, each
  *    with the words it reads now (a slot sold, its holder renamed); absent
  *    from a source that has none, where the facts' words stand.
+ *  - `emotes`: a story's emotion glyphs up over a body (`WalkEmoteFrame`),
+ *    absent while none shows.
+ *  - `shade`: the main camera's fade or flash (`WalkShadeFrame`): sleep's
+ *    fade to black, a story's fade to white. Absent while it covers nothing.
+ *
+ * A body's `anim` (`WalkActorFrame`) is what its 2D sprite plays beyond its
+ * walk and rest: an emote's Dance on the walker or a ghost.
  */
 export interface PlotFrame {
     readonly terrainId: TerrainId;
@@ -163,6 +172,10 @@ export interface PlotFrame {
     readonly dig?: WalkDigFrame;
     /** The slot signs standing this frame and their words; absent from a source that has none. */
     readonly lotSigns?: readonly PlotLotSignFrame[];
+    /** A story's emotion glyphs up this frame; absent while none shows. */
+    readonly emotes?: readonly WalkEmoteFrame[];
+    /** The main camera's fade or flash; absent while it covers nothing. */
+    readonly shade?: WalkShadeFrame;
 }
 
 /**

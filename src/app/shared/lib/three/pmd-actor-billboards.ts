@@ -4,6 +4,8 @@ import { HOME_3D } from '../../config/home-3d.config';
 import type { SpriteVariant } from '../sprites/sprite-variant';
 import { ContactShadows } from './contact-shadows';
 import type { PmdBillboard } from './pmd-billboard';
+import type { PmdAnimationSheet } from './pmd-sprite-sheets';
+import { isLoopingAnimation } from '../pokemon-sprite/looping-animation';
 
 /** What a billboard is keyed on: a stable id, and the species and coat its sheet is loaded for. */
 export interface PmdBillboardActor {
@@ -17,6 +19,24 @@ interface ActorEntry<A extends PmdBillboardActor> {
     actor: A;
     billboard?: PmdBillboard;
     seen: number;
+    /** Roles asked for beyond the mounted set (`playRole`), each once for this billboard. */
+    asked?: Set<string>;
+}
+
+/**
+ * Loads one role for an actor beyond the set it was mounted with: the
+ * species and coat's sheet with just that role (`PmdSpriteSheets.load(id,
+ * [role], variant)`), or undefined when the species cannot play it.
+ */
+export type PmdRoleLoader<A extends PmdBillboardActor> = (actor: A, role: string) => Promise<PmdAnimationSheet | undefined>;
+
+/**
+ * Is `role` played once and held, as 2D holds a one-shot (an emote's
+ * Dance, a flourish's Attack)? Walk and the resting roles loop
+ * (`isLoopingAnimation`).
+ */
+export function pmdRolePlaysOnce(role: string): boolean {
+    return role !== 'Walk' && !isLoopingAnimation(role);
 }
 
 /**
@@ -148,6 +168,29 @@ export class PmdActorBillboards<A extends PmdBillboardActor = PmdBillboardActor>
             entry.billboard?.dispose();
             this.entries.delete(id);
         }
+    }
+
+    /**
+     * Show `role` on `id`'s billboard, as its 2D body shows it (a resting
+     * mood's Sleep, an emote's Dance, or Walk and Idle): started from
+     * `nowMs` when it changes, once and held for a one-shot
+     * (`pmdRolePlaysOnce`). A role the billboard was not mounted with is
+     * asked of `load` ONCE for this billboard, and plays from the first
+     * draw after it lands; until then, and for a species without it, the
+     * billboard keeps what it shows, as the 2D driver keeps a loaded
+     * stand-in.
+     */
+    playRole(id: string, billboard: PmdBillboard, role: string, nowMs: number, load: PmdRoleLoader<A>): void {
+        if (billboard.role === role) return;
+        if (billboard.play(role, nowMs, { once: pmdRolePlaysOnce(role) })) return;
+        const entry = this.entries.get(id);
+        if (this.disposed || !entry || entry.billboard !== billboard) return;
+        const asked = (entry.asked ??= new Set());
+        if (asked.has(role)) return;
+        asked.add(role);
+        void load(entry.actor, role).then(anim => {
+            if (anim && !this.disposed && this.entries.get(id) === entry && entry.billboard === billboard) billboard.adopt(role, anim);
+        }).catch(() => undefined);
     }
 
     ids(): string[] { return [...this.entries.keys()]; }

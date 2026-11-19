@@ -32,7 +32,7 @@ import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-texture
 import { PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
 import { PmdModelLibrary, type PmdModelLibraryDeps } from '../../../../shared/lib/three/pmd-model-library';
 import type { OrbitPose } from '../../../../shared/lib/three/pmd-orbit-camera';
-import { PmdSpriteSheets } from '../../../../shared/lib/three/pmd-sprite-sheets';
+import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
 import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
 import type { Home3dArt } from './home-3d-art';
@@ -968,12 +968,19 @@ export class Home3dScene {
         return new PmdBillboard(sheet, { facing: actor.facing, animation: actor.animation });
     };
 
+    /** One role beyond an actor's mounted set, as its own one-role sheet of the same species and coat. */
+    private readonly loadRole = async (actor: Home3dActor, role: string): Promise<PmdAnimationSheet | undefined> => {
+        const sheet = await this.sprites.load(getPMDSpriteInfo(actor.species).spriteId, [role], actor.variant);
+        return sheet.animations.get(role);
+    };
+
     /** One mounted actor, this draw: stand it, face it, animate it. */
     private readonly drawActor = (actor: Home3dActor, billboard: PmdBillboard): void => {
         const clock = this.actorClock;
         billboard.setAnchor(this.anchor.set(actor.anchor.x, 0, actor.anchor.z));
         billboard.facing = actor.facing;
-        if (billboard.animationName !== actor.animation) billboard.play(actor.animation, clock);
+        // What the 2D body plays: Walk, Idle, a mood's Sleep, an emote's Dance (loaded on first ask).
+        this.actors.playRole(actor.id, billboard, actor.animation, clock, this.loadRole);
         // Lit as a standing card is, by the room's own lights (its mood, the
         // key, a lamp's point light): the tint is theirs, never a second grade.
         billboard.update(clock, {
@@ -997,6 +1004,8 @@ export class Home3dScene {
         this.light(nowMs);
         // The authored house's flicker cell; reduced motion holds its first phase.
         this.room.stepHouse(nowMs, this.reducedMotion);
+        // Animated furniture plays its strip; reduced motion holds frame one.
+        this.room.stepStrips(nowMs, this.reducedMotion);
         // The lamps nearest the pivot take the lights; reduced motion holds a flame steady.
         this.lamps.step(nowMs, this.reducedMotion, this.pivot);
         // Cards face the view plane, at the camera's yaw (doc 56 §4).

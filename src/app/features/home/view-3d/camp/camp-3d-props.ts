@@ -36,6 +36,7 @@ import {
     type Home3dPiece,
 } from '../home/home-3d-layout';
 import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../home/home-3d-room';
+import { Home3dStrips } from '../home/home-3d-strip';
 import { CampFire } from './camp-3d-fire';
 import { burnsAsCampFire, camp3dLampSources, type Camp3dLampSource } from './camp-3d-lights';
 import { dressFlowerModel, type PetalsMaterialSource } from './camp-3d-flower';
@@ -373,6 +374,8 @@ export class Camp3dProps {
     private readonly rockTurn = new THREE.Quaternion();
     /** The flower models in the wind: each head about its pivot, a sprout about its feet (`CampFlowerSway`). */
     private readonly flowerSway = new CampFlowerSway();
+    /** The yard's animated strips on their cards and decals (a carpet's gust, a sway bed with no model), stepped by `stepStrips`. */
+    private readonly strips = new Home3dStrips();
     private readonly petalsMaterial: PetalsMaterialSource = (source, tint) => {
         const key = `${source.uuid}:${tint}`;
         let material = this.petals.get(key);
@@ -413,7 +416,10 @@ export class Camp3dProps {
             // Lit, as the sign, the pickups and the shipped models are: drawn
             // at its picture's own brightness a placed piece stayed at noon
             // all night (owner 2026-11-10, the wood stack).
-            const mesh = home3dPieceMesh(piece, home3dFurnitureArt(piece.sheet, piece.animated, options.sheets), textures, alive, { lit: true });
+            // An animated strip plays as 2D plays it (gap 14), but a seed or a
+            // wilted bloom holds its frame (`FlowerLook.still`), as 2D holds it.
+            const strips = flower?.still ? undefined : this.strips;
+            const mesh = home3dPieceMesh(piece, home3dFurnitureArt(piece.sheet, piece.animated, options.sheets), textures, alive, { lit: true, strips });
             if (flower) this.dressFlower(mesh, flower);
             this.pieceKinds.set(mesh, piece.kind);
             if (piece.kind === 'card' || piece.kind === 'turnaround') {
@@ -679,6 +685,16 @@ export class Camp3dProps {
         if (!this.disposed) this.flowerSway.step(seconds, wind);
     }
 
+    /** Every animated strip's frame for this draw (Reduce Motion holds frame one, as 2D does). */
+    stepStrips(nowMs: number, reducedMotion: boolean): void {
+        if (!this.disposed) this.strips.step(nowMs, reducedMotion);
+    }
+
+    /** How many yard pieces play an animated strip, for a spec and the probe. */
+    stripCount(): number {
+        return this.strips.size;
+    }
+
     /** The flower head nodes (and headless plants) swaying now. */
     swayingFlowerNodes(): number {
         return this.flowerSway.nodeCount;
@@ -835,6 +851,7 @@ export class Camp3dProps {
         for (const material of this.petals.values()) material.dispose();
         this.petals.clear();
         this.flowerSway.clear();
+        this.strips.dispose();
         this.pieceKinds.clear();
         this.rocking.clear();
         this.modelRest.clear();

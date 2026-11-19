@@ -488,6 +488,24 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         this.setIdle(this.currentDirection);
     }
 
+    /**
+     * The manifest animation the body shows now (`Walk`, `Idle`, `Sleep`,
+     * an emote's `Dance`, …), read off the animation the sprite last
+     * played, or null with none. A one-shot that has ended still names
+     * itself, since the sprite holds its last frame until something else
+     * plays. A second renderer of this body (the home's and the camp's 3D
+     * views, through their frames) plays the same one.
+     */
+    get shownAnimation(): string | null {
+        if (!this.spritesAlive()) return null;
+        const key = this.sprite.anims.currentAnim?.key;
+        if (!key) return null;
+        // `<pokemonId>_<variant>_<animName>_<direction>` (`getAnimationKey`),
+        // read from the end: a variant id may carry an underscore of its own.
+        const parts = key.split('_');
+        return parts.length >= 4 ? parts[parts.length - 2] || null : null;
+    }
+
     /** Is the sleep pose what `setIdle` shows? */
     get isAsleep(): boolean {
         return this.asleep;

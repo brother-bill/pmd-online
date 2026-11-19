@@ -19,8 +19,29 @@ export interface CutsceneDirectorSfx {
     onExclaim?: () => void;
 }
 
+/**
+ * An emotion glyph up over a body now (`CutsceneDirector.activeEmotes`):
+ * the glyph, its colour and the feet of the body it pops over, world px.
+ */
+export interface DirectorEmote {
+    readonly glyph: string;
+    readonly color: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+/** One glyph `emote` has up: what it pops over, and its text, gone once destroyed. */
+interface LiveEmote {
+    readonly target: { readonly x: number; readonly y: number };
+    readonly glyph: string;
+    readonly color: string;
+    readonly mark: Phaser.GameObjects.Text;
+}
+
 export class CutsceneDirector {
     private stripes: Phaser.GameObjects.Rectangle[] = [];
+    /** The glyphs `emote` has up, from the pop to the end of the fade. */
+    private readonly emotes = new Set<LiveEmote>();
 
     constructor(
         private readonly scene: Phaser.Scene,
@@ -114,6 +135,21 @@ export class CutsceneDirector {
         });
     }
 
+    /**
+     * The emotion glyphs up now (`emote`), each with the feet of the body it
+     * pops over as that body stands this frame, for a renderer other than
+     * Phaser (the home's and the camp's 3D views draw them over the same
+     * body). Empty with none up.
+     */
+    activeEmotes(): DirectorEmote[] {
+        const out: DirectorEmote[] = [];
+        for (const { target, glyph, color, mark } of this.emotes) {
+            if (!mark.active) continue;
+            out.push({ glyph, color, x: target.x, y: target.y });
+        }
+        return out;
+    }
+
     /** Pop a "!" exclamation over a sprite's head. Resolves when it fades. */
     exclaim(
         target: { x: number; y: number; displayHeight?: number },
@@ -198,6 +234,9 @@ export class CutsceneDirector {
         mark.setOrigin(0.5, inkOriginY(mark, 'bottom'))
             .setScale(0)
             .setDepth(8000);
+        const live: LiveEmote = { target, glyph, color, mark };
+        this.emotes.add(live);
+        mark.once(Phaser.GameObjects.Events.DESTROY, () => this.emotes.delete(live));
 
         await new Promise<void>(resolve => {
             this.scene.tweens.add({

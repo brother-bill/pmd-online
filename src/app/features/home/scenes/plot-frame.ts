@@ -1,19 +1,17 @@
 import type { PlotFrame, PlotGardenFrame, PlotLotSignFrame } from '../services/camp-3d-walk.service';
 import type {
     WalkChatLine,
-    WalkDigFrame,
-    WalkEffectFrame,
     WalkKeyedActorFrame,
     WalkPickupFrame,
     WalkStageActorFrame,
 } from '../services/walk-frame';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
-import { peerGhostFrame, roomPeers, walkExtras } from './room-frame';
-import type { RoomPeerFilter, WorldActor } from './room-frame';
+import { ghostFrames, walkExtras } from './room-frame';
+import type { RoomPeerFilter, WalkExtrasInput, WorldActor } from './room-frame';
 
 /** Everything `plotFrame` reads, in the outdoor plot's WORLD px — which is the frame's own space. */
-export interface PlotFrameInput extends RoomPeerFilter {
+export interface PlotFrameInput extends RoomPeerFilter, WalkExtrasInput {
     readonly terrainId: TerrainId;
     readonly leader: WorldActor & { readonly running: boolean; readonly sitting: boolean };
     /** Every peer the session knows; `roomPeers` (with the yard's '' room key) picks the ones on this plot. */
@@ -38,10 +36,6 @@ export interface PlotFrameInput extends RoomPeerFilter {
     readonly camera: { readonly x: number; readonly y: number; readonly following: boolean };
     /** The yard and the garden's day, passed through by reference: the room's identity is the change signal. */
     readonly garden?: PlotGardenFrame;
-    /** The one-shot effects playing (`WalkEffectLog.active()`); absent or empty with none. */
-    readonly effects?: readonly WalkEffectFrame[];
-    /** The dig-up carry's target outline while 2D shows it; absent or null otherwise. */
-    readonly dig?: WalkDigFrame | null;
     /** The friend-plot slot signs standing on the camp and their words (`PlotScene.drawPlotSigns`); absent with none to say. */
     readonly lotSigns?: readonly PlotLotSignFrame[];
 }
@@ -60,7 +54,7 @@ export function plotFrame(input: PlotFrameInput): PlotFrame {
     return {
         terrainId: input.terrainId,
         leader: { ...leader },
-        ghosts: roomPeers(input.peers, input).map(peerGhostFrame),
+        ghosts: ghostFrames(input.peers, input, input.ghostAnimation),
         residents: input.residents.map((resident): WalkKeyedActorFrame => ({ ...resident })),
         prompt: prompt?.visible && prompt.text.trim()
             ? { text: prompt.text, x: anchor.x, y: anchor.y }

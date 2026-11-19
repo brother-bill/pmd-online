@@ -2,7 +2,7 @@ import type { Direction8 } from '../../../shared/types/grid';
 import { peerSpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { Home3dChatLine, Home3dKeyedActorFrame, Home3dRoomFrame } from '../services/home-3d-overlay.service';
-import type { WalkDigFrame, WalkEffectFrame } from '../services/walk-frame';
+import type { WalkDigFrame, WalkEffectFrame, WalkEmoteFrame, WalkShadeFrame } from '../services/walk-frame';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import { peerFacing } from '../../multiplayer/lib/presence-pose';
 import { ROOM_ORIGIN } from './room-map';
@@ -31,7 +31,7 @@ export function roomPeers(peers: readonly PeerPresence[], here: RoomPeerFilter):
     );
 }
 
-/** A body as the scene holds it: world px, feet. */
+/** A body as the scene holds it: world px, feet, and what it plays beyond its walk and rest (`WalkActorFrame.anim`). */
 export interface WorldActor {
     readonly species: string;
     readonly variant: SpriteVariant;
@@ -39,10 +39,32 @@ export interface WorldActor {
     readonly y: number;
     readonly dir: Direction8;
     readonly moving: boolean;
+    readonly anim?: string;
+}
+
+/**
+ * What both frame builders read beyond the bodies (`walkExtras`): the
+ * one-shot effects, the dig target, a story's emotes, the camera's shade,
+ * and what each ghost's 2D body plays.
+ */
+export interface WalkExtrasInput {
+    /** The one-shot effects playing (`WalkEffectLog.active()`), world px; absent or empty with none. */
+    readonly effects?: readonly WalkEffectFrame[];
+    /** The dig-up carry's target outline while 2D shows it, world px; absent or null otherwise. */
+    readonly dig?: WalkDigFrame | null;
+    /** A story's emotion glyphs up now (`CutsceneDirector.activeEmotes`), world px; absent or empty with none. */
+    readonly emotes?: readonly WalkEmoteFrame[];
+    /** The main camera's fade or flash (`cameraShade`); absent or null while it covers nothing. */
+    readonly shade?: WalkShadeFrame | null;
+    /**
+     * What a ghost's 2D body plays beyond its walk and rest, by peer id
+     * (`DistrictScene.bodyAnimation`): an emote's Dance, a flourish.
+     */
+    readonly ghostAnimation?: (peerId: string) => string | undefined;
 }
 
 /** Everything `roomFrame` reads, in the room scene's WORLD px. */
-export interface RoomFrameInput extends RoomPeerFilter {
+export interface RoomFrameInput extends RoomPeerFilter, WalkExtrasInput {
     readonly leader: WorldActor & { readonly running: boolean; readonly sitting: boolean };
     /** Every peer the session knows; `roomPeers` picks the ones here. */
     readonly peers: readonly PeerPresence[];
@@ -58,10 +80,6 @@ export interface RoomFrameInput extends RoomPeerFilter {
     } | null;
     /** The room's chat bubbles as its layer floats them (`ChatBubbleManager.describe`). */
     readonly chat?: readonly Home3dChatLine[];
-    /** The one-shot effects playing (`WalkEffectLog.active()`), world px; absent or empty with none. */
-    readonly effects?: readonly WalkEffectFrame[];
-    /** The dig-up carry's target outline while 2D shows it, world px; absent or null otherwise. */
-    readonly dig?: WalkDigFrame | null;
     /** The garden's day the scene draws its flowers on (`flowerLook`); absent before the first roll. */
     readonly gardenDay?: string;
 }
@@ -76,7 +94,7 @@ function cellSpace<T extends { x: number; y: number }>(point: T): T {
  * coat. The room frame moves it into cell space; the camp's (`plot-frame.ts`)
  * keeps it where it stands.
  */
-export function peerGhostFrame(peer: PeerPresence): Home3dKeyedActorFrame {
+export function peerGhostFrame(peer: PeerPresence, anim?: string): Home3dKeyedActorFrame {
     return {
         id: peer.peerId,
         species: peer.species,
@@ -86,7 +104,17 @@ export function peerGhostFrame(peer: PeerPresence): Home3dKeyedActorFrame {
         // By `hd` when the peer sends one, `dir` otherwise (doc 73 §4); neither faces down.
         dir: peerFacing(peer) ?? 'down',
         moving: peer.mv === 1,
+        ...(anim ? { anim } : {}),
     };
+}
+
+/** The ghosts here, each with what its 2D body plays (`WalkExtrasInput.ghostAnimation`), in world px. */
+export function ghostFrames(
+    peers: readonly PeerPresence[],
+    here: RoomPeerFilter,
+    ghostAnimation?: (peerId: string) => string | undefined,
+): Home3dKeyedActorFrame[] {
+    return roomPeers(peers, here).map(peer => peerGhostFrame(peer, ghostAnimation?.(peer.peerId)));
 }
 
 /**
@@ -103,7 +131,7 @@ export function roomFrame(input: RoomFrameInput): Home3dRoomFrame {
     return {
         roomId: input.roomKey,
         leader,
-        ghosts: roomPeers(input.peers, input).map(peer => cellSpace(peerGhostFrame(peer))),
+        ghosts: ghostFrames(input.peers, input, input.ghostAnimation).map(cellSpace),
         residents: input.residents.map((resident): Home3dKeyedActorFrame => cellSpace(resident)),
         prompt: prompt?.visible && prompt.text.trim()
             ? { text: prompt.text, x: anchor.x, y: anchor.y }
@@ -115,20 +143,27 @@ export function roomFrame(input: RoomFrameInput): Home3dRoomFrame {
 }
 
 /**
- * The frame's optional one-shot effects and dig target, moved into the
- * frame's space by `place`, each field present only when it has something
- * to say: nothing playing and nothing carried adds nothing to the frame.
- * `roomFrame` and `plotFrame` both build them here.
+ * The frame's optional one-shot effects, dig target, story emotes and
+ * camera shade, the points moved into the frame's space by `place`, each
+ * field present only when it has something to say: nothing playing,
+ * nothing carried and no fade adds nothing to the frame. `roomFrame` and
+ * `plotFrame` both build them here.
  */
 export function walkExtras(
-    input: { readonly effects?: readonly WalkEffectFrame[]; readonly dig?: WalkDigFrame | null },
+    input: Omit<WalkExtrasInput, 'ghostAnimation'>,
     place: <T extends { x: number; y: number }>(point: T) => T,
-): { effects?: readonly WalkEffectFrame[]; dig?: WalkDigFrame } {
+): { effects?: readonly WalkEffectFrame[]; dig?: WalkDigFrame; emotes?: readonly WalkEmoteFrame[]; shade?: WalkShadeFrame } {
     const effects = input.effects?.length ? input.effects.map(effect => place({ ...effect })) : undefined;
     const dig = input.dig ? place({ x: input.dig.x, y: input.dig.y, w: input.dig.w, h: input.dig.h }) : undefined;
+    const emotes = input.emotes?.length
+        ? input.emotes.map(({ glyph, color, x, y }) => place({ glyph, color, x, y }))
+        : undefined;
+    const shade = input.shade && input.shade.alpha > 0 ? { alpha: input.shade.alpha, color: input.shade.color } : undefined;
     return {
         ...(effects ? { effects } : {}),
         ...(dig ? { dig } : {}),
+        ...(emotes ? { emotes } : {}),
+        ...(shade ? { shade } : {}),
     };
 }
 
