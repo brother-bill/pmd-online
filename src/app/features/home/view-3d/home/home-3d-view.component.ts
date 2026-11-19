@@ -47,6 +47,7 @@ import { isOutdoorRoom } from '../../../../shared/lib/home-draw/yard-ground';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas-text/ink-bounds';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
+import { camp3dHouseModelIds } from '../../lib/camp-model-ids';
 import { home3dFurnitureArt, home3dHouseArt, home3dLotSignArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
 import type { Home3dCursorState } from './home-3d-cursor';
 import { home3dFrameDistance, home3dVisibleHalfWidth } from './home-3d-frame';
@@ -772,6 +773,11 @@ export class Home3dViewComponent {
      * draws. Without facts (no room scene) it is generic grass and no house.
      * An authored house (`visual`) hands over both of its sheets whole; one
      * this manifest no longer describes is drawn as before, its first cell.
+     * The house also names the camp's model chain for itself
+     * (`camp3dHouseModelIds` over its `structure` and `intended`, doc 77
+     * §3.2, B1), so the yard stands the camp's house model where one comes
+     * and the sheet is only its placeholder and fallback. A slot's show home
+     * is a house like any other here.
      */
     private yardArt(room: RoomLayout): Home3dYardArt {
         const facts = this.facts?.yard ?? null;
@@ -785,9 +791,11 @@ export class Home3dViewComponent {
             ? { w: PLOT_SIGN_ART.w, h: PLOT_SIGN_ART.feetRow, at: home3dLotSignPoint(room) }
             : null;
         return {
-            shell: home3dYardShell(room, cut, houseArt ? house : null, sign),
+            // A structure with no picture still stands its model, as on the camp.
+            shell: home3dYardShell(room, cut, house, sign),
             ground: ground && cut ? { kind: 'image', image: ground.image, region: cut.region } : null,
             house: houseArt,
+            houseModels: house ? camp3dHouseModelIds(house) : [],
             sign: sign ? home3dLotSignArt() : null,
             onSupportFailure: () => this.supportFailure(),
             supports: (facts?.supports ?? []).map(tile => ({

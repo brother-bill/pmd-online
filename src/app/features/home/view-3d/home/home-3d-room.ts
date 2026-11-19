@@ -33,6 +33,7 @@ import {
     type Home3dDefLookup,
     type Home3dTurnaround,
     type Home3dGroundRect,
+    type Home3dUpright,
     type Home3dPiece,
     type Home3dShell,
     type Home3dYardShell,
@@ -71,6 +72,17 @@ export interface Home3dYardArt {
      */
     readonly house: Home3dImageArt | Home3dHouseArt | null;
     /**
+     * The structure's model slots, in the order they are asked for
+     * (`camp3dHouseModelIds`: a themed house's own, then the one it is drawn
+     * as), as the camp asks them. Once the scene hands the room its model
+     * source (`standHouse`) the facade is held off the yard while they are
+     * asked, and the first model that comes stands on the facade's door
+     * point instead; with none, the facade stands back, as it always did.
+     * It is never shown and then swapped (owner 2026-11-05). Absent or
+     * empty: the facade alone, with no ask.
+     */
+    readonly houseModels?: readonly string[];
+    /**
      * A friend-plot slot's sign (doc 22 §6.4, `home3dLotSignArt`), standing
      * where `shell.sign` puts it. Absent everywhere but a slot's view.
      */
@@ -84,6 +96,24 @@ export interface Home3dYardArt {
  */
 export interface Home3dModelSource {
     load(modelId: string): Promise<THREE.Object3D | null>;
+}
+
+/**
+ * The yard's house (`Home3dRoom.standHouse`): its model slots, its
+ * placeholder (the facade or the plain card; null for a structure with no
+ * picture) and the model once one came. The placeholder is held off the
+ * group while the slots are asked and stands back on a miss; once a model
+ * stands the placeholder is freed, and the model stays through any later
+ * miss. The model wears the room's own copies of its materials, so its
+ * see-through never touches the library's.
+ */
+interface HouseSlot {
+    readonly ids: readonly string[];
+    readonly at: Home3dUpright;
+    placeholder: THREE.Object3D | null;
+    model: THREE.Object3D | null;
+    /** Counts the asks, 0 before `standHouse`: only the latest one's answer stands (`reloadModels`). */
+    ask: number;
 }
 
 /** One model slot as drawn: where it stands, its holder and model once loaded, and its latest ask. */
@@ -108,6 +138,14 @@ export function home3dGardenGround(room: Pick<RoomLayout, 'w' | 'h'>): Camp3dGar
         worldPerPx: HOME_3D_WORLD_PER_PX,
         toWorld: (px, py) => ({ ...gridToWorld(grid, px / CELL_PX, py / CELL_PX), y: 0 }),
     };
+}
+
+/** Take the yard house's model down: its geometry is the library's, its material copies the room's. */
+function freeHouseModel(model: THREE.Object3D): void {
+    model.removeFromParent();
+    model.traverse(node => {
+        for (const material of [(node as THREE.Mesh).material ?? []].flat()) material.dispose();
+    });
 }
 
 /** The sign's wood, where its picture has not arrived (or never will). */
@@ -409,8 +447,12 @@ export class Home3dRoom {
     private readonly rockAxis = new THREE.Vector3();
     /** A room's cutaway dressing: walls' beam, slab, window and shaft. Never the yard's. */
     private diorama: Home3dDiorama | null = null;
-    /** The authored house's paired facade, when the yard stands one. */
+    /** The authored house's paired facade, when the yard stands one and no model took its place. */
     private house: Home3dHouseFacade | null = null;
+    /** The yard's house: its placeholder, its model slots and the model that came (`standHouse`). */
+    private houseSlot: HouseSlot | null = null;
+    /** Is the house drawn see-through (`setHouseSeeThrough`)? */
+    private houseFaded = false;
     /** A friend-plot slot's sign: an unlit card facing the view plane, like a piece. */
     private sign: { readonly mesh: THREE.Mesh; readonly material: THREE.MeshBasicMaterial; readonly h: number; base: number } | null = null;
     private disposed = false;
@@ -636,12 +678,16 @@ export class Home3dRoom {
     reloadModels(source: Home3dModelSource): Promise<void> {
         if (this.disposed) return Promise.resolve();
         const asks = [...this.models].map(([key, visual]) => this.askModel(key, visual, source));
+        const house = this.houseSlot;
+        if (house?.ask) asks.push(this.askHouse(house, source));
         return Promise.all(asks).then(() => undefined);
     }
 
     /** The library's models standing now: everything `PmdModelLibrary.releaseUnused` must keep. */
     modelObjects(): THREE.Object3D[] {
-        return [...this.models.values()].flatMap(visual => (visual.model ? [visual.model] : []));
+        const standing = [...this.models.values()].flatMap(visual => (visual.model ? [visual.model] : []));
+        const house = this.houseSlot?.model;
+        return house ? [...standing, house] : standing;
     }
 
     /**
@@ -813,6 +859,87 @@ export class Home3dRoom {
     }
 
     /**
+     * Ask for the yard house's model (doc 77 §3.2, B1), as the camp asks
+     * for it (`Camp3dProps`): each of the yard's `houseModels` in turn,
+     * the first that comes standing on the facade's door point, at its
+     * registry scale, lit by the scene and casting the key light's shadow
+     * like the room's other models. The facade (or the card) is held off
+     * the yard meanwhile and stands back if none comes: never shown and then
+     * swapped. Once per room; a tier change re-asks through `reloadModels`.
+     */
+    standHouse(source: Home3dModelSource): void {
+        const slot = this.houseSlot;
+        if (this.disposed || !slot?.ids.length || slot.ask) return;
+        slot.placeholder?.removeFromParent();
+        void this.askHouse(slot, source);
+    }
+
+    /**
+     * Draw the yard's house see-through (`HOME_3D.seeThrough.opacity`)
+     * while `hides` says what of it stands this frame (its model, else its
+     * facade or card while drawn) is in the way of the editor's cursor
+     * (`Home3dOccluders.hides`), else opaque. Every material it wears is the
+     * room's own, its cut scaled with its opacity as a piece's is
+     * (`fadePiece`); the authored facade fades in its shader.
+     */
+    setHouseSeeThrough(hides: (house: THREE.Object3D) => boolean): void {
+        const slot = this.houseSlot;
+        const standing = slot?.model ?? slot?.placeholder;
+        const faded = !this.disposed && !!standing?.parent && standing.visible && hides(standing);
+        if (faded === this.houseFaded) return;
+        this.houseFaded = faded;
+        const opacity = faded ? HOME_3D.seeThrough.opacity : 1;
+        for (const object of [slot?.model, slot?.placeholder]) object?.traverse(node => {
+            for (const material of [(node as THREE.Mesh).material ?? []].flat()) {
+                material.userData['cut'] ??= material.alphaTest;
+                material.alphaTest = (material.userData['cut'] as number) * opacity;
+                material.transparent = faded;
+                material.opacity = opacity;
+                material.depthWrite = !faded;
+                material.needsUpdate = true;
+                const uniform = (material as THREE.ShaderMaterial).uniforms?.['uOpacity'];
+                if (uniform) uniform.value = opacity;
+            }
+        });
+    }
+
+    /**
+     * One ask down the house's slots: the first model that comes stands. A
+     * failed download is a miss like any other, so the next slot is asked.
+     * Only the latest ask's answer stands; with no model, what stands stays
+     * (the placeholder is stood back if nothing does).
+     */
+    private async askHouse(slot: HouseSlot, source: Home3dModelSource): Promise<void> {
+        const ask = ++slot.ask;
+        for (const id of slot.ids) {
+            const model = await source.load(id).catch(() => null);
+            if (this.disposed || this.houseSlot !== slot || slot.ask !== ask) return;
+            if (!model) continue;
+            // The same file again (an untiered row) changes nothing.
+            const file: unknown = model.userData[MODEL_FILE];
+            if (file !== undefined && slot.model?.userData[MODEL_FILE] === file) return;
+            model.name = `home-3d-yard-house:${id}`;
+            // On the facade's door point, as the camp stands it: the library has already scaled it.
+            model.position.set(slot.at.x, 0, slot.at.z);
+            model.traverse(node => {
+                node.castShadow = node.receiveShadow = true;
+                const mesh = node as THREE.Mesh;
+                if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(m => m.clone()) : mesh.material.clone();
+            });
+            if (slot.model) freeHouseModel(slot.model);
+            slot.model = model;
+            this.group.add(model);
+            // The model took the placeholder's place for good.
+            if (slot.placeholder) disposeObject(slot.placeholder);
+            slot.placeholder = this.house = null;
+            // Its materials are fresh copies, opaque: the next frame's sight lines fade it if they must.
+            this.houseFaded = false;
+            return;
+        }
+        if (slot.placeholder && !slot.model) this.group.add(slot.placeholder);
+    }
+
+    /**
      * The top of a friend-plot slot's sign, world units, where the view
      * stands its words; null without one, and until its picture is drawn.
      */
@@ -832,6 +959,11 @@ export class Home3dRoom {
         // A model's geometry and materials are its library's, shared by every placement.
         for (const visual of this.models.values()) visual.holder?.removeFromParent();
         this.models.clear();
+        // The house model's geometry is the library's; its placeholder, held or standing, is the room's.
+        const house = this.houseSlot;
+        if (house?.model) freeHouseModel(house.model);
+        if (house?.placeholder) disposeObject(house.placeholder);
+        this.houseSlot = null;
         // The tinted petals are the room's copies; the garden's marks share their geometry across redraws.
         for (const material of this.petals.values()) material.dispose();
         this.petals.clear();
@@ -944,11 +1076,15 @@ export class Home3dRoom {
         }
         this.buildLotSign(shell, yard?.sign ?? null);
         const house = yard?.house ?? null;
-        if (!shell.house || !house) return;
+        const models = yard?.houseModels ?? [];
+        if (!shell.house || (!house && !models.length)) return;
+        this.houseSlot = { ids: [...models], at: shell.house, placeholder: null, model: null, ask: 0 };
+        if (!house) return;
         if (house.kind === 'house') {
             this.house = new Home3dHouseFacade(shell.house, house, this.textures, () => !this.disposed);
             this.house.setLight(this.lightHex, this.duskMix);
             this.group.add(this.house.mesh);
+            this.houseSlot.placeholder = this.house.mesh;
         } else {
             const { x, z, w, h } = shell.house;
             const material = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaTest: 0.5, side: THREE.DoubleSide });
@@ -959,6 +1095,7 @@ export class Home3dRoom {
             facade.position.set(x, 0, z);
             facade.visible = false;
             this.group.add(facade);
+            this.houseSlot.placeholder = facade;
             void this.textures.load(house).then(
                 texture => {
                     if (this.disposed) return;

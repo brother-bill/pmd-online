@@ -22,7 +22,9 @@ import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
-import { yardDoorCell, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, yardDoorCell, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { getHouse } from '../../../../shared/config/home/house-registry';
+import { PmdModelLibrary } from '../../../../shared/lib/three/pmd-model-library';
 import { fakeDialogService } from '../../../../../testing/fakes/dialog';
 import { enTranslation } from '../../../../../testing/fakes/translation';
 import { home3dLotSignArt } from './home-3d-art';
@@ -151,7 +153,8 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
         // The model home's own pieces, and its house standing on the door.
         expect(layout.placed.length).toBeGreaterThan(0);
         expect(view.scene!.drawn().instanceIds).toEqual(layout.placed.map(item => item.instanceId));
-        expect(drawn('home-3d-yard-house')).not.toBeNull();
+        // Held while its model is asked (doc 77 §3.2, B1); here the file misses, so the show home's facade stands.
+        await vi.waitFor(() => expect(drawn('home-3d-yard-house')).not.toBeNull());
         // The sign, feet in the front margin.
         const sign = drawn('home-3d-lot-sign') as THREE.Mesh;
         expect(sign).not.toBeNull();
@@ -260,6 +263,64 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
         editorRoom.set({ ...working, placed: [placed[0]] });
         fixture.detectChanges();
         expect(view.scene!.drawn().instanceIds).toEqual(['holder-pot']);
+    });
+
+    /** The library's answers by model id, the rest a miss: every ask recorded in order (doc 77 §3.2, B1). */
+    function stubModels(shipped: readonly string[]): string[] {
+        const asked: string[] = [];
+        vi.spyOn(PmdModelLibrary.prototype, 'load').mockImplementation((id, placeholder) => {
+            if (id.startsWith('house_')) asked.push(id);
+            if (!shipped.includes(id)) return Promise.resolve(placeholder);
+            const model = new THREE.Group();
+            model.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial()));
+            return Promise.resolve(model);
+        });
+        return asked;
+    }
+
+    it("an unsold slot's show home stands the camp's house model on its door point, and no facade (doc 77 §3.2, B1)", async () => {
+        const layout = friendLotRoom(0, null);
+        room.set(layout);
+        facts = showHomeFacts(0, layout);
+        lot.set({ slot: 0, sold: false, holder: null });
+        const house = facts.yard!.house!;
+        const id = `house_${house.structure}`;
+        const asked = stubModels([id]);
+        const { drawn } = await mount();
+        await vi.waitFor(() => expect(drawn(`home-3d-yard-house:${id}`)).not.toBeNull());
+        expect(asked).toEqual([id]);
+        const door = home3dYardShell(layout, null, house).house!;
+        expect(drawn(`home-3d-yard-house:${id}`)!.position.toArray()).toEqual([door.x, 0, door.z]);
+        expect(drawn('home-3d-yard-house')).toBeNull();
+    });
+
+    it("an unsold slot's show home with no model stands its facade", async () => {
+        const layout = friendLotRoom(0, null);
+        room.set(layout);
+        facts = showHomeFacts(0, layout);
+        lot.set({ slot: 0, sold: false, holder: null });
+        const asked = stubModels([]);
+        const { drawn } = await mount();
+        await vi.waitFor(() => expect(drawn('home-3d-yard-house')).not.toBeNull());
+        expect(asked).toEqual([`house_${facts.yard!.house!.structure}`]);
+    });
+
+    it("the editor's yard asks a themed house's own model first, then the one it is drawn as", async () => {
+        const layout: RoomLayout = { id: EXTERIOR_ID, w: 5, h: 5, placed: [] };
+        room.set(layout);
+        editorRoom.set(layout);
+        const drawnAs = getHouse('house')!;
+        const themed = getHouse('h1s04')!;
+        facts = {
+            style: 'house',
+            residents: [],
+            yard: { ground: null, supports: [], house: home3dYardHouse(drawnAs, { x: 40, y: 40 }, null, themed) },
+        };
+        const asked = stubModels(['house_house']);
+        const { drawn } = await mount(false);
+        await vi.waitFor(() => expect(drawn('home-3d-yard-house:house_house')).not.toBeNull());
+        expect(asked).toEqual(['house_h1s04', 'house_house']);
+        expect(drawn('home-3d-yard-house')).toBeNull();
     });
 
     it('the editor at home never shows a slot: no sign, and the room is named as a room', async () => {

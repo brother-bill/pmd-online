@@ -33,7 +33,10 @@ export class Home3dOccluders {
     private readonly box = new THREE.Box3();
     private readonly direction = new THREE.Vector3();
     private readonly origin = new THREE.Vector3();
+    private readonly boxHit = new THREE.Vector3();
     private readonly targets = Array.from({ length: 9 }, () => new THREE.Vector3());
+    /** How many of `targets` the last `find` laid out, from `origin`: what `hides` reads. */
+    private count = 0;
 
     /**
      * Fill `out` with the instance ids of `standing` (`Home3dRoom.standingPieces`)
@@ -51,6 +54,7 @@ export class Home3dOccluders {
     ): void {
         out.clear();
         const count = this.aimAt(rect, wallZ, subjectMeshes);
+        this.count = count;
         const origin = camera.getWorldPosition(this.origin);
         for (const [instanceId, mesh] of standing) {
             if (subjects.has(instanceId) || !mesh.visible) continue;
@@ -62,6 +66,22 @@ export class Home3dOccluders {
                 }
             }
         }
+    }
+
+    /**
+     * Does `object` (the yard's house) hide any of the sight lines the last
+     * `find` drew? Its world box is the occluder: a house is boxy, a line
+     * just past a roof's slope fades it a frame early at worst, and the
+     * frame never walks a model's triangles. Call it after `find`.
+     */
+    hides(object: THREE.Object3D): boolean {
+        if (this.box.setFromObject(object).isEmpty()) return false;
+        for (let i = 0; i < this.count; i++) {
+            const distance = this.direction.subVectors(this.targets[i], this.origin).length();
+            const at = this.raycaster.ray.set(this.origin, this.direction.normalize()).intersectBox(this.box, this.boxHit);
+            if (at && at.distanceTo(this.origin) < distance - SHORT_OF) return true;
+        }
+        return false;
     }
 
     /** Lay out this frame's sight-line ends; returns how many there are. */

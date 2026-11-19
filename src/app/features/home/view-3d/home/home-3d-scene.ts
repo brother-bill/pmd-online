@@ -569,7 +569,10 @@ export class Home3dScene {
         this.cursor.set(state);
         this.cursorState = state;
         this.subjects = this.subjectsOf(state);
-        if (!state) this.room.setSeeThrough(NONE);
+        if (!state) {
+            this.room.setSeeThrough(NONE);
+            this.room.setHouseSeeThrough(() => false);
+        }
         if (state) {
             const { rect } = state;
             const midU = (rect.u0 + rect.u1) / 2;
@@ -882,6 +885,8 @@ export class Home3dScene {
         room.setSurfaceAnisotropy(this.surfaceAnisotropy());
         room.setShadowMapped(this.key.castShadow);
         this.standModels(room, layout);
+        // The yard's house asks the camp's chain (doc 77 §3.2, B1); its facade is held meanwhile.
+        room.standHouse(this.modelSource);
         this.lamps.setSources(home3dLampSources(pieces));
         this.roomLight = this.roomLightOf(layout, shell.outdoors);
         this.stage.scene.add(room.group);
@@ -972,6 +977,8 @@ export class Home3dScene {
         const target = state.target ? standing.get(state.target) : undefined;
         this.occluders.find(this.camera, state.rect, this.room.shell.wallZ, standing, this.subjects, [this.cursor.ghostMesh, target], this.occluding);
         this.room.setSeeThrough(this.occluding);
+        // The yard's house, model or facade, goes see-through by the same sight lines.
+        this.room.setHouseSeeThrough(house => this.occluders.hides(house));
     }
 
     private buildCursor(layout: RoomLayout): Home3dCursor {
