@@ -1,0 +1,310 @@
+# 77 — Yard editing in 3D: over the 3D camp, or on the flat yard
+
+2026-11-19, fleet job 6376 (planning ticket #4397). From doc 76 §2.4 rows
+E1–E3 and §4 item 1 (the 3D parity audit, fleet job 6370), and the handoff
+`docs/handoffs/2026-11-18-3d-parity-audit.md` item 13. Read from the code;
+nothing was run.
+
+All paths are relative to `src/app/features/home/` unless they start with
+`shared/`, `core/` or `docs/`.
+
+## §0 In one screen
+
+- **The yard has never been edited on the camp, in 2D or in 3D.** The
+  editor's door is `HomeEditorStore.insideHouse`, which only a room scene
+  sets: the owner's house (`PlotScene.mountRoom`) or a deed holder's
+  friend-plot slot (`watchPlotPermission`). Leaving the room sets it false
+  (`leaveInterior`, and the scene's shutdown), and `setInsideHouse(false)`
+  closes an open editor. The yard is reached from
+  inside, through the editor's room switch (Main Room / Yard), and drawn as a
+  **yard pane**: in 2D by `interior-set.ts` (`yardGround`: a cut of the camp
+  painting, the house's sheet on its door), in 3D by the docked editor's view
+  on `home3dYardShell` with the same cut and the same sheet.
+- So removing the **2D camp** changes nothing about yard editing. Removing
+  the **2D home room** is what leaves the flat 3D yard as the only yard
+  editor. That flat yard already does everything the 2D yard pane does:
+  cursor, footprint, verdict, lift and carry, keyboard, pad and tap.
+- **What has no 3D editor at all is the friend plot.** The docked 3D view is
+  refused in plot mode (`HomeEditorComponent.view3d`: "a friend plot has
+  none"; doc 58 §1.6). Removing 2D removes friend-plot decorating. The
+  `!editor.open()` term in `Camp3dWalkService.offered` matters only here
+  today: a slot's view on a pilot camp walks the 3D camp
+  (`PlotScene.attachLotCamp3d`), and opening the editor drops it into the
+  2D yard pane.
+- **Option A, an editor cursor over the 3D camp, is additive.** It works only
+  on the 7 pilot camps (`CAMP_3D_TERRAINS`) and on devices that can draw them.
+  The flat yard stays for the ~51 home-zone grounds with no 3D camp, for a
+  lost context and for a failed heightmap. Until every ground has a 3D camp,
+  A adds a second yard surface and does not replace the first.
+- **Decided: Option B now** (operator, 2026-11-19, following this doc's
+  recommendation and the owner's 2026-11-18 note on #4376 that 3D should be
+  solid and 2D may be removed). The flat yard stays the one editor surface.
+  Its two real gaps get closed: friend-plot editing in 3D, and the house
+  standing as its model, as on the camp. **Option A is the later step**, for
+  when the 3D camp covers every ground and A could replace the flat yard.
+  Its five tickets are described in §2.6 and are not filed. Both options
+  need the friend-plot ticket and the free-placement drag on the 3D pointer
+  (§4).
+- **#4403 overlaps this plan.** Its part (a), editing the camp without
+  leaving 3D, is Option A, so it is deferred with A. Its other asks are
+  still wanted under B, and §6 files them: friend-plot editing, taps in walk
+  mode, camera-relative walking, and the sit and run poses. §6 maps each
+  part of #4403 to the ticket that replaces it.
+
+| | A: cursor over the 3D camp | B: the flat yard stays |
+|---|---|---|
+| Tickets | 5 own + 2 shared (§2.6, §4) | 1 own + 2 shared (§3.4, §4) |
+| Size | about 3 L + 2 M + shared | 1 M + shared |
+| Hot files | `plot.scene.ts`, `camp-3d-scene.ts`, `camp-3d-view.component.ts`, `home-3d-overlay.component.ts` | `home-3d-room.ts`, `home-3d-view.component.ts` |
+| Yard surfaces kept | two (camp on pilot camps, flat yard elsewhere) | one |
+| What the player sees | the yard on the live camp: hills, trees, scenery, the house model, the camp's light | the yard pane: the camp painting's cut, dimmed margins, the town's tint; the house model with B1 |
+| Keyboard | as today, plus the camp turn keys | as today |
+| Pad | as today, plus the right-stick turn | as today |
+| Touch | new: one-finger tap on the camp canvas (none today) | already works |
+
+## §1 What the code does today
+
+| Surface | Where the yard is drawn | Cursor and input | Gaps |
+|---|---|---|---|
+| 2D editor, yard | `PlotScene` room scene: `interior-set.ts` yard pane (`yardGroundArt`, `yardOnCamp`, `yardCut`) | `updateCursorVisual` (outline, fill, "fits/blocked" words), pointer `previewAt` / `placeAt` / `setCursor`, Free drag (`freeDragArmed`) | none against itself |
+| 3D editor, yard | `Home3dViewComponent` (editor mode) in `Home3dOverlayComponent`'s full view: `home3dYardShell` plus `Home3dYardArt` (the same cut, the house sheet as a facade, the dimmed margin bands) | `cursorState` → `Home3dCursor` (two-tone outline, fill, cross), `highlighted`, the name chip, `home3dHover` / `home3dTap` over `Home3dPicker`, `fitTo` the yard less the docked palette | house is a facade card, never the camp's model (`camp3dHouseModelIds` is read only by `camp-3d-props.ts`); no Free drag on the 3D pointer (taps place at the whole `hit.cell`) |
+| 3D editor, friend plot | none: `view3d` is null in `plotMode` | — | **no 3D editing** |
+| 3D camp | `Camp3dScene`: the yard on `campYardSquare`, flat at the door's height for every tier (`camp-heightfield.ts`), pieces through `camp3dYardPieces` (the room's own `home3dPieces` moved by `yardOffset`) | camera only (`Camp3dControls`): one finger does nothing | never an editor surface |
+
+Three facts make Option A smaller than the ticket feared:
+
+1. **The yard square is already flat.** `campYardSquare` flattens the largest
+   tier's yard at the door's height, so "pick against the heightfield" over
+   the yard is a pick against one plane. Only the ghost's shadow and the
+   pieces' feet read `field.heightAt`, and both already do.
+2. **The editor's 3D parts are store-driven and room-shaped.** `Home3dCursor`,
+   `Home3dPicker`, `home3dHover` and `home3dTap` take a room and a camera,
+   and `camp3dYardPieces` lays the yard out with the room's own builder. A
+   cursor in a group at the yard's offset, with the ray moved into yard
+   space, is the room's cursor and pick unchanged.
+3. **A room scene can already hand the camp a source.** `attachLotCamp3d` /
+   `lotCampFacts` (`scenes/lot-camp-view.ts`) build `PlotFacts` for a slot's
+   view from inside the room scene. The owner's yard needs the same thing,
+   built from what `yardOnCamp` and `home3dYardFacts` already read.
+
+The camp's camera turns only between `CAMP_3D` stops of −0.4, 0 and 0.4 rad
+(about 23°). Up on screen is therefore always grid up, and the arrows need
+no remap under a turned camera.
+
+## §2 Option A: an editor cursor over the 3D camp
+
+**The later step, not filed** (operator, 2026-11-19). It is built when every
+ground has a 3D camp (handoff item 1), and then it replaces the flat yard
+instead of adding a second surface. This section is its plan. It is also
+part (a) of #4403.
+
+### §2.1 Behavior (decided here, for when A is built)
+
+The entry point does not change, so no new interaction model is needed.
+The editor still opens inside the house, and the room switch still goes
+Main Room ↔ Yard. Only the picture of the Yard changes. On a pilot camp,
+on a device that can draw it, the docked editor's full view
+(`Home3dOverlayComponent`) mounts `Camp3dViewComponent` in editor mode in
+place of `Home3dViewComponent`. Anywhere else (a non-pilot ground, a
+failed heightmap, a lost context this visit) it keeps the flat yard.
+Opening Decorate from the camp itself is a separate interaction model.
+This plan does not propose it.
+
+Switching rooms swaps the 3D view's component: one WebGL context at a time,
+as the phone budget requires (doc 58 §1.7). The swap therefore shows the
+overlay's loading line while the camp builds, about one camp boot each time
+(heightmap, foliage, models; the models come from `ModelPrefetchService`'s
+cache after the first).
+
+### §2.2 What is new
+
+- **Scene (A2).** `Camp3dScene` gains an editor layer: a `Home3dCursor` in a
+  group at `yardOffset` and the yard's ground height, `setCursor(state)`,
+  `setHighlight(id)`, and `pick` / `pickPiece`. The ray goes into yard space
+  and on to `Home3dPicker`. Pieces are `Camp3dProps`' standing meshes and
+  model holders by instance id; a model is hit on its bounds where it has no
+  readable alpha. A follow target overrides the leader (the cursor's center),
+  so `StageSetCamera.step` follows the cursor. The camera's dock inset frames
+  the yard in the part the palette leaves. The house goes see-through while
+  the cursor's cells are behind it, as a room's pieces do
+  (`HOME_3D.seeThrough`). The cursor's subjects never go see-through.
+  `PlotSceneSource` gains an optional `garden()`, so a source with no walker
+  (the editor's) still restages on a commit.
+- **Restage per piece (A3).** Today a new yard object rebuilds every prop,
+  the house included, and keeps the old ones up until all their models answer
+  (`restageYard`). An editor commits on every Lift and every placement, so a
+  restage diffs by instance id instead. Unchanged pieces and the house stay;
+  only added, moved or removed pieces are built or taken down. This helps the
+  garden's restages as well.
+- **Source (A4).** A pure `yardCampFacts` beside `lotCampFacts` builds the
+  camp's facts for the owner's yard from the room scene: terrain, painting,
+  `yardOrigin`, the editor's yard, the house, the road sign, the dressing and
+  the exits. It is built from the same cached map `yardOnCamp` reads, and the
+  outdoor plot's `campFacts` shares the pure part, so the two cannot drift.
+  The room scene publishes it, and the lot's camp, to `Home3dOverlayService`
+  while the editor is up.
+- **View and wiring (A5).** `Camp3dViewComponent` takes an editor source in
+  place of `Camp3dWalkService`'s. In editor mode it feeds the scene the same
+  cursor state, highlight and name chip as the room view (A1's helper). A
+  pointer goes through `home3dHover` / `home3dTap`. The canvas takes focus,
+  the editor's keys are kept out of the camera, and its `aria-keyshortcuts`
+  lists both. `Home3dOverlayComponent` picks which view to mount, behind its
+  own `@defer`, so the camp chunk stays lazy (`camp-3d-chunk.spec.ts`).
+  `INPUT_ACTION_GROUPS`' `home3d` group gains the camp turns, so a remap is
+  checked against the editor's keys. The docked legend and the Controls
+  dialog's 3D page name the turns on the yard.
+- **Shared derivations (A1).** `cursorState`, `highlighted` and `namedPiece`
+  move out of `Home3dViewComponent` into one pure helper both views read.
+  Without it the camp would get a second copy of the editor's cursor rules.
+
+### §2.3 Input parity
+
+| Input | Today on the flat yard | Over the camp |
+|---|---|---|
+| Keyboard | arrows / WASD move the cursor, Enter, R, G, Delete, Backspace, H, Escape; `=` `-` zoom, C recenters | the same, plus `,` `.` turn (stops ≤ 23°, so arrows stay grid-aligned) |
+| Pad | d-pad, A, B, X, Y, SELECT, START; LT / RT zoom (only when no list pages on them, `home3dTriggersFree`), R3 recenters | the same, plus a right-stick flick turns (the editor does not use the right stick) |
+| Mouse | hover previews and highlights, click aims or places, wheel zooms | the same, through the camp canvas's new pointer intents |
+| Touch | tap aims or places, pinch zooms; no Free drag (§4, C2) | **new**: one-finger tap aims or places (the camp ignores one finger today), pinch zooms, the turn buttons stay; Free drag as C2 |
+| Reduce Motion | camera snaps | the camp's `setReducedMotion` already stills wind, water, actors and camera |
+
+### §2.4 Cost
+
+Five tickets: A1 S, A2 L, A3 M, A4 M, A5 L, plus C1 and C2.
+`plot.scene.ts` (A4) is the file most of the parity siblings also edit, so
+A4 waits its turn there. Ongoing cost: two yard editor surfaces. Every later
+editor feature (a new cursor state, a new verdict shape, a new pointer
+gesture) has to land on both until the flat yard can go.
+
+### §2.5 Risks
+
+- **Framing.** The camp's camera keeps a fixed pitch and a zoom range made for
+  walking. The top tier's yard (radius 6, `BALANCE.yardRadiusByTier`) behind
+  a 560 px palette may need the editor's own zoom
+  stop (A2 adds it to `CAMP_3D`, not as a literal).
+- **The swap.** Each Main Room ↔ Yard switch costs a context and a camp boot.
+  The overlay's loading line covers it, but it is slower than today's
+  in-place `showRoom`.
+- **Occlusion.** The house stands on the yard's door, and the camp's scenery
+  can stand at the yard's edge. A2 makes the house see-through; scenery
+  inside `campYardSquare` would also need it.
+
+### §2.6 Tickets (Option A: described, not filed)
+
+When A is built, the flat yard has no ground left to serve, so A5 takes it
+out of the overlay instead of choosing between the two views. Until then
+these stay here and are not dispatched.
+
+| Id | Title | Size | Waits on |
+|---|---|---|---|
+| A1 | One editor-surface helper for the 3D cursor, highlight and name chip | S | — |
+| A2 | `Camp3dScene` editor layer: cursor, pick, highlight, follow, house see-through | L | — |
+| A3 | The camp restages a yard per piece | M | A2 |
+| A4 | The room scene hands the editor the camp under its yard (`yardCampFacts`) | M | A2 (the `garden()` seam) |
+| A5 | The docked editor edits the yard over the 3D camp | L | A1, A2, A4, C1 |
+
+## §3 Option B: the flat yard stays the editor's surface
+
+### §3.1 Behavior (unchanged)
+
+The docked 3D editor draws the yard as it does now, on every ground and every
+device that has 3D. Nothing about entry, chrome, framing or input changes.
+
+### §3.2 What is new
+
+- **B1: the yard's house stands as its model.** `Home3dRoom`'s yard house
+  asks the same model chain the camp does (`camp3dHouseModelIds`, already in
+  `lib/camp-model-ids.ts`), through the room's model source. The facade card
+  stays as the placeholder and as the fallback. The room's lit model path
+  then lights it, so the house in the editor is the house on the camp.
+- Not proposed: foliage, hills and the camp's look round the flat yard. Doing
+  that is drawing the camp, which is Option A.
+
+### §3.3 Input parity
+
+As §2.3's left column: complete except the Free drag (C2).
+
+### §3.4 Tickets (Option B)
+
+| Id | Title | Size | Waits on |
+|---|---|---|---|
+| B1 | The flat editor yard stands the camp's house model | M | — |
+
+## §4 Needed under either option
+
+| Id | Title | Size | Waits on |
+|---|---|---|---|
+| C1 | Friend-plot decorating in the docked 3D editor | M | — |
+| C2 | Free placement drags on the 3D editor's pointer | M | C1 (both edit `home-3d-view.component.ts`) |
+
+- **C1** reverses doc 58 §1.6's "own-plot editing … uses the 2D editor".
+  It is the one yard-editing case with no 3D surface, and with 2D gone it
+  has none. The store already edits a lot (`plotMode`, `openPlot`), and
+  the flat yard already draws a lot (`home3dLotFacts`). What is missing is
+  the toggle, the view in editor mode on a lot, and its sign.
+- **C2** gives the 3D pointer the 2D scene's Free drag (doc 73 §6). A press
+  arms it, the piece follows the held pointer, and a release places it
+  through `placeAt`. A press and release in one spot is still a tap. The
+  arrows still reach every point (WCAG 2.5.7).
+
+## §5 Why B
+
+- The ticket's worry was that the flat yard would be "the only yard editor
+  left". The flat yard is already the 3D twin of the 2D yard pane: the same
+  painting cut, the same house sheet, the same store and the same verbs.
+  Nothing a player can do in the 2D yard editor is missing from it except
+  the Free drag, and C2 closes that.
+- A cannot retire the flat yard while ~51 grounds have no 3D camp, so A is
+  a second surface to keep in step, at about five times B's cost.
+- The two visible things the camp has and the flat yard lacks are the house
+  model (B1 closes it) and the surroundings, which an editor framed on the
+  yard mostly crops out anyway.
+- When the 3D camp covers every ground (handoff item 1), A becomes a
+  replacement instead of an addition, and §2 is its plan.
+
+## §6 What is filed, and what it replaces in #4403
+
+Six tickets, filed under #4397. B1, C1 and C2 are this plan's. W1, W2 and
+P1 are #4403's asks that are still wanted under B.
+
+| Id | Ticket | Waits on | Replaces in #4403 |
+|---|---|---|---|
+| C1 | Friend-plot decorating in the docked 3D editor (reverses doc 58 §1.6) | — | (b) friend-plot editing |
+| C2 | Free placement drags on the 3D editor's pointer | C1 | — (doc 76 E1, handoff item 13) |
+| W1 | Camera-relative walking on the 3D camp | — | camera-relative walking |
+| P1 | Sit and run poses in both 3D views | — | sit and run poses |
+| W2 | Taps in 3D walk mode: stand up, and a visitor's aim | W1, C2 | taps in walk mode |
+| B1 | The flat editor yard stands the camp's house model | W2, P1 | — (this plan's Option B) |
+
+#4403's part (a), "edit the camp without leaving 3D", is Option A and is
+not filed (§2). With these six filed, nothing else in #4403 is left open.
+
+**Why the order.** No two tickets that edit the same file run at once:
+
+- `home-3d-view.component.ts`: C1 → C2 → W2 → B1.
+- `home-3d-input.ts`: C2 → W2.
+- `plot.scene.ts`, `camp-3d-walk.service.ts` and
+  `camp-3d-view.component.ts`: W1 → W2.
+- `home-3d-scene.ts`: P1 → B1.
+
+W1, P1 and C1 share no file, so they start together.
+
+### Behavior (decided)
+
+- **Camera-relative walking (W1).** On the 3D camp, up on the keys or the
+  stick walks away from the camera as the screen shows it. The input is
+  turned by the camera's azimuth. The turn stops are ±0.4 rad, so it is a
+  small turn, and at the middle stop nothing changes. The 3D room has no
+  turns and is left alone. 2D is unchanged.
+- **Run (P1).** In 3D a sprinting leader plays Walk sped up by
+  `BALANCE.walkerRunLegsTimeScale`, as 2D does (`HubWorldPlayer.playWalk`).
+  PMD sheets have no run animation of their own.
+- **Sit (P1).** 2D has no sit animation: the walker stands on the seat
+  facing down. 3D matches that and holds the Idle pose facing down. The
+  seated billboard is always drawn in front of its own seat, whether the
+  seat is a card, a box or a model, so a seat never hides the one sitting
+  on it.
+- **Taps in walk mode (W2).** These are the 2D scene's taps and nothing
+  more. Any one-finger tap or click on a 3D walk canvas stands a seated
+  leader up (`standUpOnInput`). In a room, a visitor's tap aims their
+  interaction cell (`visitCursor`) at the cell under it. There is no tap to
+  walk, because 2D has none.
