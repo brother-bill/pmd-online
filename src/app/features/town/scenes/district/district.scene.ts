@@ -2383,9 +2383,25 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             reducedMotion: prefersReducedMotion(),
             portraits: this.portraits,
             particles: this.chatParticles,
+            onParticle: (speakerId, sheetKey, at) => this.onEmoteParticle(speakerId, sheetKey, at),
             listen: handler => this.onBus(AppEvents.CHAT_BUBBLE, handler),
             isActive: () => this.scene.isActive(),
         });
+    }
+
+    /**
+     * An emote's `Emote_*` particle just played over a speaker on this map
+     * (`SceneEmoteStageDeps.onParticle`), at `at` (world px, beside the
+     * head). Nothing here; the plot hands it to its 3D views.
+     */
+    protected onEmoteParticle(_speakerId: string, _sheetKey: string, _at: { x: number; y: number }): void {
+        // The town's maps have no second renderer.
+    }
+
+    /** How long a particle sheet plays once, ms, at the 2D loader's 30 fps; null for a sheet the manifest lacks. */
+    protected particleSheetMs(sheetKey: string): number | null {
+        const sheet = this.chatParticles.sheet(sheetKey);
+        return sheet ? (Math.max(1, sheet.frames_per_row) * 1000) / 30 : null;
     }
 
     /**

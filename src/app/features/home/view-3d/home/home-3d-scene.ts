@@ -38,6 +38,7 @@ import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench
 import type { Home3dArt } from './home-3d-art';
 import { Home3dCursor, type Home3dCursorState } from './home-3d-cursor';
 import { Home3dDigOutline, home3dAmbienceSpots, home3dRingRocks } from './home-3d-effects';
+import { EmoteParticles } from './home-3d-emote-particles';
 import { Home3dLamps, home3dLampSources, type Home3dLampMode, type Home3dLampState } from './home-3d-lamps';
 import { HOME_3D_WORLD_PER_PX, home3dPieces, home3dPiecesOn, home3dShell, type Home3dShell } from './home-3d-layout';
 import type { Home3dHouseLook } from './home-3d-house';
@@ -128,6 +129,8 @@ export interface Home3dEffectsState {
     readonly dig: boolean;
     /** The ambience playing: its manifest key and how many emitters drew last frame; null with none. */
     readonly ambience: { readonly key: string; readonly emitters: number } | null;
+    /** How many emote particles drew last frame. */
+    readonly emotes: number;
 }
 
 /** The residents' tint: none, the room's lights grade them as they grade the cards. */
@@ -275,6 +278,18 @@ export class Home3dScene {
     private readonly rocks = new Map<string, number>();
     /** The dig-up carry's target, on the floor under the actors. */
     private readonly digOutline = new Home3dDigOutline();
+    /** An emote's `Emote_*` particle over the walker or a ghost (gap 5), the 2D sheets, on the floor's feet. */
+    private readonly emoteParticles = new EmoteParticles({
+        name: 'home-3d-emote',
+        sheet: key => this.options.particleSheet?.(key) ?? null,
+        texture: sheet => this.textures.image(particleSheetPath(sheet)),
+        // Cell-space px to the centred floor, as the actors stand.
+        place: effect => ({
+            x: effect.x * HOME_3D_WORLD_PER_PX - (this.layout.w * HOME_3D.cellWorld) / 2,
+            y: 0,
+            z: effect.y * HOME_3D_WORLD_PER_PX - (this.layout.h * HOME_3D.cellWorld) / 2,
+        }),
+    });
     /**
      * The room's ambience (doc 31 §2.2): which sheet over which room
      * (`key`), and its flipbook once the sheet's picture is in. Null with
@@ -339,7 +354,7 @@ export class Home3dScene {
             this.key.shadow.bias = shadow.bias;
             this.key.shadow.normalBias = shadow.normalBias;
             // The key's target is in the scene, so a room's frame moves it (`aimKey`).
-            this.stage.scene.add(this.ambient, this.key, this.key.target, this.lamps.group, this.digOutline.mesh);
+            this.stage.scene.add(this.ambient, this.key, this.key.target, this.lamps.group, this.digOutline.mesh, this.emoteParticles.group);
             const actorShadows = this.actors.shadowGroup;
             if (actorShadows) this.stage.scene.add(actorShadows);
             this.lamps.setMode(this.lampMode(this.stage.quality));
@@ -792,6 +807,7 @@ export class Home3dScene {
             rocking: this.disposed ? [] : this.room.rockingPieces(),
             dig: this.digOutline.mesh.visible,
             ambience: ambience ? { key: ambience.sheet, emitters: ambience.flipbook?.playing ?? 0 } : null,
+            emotes: this.emoteParticles.playing(),
         };
     }
 
@@ -826,6 +842,7 @@ export class Home3dScene {
         this.cursor.dispose();
         this.clearAmbience();
         this.digOutline.dispose();
+        this.emoteParticles.dispose();
         this.room.dispose();
         this.lamps.dispose();
         this.models?.dispose();
@@ -1014,6 +1031,9 @@ export class Home3dScene {
         this.room.setRocks(home3dRingRocks(roomFrame?.effects, nowMs, this.reducedMotion, this.rocks), pose.az);
         // The dig-up carry's target, on the floor.
         this.digOutline.set(this.layout, roomFrame?.dig);
+        // An emote's particle over its speaker, tinted by the room's light as the ambience is.
+        this.emoteParticles.sync(roomFrame?.effects);
+        this.emoteParticles.step(nowMs, this.tint);
         // The ambience's frames, tinted by the room's light as 2D's overlay tints them.
         const flipbook = this.ambience?.flipbook;
         if (flipbook) {

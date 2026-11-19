@@ -163,3 +163,25 @@ describe('mountSceneChat — one visit of one room', () => {
         expect(layer.count()).toBe(0);
     });
 });
+
+describe('SceneChatLayer — an emote particle reported for a second renderer (gap 5 of the 2026-11-18 parity audit)', () => {
+    it('tells onParticle the speaker, the sheet and where it played beside their head', async () => {
+        const { EMOTE_REGISTRY } = await import('../../../../shared/config/emotes/emote-registry');
+        const withSheet = EMOTE_REGISTRY.find(def => def.kind === 'emoji' && def.sheet)!;
+        const stub = stubScene();
+        const onParticle = vi.fn();
+        const playOnceAt = vi.fn(async () => undefined);
+        const layer = new SceneChatLayer({
+            scene: stub.scene,
+            body: key => (key === 'self' ? { sprite: sprite(100, 200) } : null),
+            createBubble: () => ({ setPosition: () => undefined, destroy: vi.fn() }),
+            particles: { playOnceAt },
+            onParticle,
+        });
+        layer.receive({ speakerId: 'self', text: withSheet.glyph, emoteId: withSheet.id });
+        expect(playOnceAt).toHaveBeenCalledOnce();
+        const [, key, x, y] = playOnceAt.mock.calls[0] as unknown as [unknown, string, number, number];
+        expect(onParticle).toHaveBeenCalledWith('self', key, { x, y }, expect.objectContaining({ x: 100 }));
+        expect(key).toBe(withSheet.sheet);
+    });
+});

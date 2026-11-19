@@ -304,7 +304,7 @@ describe('Home3dScene — the ring, the dig target and the ambience, frame by fr
         scene.start();
         callback!(16);
         expect(effectDraws(stage)).toBe(0);
-        expect(scene.effects()).toEqual({ rocking: [], dig: false, ambience: null });
+        expect(scene.effects()).toEqual({ rocking: [], dig: false, ambience: null, emotes: 0 });
         scene.dispose();
     });
 

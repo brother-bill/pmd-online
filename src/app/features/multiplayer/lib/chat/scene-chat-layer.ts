@@ -56,6 +56,8 @@ export interface SceneChatLayerDeps {
     reducedMotion?: boolean;
     portraits?: SceneEmoteStageDeps['portraits'];
     particles?: SceneEmoteStageDeps['particles'];
+    /** Told of each emote particle played (`SceneEmoteStageDeps.onParticle`). */
+    onParticle?: SceneEmoteStageDeps['onParticle'];
     /** Bubble factory — a spec stub; `createSpeechBubble` in the game. */
     createBubble?: (text: string, iconKey?: string) => BubbleLike;
 }
@@ -95,6 +97,7 @@ export class SceneChatLayer {
             portraits: deps.portraits,
             particles: deps.particles,
             reducedMotion: deps.reducedMotion,
+            ...(deps.onParticle ? { onParticle: deps.onParticle } : {}),
             speaker: key => {
                 // 'self' is the local walker; anything else is a ghost. A
                 // peer's emote can only ever reach THEIR ghost — MP-1 and

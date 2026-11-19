@@ -32,6 +32,7 @@ import { home3dRingRocks } from '../home/home-3d-effects';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
 import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
 import { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
+import { EmoteParticles } from '../home/home-3d-emote-particles';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import { CampGrass } from './camp-3d-grass';
 import { buildCampGround, campGroundDetail, type CampGround, type CampGroundOptions } from './camp-3d-ground';
@@ -117,6 +118,8 @@ export interface Camp3dEffectsState {
     readonly dig: boolean;
     /** How many drops and splashes drew last frame. */
     readonly water: { readonly drops: number; readonly splashes: number };
+    /** How many emote particles drew last frame. */
+    readonly emotes: number;
 }
 
 /**
@@ -327,6 +330,8 @@ export class Camp3dScene {
     private readonly digOutline: Camp3dDigOutline;
     /** A watering's drops and splash, the 2D sheets. */
     private readonly water: Camp3dWater;
+    /** An emote's `Emote_*` particle over the walker or a ghost, the 2D sheets. */
+    private readonly emoteParticles: EmoteParticles;
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly options: Camp3dSceneOptions) {
         this.reducedMotion = options.reducedMotion ?? false;
@@ -415,7 +420,14 @@ export class Camp3dScene {
                 texture: sheet => this.textures.image(particleSheetPath(sheet)),
             });
             built.push(this.water);
-            this.scene.add(this.digOutline.mesh, this.water.group);
+            this.emoteParticles = new EmoteParticles({
+                name: 'camp-3d-emote',
+                sheet: key => options.particleSheet?.(key) ?? null,
+                texture: sheet => this.textures.image(particleSheetPath(sheet)),
+                place: effect => this.field.toWorld(effect.x, effect.y),
+            });
+            built.push(this.emoteParticles);
+            this.scene.add(this.digOutline.mesh, this.water.group, this.emoteParticles.group);
 
             this.props = this.buildProps(this.facts, options.gardenDay);
             built.push(this.props);
@@ -594,6 +606,7 @@ export class Camp3dScene {
             rocking: this.disposed ? [] : this.props.rockingPieces(),
             dig: this.digOutline.mesh.visible,
             water: this.water.playing(),
+            emotes: this.emoteParticles.playing(),
         };
     }
 
@@ -692,6 +705,7 @@ export class Camp3dScene {
         this.lamps.dispose();
         this.digOutline.dispose();
         this.water.dispose();
+        this.emoteParticles.dispose();
         this.ground.dispose();
         this.look.dispose();
         this.post?.dispose();
@@ -729,6 +743,7 @@ export class Camp3dScene {
             this.lamps.glowMesh,
             this.digOutline.mesh,
             ...this.water.meshes(),
+            ...this.emoteParticles.meshes(),
         ];
     }
 
@@ -1047,6 +1062,8 @@ export class Camp3dScene {
         this.digOutline.set(frame?.dig);
         this.water.sync(frame?.effects);
         this.water.step(nowMs, this.tint);
+        this.emoteParticles.sync(frame?.effects);
+        this.emoteParticles.step(nowMs, this.tint);
         this.actors.sync(actors, this.mountActor, nowMs);
         // Reduced motion holds every actor on its first frame.
         this.actorClock = this.reducedMotion ? 0 : nowMs;

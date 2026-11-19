@@ -47,6 +47,13 @@ export interface SceneEmoteStageDeps {
         ): Promise<unknown>;
     };
     reducedMotion?: boolean;
+    /**
+     * Told each time a particle plays over a speaker, with the sheet and
+     * where it plays (`at`, world px) beside the speaker's head: a renderer
+     * other than Phaser (the home's and the camp's 3D views) plays the same
+     * sheet over the same body. Best-effort, as the particle itself is.
+     */
+    onParticle?(speakerId: string, sheetKey: string, at: { x: number; y: number }, head: { x: number; y: number }): void;
 }
 
 export function createSceneEmoteStage(deps: SceneEmoteSpeakerDeps): EmoteStage {
@@ -73,6 +80,7 @@ export function createSceneEmoteStage(deps: SceneEmoteSpeakerDeps): EmoteStage {
                   // The glyph bubble went up a moment ago: draw the particle
                   // clear of it — above, or beside it at the screen's top.
                   const at = placeEmoteParticle(head, bubbles.extentOf(id), cameraEdges(scene));
+                  deps.onParticle?.(id, sheetKey, at, head);
                   // Best-effort and deliberately un-awaited: the glyph bubble
                   // is already up, so a sheet that 404s costs nothing.
                   void deps.particles!.playOnceAt(scene, sheetKey, at.x, at.y).catch(

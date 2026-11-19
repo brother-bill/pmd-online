@@ -95,10 +95,11 @@ export interface WalkPickupFrame {
 
 /**
  * Which one-shot effect a `WalkEffectFrame` is: the Chimecho ring's rock
- * (`PlotScene.ringBell`) or a watering's drops and splash (the owner's, or
- * a live visitor's own pour).
+ * (`PlotScene.ringBell`), a watering's drops and splash (the owner's, or
+ * a live visitor's own pour), or an emote's `Emote_*` particle over the
+ * walker or a ghost (doc 23 §11.3, gap 5 of the 2026-11-18 parity audit).
  */
-export type WalkEffectKind = 'ring' | 'water';
+export type WalkEffectKind = 'ring' | 'water' | 'emote';
 
 /**
  * A one-shot effect playing this frame. It is listed for the effect's
@@ -110,7 +111,11 @@ export type WalkEffectKind = 'ring' | 'water';
  * - `instanceId`: the placed piece it belongs to (the bell that rocks, the
  *   flower that drinks); absent for an effect on no piece.
  * - `x`/`y`: where it plays, in the frame's px. A ring names the piece's
- *   feet (the point 2D rocks it about), a watering the splash.
+ *   feet (the point 2D rocks it about), a watering the splash, an emote
+ *   the speaker's feet as the particle started.
+ * - `sheet`: an emote's particle sheet (`EmoteDef.sheet`); `lift` how far
+ *   over those feet 2D plays it, sprite px (over the glyph's bubble,
+ *   `placeEmoteParticle`). Absent on every other kind.
  * - `startedMs`: when it started, on `performance.now()`'s clock, which is
  *   the clock a view's animation frame is stamped with (`ThreeStage`'s
  *   `draw(dt, nowMs)`), so `nowMs - startedMs` is how far in it is.
@@ -125,6 +130,8 @@ export interface WalkEffectFrame {
     readonly x: number;
     readonly y: number;
     readonly startedMs: number;
+    readonly sheet?: string;
+    readonly lift?: number;
 }
 
 /**

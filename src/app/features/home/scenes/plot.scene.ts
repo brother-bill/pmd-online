@@ -2409,6 +2409,21 @@ export class PlotScene extends DistrictScene {
         this.time.delayedCall(ms, () => this.walkEffects.end(id));
     }
 
+    /**
+     * An emote's particle played over the walker or a ghost here (gap 5 of
+     * the 2026-11-18 parity audit): listed in the 3D frames for the sheet's
+     * one play, at the speaker's feet and as far over them as 2D plays it,
+     * so both 3D views play the same sheet over the same body.
+     */
+    protected override onEmoteParticle(speakerId: string, sheetKey: string, at: { x: number; y: number }): void {
+        const sprite = this.chatBody(speakerId)?.sprite;
+        // A sheet the manifest lacks plays nothing in 2D either.
+        const ms = this.particleSheetMs(sheetKey);
+        if (!sprite || ms === null || !this.scene.isActive()) return;
+        const id = this.walkEffects.start({ kind: 'emote', x: sprite.x, y: sprite.y, sheet: sheetKey, lift: sprite.y - at.y });
+        this.time.delayedCall(ms, () => this.walkEffects.end(id));
+    }
+
     /** A scene-clock delay that dies with the scene (never a bare setTimeout). */
     private wait(ms: number): Promise<void> {
         return new Promise(resolve => {
