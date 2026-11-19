@@ -117,6 +117,18 @@ export interface Home3dPointerIntents {
     tap(clientX: number, clientY: number): void;
     /** A mouse or pen left the canvas: it points at nothing now. */
     leave?(): void;
+    /**
+     * A primary press went down (one finger, or a mouse or pen's primary
+     * button): true when it ARMS a drag — Free placement with a piece in
+     * hand (doc 73 §6) — and the press has previewed the piece there. An
+     * armed press ends in `drop`, never `tap`; false (or no `press`) leaves
+     * the press to end as a tap.
+     */
+    press?(clientX: number, clientY: number): boolean;
+    /** An armed press moving: preview the piece under it. */
+    drag?(clientX: number, clientY: number): void;
+    /** An armed press let go, moved or not: place the piece there. */
+    drop?(clientX: number, clientY: number): void;
 }
 
 /** The parts of a `PointerEvent` the controls read. */
@@ -137,6 +149,8 @@ interface Tracked {
     readonly startY: number;
     x: number;
     y: number;
+    /** A Free drag (`Home3dPointerIntents.press`): its release places, and a second finger disarms it. */
+    armed: boolean;
 }
 
 /** The physical key, which no modifier changes; a synthetic event with no `code` falls back to its key. */
@@ -175,6 +189,13 @@ export interface Home3dControlsOptions {
  * - **Right button drag**: slides the stage along x. **Wheel**: zoom.
  * - **One finger**: a tap places or aims; a one-finger drag does nothing,
  *   for the same reason. **Two fingers**: dragging slides, pinching zooms.
+ * - **Free placement** (doc 73 §6, `PlotScene`'s `freeDragArmed`): when
+ *   the view's `press` arms the drag, a held primary pointer — a finger, or
+ *   a mouse or pen's primary button — carries the piece (`drag`) and its
+ *   release puts it down (`drop`), moved or not, so a tap is still a tap.
+ *   A second finger disarms it: a pinch never places. Only one pointer
+ *   arms, and a right drag never does. The arrows and the action bar still
+ *   reach every point a drag does (WCAG 2.5.7).
  * - **Keys and pad buttons** (`HOME_3D_CAMERA_COMMANDS`, the player's
  *   bindings): zoom is held, a press recentres. Which key presses reach
  *   here is the view's call — never one the editor is bound to.
@@ -287,15 +308,21 @@ export class Home3dControls {
     pointerDown(event: Home3dPointer): void {
         const touch = event.pointerType === 'touch';
         if (!touch && event.button !== 0 && event.button !== 2) return;
-        this.pointers.set(event.pointerId, {
+        const button = touch ? 0 : event.button;
+        const first = this.pointers.size === 0;
+        const tracked: Tracked = {
             type: event.pointerType,
-            button: touch ? 0 : event.button,
+            button,
             startX: event.clientX,
             startY: event.clientY,
             x: event.clientX,
             y: event.clientY,
-        });
-        if (this.touches().length >= 2 || (!touch && event.button === 2)) this.gestured = true;
+            armed: false,
+        };
+        this.pointers.set(event.pointerId, tracked);
+        if (this.touches().length >= 2 || button === 2) this.gestured = true;
+        if (this.gestured) this.disarm();
+        else if (first && button === 0) tracked.armed = this.intents.press?.(event.clientX, event.clientY) ?? false;
         this.measure();
     }
 
@@ -313,6 +340,10 @@ export class Home3dControls {
         tracked.x = event.clientX;
         tracked.y = event.clientY;
 
+        if (tracked.armed) {
+            this.intents.drag?.(event.clientX, event.clientY);
+            return;
+        }
         if (tracked.type !== 'touch') {
             if (tracked.button === 2) this.slide(dx);
             else this.intents.hover(event.clientX, event.clientY);
@@ -336,7 +367,8 @@ export class Home3dControls {
         if (!tracked) return;
         this.pointers.delete(event.pointerId);
         const still = Math.hypot(event.clientX - tracked.startX, event.clientY - tracked.startY) <= INPUT.tapSlopPx;
-        if (still && tracked.button === 0 && !this.gestured) this.intents.tap(event.clientX, event.clientY);
+        if (tracked.armed) this.intents.drop?.(event.clientX, event.clientY);
+        else if (still && tracked.button === 0 && !this.gestured) this.intents.tap(event.clientX, event.clientY);
         if (this.pointers.size === 0) this.gestured = false;
         this.measure();
     }
@@ -362,6 +394,11 @@ export class Home3dControls {
     /** A drag along x: the stage slides in the editor; walk mode follows its leader instead. */
     private slide(dxPx: number): void {
         if (!this.walk) this.camera.slide(dxPx);
+    }
+
+    /** A gesture began over a Free drag: its release places nothing. */
+    private disarm(): void {
+        for (const pointer of this.pointers.values()) pointer.armed = false;
     }
 
     private touches(): Tracked[] {
@@ -421,6 +458,8 @@ export function home3dTriggersFree(focused: Element | null): boolean {
 export interface Home3dEditorTarget {
     room(): Pick<RoomLayout, 'w' | 'h'> | undefined;
     heldFurnitureId(): string | null;
+    /** Free placement with a non-garden piece in hand (doc 73 §6): a pointer aims at a point, and a held one drags. */
+    fineSteps(): boolean;
     previewAt(cell: Cell): void;
     placeAt(cell: Cell): Promise<boolean>;
     setCursor(cell: Cell): void;
@@ -430,9 +469,11 @@ export interface Home3dEditorTarget {
  * Which pick a pointer wants. `'piece'`: the standing piece drawn under it
  * first, at its anchor cell, else the floor (`Home3dScene.pickPiece`).
  * `'floor'`: the floor or wall cell alone (`Home3dScene.pick`) — a piece in
- * hand lands THERE, whatever card stands in front of it.
+ * hand lands THERE, whatever card stands in front of it. `'free'`: the
+ * floor or wall POINT under it, as Free placement aims (`home3dFreePoint`:
+ * half a tile up and left, as `PlotScene.editorPoint` does).
  */
-export type Home3dPickAim = 'piece' | 'floor';
+export type Home3dPickAim = 'piece' | 'floor' | 'free';
 
 /** What the pointer is over, for `aim` — the view's raycast, or a spec's stand-in. */
 export type Home3dPointerPick = (aim: Home3dPickAim) => Home3dPick | null;
@@ -447,7 +488,8 @@ export type Home3dPointerPick = (aim: Home3dPickAim) => Home3dPick | null;
 export function home3dHover(editor: Home3dEditorTarget, pick: Home3dPointerPick, point: (instanceId: string | null) => void): void {
     if (editor.heldFurnitureId()) {
         point(null);
-        const hit = pick('floor');
+        // Free placement previews the point, as the press and the drag do, so a click lands where the hover showed.
+        const hit = pick(editor.fineSteps() ? 'free' : 'floor');
         if (hit) editor.previewAt(hit.cell);
         return;
     }
@@ -474,6 +516,40 @@ export function home3dTap(editor: Home3dEditorTarget, pick: Home3dPointerPick, r
     }
     const cell = pick('piece')?.cell;
     if (cell && cell.x >= 0 && cell.y >= 0 && cell.x < room.w && cell.y < room.h) editor.setCursor(cell);
+}
+
+/**
+ * A primary press on the room (`Home3dPointerIntents.press`): under Free
+ * placement with a piece in hand (`fineSteps`) it arms a drag, as
+ * `PlotScene`'s pointerdown arms `freeDragArmed`, and previews the piece at
+ * the point under the pointer. True when armed; in Snap, or empty-handed,
+ * false, and the press ends as a tap as it always has.
+ */
+export function home3dPress(editor: Home3dEditorTarget, pick: Home3dPointerPick): boolean {
+    if (!editor.fineSteps()) return false;
+    const hit = pick('free');
+    if (hit) editor.previewAt(hit.cell);
+    return true;
+}
+
+/** An armed press moving (`Home3dPointerIntents.drag`): the piece follows the point under it. */
+export function home3dDrag(editor: Home3dEditorTarget, pick: Home3dPointerPick): void {
+    if (!editor.fineSteps()) return;
+    const hit = pick('free');
+    if (hit) editor.previewAt(hit.cell);
+}
+
+/**
+ * An armed press let go (`Home3dPointerIntents.drop`): the piece goes down
+ * at the point under the release, through the same `placeAt` as a tap, which
+ * refuses a point outside the room out loud. Nobody awaits it, so a
+ * rejection goes to `report`. If the hand changed mid-drag (a save, a Back)
+ * and Free no longer applies, nothing is placed.
+ */
+export function home3dDrop(editor: Home3dEditorTarget, pick: Home3dPointerPick, report: (error: unknown) => void): void {
+    if (!editor.fineSteps()) return;
+    const hit = pick('free');
+    if (hit) editor.placeAt(hit.cell).catch(report);
 }
 
 /**
