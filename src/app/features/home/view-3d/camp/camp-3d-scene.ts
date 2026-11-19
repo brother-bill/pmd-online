@@ -37,6 +37,7 @@ import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfD
 import { Camp3dGarden, type Camp3dGardenRestage } from './camp-3d-garden';
 import { cardRimUniforms, foliageUniforms } from './camp-3d-materials';
 import type { CampPost } from './camp-3d-post';
+import { camp3dLotSigns } from './camp-3d-lot-signs';
 import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
 import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts } from './camp-3d-scenery';
 import { CampLightColumn } from './camp-3d-light-column';
@@ -961,6 +962,11 @@ export class Camp3dScene {
         this.aimRim();
         this.snowfall?.step(this.pivot, seconds);
         this.props.syncPickups(frame?.pickups ?? []);
+        // The friend-plot slots' signs stand as the 2D road stands them, on
+        // the props on screen too while a restaged yard waits on its models.
+        const lotSigns = camp3dLotSigns(this.facts, frame).map(sign => sign.slot);
+        this.props.syncLotSigns(lotSigns);
+        if (this.shownProps && this.shownProps !== this.props) this.shownProps.syncLotSigns(lotSigns);
         this.props.stepHouse(nowMs, this.reducedMotion);
         this.props.stepFires(seconds, this.reducedMotion);
         // The flowers lean on the foliage's own clock and wind.

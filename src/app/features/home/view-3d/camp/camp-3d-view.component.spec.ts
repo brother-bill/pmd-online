@@ -7,9 +7,10 @@ import { GRAPHICS } from '../../../../shared/config/graphics.config';
 import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { STAGE_SET_CAMERA } from '../../../../shared/config/stage-set-camera.config';
 import { campTestField } from '../../../../../testing/camp-3d-field';
-import { campFrame, destroyCamp3dView, renderCamp3dView, type Camp3dViewRig } from '../../../../../testing/camp-3d-view-harness';
+import { CAMP_FACTS, campFrame, destroyCamp3dView, renderCamp3dView, type Camp3dViewRig } from '../../../../../testing/camp-3d-view-harness';
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
 import { View3dTouchService } from '../../../../core/services/touch-device/view-3d-touch.service';
+import { CAMP_3D_LOT_SIGN_CHIP_LIFT } from './camp-3d-lot-signs';
 import { campTimeAtMinute, type CampTimeBlend } from './camp-time-of-day';
 
 /**
@@ -187,6 +188,35 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig.draw();
             expect(rig.el.querySelector('.prompt-chip')).toBeNull();
             expect(rig.el.querySelectorAll('.chat-chip')).toHaveLength(0);
+        });
+
+        it('words each standing slot sign over its top, and follows the 2D road as a slot sells (doc 76 P4)', async () => {
+            const lotSigns = [
+                { slot: 0, x: 60, y: 200, label: 'For sale: plot 1' },
+                { slot: 1, x: 100, y: 200, label: null },
+                { slot: 2, x: 140, y: 200, label: 'For sale: plot 3' },
+            ];
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), facts: { ...CAMP_FACTS, lotSigns } });
+            await rig.settle();
+            // A source with no word on them: the facts' words, and a slot not yet standing has none.
+            rig.draw();
+            const words = () => [...rig!.el.querySelectorAll<HTMLElement>('.sign-chip')].map(chip => chip.textContent);
+            expect(words()).toEqual(['For sale: plot 1', 'For sale: plot 3']);
+            const chip = rig.el.querySelector<HTMLElement>('.sign-chip')!;
+            expect(chip.getAttribute('aria-hidden')).toBe('true');
+            expect(rig.scene().plotToCanvas).toHaveBeenCalledWith(60, 200, CAMP_3D_LOT_SIGN_CHIP_LIFT, expect.any(Number), expect.any(Number));
+            expect(chip.style.left).toBe('60px');
+            expect(chip.style.top).toBe(`${Math.round(200 - CAMP_3D_LOT_SIGN_CHIP_LIFT * 100)}px`);
+            // The road read late stands the middle sign; slot 3 sold meanwhile.
+            rig.frame.set(campFrame({ lotSigns: [
+                { slot: 0, label: 'For sale: plot 1' }, { slot: 1, label: 'For sale: plot 2' }, { slot: 2, label: 'Team Ember' },
+            ] }));
+            rig.draw();
+            expect(words()).toEqual(['For sale: plot 1', 'For sale: plot 2', 'Team Ember']);
+            // The road stops showing them (a camp with no host): the words go with the signs.
+            rig.frame.set(campFrame({ lotSigns: [] }));
+            rig.draw();
+            expect(words()).toEqual([]);
         });
 
         it('keeps the prompt on its point when that is already above the walker\'s head', async () => {

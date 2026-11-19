@@ -48,6 +48,7 @@ import { previewModelRegistry, storedModelPreview } from '../../../../shared/lib
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
 import { home3dTriggersFree } from '../home/home-3d-input';
 import { camp3dCinematic } from './camp-3d-actors';
+import { camp3dLotSigns, CAMP_3D_LOT_SIGN_CHIP_LIFT } from './camp-3d-lot-signs';
 import {
     CAMP_3D_CAMERA_COMMANDS,
     Camp3dControls,
@@ -87,6 +88,14 @@ function ariaKey(token: string): string {
         .split('+')
         .map(part => names[part] ?? (part.length === 1 ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1)))
         .join('+');
+}
+
+/** A friend-plot slot sign's words, over its top on the canvas, whole CSS px. */
+interface SignChip {
+    readonly slot: number;
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
 }
 
 /** A chat line floated over its speaker, split into runs for the ink rule. */
@@ -194,6 +203,13 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
             [attr.aria-keyshortcuts]="keyShortcuts()"
             [attr.aria-label]="description()"
             aria-describedby="camp3d-controls"></canvas>
+        @for (sign of signChips(); track sign.slot) {
+            <!-- A friend-plot slot's sign, its words over it as the 2D
+                 road paints them (doc 76 P4). Walked up to, the prompt
+                 says the same and the canvas's name reads it; this is the
+                 painted words' visual twin, never read a second time. -->
+            <span class="prompt-chip sign-chip" aria-hidden="true" [style.left.px]="sign.x" [style.top.px]="sign.y">{{ sign.text }}</span>
+        }
         @if (promptChip(); as prompt) {
             <!-- The 2D Phaser text has no live region. The canvas names
                  the prompt; this visual twin must not announce it again. -->
@@ -231,6 +247,8 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         /* Touch: a compact strip, a smaller tap floor (still over 2.5.8's 24px), no width cap to wrap it. */
         .stage-corner.touch { top: 0.4em; left: 0.4em; max-width: none; --view3d-tool-min: 32px; }
         .prompt-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; padding: 0.4em 0.8em; background: var(--hud-panel-bg); color: var(--pmd-gold); border: var(--hud-panel-border); }
+        /* A slot sign's words: the 2D road's PMD_INFO, as the room's slot view draws them. */
+        .sign-chip { color: var(--pmd-info); }
         /* A speech bubble: dark text on white, as the 2D camp draws it (well over 4.5:1). */
         .chat-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; padding: 0.3em 0.65em; background: #fff; color: #101722; border: 2px solid #101722; border-radius: 0.5em; overflow-wrap: anywhere; text-align: center; }
         /* An emoji run moved onto the capitals' middle (emojiInkSegments): relative, so the line box stays put. */
@@ -293,6 +311,8 @@ export class Camp3dViewComponent {
     protected readonly promptChip = signal<{ text: string; x: number; y: number } | null>(null);
     /** Chat lines over their speakers. Set only when one moves or changes. */
     protected readonly chatChips = signal<readonly ChatChip[]>([]);
+    /** The friend-plot slot signs' words over them (`camp3dLotSigns`). Set only when one moves, changes, comes or goes. */
+    protected readonly signChips = signal<readonly SignChip[]>([]);
     /** The chips' font, read once: what an emoji run's shift is measured in. */
     private chipFontFamily: string | null = null;
     private readonly walkPosition = signal('');
@@ -581,6 +601,7 @@ export class Camp3dViewComponent {
             this.walkPosition.set('');
             this.promptChip.set(null);
             if (this.chatChips().length) this.chatChips.set([]);
+            if (this.signChips().length) this.signChips.set([]);
             return;
         }
         const x = Math.floor(frame.leader.x / CELL_PX) + 1;
@@ -632,6 +653,24 @@ export class Camp3dViewComponent {
         const same = current.length === chips.length && current.every((chip, i) =>
             chip.speaker === chips[i].speaker && chip.text === chips[i].text && chip.x === chips[i].x && chip.y === chips[i].y);
         if (!same) this.chatChips.set(chips);
+        this.updateSignChips(scene, frame, width, height);
+    }
+
+    /**
+     * Each standing slot sign's words over its top, where the camera drew
+     * it this frame, in whole px; a sign behind the lens has none. The label
+     * is the frame's, so a slot sold under the open view says so at once.
+     */
+    private updateSignChips(scene: Camp3dScene, frame: PlotFrame, width: number, height: number): void {
+        const chips: SignChip[] = [];
+        for (const sign of camp3dLotSigns(this.facts, frame)) {
+            const at = scene.plotToCanvas(sign.x, sign.y, CAMP_3D_LOT_SIGN_CHIP_LIFT, width, height);
+            if (at) chips.push({ slot: sign.slot, text: sign.label, x: Math.round(at.x), y: Math.round(at.y) });
+        }
+        const current = this.signChips();
+        const same = current.length === chips.length && current.every((chip, i) =>
+            chip.slot === chips[i].slot && chip.text === chips[i].text && chip.x === chips[i].x && chip.y === chips[i].y);
+        if (!same) this.signChips.set(chips);
     }
 
     private chipFont(): string {

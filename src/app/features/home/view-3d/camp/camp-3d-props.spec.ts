@@ -20,6 +20,7 @@ import { asCrop, initialFlowerState } from '../../../../shared/lib/garden/garden
 import {
     Camp3dProps,
     camp3dHouseUpright,
+    camp3dLotSignId,
     camp3dSignCard,
     camp3dYardPieces,
     type Camp3dModelSource,
@@ -298,8 +299,80 @@ describe('Camp3dProps', () => {
     it('draws no house without art, no sign without a point, and no shadows without a yard', () => {
         const props = new Camp3dProps(facts({ yard: null, sign: null, house: { structure: 'house', sheet: 'Missing', w: 96, h: 112, door: { x: 144, y: 136 } } }),
             campTestField(), textures(), { sheets, defs });
-        expect(props.counts()).toEqual({ pieces: 0, shadows: 0, house: false, sign: false, signLit: false, unlitPieces: 0, houseHeld: false, pickups: 0, models: 0, modelMeshes: 0, fires: 0 });
+        expect(props.counts()).toEqual({ pieces: 0, shadows: 0, house: false, sign: false, signLit: false, lotSigns: 0, unlitPieces: 0, houseHeld: false, pickups: 0, models: 0, modelMeshes: 0, fires: 0 });
         props.dispose();
+    });
+
+    describe('the friend-plot slot signs (doc 76 P4)', () => {
+        const LOT_SIGNS = [
+            { slot: 0, x: 60, y: 200, label: 'For sale: plot 1' },
+            { slot: 1, x: 100, y: 200, label: null },
+            { slot: 2, x: 140, y: 200, label: 'Team Ember' },
+        ];
+        const lotSign = (props: Camp3dProps, slot: number) => props.group.getObjectByName(camp3dLotSignId(slot)) as THREE.Mesh | undefined;
+
+        it('stands each slot the 2D road stood as the road sign\'s card, lit, on its point, with a blob', async () => {
+            const field = campTestField();
+            const props = new Camp3dProps(facts({ lotSigns: LOT_SIGNS }), field, textures(), { sheets, gardenDay: DAY, defs });
+            await settle();
+            // Slot 1 is placed but not standing yet.
+            expect(props.standingLotSigns()).toEqual([0, 2]);
+            expect(lotSign(props, 1)).toBeUndefined();
+            expect(props.counts()).toMatchObject({ sign: true, lotSigns: 2, shadows: 5 });
+            const mesh = lotSign(props, 2)!;
+            const card = camp3dSignCard(LOT_SIGNS[2], field, camp3dLotSignId(2));
+            expect([mesh.position.x, mesh.position.y, mesh.position.z]).toEqual([card.x, card.y, card.z]);
+            expect(card.h).toBeCloseTo(PLOT_SIGN_ART.feetRow * HOME_3D_WORLD_PER_PX, 12);
+            // The road sign's look: lit by the scene, its normals leaning up.
+            const material = mesh.material as THREE.MeshLambertMaterial;
+            expect(material).toBeInstanceOf(THREE.MeshLambertMaterial);
+            expect(material.emissive.getHex()).toBe(0x000000);
+            const normal = new THREE.Vector3().fromBufferAttribute(mesh.geometry.getAttribute('normal') as THREE.BufferAttribute, 0);
+            expect(normal.y).toBeGreaterThan(0.5);
+            // A blob on its feet, as the road sign stands on one.
+            expect(props.blobs().some(blob => Math.abs(blob.x - card.x) < 1e-6 && Math.abs(blob.z - card.z) < 1e-6)).toBe(true);
+            // Turned to the view with the other cards.
+            props.faceView(0.7);
+            expect(mesh.rotation.y).toBe(0.7);
+            props.dispose();
+        });
+
+        it('stands a slot the road stood later and takes down one it stopped showing, its blob with it', async () => {
+            const props = new Camp3dProps(facts({ lotSigns: LOT_SIGNS }), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
+            await settle();
+            props.syncLotSigns([0, 1, 2]);
+            expect(props.standingLotSigns()).toEqual([0, 1, 2]);
+            expect(props.counts().shadows).toBe(6);
+            props.syncLotSigns([1]);
+            expect(props.standingLotSigns()).toEqual([1]);
+            expect(lotSign(props, 0)).toBeUndefined();
+            expect(props.counts().shadows).toBe(4);
+            // A slot the facts never placed has no card to stand.
+            props.syncLotSigns([1, 7]);
+            expect(props.standingLotSigns()).toEqual([1]);
+            props.dispose();
+        });
+
+        it('frees a slot sign taken down as well as one standing', async () => {
+            const props = new Camp3dProps(facts({ lotSigns: LOT_SIGNS }), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
+            await settle();
+            const down = lotSign(props, 0)!;
+            const up = lotSign(props, 2)!;
+            props.syncLotSigns([2]);
+            const freed = [down, up].map(mesh => vi.spyOn(mesh.geometry, 'dispose'));
+            props.dispose();
+            for (const spy of freed) expect(spy).toHaveBeenCalledOnce();
+            // Disposed props stand nothing more.
+            props.syncLotSigns([0, 2]);
+            expect(down.parent).toBeNull();
+        });
+
+        it('stands none without slots in the facts', () => {
+            const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, defs });
+            props.syncLotSigns([0, 1, 2]);
+            expect(props.counts().lotSigns).toBe(0);
+            props.dispose();
+        });
     });
 
     it('frees every geometry and material it made, and leaves the shared textures be', async () => {

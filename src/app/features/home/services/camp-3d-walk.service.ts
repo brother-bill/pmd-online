@@ -40,6 +40,24 @@ export interface PlotExitFact {
 }
 
 /**
+ * A friend-plot slot's sign on the camp (doc 22 §6.4; doc 76 P4): where
+ * the 2D road stands it, in plot-world px (`friendPlotSigns`), and the
+ * words painted over it (`PlotScene.plotSignLabel`: "For sale", or the
+ * holder's team). `label` is null while the 2D sign is not standing: the
+ * road not read yet, or a camp that shows no slots.
+ */
+export interface PlotLotSignFact extends PlotPoint {
+    readonly slot: number;
+    readonly label: string | null;
+}
+
+/** A slot sign standing on the 2D camp this frame, with the words it reads now (`PlotFrame.lotSigns`). */
+export interface PlotLotSignFrame {
+    readonly slot: number;
+    readonly label: string;
+}
+
+/**
  * What only the outdoor plot SCENE knows about the camp on screen, read once
  * when the 3D view opens (ticket #3303, step 2). Every position is
  * plot-world px — the painting's pixels, never cell space — and height is
@@ -59,6 +77,10 @@ export interface PlotExitFact {
  *  - `exits`: the ways off the camp (`PlotExitFact`): a dirt trail down
  *    each road patch and a marker on each trigger. Absent or empty: none
  *    (a friend plot's lot view has no road of its own).
+ *  - `lotSigns`: every friend-plot slot the camp's map carries a point for
+ *    (`PlotLotSignFact`), with its words as the facts were read. Which of
+ *    them stand, and what they say, follows the frame (`PlotFrame.lotSigns`).
+ *    Absent or empty: none (a friend plot's lot view).
  *
  * A LOCAL rendering contract: none of this is saved or sent, and it is
  * static for a staging — nothing in it ticks.
@@ -77,6 +99,7 @@ export interface PlotFacts {
     readonly sign: PlotPoint | null;
     readonly dressing?: readonly PlacedItem[];
     readonly exits?: readonly PlotExitFact[];
+    readonly lotSigns?: readonly PlotLotSignFact[];
 }
 
 /**
@@ -118,6 +141,9 @@ export interface PlotGardenFrame {
  *    each listed for its lifetime under a rising id (`WalkEffectFrame`);
  *    absent while none plays.
  *  - `dig`: the dig-up carry's target outline while 2D shows it, else absent.
+ *  - `lotSigns`: the friend-plot slot signs standing on the 2D camp, each
+ *    with the words it reads now (a slot sold, its holder renamed); absent
+ *    from a source that has none, where the facts' words stand.
  */
 export interface PlotFrame {
     readonly terrainId: TerrainId;
@@ -135,6 +161,8 @@ export interface PlotFrame {
     readonly effects?: readonly WalkEffectFrame[];
     /** The dig-up carry's target outline; absent while 2D shows none. */
     readonly dig?: WalkDigFrame;
+    /** The slot signs standing this frame and their words; absent from a source that has none. */
+    readonly lotSigns?: readonly PlotLotSignFrame[];
 }
 
 /**

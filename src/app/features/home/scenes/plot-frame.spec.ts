@@ -180,6 +180,16 @@ describe('plotFrame (ticket #3303, step 2)', () => {
         expect(frame.dig).not.toBe(dig);
     });
 
+    it('passes the standing slot signs and their words through as copies, and none from a source with none (doc 76 P4)', () => {
+        const sold = { slot: 1, label: 'Team Ember' };
+        const frame = plotFrame(input({ lotSigns: [{ slot: 0, label: 'For sale: plot 1' }, sold] }));
+        expect(frame.lotSigns).toEqual([{ slot: 0, label: 'For sale: plot 1' }, sold]);
+        expect(frame.lotSigns?.[1]).not.toBe(sold);
+        // An empty list is said: the road stands no sign now.
+        expect(plotFrame(input({ lotSigns: [] })).lotSigns).toEqual([]);
+        expect('lotSigns' in plotFrame(input())).toBe(false);
+    });
+
     it('adds no effects and no dig target while nothing plays and nothing is carried', () => {
         for (const frame of [plotFrame(input()), plotFrame(input({ effects: [], dig: null }))]) {
             expect('effects' in frame).toBe(false);
