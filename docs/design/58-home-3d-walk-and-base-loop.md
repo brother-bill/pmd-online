@@ -338,7 +338,7 @@ no new art file. The numbers are `HOME_3D.surfaces` and the diorama's
   mipmapped and anisotropic (`crispSurfaceTexture`), and their Lambert
   program samples them crisp (`crispSurfaceSampling`,
   `shared/lib/three/crisp-surface.ts`). Where a texel covers more than a
-  pixel, the sample is snapped to its centre and eases across a seam over
+  pixel, the sample is snapped to its center and eases across a seam over
   one pixel, the cards' rule (`crispTexelPosition`). Where it covers less,
   the hardware filters it with `textureGrad` on the true derivatives.
   Close up the texels stay square, and far off they neither shimmer nor
@@ -360,12 +360,12 @@ no new art file. The numbers are `HOME_3D.surfaces` and the diorama's
   the cell grid, which is the editor's grid, so a big floor stops reading
   as one stamp without blurring where a cell is.
 - **Trim.** A capped baseboard runs along the foot of both standing walls,
-  and a bead moulding runs under the beam's room edge. Beam, posts, bead,
+  and a bead molding runs under the beam's room edge. Beam, posts, bead,
   baseboard, lip and window frame are shaded as trim: a face turned up is
   ×1.25, one turned down ×0.7. All of it is in the wood's one batch.
 - **The window's light on the wood.** The wood's Lambert program gains one
   emissive term: each vertex's share of `pmdWindowLight`, which
-  `setDaylight` turns from the sun's colour (×0.32) to the moon's (×0.12)
+  `setDaylight` turns from the sun's color (×0.32) to the moon's (×0.12)
   as it turns the shaft. The frame's reveal and sill and the cross bars
   take it all, the frame's room face 0.3 of it, and the lip's room side
   and top 0.22. Three's own lights (the room's mood ambient, the key with

@@ -46,7 +46,7 @@ for RGBA and 1 for R8. `home-3d-surfaces.spec.ts` pins both numbers:
 - `shared/lib/three/crisp-surface.ts` (new):
   - `crispSurfaceTexture` makes a map Linear, mipmapped and anisotropic.
   - `crispSurfaceSampling` patches the map sample in the Lambert program.
-    Close up it snaps to the texel centre with a one-pixel seam (the
+    Close up it snaps to the texel center with a one-pixel seam (the
     cards' `crispTexelPosition` rule). Far off it samples hardware-filtered
     through `textureGrad`.
   - Why: three.js gives no anisotropy to a map whose `magFilter` is
@@ -68,7 +68,7 @@ for RGBA and 1 for R8. `home-3d-surfaces.spec.ts` pins both numbers:
 - `home-3d-diorama.ts`:
   - The painted shade strips and their texture are gone.
   - New trim: a capped baseboard along both standing walls and a bead
-    moulding under the beam.
+    molding under the beam.
   - Trim shading by face normal (`home3dTrimShade`).
   - A `windowLight` vertex share and a `pmdWindowLight` emissive term in
     the wood's one program, set by `setDaylight`.
@@ -77,7 +77,7 @@ for RGBA and 1 for R8. `home-3d-surfaces.spec.ts` pins both numbers:
     `diorama.trimShade` and `diorama.window.frameLight`.
   - Removed: `diorama.shadeReach` and `diorama.shadeAlpha`.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Anisotropy: 8 on Full, 2 on Light**, both capped by the GPU. Both
   tiers are mipmapped, so Light gets shimmer-free floors too. The lower
