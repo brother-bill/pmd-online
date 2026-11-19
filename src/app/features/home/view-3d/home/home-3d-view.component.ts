@@ -41,6 +41,7 @@ import { keyName } from '../../../../shared/lib/controls-labels/controls-labels'
 import { HOME_STYLES, homeStyleTrim, roomSurfaces } from '../../../../shared/config/home/home-style.config';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
+import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import { footprintSize, type Cell, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { isOutdoorRoom } from '../../../../shared/lib/home-draw/yard-ground';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
@@ -299,6 +300,8 @@ export class Home3dViewComponent {
     private readonly overlay = inject(Home3dOverlayService);
     private readonly bindings = inject(InputBindingsService);
     private readonly sheets = inject(SheetLoaderService);
+    /** The 2D room's particle manifest: the room's ambience plays its sheets. */
+    private readonly particles = inject(ParticleLoaderService);
     private readonly trans = inject(TranslationService);
     private readonly ui = inject(UiSettingsService);
     private readonly qualityService = inject(ThreeQualitySettingService);
@@ -670,6 +673,8 @@ export class Home3dViewComponent {
                         manifest: () => this.prefetch.manifest(),
                         prefetched: this.prefetch,
                     },
+                    // The room's ambience: the sheet the 2D room would play.
+                    particleSheet: key => this.particles.sheet(key),
                 },
                 this.surfaceKey(room),
             );
