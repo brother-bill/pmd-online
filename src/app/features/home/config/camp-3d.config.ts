@@ -74,6 +74,25 @@ export const CAMP_3D = {
         pickupStandIn: { px: 10, colour: 0x9a6b3f },
     },
     /**
+     * What the 2D plot plays over the yard, played again in 3D
+     * (`camp-3d-effects.ts`, the camp parity ticket after the frame
+     * contract #1532). Presentation only.
+     *
+     *  - `digLinePx`: the dig-up target's outline, painting px wide (the
+     *    room's `HOME_3D.effects.digLinePx`: 2D strokes it 1 px, 1.5 holds
+     *    it as a line at the 3D distance), at `digOpacity`, the 2D stroke's
+     *    0.95. It lies `digLift` over the ground: over a floor decal
+     *    (`HOME_3D.floorLift.rug`, 0.004) and under the contact shadows
+     *    (`view.shadowLift`, 0.006), so whoever stands on it stands over it.
+     *    Each bar is cut every `digStepPx` along its length (the heightmap's
+     *    texel), so it follows the ground wherever the yard is not flat.
+     *  - `waterOpacity`: the drops and the splash, as the 2D sprites draw
+     *    them (no alpha of their own). Each sheet's frame rests on the ground
+     *    under its spot: its centre half a frame over it, then 2D's own lift
+     *    above the splash point for a drop (`wateringPlays`'s `dy`).
+     */
+    effects: { digLinePx: 1.5, digOpacity: 0.95, digLift: 0.005, digStepPx: 8, waterOpacity: 1 },
+    /**
      * The camp's camera (`StageSetCamera`, owner 2026-11-04: "the camera can
      * be positioned better"): the slice's hero shots, lower and closer than
      * the stage set's default, framing the walker with the tent and the
@@ -527,7 +546,10 @@ export const CAMP_3D = {
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 151,870 B
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 156,263 B
+     * (2026-11-19: the yard's parity effects, `camp-3d-effects.ts`, the
+     * dig outline and the watering through the shared `ParticleFlipbook`,
+     * and the props' ring rock); 151,870 B
      * (2026-11-19: the furniture lights, `camp-3d-lights.ts` over the
      * room's `Home3dLamps`, and a placed explorer campfire set's fire);
      * 149,995 B (2026-11-19: the soft contact shadows under every piece and actor,
@@ -545,5 +567,5 @@ export const CAMP_3D = {
      * never above 175 KB. The spec holds it to that rounding both ways,
      * so a chunk that shrinks a whole step re-records it too.
      */
-    maxGzipBytes: 150 * 1024,
+    maxGzipBytes: 155 * 1024,
 } as const;

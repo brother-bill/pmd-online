@@ -23,6 +23,10 @@ import { FULL_FOLIAGE } from './camp-3d-foliage';
 import type { CampPost } from './camp-3d-post';
 import type { CardRimUniforms } from './camp-3d-materials';
 import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
+import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
+import { WATERING } from '../../lib/watering';
+import type { WalkEffectFrame } from '../../services/walk-frame';
+import type { ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 
 /** A post chain with no GPU: what the scene asked of it. */
 function fakePost() {
@@ -1473,5 +1477,139 @@ describe('Camp3dScene — furniture lights (the camp 3D furniture lights ticket)
             software: [0, 1], low: [0, 1], medium: [0, 1], high: [4, 0], ultra: [6, 0],
         });
         scene.dispose();
+    });
+});
+
+describe('Camp3dScene — the bell\'s rock, the watering and the dig target, frame by frame (the camp parity ticket)', () => {
+    /** One card piece, rung, in the middle of the flat yard; the watering pours on the cell beside it. */
+    const bell: PlacedItem = { instanceId: 'bell', furnitureId: CARD.id, x: 2, y: 2, rot: 0, layer: 'object' };
+    const YARD: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [bell] };
+    /** Two sheets shaped as `particle/manifest.json` lists them: 12 frames each, 400 ms at 30 fps. */
+    const DROP: ParticleFlipbookSheet = { key: 'Water_Spout_Drop.None', image: 'Water_Spout_Drop.None.png', rows: 1, frames_per_row: 12, frame_width: 16, frame_height: 24 };
+    const SPLASH: ParticleFlipbookSheet = { key: 'Water_Spout_Splash.None', image: 'Water_Spout_Splash.None.png', rows: 1, frames_per_row: 12, frame_width: 32, frame_height: 16 };
+    const particleSheet = (key: string) => (key === WATERING.dropParticle ? DROP : key === WATERING.splashParticle ? SPLASH : null);
+    const ring = (id: number, startedMs: number): WalkEffectFrame => ({ id, kind: 'ring', instanceId: 'bell', x: 0, y: 0, startedMs });
+    const water = (id: number, startedMs: number): WalkEffectFrame => ({ id, kind: 'water', instanceId: 'bed', x: FLAT_YARD_ORIGIN.x + 56, y: FLAT_YARD_ORIGIN.y + 40, startedMs });
+
+    /** The draws the effects add: each visible effect mesh is one (none carries material groups). */
+    function effectDraws(three: THREE.Scene): number {
+        let calls = 0;
+        three.traverseVisible(object => {
+            if (object instanceof THREE.Mesh && /^camp-3d-(dig-target|water-)/.test(object.name)) calls++;
+        });
+        return calls;
+    }
+
+    async function open(extra: () => Partial<PlotFrame>, over: Partial<Camp3dSceneOptions> = {}) {
+        const { scene, three } = build({
+            yard: YARD, frame: () => ({ ...plotFrame(), ...extra() }), reducedMotion: false, particleSheet, ...over,
+        });
+        await scene.propsSettled();
+        await run(scene);
+        return { scene, three };
+    }
+
+    it('adds no draw at rest on the phone tier\'s presets: no ring, no dig target, no watering', async () => {
+        for (const preset of ['software', 'low', 'medium'] as const) {
+            const { scene, three } = await open(() => ({}), { graphics: graphicsPreset(preset) });
+            expect(effectDraws(three), preset).toBe(0);
+            expect(scene.effects()).toEqual({ rocking: [], dig: false, water: { drops: 0, splashes: 0 } });
+            // Nothing is fetched for a watering that never came.
+            expect(PmdAssetTextures.prototype.image).not.toHaveBeenCalledWith('particle/Water_Spout_Drop.None.png');
+            scene.dispose();
+        }
+    });
+
+    it('rocks the rung piece about its feet from the frame\'s ring, restarts it on a second, and adds no draw', async () => {
+        let effects: WalkEffectFrame[] = [];
+        const { scene, three } = await open(() => ({ effects }));
+        const card = three.getObjectByName(`home-3d-card:${bell.instanceId}`) as THREE.Mesh;
+        const before = drawCalls(three);
+        effects = [ring(1, 1000)];
+        tick!(1200);
+        expect(card.rotation.z).toBeCloseTo(-THREE.MathUtils.degToRad(bellSwayAngle(200)), 9);
+        expect(card.rotation.z).not.toBe(0);
+        expect(scene.effects().rocking).toEqual(['bell']);
+        expect(drawCalls(three)).toBe(before);
+        // A second ring replaces the first in the frame (`WalkEffectLog.endOn`): the rock starts again.
+        effects = [ring(2, 1300)];
+        tick!(1350);
+        expect(card.rotation.z).toBeCloseTo(-THREE.MathUtils.degToRad(bellSwayAngle(50)), 9);
+        // The ring over (the frame lists it for `bellSwayMs()`): back at rest.
+        effects = [];
+        tick!(1300 + bellSwayMs() + 16);
+        expect(card.rotation.z).toBe(0);
+        expect(scene.effects().rocking).toEqual([]);
+        scene.dispose();
+    });
+
+    it('keeps the bell still under Reduce Motion', async () => {
+        const { scene, three } = await open(() => ({ effects: [ring(1, 0)] }), { reducedMotion: true });
+        tick!(200);
+        expect((three.getObjectByName(`home-3d-card:${bell.instanceId}`) as THREE.Mesh).rotation.z).toBe(0);
+        expect(scene.effects().rocking).toEqual([]);
+        scene.dispose();
+    });
+
+    it('lays the dig target on the ground as one draw while the frame carries it, at every phone preset', async () => {
+        for (const preset of ['software', 'low', 'medium'] as const) {
+            let dig: PlotFrame['dig'] = { x: FLAT_YARD_ORIGIN.x + 16, y: FLAT_YARD_ORIGIN.y + 32, w: 16, h: 16 };
+            const { scene, three } = await open(() => (dig ? { dig } : {}), { graphics: graphicsPreset(preset) });
+            const outline = three.getObjectByName('camp-3d-dig-target') as THREE.Mesh;
+            expect(effectDraws(three), preset).toBe(1);
+            expect(scene.effects().dig).toBe(true);
+            // On the ground, under the actors: no shadow cast, and it never writes depth.
+            expect(outline.castShadow).toBe(false);
+            const positions = outline.geometry.getAttribute('position');
+            const ground = (FLAT_VALUE * CAMP_3D.heightWorld) / 255;
+            for (let i = 0; i < positions.count; i++) expect(positions.getY(i)).toBeCloseTo(ground + CAMP_3D.effects.digLift, 6);
+            dig = undefined;
+            tick!(1000);
+            expect(effectDraws(three), preset).toBe(0);
+            scene.dispose();
+        }
+    });
+
+    it('pours the 2D drops and splash at the bed: one draw a sheet while it plays, none after, at every phone preset', async () => {
+        const rows: Record<string, number[]> = {};
+        for (const preset of ['software', 'low', 'medium'] as const) {
+            let effects: WalkEffectFrame[] = [];
+            const { scene, three } = await open(() => ({ effects }), { graphics: graphicsPreset(preset) });
+            const rest = drawCalls(three);
+            effects = [water(7, 1000)];
+            tick!(1000);
+            await settle();
+            expect(PmdAssetTextures.prototype.image).toHaveBeenCalledWith('particle/Water_Spout_Drop.None.png');
+            expect(PmdAssetTextures.prototype.image).toHaveBeenCalledWith('particle/Water_Spout_Splash.None.png');
+            const added: number[] = [];
+            for (const at of [1010, 1300, 1450, 1700, 1800]) {
+                // The frame lists the watering for its 650 ms span, and no longer.
+                if (at - 1000 >= 650) effects = [];
+                tick!(at);
+                added.push(drawCalls(three) - rest);
+            }
+            rows[preset] = added;
+            expect(scene.effects().water).toEqual({ drops: 0, splashes: 0 });
+            expect(effectDraws(three)).toBe(0);
+            scene.dispose();
+        }
+        // Drops only, then drops and the splash, then the splash playing out, then nothing.
+        expect(rows).toEqual({ software: [1, 1, 2, 1, 0], low: [1, 1, 2, 1, 0], medium: [1, 1, 2, 1, 0] });
+    });
+
+    it('plays the watering under Reduce Motion, as 2D does, and nothing when the manifest has no sheet', async () => {
+        const reduced = await open(() => ({ effects: [water(3, 1000)] }), { reducedMotion: true });
+        tick!(1000);
+        await settle();
+        tick!(1050);
+        expect(reduced.scene.effects().water.drops).toBe(1);
+        reduced.scene.dispose();
+
+        const missing = await open(() => ({ effects: [water(4, 1000)] }), { particleSheet: () => null });
+        tick!(1000);
+        await settle();
+        tick!(1450);
+        expect(effectDraws(missing.three)).toBe(0);
+        missing.scene.dispose();
     });
 });
