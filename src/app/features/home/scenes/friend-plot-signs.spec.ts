@@ -135,6 +135,29 @@ describe('friend-plot signs on the plot scene', () => {
         expect(call(scene, 'promptLabel', 'plot-1')).toBe('story.home.plots.sign.owned|Team 5');
     });
 
+    it('hands the 3D camp each slot\'s point and the words its sign reads, then the words as they change (doc 76 P4)', async () => {
+        const { scene } = subject();
+        call(scene, 'onMapRead', map());
+        // Before the road is read: every slot placed, none standing.
+        expect(call(scene, 'lotSignFacts')).toEqual(FOREST.map((point, slot) => ({ slot, ...point, label: null })));
+        expect(call(scene, 'lotSignFrames')).toEqual([]);
+        await call(scene, 'loadFriendPlots');
+        const forSale = (slot: number) => `story.home.plots.sign.for-sale|${slot + 1}`;
+        expect(call(scene, 'lotSignFacts')).toEqual(FOREST.map((point, slot) => ({ slot, ...point, label: forSale(slot) })));
+        expect(call(scene, 'lotSignFrames')).toEqual([0, 1, 2].map(slot => ({ slot, label: forSale(slot) })));
+        // A slot sold under an open view: the frame says so.
+        scene.friendPlots.plots.mockResolvedValueOnce(read(5));
+        await call(scene, 'loadFriendPlots');
+        expect(call(scene, 'lotSignFrames')).toEqual([
+            { slot: 0, label: forSale(0) }, { slot: 1, label: 'story.home.plots.sign.owned|Team 5' }, { slot: 2, label: forSale(2) },
+        ]);
+        // A live visit's road has no signs: none stand in 3D either.
+        scene.visits.visit = () => ({ kind: 'live', plotKey: 'peer-9', teamName: 'Team 9' });
+        await call(scene, 'loadFriendPlots');
+        expect(call(scene, 'lotSignFrames')).toEqual([]);
+        expect((call(scene, 'lotSignFacts') as { label: string | null }[]).map(sign => sign.label)).toEqual([null, null, null]);
+    });
+
     it('a live visit takes the signs down and the walk-ups with them', async () => {
         const { scene, images } = subject();
         call(scene, 'onMapRead', map());

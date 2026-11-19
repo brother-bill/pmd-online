@@ -93,7 +93,7 @@ import { InputBindingsService } from '../../../core/services/input/input-binding
 import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { Home3dWalkService } from '../services/home-3d-walk.service';
 import { Camp3dWalkService } from '../services/camp-3d-walk.service';
-import type { PlotFacts, PlotFrame, PlotSceneSource } from '../services/camp-3d-walk.service';
+import type { PlotFacts, PlotFrame, PlotLotSignFact, PlotLotSignFrame, PlotSceneSource } from '../services/camp-3d-walk.service';
 import { exitNameOfPromptKey } from '../../../core/scenes/district-kit/district-exit-signs';
 import { HomeEditorStore } from '../services/home-editor.store';
 import { HomeResidentsDialogComponent } from '../ui/dialog/home-residents-dialog/home-residents-dialog.component';
@@ -5820,7 +5820,27 @@ export class PlotScene extends DistrictScene {
                 : null,
             sign: this.anchors.sign ? { ...this.anchors.sign } : null,
             exits: this.exitSignsHere.map(sign => ({ dir: sign.dir, trigger: { ...sign.trigger }, path: { ...sign.path } })),
+            lotSigns: this.lotSignFacts(),
         };
+    }
+
+    /**
+     * Every friend-plot slot this camp's map stands a sign on, with its
+     * words while the 2D sign stands (`drawPlotSigns`), null before (doc 76
+     * P4). The frame carries the words from then on (`lotSignFrames`).
+     */
+    private lotSignFacts(): PlotLotSignFact[] {
+        const signs: PlotLotSignFact[] = [];
+        for (const slot of FRIEND_PLOT_SLOTS) {
+            const at = this.anchors[friendPlotKey(slot)];
+            if (at) signs.push({ slot, x: at.x, y: at.y, label: this.plotSigns.get(slot)?.label.text ?? null });
+        }
+        return signs;
+    }
+
+    /** The slot signs standing on the 2D camp this frame, each with the words painted over it now. */
+    private lotSignFrames(): PlotLotSignFrame[] {
+        return [...this.plotSigns].map(([slot, { label }]) => ({ slot, label: label.text }));
     }
 
     /**
@@ -5848,6 +5868,7 @@ export class PlotScene extends DistrictScene {
             garden: { yard: this.yardRoom() ?? null, day: this.gardenDay ?? null },
             effects: this.walkEffects.active(),
             dig: this.digFrame(),
+            lotSigns: this.lotSignFrames(),
         });
     }
 

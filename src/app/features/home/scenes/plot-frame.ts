@@ -1,4 +1,4 @@
-import type { PlotFrame, PlotGardenFrame } from '../services/camp-3d-walk.service';
+import type { PlotFrame, PlotGardenFrame, PlotLotSignFrame } from '../services/camp-3d-walk.service';
 import type {
     WalkChatLine,
     WalkDigFrame,
@@ -42,6 +42,8 @@ export interface PlotFrameInput extends RoomPeerFilter {
     readonly effects?: readonly WalkEffectFrame[];
     /** The dig-up carry's target outline while 2D shows it; absent or null otherwise. */
     readonly dig?: WalkDigFrame | null;
+    /** The friend-plot slot signs standing on the camp and their words (`PlotScene.drawPlotSigns`); absent with none to say. */
+    readonly lotSigns?: readonly PlotLotSignFrame[];
 }
 
 /**
@@ -72,6 +74,7 @@ export function plotFrame(input: PlotFrameInput): PlotFrame {
         camera: { x: input.camera.x, y: input.camera.y, following: input.camera.following },
         ...(input.garden ? { garden: { yard: input.garden.yard, day: input.garden.day } } : {}),
         ...walkExtras(input, point => point),
+        ...(input.lotSigns ? { lotSigns: input.lotSigns.map(({ slot, label }) => ({ slot, label })) } : {}),
     };
 }
 
