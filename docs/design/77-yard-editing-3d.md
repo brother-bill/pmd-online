@@ -68,7 +68,7 @@ All paths are relative to `src/app/features/home/` unless they start with
 |---|---|---|---|
 | 2D editor, yard | `PlotScene` room scene: `interior-set.ts` yard pane (`yardGroundArt`, `yardOnCamp`, `yardCut`) | `updateCursorVisual` (outline, fill, "fits/blocked" words), pointer `previewAt` / `placeAt` / `setCursor`, Free drag (`freeDragArmed`) | none against itself |
 | 3D editor, yard | `Home3dViewComponent` (editor mode) in `Home3dOverlayComponent`'s full view: `home3dYardShell` plus `Home3dYardArt` (the same cut, the house sheet as a facade, the dimmed margin bands) | `cursorState` → `Home3dCursor` (two-tone outline, fill, cross), `highlighted`, the name chip, `home3dHover` / `home3dTap` over `Home3dPicker`, `fitTo` the yard less the docked palette | house is a facade card, never the camp's model (`camp3dHouseModelIds` is read only by `camp-3d-props.ts`); no Free drag on the 3D pointer (taps place at the whole `hit.cell`) |
-| 3D editor, friend plot | none: `view3d` is null in `plotMode` | — | **no 3D editing** |
+| 3D editor, friend plot | none: `view3d` is null in `plotMode` (_built 2026-11-19, C1:_ the docked view draws the lot and its sign) | — | **no 3D editing** (closed by C1) |
 | 3D camp | `Camp3dScene`: the yard on `campYardSquare`, flat at the door's height for every tier (`camp-heightfield.ts`), pieces through `camp3dYardPieces` (the room's own `home3dPieces` moved by `yardOffset`) | camera only (`Camp3dControls`): one finger does nothing | never an editor surface |
 
 Three facts make Option A smaller than the ticket feared:
@@ -241,6 +241,13 @@ As §2.3's left column: complete except the Free drag (C2).
   has none. The store already edits a lot (`plotMode`, `openPlot`), and
   the flat yard already draws a lot (`home3dLotFacts`). What is missing is
   the toggle, the view in editor mode on a lot, and its sign.
+  _Built 2026-11-19:_ `HomeEditorComponent.view3d` offers the toggle in
+  plot mode under the same switch and device checks, and
+  `Home3dViewComponent`'s `lot()` reads the scene's slot in editor mode
+  too when `plotMode()`: the room is `editor.room()`, the ground and house
+  are the scene's `home3dLotFacts`, the sign stands and its chip shows,
+  and the canvas is named by `story.home.view3d.lot-description`. No new
+  string, and `plot.scene.ts` is unchanged.
 - **C2** gives the 3D pointer the 2D scene's Free drag (doc 73 §6). A press
   arms it, the piece follows the held pointer, and a release places it
   through `placeAt`. A press and release in one spot is still a tap. The

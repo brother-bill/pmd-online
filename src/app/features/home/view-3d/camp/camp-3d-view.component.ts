@@ -42,6 +42,7 @@ import { getTerrain, type TerrainId } from '../../../../shared/config/terrain-re
 import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas-text/ink-bounds';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
+import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { qualityOfPreset, type GraphicsQuality } from '../../../../shared/lib/graphics/graphics-settings';
 import { previewModelRegistry, storedModelPreview } from '../../../../shared/lib/three/model-preview';
@@ -273,6 +274,8 @@ export class Camp3dViewComponent {
     private readonly dialogs = inject(DialogService);
     private readonly bindings = inject(InputBindingsService);
     private readonly sheets = inject(SheetLoaderService);
+    /** The 2D plot's particle manifest: a watering's drops and splash play its sheets. */
+    private readonly particles = inject(ParticleLoaderService);
     private readonly garden = inject(GardenService);
     private readonly scenes = inject(SceneService);
     private readonly trans = inject(TranslationService);
@@ -492,6 +495,8 @@ export class Camp3dViewComponent {
                 field,
                 resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
                 sheets: key => this.sheets.get('objects', key),
+                // A watering's drops and splash: the sheets the 2D plot plays.
+                particleSheet: key => this.particles.sheet(key),
                 onContextLost: () => this.interrupt(),
                 // A throwing frame stopped the loop: report it, then the lost
                 // context's way back to 2D, alert and all.

@@ -9,7 +9,7 @@ import {
 } from '../../../shared/config/sprite-animation-sets';
 import type { LakePhase, TacklePose } from './lake-reel';
 import { aimBillboardRim, PmdBillboard, type BillboardView } from '../../../shared/lib/three/pmd-billboard';
-import { PmdSpriteSheets } from '../../../shared/lib/three/pmd-sprite-sheets';
+import { PmdSpriteSheets, type PmdSpriteSheetsOptions } from '../../../shared/lib/three/pmd-sprite-sheets';
 import { orbitPosition } from '../../../shared/lib/three/orbit-placement';
 import { webglGpuRenderer } from '../../../shared/lib/three/three-stage';
 import { type LakeBench, summariseBench } from './lake-bench';
@@ -84,6 +84,9 @@ export interface LakesideSceneOptions {
     readonly onTacklePose?: (pose: TacklePose) => void;
     /** `AssetService.getAssetUrl`: where the leader's sprite sheet comes from. */
     readonly resolveAssetUrl: (rel: string) => string;
+    /** Seams for specs: a headless renderer, and the sheets' fetchers. The defaults are the browser's. */
+    readonly createRenderer?: (canvas: HTMLCanvasElement) => THREE.WebGLRenderer;
+    readonly spriteSheets?: Omit<PmdSpriteSheetsOptions, 'resolveUrl'>;
 }
 
 const START_POSE: Readonly<OrbitPose> = {
@@ -136,6 +139,12 @@ interface LivePalette {
     bankReflection: THREE.Color;
 }
 
+/**
+ * An authored display value, stored as given: `setRGB` in the working space
+ * converts nothing, colour management on or off (doc 44 §5.3). Never a hex or
+ * a CSS string here (`new Color(0x…)`, `setHex`, `setStyle`): those are read
+ * as sRGB and linearized while management is on, which three's default is.
+ */
 const color = (c: Rgb) => new THREE.Color().setRGB(c[0], c[1], c[2]);
 
 function livePalette(p: LakePalette): LivePalette {
@@ -268,17 +277,23 @@ export class LakesideScene {
     private readonly onLost: (e: Event) => void;
 
     constructor(canvas: HTMLCanvasElement, options: LakesideSceneOptions) {
-        // Colour management off: authored values and sprite pixels reach
-        // the screen unconverted (doc 44 §5.3). Global to three, and three
-        // is ours alone in this app.
-        THREE.ColorManagement.enabled = false;
+        // Pixels in, pixels out (doc 44 §5.3), WITHOUT touching three's
+        // global `ColorManagement.enabled`: that switch is the module's, so
+        // turning it off here changed the camp's and the home room's colours
+        // for the rest of the session. The lake does not need it. It only
+        // gates `ColorManagement.convert`, and nothing the lake draws goes
+        // through a conversion: the output space is linear (no encode), every
+        // texture is `NoColorSpace` (no decode), and every authored colour is
+        // `setRGB` in the working space (`color` below, the tackle's), which
+        // stores the numbers as given whether management is on or off.
+        // `lakeside-colour-management.spec.ts` holds both halves.
         this.reducedMotion = options.reducedMotion;
         this.orbit = options.camera;
         this.night = this.nightTarget = THREE.MathUtils.clamp(options.night, 0, 1);
         this.twilight = options.twilight;
         this.textures = paintLakeTextures(F.sceneryScatterSeed);
 
-        this.renderer = new THREE.WebGLRenderer({
+        this.renderer = options.createRenderer?.(canvas) ?? new THREE.WebGLRenderer({
             canvas,
             antialias: false,
             powerPreference: 'high-performance',
@@ -292,7 +307,7 @@ export class LakesideScene {
         canvas.addEventListener('webglcontextlost', this.onLost);
 
         this.camera = new THREE.PerspectiveCamera(F.cameraFovDeg, 1, F.cameraNear, F.cameraFar);
-        this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl });
+        this.sprites = new PmdSpriteSheets({ ...options.spriteSheets, resolveUrl: options.resolveAssetUrl });
         this.spriteView = {
             camera: this.camera,
             viewportPx: new THREE.Vector2(1, 1),
