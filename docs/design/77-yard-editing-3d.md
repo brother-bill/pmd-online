@@ -67,7 +67,7 @@ All paths are relative to `src/app/features/home/` unless they start with
 | Surface | Where the yard is drawn | Cursor and input | Gaps |
 |---|---|---|---|
 | 2D editor, yard | `PlotScene` room scene: `interior-set.ts` yard pane (`yardGroundArt`, `yardOnCamp`, `yardCut`) | `updateCursorVisual` (outline, fill, "fits/blocked" words), pointer `previewAt` / `placeAt` / `setCursor`, Free drag (`freeDragArmed`) | none against itself |
-| 3D editor, yard | `Home3dViewComponent` (editor mode) in `Home3dOverlayComponent`'s full view: `home3dYardShell` plus `Home3dYardArt` (the same cut, the house sheet as a facade, the dimmed margin bands) | `cursorState` → `Home3dCursor` (two-tone outline, fill, cross), `highlighted`, the name chip, `home3dHover` / `home3dTap` over `Home3dPicker`, `fitTo` the yard less the docked palette | house is a facade card, never the camp's model (`camp3dHouseModelIds` is read only by `camp-3d-props.ts`); no Free drag on the 3D pointer (taps place at the whole `hit.cell`) |
+| 3D editor, yard | `Home3dViewComponent` (editor mode) in `Home3dOverlayComponent`'s full view: `home3dYardShell` plus `Home3dYardArt` (the same cut, the house sheet as a facade, the dimmed margin bands) | `cursorState` → `Home3dCursor` (two-tone outline, fill, cross), `highlighted`, the name chip, `home3dHover` / `home3dTap` over `Home3dPicker`, `fitTo` the yard less the docked palette | house is a facade card, never the camp's model (`camp3dHouseModelIds` is read only by `camp-3d-props.ts`) (_built 2026-11-19, B1:_ the model stands); no Free drag on the 3D pointer (taps place at the whole `hit.cell`) |
 | 3D editor, friend plot | none: `view3d` is null in `plotMode` (_built 2026-11-19, C1:_ the docked view draws the lot and its sign) | — | **no 3D editing** (closed by C1) |
 | 3D camp | `Camp3dScene`: the yard on `campYardSquare`, flat at the door's height for every tier (`camp-heightfield.ts`), pieces through `camp3dYardPieces` (the room's own `home3dPieces` moved by `yardOffset`) | camera only (`Camp3dControls`): one finger does nothing | never an editor surface |
 
@@ -216,6 +216,22 @@ device that has 3D. Nothing about entry, chrome, framing or input changes.
   `lib/camp-model-ids.ts`), through the room's model source. The facade card
   stays as the placeholder and as the fallback. The room's lit model path
   then lights it, so the house in the editor is the house on the camp.
+  _Built 2026-11-19:_ `Home3dYardArt.houseModels` is the view's
+  `camp3dHouseModelIds` over the scene's `Home3dYardHouse` (the owner's
+  yard facts now carry `intended`, as the camp's do; a slot's show home
+  is a house like any other). `Home3dRoom.standHouse`, called by
+  `Home3dScene.buildRoom` with the room's model source, holds the facade or
+  card off the yard while the chain is asked. The first model that comes
+  stands on the facade's door point (`home3dYardShell(...).house`) at its
+  registry scale, casting and taking the key light's shadow like the room's
+  models. A miss or a failed download asks the next slot, and with none the
+  facade stands back. A tier change re-asks through `reloadModels`. A
+  structure with no picture still stands its model. The see-through now
+  covers the house: each frame the cursor's sight lines are tested against
+  the house's world box (`Home3dOccluders.hides`), and the model fades in
+  the room's own copies of its materials, the facade in its shader, the
+  card as a piece does. The lazy chunk stays under `HOME_3D.maxGzipBytes`
+  (161,774 of 161,792 bytes), so the next 3D view change needs room there.
 - Not proposed: foliage, hills and the camp's look round the flat yard. Doing
   that is drawing the camp, which is Option A.
 

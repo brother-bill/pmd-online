@@ -5126,9 +5126,10 @@ export class PlotScene extends DistrictScene {
         return {
             ground: cut && camp.descriptor.image ? { image: camp.descriptor.image, cut } : null,
             supports: cut ? yardGroundSupportTiles(this.yardSupports(camp.descriptor), cut) : [],
+            // `intended` as the camp's facts carry it: the 3D yard asks the camp's model chain (doc 77 §3.2, B1).
             house: this.sheetLoader.exists('objects', house.sheet)
                 ? home3dYardHouse(house, { x: camp.door.x - camp.origin.x, y: camp.door.y - camp.origin.y },
-                    this.loadedHouseVisual(house))
+                    this.loadedHouseVisual(house), this.standingStructure())
                 : null,
         };
     }

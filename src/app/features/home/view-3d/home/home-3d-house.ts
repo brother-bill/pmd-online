@@ -29,13 +29,14 @@ uniform vec4 uNightUv;
 uniform vec2 uInset;
 uniform vec3 uDayTint;
 uniform float uNightMix;
+uniform float uOpacity;
 varying vec2 vUv;
 void main() {
     vec2 cell = clamp(vUv, uInset, 1.0 - uInset);
     vec4 day = texture2D(uDay, uDayUv.xy + cell * uDayUv.zw);
     if (day.a < ${HOUSE_ALPHA_TEST.toFixed(1)}) discard;
     vec3 night = texture2D(uNight, uNightUv.xy + cell * uNightUv.zw).rgb;
-    gl_FragColor = vec4(day.rgb * uDayTint + night * uNightMix, 1.0);
+    gl_FragColor = vec4(day.rgb * uDayTint + night * uNightMix, uOpacity);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
 }
@@ -89,6 +90,8 @@ export class Home3dHouseFacade {
         uInset: { value: new THREE.Vector2() },
         uDayTint: { value: new THREE.Color(1, 1, 1) },
         uNightMix: { value: 0 },
+        /** 1, or `HOME_3D.seeThrough.opacity` while the editor's cursor is behind it (`Home3dRoom.setHouseSeeThrough`). */
+        uOpacity: { value: 1 },
     };
     private readonly tint = new THREE.Color(1, 1, 1);
     private duskMix = 0;
