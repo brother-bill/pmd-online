@@ -43,8 +43,10 @@ import { Home3dViewComponent } from './home-3d-view.component';
  *
  * The sign is a card in the lot's front margin. Its words are named by the
  * canvas (its accessible name) and shown by an aria-hidden chip over it.
- * The editor never draws a slot. Angular and the scene are real; only the
- * GPU boundary and the animation loop are replaced, as in the view spec.
+ * The deed holder's editor draws the same lot, sign and name (doc 77 §4,
+ * C1); the editor at home never shows a slot. Angular and the scene are
+ * real; only the GPU boundary and the animation loop are replaced, as in
+ * the view spec.
  */
 
 const holderCard = { teamName: 'Team Five', alias: 'Calm Eevee #5' };
@@ -52,6 +54,9 @@ const holderCard = { teamName: 'Team Five', alias: 'Calm Eevee #5' };
 describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)', () => {
     const lot = signal<Home3dLotSign | null>(null);
     const room = signal<RoomLayout | undefined>(undefined);
+    /** The editor's own room and plot mode: a deed holder decorating their slot (doc 77 §4). */
+    const editorRoom = signal<RoomLayout | undefined>(undefined);
+    const plotMode = signal(false);
     let facts: Home3dSceneFacts = { style: 'house', residents: [] };
 
     beforeEach(async () => {
@@ -66,6 +71,8 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
         vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); disconnect = vi.fn(); });
         lot.set(null);
         room.set(undefined);
+        editorRoom.set(undefined);
+        plotMode.set(false);
         facts = { style: 'house', residents: [] };
         await TestBed.configureTestingModule({
             imports: [Home3dViewComponent],
@@ -73,9 +80,9 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => path, getBaseOverride: () => null } },
                 { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
                 { provide: DialogService, useValue: fakeDialogService({ drivesInput: vi.fn(() => true) }) },
-                // The editor has no room here: a slot's view is never the editor's.
+                // The editor's room is its own: a deed holder's working copy of the lot in plot mode.
                 { provide: HomeEditorStore, useValue: {
-                    room: signal(undefined), cursor: signal({ x: 0, y: 0 }), heldDef: signal(null),
+                    room: editorRoom, plotMode, cursor: signal({ x: 0, y: 0 }), heldDef: signal(null),
                     itemUnderCursor: signal(undefined), rot: signal(0), validity: signal(null),
                 } },
                 { provide: SceneService, useValue: { getCurrentScene: () => null } },
@@ -223,13 +230,46 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
         });
     });
 
-    it('the editor never shows a slot: no sign, and the room is named as a room', async () => {
+    it("the deed holder's editor draws their lot: its pieces, its sign, and the canvas names the slot (doc 77 §4)", async () => {
+        const placed = [{ instanceId: 'holder-pot', furnitureId: 'pot', x: 2, y: 3, rot: 0 as const, layer: 'object' as const }];
+        const layout = friendLotRoom(1, { owner: holderCard as never, placed });
+        // The scene stands in the slot's view; the editor holds the working copy.
+        room.set(layout);
+        facts = { style: 'house', residents: [], yard: { ground: null, supports: [], house: null } };
+        lot.set({ slot: 1, sold: true, holder: 'Team Five' });
+        const working = { ...layout, placed: [...layout.placed, { ...placed[0], instanceId: 'new-pot', x: 4, y: 4 }] };
+        editorRoom.set(working);
+        plotMode.set(true);
+        const { fixture, el, canvas, view, drawn } = await mount(false);
+        // The editor's room, not the scene's: what the store holds is what is drawn.
+        expect(view.scene!.drawn().instanceIds).toEqual(['holder-pot', 'new-pot']);
+        expect(drawn('home-3d-yard-house')).toBeNull();
+        expect(drawn('home-3d-lot-sign')).not.toBeNull();
+        const name = canvas.getAttribute('aria-label')!;
+        expect(name).toContain('Plot 2 in three dimensions, 9 by 9 squares.');
+        expect(name).toContain("Its sign reads “Team Five's plot”.");
+        expect(name).toContain(enTranslation().instant(getFurnitureDef('pot')!.nameKey));
+        // Its words stand over it in the editor too, as a visual twin.
+        const scene = view.scene!;
+        vi.spyOn(scene, 'lotSignTop').mockReturnValue({ x: 0, y: 1, z: 0 });
+        vi.spyOn(scene, 'toCanvas').mockReturnValue({ x: 200, y: 80 });
+        view.updateSignChip();
+        fixture.detectChanges();
+        const chip = el.querySelector<HTMLElement>('.sign-chip')!;
+        expect(chip.textContent?.trim()).toBe("Team Five's plot");
+        expect(chip.getAttribute('aria-hidden')).toBe('true');
+        // A commit lands in the store and the view follows it.
+        editorRoom.set({ ...working, placed: [placed[0]] });
+        fixture.detectChanges();
+        expect(view.scene!.drawn().instanceIds).toEqual(['holder-pot']);
+    });
+
+    it('the editor at home never shows a slot: no sign, and the room is named as a room', async () => {
         const layout = friendLotRoom(0, null);
         room.set(layout);
         facts = showHomeFacts(0, layout);
         lot.set({ slot: 0, sold: false, holder: null });
-        const editor = TestBed.inject(HomeEditorStore) as unknown as { room: ReturnType<typeof signal<RoomLayout | undefined>> };
-        editor.room.set(layout);
+        editorRoom.set(layout);
         const { el, canvas, drawn } = await mount(false);
         expect(drawn('home-3d-lot-sign')).toBeNull();
         expect(canvas.getAttribute('aria-label')).not.toContain('Its sign reads');
