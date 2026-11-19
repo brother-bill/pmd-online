@@ -263,6 +263,13 @@ export const CAMP_3D = {
         bark: 0.05,
         grass: 1.0,
         plants: 0.6,
+        /**
+         * The gust every plant shares: `base + swing·sin(t·rate + x·x + z·z)`,
+         * world units and seconds. The foliage shader writes it into its
+         * GLSL and the flower models' sway reads it on the CPU
+         * (`campWindGust`), so a gust crossing the yard bends both together.
+         */
+        gust: { base: 0.65, swing: 0.35, rate: 0.55, x: 0.06, z: 0.04 },
         /** Rim strength per material, times the time of day's. */
         rim: { leaves: 0.55, conifer: 0.4, grass: 0.25, plants: 0.2 },
     },

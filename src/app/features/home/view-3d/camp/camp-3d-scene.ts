@@ -963,6 +963,9 @@ export class Camp3dScene {
         this.props.syncPickups(frame?.pickups ?? []);
         this.props.stepHouse(nowMs, this.reducedMotion);
         this.props.stepFires(seconds, this.reducedMotion);
+        // The flowers lean on the foliage's own clock and wind.
+        this.props.stepFlowers(seconds, this.uniforms.uWind.value);
+        if (this.shownProps && this.shownProps !== this.props) this.shownProps.stepFlowers(seconds, this.uniforms.uWind.value);
         // Cards face the view plane, at the camera's yaw (doc 56 §4).
         this.props.faceView(pose.az);
         this.shownProps?.faceView(pose.az);

@@ -39,6 +39,7 @@ import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../hom
 import { CampFire } from './camp-3d-fire';
 import { burnsAsCampFire, camp3dLampSources, type Camp3dLampSource } from './camp-3d-lights';
 import { dressFlowerModel, type PetalsMaterialSource } from './camp-3d-flower';
+import { CampFlowerSway } from './camp-3d-flower-sway';
 import { rimCard, type CardRimUniforms } from './camp-3d-materials';
 import type { CampTimeBlend, CampTimeOfDay } from './camp-time-of-day';
 import type { CampHeightfield } from './camp-heightfield';
@@ -284,7 +285,8 @@ function isUnlit(mesh: THREE.Mesh): boolean {
  * - Yard pieces are the room's cards, boxes and floor decals. A flower is
  *   tinted and sized by `flowerLook`; a flower's model has its petals
  *   tinted, its head posed for a bud or a wilt and one plant on each cell
- *   of its bed (`dressFlowerModel`).
+ *   of its bed (`dressFlowerModel`), and its heads lean in the camp's wind
+ *   (`CampFlowerSway`, stepped by the scene on its `uTime` and `uWind`).
  * - Ground pickups (`PlotFrame.pickups`, synced every draw) are their
  *   material's `item/` picture on a standing card, feet on the node.
  * - The house is the authored facade (one unlit plane for both sheets), or
@@ -339,6 +341,8 @@ export class Camp3dProps {
      * library's.
      */
     private readonly petals = new Map<string, THREE.Material>();
+    /** The flower models in the wind: each head about its pivot, a sprout about its feet (`CampFlowerSway`). */
+    private readonly flowerSway = new CampFlowerSway();
     private readonly petalsMaterial: PetalsMaterialSource = (source, tint) => {
         const key = `${source.uuid}:${tint}`;
         let material = this.petals.get(key);
@@ -396,7 +400,10 @@ export class Camp3dProps {
                         standing.userData['flower'] = flower.stage;
                         // The petals tinted, the head posed for a bud or a
                         // wilt, one plant a cell (`dressFlowerModel`).
-                        dressFlowerModel(standing, flower, flowerSpeciesOf(piece.furnitureId), model.cells, this.petalsMaterial);
+                        const species = flowerSpeciesOf(piece.furnitureId);
+                        dressFlowerModel(standing, flower, species, model.cells, this.petalsMaterial);
+                        // In the camp's wind, seeded by the bed as the 2D bed is.
+                        this.flowerSway.add(standing, flower, species, piece.instanceId, model);
                     }
                 }, undefined, true);
             }
@@ -529,6 +536,20 @@ export class Camp3dProps {
     /** Each campfire's flicker and particles, this draw. */
     stepFires(seconds: number, reducedMotion: boolean): void {
         if (!this.disposed) for (const fire of this.fires) fire.step(seconds, reducedMotion);
+    }
+
+    /**
+     * Lean every flower model's heads for this draw, on the scene's clock
+     * and wind (`uTime`, `uWind`: 0 under Reduce Motion, which holds them
+     * at their pose).
+     */
+    stepFlowers(seconds: number, wind: number): void {
+        if (!this.disposed) this.flowerSway.step(seconds, wind);
+    }
+
+    /** The flower head nodes (and headless plants) swaying now. */
+    swayingFlowerNodes(): number {
+        return this.flowerSway.nodeCount;
     }
 
     /** Light the campfires for the video preset (Medium and up); true when a point light came or went. */
@@ -677,6 +698,7 @@ export class Camp3dProps {
         this.shadows.dispose();
         for (const material of this.petals.values()) material.dispose();
         this.petals.clear();
+        this.flowerSway.clear();
         for (const fire of this.fires) fire.dispose();
         this.fires.length = 0;
         disposeObject(this.group);
@@ -786,6 +808,7 @@ export class Camp3dProps {
     private takeDown(object: THREE.Object3D): void {
         if (this.models.delete(object)) {
             this.slots.delete(object);
+            this.flowerSway.remove(object);
             object.removeFromParent();
             return;
         }

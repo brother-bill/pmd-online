@@ -94,6 +94,8 @@ Anything the scene draws as a Phaser object (particles, tweens, rectangles, came
    Files: `plot.scene.ts:3803-3819` (publish ring events), `camp-3d-props.ts`, `view-3d/home/home-3d-room.ts`, reuse `lib/bell-sway.ts`.
 10. **Flower beds do not sway in the 3D camp.**
     Files: `camp-3d-props.ts`, `camp-3d-flower.ts`, `camp-3d-materials.ts`.
+    Done on 2026-11-19: every head node leans in the camp's wind, and the sprout leans whole
+    (`camp-3d-flower-sway.ts`, `docs/handoffs/2026-11-19-flowers-3d-sway.md`).
 11. **No room ambience particles in the 3D room.**
     Files: `view-3d/home/home-3d-scene.ts` (read `resolveRoomEffects(...).ambience` and `shared/config/room-effects.config.ts`).
 12. **No resident mood idle animations in the 3D room** (for example Sleep).
