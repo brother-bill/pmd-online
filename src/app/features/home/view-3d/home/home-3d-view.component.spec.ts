@@ -93,6 +93,7 @@ describe('Home3dViewComponent mount notification', () => {
                         heldDef,
                         heldFurnitureId: computed(() => heldDef()?.id ?? null),
                         itemUnderCursor,
+                        plotMode: signal(false),
                         rot: signal(0),
                         validity: signal(null),
                         previewAt,

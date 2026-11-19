@@ -1576,8 +1576,11 @@ export class HomeEditorComponent {
      * makes a trial WebGL context.
      */
     protected readonly view3d = computed<{ readonly block: Home3dDeviceBlock | null } | null>(() => {
-        // The 3D view draws the HOUSE (doc 58); a friend plot has none.
-        if (!this.store.open() || this.store.plotMode() || !this.home3d.enabled()) return null;
+        // A friend plot is offered too (doc 77 §4, C1): the docked view
+        // draws the lot the store is editing, and every commit still goes
+        // through the store's plot path. The door is the store's, so a
+        // visitor without the deed never has an open editor to ask this.
+        if (!this.store.open() || !this.home3d.enabled()) return null;
         // Docked, the view is already up: there is nothing to ask the device.
         if (this.docked()) return { block: null };
         return { block: untracked(() => this.home3dDevice()) };
