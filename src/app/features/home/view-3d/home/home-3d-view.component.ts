@@ -833,8 +833,10 @@ export class Home3dViewComponent {
         const target = home3dCameraTarget(this.camera, () => this.worldPerPx(), () => {
             this.followCursor = false;
         });
+        // Walk mode's pointer is the 2D scene's taps and nothing more (doc 77
+        // §6, W2): a tap reaches the scene; hovering and dragging do nothing.
         const intents = walk
-            ? { hover: () => undefined, tap: () => undefined }
+            ? { hover: () => undefined, tap: (x: number, y: number) => this.walkTap(x, y) }
             : {
                 hover: (x: number, y: number) => this.hover(x, y),
                 tap: (x: number, y: number) => this.tap(x, y),
@@ -1093,6 +1095,18 @@ export class Home3dViewComponent {
     /** A tap or a click on the room (`home3dTap`): place, or aim. */
     private tap(clientX: number, clientY: number): void {
         if (!this.walk() && this.driving()) home3dTap(this.editor, this.pickAt(clientX, clientY), this.crashReports.reportRejection('home-3d/place'));
+    }
+
+    /**
+     * Walk mode's tap or click: the room cell under it (`Home3dScene.pick`,
+     * or null off the room) to the scene's pointerdown, which stands a
+     * sitter up, as 2D's walk tap does. Nothing walks to it.
+     */
+    private walkTap(clientX: number, clientY: number): void {
+        if (!this.walk() || !this.driving()) return;
+        const rect = this.canvasRect();
+        const cell = rect && this.scene ? this.scene.pick(rect, clientX, clientY) : null;
+        this.overlay.sceneTap(cell);
     }
 
     /** A primary press (`home3dPress`): under Free placement it arms a drag of the piece in hand. */

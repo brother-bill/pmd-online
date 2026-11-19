@@ -492,4 +492,19 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(walk.plotFacts()).toEqual(facts('forest'));
         expect(walk.plotFrame()).toBe(frame);
     });
+
+    it("hands a canvas tap to the attached source with no cell, and to nothing once it detaches (doc 77 §6, W2)", () => {
+        const { walk } = setup();
+        expect(() => walk.tap()).not.toThrow();
+        const tap = vi.fn();
+        const detach = walk.attachSource({ ...source('forest'), tap });
+        walk.tap();
+        expect(tap).toHaveBeenCalledExactlyOnceWith(null);
+        detach();
+        walk.tap();
+        expect(tap).toHaveBeenCalledOnce();
+        // A source with no tap of its own is fine too.
+        walk.attachSource(source('forest'));
+        expect(() => walk.tap()).not.toThrow();
+    });
 });

@@ -193,6 +193,11 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         expect(source.lot?.()).toEqual({ slot: 1, sold: true, holder: null });
         expect(subject.home3dWalk.enterRoom).toHaveBeenCalledOnce();
         expect(subject.editor.setInsideHouse).toHaveBeenCalledExactlyOnceWith(false);
+        // Walk mode's taps reach the scene's own handler (doc 77 §6, W2).
+        const walkTap = vi.fn();
+        Object.assign(subject, { walkTap });
+        (source as { tap?(cell: { x: number; y: number } | null): void }).tap?.({ x: 2, y: 3 });
+        expect(walkTap).toHaveBeenCalledOnce();
     });
 
     it("a slot lent a camp is walked in that camp's own 3D view, not the room's plain one (owner 2026-11-05)", async () => {

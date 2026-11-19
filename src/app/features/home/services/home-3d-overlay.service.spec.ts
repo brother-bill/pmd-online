@@ -21,6 +21,23 @@ describe('Home3dOverlayService visit-owned yard facts', () => {
         detach(); expect(overlay.sceneFacts()).toBe(next);
         expect(overlay.sceneFacts()?.yard?.supports).toEqual([]);
     });
+
+    it("hands walk mode's tap and its cell to the attached room scene, and to nothing once it goes (doc 77 §6, W2)", () => {
+        TestBed.configureTestingModule({ providers: [Home3dOverlayService,
+            { provide: HomeRendererPreferenceService, useValue: { setRenderer: vi.fn() } },
+        ] });
+        const overlay = TestBed.inject(Home3dOverlayService);
+        expect(() => overlay.sceneTap({ x: 1, y: 1 })).not.toThrow();
+        const tap = vi.fn();
+        const facts: Home3dSceneFacts = { style: 'house', residents: [] };
+        const detach = overlay.attachScene({ room: () => undefined, facts: () => facts, frame: () => null, tap });
+        overlay.sceneTap({ x: 2, y: 3 });
+        overlay.sceneTap(null);
+        expect(tap.mock.calls).toEqual([[{ x: 2, y: 3 }], [null]]);
+        detach();
+        overlay.sceneTap({ x: 2, y: 3 });
+        expect(tap).toHaveBeenCalledTimes(2);
+    });
 });
 
 describe('the yard house as the 3D view reads it', () => {

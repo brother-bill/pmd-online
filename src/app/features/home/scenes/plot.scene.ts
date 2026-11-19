@@ -1667,6 +1667,21 @@ export class PlotScene extends DistrictScene {
     }
 
     /** Is this cell inside the room on screen? */
+    /**
+     * A tap or a click on a 3D walk canvas (doc 77 §6, W2): the 3D view
+     * hides this scene's canvas, so its pointerdown above never fires, and
+     * the view hands its taps here instead (`PlotSceneSource.tap`,
+     * `Home3dSceneSource.tap`). The 2D walk taps and nothing more: a tap
+     * stands a seated leader up. The room's view passes the cell under the
+     * tap, and walk mode reads none, as 2D's does not: interact acts on the
+     * walker's own cell (`roomInteractionCell`), and the pointerdown above
+     * aims `visitCursor` only with the editor open. Nothing walks to it
+     * either, since 2D has no tap to walk.
+     */
+    private walkTap(): void {
+        this.standUpOnInput();
+    }
+
     private inRoom(room: RoomLayout, cell: { x: number; y: number }): boolean {
         return cell.x >= 0 && cell.y >= 0 && cell.x < room.w && cell.y < room.h;
     }
@@ -4434,6 +4449,7 @@ export class PlotScene extends DistrictScene {
                 }),
                 frame: () => this.home3dFrame(),
                 lot: () => this.home3dLot(),
+                tap: () => this.walkTap(),
             });
             const lot = this.lotView();
             if (lot?.sold) void this.loadLotHolder(lot).catch(this.crashReports.reportRejection('PlotScene.loadLotHolder'));
@@ -5662,7 +5678,7 @@ export class PlotScene extends DistrictScene {
     private attachCamp3d(): void {
         if (this.roomScene || !this.camp3dWalk.pilots(this.terrain.id)) return;
         this.detachCamp3d?.();
-        this.camp3dSource = { facts: () => this.campFacts(), frame: () => this.campFrame() };
+        this.camp3dSource = { facts: () => this.campFacts(), frame: () => this.campFrame(), tap: () => this.walkTap() };
         this.detachCamp3d = this.camp3dWalk.attachSource(this.camp3dSource);
         // Arriving under the curtain (out of the house, back from a road):
         // it lifts onto the camp's first 3D frame, not the 2D camp.
@@ -5685,6 +5701,7 @@ export class PlotScene extends DistrictScene {
         this.camp3dSource = {
             facts: () => lotCampFacts(camp, this.lotRoom(lot), this.lotCampHouse(lot, camp)),
             frame: () => this.lotCampFrame(lot, camp),
+            tap: () => this.walkTap(),
         };
         this.detachCamp3d = this.camp3dWalk.attachSource(this.camp3dSource);
         if (this.camp3dWalk.willShow()) this.hold3dReveal(this.camp3dWalk.whenDrawn());

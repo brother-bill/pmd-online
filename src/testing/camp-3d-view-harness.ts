@@ -124,6 +124,8 @@ export interface Camp3dViewRig {
     readonly holdFirstFrame: ReturnType<typeof vi.fn>;
     /** `Camp3dWalkService.reportCameraYaw`: the camera azimuth the view hands the walker. */
     readonly reportCameraYaw: ReturnType<typeof vi.fn>;
+    /** `Camp3dWalkService.tap`: a tap or click on the canvas, handed to the plot (doc 77 §6, W2). */
+    readonly tap: ReturnType<typeof vi.fn>;
     readonly game: {
         canvas: HTMLCanvasElement;
         loop: { callback: (time: number, delta: number) => void; sleep: ReturnType<typeof vi.fn>; wake: ReturnType<typeof vi.fn> };
@@ -161,6 +163,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
     const reported = vi.fn();
     const holdFirstFrame = vi.fn();
     const reportCameraYaw = vi.fn();
+    const tap = vi.fn();
     const ownStep = vi.fn();
     const game = {
         canvas: document.createElement('canvas'),
@@ -184,7 +187,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             { provide: CrashReportService, useValue: { reportRejection: (where: string) => (error: unknown) => reported(where, error) } },
             { provide: DialogService, useValue: fakeDialogService({ hasOpenDialogs: vi.fn(() => dialogsOpen()) }) },
-            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), attach, holdFirstFrame, reportCameraYaw } },
+            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), attach, holdFirstFrame, reportCameraYaw, tap } },
             { provide: GardenService, useValue: { today: () => Promise.resolve('2026-11-02') } },
             InputBindingsService,
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
@@ -218,6 +221,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
         detach,
         holdFirstFrame,
         reportCameraYaw,
+        tap,
         attach,
         reported,
         game,

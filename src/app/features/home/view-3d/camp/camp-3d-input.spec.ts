@@ -241,7 +241,7 @@ describe('Camp3dControls (ticket #3303, B3D-10)', () => {
             // Spread: the camera comes in.
             controls.pointerMove({ pointerId: 2, pointerType: 'touch', clientX: 400, clientY: 100 });
             expect(camera.goal.dist).toBeLessThan(wheeled);
-            controls.pointerUp({ pointerId: 2 });
+            controls.pointerUp({ pointerId: 2, clientX: 400, clientY: 100 });
             const pinched = camera.goal.dist;
             controls.pointerMove({ pointerId: 1, pointerType: 'touch', clientX: 0, clientY: 100 });
             expect(camera.goal.dist).toBe(pinched);
@@ -266,6 +266,91 @@ describe('Camp3dControls (ticket #3303, B3D-10)', () => {
             expect(onPinch).not.toHaveBeenCalled();
             controls.pointerMove({ pointerId: 2, pointerType: 'touch', clientX: 400, clientY: 100 });
             expect(onPinch).toHaveBeenCalledOnce();
+        });
+
+        describe('a tap (doc 77 §6, W2)', () => {
+            const SLOP = CAMP_3D.input.tapSlopPx;
+            function tapRig() {
+                const camera = new StageSetCamera({ reducedMotion: true });
+                const onTap = vi.fn();
+                const controls = new Camp3dControls(camera, camp3dCameraRoutes(bindingsOf()), () => undefined, onTap);
+                return { camera, controls, onTap };
+            }
+
+            it('one finger pressed and let go in one spot is a tap, and moves no camera', () => {
+                const { camera, controls, onTap } = tapRig();
+                const from = { ...camera.goal };
+                controls.pointerDown({ pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 100 });
+                controls.pointerMove({ pointerId: 1, pointerType: 'touch', clientX: 100 + SLOP, clientY: 100 });
+                controls.pointerUp({ pointerId: 1, clientX: 100 + SLOP, clientY: 100 });
+                expect(onTap).toHaveBeenCalledOnce();
+                expect(camera.goal).toEqual(from);
+            });
+
+            it('a primary click is a tap; a right or middle click is not', () => {
+                const { controls, onTap } = tapRig();
+                controls.pointerDown({ pointerId: 1, pointerType: 'mouse', clientX: 10, clientY: 10, button: 0 });
+                controls.pointerUp({ pointerId: 1, clientX: 10, clientY: 10 });
+                expect(onTap).toHaveBeenCalledOnce();
+                controls.pointerDown({ pointerId: 1, pointerType: 'mouse', clientX: 10, clientY: 10, button: 2 });
+                controls.pointerUp({ pointerId: 1, clientX: 10, clientY: 10 });
+                controls.pointerDown({ pointerId: 1, pointerType: 'pen', clientX: 10, clientY: 10, button: 1 });
+                controls.pointerUp({ pointerId: 1, clientX: 10, clientY: 10 });
+                expect(onTap).toHaveBeenCalledOnce();
+            });
+
+            it('a pinch is not a tap, from either finger, even when both come back to where they started', () => {
+                const { controls, onTap } = tapRig();
+                controls.pointerDown({ pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 100 });
+                controls.pointerDown({ pointerId: 2, pointerType: 'touch', clientX: 300, clientY: 100 });
+                controls.pointerMove({ pointerId: 2, pointerType: 'touch', clientX: 400, clientY: 100 });
+                controls.pointerMove({ pointerId: 2, pointerType: 'touch', clientX: 300, clientY: 100 });
+                controls.pointerUp({ pointerId: 2, clientX: 300, clientY: 100 });
+                controls.pointerUp({ pointerId: 1, clientX: 100, clientY: 100 });
+                expect(onTap).not.toHaveBeenCalled();
+                // Two fingers that never moved are still two fingers.
+                controls.pointerDown({ pointerId: 3, pointerType: 'touch', clientX: 100, clientY: 100 });
+                controls.pointerDown({ pointerId: 4, pointerType: 'touch', clientX: 300, clientY: 100 });
+                controls.pointerUp({ pointerId: 3, clientX: 100, clientY: 100 });
+                controls.pointerUp({ pointerId: 4, clientX: 300, clientY: 100 });
+                expect(onTap).not.toHaveBeenCalled();
+            });
+
+            it('a press dragged past the slop, a cancelled press and a blur end in no tap', () => {
+                const { controls, onTap } = tapRig();
+                controls.pointerDown({ pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 100 });
+                controls.pointerMove({ pointerId: 1, pointerType: 'touch', clientX: 101 + SLOP, clientY: 100 });
+                // Back in the slop does not make it a tap again.
+                controls.pointerUp({ pointerId: 1, clientX: 100, clientY: 100 });
+                controls.pointerDown({ pointerId: 2, pointerType: 'touch', clientX: 100, clientY: 100 });
+                controls.pointerCancel({ pointerId: 2 });
+                controls.pointerUp({ pointerId: 2, clientX: 100, clientY: 100 });
+                controls.pointerDown({ pointerId: 3, pointerType: 'mouse', clientX: 100, clientY: 100, button: 0 });
+                controls.release();
+                controls.pointerUp({ pointerId: 3, clientX: 100, clientY: 100 });
+                expect(onTap).not.toHaveBeenCalled();
+            });
+
+            it('the canvas forwards a click as a tap and a cancelled touch as none', () => {
+                const { controls, onTap } = tapRig();
+                const canvas = document.createElement('canvas');
+                document.body.appendChild(canvas);
+                const unbind = bindCamp3dInput(canvas, controls, () => true);
+                const pointer = (type: string, init: Record<string, unknown>) => {
+                    const event = new MouseEvent(type, { bubbles: true, ...init });
+                    Object.assign(event, { pointerId: init['pointerId'], pointerType: init['pointerType'] });
+                    canvas.dispatchEvent(event);
+                };
+                pointer('pointerdown', { pointerId: 1, pointerType: 'mouse', clientX: 5, clientY: 5, button: 0 });
+                pointer('pointerup', { pointerId: 1, pointerType: 'mouse', clientX: 5, clientY: 5, button: 0 });
+                expect(onTap).toHaveBeenCalledOnce();
+                pointer('pointerdown', { pointerId: 2, pointerType: 'touch', clientX: 5, clientY: 5 });
+                pointer('pointercancel', { pointerId: 2, pointerType: 'touch', clientX: 5, clientY: 5 });
+                pointer('pointerup', { pointerId: 2, pointerType: 'touch', clientX: 5, clientY: 5 });
+                expect(onTap).toHaveBeenCalledOnce();
+                unbind();
+                canvas.remove();
+            });
         });
 
         it('a blur lets every held key go', () => {

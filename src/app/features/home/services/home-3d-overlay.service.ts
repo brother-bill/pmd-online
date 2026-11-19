@@ -1,11 +1,11 @@
 import type { GroundSurfaceTile } from '../../../shared/lib/home-draw/yard-ground';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { HomeStyleId } from '../../../shared/config/home/home-style.config';
 import type { HouseDef, HouseId } from '../../../shared/config/home/house-registry';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
-import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
+import type { Cell, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { YardGroundCut } from '../../../shared/lib/home-draw/yard-ground';
 import { FullViewHost } from '../../../core/services/full-view/full-view-host';
 import { HomeRendererPreferenceService } from './home-renderer-preference.service';
@@ -229,6 +229,13 @@ export interface Home3dSceneSource {
      * view may already be up, and the sign follows it.
      */
     lot?(): Home3dLotSign | null;
+    /**
+     * A one-finger tap or a click on walk mode's canvas (doc 77 §6, W2),
+     * which hides the Phaser canvas and so its pointer: the scene's own
+     * pointerdown, run for it, with the room cell under the tap
+     * (`Home3dScene.pick`), or null off the room.
+     */
+    tap?(cell: Cell | null): void;
 }
 
 /**
@@ -297,6 +304,11 @@ export class Home3dOverlayService extends FullViewHost {
 
     /** The friend-plot slot the scene is showing, or null in a house room (or with no room scene up). */
     readonly sceneLot = computed(() => this.source()?.lot?.() ?? null);
+
+    /** Walk mode's tap on `cell` (or off the room): the attached room scene's pointerdown. Nothing without one. */
+    sceneTap(cell: Cell | null): void {
+        untracked(this.source)?.tap?.(cell);
+    }
 
     /** The scene's facts, or null with no room scene up (the view draws the style default, nobody home). */
     sceneFacts(): Home3dSceneFacts | null {

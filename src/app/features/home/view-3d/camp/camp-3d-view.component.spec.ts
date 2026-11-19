@@ -374,6 +374,45 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
         });
     });
 
+    describe('taps on the canvas (doc 77 §6, W2)', () => {
+        const pointer = (type: string, id: number, pointerType: string, x: number) => {
+            const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: 100, button: 0 });
+            Object.defineProperty(event, 'pointerId', { value: id });
+            Object.defineProperty(event, 'pointerType', { value: pointerType });
+            return event;
+        };
+
+        it('a one-finger tap or a click goes to the plot, and moves no camera', async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
+            await rig.settle();
+            const camera = rig.scene().stageCamera;
+            const from = { ...camera.goal };
+            const canvas = rig.el.querySelector('canvas')!;
+            canvas.dispatchEvent(pointer('pointerdown', 1, 'touch', 100));
+            canvas.dispatchEvent(pointer('pointerup', 1, 'touch', 100));
+            canvas.dispatchEvent(pointer('pointerdown', 2, 'mouse', 40));
+            canvas.dispatchEvent(pointer('pointerup', 2, 'mouse', 40));
+            expect(rig.tap).toHaveBeenCalledTimes(2);
+            expect(camera.goal).toEqual(from);
+        });
+
+        it('a pinch is not a tap, and nothing is while a dialog is up', async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
+            await rig.settle();
+            const canvas = rig.el.querySelector('canvas')!;
+            canvas.dispatchEvent(pointer('pointerdown', 1, 'touch', 100));
+            canvas.dispatchEvent(pointer('pointerdown', 2, 'touch', 200));
+            canvas.dispatchEvent(pointer('pointermove', 2, 'touch', 300));
+            canvas.dispatchEvent(pointer('pointerup', 2, 'touch', 300));
+            canvas.dispatchEvent(pointer('pointerup', 1, 'touch', 100));
+            expect(rig.tap).not.toHaveBeenCalled();
+            rig.dialogsOpen.set(true);
+            canvas.dispatchEvent(pointer('pointerdown', 3, 'mouse', 40));
+            canvas.dispatchEvent(pointer('pointerup', 3, 'mouse', 40));
+            expect(rig.tap).not.toHaveBeenCalled();
+        });
+    });
+
     describe("a story on the camp (B3D-12)", () => {
         const cast = { id: '1', species: 'Lopunny', variant: {}, x: 150, y: 140, dir: 'left' as const, moving: false, alpha: 1 };
 

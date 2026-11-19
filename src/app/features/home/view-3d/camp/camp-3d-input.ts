@@ -103,6 +103,8 @@ export interface Camp3dPointer {
     readonly pointerType: string;
     readonly clientX: number;
     readonly clientY: number;
+    /** The button pressed (0 primary); a touch reads 0. Absent reads as primary. */
+    readonly button?: number;
 }
 
 /**
@@ -124,10 +126,14 @@ export interface Camp3dPointer {
  *   before the next — so a held flick turns once. The triggers zoom only
  *   when `step` is told no list has them for paging.
  * - **Wheel**: zoom. **Two fingers**: pinching zooms (and tells `onPinch`).
- *   One finger does nothing: a finger walks with the touch deck, and taps
- *   the view's own buttons (WCAG 2.5.7): one per command on a desktop, the
- *   turns alone on a touch device, where the deck's L and R are the pad's
- *   zoom triggers.
+ *   A finger walks with the touch deck, and taps the view's own buttons
+ *   (WCAG 2.5.7): one per command on a desktop, the turns alone on a touch
+ *   device, where the deck's L and R are the pad's zoom triggers.
+ * - **A tap** (doc 77 §6, W2): one finger, or a mouse or pen's primary
+ *   button, pressed and let go within `tapSlopPx`, tells `onTap` — the 2D
+ *   plot's own pointerdown, which stands a seated leader up. It never moves
+ *   the leader (2D has no tap to walk). A second finger, a moved press or a
+ *   cancelled one is no tap, so a pinch never stands anybody up.
  */
 export class Camp3dControls {
     /** Held zoom keys, by the physical key that holds them (`heldKey`), so a modifier cannot strand one. */
@@ -139,15 +145,19 @@ export class Camp3dControls {
     private readonly padWas = new Map<PressCommand, boolean>(PRESS_COMMANDS.map(command => [command, true]));
     private readonly touches = new Map<number, { x: number; y: number }>();
     private span = 0;
+    /** The press that may still end as a tap: the only pointer down, not yet moved past the slop. */
+    private tapping: { pointerId: number; x: number; y: number } | null = null;
 
     /**
      * @param onPinch told each time a two-finger pinch zooms the camera
      *   (the view's pinch hint fades on the first).
+     * @param onTap told when a one-finger tap or a primary click ends.
      */
     constructor(
         private readonly camera: Camp3dCameraTarget,
         private readonly routes: Camp3dCameraRoutes,
         private readonly onPinch: () => void = () => undefined,
+        private readonly onTap: () => void = () => undefined,
     ) {}
 
     // ─── keys ───
@@ -171,6 +181,7 @@ export class Camp3dControls {
         this.held.clear();
         this.touches.clear();
         this.span = 0;
+        this.tapping = null;
     }
 
     private holding(command: 'zoomIn' | 'zoomOut'): boolean {
@@ -228,12 +239,23 @@ export class Camp3dControls {
     // ─── pointers ───
 
     pointerDown(event: Camp3dPointer): void {
-        if (event.pointerType !== 'touch') return;
+        const touch = event.pointerType === 'touch';
+        if (!touch) {
+            // A mouse or pen: the primary button may tap, nothing else does.
+            this.tapping = (event.button ?? 0) === 0 ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY } : null;
+            return;
+        }
         this.touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        // Only a lone finger taps; the second one makes it a pinch for good.
+        this.tapping = this.touches.size === 1 ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY } : null;
         this.measure();
     }
 
     pointerMove(event: Camp3dPointer): void {
+        const tap = this.tapping;
+        if (tap?.pointerId === event.pointerId && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > INPUT.tapSlopPx) {
+            this.tapping = null;
+        }
         const touch = this.touches.get(event.pointerId);
         if (!touch) return;
         touch.x = event.clientX;
@@ -248,7 +270,18 @@ export class Camp3dControls {
         }
     }
 
-    pointerUp(event: Pick<Camp3dPointer, 'pointerId'>): void {
+    pointerUp(event: Pick<Camp3dPointer, 'pointerId' | 'clientX' | 'clientY'>): void {
+        const tap = this.tapping;
+        if (tap?.pointerId === event.pointerId) {
+            this.tapping = null;
+            if (Math.hypot(event.clientX - tap.x, event.clientY - tap.y) <= INPUT.tapSlopPx) this.onTap();
+        }
+        if (this.touches.delete(event.pointerId)) this.measure();
+    }
+
+    /** The browser took the pointer (a scroll, a lost capture): it lets go, and no tap comes of it. */
+    pointerCancel(event: Pick<Camp3dPointer, 'pointerId'>): void {
+        if (this.tapping?.pointerId === event.pointerId) this.tapping = null;
         if (this.touches.delete(event.pointerId)) this.measure();
     }
 
@@ -301,6 +334,7 @@ export function bindCamp3dInput(canvas: HTMLCanvasElement, controls: Camp3dContr
     const down = (event: PointerEvent): void => controls.pointerDown(event);
     const move = (event: PointerEvent): void => controls.pointerMove(event);
     const up = (event: PointerEvent): void => controls.pointerUp(event);
+    const cancel = (event: PointerEvent): void => controls.pointerCancel(event);
     const wheel = (event: WheelEvent): void => {
         event.preventDefault();
         const scale = event.deltaMode === 1 ? WHEEL_LINE_PX : event.deltaMode === 2 ? canvas.clientHeight || 1 : 1;
@@ -319,7 +353,7 @@ export function bindCamp3dInput(canvas: HTMLCanvasElement, controls: Camp3dContr
     canvas.addEventListener('pointerdown', down);
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerup', up);
-    canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('pointercancel', cancel);
     canvas.addEventListener('wheel', wheel, { passive: false });
     win.addEventListener('keydown', keydown, true);
     win.addEventListener('keyup', keyup, true);
@@ -328,7 +362,7 @@ export function bindCamp3dInput(canvas: HTMLCanvasElement, controls: Camp3dContr
         canvas.removeEventListener('pointerdown', down);
         canvas.removeEventListener('pointermove', move);
         canvas.removeEventListener('pointerup', up);
-        canvas.removeEventListener('pointercancel', up);
+        canvas.removeEventListener('pointercancel', cancel);
         canvas.removeEventListener('wheel', wheel);
         win.removeEventListener('keydown', keydown, true);
         win.removeEventListener('keyup', keyup, true);
