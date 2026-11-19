@@ -88,6 +88,20 @@ describe('StageSetCamera — the stops', () => {
         expect(cam.step(FRAME, null).az).toBe(0.4);
     });
 
+    it('azimuth is the pose the last step drew, mid-turn too, while goal is already the stop', () => {
+        const cam = camera();
+        expect(cam.azimuth).toBe(0);
+        cam.turn(1);
+        expect(cam.goal.az).toBe(0.4);
+        expect(cam.azimuth).toBe(0);
+        const pose = run(cam, C.turnSec / 2);
+        expect(cam.azimuth).toBe(pose.az);
+        expect(cam.azimuth).toBeGreaterThan(0);
+        expect(cam.azimuth).toBeLessThan(0.4);
+        run(cam, C.turnSec);
+        expect(cam.azimuth).toBe(0.4);
+    });
+
     it('a turn mid-turn eases on from where the camera is', () => {
         const cam = camera();
         cam.turn(1);

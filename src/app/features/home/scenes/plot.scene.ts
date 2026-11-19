@@ -1661,6 +1661,10 @@ export class PlotScene extends DistrictScene {
             }
             if (this.inRoom(room, cell)) this.editor.setCursor(cell);
         });
+        // The camp's 3D camera turns the walker's keys and stick (doc 77
+        // §6, W1). In PRE-update, so the walker's own update reads it the
+        // same frame; 0 whenever the camp's view is down.
+        this.onFrame('preupdate', () => this.syncWalkerInputYaw());
         const updateRoomWalker = () => this.updateRoomWalker();
         const updateCursorVisual = () => this.updateCursorVisual();
         this.onFrame('update', updateRoomWalker);
@@ -5692,6 +5696,21 @@ export class PlotScene extends DistrictScene {
         this.detachCamp3d = this.camp3dWalk.attachSource(this.camp3dSource);
         if (this.camp3dWalk.willShow()) this.hold3dReveal(this.camp3dWalk.whenDrawn());
         return true;
+    }
+
+    /**
+     * Hand the walker the camp 3D camera's azimuth (`HubWorldPlayer.inputYaw`),
+     * so up walks away from the camera as the screen shows it: for this
+     * camp's own source and a slot's lot camp alike (`attachLotCamp3d`),
+     * since both attach as `camp3dSource`. 0 while the view is down, while
+     * nothing of ours is attached, and while another scene's source holds it.
+     */
+    private syncWalkerInputYaw(): void {
+        const player = this.player;
+        if (!player) return;
+        const mine = this.camp3dSource;
+        const shown = !!mine && this.camp3dWalk.isOpen() && !this.camp3dWalk.holdsOther(mine);
+        player.inputYaw = shown ? this.camp3dWalk.inputYaw() : 0;
     }
 
     /** The show home on the camp's door while the slot is for sale; none once sold. */

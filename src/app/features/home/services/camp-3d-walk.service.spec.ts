@@ -457,6 +457,29 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         park.wake();
     });
 
+    it("hands the walker the open view's camera azimuth, and 0 whenever the view is down (doc 77 §6, W1)", () => {
+        const { walk, preference, flush } = setup();
+        // Nothing attached, nothing open: grid-aligned, whatever was reported.
+        walk.reportCameraYaw(0.4);
+        expect(walk.inputYaw()).toBe(0);
+        walk.attachSource(source());
+        flush();
+        expect(walk.isOpen()).toBe(true);
+        walk.reportCameraYaw(0.4);
+        expect(walk.inputYaw()).toBe(0.4);
+        walk.reportCameraYaw(-0.4);
+        expect(walk.inputYaw()).toBe(-0.4);
+        // A broken report is no turn.
+        walk.reportCameraYaw(Number.NaN);
+        expect(walk.inputYaw()).toBe(0);
+        walk.reportCameraYaw(0.4);
+        // The 2D camp: the view goes, and so does the turn.
+        preference.setRenderer('2d');
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        expect(walk.inputYaw()).toBe(0);
+    });
+
     it('serves the facts and the frame the scene registered', () => {
         const frame: PlotFrame = {
             terrainId: 'forest',
