@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
+import { contactShadowTexture } from '../../../../shared/lib/three/contact-shadows';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import type { Home3dImageArt } from './home-3d-art';
 import { home3dShell, type Home3dCells, type Home3dCursorRect, type Home3dPiece, type Home3dRoomShape } from './home-3d-layout';
@@ -78,9 +79,12 @@ export class Home3dCursor {
     private readonly blockedMaterial: THREE.MeshBasicMaterial;
     /** The footprint's fill: one mesh, its material the verdict's. */
     private readonly fill: THREE.Mesh;
-    private readonly shadowUnit = new THREE.CircleGeometry(0.5, 16).rotateX(-Math.PI / 2);
+    /** The ghost's soft blob, the room's own (`contactShadowTexture`). */
+    private readonly shadowUnit = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    private readonly shadowFalloff = contactShadowTexture();
     private readonly shadowMaterial = new THREE.MeshBasicMaterial({
         color: BLACK,
+        alphaMap: this.shadowFalloff,
         transparent: true,
         opacity: HOME_3D.shadowAlpha,
         depthWrite: false,
@@ -241,6 +245,7 @@ export class Home3dCursor {
         this.floorUnit.dispose();
         this.wallUnit.dispose();
         this.shadowUnit.dispose();
+        this.shadowFalloff.dispose();
         this.whiteMaterial.dispose();
         this.blackMaterial.dispose();
         this.fitsMaterial.dispose();

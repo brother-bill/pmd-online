@@ -11,6 +11,7 @@ import { home3dActors, type Home3dActor } from './home-3d-actors';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { PlacementMode } from '../../../../shared/lib/home-snapshot/placement-pose';
+import { collectLights } from '../../../../shared/lib/three/card-lighting';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
@@ -84,6 +85,9 @@ export interface Home3dSceneOptions {
     readonly models?: Omit<PmdModelLibraryDeps, 'resolveUrl' | 'textureSupport'>;
 }
 
+/** The residents' tint: none, the room's lights grade them as they grade the cards. */
+const WHITE = new THREE.Color(0xffffff);
+
 /** The clock's answer when there is none: noon, white. */
 const NOON = { tint: 0xffffff, nightStrength: 0, duskMix: 0 } as const;
 
@@ -148,8 +152,16 @@ export class Home3dScene {
     private readonly projected = new THREE.Vector3();
     /** The selection highlight's piece, carried into a rebuilt room. */
     private highlight: string | null = null;
-    /** A loaded billboard joins the scene once, when its sheet lands; `dispose` takes it out. */
-    private readonly actors = new PmdActorBillboards<Home3dActor>(billboard => this.stage.scene.add(billboard.mesh));
+    /**
+     * A loaded billboard joins the scene once, when its sheet lands;
+     * `dispose` takes it out. Each stands on a soft contact shadow on the
+     * floor, the whole room's residents one draw.
+     */
+    private readonly actors = new PmdActorBillboards<Home3dActor>(billboard => this.stage.scene.add(billboard.mesh), {
+        contactShadows: { name: 'home-3d-actor-shadows', feet: actor => actor.anchor, ground: () => 0, lift: HOME_3D.floorLift.shadow },
+    });
+    /** The lights this draw lights the residents with (`collectLights`), as it lights the cards and the models. */
+    private readonly lights: THREE.Light[] = [];
     /** Scratch for an actor's feet: `setAnchor` copies it. */
     private readonly anchor = new THREE.Vector3();
     /** This draw's animation clock, for `drawActor`. */
@@ -195,6 +207,8 @@ export class Home3dScene {
             const { keyPosition } = HOME_3D.lighting;
             this.key.position.set(keyPosition.x, keyPosition.y, keyPosition.z);
             this.stage.scene.add(this.ambient, this.key, this.lamps.group);
+            const actorShadows = this.actors.shadowGroup;
+            if (actorShadows) this.stage.scene.add(actorShadows);
             this.lamps.setMode(this.lampMode(this.stage.quality));
 
             this.layout = layout;
@@ -496,11 +510,14 @@ export class Home3dScene {
         if (size) this.project(size.width, size.height);
     }
 
-    /** Light: one pixel per CSS pixel, no contact shadows, and the lamps glow rather than cast. The room itself is the same. */
+    /**
+     * Light: one pixel per CSS pixel, and the lamps glow rather than cast.
+     * The room itself is the same, its contact shadows included: one draw
+     * at every tier.
+     */
     setQuality(quality: Home3dQuality): void {
         if (this.disposed || quality === this.stage.quality) return;
         this.stage.setQuality(quality);
-        this.room.setShadowsVisible(quality === 'full' || HOME_3D.light.showShadows);
         // The pool hides on Light (one recompile, here) and the glow takes over.
         this.lamps.setMode(this.lampMode(quality));
     }
@@ -617,11 +634,14 @@ export class Home3dScene {
         billboard.setAnchor(this.anchor.set(actor.anchor.x, 0, actor.anchor.z));
         billboard.facing = actor.facing;
         if (billboard.animationName !== actor.animation) billboard.play(actor.animation, clock);
+        // Lit as a standing card is, by the room's own lights (its mood, the
+        // key, a lamp's point light): the tint is theirs, never a second grade.
         billboard.update(clock, {
             camera: this.camera,
             viewportPx: this.stage.viewport,
-            tint: this.tint,
+            tint: WHITE,
             worldPerTexel: HOME_3D.worldPerTexel,
+            lights: this.lights,
         });
     };
 
@@ -649,6 +669,8 @@ export class Home3dScene {
         this.actors.sync(home3dActors(this.layout, roomFrame), this.mountActor, nowMs);
         // Reduced motion holds every actor on its first frame.
         this.actorClock = this.reducedMotion ? 0 : nowMs;
+        collectLights(this.stage.scene, this.lights);
         this.actors.each(this.drawActor);
+        this.actors.drawShadows(this.camera);
     }
 }

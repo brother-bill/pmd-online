@@ -7,6 +7,7 @@ import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-setting
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
 import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { flowerLook, plantedFlower, type FlowerState } from '../../../../shared/lib/garden/garden';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
@@ -242,17 +243,16 @@ describe('Camp3dProps', () => {
         expect(counts.sign).toBe(true);
         const shadows = props.group.getObjectByName('camp-3d-shadows') as THREE.InstancedMesh;
         expect(shadows).toBeInstanceOf(THREE.InstancedMesh);
-        // The card and the box cast one; the flower bed does not.
-        expect(counts.shadows).toBe(2);
-        // Each blob just over the flat square.
-        const matrix = new THREE.Matrix4();
-        const at = new THREE.Vector3();
-        for (let index = 0; index < shadows.count; index++) {
-            shadows.getMatrixAt(index, matrix);
-            at.setFromMatrixPosition(matrix);
-            // An instance matrix is Float32.
-            expect(at.y).toBeCloseTo(flatHeight + CAMP_3D.view.shadowLift, 6);
-        }
+        // The card and the box cast one, and the sign stands on one; the flower bed does not.
+        expect(counts.shadows).toBe(3);
+        expect(shadows.count).toBe(3);
+        // The yard's two just over the flat square (an instance matrix is Float32).
+        const blobs = props.blobs();
+        for (const blob of blobs.slice(0, 2)) expect(blob.y).toBeCloseTo(flatHeight + CAMP_3D.view.shadowLift, 6);
+        // Soft: an alpha map's falloff, never a hard disc, and never casting or hiding the ground beside it.
+        const material = shadows.material as THREE.MeshBasicMaterial;
+        expect(material.alphaMap).toBeInstanceOf(THREE.DataTexture);
+        expect([material.transparent, material.depthWrite, shadows.castShadow]).toEqual([true, false, false]);
         props.dispose();
     });
 
@@ -269,13 +269,16 @@ describe('Camp3dProps', () => {
         props.dispose();
     });
 
-    it('hides the contact shadows on Light and shows them again on Full', () => {
+    it('keeps the contact shadows at every tier: fainter under the sun\'s shadow map, whole without one', () => {
         const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, defs });
-        const shadows = props.group.getObjectByName('camp-3d-shadows')!;
-        props.setShadowsVisible(false);
-        expect(shadows.visible).toBe(false);
-        props.setShadowsVisible(true);
+        const shadows = props.group.getObjectByName('camp-3d-shadows') as THREE.InstancedMesh;
+        const opacity = () => (shadows.material as THREE.MeshBasicMaterial).opacity;
+        props.setShadowMapped(true);
         expect(shadows.visible).toBe(true);
+        expect(opacity()).toBeCloseTo(HOME_3D.shadowAlpha * HOME_3D.contactShadow.underShadowMap, 12);
+        props.setShadowMapped(false);
+        expect(shadows.visible).toBe(true);
+        expect(opacity()).toBeCloseTo(HOME_3D.shadowAlpha, 12);
         props.dispose();
     });
 

@@ -5,6 +5,8 @@ import * as THREE from 'three';
 
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
+import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card-lighting';
+import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { home3dTurnaroundArt } from './home-3d-art';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
@@ -98,7 +100,8 @@ interface CardVisual {
 interface PieceVisual {
     readonly piece: Home3dPiece;
     readonly mesh: THREE.Mesh;
-    readonly shadow: THREE.Mesh | null;
+    /** Its blob on the floor (one instance of the room's `ContactShadows`), or null. */
+    readonly shadow: ContactBlob | null;
     /** Its colour under white light: white over its picture, its tint without one. */
     readonly hasArt: boolean;
 }
@@ -226,26 +229,6 @@ export function home3dPieceMesh(
 }
 
 /**
- * How far a lit standing card's normal leans up from facing the camera: 0
- * is upright, 1 straight up. A card is turned to the view plane every draw
- * (`faceView`), so an upright normal would light it by where the camera
- * stands against the sun; leaning it up lights it most by the sky, as the
- * ground under its feet is, and only a little by the sun's side.
- */
-export const CARD_NORMAL_LIFT = 0.6;
-
-/** Lean a standing card's normals up by `CARD_NORMAL_LIFT`, keeping them on its facing side. */
-export function liftCardNormals(geometry: THREE.BufferGeometry): void {
-    const normals = geometry.getAttribute('normal');
-    if (!normals) return;
-    const lean = new THREE.Vector3(0, CARD_NORMAL_LIFT, 1 - CARD_NORMAL_LIFT).normalize();
-    for (let i = 0; i < normals.count; i++) {
-        normals.setXYZ(i, lean.x, lean.y, Math.sign(normals.getZ(i) || 1) * lean.z);
-    }
-    normals.needsUpdate = true;
-}
-
-/**
  * A lit box's normals, every one straight up: its five faces keep the
  * shade baked into their vertex colours and take the light as the ground
  * under them does, so the night darkens the box as much as its ground. The
@@ -299,7 +282,12 @@ export function home3dTurnKey(piece: Home3dPiece): string {
  * - Every piece is LIT (Lambert, the builder's `lit` path: a card's
  *   normals leaned up as the camp's are, a box's up), so the scene's
  *   ambient and key, and a lamp's point light, fall on the cards and boxes
- *   as they fall on the models and the floor.
+ *   as they fall on the models and the floor. A standing card takes a
+ *   direct light as a round model does (`roundCardShading`), so it reads
+ *   as bright as the model beside it, and is sampled crisp
+ *   (`crispCardEdges`), so its cut edge holds still as it turns.
+ * - Every contact shadow is one soft instance of ONE mesh
+ *   (`ContactShadows`), shown at every tier.
  *
  * Pictures arrive asynchronously; a piece waits invisible for its own and
  * falls back to its tint if it never comes, as the 2D placeholder does.
@@ -307,7 +295,8 @@ export function home3dTurnKey(piece: Home3dPiece): string {
 export class Home3dRoom {
     readonly group = new THREE.Group();
     private readonly cards: CardVisual[] = [];
-    private readonly shadows = new THREE.Group();
+    /** Every piece's contact shadow: one soft instanced draw, at every tier. */
+    private readonly shadows = new ContactShadows('home-3d-shadows', HOME_3D.shadowAlpha);
     /** Every drawn piece, by `pieceKey`, in placement order. */
     private readonly pieces = new Map<string, PieceVisual>();
     /** Repeating copies of shared textures: the registry owns the originals, this owns these. */
@@ -347,8 +336,7 @@ export class Home3dRoom {
         private readonly textures: Home3dTextureSource,
     ) {
         this.group.name = 'home-3d-room';
-        this.shadows.name = 'home-3d-shadows';
-        this.group.add(this.shadows);
+        this.group.add(this.shadows.group);
         if (shell.outdoors) {
             this.buildYard(art.yard ?? null);
         } else {
@@ -458,7 +446,6 @@ export class Home3dRoom {
         for (const [key, visual] of this.pieces) {
             if (wanted.has(key)) continue;
             disposeObject(visual.mesh);
-            if (visual.shadow) disposeObject(visual.shadow);
             this.pieces.delete(key);
             const card = this.cards.findIndex(entry => entry.mesh === visual.mesh);
             if (card >= 0) this.cards.splice(card, 1);
@@ -469,6 +456,12 @@ export class Home3dRoom {
                 this.showModel(piece.instanceId);
             }
         }
+        this.shadows.set([...this.pieces.values()].flatMap(visual => (visual.shadow ? [visual.shadow] : [])));
+    }
+
+    /** Every contact shadow laid now, in placement order: for a spec and the probe. */
+    shadowBlobs(): NonNullable<ReturnType<ContactShadows['blobAt']>>[] {
+        return Array.from({ length: this.shadows.count }, (_, i) => this.shadows.blobAt(i)!);
     }
 
     /**
@@ -528,10 +521,6 @@ export class Home3dRoom {
         if (this.sign) this.sign.mesh.rotation.y = yaw;
     }
 
-    setShadowsVisible(on: boolean): void {
-        this.shadows.visible = on;
-    }
-
     /**
      * The colour of the town's light, for what is still drawn unlit: the
      * slot's sign (a multiply, the way the 2D plot grades its actors) and
@@ -588,6 +577,8 @@ export class Home3dRoom {
         this.models.clear();
         this.diorama?.dispose();
         this.diorama = null;
+        // The blobs first: their geometry, material and falloff are theirs to free, once.
+        this.shadows.dispose();
         disposeObject(this.group);
         for (const texture of this.repeats) texture.dispose();
         this.repeats.length = 0;
@@ -881,35 +872,22 @@ export class Home3dRoom {
 
     private addPiece(piece: Home3dPiece, art: Home3dImageArt | null): PieceVisual {
         const mesh = home3dPieceMesh(piece, art, this.textures, () => !this.disposed && mesh.parent !== null, { lit: true });
-        let shadow: THREE.Mesh | null = null;
+        let shadow: ContactBlob | null = null;
         if (piece.kind === 'card' || piece.kind === 'turnaround') {
             liftCardNormals(mesh.geometry);
+            // Lit as a round model beside it is, and sampled crisp, so the cut edge holds still as the card turns.
+            standingCard(mesh.material as THREE.MeshLambertMaterial);
             this.cards.push({ piece, mesh });
         }
-        if ((piece.kind === 'card' || piece.kind === 'turnaround' || piece.kind === 'box') && piece.shadow) shadow = this.addShadow(piece.shadow);
+        if ((piece.kind === 'card' || piece.kind === 'turnaround' || piece.kind === 'box') && piece.shadow) {
+            // Turned about the floor's normal by its heading (doc 73); a model standing for it stands on it too.
+            const { x, z, w, d, yaw } = piece.shadow;
+            shadow = { x, y: HOME_3D.floorLift.shadow, z, w, d, ...(yaw === undefined ? {} : { yaw }) };
+        }
         this.group.add(mesh);
         const visual = { piece, mesh, shadow, hasArt: art !== null };
         this.tintPiece(visual);
         this.fadePiece(visual);
         return visual;
-    }
-
-    private addShadow(shadow: NonNullable<Home3dCard['shadow']>): THREE.Mesh {
-        const blob = new THREE.Mesh(
-            new THREE.CircleGeometry(0.5, 16),
-            new THREE.MeshBasicMaterial({
-                color: 0x000000,
-                transparent: true,
-                opacity: HOME_3D.shadowAlpha,
-                depthWrite: false,
-            }),
-        );
-        blob.rotation.x = -Math.PI / 2;
-        // Turned about its normal, which the tip back stands up as world +y.
-        if (shadow.yaw !== undefined) blob.rotation.z = shadow.yaw;
-        blob.scale.set(shadow.w, shadow.d, 1);
-        blob.position.set(shadow.x, HOME_3D.floorLift.shadow, shadow.z);
-        this.shadows.add(blob);
-        return blob;
     }
 }

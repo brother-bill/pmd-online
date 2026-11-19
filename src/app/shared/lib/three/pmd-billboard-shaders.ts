@@ -18,6 +18,8 @@
  * and is gone with the decision.
  */
 export const BILLBOARD_VERTEX = /* glsl */ `
+#include <common>
+#include <shadowmap_pars_vertex>
 uniform vec3 uAnchor;
 uniform vec2 uFrameTexels;
 uniform float uFeetTexels;
@@ -25,6 +27,7 @@ uniform float uPxPerTexel;
 uniform vec2 uViewport;
 uniform vec4 uUvRect;
 uniform float uDepthNudge;
+uniform vec3 uCardNormal;
 varying vec2 vUv;
 void main() {
     vec2 corner = vec2(position.x + 0.5, position.y);
@@ -36,6 +39,17 @@ void main() {
     vec3 toCam = normalize(cameraPosition - uAnchor);
     vec4 depthClip = projectionMatrix * viewMatrix * vec4(uAnchor + toCam * uDepthNudge, 1.0);
     gl_Position = vec4((p / uViewport * 2.0 - 1.0) * depthClip.w, depthClip.z, depthClip.w);
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+    // Where this corner stands in the world, for the sun's shadow map: the
+    // anchor, plus its offset on screen at the anchor's depth along the
+    // camera's right and up (the card stands in the view plane there).
+    float cardWorldPerPx = 2.0 * clip.w / (projectionMatrix[1][1] * uViewport.y);
+    vec3 cardRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+    vec3 cardUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+    vec2 cardOffset = (p - px) * cardWorldPerPx;
+    vec4 cardWorld = vec4(uAnchor + cardRight * cardOffset.x + cardUp * cardOffset.y, 1.0);
+    vDirectionalShadowCoord[ 0 ] = directionalShadowMatrix[ 0 ] * (cardWorld + vec4(uCardNormal * directionalLightShadows[ 0 ].shadowNormalBias, 0.0));
+#endif
 }
 `;
 
@@ -49,28 +63,54 @@ void main() {
  * lit edge and gets `uRim` added. The neighbour is fetched at exactly one
  * texel's offset, so the rim is one texel wide at whatever integer scale the
  * sprite is drawn — pixel-exact, like the rest of it. `uRim` black is off.
+ *
+ * Unlit (the lake), the sprite's display colours times `uTint`, plus the
+ * rim, are what reach the screen. Lit (`PMD_LIT`, a view that hands the
+ * billboard its lights: the camp and the home), it is a card in the scene
+ * (`card-lighting.ts`): the sprite's colours decoded to linear are its
+ * albedo, times the Lambert light a standing card takes at its leaned
+ * normal (`uLight`, worked out on the CPU from the scene's own lights),
+ * plus the one shadow-casting light's share (`uSunLight`) times the sun's
+ * shadow map where the renderer has one, plus the rim as light. Either way
+ * it ends in three's tone mapping and colour-space chunks, so the exposure
+ * and the output encoding are the renderer's, as they are for every model:
+ * ACES straight to the screen, or linear into a post chain whose output
+ * pass tone-maps and encodes, with no flag to keep in step.
  */
 export const BILLBOARD_FRAGMENT = /* glsl */ `
+#include <common>
+#include <packing>
+#include <shadowmap_pars_fragment>
 uniform sampler2D uMap;
 uniform vec3 uTint;
 uniform vec3 uRim;
 uniform vec2 uRimStep;
 uniform vec2 uTexelUv;
 uniform vec4 uUvRect;
+uniform vec3 uLight;
+uniform vec3 uSunLight;
 varying vec2 vUv;
 void main() {
     vec4 c = texture2D(uMap, vUv);
     if (c.a < 0.5) discard;
-    vec3 col = c.rgb * uTint;
     vec2 n = vUv + uRimStep * uTexelUv;
     float inside = step(uUvRect.x, n.x) * step(n.x, uUvRect.z) * step(uUvRect.y, n.y) * step(n.y, uUvRect.w);
     float open = 1.0 - inside * step(0.5, texture2D(uMap, n).a);
-    col += uRim * open;
-#ifdef PMD_LINEAR_OUTPUT
-    // Under a post chain whose OutputPass encodes sRGB, hand it the
-    // sprite's own colours in linear so they come out unconverted.
-    col = sRGBTransferEOTF(vec4(col, 1.0)).rgb;
+#ifdef PMD_LIT
+    float sunShade = 1.0;
+    #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+        DirectionalLightShadow cardShadow = directionalLightShadows[ 0 ];
+        sunShade = getShadow( directionalShadowMap[ 0 ], cardShadow.shadowMapSize, cardShadow.shadowIntensity, cardShadow.shadowBias, cardShadow.shadowRadius, vDirectionalShadowCoord[ 0 ] );
+    #endif
+    vec3 albedo = sRGBTransferEOTF(vec4(c.rgb * uTint, 1.0)).rgb;
+    vec3 col = albedo * (uLight + uSunLight * sunShade) + uRim * open;
+#else
+    // The display colours, written out as linear so the colour-space chunk
+    // hands them to the screen unchanged.
+    vec3 col = sRGBTransferEOTF(vec4(c.rgb * uTint + uRim * open, 1.0)).rgb;
 #endif
     gl_FragColor = vec4(col, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
 }
 `;

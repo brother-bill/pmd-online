@@ -162,7 +162,6 @@ describe('Home3dRoom — the room the 3D view draws', () => {
             floor: { art: SURFACE, repeatY: 1 }, wall: { art: WALL, repeatY: 2 }, trim: 0,
             furniture: piece => piece.sheet ? { kind: 'image', image: `${piece.sheet}.png`, region: null } : null,
         }, textures());
-        room.setShadowsVisible(false); // Phone budget uses Light, like Auto's software floor.
         const lamps = new Home3dLamps();
         lamps.setMode('glow');
         lamps.setSources(home3dLampSources(pieces, fixtureDefs));
@@ -196,7 +195,9 @@ describe('Home3dRoom — the room the 3D view draws', () => {
             // +16: the shell, and the diorama's dressing (owner 2026-11-04): its
             // wood, shade, glass, light shaft and sun patch, and the left wall's two groups.
             // +1 (home room 3D light): the lamps' glow decal, one instanced draw however many lamps.
-            expect(calls).toBeLessThanOrEqual(pieces.length + 17 + actors.length);
+            // +1 (2026-11-19): every piece's soft contact shadow, one instanced draw, on Light too.
+            expect(room.shadowBlobs().length).toBeGreaterThan(50);
+            expect(calls).toBeLessThanOrEqual(pieces.length + 18 + actors.length);
         } finally {
             lamps.dispose();
             room.dispose();
@@ -315,12 +316,17 @@ describe('Home3dRoom — the room the 3D view draws', () => {
         expect((table.material as THREE.MeshBasicMaterial).map).not.toBeNull();
     });
 
-    it('drops the contact shadows in Light and keeps the room', () => {
+    it('lays every contact shadow as ONE soft instanced draw, shown at every tier', () => {
         const room = build();
-        const shadows = room.group.getObjectByName('home-3d-shadows')!;
-        expect(shadows.children.length).toBeGreaterThan(0);
-        room.setShadowsVisible(false);
-        expect(shadows.visible).toBe(false);
+        const shadows = room.group.getObjectByName('home-3d-shadows') as THREE.InstancedMesh;
+        expect(shadows).toBeInstanceOf(THREE.InstancedMesh);
+        expect(shadows.count).toBe(room.shadowBlobs().length);
+        expect(shadows.count).toBeGreaterThan(0);
+        expect(shadows.visible).toBe(true);
+        const material = shadows.material as THREE.MeshBasicMaterial;
+        expect(material.alphaMap).toBeInstanceOf(THREE.DataTexture);
+        expect(material.opacity).toBe(HOME_3D.shadowAlpha);
+        for (const blob of room.shadowBlobs()) expect(blob.y).toBeCloseTo(HOME_3D.floorLift.shadow, 6);
         expect(room.counts().furniture).toBe(4);
     });
 
@@ -367,8 +373,7 @@ describe('Home3dRoom — the room follows the editor (ticket #1583, step 3)', ()
 
     it('frees what a removed piece drew, its contact shadow included', () => {
         const room = build();
-        const shadows = room.group.getObjectByName('home-3d-shadows')!;
-        const shadowCount = shadows.children.length;
+        const shadowCount = room.shadowBlobs().length;
         const table = named(room, 'home-3d-card:').find(mesh => mesh.userData['furnitureId'] === CARD_TABLE.id)!;
         const disposed = vi.fn();
         table.geometry.addEventListener('dispose', disposed);
@@ -378,7 +383,7 @@ describe('Home3dRoom — the room follows the editor (ticket #1583, step 3)', ()
         expect(disposed).toHaveBeenCalledOnce();
         expect(table.parent).toBeNull();
         expect(materialDisposed).toHaveBeenCalledOnce();
-        expect(shadows.children.length).toBe(shadowCount - 1);
+        expect(room.shadowBlobs()).toHaveLength(shadowCount - 1);
     });
 });
 

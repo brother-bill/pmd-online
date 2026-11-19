@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import { HOME_3D } from '../../config/home-3d.config';
@@ -166,5 +167,68 @@ describe('PmdActorBillboards — a failed load', () => {
         await settle();
         expect(registry.billboards().map(entry => entry.billboard)).toEqual([coat]);
         registry.dispose();
+    });
+});
+
+describe('PmdActorBillboards — contact shadows (opt-in)', () => {
+    interface Stander extends Walker {
+        readonly anchor: { readonly x: number; readonly z: number };
+    }
+    const standers = (): Stander[] => walkers().map((actor, n) => ({ ...actor, feetY: 0.25 * n, anchor: { x: n, z: -n } }));
+    /** A billboard whose drawn shadow is `width` world units wide, shown or not. */
+    const sized = (width: number, visible = true) => ({ dispose: vi.fn(), mesh: { visible }, shadowWidth: vi.fn(() => width) }) as unknown as PmdBillboard;
+    const camera = new THREE.PerspectiveCamera();
+
+    it('lays one blob a shown actor, all of them one instanced mesh, on the ground the view supplies', async () => {
+        const registry = new PmdActorBillboards<Stander>(undefined, {
+            contactShadows: { name: 'spec-actor-shadows', feet: actor => actor.anchor, ground: actor => actor.feetY, lift: 0.01 },
+        });
+        const widths = [0.5, 0.05, 0.6];
+        let n = 0;
+        registry.sync(standers(), async actor => sized(widths[n++], actor.id !== 'peer:peer'));
+        await Promise.resolve();
+        registry.drawShadows(camera);
+        const mesh = registry.shadowMesh!;
+        expect(registry.shadowGroup!.children).toEqual([mesh]);
+        expect(mesh.name).toBe('spec-actor-shadows');
+        // The hidden ghost has none; each other stands on the ground under its own feet.
+        expect(mesh.count).toBe(2);
+        const matrix = new THREE.Matrix4();
+        const at = new THREE.Vector3();
+        const scale = new THREE.Vector3();
+        mesh.getMatrixAt(0, matrix);
+        matrix.decompose(at, new THREE.Quaternion(), scale);
+        expect([at.x, at.y, at.z]).toEqual([0, expect.closeTo(0.01, 6), -0]);
+        expect(scale.x).toBeCloseTo(0.5, 6);
+        expect(scale.z).toBeCloseTo(0.5 * HOME_3D.contactShadow.actor.depthShare, 6);
+        mesh.getMatrixAt(1, matrix);
+        matrix.decompose(at, new THREE.Quaternion(), scale);
+        expect(at.y).toBeCloseTo(0.5 + 0.01, 6);
+        expect((mesh.material as THREE.MeshBasicMaterial).opacity).toBe(HOME_3D.contactShadow.actor.alpha);
+        // A departed actor's blob goes with it on the next draw.
+        registry.sync(standers().slice(2), async () => sized(1));
+        registry.drawShadows(camera);
+        expect(mesh.count).toBe(1);
+        registry.dispose();
+        expect(registry.shadowGroup!.parent).toBeNull();
+    });
+
+    it('never lays a blob narrower than the floor, and has no shadows unless asked', async () => {
+        const registry = new PmdActorBillboards<Stander>(undefined, {
+            contactShadows: { name: 'spec-actor-shadows', feet: actor => actor.anchor, ground: () => 0, lift: 0 },
+        });
+        registry.sync(standers().slice(0, 1), async () => sized(0.01));
+        await Promise.resolve();
+        registry.drawShadows(camera);
+        const scale = new THREE.Vector3();
+        const matrix = new THREE.Matrix4();
+        registry.shadowMesh!.getMatrixAt(0, matrix);
+        matrix.decompose(new THREE.Vector3(), new THREE.Quaternion(), scale);
+        expect(scale.x).toBeCloseTo(HOME_3D.contactShadow.actor.minWidth, 6);
+        registry.dispose();
+        const plain = new PmdActorBillboards<Walker>();
+        expect([plain.shadowGroup, plain.shadowMesh]).toEqual([null, null]);
+        plain.drawShadows(camera);
+        plain.dispose();
     });
 });

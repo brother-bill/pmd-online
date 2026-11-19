@@ -129,17 +129,18 @@ describe('3D pieces off the grid (doc 73 H3)', () => {
         const room = new Home3dRoom(home3dShell(at(20)), home3dPieces(at(20)), {
             floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null,
         }, { load: () => Promise.reject(new Error('no art in this spec')) });
-        const shadows = () => room.group.getObjectByName('home-3d-shadows')!.children;
+        const shadows = () => room.shadowBlobs();
         expect(shadows()).toHaveLength(1);
-        expect(shadows()[0].rotation.z).toBeCloseTo(-Math.PI / 9, 12);
+        // An instance matrix is Float32.
+        expect(shadows()[0].yaw).toBeCloseTo(-Math.PI / 9, 6);
         const before = room.standingPieces().get('shelf-1');
         room.sync(home3dPieces(at(25)));
         expect(room.standingPieces().get('shelf-1')).not.toBe(before);
         expect(shadows()).toHaveLength(1);
-        expect(shadows()[0].rotation.z).toBeCloseTo(-(25 * Math.PI) / 180, 12);
+        expect(shadows()[0].yaw).toBeCloseTo(-(25 * Math.PI) / 180, 6);
         // Square to the grid again: no yaw at all, as before doc 73.
         room.sync(home3dPieces(at()));
-        expect(shadows()[0].rotation.z).toBe(0);
+        expect(shadows()[0].yaw).toBe(0);
         room.dispose();
     });
 });

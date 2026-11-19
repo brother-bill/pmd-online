@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { FISHING_3D as F } from '../../../features/fishing/config/fishing-3d.config';
 import { aimBillboardRim, billboardTexelScale, PmdBillboard } from './pmd-billboard';
 import { snappedFrameOrigin, texelToScreenPx } from './pmd-billboard-math';
+import { cardLight, cardLightOf, cardNormal, luminance } from './card-lighting';
 import type { PmdAnimationSheet, PmdSpriteSheet } from './pmd-sprite-sheets';
 
 /**
@@ -157,23 +158,82 @@ describe('PmdBillboard animation', () => {
     });
 });
 
-describe('PmdBillboard linear output (ticket #3338)', () => {
-    it('writes the sprite\'s display colours by default, and linear ones for a post chain that encodes sRGB', () => {
+describe('PmdBillboard light and output (2026-11-19: cards and actors in one scene)', () => {
+    const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 100);
+    camera.position.set(0, 3, 6);
+    camera.lookAt(0, 0.4, 0);
+    camera.updateMatrixWorld();
+    const view = { camera, viewportPx: new THREE.Vector2(1920, 1080), tint: new THREE.Color(0xffffff), worldPerTexel: F.worldPerTexel };
+
+    it('ends in three\'s own tone mapping and output encoding, so the renderer\'s exposure and a post chain need no flag', () => {
         const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: -1 } });
         const material = billboard.mesh.material as THREE.ShaderMaterial;
-        expect(material.defines['PMD_LINEAR_OUTPUT']).toBeUndefined();
-        expect(material.fragmentShader).toMatch(/#ifdef PMD_LINEAR_OUTPUT\s+[\s\S]*sRGBTransferEOTF/);
+        expect(material.fragmentShader).toMatch(/gl_FragColor = vec4\(col, 1\.0\);\s*#include <tonemapping_fragment>\s*#include <colorspace_fragment>/);
+        expect(material.toneMapped).toBe(true);
+        // three's light uniforms ride beside its own, for the sun's shadow map
+        // (the map itself three binds for any material with lights on).
+        expect(material.lights).toBe(true);
+        for (const name of ['directionalShadowMatrix', 'directionalLightShadows', 'ambientLightColor', 'uMap', 'uLight', 'uSunLight']) {
+            expect(material.uniforms, name).toHaveProperty(name);
+        }
+        expect([billboard.mesh.castShadow, billboard.mesh.receiveShadow]).toEqual([false, true]);
+        billboard.dispose();
+    });
+
+    it('is unlit without lights: its own colours times the tint, the program it always had', () => {
+        const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: -1 } });
+        const material = billboard.mesh.material as THREE.ShaderMaterial;
+        billboard.setAnchor(new THREE.Vector3());
+        billboard.update(0, view);
+        expect(billboard.isLit).toBe(false);
+        expect('PMD_LIT' in material.defines).toBe(false);
+        expect(billboard.lightNow.unshadowed.toArray()).toEqual([1, 1, 1]);
+        expect(billboard.lightNow.shadowed.toArray()).toEqual([0, 0, 0]);
+        billboard.dispose();
+    });
+
+    it('is lit as a standing card is when its view hands it the lights, and recompiles only when that changes', () => {
+        const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: -1 } });
+        const material = billboard.mesh.material as THREE.ShaderMaterial;
+        const sun = new THREE.DirectionalLight(0xffffff, 3);
+        sun.position.set(-2, 4, -3);
+        sun.castShadow = true;
+        const hemi = new THREE.HemisphereLight(0xc8daf6, 0x9a8560, 1.6);
+        const lights = [hemi, sun];
+        billboard.setAnchor(new THREE.Vector3());
         const version = material.version;
-        billboard.setLinearOutput(true);
-        expect('PMD_LINEAR_OUTPUT' in material.defines).toBe(true);
+        billboard.update(0, { ...view, lights });
+        expect(billboard.isLit).toBe(true);
+        expect('PMD_LIT' in material.defines).toBe(true);
         expect(material.version).toBe(version + 1);
-        // Asking again recompiles nothing.
-        billboard.setLinearOutput(true);
+        billboard.update(16, { ...view, lights });
         expect(material.version).toBe(version + 1);
-        billboard.setLinearOutput(false);
-        expect('PMD_LINEAR_OUTPUT' in material.defines).toBe(false);
+        // The light a card at the same lean takes, the sun's share apart for its shadow map.
+        const at = new THREE.Vector3(0, 40 * 0.5 * F.worldPerTexel, 0);
+        const expected = cardLight(lights, at, cardNormal(camera), camera.position.clone().sub(at).normalize(), cardLightOf());
+        expect(billboard.lightNow.unshadowed.toArray()).toEqual(expected.unshadowed.toArray());
+        expect(billboard.lightNow.shadowed.toArray()).toEqual(expected.shadowed.toArray());
+        expect(luminance(billboard.lightNow.shadowed)).toBeGreaterThan(0);
+        billboard.update(32, view);
+        expect('PMD_LIT' in material.defines).toBe(false);
         expect(material.version).toBe(version + 2);
         billboard.dispose();
+    });
+
+    it('sizes its contact shadow by the species\' Shadow frame at the size it is drawn, else a share of its frame', () => {
+        const sheet = fakeSheet();
+        const idle = sheet.animations.get('Idle')!;
+        const plain = new PmdBillboard(sheet, { facing: { x: 0, z: -1 } });
+        const shadowed = new PmdBillboard({ ...sheet, animations: new Map([['Idle', { ...idle, shadowTexels: 12 }]]) }, { facing: { x: 0, z: -1 } });
+        for (const billboard of [plain, shadowed]) {
+            billboard.setAnchor(new THREE.Vector3());
+            billboard.update(0, view);
+        }
+        const worldPerPx = (2 * camera.position.length() * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / 1080;
+        expect(shadowed.shadowWidth(camera, 0.5)).toBeCloseTo(12 * shadowed.pxPerTexel * worldPerPx, 9);
+        expect(plain.shadowWidth(camera, 0.5)).toBeCloseTo(32 * 0.5 * plain.pxPerTexel * worldPerPx, 9);
+        plain.dispose();
+        shadowed.dispose();
     });
 });
 

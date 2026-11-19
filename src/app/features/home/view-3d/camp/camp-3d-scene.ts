@@ -15,6 +15,7 @@ import {
     type GraphicsLimits,
     type GraphicsSettings,
 } from '../../../../shared/lib/graphics/graphics-settings';
+import { collectLights } from '../../../../shared/lib/three/card-lighting';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
@@ -45,6 +46,9 @@ import { CampCloudSea } from './camp-3d-clouds';
 import { CampPond } from './camp-3d-water';
 import type { CampHeightfield } from './camp-heightfield';
 import { campWorld, type CampWorld } from './camp-world';
+
+/** The billboards' tint in the camp: none, the scene's lights grade them. */
+const WHITE = new THREE.Color(0xffffff);
 
 export interface Camp3dSceneOptions {
     /** The outdoor plot (`Camp3dWalkService`'s source): its facts once, its frame every draw. */
@@ -155,7 +159,11 @@ function heapBytes(): number | null {
  *   library makes no request and the drawing above is what stands.
  * - **Actors.** The leader, the ghosts, the residents and a story's cast
  *   (B3D-12) of the plot's frame, through `PmdActorBillboards` and
- *   `PmdBillboard`, feet at the heightfield's height (`camp3dActors`).
+ *   `PmdBillboard`, feet at the heightfield's height (`camp3dActors`), each
+ *   on a soft contact shadow there (one draw for all of them), lit by the
+ *   scene's own lights as a standing card is and taking the sun's shadow
+ *   map where there is one (`card-lighting.ts`), so a Pokémon beside a
+ *   model reads as standing in the same light.
  * - **Camera.** `StageSetCamera`, following the leader, its pivot at the
  *   ground's height under it.
  *
@@ -165,7 +173,7 @@ function heapBytes(): number | null {
  * `forceContextLoss()`es.
  *
  * Settings (`setGraphics`, #3531's presets): the pixel ratio, the sun's
- * shadow map (the yard's contact blobs stand in for it when there is none),
+ * shadow map (the contact blobs stay under it, fainter),
  * the cover's density, the grass (Full's alone, `campGrassShown`), the draw
  * and impostor distances, AO and bloom through a lazily loaded post chain,
  * and the models' tier, whose files are swapped in place as the new tier's
@@ -236,8 +244,21 @@ export class Camp3dScene {
     private readonly models: PmdModelLibrary;
     /** The stage set's camera: the view maps its keys, pad and wheel onto it. */
     readonly stageCamera: StageSetCamera;
-    /** A loaded billboard joins the scene once, when its sheet lands; `dispose` takes it out. */
-    private readonly actors = new PmdActorBillboards<Camp3dActor>(billboard => this.scene.add(billboard.mesh));
+    /**
+     * A loaded billboard joins the scene once, when its sheet lands;
+     * `dispose` takes it out. Each stands on a soft contact shadow on the
+     * heightfield, the whole party one draw.
+     */
+    private readonly actors = new PmdActorBillboards<Camp3dActor>(billboard => this.scene.add(billboard.mesh), {
+        contactShadows: {
+            name: 'camp-3d-actor-shadows',
+            feet: actor => actor.anchor,
+            ground: actor => actor.feetY,
+            lift: CAMP_3D.view.shadowLift,
+        },
+    });
+    /** The lights this draw lights the actors with (`collectLights`), as it lights the cards and the models. */
+    private readonly lights: THREE.Light[] = [];
     /** Scratch for an actor's feet: `setAnchor` copies it. */
     private readonly anchor = new THREE.Vector3();
     /** This draw's animation clock, for `drawActor`. */
@@ -340,6 +361,9 @@ export class Camp3dScene {
             });
             built.push(this.grass);
             this.scene.add(this.grass.mesh);
+            // The actors' contact shadows: one draw for the whole party, laid every draw.
+            const actorShadows = this.actors.shadowGroup;
+            if (actorShadows) this.scene.add(actorShadows);
 
             this.props = this.buildProps(this.facts, options.gardenDay);
             built.push(this.props);
@@ -629,9 +653,11 @@ export class Camp3dScene {
             ...this.foliage.hiddenFromAo,
             this.grass.mesh,
             ...this.props.cardMeshes(),
+            this.props.shadowMesh(),
             ...this.props.fireMeshes(),
             ...this.garden.group.children,
             ...this.actors.billboards().map(entry => entry.billboard.mesh),
+            ...(this.actors.shadowMesh ? [this.actors.shadowMesh] : []),
         ];
     }
 
@@ -640,6 +666,7 @@ export class Camp3dScene {
         look.setTime(time);
         const blend = look.blend;
         this.renderer.toneMappingExposure = look.exposure;
+        // The snow's unlit grade; the actors are lit by the scene's own lights now.
         this.tint.copy(look.actorTint);
         this.snowfall?.setTint(this.tint);
         for (const water of this.waters) water.setLook(look);
@@ -688,8 +715,9 @@ export class Camp3dScene {
                 for (const m of Array.isArray(material) ? material : material ? [material] : []) m.needsUpdate = true;
             });
         }
-        // The yard's contact blobs stand in for a shadow map, never beside one.
-        this.props.setShadowsVisible(!shadows);
+        // The yard's contact blobs stay at every tier, fainter under a shadow map.
+        this.props.setShadowMapped(shadows);
+        this.shownProps?.setShadowMapped(shadows);
         this.look.setDrawDistance(settings.drawDistance);
         if (settings.groundStepScale !== this.groundStepScale) this.rebuildGround(settings.groundStepScale);
         this.scenery.applyGraphics(settings);
@@ -844,14 +872,15 @@ export class Camp3dScene {
         const clock = this.actorClock;
         billboard.setAnchor(this.anchor.set(actor.anchor.x, actor.feetY, actor.anchor.z));
         billboard.facing = actor.facing;
-        billboard.setLinearOutput(this.postActive);
         if (billboard.animationName !== actor.animation) billboard.play(actor.animation, clock);
+        // Lit as a standing card is, by the scene's own lights: the night is theirs, never a second tint.
         billboard.update(clock, {
             camera: this.camera,
             viewportPx: this.viewport,
-            tint: this.tint,
+            tint: WHITE,
             worldPerTexel: HOME_3D.worldPerTexel,
             rim: this.rim,
+            lights: this.lights,
         });
     };
 
@@ -912,7 +941,9 @@ export class Camp3dScene {
         this.actors.sync(actors, this.mountActor, nowMs);
         // Reduced motion holds every actor on its first frame.
         this.actorClock = this.reducedMotion ? 0 : nowMs;
+        collectLights(this.scene, this.lights);
         this.actors.each(this.drawActor);
+        this.actors.drawShadows(this.camera);
         if (this.post && this.postActive) this.post.render(dt);
         else this.renderer.render(this.scene, this.camera);
         this.frames += 1;

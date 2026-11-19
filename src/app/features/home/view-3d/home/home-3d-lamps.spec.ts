@@ -10,7 +10,8 @@ import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
 import { buildHome3dDiorama } from './home-3d-diorama';
 import { Home3dLamps, home3dLampSources, type Home3dLampSource } from './home-3d-lamps';
 import { home3dPieces, home3dShell, type Home3dDefLookup } from './home-3d-layout';
-import { Home3dRoom, CARD_NORMAL_LIFT } from './home-3d-room';
+import { CARD_NORMAL_LIFT } from '../../../../shared/lib/three/card-lighting';
+import { Home3dRoom } from './home-3d-room';
 import { Home3dScene, type Home3dSceneOptions } from './home-3d-scene';
 
 /**

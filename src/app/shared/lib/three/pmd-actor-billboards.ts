@@ -1,5 +1,8 @@
+import type * as THREE from 'three';
+
 import { HOME_3D } from '../../config/home-3d.config';
 import type { SpriteVariant } from '../sprites/sprite-variant';
+import { ContactShadows } from './contact-shadows';
 import type { PmdBillboard } from './pmd-billboard';
 
 /** What a billboard is keyed on: a stable id, and the species and coat its sheet is loaded for. */
@@ -17,6 +20,29 @@ interface ActorEntry<A extends PmdBillboardActor> {
 }
 
 /**
+ * The soft contact shadow under every actor (opt-in): where the ground is
+ * under an actor's feet, world units, as the view knows it (the camp's
+ * heightfield, the room's floor), and how far over it the blob lies.
+ */
+export interface PmdActorShadowOptions<A extends PmdBillboardActor> {
+    /** Where the actor's feet stand on the ground plane, world x/z (its `anchor`). */
+    readonly feet: (actor: A) => { readonly x: number; readonly z: number };
+    /** The ground's height under the actor's feet. */
+    readonly ground: (actor: A) => number;
+    /** Over the ground, so the blob never fights it for depth. */
+    readonly lift: number;
+    /** The mesh's name, for a spec and the probe. */
+    readonly name: string;
+}
+
+export interface PmdActorBillboardsOptions<A extends PmdBillboardActor> {
+    /** A failed sheet is asked for again after this long. */
+    readonly retryMs?: number;
+    /** A soft contact shadow under each actor, all of them one instanced draw (`drawShadows`). */
+    readonly contactShadows?: PmdActorShadowOptions<A>;
+}
+
+/**
  * The live actors a 3D view draws as billboards, keyed by id. Async loads
  * belong to an id's current entry; departed actors can never reappear. A
  * billboard is handed to `attach` once, when its load lands (the scene adds
@@ -26,6 +52,12 @@ interface ActorEntry<A extends PmdBillboardActor> {
  * `retryMs`, so a sheet that cannot load is not fetched every frame.
  * `A` is the actor a view keys on: the home room's, or the camp's, which
  * adds the height of the ground under its feet.
+ *
+ * With `contactShadows`, every actor shown stands on a soft blob
+ * (`ContactShadows`, one instanced draw for the whole party), the species'
+ * own shadow wide at the size its sprite is drawn, on the ground the view
+ * supplies. The view adds `shadowGroup` once and calls `drawShadows` after
+ * its billboards' `update`s each draw.
  */
 export class PmdActorBillboards<A extends PmdBillboardActor = PmdBillboardActor> {
     private readonly entries = new Map<string, ActorEntry<A>>();
@@ -33,11 +65,50 @@ export class PmdActorBillboards<A extends PmdBillboardActor = PmdBillboardActor>
     private readonly retryAt = new Map<string, number>();
     private generation = 0;
     private disposed = false;
+    private readonly retryMs: number;
+    private readonly shadows: ContactShadows | null;
+    private readonly shadowOptions: PmdActorShadowOptions<A> | null;
 
     constructor(
         private readonly attach: (billboard: PmdBillboard) => void = () => undefined,
-        private readonly retryMs: number = HOME_3D.actorRetryMs,
-    ) {}
+        options: number | PmdActorBillboardsOptions<A> = {},
+    ) {
+        const opts = typeof options === 'number' ? { retryMs: options } : options;
+        this.retryMs = opts.retryMs ?? HOME_3D.actorRetryMs;
+        this.shadowOptions = opts.contactShadows ?? null;
+        this.shadows = this.shadowOptions ? new ContactShadows(this.shadowOptions.name, HOME_3D.contactShadow.actor.alpha) : null;
+    }
+
+    /** The actors' contact shadows, for the view to add once; null without `contactShadows`. */
+    get shadowGroup(): THREE.Object3D | null {
+        return this.shadows?.group ?? null;
+    }
+
+    /** The blobs' one mesh (for a pass that must not see it, and a spec); null without `contactShadows`. */
+    get shadowMesh(): THREE.InstancedMesh | null {
+        return this.shadows?.mesh ?? null;
+    }
+
+    /**
+     * Lay a blob under every actor shown (its billboard loaded and its mesh
+     * visible): the species' shadow wide at the drawn size, `depthShare` of
+     * that deep, on `ground` plus `lift`. Call after this draw's `update`s.
+     */
+    drawShadows(camera: THREE.PerspectiveCamera): void {
+        const shadows = this.shadows;
+        const options = this.shadowOptions;
+        if (!shadows || !options || this.disposed) return;
+        const { fallbackShare, minWidth, depthShare } = HOME_3D.contactShadow.actor;
+        shadows.begin();
+        for (const entry of this.entries.values()) {
+            const billboard = entry.billboard;
+            if (!billboard?.mesh.visible) continue;
+            const w = Math.max(minWidth, billboard.shadowWidth(camera, fallbackShare));
+            const feet = options.feet(entry.actor);
+            shadows.push(feet.x, options.ground(entry.actor) + options.lift, feet.z, w, w * depthShare);
+        }
+        shadows.end();
+    }
 
     sync(actors: readonly A[], load: (actor: A) => Promise<PmdBillboard>, nowMs = 0): void {
         if (this.disposed) return;
@@ -92,6 +163,7 @@ export class PmdActorBillboards<A extends PmdBillboardActor = PmdBillboardActor>
 
     dispose(): void {
         this.disposed = true;
+        this.shadows?.dispose();
         for (const entry of this.entries.values()) entry.billboard?.dispose();
         this.entries.clear();
         this.retryAt.clear();

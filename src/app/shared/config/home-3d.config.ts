@@ -124,8 +124,31 @@ export const HOME_3D = {
     surfaceNudge: 0.02,
     /** A box's face turned away from the top-left light: 20% darker (doc 58 §2.3). */
     boxShade: 0.8,
-    /** A standing piece's contact shadow. */
+    /** A standing piece's contact shadow: its darkness at the centre (`ContactShadows`). */
     shadowAlpha: 0.25,
+    /**
+     * The soft contact shadows (`shared/lib/three/contact-shadows.ts`),
+     * under every standing piece, model and actor at every video tier, in
+     * both views. `core`: the share of the radius at full darkness, easing
+     * to nothing at the rim. `underShadowMap`: the share of the darkness a
+     * piece's blob keeps while the sun casts a shadow map (the camp from
+     * Medium up), so it still grounds the piece without doubling the map's
+     * own shade. An actor casts nothing into the map, so its blob keeps its
+     * whole `actor.alpha` there.
+     *
+     * `actor`: the blob under a Pokémon's billboard, `alpha` at its centre.
+     * Its width is the species' own `Shadow` frame's (what the 2D game
+     * draws under it) at the size the sprite is drawn, or `fallbackShare`
+     * of its frame's width for a sheet with none, never under `minWidth`;
+     * its depth is `depthShare` of that (the 2D game's oval, lying on the
+     * ground). `lift`: over the ground the view supplies, as the pieces'.
+     */
+    contactShadow: {
+        core: 0.3,
+        textureSize: 32,
+        underShadowMap: 0.5,
+        actor: { alpha: 0.32, fallbackShare: 0.45, minWidth: 0.18, depthShare: 0.6 },
+    },
     /**
      * The two lights. A room is lit warm from inside (the values the view
      * always had). The YARD is outdoors (owner playtest 2026-10-07): a white
@@ -223,8 +246,6 @@ export const HOME_3D = {
     light: {
         /** Pixel art gains little from density above one on a phone. */
         maxDevicePixelRatio: 1,
-        /** The contact shadows are the first thing Auto removes. */
-        showShadows: false,
     },
     autoQuality: {
         warmupMs: 1_000,
