@@ -25,7 +25,7 @@ Anything the scene draws as a Phaser object (particles, tweens, rectangles, came
 |---|---|---|---|---|
 | Verb dispatch and prompt text | yes, `plot.scene.ts:3134-3160, 3699` | yes, `plot.scene.ts:3146-3155` | yes: scene dispatches; prompt shown as a chip, `camp-3d-view.component.ts:587-610` | yes: chip, `home-3d-view.component.ts:203,420` |
 | sit | yes, `plot.scene.ts:3828-3860` (moves walker onto seat, faces down, no sit animation) | yes | partial: walker billboard shows on the seat via the frame; `sitting` flag unused (`camp-3d-actors.ts:40`); whether a seat model hides the billboard not determined | partial, same (`home-3d-actors.ts:27`) |
-| sleep | yes: confirm, Phaser camera fade, garden roll, lines (`plot.scene.ts:3909-3950`) | yes | partial: confirm, roll and lines work; the fade (`district.scene.ts:2705-2707`, `cameras.main`) is not seen | partial, same |
+| sleep | yes: confirm, Phaser camera fade, garden roll, lines (`plot.scene.ts:3909-3950`) | yes | yes since 2026-11-19: the camera's fade rides the frame (`PlotFrame.shade`, `scenes/camera-shade.ts`) and the view lays it over the canvas | yes since 2026-11-19, as the camp |
 | read (readLines / Team Log) | yes, `plot.scene.ts:3722-3730` | yes | yes (Angular dialog) | yes |
 | chest / storage | yes, `plot.scene.ts:3731-3739` | yes | yes (dialog) | yes |
 | play (table) | yes, `plot.scene.ts:3767-3776` | yes | yes (dialog) | yes |
@@ -53,17 +53,17 @@ Anything the scene draws as a Phaser object (particles, tweens, rectangles, came
 | Visitor water | yes: drops, splash, `sendGardenWater`, `plot.scene.ts:2266-2296` | yes | partial: works; drops and splash not seen | partial, same |
 | Visitor ring | yes (sound and rock, local only) | yes | partial: sound only | partial: sound only |
 | Visitor refusals | yes, `plot.scene.ts:3704-3713` (story dialog) | yes | yes | yes |
-| Residents | none outdoors (`plot.scene.ts:5808`) | yes: wander, talk (`plot.scene.ts:5318-5521`), mood idle animation (`5410-5417`) | n/a | partial: billboards and talk yes (`home-3d-actors.ts:33`); mood idle (for example Sleep) missing, only Walk/Idle (`home-3d-actors.ts:27`) |
+| Residents | none outdoors (`plot.scene.ts:5808`) | yes: wander, talk (`plot.scene.ts:5318-5521`), mood idle animation (`5410-5417`) | n/a | yes since 2026-11-19: billboards and talk, and the mood idle the 2D driver shows (`WalkActorFrame.anim`, a restful room's Sleep) |
 | Ghosts and chat bubbles | yes | yes | yes, `camp-3d-actors.ts:45`, chips at `camp-3d-view.component.ts:613-631` | yes |
-| Emotes (emote ring, cutscene `director.emote`) | yes, DistrictScene emote stage (`town/scenes/district/district.scene.ts:257, 408`) | yes | no: the frame has no emote field (`services/walk-frame.ts`) | no |
+| Emotes (emote ring, cutscene `director.emote`) | yes, DistrictScene emote stage (`town/scenes/district/district.scene.ts:257, 408`) | yes | yes since 2026-11-19: the glyph bubble (chat chip), the body animation (`anim`), the `Emote_*` particle (an `emote` effect) and a story's glyph (`PlotFrame.emotes`) | yes since 2026-11-19, as the camp |
 | Story cast and director camera | yes | n/a | yes, `camp-3d-actors.ts:49-67` | n/a (`Home3dRoomFrame` has no stage actors) |
 | Ground pickups | yes: draw, take, sound, line (`plot.scene.ts:3224-3299`) | n/a | yes: drawn from the frame (`camp-3d-props.ts:435`); take, sound and line from the scene | n/a |
 | Road sign | yes | n/a | yes: card, `camp-3d-props.ts:410-416` | lot-view sign yes (doc 58 §1.6) |
-| Friend-plot signs (`plot-<n>`) | yes, `plot.scene.ts:3196-3199, 3326-3340` | n/a | partial: not in `PlotFacts` (`plot.scene.ts:5743-5763`), so not drawn; prompt chip and dialog still work | n/a |
+| Friend-plot signs (`plot-<n>`) | yes, `plot.scene.ts:3196-3199, 3326-3340` | n/a | yes since 2026-11-18 (#1542): `PlotFacts.lotSigns`, cards from `camp3dSignCard`, words as chips | n/a |
 | Exits | yes | n/a | yes, `camp-3d-exits.ts`; leaving uses the curtain, `plot.scene.ts:5698-5703` | n/a |
 | Pond | yes (says a line) | n/a | yes, `camp-3d-water.ts` | n/a |
 | House and entering it | yes, `plot.scene.ts:4305-4350` | door leaves, `plot.scene.ts:4470-4511` | yes: house model or facade, night flicker (`camp-3d-scene.ts:907`); entering keeps 3D through the door (`home-3d-walk.service.ts`, `carryThroughDoor`) | yes: leaving through the door via the scene |
-| Animated furniture | yes (animated sheets) | yes | no: first frame only (same art path, `camp-3d-props.ts:354`) | no: first frame, `home-3d-art.ts:16-18` |
+| Animated furniture | yes (animated sheets) | yes | yes since 2026-11-19: a card or decal plays its strip (`home-3d-strip.ts`); a model keeps its model, a box its frame-one faces | yes since 2026-11-19, as the camp |
 | Camera | fixed-zoom follow | same | turn / zoom / recenter, `camp-3d-input.ts:22-28`; walking input is not turned with the camera (no remap found) | zoom / recenter only, `home-3d-input.ts:165-187` |
 | Keyboard / gamepad walk and interact | yes | yes | yes (Phaser listens on the window) | yes |
 | Touch | touch deck; a canvas tap stands a sitter up (`plot.scene.ts:1626`); a visitor's tap points a cursor (`1638-1640`) | yes | partial: deck yes; one finger on the canvas does nothing (`camp-3d-input.ts` header); pinch zooms | partial: walk-mode taps do nothing (`home-3d-view.component.ts:787, 1016`) |
@@ -84,12 +84,15 @@ Anything the scene draws as a Phaser object (particles, tweens, rectangles, came
 4. **No dig-target outline in 3D.** Carrying a flower shows only the prompt.
    Files: `plot.scene.ts:2172-2216` (publish the target cell and size in the frame), `walk-frame.ts`, `camp-3d-scene.ts` and props, `view-3d/home/home-3d-cursor.ts` or the room scene.
 5. **Emotes are not drawn in 3D** (player emotes and cutscene `director.emote`).
+   Done on 2026-11-19 (`docs/handoffs/2026-11-19-3d-parity-emotes-sleep-moods-strips.md`).
    Files: `town/scenes/district/district.scene.ts` (expose the emote stage), `walk-frame.ts`, `scenes/plot-frame.ts`, `scenes/room-frame.ts`, `camp-3d-view.component.ts`, `home-3d-view.component.ts`.
 6. **Placed yard pieces do not glow at night in the 3D camp** (lantern, campfire set, Jirachi, plinth). The 3D room already has this.
    Files: `view-3d/camp/camp-3d-props.ts`, `camp-3d-scene.ts` (port `home-3d-lamps.ts` / `lib/furniture-light-3d.ts`).
 7. **Sleep's fade to black is not seen in 3D.**
+   Done on 2026-11-19: the camera's fade and flash ride the frame (same handoff).
    Files: `plot.scene.ts:3909-3950` (use the loading curtain or a frame flag instead of only `cameras.main`), or a fade in both 3D view components.
 8. **Friend-plot signs are not drawn on the 3D camp.**
+   Done on 2026-11-18 (#1542, "Lot signs on the owner's 3D camp").
    Files: `camp-3d-walk.service.ts` (`PlotFacts`), `plot.scene.ts:5743-5763`, `camp-3d-props.ts` (reuse `camp3dSignCard`).
 9. **The bell does not rock in 3D** (sound only).
    Files: `plot.scene.ts:3803-3819` (publish ring events), `camp-3d-props.ts`, `view-3d/home/home-3d-room.ts`, reuse `lib/bell-sway.ts`.
@@ -100,6 +103,7 @@ Anything the scene draws as a Phaser object (particles, tweens, rectangles, came
 11. **No room ambience particles in the 3D room.**
     Files: `view-3d/home/home-3d-scene.ts` (read `resolveRoomEffects(...).ambience` and `shared/config/room-effects.config.ts`).
 12. **No resident mood idle animations in the 3D room** (for example Sleep).
+    Done on 2026-11-19 (same handoff as gap 5).
     Files: `home-3d-overlay.service.ts` / `walk-frame.ts` (add an animation name), `plot.scene.ts:5809-5818`, `view-3d/home/home-3d-actors.ts`.
 13. **Editor gaps.**
     - The camp's 3D view closes while the editor is open.
@@ -107,6 +111,7 @@ Anything the scene draws as a Phaser object (particles, tweens, rectangles, came
     - Free-placement drag is not on the 3D pointer.
     Files: `camp-3d-walk.service.ts:184-188`, `ui/home-editor/home-editor.component.ts:1578-1584`, `view-3d/home/home-3d-input.ts:458-477`, `home-3d-view.component.ts:1014-1016`.
 14. **Animated furniture is frozen on its first frame in both 3D views.**
+    Done on 2026-11-19 for cards and decals (same handoff); a box (the stove) still stands on frame one.
     Files: `view-3d/home/home-3d-art.ts`, `home-3d-layout.ts`, `camp-3d-props.ts`.
 15. **Minor ones.**
     - Canvas taps do nothing in 3D walk (no tap to stand up, no visitor pointing cursor).
