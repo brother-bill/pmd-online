@@ -200,9 +200,13 @@ snapshot room `viewRoom()` already draws, and MP-1's refusals come from the
 same `dispatch`.
 
 Friend plots ([doc 22 §6.4](22-home-building.md#64-friend-plots--ticket-2018-design),
-ticket #2018) render read-only in the 3D view, including for a deed holder
-with "May decorate"; own-plot editing during live or async visits uses the
-2D editor.
+ticket #2018) render read-only in 3D walk mode, including for a deed holder
+with "May decorate". A deed holder decorating their own slot, on a live or
+an async visit, may use the docked 3D editor as at home: _amended
+2026-11-19_ by [doc 77 §4](77-yard-editing-3d.md#4-needed-under-either-option)
+(C1), which reverses this section's earlier "own-plot editing uses the 2D
+editor". The view draws the store's lot and the slot's sign, and every
+commit is still the store's plot write.
 
 _As built 2026-10-16:_ the slots are three signs on the road, each opening
 its own yard-shaped view in the room scene (doc 22 §6.4, option A). That

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CampLook, fogRange, sunDirection } from './camp-3d-look';
@@ -8,17 +8,9 @@ import { foliageUniforms } from './camp-3d-materials';
 
 /** The camp's light, sky and air (ticket #3338): the slice's values per time of day. */
 
-// Specs share one three module (`isolate: false`), and the lakeside scene turns
-// colour management off for the whole module. These tests assert colour-managed
-// blends, so they pin the setting and put back what they found.
-let colorManagementBefore = true;
-beforeEach(() => {
-    colorManagementBefore = THREE.ColorManagement.enabled;
-    THREE.ColorManagement.enabled = true;
-});
-afterEach(() => {
-    THREE.ColorManagement.enabled = colorManagementBefore;
-});
+// These tests assert colour-managed blends, three's default. No 3D view turns
+// colour management off any more (doc 44 §5.3), so they need no pin;
+// `lakeside-colour-management.spec.ts` fails a source file that writes it.
 
 describe('sunDirection', () => {
     it('puts the sun at the screen\'s upper left for the camp\'s camera, which looks from +z', () => {

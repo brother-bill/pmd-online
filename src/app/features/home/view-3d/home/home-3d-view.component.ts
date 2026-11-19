@@ -172,7 +172,10 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
  * room walk mode draws, and only ever read-only: the show home and its
  * "For sale" sign while unsold, the holder's pieces and their name sign once
  * sold. The sign stands in the lot's front margin (`home3dLotSignPoint`);
- * its words are a chip over it, and the canvas's name says them.
+ * its words are a chip over it, and the canvas's name says them. The deed
+ * holder's editor draws the same lot, sign and name (doc 77 §4, C1): the
+ * room is the store's working copy, and every commit is the store's plot
+ * write.
  *
  * Accessibility: the canvas is focusable, an `img` named by a description
  * of the room as it stands now (it changes as the room does, never with the
@@ -214,7 +217,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
                     <span class="chat-chip" aria-hidden="true" [style.left.px]="line.x" [style.top.px]="line.y">@for (run of line.runs; track $index) {<span [class.ink-shift]="run.shiftEm !== 0" [style.top.em]="run.shiftEm || null">{{ run.text }}</span>}</span>
                 }
             }
-            @if (walk() && signChip(); as sign) {
+            @if (signChip(); as sign) {
                 <!-- The slot's sign, its words over it as the 2D road paints
                      them. The canvas's name already reads them; this is
                      their visual twin, and is never read a second time. -->
@@ -392,8 +395,13 @@ export class Home3dViewComponent {
      */
     private readonly room = computed(() => this.walk() ? this.overlay.sceneRoom() : this.editor.room());
 
-    /** The friend-plot slot walk mode is showing, or null in a house room. The editor never shows one. */
-    private readonly lot = computed(() => this.walk() ? this.overlay.sceneLot() : null);
+    /**
+     * The friend-plot slot on screen, or null in a house room: the one walk
+     * mode is showing, or the deed's lot the editor is decorating (doc 77
+     * §4, C1). The editor's lot is `editor.room()`; the scene, which is
+     * standing in that slot's view, names its sign.
+     */
+    private readonly lot = computed(() => this.walk() || this.editor.plotMode() ? this.overlay.sceneLot() : null);
 
     /**
      * What the slot's sign says, in the 2D road sign's words: "For sale"
@@ -428,7 +436,7 @@ export class Home3dViewComponent {
     /** The chips' font, read once: what an emoji run's shift is measured in. */
     private chipFontFamily: string | null = null;
     private readonly chatPoint = new THREE.Vector3();
-    /** The slot sign's words over it, walk mode only. Set as sparingly. */
+    /** The slot sign's words over it, in walk mode and on a lot the editor decorates. Set as sparingly. */
     protected readonly signChip = signal<{ text: string; x: number; y: number } | null>(null);
     /** What `nameChip` was last worded from, so a still frame does not word it again. */
     private nameSaid: { key: string; lang: string; text: string } | null = null;
@@ -967,8 +975,8 @@ export class Home3dViewComponent {
 
     /**
      * The slot sign's words, over its top where the camera draws it this
-     * frame — walk mode only. Whole px, and set only when its words or its
-     * spot change, as the prompt chip is.
+     * frame — in walk mode and on a lot the editor decorates. Whole px, and
+     * set only when its words or its spot change, as the prompt chip is.
      */
     private updateSignChip(): void {
         const text = this.lotSignText();
