@@ -125,14 +125,13 @@ import { atlasSwatch, isSheetSwatch } from '../../../shared/config/swatch-regist
 import { DungeonLoaderService } from '../../dungeon/lib/dungeon-renderer/dungeon-loader.service';
 import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-registry';
 import {
-    AMBIENCE_EMITTERS,
     AMBIENCE_PARTICLE,
     AMBIENCE_SCALE,
     LIGHT_TINT,
     moodBehaviour,
 } from '../../../shared/config/room-effects.config';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
-import { sameRoomEffects } from '../lib/room-effects';
+import { ambienceEmitterCells, sameRoomEffects } from '../lib/room-effects';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 // `idleResident` has named this type since D3 and never imported it — a
 // pre-existing `tsc -p tsconfig.app.json` failure on `main`, fixed here
@@ -197,6 +196,7 @@ import { TownRecordsService } from '../../../core/services/town-ledger/town-reco
 import { asCrop, asFlower, CROP_RIPE_STAGE, flowerLook, plantedFlower } from '../../../shared/lib/garden/garden';
 import { LUCKY_CLOVER_ITEM_ID } from '../../../shared/config/flower-genetics';
 import {
+    DIG_MARKER_COLOUR,
     FLOWER_VERB_DONE_KEYS,
     FLOWER_VERB_KEYS,
     digTargetCell,
@@ -257,8 +257,6 @@ const CAMP_SIGN_CHOICE = 'camp-sign';
 /** The flower bed's verb choice and the carried flower's set-down choice (v2). */
 const FLOWER_VERB_CHOICE = 'flower-verb';
 const FLOWER_DIG_CHOICE = 'flower-dig';
-/** The outline of the cells a carried flower would be planted on. */
-const DIG_MARKER_COLOUR = 0xffe27a;
 
 /**
  * Is the camera following something (`startFollow`), or has a cutscene's
@@ -4917,12 +4915,8 @@ export class PlotScene extends DistrictScene {
         if (!key) return; // the sheet is not in the manifest — no ambience, no error
 
         const scale = AMBIENCE_SCALE[effects.ambience];
-        for (let i = 0; i < AMBIENCE_EMITTERS; i++) {
-            const cell = {
-                x: (i * 3 + 1) % Math.max(1, room.w),
-                // Row 0 is the wall; ambience drifts over the floor.
-                y: 1 + (i * 5) % Math.max(1, room.h - 1),
-            };
+        // Row 0 is the wall; ambience drifts over the floor.
+        for (const cell of ambienceEmitterCells(room)) {
             const world = cellToWorld(this.houseOrigin, cell.x, cell.y);
             // Asked BEFORE the loader is, not just after: the atlas fetch is
             // inside `playLoopAt`, so a scene that died during the previous
