@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
+import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { isCrispSurface } from '../../../../shared/lib/three/crisp-surface';
 import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { Home3dArt } from './home-3d-art';
@@ -409,7 +410,7 @@ describe('Home3dScene — the surfaces\' anisotropy per tier', () => {
         }
     }
 
-    it('samples the floor and walls at the tier\'s anisotropy, capped by the GPU, Full and Light', () => {
+    it('samples the floor and walls at the tier\'s anisotropy, capped by the GPU, as the preset moves', () => {
         const scene = new AnisotropicScene(document.createElement('canvas'), ROOM, {
             camera: { step: () => ({ az: 0, polar: HOME_3D_STAGE.pitch, dist: HOME_3D_STAGE.startDistance }) },
             resolveAssetUrl: path => path,
@@ -420,9 +421,10 @@ describe('Home3dScene — the surfaces\' anisotropy per tier', () => {
         const room = () => (scene as unknown as { room: Home3dRoom }).room;
         try {
             expect(room().surfaceSampling().anisotropy).toBe(surfaces.anisotropy.full);
-            scene.setQuality('light');
+            // Low draws the phone models: the room's Light tier.
+            scene.setGraphics(graphicsPreset('low'));
             expect(room().surfaceSampling().anisotropy).toBe(surfaces.anisotropy.light);
-            scene.setQuality('full');
+            scene.setGraphics(graphicsPreset('high'));
             expect(room().surfaceSampling().anisotropy).toBe(surfaces.anisotropy.full);
         } finally {
             scene.dispose();

@@ -11,6 +11,13 @@ import {
     type RoomLightTint,
 } from '../../../../shared/config/room-effects.config';
 import { furnitureLightStrength } from '../../lib/furniture-light-3d';
+import {
+    DEFAULT_GRAPHICS_LIMITS,
+    graphicsPixelRatio,
+    graphicsPreset,
+    type GraphicsLimits,
+    type GraphicsSettings,
+} from '../../../../shared/lib/graphics/graphics-settings';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import { resolveRoomEffects } from '../../lib/room-effects';
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
@@ -27,12 +34,12 @@ import { PmdModelLibrary, type PmdModelLibraryDeps } from '../../../../shared/li
 import type { OrbitPose } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { PmdSpriteSheets } from '../../../../shared/lib/three/pmd-sprite-sheets';
 import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
-import { createStageRenderer, ThreeStage, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
+import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
 import type { Home3dArt } from './home-3d-art';
 import { Home3dCursor, type Home3dCursorState } from './home-3d-cursor';
 import { Home3dDigOutline, home3dAmbienceSpots, home3dRingRocks } from './home-3d-effects';
 import { Home3dLamps, home3dLampSources, type Home3dLampMode, type Home3dLampState } from './home-3d-lamps';
-import { HOME_3D_WORLD_PER_PX, home3dPieces, home3dPiecesOn, home3dShell } from './home-3d-layout';
+import { HOME_3D_WORLD_PER_PX, home3dPieces, home3dPiecesOn, home3dShell, type Home3dShell } from './home-3d-layout';
 import type { Home3dHouseLook } from './home-3d-house';
 import { Home3dPicker, type Home3dPick, type Home3dViewRect } from './home-3d-pick';
 import { home3dModelSpots } from './home-3d-models';
@@ -81,17 +88,21 @@ export interface Home3dSceneOptions {
      */
     readonly style?: HomeStyleId;
     /**
-     * The video preset's model tier is `phone` (Low, Medium and the software
-     * row): lamps lay a glow on the floor rather than cast a point light, as
-     * on the `light` quality. Read once, as the model tier is.
+     * Settings → Video's row (`GraphicsSettingsService.settings`), or a
+     * function of the GPU string the new context tells that returns it, so
+     * Auto can guess from the real GPU before the first frame and the first
+     * model load (the camp's way). `setGraphics` moves it live. Absent, High.
      */
-    readonly phoneTier?: boolean;
+    readonly graphics?: GraphicsSettings | ((gpu: string) => GraphicsSettings);
+    /** The caps beside the preset; only the pixel ratio cap reaches the room. `setLimits` moves them. */
+    readonly limits?: GraphicsLimits;
     /**
      * The room's furniture models (owner 2026-11-04): the library's deps
-     * but its URLs and its renderer, which are the scene's. Absent, no
-     * piece is asked for as a model and every one stays its picture.
+     * but its URLs, its renderer and its tier, which are the scene's (the
+     * tier is the preset's). Absent, no piece is asked for as a model and
+     * every one stays its picture.
      */
-    readonly models?: Omit<PmdModelLibraryDeps, 'resolveUrl' | 'textureSupport'>;
+    readonly models?: Omit<PmdModelLibraryDeps, 'resolveUrl' | 'textureSupport' | 'tier'>;
     /**
      * The 2D particle manifest's row for a short key, resolved as the 2D
      * room resolves it (`ParticleLoaderService.sheet`), or null: the room's
@@ -119,6 +130,62 @@ const NOON = { tint: 0xffffff, nightStrength: 0, duskMix: 0 } as const;
 
 /** The placeholder a model load hands back when there is no model: never drawn. */
 const NO_MODEL = new THREE.Object3D();
+
+/**
+ * The room's tier for a video preset: `light` on the phone model tier (Low,
+ * Medium and the software row), `full` above it. It picks how the lamps
+ * light (a glow on the floor, or point lights) and how sharply the floor
+ * and walls are sampled (`HOME_3D.surfaces.anisotropy`).
+ */
+export function home3dQualityOf(settings: Pick<GraphicsSettings, 'modelTier'>): Home3dQuality {
+    return settings.modelTier === 'phone' ? 'light' : 'full';
+}
+
+/** Where the key light stands and the box its shadow map covers, for one room. */
+export interface Home3dKeyShadowFrame {
+    /** The point the key aims at: the middle of the room's box. */
+    readonly target: { readonly x: number; readonly y: number; readonly z: number };
+    /** The key, along `HOME_3D.lighting.keyPosition`'s direction from the target. */
+    readonly position: { readonly x: number; readonly y: number; readonly z: number };
+    /** The shadow camera's half extent, and its depth range from the key. */
+    readonly halfExtent: number;
+    readonly near: number;
+    readonly far: number;
+}
+
+/**
+ * The key light's shadow frame for a room: the key keeps the direction it
+ * always had (`keyPosition`, towards the room), now aimed at the middle of
+ * the room's box rather than the origin, and stands just outside the
+ * sphere round that box, which the shadow camera's square and depth cover
+ * whole, `shadow.margin` wider. The yard has no wall: its box is the
+ * ground and four cells up.
+ */
+export function home3dKeyShadowFrame(shell: Home3dShell): Home3dKeyShadowFrame {
+    const { keyPosition, shadow } = HOME_3D.lighting;
+    const { floor } = shell;
+    const wall = HOME_3D.wallThickness;
+    const height = Math.max(shell.faceHeight, HOME_3D.cellWorld * 4);
+    const target = { x: floor.x, y: height / 2, z: floor.z };
+    const radius = Math.hypot(floor.w + 2 * wall, floor.d + 2 * wall, height) / 2 + shadow.margin;
+    const length = Math.hypot(keyPosition.x, keyPosition.y, keyPosition.z);
+    const distance = radius + 1;
+    const position = {
+        x: target.x + (keyPosition.x / length) * distance,
+        y: target.y + (keyPosition.y / length) * distance,
+        z: target.z + (keyPosition.z / length) * distance,
+    };
+    return { target, position, halfExtent: radius, near: distance - radius - shadow.margin, far: distance + radius };
+}
+
+/** What the room's video settings draw now: for a spec and the probe. */
+export interface Home3dGraphicsState {
+    readonly quality: Home3dQuality;
+    readonly modelTier: GraphicsSettings['modelTier'];
+    /** The key light's shadow map edge, px; 0 with none. */
+    readonly shadowMapSize: number;
+    readonly devicePixelRatioCap: number;
+}
 
 /** A resident to stand in the room: who, which coat, which cell. */
 export interface Home3dSceneResident {
@@ -209,6 +276,10 @@ export class Home3dScene {
     private disposed = false;
     /** The GPU's anisotropy cap, read once from the renderer (1 where it gives none, as a headless spec's). */
     private maxAnisotropy = 1;
+    /** Settings → Video's row (`setGraphics`). */
+    private graphics: GraphicsSettings = graphicsPreset('high');
+    /** The caps beside it (`setLimits`). */
+    private limits: GraphicsLimits;
 
     constructor(
         canvas: HTMLCanvasElement,
@@ -218,6 +289,7 @@ export class Home3dScene {
         surfaceKey = '',
     ) {
         this.reducedMotion = options.reducedMotion ?? false;
+        this.limits = options.limits ?? DEFAULT_GRAPHICS_LIMITS;
         this.textures = new PmdAssetTextures(options.resolveAssetUrl);
         this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl });
         this.stage = new ThreeStage<Home3dQuality>(canvas, {
@@ -225,7 +297,9 @@ export class Home3dScene {
             draw: (dt, nowMs) => this.draw(dt, nowMs),
             onFrameError: error => options.onFrameError(error),
             onContextLost: () => options.onContextLost(),
-            maxDevicePixelRatio: { full: HOME_3D.maxDevicePixelRatio, light: HOME_3D.light.maxDevicePixelRatio },
+            // The camp's rule: the preset's render scale over the device's
+            // ratio under the player's cap (Settings → Video).
+            pixelRatio: dpr => graphicsPixelRatio(this.graphics, dpr, this.limits.devicePixelRatioCap),
             quality: 'full',
             createRenderer: next => this.createRenderer(next),
         });
@@ -233,21 +307,36 @@ export class Home3dScene {
         // would leave the view no scene to dispose, so free it before rethrowing.
         let room: Home3dRoom | null = null;
         try {
+            // The settings, once the context can say which GPU it runs on.
+            const graphics = options.graphics;
+            this.graphics = typeof graphics === 'function' ? graphics(webglGpuRenderer(this.stage.renderer)) : graphics ?? graphicsPreset('high');
+            this.stage.setQuality(home3dQualityOf(this.graphics));
             if (options.models) {
                 this.models = new PmdModelLibrary({
                     ...options.models,
+                    // A tiered model is fetched at the preset's tier; `setGraphics` swaps it live.
+                    tier: this.graphics.modelTier,
                     textureSupport: this.stage.renderer,
                     resolveUrl: options.resolveAssetUrl,
                 });
             }
             this.stage.scene.background = new THREE.Color(HOME_3D.fallback.background);
 
-            const { keyPosition } = HOME_3D.lighting;
-            this.key.position.set(keyPosition.x, keyPosition.y, keyPosition.z);
-            this.stage.scene.add(this.ambient, this.key, this.lamps.group, this.digOutline.mesh);
+            const { shadow } = HOME_3D.lighting;
+            this.key.shadow.radius = shadow.radius;
+            this.key.shadow.intensity = shadow.intensity;
+            this.key.shadow.bias = shadow.bias;
+            this.key.shadow.normalBias = shadow.normalBias;
+            // The key's target is in the scene, so a room's frame moves it (`aimKey`).
+            this.stage.scene.add(this.ambient, this.key, this.key.target, this.lamps.group, this.digOutline.mesh);
             const actorShadows = this.actors.shadowGroup;
             if (actorShadows) this.stage.scene.add(actorShadows);
             this.lamps.setMode(this.lampMode(this.stage.quality));
+            const shadowMap = this.shadowMap();
+            if (shadowMap) {
+                shadowMap.type = THREE.PCFShadowMap;
+                shadowMap.enabled = false;
+            }
 
             const capabilities = (this.stage.renderer as Partial<Pick<THREE.WebGLRenderer, 'capabilities'>>).capabilities;
             this.maxAnisotropy = Math.max(1, capabilities ? capabilities.getMaxAnisotropy() : 1);
@@ -255,6 +344,7 @@ export class Home3dScene {
             this.surfaceKey = surfaceKey;
             room = this.buildRoom(layout, options.art);
             this.room = room;
+            this.applyShadows();
             this.light(0);
             this.cursor = this.buildCursor(layout);
         } catch (error) {
@@ -433,9 +523,9 @@ export class Home3dScene {
         return outdoors ? undefined : resolveRoomEffects(layout).light;
     }
 
-    /** Point lights on `full`; a glow on the floor on `light` and the phone tier. */
+    /** Point lights on `full`; a glow on the floor on `light`, the phone model tier's (`home3dQualityOf`). */
     private lampMode(quality: Home3dQuality): Home3dLampMode {
-        return quality === 'light' || this.options.phoneTier ? 'glow' : 'lights';
+        return quality === 'light' ? 'glow' : 'lights';
     }
 
     /**
@@ -528,7 +618,7 @@ export class Home3dScene {
         return this.disposed ? null : this.room.lotSignTop();
     }
 
-    /** `width`/`height` in device pixels; the density cap is the quality's. */
+    /** `width`/`height` in device pixels; the pixel ratio is the preset's under the cap (`graphicsPixelRatio`). */
     resize(width: number, height: number, dpr: number): void {
         const size = this.disposed ? null : this.stage.resize(width, height, dpr);
         if (!size) return;
@@ -553,17 +643,120 @@ export class Home3dScene {
     }
 
     /**
-     * Light: one pixel per CSS pixel, and the lamps glow rather than cast.
-     * The room itself is the same, its contact shadows included: one draw
-     * at every tier. Its floor and walls are mipmapped on both tiers; Light
-     * samples them with less anisotropy (`HOME_3D.surfaces.anisotropy`).
+     * The video settings (Settings → Video, the camp's presets), applied
+     * live:
+     * - the pixel ratio: the preset's render scale over the device's ratio
+     *   under the player's cap (`graphicsPixelRatio`, with `setLimits`);
+     * - the key light's shadow map (`shadowMapSize`, 0 for none): the
+     *   furniture models cast it, and the contact blobs stay under it,
+     *   fainter (`Home3dRoom.setShadowMapped`);
+     * - the model tier: every model that stands is asked for again at the
+     *   new one, each old one staying until its new file lands, and then
+     *   the files nothing stands as are freed;
+     * - the room's tier (`home3dQualityOf`): on the phone model tier the
+     *   lamps glow rather than cast, and the floor and walls are sampled
+     *   with less anisotropy (`HOME_3D.surfaces.anisotropy`).
+     * The room itself is the same at every preset, its contact shadows
+     * included: one draw.
      */
-    setQuality(quality: Home3dQuality): void {
-        if (this.disposed || quality === this.stage.quality) return;
-        this.stage.setQuality(quality);
-        // The pool hides on Light (one recompile, here) and the glow takes over.
-        this.lamps.setMode(this.lampMode(quality));
-        this.room.setSurfaceAnisotropy(this.surfaceAnisotropy());
+    setGraphics(settings: GraphicsSettings): void {
+        if (this.disposed) return;
+        const tierChanged = settings.modelTier !== this.graphics.modelTier;
+        this.graphics = settings;
+        const quality = home3dQualityOf(settings);
+        if (quality !== this.stage.quality) {
+            this.stage.setQuality(quality);
+            // The pool hides on Light (one recompile, here) and the glow takes over.
+            this.lamps.setMode(this.lampMode(quality));
+            this.room.setSurfaceAnisotropy(this.surfaceAnisotropy());
+        }
+        this.applyShadows();
+        this.stage.refit();
+        const models = this.models;
+        if (tierChanged && models) {
+            models.setTier(settings.modelTier);
+            const room = this.room;
+            void room.reloadModels(this.modelSource).then(() => {
+                // Only the room still standing says what is in use: a room
+                // rebuilt meanwhile asked at the new tier already.
+                if (!this.disposed && this.room === room) models.releaseUnused(room.modelObjects());
+            });
+        }
+    }
+
+    /** The caps beside the preset (Settings → Video, Advanced): the room reads the pixel ratio cap. */
+    setLimits(limits: GraphicsLimits): void {
+        if (this.disposed) return;
+        this.limits = limits;
+        this.stage.refit();
+    }
+
+    get currentGraphics(): GraphicsSettings {
+        return this.graphics;
+    }
+
+    get currentLimits(): GraphicsLimits {
+        return this.limits;
+    }
+
+    /** What the video settings draw now: the room's tier, the model tier, the shadow map and the cap. */
+    graphicsState(): Home3dGraphicsState {
+        return {
+            quality: this.stage.quality,
+            modelTier: this.models?.currentTier ?? this.graphics.modelTier,
+            shadowMapSize: this.key.castShadow ? this.key.shadow.mapSize.x : 0,
+            devicePixelRatioCap: this.limits.devicePixelRatioCap,
+        };
+    }
+
+    /** The renderer's shadow map, where it has one (a headless spec's fake may not). */
+    private shadowMap(): THREE.WebGLShadowMap | null {
+        return (this.stage.renderer as Partial<Pick<THREE.WebGLRenderer, 'shadowMap'>>).shadowMap ?? null;
+    }
+
+    /**
+     * The key light's shadow map at the preset's size, or none at 0. Turning
+     * it on or off, or a new size, changes every lit program, so each
+     * material is recompiled once, here.
+     */
+    private applyShadows(): void {
+        const size = this.graphics.shadowMapSize;
+        const on = size > 0;
+        let changed = this.key.castShadow !== on;
+        this.key.castShadow = on;
+        if (on && this.key.shadow.mapSize.x !== size) {
+            this.key.shadow.mapSize.set(size, size);
+            this.key.shadow.map?.dispose();
+            this.key.shadow.map = null;
+            changed = true;
+        }
+        const shadowMap = this.shadowMap();
+        if (shadowMap && shadowMap.enabled !== on) {
+            shadowMap.enabled = on;
+            changed = true;
+        }
+        this.room.setShadowMapped(on);
+        if (!changed) return;
+        this.stage.scene.traverse(object => {
+            const material = (object as THREE.Mesh).material;
+            for (const m of Array.isArray(material) ? material : material ? [material] : []) m.needsUpdate = true;
+        });
+    }
+
+    /** Aim the key at a room's box and fit its shadow camera round it (`home3dKeyShadowFrame`). */
+    private aimKey(shell: Home3dShell): void {
+        const frame = home3dKeyShadowFrame(shell);
+        this.key.target.position.set(frame.target.x, frame.target.y, frame.target.z);
+        this.key.position.set(frame.position.x, frame.position.y, frame.position.z);
+        this.key.target.updateMatrixWorld();
+        const camera = this.key.shadow.camera;
+        camera.left = -frame.halfExtent;
+        camera.right = frame.halfExtent;
+        camera.top = frame.halfExtent;
+        camera.bottom = -frame.halfExtent;
+        camera.near = frame.near;
+        camera.far = frame.far;
+        camera.updateProjectionMatrix();
     }
 
     /** The floor's and walls' anisotropy on this tier, within the GPU's cap (`HOME_3D.surfaces.anisotropy`). */
@@ -627,6 +820,8 @@ export class Home3dScene {
         this.models?.dispose();
         this.sprites.dispose();
         this.textures.dispose();
+        this.key.shadow.map?.dispose();
+        this.key.shadow.dispose();
         this.stage.dispose();
     }
 
@@ -640,9 +835,11 @@ export class Home3dScene {
     private buildRoom(layout: RoomLayout, art: Home3dRoomArt): Home3dRoom {
         const shell = home3dShell(layout);
         this.pivot.set(shell.centre.x, shell.centre.y, shell.centre.z);
+        this.aimKey(shell);
         const pieces = home3dPieces(layout);
         const room = new Home3dRoom(shell, pieces, art, { load: next => this.track(this.loadArt(next)) });
         room.setSurfaceAnisotropy(this.surfaceAnisotropy());
+        room.setShadowMapped(this.key.castShadow);
         room.syncModels(home3dModelSpots(layout), this.modelSource);
         this.lamps.setSources(home3dLampSources(pieces));
         this.roomLight = this.roomLightOf(layout, shell.outdoors);

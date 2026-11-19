@@ -299,8 +299,9 @@ opens in 3D for a player who has never chosen.**
 - **The camera** is the stage camera below (`Home3dStageCamera`,
   `home-3d-stage.config.ts`). It replaced the editor's front-arc orbit
   (±0.7 rad, `PmdOrbitCamera`, which the lake keeps) on 2026-10-12.
-  Reduced motion snaps it. Density is capped at 2×, or 1× in Light, through
-  the shared `ThreeQualitySettingService`.
+  Reduced motion snaps it. Density, the key light's shadow map and the
+  models' tier are Settings → Video's (`GraphicsSettingsService`, the camp's
+  presets), applied live (doc 67, "The camp and the home room read it").
 - **Accessibility:** the canvas is focusable, `role="img"`, and named by a
   description of the room that does not change with the camera. It has a
   two-tone focus ring.

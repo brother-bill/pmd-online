@@ -9,6 +9,7 @@ import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card
 import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
 import { crispSurfaceSampling, crispSurfaceTexture } from '../../../../shared/lib/three/crisp-surface';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
+import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
 import { home3dTurnaroundArt } from './home-3d-art';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
 import { home3dModelKey, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
@@ -75,10 +76,14 @@ export interface Home3dModelSource {
     load(modelId: string): Promise<THREE.Object3D | null>;
 }
 
-/** One model slot as drawn: where it stands, and its holder once loaded. */
+/** One model slot as drawn: where it stands, its holder and model once loaded, and its latest ask. */
 interface ModelVisual {
     readonly spot: Home3dModelSpot;
     holder: THREE.Group | null;
+    /** The library's clone inside the holder: what `modelObjects` hands to `releaseUnused`. */
+    model: THREE.Object3D | null;
+    /** Counts the asks: only the latest one's answer stands (`reloadModels`). */
+    ask: number;
 }
 
 /** The sign's wood, where its picture has not arrived (or never will). */
@@ -474,6 +479,21 @@ export class Home3dRoom {
         this.shadows.set([...this.pieces.values()].flatMap(visual => (visual.shadow ? [visual.shadow] : [])));
     }
 
+    /**
+     * The key light casts a shadow map now (or not): the blobs stay, at
+     * `contactShadow.underShadowMap` of their darkness under one, so a piece
+     * is grounded at every preset and a model is never shaded twice over.
+     */
+    setShadowMapped(mapped: boolean): void {
+        if (this.disposed) return;
+        this.shadows.setOpacity(HOME_3D.shadowAlpha * (mapped ? HOME_3D.contactShadow.underShadowMap : 1));
+    }
+
+    /** The blobs' opacity now: for a spec and the probe. */
+    get shadowOpacity(): number {
+        return this.shadows.opacity;
+    }
+
     /** Every contact shadow laid now, in placement order: for a spec and the probe. */
     shadowBlobs(): NonNullable<ReturnType<ContactShadows['blobAt']>>[] {
         return Array.from({ length: this.shadows.count }, (_, i) => this.shadows.blobAt(i)!);
@@ -501,18 +521,59 @@ export class Home3dRoom {
         }
         for (const [key, spot] of wanted) {
             if (this.models.has(key)) continue;
-            const visual: ModelVisual = { spot, holder: null };
+            const visual: ModelVisual = { spot, holder: null, model: null, ask: 0 };
             this.models.set(key, visual);
-            void source.load(spot.modelId).then(
-                model => {
-                    if (!model || this.disposed || this.models.get(key) !== visual) return;
-                    visual.holder = home3dStandModel(model, spot);
-                    this.group.add(visual.holder);
-                    this.showModel(spot.instanceId);
-                },
-                () => undefined,
-            );
+            void this.askModel(key, visual, source);
         }
+    }
+
+    /**
+     * Ask the source again for every model slot (the video preset's model
+     * tier moved, `Home3dScene.setGraphics`). What stands keeps standing
+     * until its replacement lands, and for good when the source hands back
+     * nothing or the same file (a row with no file at the new tier).
+     * Resolves once every ask has settled, so the caller can free the files
+     * nothing stands as any more (`modelObjects`).
+     */
+    reloadModels(source: Home3dModelSource): Promise<void> {
+        if (this.disposed || this.shell.outdoors) return Promise.resolve();
+        const asks = [...this.models].map(([key, visual]) => this.askModel(key, visual, source));
+        return Promise.all(asks).then(() => undefined);
+    }
+
+    /** The library's models standing now: everything `PmdModelLibrary.releaseUnused` must keep. */
+    modelObjects(): THREE.Object3D[] {
+        return [...this.models.values()].flatMap(visual => (visual.model ? [visual.model] : []));
+    }
+
+    /**
+     * One ask for a slot's model. Only the slot's latest ask stands, so an
+     * answer from before a reload never replaces the reload's. A model that
+     * comes in casts the key light's shadow and takes it (the shadow map
+     * draws only where the preset has one, `Home3dScene.setGraphics`).
+     */
+    private askModel(key: string, visual: ModelVisual, source: Home3dModelSource): Promise<void> {
+        const ask = ++visual.ask;
+        const { spot } = visual;
+        return source.load(spot.modelId).then(
+            model => {
+                if (!model || this.disposed || this.models.get(key) !== visual || visual.ask !== ask) return;
+                // The same file again (an untiered row) changes nothing.
+                const file: unknown = model.userData[MODEL_FILE];
+                if (visual.model && file !== undefined && visual.model.userData[MODEL_FILE] === file) return;
+                const holder = home3dStandModel(model, spot);
+                holder.traverse(node => {
+                    node.castShadow = true;
+                    node.receiveShadow = true;
+                });
+                visual.holder?.removeFromParent();
+                visual.holder = holder;
+                visual.model = model;
+                this.group.add(holder);
+                this.showModel(spot.instanceId);
+            },
+            () => undefined,
+        );
     }
 
     /** The instance ids drawn as a model now, in placement order: for a spec and the probe. */
@@ -872,6 +933,8 @@ export class Home3dRoom {
         const material = this.surfaceMaterial(HOME_3D.fallback.floor, home3dOcclusionTexture(home3dFloorOcclusion(this.shell)));
         const mesh = new THREE.Mesh(new THREE.PlaneGeometry(floor.w, floor.d), material);
         mesh.name = 'home-3d-floor';
+        // The models' shadows fall on it where the preset draws a shadow map.
+        mesh.receiveShadow = true;
         mesh.rotation.x = -Math.PI / 2;
         mesh.position.set(floor.x, 0, floor.z);
         this.group.add(mesh);
@@ -893,6 +956,9 @@ export class Home3dRoom {
             plain,
         ]);
         back.name = 'home-3d-back-wall';
+        // Walls take the models' shadows and never cast one: the full-height
+        // left wall stands on the key light's side.
+        back.receiveShadow = true;
         back.position.set(floor.x, faceHeight / 2, wallZ - thickness / 2);
         this.group.add(back);
         this.paint(face, surface.art, floor.cells.w, surface.repeatY);
@@ -909,6 +975,7 @@ export class Home3dRoom {
         leftGeometry.addGroup(6, Infinity, 1);
         const leftWall = new THREE.Mesh(leftGeometry, [leftFace, plain]);
         leftWall.name = 'home-3d-left-wall';
+        leftWall.receiveShadow = true;
         const wallX = floor.x - floor.w / 2;
         leftWall.position.set(wallX - thickness / 2, faceHeight / 2, floor.z - thickness / 2);
         this.group.add(leftWall);

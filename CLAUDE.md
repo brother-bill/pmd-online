@@ -1003,9 +1003,10 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `software` row below Low, never a choice: doc 67 §9.2), and a model's tier file comes from
     `modelFileCandidates` (`model-tiers.ts`, the CDN's
     `models/manifest.json`, falling back DOWN). Tiers are derived with
-    `pnpm run models:tiers` (doc 67 §9.1). The camp reads it, and the
-    home reads it beside `ThreeQualitySettingService`; the Colosseum and
-    the lake still read only the old service.
+    `pnpm run models:tiers` (doc 67 §9.1). The camp and the home room read
+    it, both live (`setGraphics` / `setLimits`); only the camp measures for
+    Auto, and the room tells the store its GPU before its first frame. The
+    Colosseum and the lake still read only `ThreeQualitySettingService`.
   - **Renderer lifecycle:** `ThreeStage` (`shared/lib/three/three-stage.ts`,
     doc 67 §3.1): the `WebGLRenderer` behind a protected `createRenderer`
     seam, the RAF loop (dt clamped to 0.1 s, a throw to `onFrameError`),
