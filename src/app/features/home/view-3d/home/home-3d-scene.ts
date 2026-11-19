@@ -2,7 +2,14 @@ import * as THREE from 'three';
 
 import { HOME_3D, type Home3dQuality } from '../../../../shared/config/home-3d.config';
 import { ambientAtHour, homeStyleAmbient, type HomeStyleId } from '../../../../shared/config/home/home-style.config';
-import { LIGHT_TINT, type RoomLight, type RoomLightTint } from '../../../../shared/config/room-effects.config';
+import {
+    AMBIENCE_PARTICLE,
+    AMBIENCE_SCALE,
+    LIGHT_TINT,
+    type RoomAmbience,
+    type RoomLight,
+    type RoomLightTint,
+} from '../../../../shared/config/room-effects.config';
 import { furnitureLightStrength } from '../../lib/furniture-light-3d';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import { resolveRoomEffects } from '../../lib/room-effects';
@@ -19,11 +26,13 @@ import { PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
 import { PmdModelLibrary, type PmdModelLibraryDeps } from '../../../../shared/lib/three/pmd-model-library';
 import type { OrbitPose } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { PmdSpriteSheets } from '../../../../shared/lib/three/pmd-sprite-sheets';
+import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import { createStageRenderer, ThreeStage, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
 import type { Home3dArt } from './home-3d-art';
 import { Home3dCursor, type Home3dCursorState } from './home-3d-cursor';
+import { Home3dDigOutline, home3dAmbienceSpots, home3dRingRocks } from './home-3d-effects';
 import { Home3dLamps, home3dLampSources, type Home3dLampMode, type Home3dLampState } from './home-3d-lamps';
-import { home3dPieces, home3dPiecesOn, home3dShell } from './home-3d-layout';
+import { HOME_3D_WORLD_PER_PX, home3dPieces, home3dPiecesOn, home3dShell } from './home-3d-layout';
 import type { Home3dHouseLook } from './home-3d-house';
 import { Home3dPicker, type Home3dPick, type Home3dViewRect } from './home-3d-pick';
 import { home3dModelSpots } from './home-3d-models';
@@ -83,6 +92,23 @@ export interface Home3dSceneOptions {
      * piece is asked for as a model and every one stays its picture.
      */
     readonly models?: Omit<PmdModelLibraryDeps, 'resolveUrl' | 'textureSupport'>;
+    /**
+     * The 2D particle manifest's row for a short key, resolved as the 2D
+     * room resolves it (`ParticleLoaderService.sheet`), or null: the room's
+     * ambience plays that sheet. Absent, or null for the key (a sheet the
+     * manifest lacks, `snow` today), the room has no ambience and no error.
+     */
+    readonly particleSheet?: (shortKey: string) => ParticleFlipbookSheet | null;
+}
+
+/** What the room's effects draw now: for a spec and the probe. */
+export interface Home3dEffectsState {
+    /** The pieces a ring is rocking, by instance id. */
+    readonly rocking: readonly string[];
+    /** Is the dig-up target's outline drawn? */
+    readonly dig: boolean;
+    /** The ambience playing: its manifest key and how many emitters drew last frame; null with none. */
+    readonly ambience: { readonly key: string; readonly emitters: number } | null;
 }
 
 /** The residents' tint: none, the room's lights grade them as they grade the cards. */
@@ -170,6 +196,16 @@ export class Home3dScene {
     /** The share of the canvas's width, on the right, the room is framed clear of (`setFrameInset`). */
     private inset = 0;
     private reducedMotion: boolean;
+    /** This draw's rung pieces (`home3dRingRocks`): scratch, handed to the room. */
+    private readonly rocks = new Map<string, number>();
+    /** The dig-up carry's target, on the floor under the actors. */
+    private readonly digOutline = new Home3dDigOutline();
+    /**
+     * The room's ambience (doc 31 §2.2): which sheet over which room
+     * (`key`), and its flipbook once the sheet's picture is in. Null with
+     * none: no ambience named, no sheet for it, or Reduce Motion.
+     */
+    private ambience: { readonly key: string; readonly sheet: string; flipbook: ParticleFlipbook | null } | null = null;
     private disposed = false;
     /** The GPU's anisotropy cap, read once from the renderer (1 where it gives none, as a headless spec's). */
     private maxAnisotropy = 1;
@@ -208,7 +244,7 @@ export class Home3dScene {
 
             const { keyPosition } = HOME_3D.lighting;
             this.key.position.set(keyPosition.x, keyPosition.y, keyPosition.z);
-            this.stage.scene.add(this.ambient, this.key, this.lamps.group);
+            this.stage.scene.add(this.ambient, this.key, this.lamps.group, this.digOutline.mesh);
             const actorShadows = this.actors.shadowGroup;
             if (actorShadows) this.stage.scene.add(actorShadows);
             this.lamps.setMode(this.lampMode(this.stage.quality));
@@ -295,6 +331,8 @@ export class Home3dScene {
             this.room.sync(pieces);
             this.room.syncModels(home3dModelSpots(layout), this.modelSource);
             this.lamps.setSources(home3dLampSources(pieces));
+            // A rug, a swatch or a set that names an ambience changes it at once.
+            this.syncAmbience();
             // A rug or a set that names a light changes the room's at once.
             const light = this.roomLightOf(layout, this.room.shell.outdoors);
             if (light !== this.roomLight) {
@@ -539,6 +577,18 @@ export class Home3dScene {
 
     setReducedMotion(on: boolean): void {
         this.reducedMotion = on;
+        // Reduce Motion turns the ambience off, as 2D does, rather than freezing it.
+        this.syncAmbience();
+    }
+
+    /** The ring's rock, the dig outline and the ambience, as drawn now. */
+    effects(): Home3dEffectsState {
+        const ambience = this.ambience;
+        return {
+            rocking: this.disposed ? [] : this.room.rockingPieces(),
+            dig: this.digOutline.mesh.visible,
+            ambience: ambience ? { key: ambience.sheet, emitters: ambience.flipbook?.playing ?? 0 } : null,
+        };
     }
 
     frameCount(): number {
@@ -570,6 +620,8 @@ export class Home3dScene {
         this.disposed = true;
         this.actors.dispose();
         this.cursor.dispose();
+        this.clearAmbience();
+        this.digOutline.dispose();
         this.room.dispose();
         this.lamps.dispose();
         this.models?.dispose();
@@ -595,7 +647,54 @@ export class Home3dScene {
         this.lamps.setSources(home3dLampSources(pieces));
         this.roomLight = this.roomLightOf(layout, shell.outdoors);
         this.stage.scene.add(room.group);
+        this.syncAmbience();
         return room;
+    }
+
+    /**
+     * Play the room's ambience, as the 2D room does (`PlotScene.applyRoomAmbience`):
+     * the sheet its rows name (`resolveRoomEffects(...).ambience`,
+     * `AMBIENCE_PARTICLE`), at `AMBIENCE_SCALE`, looping over the 2D room's
+     * own emitter cells, all of it one draw (`ParticleFlipbook`). Idempotent:
+     * the same sheet over the same room keeps playing. Off under Reduce
+     * Motion; nothing, and no error, when the manifest has no such sheet or
+     * its picture never arrives.
+     */
+    private syncAmbience(): void {
+        if (this.disposed) return;
+        const layout = this.layout;
+        const ambience = this.reducedMotion ? undefined : resolveRoomEffects(layout).ambience;
+        const sheet = ambience ? this.options.particleSheet?.(AMBIENCE_PARTICLE[ambience]) ?? null : null;
+        const key = ambience && sheet ? `${sheet.key}@${layout.w}x${layout.h}` : null;
+        if (key === (this.ambience?.key ?? null)) return;
+        this.clearAmbience();
+        if (!ambience || !sheet || !key) return;
+        const playing: { readonly key: string; readonly sheet: string; flipbook: ParticleFlipbook | null } = { key, sheet: sheet.key, flipbook: null };
+        this.ambience = playing;
+        void this.textures.image(particleSheetPath(sheet)).then(
+            texture => {
+                if (this.disposed || this.ambience !== playing) return;
+                playing.flipbook = this.ambienceFlipbook(sheet, texture, ambience, layout);
+                this.stage.scene.add(playing.flipbook.mesh);
+            },
+            () => undefined,
+        );
+    }
+
+    private ambienceFlipbook(sheet: ParticleFlipbookSheet, texture: THREE.Texture, ambience: RoomAmbience, layout: RoomLayout): ParticleFlipbook {
+        const flipbook = new ParticleFlipbook(sheet, texture, {
+            name: 'home-3d-ambience',
+            worldPerPx: HOME_3D_WORLD_PER_PX * AMBIENCE_SCALE[ambience],
+            loop: true,
+            opacity: HOME_3D.effects.ambienceOpacity,
+        });
+        flipbook.setSpots(home3dAmbienceSpots(layout));
+        return flipbook;
+    }
+
+    private clearAmbience(): void {
+        this.ambience?.flipbook?.dispose();
+        this.ambience = null;
     }
 
     /** The pieces standing on the cursor's cells, and the one it snapped to. */
@@ -672,6 +771,16 @@ export class Home3dScene {
         this.lamps.step(nowMs, this.reducedMotion, this.pivot);
         // Cards face the view plane, at the camera's yaw (doc 56 §4).
         this.room.faceView(pose.az);
+        // A rung bell rocks about its feet across the screen (no rock under Reduce Motion).
+        this.room.setRocks(home3dRingRocks(roomFrame?.effects, nowMs, this.reducedMotion, this.rocks), pose.az);
+        // The dig-up carry's target, on the floor.
+        this.digOutline.set(this.layout, roomFrame?.dig);
+        // The ambience's frames, tinted by the room's light as 2D's overlay tints them.
+        const flipbook = this.ambience?.flipbook;
+        if (flipbook) {
+            flipbook.setTint(this.tint);
+            flipbook.step(nowMs);
+        }
         // One CSS px at the cursor's distance, so its lines keep their width at any zoom.
         const distance = this.camera.position.distanceTo(this.cursorAt);
         const worldPerPx = (2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) / this.cssHeight;

@@ -3,6 +3,7 @@ import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furn
 import { SWATCH_LIST, getSwatchDef, swatchRef } from '../../../shared/config/swatch-registry';
 import type { SwatchDef } from '../../../shared/config/swatch-registry';
 import {
+    AMBIENCE_EMITTERS,
     AMBIENCE_PARTICLE,
     LIGHT_TINT,
     MOOD_BEHAVIOUR,
@@ -11,7 +12,7 @@ import {
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
 import { getFurnitureSet } from '../config/furniture-sets.config';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
-import { resolveRoomEffects, roomEffectSources, sameRoomEffects } from './room-effects';
+import { ambienceEmitterCells, resolveRoomEffects, roomEffectSources, sameRoomEffects } from './room-effects';
 
 /**
  * What a room DOES, resolved (design doc 31 §2.2, ticket D3).
@@ -255,5 +256,23 @@ describe('the effects vocabulary is closed (doc 31 §2.2)', () => {
         expect(sameRoomEffects({ mood: 'cosy' }, { mood: 'cosy' })).toBe(true);
         expect(sameRoomEffects({ mood: 'cosy' }, { mood: 'lively' })).toBe(false);
         expect(sameRoomEffects({ mood: 'cosy' }, { mood: 'cosy', light: 'dawn' })).toBe(false);
+    });
+});
+
+describe('ambienceEmitterCells — one lattice for the 2D and the 3D room', () => {
+    it('walks the room on two coprime strides, over the floor rows only', () => {
+        // The cells `PlotScene.applyRoomAmbience` stood its emitters on before
+        // the lattice moved here, pinned so the 3D room's stay the same ones.
+        expect(ambienceEmitterCells({ w: 8, h: 6 })).toEqual([
+            { x: 1, y: 1 }, { x: 4, y: 1 }, { x: 7, y: 1 }, { x: 2, y: 1 }, { x: 5, y: 1 },
+        ]);
+        expect(ambienceEmitterCells({ w: 10, h: 9 })).toEqual([
+            { x: 1, y: 1 }, { x: 4, y: 6 }, { x: 7, y: 3 }, { x: 0, y: 8 }, { x: 3, y: 5 },
+        ]);
+        expect(ambienceEmitterCells({ w: 3, h: 4 })).toHaveLength(AMBIENCE_EMITTERS);
+    });
+
+    it('never divides by zero in a room one cell wide or one row deep', () => {
+        for (const cell of ambienceEmitterCells({ w: 1, h: 1 })) expect(cell).toEqual({ x: 0, y: 1 });
     });
 });

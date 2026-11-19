@@ -114,6 +114,17 @@ export class ParticleLoaderService {
     }
 
     /**
+     * The manifest's row for a short key, resolved as `resolveParticleKey`
+     * resolves it, or null when the manifest is not in yet or has no such
+     * sheet: what a three.js view plays (`ParticleFlipbook`), so a 3D room's
+     * ambience is the very sheet the 2D room's is.
+     */
+    sheet(shortKey: string): ParticleSheet | null {
+        const key = this.resolveParticleKey(shortKey);
+        return key ? this.manifest?.particles.find(p => p.key === key) ?? null : null;
+    }
+
+    /**
      * Resolve all particle keys matching a short key prefix.
      * For multi-part particles (e.g. "Petal_Dance" has _Back, _Flower_Pink, etc.)
      * returns all matching manifest keys so they can be played together.
