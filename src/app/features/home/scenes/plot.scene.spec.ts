@@ -469,6 +469,71 @@ describe('the outdoor plot and the camp 3D view', () => {
         expect(room.camp3dWalk.attachSource).not.toHaveBeenCalled();
     });
 
+    describe("the walker's input yaw (doc 77 §6, W1)", () => {
+        /** A camp whose 3D view is `open`, its camera at `yaw`; `others` is another scene's source holding it. */
+        function yawFixture(open: boolean, opts: { others?: boolean; roomScene?: boolean } = {}) {
+            const f = campFixture({ roomScene: opts.roomScene });
+            const player = { inputYaw: 0.25 };
+            const camp3dWalk = Object.assign(f.camp3dWalk, {
+                isOpen: () => open,
+                holdsOther: () => opts.others ?? false,
+                inputYaw: vi.fn(() => 0.4),
+            });
+            Object.assign(f.scene, { player });
+            const sync = () => Reflect.get(PlotScene.prototype, 'syncWalkerInputYaw').call(f.scene);
+            return { ...f, camp3dWalk, player, sync };
+        }
+
+        it('passes 0 with the view closed, whatever the walker held before', () => {
+            const f = yawFixture(false);
+            f.attach();
+            f.sync();
+            expect(f.player.inputYaw).toBe(0);
+            expect(f.camp3dWalk.inputYaw).not.toHaveBeenCalled();
+        });
+
+        it("passes 0 before it has attached anything, and while another scene's source holds the view", () => {
+            const unattached = yawFixture(true);
+            unattached.sync();
+            expect(unattached.player.inputYaw).toBe(0);
+            const replaced = yawFixture(true, { others: true });
+            replaced.attach();
+            replaced.sync();
+            expect(replaced.player.inputYaw).toBe(0);
+        });
+
+        it("passes the camera's azimuth while its own camp's view is open", () => {
+            const f = yawFixture(true);
+            f.attach();
+            f.sync();
+            expect(f.player.inputYaw).toBe(0.4);
+        });
+
+        it("passes it for a slot's lot camp too (attachLotCamp3d), and 0 again once that view closes", () => {
+            const open = { now: true };
+            const f = yawFixture(true, { roomScene: true });
+            Object.assign(f.camp3dWalk, { isOpen: () => open.now });
+            const camp = { terrainId: 'forest', painting: { key: 'below-forest', image: null, w: 640, h: 480 }, door: { x: 312, y: 200 } };
+            Object.assign(f.scene, {
+                lotView: () => ({ slot: 1, room: { id: 'exterior', w: 9, h: 9, placed: [] }, sold: true, operation: 0, camp }),
+                sceneLoading: { holdReveal: vi.fn() },
+            });
+            expect(Reflect.get(PlotScene.prototype, 'attachLotCamp3d').call(f.scene)).toBe(true);
+            f.sync();
+            expect(f.player.inputYaw).toBe(0.4);
+            open.now = false;
+            f.sync();
+            expect(f.player.inputYaw).toBe(0);
+        });
+
+        it('does nothing with no walker yet', () => {
+            const f = yawFixture(true);
+            Object.assign(f.scene, { player: undefined });
+            f.attach();
+            expect(() => f.sync()).not.toThrow();
+        });
+    });
+
     it('a second attach (an exit that was cancelled) replaces the first', () => {
         const f = campFixture();
         f.attach();

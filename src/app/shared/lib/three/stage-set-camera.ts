@@ -106,6 +106,14 @@ export class StageSetCamera {
         return { az: this.config.stops[this.playerStop], polar: this.config.pitch, dist: this.playerDist };
     }
 
+    /**
+     * The azimuth the last `step` drew, radians: the eased pose, mid-turn
+     * and under a cinematic too, so it is the camera the screen shows.
+     */
+    get azimuth(): number {
+        return this.pose.az;
+    }
+
     /** The player's stop, an index into `stops`. */
     get stop(): number {
         return this.playerStop;

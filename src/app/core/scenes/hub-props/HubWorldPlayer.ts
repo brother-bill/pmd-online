@@ -18,6 +18,7 @@ import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { PlayerLifetime } from '../../../shared/class/player-lifetime';
 import { fitWalkerBody } from '../../../shared/class/walker-body';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { turnWalkInput } from './walk-input-yaw';
 
 export class HubWorldPlayer {
     private readonly diagnosticVisit?: number;
@@ -264,6 +265,17 @@ export class HubWorldPlayer {
     public inputLocked = false;
 
     /**
+     * The azimuth (radians, `orbitPosition`'s) of a 3D camera drawing this
+     * walker, which each update turns the keys and the stick by
+     * (`turnWalkInput`), so up walks away from the camera as the screen
+     * shows it (doc 77 §6, W1). 0 leaves input grid-aligned: 2D, the 3D
+     * room, and the camp with its view down. It is this walker's own state,
+     * never a module flag; the plot sets it each frame from
+     * `Camp3dWalkService.inputYaw`.
+     */
+    public inputYaw = 0;
+
+    /**
      * DOM UI owns input (open dialog etc.) — Phaser reads key STATE, so a
      * dialog's preventDefault can't stop it; this hook can. Wired by the
      * scene to DialogService.hasOpenDialogs.
@@ -315,6 +327,14 @@ export class HubWorldPlayer {
             const stick = padVector(gamepad);
             this.velocity.x = stick.x;
             this.velocity.y = stick.y;
+        }
+
+        // A turned 3D camera (doc 77 §6, W1): up walks away from the lens.
+        // Before the clamp and the facing, so both read the turned vector.
+        if (this.inputYaw !== 0) {
+            const turned = turnWalkInput(this.velocity, this.inputYaw);
+            this.velocity.x = turned.x;
+            this.velocity.y = turned.y;
         }
 
         const aPressed = padButtonPressed(gamepad, LibGamepadButton.A);
