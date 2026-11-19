@@ -17,6 +17,7 @@ import { TouchDeviceService } from '../app/core/services/touch-device/touch-devi
 import type { Camp3dBench, Camp3dScene, Camp3dSceneOptions } from '../app/features/home/view-3d/camp/camp-3d-scene';
 import { CAMP_3D_HEIGHTFIELD, CAMP_3D_SCENE_FACTORY, Camp3dViewComponent } from '../app/features/home/view-3d/camp/camp-3d-view.component';
 import type { CampHeightfield } from '../app/features/home/view-3d/camp/camp-heightfield';
+import type { CampTimeBlend, CampTimeOfDay } from '../app/features/home/view-3d/camp/camp-time-of-day';
 import { SheetLoaderService } from '../app/core/services/sheet-loader/sheet-loader.service';
 import { StageSetCamera } from '../app/shared/lib/three/stage-set-camera';
 import {
@@ -50,7 +51,7 @@ export class FakeCamp3dScene {
     /** The GPU string the context tells: Auto's first input. A hardware GPU unless a spec says otherwise, so Auto benches as it does on a player's device. */
     readonly gpuRenderer: Mock<() => string> = vi.fn(() => this.gpu);
     readonly setReducedMotion: Mock<(on: boolean) => void> = vi.fn();
-    readonly setTimeOfDay: Mock<(time: string) => void> = vi.fn();
+    readonly setTimeOfDay: Mock<(time: CampTimeOfDay | CampTimeBlend) => void> = vi.fn();
     readonly dispose: Mock<() => void> = vi.fn();
     readonly bench = vi.fn(async (ms: number): Promise<Camp3dBench> => ({
         frames: Math.round(ms / 50), fps: 20, bufferPx: { width: 640, height: 360 }, drawCalls: 41,
@@ -59,6 +60,7 @@ export class FakeCamp3dScene {
     /** Where a plot px lands on the canvas: x as is, y lifted by 100 px a world unit. */
     readonly plotToCanvas = vi.fn((px: number, py: number, lift: number) => ({ x: px + 0.4, y: py - lift * 100 }));
     timeOfDay = 'golden';
+    timeBlend: CampTimeBlend = { day: 0, golden: 1, night: 0 };
     currentGraphics: GraphicsSettings = graphicsPreset('high');
     currentLimits: GraphicsLimits = DEFAULT_GRAPHICS_LIMITS;
     modelStats = (): PmdModelLibraryStats => ({ tier: this.currentGraphics.modelTier, files: [] });

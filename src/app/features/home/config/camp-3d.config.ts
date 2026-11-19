@@ -158,6 +158,24 @@ export const CAMP_3D = {
      * Colours are sRGB hex; azimuth is degrees from +x toward +z.
      * `actorTint` is the camp's own (the slice has no sprites): the actors'
      * billboards are unlit, so it is what dims a Pokémon at night.
+     *
+     * The rows are blended on the town's clock (`timeCurve`): colours mix in
+     * sRGB, so a half-way dusk is as deep as it looks half way, and the
+     * numbers (intensities, exposure, angles) mix linearly. At night the
+     * one directional light is the MOON: cool, high, its shadow softer and
+     * fainter (`shadow.moon`), and its rim (`rim`, `rimStrength`) on the
+     * foliage, the standing cards (`cardRim`) and the actors (`actorRim`).
+     *
+     * Graded for golden hour WARMER and dusk deeper (2026-11-18): golden's
+     * sun lower and more orange, its sky's horizon (the fog) a warm haze
+     * under a blue zenith, its bounce off the ground warmer; the night's
+     * moon higher and its rim stronger. Tone mapping stays ACES (reviewed
+     * on the same date against AgX and Neutral on the rows' own grass,
+     * dirt, sprite and sky: AgX grayed every row, value −0.1 and
+     * saturation −0.15 at the same exposure, so every biome would need a
+     * regrade; Neutral kept the authored sky but pushed the grass to
+     * saturation 0.83-0.93; ACES with the warmer golden row takes the
+     * golden horizon from a gray h212 s0.04 to a warm h34 s0.13).
      */
     look: {
         defaultTime: 'golden',
@@ -169,16 +187,17 @@ export const CAMP_3D = {
                 rim: 0xfff2d8, rimStrength: 0.25, actorTint: 0xffffff,
             },
             golden: {
-                sun: 0xffbe7c, sunIntensity: 3.3, elevationDeg: 27, azimuthDeg: 195,
-                hemiSky: 0xc2cbe6, hemiGround: 0x9a7a52, hemiIntensity: 1.7,
-                horizon: 0xc4ccd6, zenith: 0x86abd4, sunGlow: 0xffa860, exposure: 1.12,
-                rim: 0xffb070, rimStrength: 0.7, actorTint: 0xfff0e0,
+                sun: 0xffad62, sunIntensity: 3.4, elevationDeg: 24, azimuthDeg: 195,
+                hemiSky: 0xc8c4dc, hemiGround: 0xa87a4a, hemiIntensity: 1.7,
+                horizon: 0xe2c6a8, zenith: 0x7ea2d0, sunGlow: 0xffa050, exposure: 1.12,
+                rim: 0xffa860, rimStrength: 0.7, actorTint: 0xffe8d4,
             },
+            // The directional light is the moon here: cool, high, faint.
             night: {
-                sun: 0x8fa8ff, sunIntensity: 0.75, elevationDeg: 38, azimuthDeg: 150,
+                sun: 0x9db4ff, sunIntensity: 0.8, elevationDeg: 46, azimuthDeg: 150,
                 hemiSky: 0x2c3c6e, hemiGround: 0x161a22, hemiIntensity: 0.55,
                 horizon: 0x1a2440, zenith: 0x0b1430, sunGlow: 0x30406a, exposure: 1.25,
-                rim: 0x7890ff, rimStrength: 0.35, actorTint: 0x8c9ad0,
+                rim: 0x7890ff, rimStrength: 0.5, actorTint: 0x8c9ad0,
             },
         },
         /**
@@ -200,6 +219,12 @@ export const CAMP_3D = {
             halfExtent: 22,
             near: 1,
             far: 120,
+            /**
+             * The moon's shadow, on a tier with a shadow map: fainter and
+             * softer than the sun's, eased in with the night's share of the
+             * blend. Both are uniforms of the PCF filter: no new program.
+             */
+            moon: { radius: 7, intensity: 0.45 },
         },
         /** The sky dome: `mix(horizon, zenith, h^zenithPower)` plus the sun's glow. */
         sky: {
@@ -214,6 +239,15 @@ export const CAMP_3D = {
         fog: { nearCap: 26, nearOfDraw: 0.42, farOfDraw: 1.1 },
         /** The rim/back light on foliage: `rim × k × fresnel^power × albedo`. */
         rimPower: 2.4,
+        /**
+         * The same rim on what has no normals worth a fresnel: the edge of
+         * a sprite or a standing card that faces the light, one texel wide
+         * (`rimTexelStep`), at `rim × rimStrength × rimBacklight × k`. The
+         * actors' billboards add it to their colour as drawn; a card adds
+         * it as light, times its albedo.
+         */
+        actorRim: 1,
+        cardRim: 0.9,
     },
     /**
      * Wind (one vertex shader for every foliage material): the sway
@@ -412,15 +446,29 @@ export const CAMP_3D = {
         light: { main: 12, shadow: 0, ao: 0 },
     },
     /**
-     * The view (`Camp3dViewComponent`, B3D-10): the town's lighting phase
-     * (`lightingPhaseAtTime`) as the camp's time of day — dawn and night
-     * are the town's dark keyframes, evening and dusk its warm ones — and
-     * how often the view asks the clock again, in ms.
+     * The camp's time of day on the town's clock (`campTimeAtTime`,
+     * `camp-time-of-day.ts`): at each of the town's lighting keyframes
+     * (`BALANCE.lighting.keyframes`, by phase) the camp's light is this
+     * blend of its three rows, and between two keyframes it eases from one
+     * blend to the next on the town's own curve (`lightingSpanAtMinute`),
+     * the clock `Home3dScene`'s yard reads. So the sun warms through the
+     * afternoon into golden hour at the town's evening keyframe (16:00),
+     * deepens through dusk (19:00, mostly the night already) and is the
+     * moon by the town's night (21:00); dawn (05:00) is still the night,
+     * and the morning (07:00) carries some of golden hour's warmth into the
+     * day. A blend costs uniforms only; the foliage's billboards are baked
+     * again only when the nearest row changes (three times a day). The
+     * view reads the clock every `timeCheckMs`.
      */
-    phaseTimes: {
-        dawn: 'night', morning: 'day', day: 'day', evening: 'golden', dusk: 'golden', night: 'night',
+    timeCurve: {
+        dawn: { day: 0, golden: 0, night: 1 },
+        morning: { day: 0.6, golden: 0.4, night: 0 },
+        day: { day: 1, golden: 0, night: 0 },
+        evening: { day: 0, golden: 1, night: 0 },
+        dusk: { day: 0, golden: 0.4, night: 0.6 },
+        night: { day: 0, golden: 0, night: 1 },
     },
-    phaseCheckMs: 5_000,
+    timeCheckMs: 1_000,
     /**
      * The chips the view floats over the canvas, world units over the
      * ground: a chat line over a speaker's head (the room's

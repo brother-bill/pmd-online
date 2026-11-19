@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { inProcessTimezone } from '../../../../testing/civil-time';
 import { BALANCE } from '../../config/balance.config';
-import { LIGHTING_PHASES, emissionForDusk, lightingAtMinute, lightingAtTime, lightingPhaseAtMinute, lightingPhaseAtTime } from './lighting-clock';
+import { LIGHTING_PHASES, emissionForDusk, lightingAtMinute, lightingAtTime, lightingPhaseAtMinute, lightingPhaseAtTime, lightingSpanAtMinute } from './lighting-clock';
 
 describe('outdoor civil clock', () => {
     it('reads the injected instant in New York time, including seconds, rather than a gameplay counter', () => {
@@ -95,5 +95,27 @@ describe('outdoor civil clock', () => {
             const instant = new Date('2026-07-16T01:30:00Z');
             inProcessTimezone('Asia/Tokyo', instant, () => expect(lightingPhaseAtTime(instant)).toBe('night'));
         });
+    });
+});
+
+describe('lightingSpanAtMinute', () => {
+    it('is the span the frame eases through: its keyframes, and the duskMix between them', () => {
+        const frames = BALANCE.lighting.keyframes;
+        for (let minute = 0; minute < 24 * 60; minute += 17) {
+            const { from, to, mix } = lightingSpanAtMinute(minute);
+            expect(to).toBe((from + 1) % frames.length);
+            expect(lightingPhaseAtMinute(minute)).toBe(frames[from].phase);
+            expect(mix).toBeGreaterThanOrEqual(0);
+            expect(mix).toBeLessThanOrEqual(1);
+            const dusk = frames[from].dusk + (frames[to].dusk - frames[from].dusk) * mix;
+            expect(lightingAtMinute(minute).duskMix, `minute ${minute}`).toBeCloseTo(dusk, 9);
+        }
+    });
+
+    it('is cyclic, and starts each span at 0', () => {
+        expect(lightingSpanAtMinute(-1)).toEqual(lightingSpanAtMinute(1439));
+        for (const [index, frame] of BALANCE.lighting.keyframes.entries()) {
+            expect(lightingSpanAtMinute(frame.minute)).toEqual({ from: index, to: (index + 1) % BALANCE.lighting.keyframes.length, mix: 0 });
+        }
     });
 });

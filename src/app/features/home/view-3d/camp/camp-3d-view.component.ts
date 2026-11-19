@@ -42,7 +42,6 @@ import { getTerrain, type TerrainId } from '../../../../shared/config/terrain-re
 import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas-text/ink-bounds';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
-import { lightingPhaseAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { qualityOfPreset, type GraphicsQuality } from '../../../../shared/lib/graphics/graphics-settings';
 import { previewModelRegistry, storedModelPreview } from '../../../../shared/lib/three/model-preview';
@@ -57,7 +56,7 @@ import {
     camp3dCameraRoutes,
     type Camp3dCameraCommand,
 } from './camp-3d-input';
-import type { CampTimeOfDay } from './camp-3d-look';
+import { campTimeAtTime, campTimeBlend, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
 import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import type { CampHeightfield } from './camp-heightfield';
 import { campHeightmapUrl, loadCampHeightfield } from './camp-heightmap';
@@ -283,7 +282,7 @@ export class Camp3dViewComponent {
     /** The last `framed` call's time, ms, for the controls' step. */
     private lastStepMs = 0;
     /** When the time of day was last read off the town's clock, ms. */
-    private phaseCheckedMs = -Infinity;
+    private timeCheckedMs = -Infinity;
 
     /** The camp's facts, read once as the view opens: what the scene builds and the canvas is named after. */
     private readonly facts: PlotFacts | null = this.walk.plotFacts();
@@ -531,11 +530,10 @@ export class Camp3dViewComponent {
     /** A probe's pinned time of day (`camp3d.setTimeOfDay`), for screenshots at one light; null follows the town. */
     private pinnedTime: CampTimeOfDay | null = null;
 
-    /** The town's lighting phase now, as the camp's time of day. */
-    private timeOfDay(): CampTimeOfDay {
-        if (this.pinnedTime) return this.pinnedTime;
-        const phase = lightingPhaseAtTime(this.townLighting.now(), this.townLighting.profile({}));
-        return CAMP_3D.phaseTimes[phase];
+    /** The town's clock now, as the camp's blend of its three rows (`campTimeAtTime`); a probe's pin is that row whole. */
+    private timeOfDay(): CampTimeBlend {
+        if (this.pinnedTime) return campTimeBlend(this.pinnedTime);
+        return campTimeAtTime(this.townLighting.now(), this.townLighting.profile({}));
     }
 
     /**
@@ -553,8 +551,8 @@ export class Camp3dViewComponent {
         const driving = this.driving();
         const triggersFree = driving && home3dTriggersFree(this.host.nativeElement.ownerDocument.activeElement);
         this.controls?.step(dt, driving ? activeGamepad() : null, triggersFree);
-        if (now - this.phaseCheckedMs >= CAMP_3D.phaseCheckMs) {
-            this.phaseCheckedMs = now;
+        if (now - this.timeCheckedMs >= CAMP_3D.timeCheckMs) {
+            this.timeCheckedMs = now;
             scene.setTimeOfDay(this.timeOfDay());
         }
         const frame = this.walk.plotFrame();
@@ -704,6 +702,8 @@ export class Camp3dViewComponent {
                 interrupted: this.interrupted,
                 terrain: this.facts?.terrainId ?? null,
                 timeOfDay: this.scene?.timeOfDay ?? null,
+                /** How much of each row the light is: the town clock's blend, or a pin's row whole. */
+                timeBlend: this.scene?.timeBlend ?? null,
                 camera: this.scene?.cameraState() ?? null,
                 stop: this.scene?.stageCamera.stop ?? null,
                 dist: this.scene?.stageCamera.goal.dist ?? null,

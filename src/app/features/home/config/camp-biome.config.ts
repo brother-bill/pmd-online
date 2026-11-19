@@ -315,10 +315,11 @@ const CAVESTOP: CampBiome = {
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
-        // A cooler, deeper sky over the hollow and a darker bounce off the rock.
+        // A cooler, deeper sky over the hollow and a darker bounce off the
+        // rock; golden hour warm, but grayer than the Forest's over the slate.
         times: {
             day: { ...CAMP_3D.look.times.day, hemiGround: 0x6e6a58, horizon: 0xbcd0d4, zenith: 0x5f93cf },
-            golden: { ...CAMP_3D.look.times.golden, hemiGround: 0x7a6a50, horizon: 0xc0c6cc },
+            golden: { ...CAMP_3D.look.times.golden, hemiGround: 0x8a7050, horizon: 0xd4c6b8 },
             night: CAMP_3D.look.times.night,
         },
         fog: CAMP_3D.look.fog,
@@ -399,10 +400,11 @@ const SPRING: CampBiome = {
         glowRadius: 1.6,
     },
     look: {
-        // Cool and misty: a blue-green bounce off the teal, a paler horizon, the fog closer.
+        // Cool and misty: a blue-green bounce off the teal, a paler horizon,
+        // the fog closer; golden hour a pale warm mist, still green underfoot.
         times: {
             day: { ...CAMP_3D.look.times.day, hemiSky: 0xc2dcec, hemiGround: 0x4e6a5c, horizon: 0xbcd6da, zenith: 0x5e98c8 },
-            golden: { ...CAMP_3D.look.times.golden, hemiGround: 0x5e6650, horizon: 0xc2cccc },
+            golden: { ...CAMP_3D.look.times.golden, hemiGround: 0x6a6a4e, horizon: 0xd0c6b4 },
             night: { ...CAMP_3D.look.times.night, hemiGround: 0x14222a, horizon: 0x16283c },
         },
         fog: { nearCap: 16, nearOfDraw: 0.3, farOfDraw: 0.95 },
@@ -483,7 +485,7 @@ const SNOW: CampBiome = {
     look: {
         // Cold and bright: a white sun, a strong blue bounce off the snow,
         // the exposure held down so the field keeps its shading; at night a
-        // brighter, bluer moon on the snow.
+        // brighter, bluer moon on the snow. Golden hour is a rose alpenglow.
         times: {
             day: {
                 ...CAMP_3D.look.times.day,
@@ -493,8 +495,8 @@ const SNOW: CampBiome = {
             },
             golden: {
                 ...CAMP_3D.look.times.golden,
-                sun: 0xffc896, sunIntensity: 2.9,
-                hemiSky: 0xc4cce6, hemiGround: 0x9e98a8, horizon: 0xe0d0d0, zenith: 0x7f9ed0, exposure: 0.92,
+                sun: 0xffba84, sunIntensity: 2.9,
+                hemiSky: 0xc4cce6, hemiGround: 0xaa96a0, horizon: 0xecc8bc, zenith: 0x7f9ed0, exposure: 0.92,
             },
             night: {
                 ...CAMP_3D.look.times.night,
@@ -766,10 +768,11 @@ const CANYON: CampBiome = {
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
-        // A warm dry light, a pale hot sky.
+        // A warm dry light, a pale hot sky; golden hour the reddest of the
+        // camps, its bounce off the sandstone.
         times: {
             day: { ...CAMP_3D.look.times.day, horizon: 0xf0e2c4, zenith: 0x6a9ad8 },
-            golden: CAMP_3D.look.times.golden,
+            golden: { ...CAMP_3D.look.times.golden, sun: 0xffa458, hemiGround: 0xb47a48, horizon: 0xeec09a },
             night: CAMP_3D.look.times.night,
         },
         fog: CAMP_3D.look.fog,

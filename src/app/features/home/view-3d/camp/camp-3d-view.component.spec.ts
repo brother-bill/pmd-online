@@ -10,6 +10,7 @@ import { campTestField } from '../../../../../testing/camp-3d-field';
 import { campFrame, destroyCamp3dView, renderCamp3dView, type Camp3dViewRig } from '../../../../../testing/camp-3d-view-harness';
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
 import { View3dTouchService } from '../../../../core/services/touch-device/view-3d-touch.service';
+import { campTimeAtMinute, type CampTimeBlend } from './camp-time-of-day';
 
 /**
  * The camp's 3D view (ticket #3303, B3D-10): its mount in place over a
@@ -88,10 +89,10 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(rig.el.querySelector('[role="status"]')?.textContent?.trim()).toBe('');
         });
 
-        it('takes the town\'s lighting phase as the camp\'s time of day', async () => {
+        it('takes the town\'s clock as the camp\'s time of day: at 22:00 the night row whole', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), phaseHour: 22 });
             await rig.settle();
-            expect(rig.scene().options.timeOfDay).toBe(CAMP_3D.phaseTimes.night);
+            expect(rig.scene().options.timeOfDay).toEqual({ day: 0, golden: 0, night: 1 });
         });
 
         it('on the way out disposes the scene and wakes Phaser BEFORE it reports itself gone', async () => {
@@ -203,7 +204,12 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig.draw();
             rig.draw();
             expect(rig.scene().setTimeOfDay).toHaveBeenCalledOnce();
-            expect(rig.scene().setTimeOfDay).toHaveBeenCalledWith(CAMP_3D.phaseTimes.day);
+            // Noon on the town's clock: the day row, warming toward golden hour on the town's curve.
+            const blend = rig.scene().setTimeOfDay.mock.calls[0][0] as CampTimeBlend;
+            expect(blend).toEqual(campTimeAtMinute(12 * 60));
+            expect(blend.day).toBeGreaterThan(0.75);
+            expect(blend.golden).toBeGreaterThan(0.1);
+            expect(blend.night).toBe(0);
         });
     });
 

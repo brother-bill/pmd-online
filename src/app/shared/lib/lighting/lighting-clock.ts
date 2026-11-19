@@ -53,21 +53,39 @@ export function lightingPhaseAtTime(time: Date, profile: LightingProfile = {}): 
     return lightingPhaseAtMinute(gameCivilMinutes(time), profile);
 }
 
+/** Where in the day `lightingAtMinute` is: the keyframe it eases from, the next one, and the eased share between them. */
+export interface LightingSpan {
+    readonly from: number;
+    readonly to: number;
+    readonly mix: number;
+}
+
+/**
+ * The span `lightingAtMinute` reads at `minute` (fractional civil minutes,
+ * cyclic): indices into `BALANCE.lighting.keyframes` and the eased mix
+ * (`lightingEase`). A view with keyframes of its own (the camp's 3D look)
+ * eases on this same curve, so it can never run ahead of the town's sky.
+ */
+export function lightingSpanAtMinute(minute: number): LightingSpan {
+    const day = 24 * 60;
+    const local = cyclicMinute(Number.isFinite(minute) ? minute : 0);
+    const frames = tuning.keyframes;
+    const from = keyframeIndexAt(local);
+    const to = (from + 1) % frames.length;
+    const duration = (frames[to].minute - frames[from].minute + day) % day;
+    const elapsed = (local - frames[from].minute + day) % day;
+    return { from, to, mix: lightingEase(elapsed / duration) };
+}
+
 /** Pure: fractional civil minutes (New York, via `lightingAtTime`), cyclic even for negative/overflow input. */
 export function lightingAtMinute(minute: number, profile: LightingProfile = {}, timeMs = 0): LightingFrame {
     if (profile.alwaysDaytime || !Number.isFinite(minute)) {
         return { tint: 0xffffff, duskMix: 0, nightStrength: 0, emissiveStrength: 0,
             shadow: { x: 0, y: 0 }, lightModulation: 1 };
     }
-    const day = 24 * 60;
-    const local = cyclicMinute(minute);
-    const frames = tuning.keyframes;
-    const index = keyframeIndexAt(local);
-    const from = frames[index];
-    const to = frames[(index + 1) % frames.length];
-    const duration = (to.minute - from.minute + day) % day;
-    const elapsed = (local - from.minute + day) % day;
-    const mix = lightingEase(elapsed / duration);
+    const { from: fromIndex, to: toIndex, mix } = lightingSpanAtMinute(minute);
+    const from = tuning.keyframes[fromIndex];
+    const to = tuning.keyframes[toIndex];
     const lerp = (a: number, b: number): number => a + (b - a) * mix;
     const duskMix = lerp(from.dusk, to.dusk);
     const glow = tuning.glow;

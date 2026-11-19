@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { CAMP_TIMES, CampLook, fogRange, sunDirection } from './camp-3d-look';
+import { CampLook, fogRange, sunDirection } from './camp-3d-look';
+import { CAMP_TIMES } from './camp-time-of-day';
 import { foliageUniforms } from './camp-3d-materials';
 
 /** The camp's light, sky and air (ticket #3338): the slice's values per time of day. */
@@ -52,18 +53,81 @@ describe('CampLook', () => {
             expect(look.hemi.groundColor.getHex()).toBe(new THREE.Color(t.hemiGround).getHex());
             expect(look.hemi.intensity).toBe(t.hemiIntensity);
             expect(look.fog.color.getHex()).toBe(new THREE.Color(t.horizon).getHex());
-            expect(look.exposure).toBe(t.exposure);
-            expect(look.night).toBe(time === 'night');
+            expect(look.exposure).toBeCloseTo(t.exposure, 9);
+            expect(look.nightShare).toBe(time === 'night' ? 1 : 0);
+            expect(look.time).toBe(time);
+            expect(look.actorTint.getHex()).toBe(new THREE.Color(t.actorTint).getHex());
+            const dir = sunDirection(t.elevationDeg, t.azimuthDeg);
+            expect(look.sunDir.distanceTo(dir)).toBeLessThan(1e-9);
         }
         look.setTime('golden');
         expect(uniforms.uRim.value.getHex()).toBe(new THREE.Color(CAMP_3D.look.times.golden.rim).getHex());
         look.dispose();
     });
 
+    it('blends the rows: colours in sRGB, numbers linearly, the light\'s direction between the two', () => {
+        const look = new CampLook(new THREE.Scene(), foliageUniforms());
+        const { golden, night } = CAMP_3D.look.times;
+        look.setTime({ day: 0, golden: 0.5, night: 0.5 });
+        // The nearest of a tie is the earlier row: the billboards stay baked under golden hour.
+        expect(look.time).toBe('golden');
+        expect(look.sun.intensity).toBeCloseTo((golden.sunIntensity + night.sunIntensity) / 2, 9);
+        expect(look.exposure).toBeCloseTo((golden.exposure + night.exposure) / 2, 9);
+        // Half way in sRGB is darker than half way in linear light: dusk reads as deep as it looks.
+        const [r, g, b] = [16, 8, 0].map(shift => (((golden.horizon >> shift) & 255) + ((night.horizon >> shift) & 255)) / 2 / 255);
+        const half = new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
+        expect(look.fog.color.r).toBeCloseTo(half.r, 6);
+        expect(look.fog.color.g).toBeCloseTo(half.g, 6);
+        expect(look.fog.color.b).toBeCloseTo(half.b, 6);
+        const linearHalf = new THREE.Color(golden.horizon).lerp(new THREE.Color(night.horizon), 0.5);
+        expect(look.fog.color.r).toBeLessThan(linearHalf.r);
+        expect(look.sunDir.length()).toBeCloseTo(1, 9);
+        const toGolden = look.sunDir.angleTo(sunDirection(golden.elevationDeg, golden.azimuthDeg));
+        const toNight = look.sunDir.angleTo(sunDirection(night.elevationDeg, night.azimuthDeg));
+        expect(toGolden).toBeCloseTo(toNight, 6);
+        expect(toGolden).toBeGreaterThan(0.01);
+        look.dispose();
+    });
+
+    it('makes the night\'s light a moon: cool and high, its shadow softer and fainter, its rim on the foliage', () => {
+        const uniforms = foliageUniforms();
+        const look = new CampLook(new THREE.Scene(), uniforms);
+        const { shadow, times } = CAMP_3D.look;
+        look.setTime('night');
+        expect(look.sun.color.b).toBeGreaterThan(look.sun.color.r);
+        expect(times.night.elevationDeg).toBeGreaterThan(times.golden.elevationDeg);
+        expect(look.sun.shadow.radius).toBe(shadow.moon.radius);
+        expect(look.sun.shadow.intensity).toBe(shadow.moon.intensity);
+        expect(shadow.moon.radius).toBeGreaterThan(shadow.radius);
+        expect(shadow.moon.intensity).toBeLessThan(shadow.intensity);
+        const rim = uniforms.uRim.value;
+        expect(rim.b).toBeGreaterThan(rim.r);
+        expect(rim.b).toBeCloseTo(new THREE.Color(times.night.rim).b * times.night.rimStrength / times.golden.rimStrength, 6);
+        // Half way into the night, half the moon's softness.
+        look.setTime({ day: 0, golden: 0.5, night: 0.5 });
+        expect(look.sun.shadow.radius).toBeCloseTo((shadow.radius + shadow.moon.radius) / 2, 9);
+        look.dispose();
+    });
+
+    it('measures the mean light a round tree takes: half the sky and ground, a quarter of the sun', () => {
+        const look = new CampLook(new THREE.Scene(), foliageUniforms());
+        look.setTime('day');
+        const day = look.meanLight();
+        const t = CAMP_3D.look.times.day;
+        const expected = new THREE.Color(t.hemiSky).add(new THREE.Color(t.hemiGround)).multiplyScalar(0.5 * t.hemiIntensity)
+            .add(new THREE.Color(t.sun).multiplyScalar(0.25 * t.sunIntensity));
+        expect(day.r).toBeCloseTo(expected.r, 6);
+        look.setTime('night');
+        expect(look.meanLight().r).toBeLessThan(day.r * 0.2);
+        look.dispose();
+    });
+
     it('carries the slice\'s shadow settings, and a map only when asked', () => {
         const look = new CampLook(new THREE.Scene(), foliageUniforms());
         const { shadow } = look.sun;
-        expect([shadow.radius, shadow.intensity, shadow.bias, shadow.normalBias]).toEqual([4, 0.72, -0.0004, 0.04]);
+        expect([shadow.bias, shadow.normalBias]).toEqual([-0.0004, 0.04]);
+        // Golden hour's sun: the slice's PCF radius and darkness.
+        expect([shadow.radius, shadow.intensity]).toEqual([4, 0.72]);
         const camera = shadow.camera as THREE.OrthographicCamera;
         expect([camera.left, camera.right, camera.top, camera.bottom]).toEqual([-22, 22, 22, -22]);
         expect(look.sun.castShadow).toBe(false);

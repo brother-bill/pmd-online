@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-import type { CampBiomeLightColumn, CampBiomeTimeOfDay } from '../../config/camp-biome.config';
+import type { CampBiomeLightColumn } from '../../config/camp-biome.config';
+import { mixByTime, type CampTimeBlend } from './camp-time-of-day';
 
 /**
  * A shaft of light standing on the camp (doc 67 §14.3: the Spring's, from
@@ -79,9 +80,9 @@ export class CampLightColumn {
         this.mesh.receiveShadow = false;
     }
 
-    /** The shaft is brighter in the dark: its strength per time of day. */
-    setTime(time: CampBiomeTimeOfDay): void {
-        this.mesh.material.uniforms['uStrength'].value = this.config.strength[time];
+    /** The shaft is brighter in the dark: its strength per time of day, mixed by the blend. */
+    setTime(blend: CampTimeBlend): void {
+        this.mesh.material.uniforms['uStrength'].value = mixByTime(this.config.strength, blend);
     }
 
     /** Its shimmer's clock; reduced motion holds it at 0. */

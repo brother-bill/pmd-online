@@ -36,7 +36,8 @@ import {
 import { home3dPieceMesh, liftCardNormals, LOT_SIGN_TINT, type Home3dTextureSource } from '../home/home-3d-room';
 import { CampFire } from './camp-3d-fire';
 import { dressFlowerModel, type PetalsMaterialSource } from './camp-3d-flower';
-import type { CampTimeOfDay } from './camp-3d-look';
+import { rimCard, type CardRimUniforms } from './camp-3d-materials';
+import type { CampTimeBlend, CampTimeOfDay } from './camp-time-of-day';
 import type { CampHeightfield } from './camp-heightfield';
 
 /**
@@ -219,6 +220,8 @@ export interface Camp3dPropsOptions {
     readonly defs?: Home3dDefLookup;
     /** The model library; absent, every slot stays its placeholder. */
     readonly models?: Camp3dModelSource;
+    /** The scene's rim on its standing cards (`rimCard`); absent, the cards take none. */
+    readonly rim?: CardRimUniforms;
 }
 
 /** What the props drew, for a spec and the probe. */
@@ -352,6 +355,7 @@ export class Camp3dProps {
             if (flower) this.dressFlower(mesh, flower);
             if (piece.kind === 'card' || piece.kind === 'turnaround') {
                 liftCardNormals(mesh.geometry);
+                this.rimCard(mesh);
                 this.cards.push(mesh);
             }
             this.pieces.push(mesh);
@@ -409,10 +413,17 @@ export class Camp3dProps {
             // the Snow).
             this.signMesh = home3dPieceMesh(camp3dSignCard(facts.sign, field), home3dLotSignArt(), textures, alive, { lit: true });
             liftCardNormals(this.signMesh.geometry);
+            this.rimCard(this.signMesh);
             this.signMesh.name = 'camp-3d-sign';
             this.cards.push(this.signMesh);
             this.group.add(this.signMesh);
         }
+    }
+
+    /** A lit standing card takes the scene's rim on its picture's lit edge (`rimCard`). */
+    private rimCard(mesh: THREE.Mesh): void {
+        const material = mesh.material;
+        if (this.options.rim && material instanceof THREE.MeshLambertMaterial) rimCard(material, this.options.rim, mesh.scale.x);
     }
 
     /** Turn every card and the sign to the view plane, at the camera's yaw (the room's `faceView`). */
@@ -465,7 +476,7 @@ export class Camp3dProps {
         return changed;
     }
 
-    setFireTime(time: CampTimeOfDay): void {
+    setFireTime(time: CampTimeOfDay | CampTimeBlend): void {
         for (const fire of this.fires) fire.setTimeOfDay(time);
     }
 
@@ -713,6 +724,7 @@ export class Camp3dProps {
         geometry.translate(0, 0.5, 0);
         liftCardNormals(geometry);
         const mesh = new THREE.Mesh(geometry, material);
+        this.rimCard(mesh);
         mesh.name = `camp-3d-pickup:${pickup.id}`;
         mesh.userData['pickup'] = pickup.id;
         mesh.userData['itemId'] = pickup.itemId;

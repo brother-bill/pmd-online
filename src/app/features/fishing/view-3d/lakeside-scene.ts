@@ -8,9 +8,8 @@ import {
     LAKE_FLYER_ANIMATIONS,
 } from '../../../shared/config/sprite-animation-sets';
 import type { LakePhase, TacklePose } from './lake-reel';
-import { PmdBillboard, type BillboardView } from '../../../shared/lib/three/pmd-billboard';
+import { aimBillboardRim, PmdBillboard, type BillboardView } from '../../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets } from '../../../shared/lib/three/pmd-sprite-sheets';
-import { rimBacklight, rimTexelStep } from '../../../shared/lib/three/pmd-billboard-math';
 import { orbitPosition } from '../../../shared/lib/three/orbit-placement';
 import { webglGpuRenderer } from '../../../shared/lib/three/three-stage';
 import { type LakeBench, summariseBench } from './lake-bench';
@@ -236,9 +235,6 @@ export class LakesideScene {
     private farBankMaterial: THREE.MeshLambertMaterial | null = null;
     /** The rim's colour and step, handed to the billboards each frame. */
     private readonly rim = { color: new THREE.Color(), step: new THREE.Vector2(0, 1) };
-    private readonly camRight = new THREE.Vector3();
-    private readonly camUp = new THREE.Vector3();
-    private readonly camBack = new THREE.Vector3();
     private reducedMotion: boolean;
 
     private readonly pivot: THREE.Vector3;
@@ -742,13 +738,7 @@ export class LakesideScene {
      */
     private aimRim(): void {
         const p = this.palette;
-        this.camera.updateMatrixWorld();
-        this.camera.matrixWorld.extractBasis(this.camRight, this.camUp, this.camBack);
-        const step = rimTexelStep(p.lightDir.dot(this.camRight), p.lightDir.dot(this.camUp));
-        this.rim.step.set(step.x, step.y);
-        // The basis' z points back at the viewer: a light behind the sprite is against it.
-        const backness = -p.lightDir.dot(this.camBack);
-        this.rim.color.copy(p.rim).multiplyScalar(p.rimStrength * rimBacklight(backness));
+        aimBillboardRim(this.rim, p.lightDir, this.camera, p.rim, p.rimStrength);
     }
 
     private applyPalette(): void {

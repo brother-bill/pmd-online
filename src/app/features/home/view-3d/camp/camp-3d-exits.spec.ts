@@ -68,6 +68,17 @@ describe('CampExits', () => {
         expect(exits.beacons).toHaveLength(0);
     });
 
+    it('brightens its shaft with the dark, by the time of day\'s blend', () => {
+        const exits = new CampExits(world, [ROAD_HOME]);
+        const { strength } = CAMP_3D.exit.beacon;
+        const shaft = () => exits.beacons[0].mesh.material.uniforms['uStrength'].value as number;
+        exits.setTime({ day: 0, golden: 0, night: 1 });
+        expect(shaft()).toBeCloseTo(strength.night, 9);
+        exits.setTime({ day: 0.5, golden: 0, night: 0.5 });
+        expect(shaft()).toBeCloseTo((strength.day + strength.night) / 2, 9);
+        exits.dispose();
+    });
+
     it('draws nothing on a camp with no road of its own (a friend plot\'s lot view)', () => {
         const exits = new CampExits(world, []);
         expect(exits.group.children).toHaveLength(0);
