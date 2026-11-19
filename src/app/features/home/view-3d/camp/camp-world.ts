@@ -60,6 +60,22 @@ export interface CampWaterBody {
  */
 export const POOL_SHORE_BAND = 0.15;
 
+/**
+ * What the ground is at a point (`CampWorld.groundPaint`), for the ground
+ * shader's detail: each surface takes its own grain, and the dirt's edge is
+ * made crisp. Grass is whatever is left.
+ */
+export interface CampSurface {
+    /** The bare-dirt weight (`dirtWeight`), 0..1, under every later layer: the edge the shader sharpens. */
+    dirt: number;
+    /** Rock's share of the final colour: steep ground, a drop's face, laid stone. */
+    rock: number;
+    /** The west pond's sandy ring's share. */
+    sand: number;
+    /** The mud's share, under the water. */
+    mud: number;
+}
+
 /** The world rows of a camp's biome (`camp-biome.config.ts`): the Forest's are `CAMP_3D.world`. */
 export type CampWorldConfig = CampBiome['world'];
 
@@ -106,6 +122,14 @@ export interface CampWorld {
     walkHeightAt(x: number, z: number): number;
     /** The ground's colour at a point, given its slope (1 − normal.y). Linear, into `out`. */
     groundColour(x: number, z: number, slope: number, out: THREE.Color): THREE.Color;
+    /**
+     * The ground's colour at a point split for the ground's shader
+     * (`camp-3d-ground.ts`): `bare` with none of the dirt, `dirt` with all
+     * of it, and what lies there by share. `groundColour` is exactly
+     * `bare.lerp(dirt, surface.dirt)`, every later layer being a mix or a
+     * scale, so the shader can move the dirt's edge and nothing else.
+     */
+    groundPaint(x: number, z: number, slope: number, bare: THREE.Color, dirt: THREE.Color, surface: CampSurface): void;
     /** The grass's colour at a point (the tufts take it too). Linear, into `out`. */
     grassColour(x: number, z: number, out: THREE.Color): THREE.Color;
 }
@@ -352,32 +376,72 @@ export function campWorld(
         x: m.x * worldPerPx, z: m.y * worldPerPx, r: m.r * worldPerPx, colour: new THREE.Color(m.colour), rim: new THREE.Color(m.rim),
     }));
 
-    const groundColour = (x: number, z: number, slope: number, out: THREE.Color): THREE.Color => {
+    /**
+     * The ground's colour into `out`; with `dirtOut`, `out` takes none of the
+     * dirt and `dirtOut` all of it (the same layers over both), and with
+     * `surface`, the shares are written there.
+     */
+    const paintGround = (
+        x: number, z: number, slope: number, out: THREE.Color, dirtOut: THREE.Color | null, surface: CampSurface | null,
+    ): void => {
         const [lx, lz] = local(x, z);
+        const dirt = dirtWeight(x, z);
         grassColour(x, z, out);
         tmp.copy(colours.dirtA).lerp(colours.dirtB, smoothstep(-0.3, 0.5, fbm(lx * 0.5, lz * 0.5, 3)));
-        out.lerp(tmp, dirtWeight(x, z));
-        out.lerp(colours.rock, smoothstep(config.rockSlope, config.rockSlope + 0.18, slope + fbm(lx * 0.3, lz * 0.3, 2) * 0.08) * 0.85);
+        if (dirtOut) dirtOut.copy(tmp);
+        else out.lerp(tmp, dirt);
+        if (surface) {
+            surface.dirt = dirt;
+            surface.rock = 0;
+            surface.sand = 0;
+            surface.mud = 0;
+        }
+        /** One more layer of `colour` over what is there, `w` of it, counted as `kind`. */
+        const layer = (colour: THREE.Color, w: number, kind: 'rock' | 'sand' | 'mud'): void => {
+            if (w <= 0) return;
+            out.lerp(colour, w);
+            dirtOut?.lerp(colour, w);
+            if (!surface) return;
+            surface.rock *= 1 - w;
+            surface.sand *= 1 - w;
+            surface.mud *= 1 - w;
+            surface[kind] += w;
+        };
+        const scale = (k: number): void => {
+            out.multiplyScalar(k);
+            dirtOut?.multiplyScalar(k);
+        };
+        layer(colours.rock, smoothstep(config.rockSlope, config.rockSlope + 0.18, slope + fbm(lx * 0.3, lz * 0.3, 2) * 0.08) * 0.85, 'rock');
         // A drop's face (the Cliff's): the painting's pale and dark vertical
         // streaks, by x only, so they run down the face; darker toward its foot.
         const fall = drop ? fallAt(x, z) : 0;
         if (fall > 0) {
             const streak = smoothstep(-0.25, 0.25, fbm(x * 1.7 + 3, 0.5, 3));
             tmp.copy(colours.rock).multiplyScalar(0.62 + 0.5 * streak);
-            out.lerp(tmp, smoothstep(0, 0.3, fall)).multiplyScalar(1 - 0.35 * smoothstep(0, drop!.depth, fall));
+            layer(tmp, smoothstep(0, 0.3, fall), 'rock');
+            scale(1 - 0.35 * smoothstep(0, drop!.depth, fall));
         }
         // The west pond's sandy ring; a pool's grass runs to its waterline (a
         // band of sand on the authored ground's texel-sized slopes read as a
         // jagged halo), and both are mud under the water.
         const wpf = westPondField(x, z);
-        out.lerp(colours.sand, (1 - smoothstep(1.0, 1.25, wpf)) * smoothstep(0.75, 0.95, wpf));
-        out.lerp(colours.mud, 1 - smoothstep(0.6, 0.95, pools.length > 0 ? pondField(x, z) : wpf));
+        layer(colours.sand, (1 - smoothstep(1.0, 1.25, wpf)) * smoothstep(0.75, 0.95, wpf), 'sand');
+        layer(colours.mud, 1 - smoothstep(0.6, 0.95, pools.length > 0 ? pondField(x, z) : wpf), 'mud');
         for (const mark of marks) {
             const d = Math.hypot(x - mark.x, z - mark.z);
-            out.lerp(mark.rim, 1 - smoothstep(mark.r - 0.05, mark.r + 0.2, d));
-            out.lerp(mark.colour, 1 - smoothstep(mark.r - 0.45, mark.r - 0.2, d));
+            layer(mark.rim, 1 - smoothstep(mark.r - 0.05, mark.r + 0.2, d), 'rock');
+            layer(mark.colour, 1 - smoothstep(mark.r - 0.45, mark.r - 0.2, d), 'rock');
         }
-        return out.multiplyScalar(1 - config.brightness + 2 * config.brightness * (valueNoise(lx * 0.7, lz * 0.7) * 0.5 + 0.5));
+        scale(1 - config.brightness + 2 * config.brightness * (valueNoise(lx * 0.7, lz * 0.7) * 0.5 + 0.5));
+    };
+
+    const groundColour = (x: number, z: number, slope: number, out: THREE.Color): THREE.Color => {
+        paintGround(x, z, slope, out, null, null);
+        return out;
+    };
+
+    const groundPaint = (x: number, z: number, slope: number, bare: THREE.Color, dirt: THREE.Color, surface: CampSurface): void => {
+        paintGround(x, z, slope, bare, dirt, surface);
     };
 
     const westPond: CampWaterBody = {
@@ -390,7 +454,7 @@ export function campWorld(
 
     return {
         field, camp, centre, yard, pond, hasPond: config.hasPond, waterY, waters,
-        heightAt, campDistance, pathDistance, pondField, dirtWeight, onBank, groundColour, grassColour, fallAt,
+        heightAt, campDistance, pathDistance, pondField, dirtWeight, onBank, groundColour, groundPaint, grassColour, fallAt,
         lipY: drop ? floorY : null, riverCutAt, walkHeightAt,
     };
 }

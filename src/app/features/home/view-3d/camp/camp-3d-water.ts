@@ -21,6 +21,14 @@ import type { CampWaterBody, CampWorld } from './camp-world';
  * a light column over it the water glows round the column's foot
  * (`setGlow`). The only transparent thing in the camp, and the only one
  * that needs to be.
+ *
+ * The shore is the camp's own (`CAMP_3D.water`'s shore rows; the shared
+ * chunks, and so the lake, are untouched): the bed (the biome's sand) shows
+ * through the shallows, the deep darkens past `fullDepth`, the foam at the
+ * waterline is broken by noise and laps shoreward in a band, and the
+ * surface fades in over `softEdge` of depth, so the edge is soft against
+ * the ground rather than cut at the contour. One noise tap and one sine a
+ * fragment more than the plain water, in the same one draw.
  */
 
 const VERTEX = /* glsl */ `
@@ -52,6 +60,12 @@ uniform float uFoamDepth;
 uniform vec3 uShallow;
 uniform vec3 uDeep;
 uniform vec3 uFoam;
+uniform vec3 uShore;
+uniform float uShoreDepth;
+uniform float uShoreTint;
+uniform float uSoftEdge;
+uniform float uDeepShade;
+uniform float uLapDepth;
 uniform vec4 uGlowAt;
 uniform vec3 uGlowColor;
 varying vec3 vWorld;
@@ -64,6 +78,8 @@ void main() {
     vec3 n = waterNormal(vWorld, dist);
     vec3 v = normalize(cameraPosition - vWorld);
     vec3 col = mix(uShallow, uDeep, smoothstep(0.0, uFullDepth, depth));
+    col = mix(col, uShore, (1.0 - smoothstep(0.0, uShoreDepth, depth)) * uShoreTint);
+    col *= mix(1.0, uDeepShade, smoothstep(uFullDepth, uFullDepth * 2.0, depth));
     float fres = pow(clamp(1.0 - dot(n, v), 0.0, 1.0), 3.0);
     vec3 r = reflect(-v, n);
     r.y = abs(r.y);
@@ -71,10 +87,15 @@ void main() {
     col += uLightColor * pow(max(dot(reflect(-uLightDir, n), v), 0.0), 120.0) * 0.35;
     float wobble = (vnoise(vWorld.xz * 2.5 + uTime * 0.3) - 0.5) * 0.03;
     float foam = 1.0 - smoothstep(0.015, uFoamDepth + wobble, depth);
+    float lapN = vnoise(vWorld.xz * 5.0 + vec2(uTime * 0.21, -uTime * 0.17));
+    float lap = smoothstep(0.55, 0.9, sin(depth / uLapDepth * 9.0 + uTime * 1.4 + lapN * 3.0) * 0.5 + 0.5);
+    lap *= (1.0 - smoothstep(uFoamDepth, uLapDepth, depth)) * smoothstep(0.3, 0.7, lapN);
+    foam = max(foam * (0.7 + 0.3 * lapN), lap * 0.6);
     col = mix(col, uFoam, foam * 0.85);
     float glow = uGlowAt.w > 0.0 ? 1.0 - smoothstep(0.0, uGlowAt.w, length(vWorld.xz - uGlowAt.xy)) : 0.0;
     col += uGlowColor * glow * glow * (0.85 + 0.15 * sin(uTime * 1.3));
     float alpha = max(max(mix(0.6, 0.92, smoothstep(0.0, 0.35, depth)), foam), glow * 0.95);
+    alpha *= smoothstep(0.0, uSoftEdge, depth);
     gl_FragColor = vec4(col, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -133,12 +154,14 @@ export class CampPond {
     /**
      * `body`: the water to draw, the west pond unless told (a pool from
      * `world.waters`); `colours`: the biome's water (`CAMP_3D.water`'s
-     * unless told).
+     * unless told); `shore`: the bed seen through the shallows, the biome's
+     * sand (the Forest's unless told).
      */
     constructor(
         world: CampWorld,
         readonly body: CampWaterBody = westPondBody(world),
         private readonly colours: CampBiomeWater = CAMP_3D.water,
+        private readonly shore: number = CAMP_3D.world.colours.sand,
     ) {
         const { water } = CAMP_3D;
         const { rect } = body;
@@ -167,6 +190,12 @@ export class CampPond {
             uShallow: { value: new THREE.Color(colours.shallow) },
             uDeep: { value: new THREE.Color(colours.deep) },
             uFoam: { value: new THREE.Color(colours.foam) },
+            uShore: { value: new THREE.Color(shore) },
+            uShoreDepth: { value: water.shoreDepth },
+            uShoreTint: { value: water.shoreTint },
+            uSoftEdge: { value: water.softEdge },
+            uDeepShade: { value: water.deepShade },
+            uLapDepth: { value: water.lapDepth },
             uGlowAt: { value: new THREE.Vector4(0, 0, 0, 0) },
             uGlowColor: { value: new THREE.Color(0, 0, 0) },
         }]);
@@ -213,6 +242,7 @@ export class CampPond {
         mixInto(u['uShallow'].value as THREE.Color, water.shallow, water.nightShallow, night);
         mixInto(u['uDeep'].value as THREE.Color, water.deep, water.nightDeep, night);
         mixInto(u['uFoam'].value as THREE.Color, water.foam, water.nightFoam, night);
+        mixInto(u['uShore'].value as THREE.Color, this.shore, CAMP_3D.water.nightShore, night);
     }
 
     setTime(seconds: number): void {

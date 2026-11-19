@@ -34,7 +34,7 @@ import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-cl
 import { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import { CampGrass } from './camp-3d-grass';
-import { buildCampGround, type CampGround, type CampGroundOptions } from './camp-3d-ground';
+import { buildCampGround, campGroundDetail, type CampGround, type CampGroundOptions } from './camp-3d-ground';
 import { CampLook } from './camp-3d-look';
 import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
 import { Camp3dGarden, type Camp3dGardenRestage } from './camp-3d-garden';
@@ -166,7 +166,9 @@ function heapBytes(): number | null {
  *
  * - **Ground.** `buildCampGround` over `campWorld`: the camp's authored
  *   heightfield where the walker stands, procedural hills, a path and a
- *   pond bowl round it, vertex coloured. One draw. Rebuilt when a setting
+ *   pond bowl round it, vertex coloured, with a fine grain and a crisp
+ *   dirt edge near the camera in its own shader (bumped on the desktop
+ *   model tiers, `campGroundDetail`). One draw. Rebuilt when a setting
  *   changes `groundStepScale` (the software row's coarser hills).
  * - **World.** `CampFoliage`: instanced oaks and conifers (opaque cut-out
  *   canopies, never a transparent sort) with baked billboards past the
@@ -364,7 +366,7 @@ export class Camp3dScene {
             this.ground = this.buildGround(this.groundStepScale);
             built.push(this.ground);
             this.scene.add(this.ground.mesh);
-            this.waters = this.world.waters.map(body => new CampPond(this.world, body, biome.water));
+            this.waters = this.world.waters.map(body => new CampPond(this.world, body, biome.water, biome.world.colours.sand));
             for (const water of this.waters) {
                 built.push(water);
                 this.scene.add(water.mesh);
@@ -793,6 +795,7 @@ export class Camp3dScene {
         this.shownProps?.setShadowMapped(shadows);
         this.look.setDrawDistance(settings.drawDistance);
         if (settings.groundStepScale !== this.groundStepScale) this.rebuildGround(settings.groundStepScale);
+        this.ground.setDetail(campGroundDetail(settings));
         this.scenery.applyGraphics(settings);
         this.foliage.applyGraphics(settings);
         // A piece the setting hides gives its ground back to the forest.
@@ -888,7 +891,7 @@ export class Camp3dScene {
     /** The ground at a setting's spacing: the camp's grid is the heightfield's always; outside it `coarseStep × stepScale`. */
     private buildGround(stepScale: number): CampGround {
         const { size, coarseStep } = this.options.ground ?? CAMP_3D.world;
-        return buildCampGround(this.world, { size, coarseStep: coarseStep * stepScale });
+        return buildCampGround(this.world, { size, coarseStep: coarseStep * stepScale, detail: campGroundDetail(this.graphics) });
     }
 
     private rebuildGround(stepScale: number): void {

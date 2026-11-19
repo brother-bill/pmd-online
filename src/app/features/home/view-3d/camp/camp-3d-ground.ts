@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 
+import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
-import type { CampWorld } from './camp-world';
+import { CAMP_3D } from '../../config/camp-3d.config';
+import type { CampSurface, CampWorld } from './camp-world';
 
 /**
  * The camp's ground as ONE mesh (ticket #3338): the slice's terrain, vertex
@@ -13,10 +15,23 @@ import type { CampWorld } from './camp-world';
  * (step 3's painting drape had the same rule; this replaces it), and
  * `coarseStep` apart outside it, out to `size`. One geometry, one
  * material, one draw call.
+ *
+ * **Detail** (`CAMP_3D.groundDetail`), in the same draw. Each vertex
+ * carries its colour twice, with none of the dirt (`color`) and with all
+ * of it (`aDirtColour`), and what lies there by share (`aSurface`: dirt,
+ * rock, sand, mud; `CampWorld.groundPaint`). The fragment mixes the two by
+ * the dirt weight, made crisp near the camera (jittered by noise, so a
+ * path's edge wanders as a painted one does, and antialiased by its own
+ * screen derivative), then lays a grain on each surface by its share, so
+ * the biome's colours stay the vertex blend's and only vary about it. On
+ * the desktop model tiers (`campGroundDetail`) the grain also bumps the
+ * light. Past `fadeTo` it is the plain vertex blend again.
  */
 
 export interface CampGround {
     readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+    /** The detail's level, live: a define, so a change recompiles the one program. */
+    setDetail(level: CampGroundDetail): void;
     dispose(): void;
 }
 
@@ -25,6 +40,162 @@ export interface CampGroundOptions {
     readonly size: number;
     /** Vertex spacing outside the camp. */
     readonly coarseStep: number;
+    /** The detail's level; absent, the full one. */
+    readonly detail?: CampGroundDetail;
+}
+
+/**
+ * How much of the ground's detail a tier draws: 1 is the crisp dirt edge
+ * and the grain (two noise taps a fragment near the camera), 2 adds the
+ * grain's bump in the light (two taps more and a normal).
+ */
+export type CampGroundDetail = 1 | 2;
+
+/** The phone model tier (Low, Medium and the software row) draws the grain flat; the desktop tiers bump it. */
+export function campGroundDetail(settings: Pick<GraphicsSettings, 'modelTier'>): CampGroundDetail {
+    return settings.modelTier === 'phone' ? 1 : 2;
+}
+
+/**
+ * The ground shader's value noise, in [0, 1], its own names so nothing in
+ * three's chunks collides. The bed soil (`camp-3d-garden.ts`) grains with it too.
+ */
+export const CAMP_GROUND_NOISE_GLSL = /* glsl */ `
+float campGroundHash(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+float campGroundNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = campGroundHash(i);
+    float b = campGroundHash(i + vec2(1.0, 0.0));
+    float c = campGroundHash(i + vec2(0.0, 1.0));
+    float d = campGroundHash(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+`;
+
+const VERTEX_PARS = /* glsl */ `
+attribute vec3 aDirtColour;
+attribute vec4 aSurface;
+varying vec3 vDirtColour;
+varying vec4 vSurface;
+varying vec2 vGroundXZ;
+`;
+
+const VERTEX = /* glsl */ `
+vDirtColour = aDirtColour;
+vSurface = aSurface;
+vGroundXZ = (modelMatrix * vec4(transformed, 1.0)).xz;
+`;
+
+const FRAGMENT_PARS = /* glsl */ `
+varying vec3 vDirtColour;
+varying vec4 vSurface;
+varying vec2 vGroundXZ;
+uniform vec2 uGroundFade;
+uniform vec2 uGroundGrain;
+uniform float uGroundJitter;
+uniform float uGroundBump;
+${CAMP_GROUND_NOISE_GLSL}
+// The fine grain's lattice turned off the yard's grid, so its cells never line up with the cells.
+const mat2 CG_TURN = mat2(0.8, -0.6, 0.6, 0.8);
+float cgFine(vec2 p) {
+    return campGroundNoise(CG_TURN * (p * uGroundGrain.y) + 13.7);
+}
+`;
+
+/** In place of three's `color_fragment`: the two colours mixed by the crisp dirt, and the grain. */
+const FRAGMENT_COLOUR = /* glsl */ `
+float cgNear = 1.0 - smoothstep(uGroundFade.x, uGroundFade.y, length(vViewPosition));
+vec2 cgP = vGroundXZ;
+float cgDirt = vSurface.x;
+// Outside the branch: a derivative in non-uniform control flow is undefined.
+float cgSoft = max(fwidth(cgDirt) * 1.5, 0.04);
+float cgN1 = 0.5;
+float cgN2 = 0.5;
+// Past the fade nothing is left of the detail, so the far hills skip its noise.
+if (cgNear > 0.0) {
+    cgN1 = campGroundNoise(cgP * uGroundGrain.x);
+    cgN2 = cgFine(cgP);
+    float cgCrisp = smoothstep(0.5 - cgSoft, 0.5 + cgSoft, cgDirt + ((cgN1 - 0.5) + (cgN2 - 0.5) * 0.35) * uGroundJitter);
+    cgDirt = mix(cgDirt, cgCrisp, cgNear);
+}
+vec3 cgColour = mix(vColor.rgb, vDirtColour, cgDirt);
+float cgOther = min(vSurface.y + vSurface.z + vSurface.w, 1.0);
+float cgGrass = (1.0 - cgDirt) * (1.0 - cgOther);
+float cgBare = cgDirt * (1.0 - cgOther);
+if (cgNear > 0.0) {
+    float cgTone = cgGrass * ((cgN1 - 0.5) * 0.16 + (cgN2 - 0.5) * 0.08)
+        + cgBare * ((cgN2 - 0.5) * 0.18 + (cgN1 - 0.5) * 0.1)
+        + vSurface.y * ((cgN1 - 0.5) * 0.12 + (cgN2 - 0.5) * 0.2)
+        + vSurface.z * (cgN2 - 0.5) * 0.08
+        - vSurface.w * smoothstep(0.35, 0.75, cgN1) * 0.14;
+    cgColour *= 1.0 + cgTone * cgNear;
+    // Grass warms a little where its grain is high: a dry tip, not a new colour.
+    cgColour.r *= 1.0 + cgGrass * (cgN1 - 0.5) * 0.08 * cgNear;
+}
+diffuseColor.rgb *= cgColour;
+`;
+
+/** After three's `normal_fragment_maps`, desktop tiers only: the fine grain bumps the view-space normal. */
+const FRAGMENT_BUMP = /* glsl */ `
+#if CAMP_GROUND_DETAIL > 1
+if (cgNear > 0.0) {
+    float cgE = 0.04;
+    float cgHx = cgFine(cgP + vec2(cgE, 0.0));
+    float cgHz = cgFine(cgP + vec2(0.0, cgE));
+    float cgK = (cgGrass * 0.35 + cgBare * 0.6 + vSurface.y * 0.9 + vSurface.z * 0.25) * cgNear * uGroundBump;
+    vec2 cgSlope = vec2(cgHx - cgN2, cgHz - cgN2) / cgE * cgK;
+    normal = normalize(normal - mat3(viewMatrix) * vec3(cgSlope.x, 0.0, cgSlope.y));
+}
+#endif
+`;
+
+/** The anchors in three's Lambert shaders the patch hangs off, for a spec to hold against a three bump. */
+export const CAMP_GROUND_ANCHORS = {
+    vertex: ['#include <common>', '#include <begin_vertex>'],
+    fragment: ['#include <common>', '#include <color_fragment>', '#include <normal_fragment_maps>'],
+} as const;
+
+export interface CampGroundUniforms {
+    readonly uGroundFade: THREE.IUniform<THREE.Vector2>;
+    readonly uGroundGrain: THREE.IUniform<THREE.Vector2>;
+    readonly uGroundJitter: THREE.IUniform<number>;
+    readonly uGroundBump: THREE.IUniform<number>;
+}
+
+export function campGroundUniforms(config = CAMP_3D.groundDetail): CampGroundUniforms {
+    return {
+        uGroundFade: { value: new THREE.Vector2(config.fadeFrom, config.fadeTo) },
+        uGroundGrain: { value: new THREE.Vector2(config.grainScale[0], config.grainScale[1]) },
+        uGroundJitter: { value: config.edgeJitter },
+        uGroundBump: { value: config.bump },
+    };
+}
+
+/** Three's Lambert program with the ground's detail in it (`onBeforeCompile`'s body, exported for its spec). */
+export function patchCampGroundShader(shader: { vertexShader: string; fragmentShader: string; uniforms: Record<string, THREE.IUniform> }, uniforms: CampGroundUniforms): void {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\n${VERTEX_PARS}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX}`);
+    shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`)
+        .replace('#include <color_fragment>', FRAGMENT_COLOUR)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAGMENT_BUMP}`);
+}
+
+/** The ground's material: vertex-coloured Lambert, patched, at `level`. */
+export function campGroundMaterial(level: CampGroundDetail, uniforms: CampGroundUniforms = campGroundUniforms()): THREE.MeshLambertMaterial {
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    material.defines = { CAMP_GROUND_DETAIL: level };
+    material.onBeforeCompile = shader => patchCampGroundShader(shader, uniforms);
+    material.customProgramCacheKey = () => 'camp-ground';
+    return material;
 }
 
 /**
@@ -79,20 +250,45 @@ export function buildCampGround(world: CampWorld, options: CampGroundOptions): C
     geometry.computeVertexNormals();
 
     const normals = geometry.getAttribute('normal') as THREE.BufferAttribute;
-    const colours = new Float32Array(cols * rows * 3);
-    const colour = new THREE.Color();
-    for (let v = 0; v < cols * rows; v++) {
-        world.groundColour(positions[v * 3], positions[v * 3 + 2], 1 - normals.getY(v), colour);
-        colours[v * 3] = colour.r;
-        colours[v * 3 + 1] = colour.g;
-        colours[v * 3 + 2] = colour.b;
+    const count = cols * rows;
+    const bare = new Float32Array(count * 3);
+    const dirt = new Float32Array(count * 3);
+    // Shares in a byte each: the edge's threshold is 0.5, a 255th apart is plenty.
+    const surfaces = new Uint8Array(count * 4);
+    const bareColour = new THREE.Color();
+    const dirtColour = new THREE.Color();
+    const surface: CampSurface = { dirt: 0, rock: 0, sand: 0, mud: 0 };
+    const byte = (share: number) => Math.round(Math.min(1, Math.max(0, share)) * 255);
+    for (let v = 0; v < count; v++) {
+        world.groundPaint(positions[v * 3], positions[v * 3 + 2], 1 - normals.getY(v), bareColour, dirtColour, surface);
+        bare[v * 3] = bareColour.r;
+        bare[v * 3 + 1] = bareColour.g;
+        bare[v * 3 + 2] = bareColour.b;
+        dirt[v * 3] = dirtColour.r;
+        dirt[v * 3 + 1] = dirtColour.g;
+        dirt[v * 3 + 2] = dirtColour.b;
+        surfaces[v * 4] = byte(surface.dirt);
+        surfaces[v * 4 + 1] = byte(surface.rock);
+        surfaces[v * 4 + 2] = byte(surface.sand);
+        surfaces[v * 4 + 3] = byte(surface.mud);
     }
-    geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(bare, 3));
+    geometry.setAttribute('aDirtColour', new THREE.BufferAttribute(dirt, 3));
+    geometry.setAttribute('aSurface', new THREE.BufferAttribute(surfaces, 4, true));
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
 
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    const material = campGroundMaterial(options.detail ?? 2);
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.name = 'camp-3d-ground';
     mesh.receiveShadow = true;
-    return { mesh, dispose: () => disposeObject(mesh) };
+    return {
+        mesh,
+        setDetail: level => {
+            if (material.defines!['CAMP_GROUND_DETAIL'] === level) return;
+            material.defines!['CAMP_GROUND_DETAIL'] = level;
+            material.needsUpdate = true;
+        },
+        dispose: () => disposeObject(mesh),
+    };
 }

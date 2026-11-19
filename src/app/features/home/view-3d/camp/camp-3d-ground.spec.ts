@@ -1,9 +1,14 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
+import { CAMP_3D } from '../../config/camp-3d.config';
+
 import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
-import { buildCampGround, gridLines } from './camp-3d-ground';
+import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
+import {
+    buildCampGround, CAMP_GROUND_ANCHORS, campGroundDetail, campGroundMaterial, campGroundUniforms, gridLines, patchCampGroundShader,
+} from './camp-3d-ground';
 import { campWorld } from './camp-world';
 
 /** The camp's ground (ticket #3338): one vertex-coloured mesh, the heightfield's own vertices over the camp. */
@@ -59,11 +64,79 @@ describe('buildCampGround', () => {
         for (let i = 0; i < normal.count; i++) expect(normal.getY(i)).toBeGreaterThan(0);
     });
 
+    it('carries each vertex\'s colour without the dirt and with it, and what lies there, for the shader', () => {
+        const dirt = geometry.getAttribute('aDirtColour');
+        const surface = geometry.getAttribute('aSurface') as THREE.BufferAttribute;
+        expect(dirt.count).toBe(position.count);
+        expect([surface.count, surface.itemSize, surface.normalized, surface.array.constructor]).toEqual([position.count, 4, true, Uint8Array]);
+        const bare = new THREE.Color();
+        const full = new THREE.Color();
+        const shares = { dirt: 0, rock: 0, sand: 0, mud: 0 };
+        let onDirt = 0;
+        for (let i = 0; i < position.count; i += 97) {
+            world.groundPaint(position.getX(i), position.getZ(i), 1 - normal.getY(i), bare, full, shares);
+            expect(colour.getX(i)).toBeCloseTo(bare.r, 6);
+            expect(dirt.getZ(i)).toBeCloseTo(full.b, 6);
+            expect(surface.getX(i)).toBeCloseTo(shares.dirt, 2);
+            expect(surface.getW(i)).toBeCloseTo(shares.mud, 2);
+            if (shares.dirt > 0.9) onDirt++;
+        }
+        expect(onDirt).toBeGreaterThan(0);
+    });
+
     it('frees its geometry and material', () => {
         const geometryDispose = vi.spyOn(geometry, 'dispose');
         const materialDispose = vi.spyOn(ground.mesh.material, 'dispose');
         ground.dispose();
         expect(geometryDispose).toHaveBeenCalled();
         expect(materialDispose).toHaveBeenCalled();
+    });
+});
+
+describe('the ground\'s detail', () => {
+    it('patches three\'s Lambert program at every anchor it hangs off, so a three bump that moves one fails here', () => {
+        const lambert = THREE.ShaderLib.lambert;
+        for (const anchor of CAMP_GROUND_ANCHORS.vertex) expect(lambert.vertexShader).toContain(anchor);
+        for (const anchor of CAMP_GROUND_ANCHORS.fragment) expect(lambert.fragmentShader).toContain(anchor);
+        const shader = { vertexShader: lambert.vertexShader, fragmentShader: lambert.fragmentShader, uniforms: {} as Record<string, THREE.IUniform> };
+        const uniforms = campGroundUniforms();
+        patchCampGroundShader(shader, uniforms);
+        expect(shader.vertexShader).toContain('attribute vec4 aSurface;');
+        expect(shader.vertexShader).toContain('vGroundXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
+        // The colour chunk is replaced (the two colours mix in its place); the others are kept and added to.
+        expect(shader.fragmentShader).not.toContain('#include <color_fragment>');
+        expect(shader.fragmentShader).toContain('diffuseColor.rgb *= cgColour;');
+        expect(shader.fragmentShader).toContain('#include <normal_fragment_maps>\n');
+        expect(shader.fragmentShader).toContain('#if CAMP_GROUND_DETAIL > 1');
+        expect(shader.fragmentShader.indexOf('cgColour')).toBeLessThan(shader.fragmentShader.indexOf('#if CAMP_GROUND_DETAIL > 1'));
+        expect(shader.uniforms['uGroundFade'].value).toEqual(new THREE.Vector2(CAMP_3D.groundDetail.fadeFrom, CAMP_3D.groundDetail.fadeTo));
+        expect(shader.uniforms['uGroundBump']).toBe(uniforms.uGroundBump);
+    });
+
+    it('fades out before the hills: from past the camera\'s farthest stand, done well inside the fog', () => {
+        const { fadeFrom, fadeTo } = CAMP_3D.groundDetail;
+        expect(fadeFrom).toBeGreaterThan(CAMP_3D.camera.maxDistance);
+        expect(fadeTo).toBeGreaterThan(fadeFrom);
+        expect(fadeTo).toBeLessThan(CAMP_3D.world.size / 2);
+    });
+
+    it('draws the grain flat on the phone model tier and bumps it on the desktop ones', () => {
+        expect(['software', 'low', 'medium', 'high', 'ultra'].map(p => campGroundDetail(graphicsPreset(p as 'low'))))
+            .toEqual([1, 1, 1, 2, 2]);
+    });
+
+    it('changes level by its define, recompiling only on a change, in one cached program key', () => {
+        const material = campGroundMaterial(1);
+        expect(material.defines).toEqual({ CAMP_GROUND_DETAIL: 1 });
+        expect(material.customProgramCacheKey()).toBe('camp-ground');
+        material.dispose();
+        const ground = buildCampGround(world, { size: 20, coarseStep: 2.5, detail: 1 });
+        const { material: live } = ground.mesh;
+        const version = live.version;
+        ground.setDetail(1);
+        expect(live.version).toBe(version);
+        ground.setDetail(2);
+        expect([live.defines!['CAMP_GROUND_DETAIL'], live.version]).toEqual([2, version + 1]);
+        ground.dispose();
     });
 });

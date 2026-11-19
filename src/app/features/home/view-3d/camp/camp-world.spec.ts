@@ -90,6 +90,50 @@ describe('campWorld', () => {
         for (const c of [dirt, grass, rock]) for (const v of [c.r, c.g, c.b]) expect(v).toBeGreaterThanOrEqual(0);
     });
 
+    it('splits the ground\'s colour for its shader: bare and dirt mix back to it exactly, by the dirt weight', () => {
+        const colour = new THREE.Color();
+        const bare = new THREE.Color();
+        const dirt = new THREE.Color();
+        const surface = { dirt: 0, rock: 0, sand: 0, mud: 0 };
+        // The yard, its edge, the path, the pond's shore and bed, a steep slope, far grass.
+        const points: [number, number, number][] = [
+            [4.5, 4.5, 0], [2.6, 4.5, 0], [5, 12, 0.05], [world.pond.x + world.pond.rx * 0.9, world.pond.z, 0],
+            [world.pond.x, world.pond.z, 0.02], [-20, -20, 0.6], [-20, -20, 0],
+        ];
+        for (const [x, z, slope] of points) {
+            world.groundColour(x, z, slope, colour);
+            world.groundPaint(x, z, slope, bare, dirt, surface);
+            const mixed = bare.clone().lerp(dirt, surface.dirt);
+            expect(mixed.r).toBeCloseTo(colour.r, 6);
+            expect(mixed.g).toBeCloseTo(colour.g, 6);
+            expect(mixed.b).toBeCloseTo(colour.b, 6);
+            expect(surface.dirt).toBeCloseTo(world.dirtWeight(x, z), 9);
+            for (const share of [surface.dirt, surface.rock, surface.sand, surface.mud]) {
+                expect(share).toBeGreaterThanOrEqual(0);
+                expect(share).toBeLessThanOrEqual(1);
+            }
+            expect(surface.rock + surface.sand + surface.mud).toBeLessThanOrEqual(1 + 1e-9);
+        }
+    });
+
+    it('names what lies where: dirt on the yard, rock on a steep slope, mud under the pond, sand round it', () => {
+        const [bare, dirt] = [new THREE.Color(), new THREE.Color()];
+        const at = (x: number, z: number, slope: number) => {
+            const surface = { dirt: 0, rock: 0, sand: 0, mud: 0 };
+            world.groundPaint(x, z, slope, bare, dirt, surface);
+            return surface;
+        };
+        expect(at(4.5, 4.5, 0).dirt).toBeGreaterThan(0.95);
+        expect(at(-20, -20, 0)).toEqual({ dirt: expect.any(Number), rock: 0, sand: 0, mud: 0 });
+        expect(at(-20, -20, 0).dirt).toBeLessThan(0.05);
+        expect(at(-20, -20, 0.6).rock).toBeGreaterThan(0.8);
+        expect(at(world.pond.x, world.pond.z, 0).mud).toBeGreaterThan(0.95);
+        // Somewhere on the pond's ring is sand.
+        let sand = 0;
+        for (let k = 0.8; k <= 1.3; k += 0.02) sand = Math.max(sand, at(world.pond.x + world.pond.rx * k, world.pond.z, 0).sand);
+        expect(sand).toBeGreaterThan(0.5);
+    });
+
     it('is the same world every time', () => {
         const again = campWorld(field, { yard, yardOrigin: FLAT_YARD_ORIGIN });
         for (const [x, z] of [[-7, 3], [14, 22], [-30, -41]]) expect(again.heightAt(x, z)).toBe(world.heightAt(x, z));

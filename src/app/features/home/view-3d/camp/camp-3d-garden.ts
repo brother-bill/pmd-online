@@ -3,11 +3,14 @@ import * as THREE from 'three';
 import type { PlotFacts, PlotGardenFrame, PlotPoint } from '../../services/camp-3d-walk.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { cropOf } from '../../../../shared/config/crops.config';
+import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { flowerLook } from '../../../../shared/lib/garden/garden';
 import { footprintSize, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { Home3dDefLookup } from '../home/home-3d-layout';
+import { CAMP_GROUND_NOISE_GLSL } from './camp-3d-ground';
 import type { CampHeightfield } from './camp-heightfield';
 
 /**
@@ -31,6 +34,11 @@ import type { CampHeightfield } from './camp-heightfield';
  *     (`FlowerLook.radiant`) gets a gold ring around its feet, wider than
  *     the damp mark so both read at once, whatever the day. It is a shape
  *     as well as a colour: a ring, where the damp mark is a disc.
+ *  4. **The soil.** Every flower and crop bed stands on tilled soil, its
+ *     footprint (`CAMP_3D.bedSoil`): furrowed, grained, soft at the edge,
+ *     lit and shadowed as the ground is, one instanced draw under the damp
+ *     marks and the rings (and under the contact shadows). A bed with no
+ *     state yet is still a bed, so it has soil too.
  */
 
 /** One damp mark, camp world units: the bed's footprint centre on the ground. */
@@ -55,6 +63,19 @@ export interface Camp3dRadiantMark {
     readonly size: number;
 }
 
+/** One bed's tilled soil, camp world units: its footprint centred on the ground. */
+export interface Camp3dBedSoil {
+    readonly instanceId: string;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    /** The footprint across (x) and deep (z), world units. */
+    readonly w: number;
+    readonly d: number;
+    /** A crop bed (darker, field soil), not a flower bed. */
+    readonly crop: boolean;
+}
+
 /** The radiant ring's gold, and how much wider than one cell it is. */
 const RADIANT_COLOUR = 0xffd76b;
 const RADIANT_SCALE = 1.3;
@@ -65,6 +86,90 @@ const GLINT_COLOUR = 0xd8f4ff;
 const DAMP_OPACITY = 0.5;
 /** Over the contact shadows (`CAMP_3D.view.shadowLift`), so a mark is never under its own blob. */
 const DAMP_LIFT = CAMP_3D.view.shadowLift * 2;
+/** Under the contact shadows, over the ground (with a polygon offset besides): a blob lies on the soil. */
+const SOIL_LIFT = CAMP_3D.view.shadowLift * 0.5;
+
+/**
+ * Every flower and crop bed in `yard`, as its soil on the camp (THREE-free):
+ * the footprint as the 2D yard holds it (`footprintSize`), centred on it.
+ */
+export function camp3dBedSoil(
+    yard: RoomLayout | null,
+    origin: PlotPoint,
+    field: CampHeightfield,
+    defs: Home3dDefLookup = getFurnitureDef,
+): Camp3dBedSoil[] {
+    if (!yard) return [];
+    const out: Camp3dBedSoil[] = [];
+    for (const item of yard.placed) {
+        const crop = cropOf(item.furnitureId) !== undefined;
+        if (!crop && !flowerSpeciesOf(item.furnitureId)) continue;
+        const def = defs(item.furnitureId);
+        if (!def) continue;
+        const footprint = footprintSize(def, item);
+        const at = field.toWorld(origin.x + (item.x + footprint.w / 2) * CELL_PX, origin.y + (item.y + footprint.h / 2) * CELL_PX);
+        const perCell = CELL_PX * field.worldPerPx;
+        out.push({ instanceId: item.instanceId, x: at.x, y: at.y + SOIL_LIFT, z: at.z, w: footprint.w * perCell, d: footprint.h * perCell, crop });
+    }
+    return out;
+}
+
+/**
+ * The soil's Lambert patch: furrows across the patch's depth, `CAMP_3D.bedSoil.furrows`
+ * to a cell, a grain, and an alpha that softens to nothing over the edge band,
+ * wandering by the same grain. Sizes come off the instance's own matrix.
+ */
+function soilMaterial(cellWorld: number): THREE.MeshLambertMaterial {
+    const { furrows, edge, opacity } = CAMP_3D.bedSoil;
+    const material = new THREE.MeshLambertMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+    });
+    const uniforms = {
+        uSoilFurrows: { value: furrows / cellWorld },
+        uSoilEdge: { value: edge },
+    };
+    material.onBeforeCompile = shader => {
+        Object.assign(shader.uniforms, uniforms);
+        shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', `#include <common>
+varying vec2 vSoilLocal;
+varying vec2 vSoilSize;
+varying vec2 vSoilWorld;`)
+            .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+vSoilSize = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));
+vSoilWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;
+#else
+vSoilSize = vec2(1.0);
+vSoilWorld = (modelMatrix * vec4(transformed, 1.0)).xz;
+#endif
+vSoilLocal = uv * vSoilSize;`);
+        shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', `#include <common>
+varying vec2 vSoilLocal;
+varying vec2 vSoilSize;
+varying vec2 vSoilWorld;
+uniform float uSoilFurrows;
+uniform float uSoilEdge;
+${CAMP_GROUND_NOISE_GLSL}`)
+            .replace('#include <color_fragment>', `#include <color_fragment>
+float soilN = campGroundNoise(vSoilWorld * 6.0);
+float soilBand = uSoilEdge * 0.5 * min(vSoilSize.x, vSoilSize.y);
+vec2 soilIn = min(vSoilLocal, vSoilSize - vSoilLocal);
+float soilEdge = smoothstep(0.0, soilBand, min(soilIn.x, soilIn.y) + (soilN - 0.5) * soilBand * 0.8);
+float soilFurrow = 0.5 + 0.5 * cos(vSoilLocal.y * uSoilFurrows * 6.2831853);
+diffuseColor.rgb *= 0.8 + 0.2 * soilFurrow + (soilN - 0.5) * 0.18;
+diffuseColor.a *= soilEdge;`);
+    };
+    material.customProgramCacheKey = () => 'camp-bed-soil';
+    return material;
+}
 
 /**
  * Every flower in `yard` that drank on `day`, as a mark on the camp (THREE-
@@ -139,6 +244,9 @@ export class Camp3dGarden {
      */
     private readonly emptyYard: RoomLayout | null;
     private marks: THREE.InstancedMesh | null = null;
+    private soil: THREE.InstancedMesh | null = null;
+    private readonly soilGeometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    private readonly soilMaterial: THREE.MeshLambertMaterial;
     private rings: THREE.InstancedMesh | null = null;
     private readonly ringGeometry = new THREE.RingGeometry(0.38, 0.5, 24).rotateX(-Math.PI / 2);
     private readonly ringMaterial = new THREE.MeshBasicMaterial({
@@ -162,6 +270,7 @@ export class Camp3dGarden {
         private readonly defs: Home3dDefLookup = getFurnitureDef,
     ) {
         this.group.name = 'camp-3d-garden';
+        this.soilMaterial = soilMaterial(CELL_PX * field.worldPerPx);
         this.facts = facts;
         this.day = gardenDay ?? null;
         this.emptyYard = facts.yard && facts.yard.placed.length === 0 ? facts.yard : null;
@@ -171,6 +280,11 @@ export class Camp3dGarden {
     /** The marks standing now, for a spec and the probe. */
     markCount(): number {
         return this.marks?.count ?? 0;
+    }
+
+    /** The beds standing on soil now, for a spec and the probe. */
+    soilCount(): number {
+        return this.soil?.count ?? 0;
     }
 
     /** The radiant rings standing now, for a spec and the probe. */
@@ -200,10 +314,13 @@ export class Camp3dGarden {
         this.material.dispose();
         this.ringGeometry.dispose();
         this.ringMaterial.dispose();
+        this.soilGeometry.dispose();
+        this.soilMaterial.dispose();
     }
 
     private drawMarks(): void {
         this.clearMarks();
+        this.drawSoil();
         this.drawRings();
         const marks = camp3dDampMarks(this.facts.yard, this.facts.yardOrigin, this.field, this.day, this.defs);
         if (marks.length === 0) return;
@@ -229,6 +346,33 @@ export class Camp3dGarden {
         this.group.add(mesh);
     }
 
+    private drawSoil(): void {
+        const beds = camp3dBedSoil(this.facts.yard, this.facts.yardOrigin, this.field, this.defs);
+        if (beds.length === 0) return;
+        const mesh = new THREE.InstancedMesh(this.soilGeometry, this.soilMaterial, beds.length);
+        mesh.name = 'camp-3d-soil';
+        // Before the contact shadows (0), the damp marks (1) and the rings (2): it lies under all three.
+        mesh.renderOrder = -1;
+        mesh.receiveShadow = true;
+        const matrix = new THREE.Matrix4();
+        const position = new THREE.Vector3();
+        const rotation = new THREE.Quaternion();
+        const scale = new THREE.Vector3();
+        const colour = new THREE.Color();
+        const { flower, crop } = CAMP_3D.bedSoil;
+        beds.forEach((bed, index) => {
+            position.set(bed.x, bed.y, bed.z);
+            scale.set(bed.w, 1, bed.d);
+            mesh.setMatrixAt(index, matrix.compose(position, rotation, scale));
+            mesh.setColorAt(index, colour.set(bed.crop ? crop : flower));
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.computeBoundingSphere();
+        this.soil = mesh;
+        this.group.add(mesh);
+    }
+
     private drawRings(): void {
         const rings = camp3dRadiantMarks(this.facts.yard, this.facts.yardOrigin, this.field, this.defs);
         if (rings.length === 0) return;
@@ -251,6 +395,11 @@ export class Camp3dGarden {
     }
 
     private clearMarks(): void {
+        if (this.soil) {
+            this.group.remove(this.soil);
+            this.soil.dispose();
+            this.soil = null;
+        }
         if (this.rings) {
             this.group.remove(this.rings);
             this.rings.dispose();

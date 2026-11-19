@@ -52,6 +52,26 @@ describe('CampPond', () => {
         expect(min + (middle / 255) * range).toBeCloseTo(world.heightAt(world.pond.x, world.pond.z), 1);
     });
 
+    it('draws the camp\'s own shore: the bed through the shallows, a darker deep, lapping foam and a soft edge', () => {
+        const pond = new CampPond(world, undefined, CAMP_3D.water, 0x112233);
+        const { fragmentShader, uniforms } = pond.mesh.material;
+        expect(fragmentShader).toContain('col = mix(col, uShore,');
+        expect(fragmentShader).toContain('col *= mix(1.0, uDeepShade,');
+        expect(fragmentShader).toContain('alpha *= smoothstep(0.0, uSoftEdge, depth);');
+        expect((uniforms['uShore'].value as THREE.Color).getHex()).toBe(new THREE.Color(0x112233).getHex());
+        const { water } = CAMP_3D;
+        expect([uniforms['uShoreDepth'].value, uniforms['uSoftEdge'].value, uniforms['uLapDepth'].value]).toEqual([water.shoreDepth, water.softEdge, water.lapDepth]);
+        // The edge is soft over less than the foam: the foam still reads at the waterline.
+        expect(water.softEdge).toBeLessThan(water.foamDepth);
+        expect(water.lapDepth).toBeGreaterThan(water.foamDepth);
+        const look = new CampLook(new THREE.Scene(), foliageUniforms());
+        look.setTime('night');
+        pond.setLook(look);
+        expect((uniforms['uShore'].value as THREE.Color).getHex()).toBe(new THREE.Color(water.nightShore).getHex());
+        pond.dispose();
+        look.dispose();
+    });
+
     it('darkens with the night and follows the sun', () => {
         const pond = new CampPond(world);
         const look = new CampLook(new THREE.Scene(), foliageUniforms());
