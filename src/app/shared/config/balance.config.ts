@@ -3949,6 +3949,17 @@ export const BALANCE = {
      */
     furnitureGlow: { heightOfWidth: 0.7, liftOfArt: 0.45 },
     /**
+     * The same rows' light in a 3D view (`features/home/lib/furniture-light-3d.ts`,
+     * the home room's lamps and the camp's): a point light `reachOfRadius`
+     * times the row's radius in world px away goes dark, falling off by
+     * `decay` (1, not the physical 2: a diorama a few cells across, where
+     * a square law is a hot spot and nothing else), at `intensity` (three.js
+     * candela, before the hour's strength). A flame drifts by `flickerAmount`
+     * of the town lamps' own flicker (`lampFlicker`), which Reduce Motion
+     * holds at 1.
+     */
+    furnitureLight3d: { reachOfRadius: 2.5, intensity: 0.9, decay: 1, flickerAmount: 0.12 },
+    /**
      * A struck bell piece (the `ring` verb, `features/home/lib/bell-sway.ts`):
      * a rock about its base, `degrees` at first, decaying to rest over `ms`
      * in `cycles` swings. `volume` is the chime's (`EVT_Assembly_Bell`, the

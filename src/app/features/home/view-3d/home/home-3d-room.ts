@@ -111,8 +111,12 @@ export interface Home3dPieceLook {
      * Lit by the scene's lights (Lambert) instead of drawn at its picture's
      * own brightness: a piece standing in a scene with a day and a night
      * (the camp's road sign, owner 2026-11-05, and its yard pieces, owner
-     * 2026-11-10), never the room's, which is lit by its pictures. A lit
-     * box's normals face up (`faceNormalsUp`).
+     * 2026-11-10), and since the home room 3D light ticket the room's and
+     * the yard's pieces too, so a lamp's point light reaches the cards and
+     * boxes beside the models. A lit box's normals face up
+     * (`faceNormalsUp`); a lit standing card's lean up is the caller's
+     * (`liftCardNormals`), as the camp's always was. The cursor's ghost
+     * stays unlit.
      */
     readonly lit?: boolean;
 }
@@ -222,6 +226,26 @@ export function home3dPieceMesh(
 }
 
 /**
+ * How far a lit standing card's normal leans up from facing the camera: 0
+ * is upright, 1 straight up. A card is turned to the view plane every draw
+ * (`faceView`), so an upright normal would light it by where the camera
+ * stands against the sun; leaning it up lights it most by the sky, as the
+ * ground under its feet is, and only a little by the sun's side.
+ */
+export const CARD_NORMAL_LIFT = 0.6;
+
+/** Lean a standing card's normals up by `CARD_NORMAL_LIFT`, keeping them on its facing side. */
+export function liftCardNormals(geometry: THREE.BufferGeometry): void {
+    const normals = geometry.getAttribute('normal');
+    if (!normals) return;
+    const lean = new THREE.Vector3(0, CARD_NORMAL_LIFT, 1 - CARD_NORMAL_LIFT).normalize();
+    for (let i = 0; i < normals.count; i++) {
+        normals.setXYZ(i, lean.x, lean.y, Math.sign(normals.getZ(i) || 1) * lean.z);
+    }
+    normals.needsUpdate = true;
+}
+
+/**
  * A lit box's normals, every one straight up: its five faces keep the
  * shade baked into their vertex colours and take the light as the ground
  * under them does, so the night darkens the box as much as its ground. The
@@ -272,6 +296,10 @@ export function home3dTurnKey(piece: Home3dPiece): string {
  *   turned with the piece and never towards the camera.
  * - Floor and rug pieces are decals on the floor, wall pieces decals on the
  *   face.
+ * - Every piece is LIT (Lambert, the builder's `lit` path: a card's
+ *   normals leaned up as the camp's are, a box's up), so the scene's
+ *   ambient and key, and a lamp's point light, fall on the cards and boxes
+ *   as they fall on the models and the floor.
  *
  * Pictures arrive asynchronously; a piece waits invisible for its own and
  * falls back to its tint if it never comes, as the 2D placeholder does.
@@ -284,7 +312,7 @@ export class Home3dRoom {
     private readonly pieces = new Map<string, PieceVisual>();
     /** Repeating copies of shared textures: the registry owns the originals, this owns these. */
     private readonly repeats: THREE.Texture[] = [];
-    /** The light's colour on the pieces: white indoors, the town's tint in the yard (`setLightTint`). */
+    /** The town's tint in the yard (`setLightTint`), on the slot's unlit sign: white indoors. */
     private readonly lightTint = new THREE.Color(0xffffff);
     /** The town's tint as given and its dusk, for the authored house (`setDuskMix`). */
     private lightHex = 0xffffff;
@@ -505,9 +533,11 @@ export class Home3dRoom {
     }
 
     /**
-     * The colour of the light on the pieces. The pieces are unlit cards (a
-     * picture is its own colour), so the yard's night reaches them as a
-     * multiply, the way the 2D plot grades its actors. White leaves them be.
+     * The colour of the town's light, for what is still drawn unlit: the
+     * slot's sign (a multiply, the way the 2D plot grades its actors) and
+     * the authored house's paired facade. The pieces are lit, so the yard's
+     * night reaches them through the scene's lights, which carry this tint,
+     * and never a second time here. White leaves them be.
      */
     setLightTint(colour: number): void {
         this.lightTint.set(colour);
@@ -746,10 +776,11 @@ export class Home3dRoom {
         }
     }
 
+    /** Its colour under white light, brightened while highlighted; the scene's lights do the rest. */
     private tintPiece(visual: PieceVisual): void {
-        const material = visual.mesh.material as THREE.MeshBasicMaterial;
+        const material = visual.mesh.material as THREE.MeshLambertMaterial;
         const base = visual.hasArt && !visual.mesh.userData['artFailed'] ? 0xffffff : visual.piece.tint;
-        material.color.set(base).multiply(this.lightTint);
+        material.color.set(base);
         if (visual.piece.instanceId === this.highlighted) material.color.multiplyScalar(HOME_3D.highlight.brighten);
     }
 
@@ -759,7 +790,7 @@ export class Home3dRoom {
      * the opacity, or a faded piece would be cut away whole.
      */
     private fadePiece(visual: PieceVisual): void {
-        const material = visual.mesh.material as THREE.MeshBasicMaterial;
+        const material = visual.mesh.material as THREE.MeshLambertMaterial;
         const faded = this.seeThrough.has(visual.piece.instanceId);
         const opacity = faded ? HOME_3D.seeThrough.opacity : 1;
         if (material.opacity === opacity && material.transparent === faded) return;
@@ -849,9 +880,12 @@ export class Home3dRoom {
     }
 
     private addPiece(piece: Home3dPiece, art: Home3dImageArt | null): PieceVisual {
-        const mesh = home3dPieceMesh(piece, art, this.textures, () => !this.disposed && mesh.parent !== null);
+        const mesh = home3dPieceMesh(piece, art, this.textures, () => !this.disposed && mesh.parent !== null, { lit: true });
         let shadow: THREE.Mesh | null = null;
-        if (piece.kind === 'card' || piece.kind === 'turnaround') this.cards.push({ piece, mesh });
+        if (piece.kind === 'card' || piece.kind === 'turnaround') {
+            liftCardNormals(mesh.geometry);
+            this.cards.push({ piece, mesh });
+        }
         if ((piece.kind === 'card' || piece.kind === 'turnaround' || piece.kind === 'box') && piece.shadow) shadow = this.addShadow(piece.shadow);
         this.group.add(mesh);
         const visual = { piece, mesh, shadow, hasArt: art !== null };
