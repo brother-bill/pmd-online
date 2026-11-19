@@ -565,13 +565,28 @@ table), with the camera's heading standing in for "north".
 ### 5.3 Pixels in, pixels out
 
 - **Filtering:** `NearestFilter` for both min and mag, and no mipmaps.
-- **Color:** `ColorManagement.enabled = false`, the output color space is
-  linear, and the texture is `NoColorSpace`. So a sprite's palette reaches
-  the screen **byte-for-byte**. three's default pipeline would treat the
-  PNG as sRGB, linearize it, light it and re-encode it, and a palette of 16
-  hand-picked colors does not survive that. The scene's own colors are
-  authored in display values to match. That is not physically correct
-  lighting, and a stylized lake does not need it to be.
+- **Color:** the output color space is linear and every texture is
+  `NoColorSpace`, so a sprite's palette reaches the screen
+  **byte-for-byte**. three's default pipeline would treat the PNG as sRGB,
+  linearize it, light it and re-encode it, and a palette of 16 hand-picked
+  colors does not survive that. The scene's own colors are authored in
+  display values to match, and set with `setRGB` in the working space, which
+  stores them as given. That is not physically correct lighting, and a
+  stylized lake does not need it to be.
+  - The lake leaves three's global `ColorManagement.enabled` alone (on, the
+    default). It used to turn it off in its constructor and never put it
+    back, and the switch is the whole three module's: after one fishing
+    visit the camp's and the home room's sRGB blends, fog and tints came out
+    different for the rest of the session (2026-11-19). The switch only
+    gates `ColorManagement.convert`, and with the three choices above
+    nothing the lake draws is converted, so the lake looks the same either
+    way. The rule for every 3D view: never write that switch; a view that
+    wants unconverted colors gets them from its output space, its textures'
+    `colorSpace` and working-space `setRGB`, never a hex or CSS string
+    (`new Color(0x…)`, `setHex`, `setStyle`), which is read as sRGB.
+    `lakeside-colour-management.spec.ts` builds the lake both ways and holds
+    every color equal, holds a camp after a lake visit to a camp without
+    one, and fails a source file that writes the switch.
 - **Alpha:** alpha-tested (`a < 0.5` → discard), not blended. So the sprite
   writes depth and needs no sorting.
 - **Anti-aliasing:** MSAA is off on the renderer. It would only soften
