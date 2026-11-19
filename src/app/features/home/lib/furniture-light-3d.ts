@@ -65,6 +65,19 @@ export function furnitureLightFlicker(light: Pick<FurniturePointLight, 'flicker'
     return 1 + BALANCE.furnitureLight3d.flickerAmount * lampFlicker(nowMs, lampSeed(`furniture:${id}`));
 }
 
+/**
+ * How much of a piece's light reaches `distance` away, 1 at the piece to 0
+ * at its `reach` (`FurniturePointLight.distance`), easing out as a light's
+ * windowed falloff does: `(1 - d / reach)²`. What a view that cannot afford
+ * the point light (a glow tier) tints an actor beside the piece by. Not a
+ * finite positive reach, or past it, is none.
+ */
+export function furnitureLightFalloff(distance: number, reach: number): number {
+    if (!(reach > 0) || !Number.isFinite(distance)) return 0;
+    const share = 1 - clamp01(Math.abs(distance) / reach);
+    return share * share;
+}
+
 /** What `pickNearestLights` ranks: an id and a spot on the ground plane. */
 export interface FurnitureLightSpot {
     readonly id: string;

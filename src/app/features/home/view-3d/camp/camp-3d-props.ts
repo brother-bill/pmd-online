@@ -37,6 +37,7 @@ import {
 } from '../home/home-3d-layout';
 import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../home/home-3d-room';
 import { CampFire } from './camp-3d-fire';
+import { burnsAsCampFire, camp3dLampSources, type Camp3dLampSource } from './camp-3d-lights';
 import { dressFlowerModel, type PetalsMaterialSource } from './camp-3d-flower';
 import { rimCard, type CardRimUniforms } from './camp-3d-materials';
 import type { CampTimeBlend, CampTimeOfDay } from './camp-time-of-day';
@@ -322,8 +323,10 @@ export class Camp3dProps {
     private readonly models = new Set<THREE.Object3D>();
     /** How each standing model was asked for: what `reloadModels` asks again. */
     private readonly slots = new Map<THREE.Object3D, ModelSlotRequest>();
-    /** The camp's campfires (`CAMP_DRESSING`'s `fire`): a light, flames and embers on each. */
+    /** The camp's campfires (`CAMP_DRESSING`'s `fire`, and a placed row that burns): a light, flames and embers on each. */
     private readonly fires: CampFire[] = [];
+    /** The yard's pieces that give light (`camp3dLampSources`), a burning one marked: the scene's lamps read them. */
+    private readonly lamps: readonly Camp3dLampSource[];
     /** Every first ask still waiting on the library, its placeholder held out (`settled`). */
     private readonly asking = new Set<Promise<void>>();
     /** The placeholders held out of the group meanwhile. */
@@ -361,11 +364,17 @@ export class Camp3dProps {
         const dressing = facts.dressing ?? [];
         const layout = facts.yard && dressing.length ? { ...facts.yard, placed: [...facts.yard.placed, ...dressing] } : facts.yard;
         const yard = layout ? camp3dYardPieces(layout, facts.yardOrigin, field, options) : [];
-        for (const { piece, flower, model } of yard) {
-            if (model && dressingHasFire(facts.terrainId, piece.instanceId)) {
-                const fire = new CampFire(new THREE.Vector3(model.x, model.y + CAMP_3D.fire.baseLift, model.z), this.fires.length + 1);
+        const burning = new Set<string>();
+        for (const { piece, flower, model, ground } of yard) {
+            // The dressing's campfire, and a placed row that burns as it does
+            // (`CAMP_3D_LIGHTS.campFirePieces`): on its model slot's middle,
+            // or the piece's own feet for a row with no slot.
+            if (dressingHasFire(facts.terrainId, piece.instanceId) || burnsAsCampFire(piece.furnitureId)) {
+                const at = model ? new THREE.Vector3(model.x, model.y, model.z) : new THREE.Vector3(piece.x, ground, piece.z);
+                const fire = new CampFire(at.setY(at.y + CAMP_3D.fire.baseLift), this.fires.length + 1);
                 this.fires.push(fire);
                 this.group.add(fire.group);
+                burning.add(piece.instanceId);
             }
             // Lit, as the sign, the pickups and the shipped models are: drawn
             // at its picture's own brightness a placed piece stayed at noon
@@ -392,6 +401,8 @@ export class Camp3dProps {
                 }, undefined, true);
             }
         }
+
+        this.lamps = camp3dLampSources(yard, burning, options.defs);
 
         for (const { piece } of yard) {
             if (!('shadow' in piece) || !piece.shadow) continue;
@@ -543,6 +554,11 @@ export class Camp3dProps {
     /** The draws the fires cost now. */
     fireDrawCalls(): number {
         return this.fires.reduce((sum, fire) => sum + fire.drawCalls, 0);
+    }
+
+    /** The yard's pieces that give light, each where its light sits, a burning one marked (`Camp3dLights`). */
+    lampSources(): readonly Camp3dLampSource[] {
+        return this.lamps;
     }
 
     /** Where each fire burns, world units: the probe's and the spec's. */
