@@ -243,7 +243,7 @@ const ROUND_KEY = 'pmd-round-card';
  * Add `patch` to a material's `onBeforeCompile`, after whatever it already
  * does (the camp's rim), and `key` to its program key. Once per key.
  */
-function patchProgram(material: THREE.Material, key: string, patch: (shader: THREE.WebGLProgramParametersWithUniforms) => void): boolean {
+export function patchProgram(material: THREE.Material, key: string, patch: (shader: THREE.WebGLProgramParametersWithUniforms) => void): boolean {
     if (material.userData[key]) return false;
     material.userData[key] = true;
     const before = material.onBeforeCompile.bind(material);

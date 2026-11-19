@@ -150,7 +150,7 @@ function named(room: Home3dRoom, prefix: string): THREE.Mesh[] {
 }
 
 describe('Home3dRoom — the room the 3D view draws', () => {
-    it('keeps the Light walk draw-call budget at pieces + 17 + actors, including material groups and the lamps\' glow', async () => {
+    it('keeps the Light walk draw-call budget at pieces + 16 + actors, including material groups and the lamps\' glow', async () => {
         const layout: RoomLayout = { ...ROOM, w: 12, h: 8, placed: [
             ...ROOM.placed,
             ...Array.from({ length: 53 }, (_, n) => item('table', n % 12, 1 + Math.floor(n / 12))),
@@ -192,12 +192,14 @@ describe('Home3dRoom — the room the 3D view draws', () => {
             expect(pieces).toHaveLength(60);
             expect(actors).toHaveLength(3);
             expect(calls).toBeGreaterThanOrEqual(pieces.length + actors.length);
-            // +16: the shell, and the diorama's dressing (owner 2026-11-04): its
-            // wood, shade, glass, light shaft and sun patch, and the left wall's two groups.
+            // +14: the shell, and the diorama's dressing (owner 2026-11-04): its
+            // wood, glass, light shaft and sun patch, and the left wall's two groups.
+            // (Home room 3D surfaces, 2026-11-19: the painted corner shade's draw is
+            // gone, the occlusion is the surfaces' own aoMap; the trim is in the wood.)
             // +1 (home room 3D light): the lamps' glow decal, one instanced draw however many lamps.
             // +1 (2026-11-19): every piece's soft contact shadow, one instanced draw, on Light too.
             expect(room.shadowBlobs().length).toBeGreaterThan(50);
-            expect(calls).toBeLessThanOrEqual(pieces.length + 18 + actors.length);
+            expect(calls).toBeLessThanOrEqual(pieces.length + 16 + actors.length);
         } finally {
             lamps.dispose();
             room.dispose();

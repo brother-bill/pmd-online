@@ -202,14 +202,51 @@ export const HOME_3D = {
     /** Colours where the art has not arrived (or never will). */
     fallback: { floor: 0xd9b06a, wall: 0x6b5a48, background: 0x0a0c14 },
     /**
+     * A room's floor and walls (`home-3d-surfaces.ts`): the style's own
+     * pictures, no new art, made to read with depth.
+     *
+     * - `anisotropy`: the surfaces are mipmapped and sampled anisotropically
+     *   per tier (capped by the GPU), so the floor at the stage camera's
+     *   grazing angle neither shimmers nor smears. Magnified, the crisp
+     *   sampler (`crispSurfaceSampling`) keeps every texel square, as the
+     *   2D room draws it. `light` keeps a lower cap: the software floor
+     *   pays per sample.
+     * - `occlusion`: soft corner occlusion where the floor meets a wall (an
+     *   `aoMap` per surface, made at runtime, `texelsPerCell` to a cell),
+     *   taking the indirect light down by `strength` at the corner, easing
+     *   out over `reach` world units (falloff `(1 - d/reach)^falloff`). The
+     *   standing walls (back, left) reach furthest; the low side wall and
+     *   the front lip, `lowWall`. On a wall face: `floor` up from the floor,
+     *   `beam` down from the beam, `corner` out from the inside corner.
+     * - `cellVariation`: every floor cell's indirect light is taken down by
+     *   up to this share, from a fixed stream (`cellSeed`), so a big floor
+     *   does not read as one tile stamped over and over. The editor's grid
+     *   is the cells, so the variation lines up with it, never across it.
+     */
+    surfaces: {
+        anisotropy: { full: 8, light: 2 },
+        occlusion: {
+            texelsPerCell: 8,
+            falloff: 2.2,
+            standing: { reach: 0.45, strength: 0.55 },
+            lowWall: { reach: 0.16, strength: 0.3 },
+            floor: { reach: 0.36, strength: 0.45 },
+            beam: { reach: 0.1, strength: 0.3 },
+            corner: { reach: 0.28, strength: 0.45 },
+        },
+        cellVariation: 0.1,
+        cellSeed: 'home-3d-floor-cells',
+    },
+    /**
      * A room's cutaway dressing (`buildHome3dDiorama`, owner 2026-11-04: the
      * "indoor base building small layout" reference). The back wall and the
      * LEFT wall stand full height; the right and the front are cut to a low
      * `lip`. A wooden `beam` caps the two standing walls, the floor stands on
      * a `slab` whose edge shows, a `window` in the left wall lets a shaft of
-     * the hour's daylight across the floor, and `shade` darkens the floor's
-     * edges against the walls (the ambient-occlusion feel, painted). Never
-     * the yard's: it is outdoors.
+     * the hour's daylight across the floor, and trim finishes the walls'
+     * foot and top. The corner shade where floor meets wall is the
+     * surfaces' occlusion now (`surfaces.occlusion`), no longer a painted
+     * strip. Never the yard's: it is outdoors.
      */
     diorama: {
         slabDepth: 0.16,
@@ -220,8 +257,16 @@ export const HOME_3D = {
         lipHeight: 0.1,
         lipThickness: 0.1,
         lipColour: 0x9a6a40,
-        shadeReach: 0.45,
-        shadeAlpha: 0.35,
+        /**
+         * The trim: a `baseboard` along the foot of the two standing walls,
+         * with a lighter `cap` moulding along its top; a `bead` moulding
+         * under the beam's room edge. Each piece's faces are shaded as trim
+         * (`trimShade`): a face turned up catches the light (`top`), one
+         * turned down sits in shadow (`under`).
+         */
+        baseboard: { height: 0.07, depth: 0.025, colour: 0x6a3f22, cap: { height: 0.014, overhang: 0.008, colour: 0x9a6a40 } },
+        bead: { height: 0.028, depth: 0.03, colour: 0x5e3720 },
+        trimShade: { top: 1.25, under: 0.7 },
         window: {
             /** Its middle, as a share of the left wall's depth from the back. */
             along: 0.4,
@@ -240,6 +285,15 @@ export const HOME_3D = {
             moonColour: 0x9fb6ff,
             moonStrength: 0.14,
             moonPatchAlpha: 0.18,
+            /**
+             * The window's own light on the wood (`setDaylight`): the light
+             * through the opening, sun to moon as the shaft is, added to the
+             * frame's reveal and sill (all of it), the frame's room face
+             * (`face`) and the lip's room-facing side and top (`lip`), at
+             * `strength` by day and `moonStrength` by night. An emissive term
+             * in the wood's one program: no light, no draw, both tiers.
+             */
+            frameLight: { strength: 0.32, moonStrength: 0.12, face: 0.3, lip: 0.22 },
         },
     },
     maxDevicePixelRatio: 2,
