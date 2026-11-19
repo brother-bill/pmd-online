@@ -520,8 +520,10 @@ export const CAMP_3D = {
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 149,995 B
-     * (2026-11-19: the soft contact shadows under every piece and actor,
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 151,870 B
+     * (2026-11-19: the furniture lights, `camp-3d-lights.ts` over the
+     * room's `Home3dLamps`, and a placed explorer campfire set's fire);
+     * 149,995 B (2026-11-19: the soft contact shadows under every piece and actor,
      * the cards' round light and crisp sampler, the billboards' light and
      * shadow map, `card-lighting.ts` and `contact-shadows.ts`); 143,723 B
      * (2026-11-13: the camp's ways out, `camp-3d-exits.ts`, a trail, a wash
