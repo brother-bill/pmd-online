@@ -33,7 +33,7 @@ import {
     type Home3dDefLookup,
     type Home3dPiece,
 } from '../home/home-3d-layout';
-import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../home/home-3d-room';
+import { home3dPieceMesh, liftCardNormals, LOT_SIGN_TINT, type Home3dTextureSource } from '../home/home-3d-room';
 import { CampFire } from './camp-3d-fire';
 import { dressFlowerModel, type PetalsMaterialSource } from './camp-3d-flower';
 import type { CampTimeOfDay } from './camp-3d-look';
@@ -252,29 +252,9 @@ interface Camp3dPickup {
 /** Where a piece's picture is cut, in its texels' own alpha (the room's cut). */
 const PIECE_ALPHA_TEST = 0.5;
 
-/**
- * How far a lit standing card's normal leans up from facing the camera: 0
- * is upright, 1 straight up. A card is turned to the view plane every draw
- * (`faceView`), so an upright normal would light it by where the camera
- * stands against the sun; leaning it up lights it most by the sky, as the
- * ground under its feet is, and only a little by the sun's side.
- */
-export const CARD_NORMAL_LIFT = 0.6;
-
 /** Is this mesh drawn at its picture's own brightness, whatever the light? */
 function isUnlit(mesh: THREE.Mesh): boolean {
     return (mesh.material as THREE.Material & { isMeshBasicMaterial?: boolean }).isMeshBasicMaterial === true;
-}
-
-/** Lean a standing card's normals up by `CARD_NORMAL_LIFT`, keeping them on its facing side. */
-export function liftCardNormals(geometry: THREE.BufferGeometry): void {
-    const normals = geometry.getAttribute('normal');
-    if (!normals) return;
-    const lean = new THREE.Vector3(0, CARD_NORMAL_LIFT, 1 - CARD_NORMAL_LIFT).normalize();
-    for (let i = 0; i < normals.count; i++) {
-        normals.setXYZ(i, lean.x, lean.y, Math.sign(normals.getZ(i) || 1) * lean.z);
-    }
-    normals.needsUpdate = true;
 }
 
 /**

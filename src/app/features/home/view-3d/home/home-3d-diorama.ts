@@ -12,7 +12,8 @@ import type { Home3dShell } from './home-3d-layout';
  *  - A chunky wooden BEAM along the top of the two standing walls, the back
  *    and the left, meeting in a corner post; a low lip along the open sides.
  *  - A WINDOW in the left wall, its glass lit by the hour, and a shaft of
- *    sunlight from it across the floor, with the warm patch it lands on.
+ *    sunlight from it across the floor, with the warm patch it lands on;
+ *    at night the same shaft is moonlight, cool and faint.
  *  - Soft CORNER SHADE where the floor meets the walls and down the inside
  *    corner: the ambient-occlusion feel, painted, at no per-frame cost.
  *
@@ -22,7 +23,7 @@ import type { Home3dShell } from './home-3d-layout';
  */
 export interface Home3dDiorama {
     readonly group: THREE.Group;
-    /** How much daylight falls through the window now, 0 (night) to 1 (noon); the shaft and the glass follow it. */
+    /** How much daylight falls through the window now, 0 (night) to 1 (noon); the glass follows it, and the shaft turns from sunlight to moonlight. */
     setDaylight(day: number): void;
     /** Frees the dressing's own textures. Its geometry and materials go with the room's `disposeObject`. */
     dispose(): void;
@@ -43,8 +44,11 @@ function shadeTexture(): THREE.DataTexture {
     return texture;
 }
 
-/** A soft round patch: white in the middle, clear at the rim. */
-function patchTexture(): THREE.DataTexture {
+/**
+ * A soft round patch: white in the middle, clear at the rim. The sun patch
+ * under the window, and the lamps' glow decal (`Home3dLamps`), each its own.
+ */
+export function home3dSoftPatchTexture(): THREE.DataTexture {
     const size = 32;
     const data = new Uint8Array(size * size * 4);
     for (let y = 0; y < size; y++) {
@@ -277,7 +281,7 @@ export function buildHome3dDiorama(shell: Home3dShell, wallX: number, wallTop: n
     const centre = landing.reduce((sum, point) => sum.add(point), new THREE.Vector3()).multiplyScalar(1 / landing.length);
     const xs = landing.map(point => point.x);
     const zs = landing.map(point => point.z);
-    const patchMap = patchTexture();
+    const patchMap = home3dSoftPatchTexture();
     textures.push(patchMap);
     const patchMaterial = new THREE.MeshBasicMaterial({
         color: win.shaftColour, transparent: true, opacity: win.patchAlpha, alphaMap: patchMap,
@@ -293,13 +297,18 @@ export function buildHome3dDiorama(shell: Home3dShell, wallX: number, wallTop: n
 
     const dayGlass = new THREE.Color(win.dayGlass);
     const nightGlass = new THREE.Color(win.nightGlass);
+    const sun = new THREE.Color(win.shaftColour);
+    const moon = new THREE.Color(win.moonColour);
+    const shaftColour = shaftMat.uniforms['colour'].value as THREE.Color;
+    // Day to night the shaft never goes out: it turns from the sun's warm
+    // light to the moon's cool one, fainter (owner ticket, home room 3D light).
     const setDaylight = (day: number) => {
-        const k = Math.min(1, Math.max(0, day));
+        const k = Math.min(1, Math.max(0, Number.isFinite(day) ? day : 1));
         glassMaterial.color.copy(nightGlass).lerp(dayGlass, k);
-        shaftMat.uniforms['strength'].value = win.shaftStrength * k;
-        patchMaterial.opacity = win.patchAlpha * k;
-        shaft.visible = k > 0.02;
-        patch.visible = k > 0.02;
+        shaftColour.copy(moon).lerp(sun, k);
+        shaftMat.uniforms['strength'].value = win.moonStrength + (win.shaftStrength - win.moonStrength) * k;
+        patchMaterial.color.copy(shaftColour);
+        patchMaterial.opacity = win.moonPatchAlpha + (win.patchAlpha - win.moonPatchAlpha) * k;
     };
     setDaylight(1);
 

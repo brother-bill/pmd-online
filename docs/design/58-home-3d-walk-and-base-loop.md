@@ -238,7 +238,9 @@ SwiftShader floor (doc 44 §9.3) is the reference.
 - **Draw calls.** At most one per placed piece, plus 12 for the shell, plus
   one per actor. Pieces are one mesh each, a box included (§2.3). A full
   12×8 room is about 60 pieces, so about 80 calls. Today the home has no
-  assertion. The scene spec gains one.
+  assertion. The scene spec gains one. (2026-11-18: the shell and the
+  diorama's dressing are 16, and the lamps' glow decal on Light is one
+  more, so the spec asserts pieces + 17 + actors; §1.9.)
 - **Phaser headless.** Arcade physics for one body against at most 96
   colliders. The PR body reports `bench()` with Phaser stepping, against
   Phaser parked.
@@ -270,6 +272,58 @@ SwiftShader floor (doc 44 §9.3) is the reference.
   `scope-phaser-keyboard.ts` still scopes them.
 
 ---
+
+### 1.9 Light — Decided (2026-11-18)
+
+The room is lit the way the 2D room is, and the pieces take that light as
+the models and the floor do.
+
+- **Every piece is lit.** `Home3dRoom` draws its cards and boxes through
+  `home3dPieceMesh`'s `lit` path (Lambert): a card's normals leaned up by
+  `liftCardNormals` (`CARD_NORMAL_LIFT`, moved from the camp into
+  `home-3d-room.ts`, which the camp now imports), a box's straight up. The
+  camp's own call is unchanged. In the yard the town's tint reaches a lit
+  piece through the ambient and key, which carry it, so `setLightTint` no
+  longer multiplies the pieces; it still grades the slot's sign and the
+  authored house. The cursor's ghost stays unlit.
+- **The room's own light.** The 2D room's overlay (`PlotScene.applyRoomLight`):
+  `resolveRoomEffects(room).light` → `LIGHT_TINT`, else
+  `ambientAtHour(homeStyleAmbient(style), outdoor frame)`. The ambient and
+  key colors lean from `HOME_3D.lighting.indoor` toward that tint by its
+  alpha × `lighting.moodMix` (3), since a 2D alpha (0.08–0.18) is a wash
+  over a picture and a light's color must move further to read the same.
+  The residents (unlit billboards) are graded by the tint at its own alpha,
+  as the overlay grades them. A rug or a set re-lights the room the moment
+  it is laid. The view passes its structure as `Home3dSceneOptions.style`.
+- **The window.** The shaft and its floor patch follow `setDaylight` from
+  sunlight (`shaftColour`, `shaftStrength`) to moonlight (`moonColour`,
+  `moonStrength`, `moonPatchAlpha`) and never go out. At night the key
+  light, which comes from the window's side, leans `lighting.moon.rimMix`
+  of the way to `moon.rimColour`: a cool rim on every card and model.
+- **Lamps cast light.** `features/home/lib/furniture-light-3d.ts` is pure
+  (the camp's lights reuse it): a row's `emissive` → a point light's
+  color, intensity, distance (radius × `BALANCE.furnitureLight3d.reachOfRadius`),
+  decay, lift and flicker (the town lamps' `lampFlicker`, held at 1 under
+  Reduce Motion), the hour's strength (`1 - daylight`, indoors and in the
+  yard), and `pickNearestLights`, nearest the camera's pivot first, ties by
+  id. `Home3dLamps` (`home-3d-lamps.ts`) draws it:
+  - **`full`:** a fixed pool of `HOME_3D.lamps.pool` (4) point lights, in
+    the scene from construction to dispose. Three.js compiles every lit
+    program for the number of point lights, so the count never changes: an
+    idle pool light, and every one by day, sits at intensity 0.
+  - **`light`, and the phone model tier** (Low, Medium, software;
+    `Home3dSceneOptions.phoneTier`): the pool is hidden (one recompile, at
+    the switch) and each of the nearest `lamps.glowMax` (12) lamps lays a
+    soft additive glow on the floor. All of them are ONE `InstancedMesh`,
+    its radial gradient made at runtime (`home3dSoftPatchTexture`, the sun
+    patch's), so no art file.
+  - Today's emissive rows are the four yard pieces; the emissive rows ticket
+    adds the room's lamps. Nothing here reads anything but `def.emissive`.
+- **Cost.** `full`: 4 point lights in every lit program's fragment shader
+  (Lambert shades per fragment in today's three.js), whatever the room
+  holds, and no extra draw. `light`: no point light, and one
+  draw call for the glow when any lamp is lit at that hour, none otherwise.
+  The walk budget is pieces + 17 + actors.
 
 ## §2 Furniture that reads in 3D
 
