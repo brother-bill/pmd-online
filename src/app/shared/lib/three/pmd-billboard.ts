@@ -12,6 +12,7 @@ import {
     handTexel,
 } from './pmd-billboard-math';
 import { BILLBOARD_FRAGMENT, BILLBOARD_VERTEX } from './pmd-billboard-shaders';
+import { cardLight, cardLightOf, cardNormal } from './card-lighting';
 import { frameRect, type PmdAnimationSheet, type PmdSpriteSheet } from './pmd-sprite-sheets';
 
 /**
@@ -32,6 +33,13 @@ import { frameRect, type PmdAnimationSheet, type PmdSpriteSheet } from './pmd-sp
  *   every frame, so the sprite darkens with the lake instead of glowing.
  * - **Rim light (§5.4, F3D-6):** and, optionally, a rim colour and the texel
  *   step towards the light, lighting the one-texel edge that faces it.
+ * - **Lit like a card (opt-in, `BillboardView.lights`):** a view that hands
+ *   in its lights (the camp, the home) has the sprite lit as a standing
+ *   card at the same leaned normal is (`card-lighting.ts`), worked out on
+ *   the CPU once a draw, the sun's share shaded by its shadow map where the
+ *   renderer has one, and tone-mapped and encoded by the renderer's own
+ *   chunks: a Pokémon beside a model reads as standing in the same light.
+ *   Without lights (the lake) it is drawn at its own colours times `tint`.
  *
  * The texture belongs to the `PmdSpriteSheets` registry that loaded it;
  * `dispose()` here frees the quad's geometry and material only.
@@ -82,7 +90,15 @@ export interface BillboardView {
      * whole-texel step towards the light (`rimTexelStep`). Absent, no rim.
      */
     readonly rim?: BillboardRim;
+    /**
+     * The scene's lights this draw (`collectLights`): the sprite is lit by
+     * them as a standing card is (`cardLight`). Absent, it is unlit.
+     */
+    readonly lights?: readonly THREE.Light[];
 }
+
+/** Light at a billboard: its middle, this share of its frame's height over the feet. */
+const LIGHT_AT_HEIGHT = 0.5;
 
 /**
  * Whole screen pixels per texel for a billboard standing at `anchor` —
@@ -120,6 +136,9 @@ export class PmdBillboard {
         uRim: THREE.IUniform<THREE.Color>;
         uRimStep: THREE.IUniform<THREE.Vector2>;
         uTexelUv: THREE.IUniform<THREE.Vector2>;
+        uLight: THREE.IUniform<THREE.Color>;
+        uSunLight: THREE.IUniform<THREE.Color>;
+        uCardNormal: THREE.IUniform<THREE.Vector3>;
     };
     private anim: PmdAnimationSheet;
     private animStartMs = 0;
@@ -127,6 +146,9 @@ export class PmdBillboard {
     private frame = 0;
     private readonly camForward = new THREE.Vector3();
     private readonly scratch = new THREE.Vector3();
+    private readonly toCamera = new THREE.Vector3();
+    private readonly light = cardLightOf();
+    private lit = false;
     private disposed = false;
 
     constructor(
@@ -150,34 +172,52 @@ export class PmdBillboard {
             uRim: { value: new THREE.Color(0, 0, 0) },
             uRimStep: { value: new THREE.Vector2(0, 1) },
             uTexelUv: { value: new THREE.Vector2(1 / first.imageSize.w, 1 / first.imageSize.h) },
+            uLight: { value: new THREE.Color(1, 1, 1) },
+            uSunLight: { value: new THREE.Color(0, 0, 0) },
+            uCardNormal: { value: new THREE.Vector3(0, 1, 0) },
         };
         const geometry = new THREE.PlaneGeometry(1, 1);
         geometry.translate(0, 0.5, 0); // corners: x in [-0.5, 0.5], y in [0, 1]
         this.mesh = new THREE.Mesh(
             geometry,
             new THREE.ShaderMaterial({
-                uniforms: this.uniforms,
+                // three's light uniforms beside the sprite's own, so the
+                // renderer hands the sun's shadow map to a lit billboard.
+                uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...this.uniforms },
+                lights: true,
                 vertexShader: BILLBOARD_VERTEX,
                 fragmentShader: BILLBOARD_FRAGMENT,
             }),
         );
+        // It casts nothing (the contact shadow under it stands in) and takes the sun's map where there is one.
+        this.mesh.castShadow = false;
+        this.mesh.receiveShadow = true;
         // The vertex shader places the quad itself; the geometry's bounds
         // say nothing about where it ends up.
         this.mesh.frustumCulled = false;
     }
 
+    /** Is the sprite lit by its view's lights (`BillboardView.lights`)? */
+    get isLit(): boolean {
+        return this.lit;
+    }
+
+    /** The Lambert light on it this draw (`cardLight`): what reaches no shadow map, and the sun's share. */
+    get lightNow(): { readonly unshadowed: THREE.Color; readonly shadowed: THREE.Color } {
+        return { unshadowed: this.uniforms.uLight.value, shadowed: this.uniforms.uSunLight.value };
+    }
+
     /**
-     * Write linear colour instead of the sprite's display values: for a
-     * scene drawn through a post chain whose `OutputPass` encodes sRGB (the
-     * camp at Medium and up), which would otherwise encode them twice.
-     * Off by default; the colours reach the screen the same either way.
+     * How wide the species' shadow is drawn, world units: its `Shadow`
+     * frame's texels (or `fallbackShare` of the frame's width without one)
+     * at the size the sprite is drawn now, one texel `pxPerTexel` screen
+     * pixels at the feet's depth. Valid after `update` for the same frame.
      */
-    setLinearOutput(on: boolean): void {
-        const material = this.mesh.material as THREE.ShaderMaterial;
-        if (('PMD_LINEAR_OUTPUT' in material.defines) === on) return;
-        if (on) material.defines['PMD_LINEAR_OUTPUT'] = '';
-        else delete material.defines['PMD_LINEAR_OUTPUT'];
-        material.needsUpdate = true;
+    shadowWidth(camera: THREE.PerspectiveCamera, fallbackShare: number): number {
+        const texels = this.anim.shadowTexels ?? this.anim.frameSize.w * fallbackShare;
+        const distance = camera.position.distanceTo(this.uniforms.uAnchor.value);
+        const worldPerPx = (2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, this.uniforms.uViewport.value.y);
+        return texels * this.uniforms.uPxPerTexel.value * worldPerPx;
     }
 
     /** The row the camera sees right now, by PMD name. */
@@ -243,6 +283,29 @@ export class PmdBillboard {
         } else {
             this.uniforms.uRim.value.setRGB(0, 0, 0);
         }
+        this.setLit(view.lights !== undefined);
+        if (view.lights) {
+            const normal = cardNormal(cam, this.uniforms.uCardNormal.value);
+            const at = this.scratch.copy(this.uniforms.uAnchor.value);
+            at.y += this.anim.frameSize.h * LIGHT_AT_HEIGHT * view.worldPerTexel;
+            const toCamera = this.toCamera.copy(cam.position).sub(at).normalize();
+            cardLight(view.lights, at, normal, toCamera, this.light);
+            this.uniforms.uLight.value.copy(this.light.unshadowed);
+            this.uniforms.uSunLight.value.copy(this.light.shadowed);
+        } else {
+            this.uniforms.uLight.value.setRGB(1, 1, 1);
+            this.uniforms.uSunLight.value.setRGB(0, 0, 0);
+        }
+    }
+
+    /** Lit or not is a program of its own (`PMD_LIT`): changed only when it changes. */
+    private setLit(on: boolean): void {
+        if (this.lit === on) return;
+        this.lit = on;
+        const material = this.mesh.material as THREE.ShaderMaterial;
+        if (on) material.defines['PMD_LIT'] = '';
+        else delete material.defines['PMD_LIT'];
+        material.needsUpdate = true;
     }
 
     /**

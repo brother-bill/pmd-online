@@ -7,6 +7,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import { campPickupsFor } from '../../../../shared/config/camp/camp-pickups.config';
 import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_TIER_COUNT } from '../../../../shared/config/home.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { GRAPHICS_PRESET_ORDER, graphicsForQuality, graphicsPreset, type GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { plantedFlower } from '../../../../shared/lib/garden/garden';
 import { EXTERIOR_ID, exteriorSize, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
@@ -442,13 +443,14 @@ describe('Camp3dScene — draw-call budget and quality', () => {
         };
         const { scene, three } = build({ yard: many, graphics: graphicsPreset('low') });
         await run(scene);
-        expect(scene.counts().shadows).toBe(36);
+        // Thirty-six pieces and the road sign.
+        expect(scene.counts().shadows).toBe(37);
         expect(three.getObjectByName('camp-3d-shadows')!.visible).toBe(true);
         expect(drawCalls(three)).toBeLessThanOrEqual(1 + CAMP_3D.houseCalls + 36 + 3 + CAMP_3D.sceneryCalls + CAMP_3D.worldCalls);
         scene.dispose();
     });
 
-    it('opens at High: pixel ratio 2, the sun\'s 2048 shadow map instead of contact blobs; Low: 1.5, no shadow map, the blobs', async () => {
+    it('opens at High: pixel ratio 2, the sun\'s 2048 shadow map the contact blobs fainter under it; Low: 1.5, no shadow map, the blobs whole', async () => {
         const { scene, three } = build();
         await run(scene, 1);
         const shadows = three.getObjectByName('camp-3d-shadows')!;
@@ -462,7 +464,10 @@ describe('Camp3dScene — draw-call budget and quality', () => {
         expect(sun.castShadow).toBe(true);
         expect(sun.shadow.mapSize.x).toBe(2048);
         expect(sun.shadow.intensity).toBe(CAMP_3D.look.shadow.intensity);
-        expect(shadows.visible).toBe(false);
+        const opacity = () => ((shadows as THREE.InstancedMesh).material as THREE.MeshBasicMaterial).opacity;
+        // Every tier stands its pieces on their blobs; under a shadow map they are fainter.
+        expect(shadows.visible).toBe(true);
+        expect(opacity()).toBeCloseTo(HOME_3D.shadowAlpha * HOME_3D.contactShadow.underShadowMap, 12);
 
         scene.setGraphics(graphicsPreset('low'));
         expect(scene.currentGraphics).toEqual(graphicsPreset('low'));
@@ -470,11 +475,13 @@ describe('Camp3dScene — draw-call budget and quality', () => {
         expect(gpu.shadowMap.enabled).toBe(false);
         expect(sun.castShadow).toBe(false);
         expect(shadows.visible).toBe(true);
+        expect(opacity()).toBeCloseTo(HOME_3D.shadowAlpha, 12);
 
         scene.setGraphics(graphicsPreset('high'));
         expect(gpu.setPixelRatio).toHaveBeenLastCalledWith(2);
         expect(gpu.shadowMap.enabled).toBe(true);
-        expect(shadows.visible).toBe(false);
+        expect(shadows.visible).toBe(true);
+        expect(opacity()).toBeCloseTo(HOME_3D.shadowAlpha * HOME_3D.contactShadow.underShadowMap, 12);
         scene.dispose();
     });
 
@@ -692,21 +699,36 @@ describe('Camp3dScene — video settings (#3531)', () => {
     });
 
     it('draws through the post chain while AO or bloom is on, and straight to the canvas when both are off', async () => {
-        const linear = vi.spyOn(PmdBillboard.prototype, 'setLinearOutput');
         const { scene } = build({ graphics: graphicsPreset('high') });
         await run(scene, 2);
         const post = HeadlessCamp3dScene.post;
         expect(post.setEffects).toHaveBeenLastCalledWith(expect.objectContaining({ ambientOcclusion: true, bloom: true }));
         expect(post.render).toHaveBeenCalled();
-        // The sprites go out linear, so OutputPass's sRGB encode leaves them as they are.
-        expect(linear).toHaveBeenLastCalledWith(true);
 
         const internal = scene as unknown as { rendered: ReturnType<typeof vi.fn> };
         const straight = internal.rendered.mock.calls.length;
         scene.setGraphics({ ...graphicsPreset('high'), ambientOcclusion: false, bloom: false });
         tick!(1000);
         expect(internal.rendered.mock.calls.length).toBe(straight + 1);
-        expect(linear).toHaveBeenLastCalledWith(false);
+        scene.dispose();
+    });
+
+    it('hands the sprites to three\'s own tone mapping and output encoding, so no flag follows the post chain', async () => {
+        const { scene, three } = build({ graphics: graphicsPreset('high') });
+        await run(scene, 2);
+        const billboards = (scene as unknown as { actors: { billboards(): { billboard: PmdBillboard }[] } }).actors.billboards();
+        expect(billboards.length).toBeGreaterThan(0);
+        for (const { billboard } of billboards) {
+            const material = billboard.mesh.material as THREE.ShaderMaterial;
+            expect(material.fragmentShader).toContain('#include <tonemapping_fragment>');
+            expect(material.fragmentShader).toContain('#include <colorspace_fragment>');
+            expect(material.toneMapped).toBe(true);
+            // Lit by the scene's own lights, with three's light uniforms for the sun's shadow map.
+            expect(billboard.isLit).toBe(true);
+            expect(material.lights).toBe(true);
+            expect(billboard.mesh.receiveShadow).toBe(true);
+        }
+        expect(three.children).toContain(billboards[0].billboard.mesh);
         scene.dispose();
     });
 
@@ -854,7 +876,8 @@ describe('Camp3dScene — the look', () => {
         expect(Math.abs(rim.step.x) + Math.abs(rim.step.y)).toBeGreaterThan(0);
         const cards = (scene as unknown as { props: { cardMeshes(): readonly THREE.Mesh[] }; cardRim: CardRimUniforms });
         const material = cards.props.cardMeshes()[0].material as THREE.MeshLambertMaterial;
-        expect(material.customProgramCacheKey()).toBe('camp-card-rim');
+        // The rim's program, with the card's round light and crisp sampler after it.
+        expect(material.customProgramCacheKey()).toBe('camp-card-rim|pmd-round-card|pmd-crisp-card');
         // The cards' rim is the same light at the cards' scale, stepped the same way.
         const { actorRim, cardRim } = CAMP_3D.look;
         expect(cards.cardRim.uCardRim.value.b).toBeCloseTo(rim.color.b * cardRim / actorRim, 6);

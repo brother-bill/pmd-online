@@ -156,8 +156,11 @@ export const CAMP_3D = {
      * and tone, value for value (`docs/art/camp-3d-tripo-pilot/README.md`
      * on the pilot branch, "Vertical slice: technique + settings").
      * Colours are sRGB hex; azimuth is degrees from +x toward +z.
-     * `actorTint` is the camp's own (the slice has no sprites): the actors'
-     * billboards are unlit, so it is what dims a Pokémon at night.
+     * `actorTint` is the camp's own (the slice has no sprites): it grades
+     * the unlit snowfall. The actors' billboards were drawn unlit under it
+     * until 2026-11-19; they are lit by the rows' own sun and sky now, as
+     * a standing card is (`card-lighting.ts`), so the night that dims a
+     * model dims a Pokémon beside it by the same amount.
      *
      * The rows are blended on the town's clock (`timeCurve`): colours mix in
      * sRGB, so a half-way dusk is as deep as it looks half way, and the
@@ -419,16 +422,22 @@ export const CAMP_3D = {
      * and the Forest's 3 ground pickups. `main` is the scene's own pass;
      * `shadow` the sun's shadow map (every shadow caster, so at most);
      * `ao` GTAO's normal pass (everything not hidden from it). Full is
-     * High, Light is Low. Light's main pass is Full's count by a swap:
-     * it drops the grass and shows the contact blobs, which stand in for
-     * the shadow map it has not got. Measured 2026-11-02 on placeholder
+     * High, Light is Low. Light's main pass is Full's less one: it
+     * drops the grass (until 2026-11-19 it was a swap, the contact blobs
+     * shown in the grass's place). Measured 2026-11-02 on placeholder
      * props: a shipped model adds its meshes less one, as above. +1 main
      * on 2026-11-04: the garden's damp marks (`camp-3d-garden.ts`), one
      * instanced draw for every flower watered today, kept from GTAO.
+     * 2026-11-19: the contact blobs stay at every tier (fainter under the
+     * shadow map), so Full's main pass has the yard's one blob draw too
+     * (+1), and every actor stands on a blob, the whole party one more
+     * instanced draw at both (+1). Neither casts nor is seen by GTAO, and a
+     * billboard casts nothing, so the shadow and AO passes are unchanged;
+     * the billboards' sampling of the sun's map is inside their own draws.
      */
     drawBudget: {
-        full: { main: 72, shadow: 41, ao: 18 },
-        light: { main: 72, shadow: 0, ao: 0 },
+        full: { main: 74, shadow: 41, ao: 18 },
+        light: { main: 73, shadow: 0, ao: 0 },
     },
     /**
      * What the Forest's authored scenery adds to `drawBudget` once every
@@ -511,7 +520,10 @@ export const CAMP_3D = {
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 143,723 B
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 149,995 B
+     * (2026-11-19: the soft contact shadows under every piece and actor,
+     * the cards' round light and crisp sampler, the billboards' light and
+     * shadow map, `card-lighting.ts` and `contact-shadows.ts`); 143,723 B
      * (2026-11-13: the camp's ways out, `camp-3d-exits.ts`, a trail, a wash
      * and a shaft per exit; the chunk had grown to within 140 KB before);
      * 139,172 B (2026-11-05: the Spring's pool and light column, the Snow's snowfall,
@@ -524,5 +536,5 @@ export const CAMP_3D = {
      * never above 175 KB. The spec holds it to that rounding both ways,
      * so a chunk that shrinks a whole step re-records it too.
      */
-    maxGzipBytes: 145 * 1024,
+    maxGzipBytes: 150 * 1024,
 } as const;

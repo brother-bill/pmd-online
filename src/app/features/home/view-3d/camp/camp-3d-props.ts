@@ -16,6 +16,8 @@ import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { camp3dHouseModelIds, camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
 import { footprintSize, poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card-lighting';
+import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { headingYaw } from '../../../../shared/lib/three/grid-world';
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
@@ -33,7 +35,7 @@ import {
     type Home3dDefLookup,
     type Home3dPiece,
 } from '../home/home-3d-layout';
-import { home3dPieceMesh, liftCardNormals, LOT_SIGN_TINT, type Home3dTextureSource } from '../home/home-3d-room';
+import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../home/home-3d-room';
 import { CampFire } from './camp-3d-fire';
 import { dressFlowerModel, type PetalsMaterialSource } from './camp-3d-flower';
 import { rimCard, type CardRimUniforms } from './camp-3d-materials';
@@ -246,11 +248,18 @@ export interface Camp3dPropsCounts {
     readonly modelMeshes: number;
 }
 
-/** One ground pickup as the camp stands it: its card, or its model once that is in. */
+/** One ground pickup as the camp stands it: its card, or its model once that is in, and the blob under it. */
 interface Camp3dPickup {
     object: THREE.Object3D;
     readonly itemId: string;
+    /** Its contact shadow's width, world units: a share of its card's, kept when a model takes its place. */
+    blobWidth: number;
+    readonly feet: THREE.Vector3;
 }
+
+/** A pickup's or the sign's blob: this share of its card's width across, and `CONTACT_DEPTH` of that deep. */
+const CONTACT_WIDTH = 0.7;
+const CONTACT_DEPTH = 0.6;
 
 /** Where a piece's picture is cut, in its texels' own alpha (the room's cut). */
 const PIECE_ALPHA_TEST = 0.5;
@@ -284,9 +293,15 @@ function isUnlit(mesh: THREE.Mesh): boolean {
  *   own, then the one it is drawn as), which is lit by the scene like every
  *   other model, so the night is the camp's grade and never the night sheet.
  * - The sign is a card, turned to the view plane with the pieces.
- * - Every contact shadow is one instance of ONE mesh: one draw call however
- *   big the yard, shown only while the sun casts no shadow map
- *   (`setShadowsVisible`).
+ * - Every contact shadow is one soft instance of ONE mesh (`ContactShadows`):
+ *   one draw call however big the yard. Every standing piece and its model,
+ *   every pickup and the sign stands on one at every tier, so nothing
+ *   floats; while the sun casts a shadow map they are fainter
+ *   (`setShadowMapped`), grounding the piece without doubling the map's shade.
+ * - Every standing card is lit as a round model is (`roundCardShading`),
+ *   takes the sun's shadow map, and is sampled crisp (`crispCardEdges`),
+ *   its cut by alpha-to-coverage, so it reads in the models' light and its
+ *   edge does not crawl as it turns to the view.
  */
 export class Camp3dProps {
     readonly group = new THREE.Group();
@@ -297,7 +312,11 @@ export class Camp3dProps {
     /** The house as it stands: the placeholder's mesh, or the model that took its place. */
     private house: THREE.Object3D | null = null;
     private readonly signMesh: THREE.Mesh | null = null;
-    private readonly shadows: THREE.InstancedMesh | null = null;
+    /** Every blob: the yard's pieces', the sign's and the pickups'. */
+    private readonly shadows = new ContactShadows('camp-3d-shadows', HOME_3D.shadowAlpha);
+    /** The blobs that never move: the yard's pieces and the sign. */
+    private readonly fixedBlobs: ContactBlob[] = [];
+    private shadowMapped = false;
     private readonly pickups = new Map<string, Camp3dPickup>();
     /** Every model standing in a placeholder's place. */
     private readonly models = new Set<THREE.Object3D>();
@@ -355,7 +374,7 @@ export class Camp3dProps {
             if (flower) this.dressFlower(mesh, flower);
             if (piece.kind === 'card' || piece.kind === 'turnaround') {
                 liftCardNormals(mesh.geometry);
-                this.rimCard(mesh);
+                this.standCard(mesh);
                 this.cards.push(mesh);
             }
             this.pieces.push(mesh);
@@ -374,10 +393,12 @@ export class Camp3dProps {
             }
         }
 
-        const blobs = yard.flatMap(({ piece }) => ('shadow' in piece && piece.shadow ? [piece.shadow] : []));
-        if (blobs.length) {
-            this.shadows = this.buildShadows(blobs, field);
-            this.group.add(this.shadows);
+        for (const { piece } of yard) {
+            if (!('shadow' in piece) || !piece.shadow) continue;
+            const blob = piece.shadow;
+            const ground = field.heightAt(blob.x / field.worldPerPx, blob.z / field.worldPerPx);
+            // A piece on a heading off the quarter-turns turns its blob with it (doc 73).
+            this.fixedBlobs.push({ x: blob.x, y: ground + CAMP_3D.view.shadowLift, z: blob.z, w: blob.w, d: blob.d, yaw: blob.yaw });
         }
 
         if (facts.house) {
@@ -411,19 +432,43 @@ export class Camp3dProps {
             // Lit, as the trees and the models round it are: drawn at its
             // picture's own brightness it glowed at night (owner 2026-11-05,
             // the Snow).
-            this.signMesh = home3dPieceMesh(camp3dSignCard(facts.sign, field), home3dLotSignArt(), textures, alive, { lit: true });
+            const sign = camp3dSignCard(facts.sign, field);
+            this.signMesh = home3dPieceMesh(sign, home3dLotSignArt(), textures, alive, { lit: true });
             liftCardNormals(this.signMesh.geometry);
-            this.rimCard(this.signMesh);
+            this.standCard(this.signMesh);
             this.signMesh.name = 'camp-3d-sign';
             this.cards.push(this.signMesh);
             this.group.add(this.signMesh);
+            const w = sign.w * CONTACT_WIDTH;
+            this.fixedBlobs.push({ x: sign.x, y: sign.y + CAMP_3D.view.shadowLift, z: sign.z, w, d: w * CONTACT_DEPTH });
         }
+        this.layBlobs();
+        this.group.add(this.shadows.group);
     }
 
-    /** A lit standing card takes the scene's rim on its picture's lit edge (`rimCard`). */
-    private rimCard(mesh: THREE.Mesh): void {
+    /**
+     * A lit standing card: the scene's rim on its picture's lit edge
+     * (`rimCard`), lit as a round model beside it is and its picture
+     * sampled crisp with its cut by coverage (`standingCard`), so it reads
+     * in the models' light and its edge holds still as it turns.
+     */
+    private standCard(mesh: THREE.Mesh): void {
         const material = mesh.material;
-        if (this.options.rim && material instanceof THREE.MeshLambertMaterial) rimCard(material, this.options.rim, mesh.scale.x);
+        if (!(material instanceof THREE.MeshLambertMaterial)) return;
+        if (this.options.rim) rimCard(material, this.options.rim, mesh.scale.x);
+        standingCard(material, { coverage: !material.transparent });
+    }
+
+    /** Every blob laid again: the fixed ones and each pickup's, on its feet. */
+    private layBlobs(): void {
+        if (this.disposed) return;
+        const shadows = this.shadows;
+        shadows.begin();
+        for (const blob of this.fixedBlobs) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d, blob.yaw);
+        for (const pickup of this.pickups.values()) {
+            shadows.push(pickup.feet.x, pickup.feet.y + CAMP_3D.view.shadowLift, pickup.feet.z, pickup.blobWidth, pickup.blobWidth * CONTACT_DEPTH);
+        }
+        shadows.end();
     }
 
     /** Turn every card and the sign to the view plane, at the camera's yaw (the room's `faceView`). */
@@ -438,16 +483,21 @@ export class Camp3dProps {
      */
     syncPickups(pickups: readonly WalkPickupFrame[]): void {
         if (this.disposed) return;
-        const lying = new Set(pickups.map(pickup => pickup.id));
+        let moved = false;
         for (const [id, pickup] of this.pickups) {
-            if (lying.has(id)) continue;
+            if (pickups.some(lying => lying.id === id)) continue;
             this.pickups.delete(id);
             this.takeDown(pickup.object);
+            moved = true;
         }
         for (const pickup of pickups) {
             if (this.pickups.has(pickup.id)) continue;
+            moved = true;
             const card = this.pickupCard(pickup);
-            const entry: Camp3dPickup = { object: card, itemId: pickup.itemId };
+            const entry: Camp3dPickup = {
+                object: card, itemId: pickup.itemId, feet: card.position.clone(), blobWidth: Math.abs(card.scale.x) * CONTACT_WIDTH,
+            };
+            card.userData['blob'] = entry;
             this.pickups.set(pickup.id, entry);
             this.cards.push(card);
             this.group.add(card);
@@ -457,6 +507,7 @@ export class Camp3dProps {
                 entry.object = standing;
             }, () => this.pickups.get(pickup.id) === entry, true);
         }
+        if (moved) this.layBlobs();
     }
 
     /** The authored house's flicker cell for this draw; reduced motion holds its first phase. */
@@ -499,9 +550,29 @@ export class Camp3dProps {
         return this.fires.map(fire => fire.group.position.clone());
     }
 
-    /** The contact shadows show when the sun has no shadow map, and stand in for it. */
-    setShadowsVisible(on: boolean): void {
-        if (this.shadows) this.shadows.visible = on;
+    /**
+     * The sun casts a shadow map now (or not): the blobs stay, at
+     * `contactShadow.underShadowMap` of their darkness under one, so a
+     * piece is grounded at every tier and never shaded twice over.
+     */
+    setShadowMapped(mapped: boolean): void {
+        this.shadowMapped = mapped;
+        this.shadows.setOpacity(HOME_3D.shadowAlpha * (mapped ? HOME_3D.contactShadow.underShadowMap : 1));
+    }
+
+    /** Is the sun's shadow map on (`setShadowMapped`)? */
+    get isShadowMapped(): boolean {
+        return this.shadowMapped;
+    }
+
+    /** The blobs' one mesh: not a surface, so GTAO's normal pass must not see it. */
+    shadowMesh(): THREE.InstancedMesh {
+        return this.shadows.mesh;
+    }
+
+    /** Every blob laid now, for a spec and the probe. */
+    blobs(): NonNullable<ReturnType<ContactShadows['blobAt']>>[] {
+        return Array.from({ length: this.shadows.count }, (_, i) => this.shadows.blobAt(i)!);
     }
 
     /** The cut-out cards still standing: the card pieces, the pickups and the sign. */
@@ -560,7 +631,7 @@ export class Camp3dProps {
         const pieceModels = [...this.models].filter(model => model.userData['yardPiece'] === true).length;
         return {
             pieces: this.pieces.length + pieceModels,
-            shadows: this.shadows?.count ?? 0,
+            shadows: this.shadows.count,
             house: this.house !== null,
             sign: this.signMesh !== null,
             signLit: !!this.signMesh && !isUnlit(this.signMesh),
@@ -587,7 +658,7 @@ export class Camp3dProps {
         // A placeholder held out of the group is the props' own to free too.
         for (const placeholder of this.held) disposeObject(placeholder);
         this.held.clear();
-        this.shadows?.dispose();
+        this.shadows.dispose();
         for (const material of this.petals.values()) material.dispose();
         this.petals.clear();
         for (const fire of this.fires) fire.dispose();
@@ -724,7 +795,7 @@ export class Camp3dProps {
         geometry.translate(0, 0.5, 0);
         liftCardNormals(geometry);
         const mesh = new THREE.Mesh(geometry, material);
-        this.rimCard(mesh);
+        this.standCard(mesh);
         mesh.name = `camp-3d-pickup:${pickup.id}`;
         mesh.userData['pickup'] = pickup.id;
         mesh.userData['itemId'] = pickup.itemId;
@@ -742,7 +813,15 @@ export class Camp3dProps {
                 material.map = map;
                 material.color.set(0xffffff);
                 material.needsUpdate = true;
-                if (image?.width && image.height) mesh.scale.set(image.width * HOME_3D_WORLD_PER_PX, image.height * HOME_3D_WORLD_PER_PX, 1);
+                if (image?.width && image.height) {
+                    mesh.scale.set(image.width * HOME_3D_WORLD_PER_PX, image.height * HOME_3D_WORLD_PER_PX, 1);
+                    // The blob follows the picture's own width.
+                    const blob = mesh.userData['blob'] as Camp3dPickup | undefined;
+                    if (blob) {
+                        blob.blobWidth = mesh.scale.x * CONTACT_WIDTH;
+                        this.layBlobs();
+                    }
+                }
                 mesh.visible = true;
             },
             () => {
@@ -791,37 +870,6 @@ export class Camp3dProps {
             },
             () => undefined,
         );
-        return mesh;
-    }
-
-    /** Every contact shadow as one instanced blob, each on the ground under its piece. */
-    private buildShadows(blobs: readonly NonNullable<Home3dCard['shadow']>[], field: CampHeightfield): THREE.InstancedMesh {
-        const geometry = new THREE.CircleGeometry(0.5, 16);
-        geometry.rotateX(-Math.PI / 2);
-        const material = new THREE.MeshBasicMaterial({
-            color: 0x000000,
-            transparent: true,
-            opacity: HOME_3D.shadowAlpha,
-            depthWrite: false,
-        });
-        const mesh = new THREE.InstancedMesh(geometry, material, blobs.length);
-        mesh.name = 'camp-3d-shadows';
-        const matrix = new THREE.Matrix4();
-        const position = new THREE.Vector3();
-        const rotation = new THREE.Quaternion();
-        const up = new THREE.Vector3(0, 1, 0);
-        const scale = new THREE.Vector3();
-        blobs.forEach((blob, index) => {
-            const ground = field.heightAt(blob.x / field.worldPerPx, blob.z / field.worldPerPx);
-            position.set(blob.x, ground + CAMP_3D.view.shadowLift, blob.z);
-            // A piece on a heading off the quarter-turns turns its blob with it (doc 73).
-            if (blob.yaw === undefined) rotation.identity();
-            else rotation.setFromAxisAngle(up, blob.yaw);
-            scale.set(blob.w, 1, blob.d);
-            mesh.setMatrixAt(index, matrix.compose(position, rotation, scale));
-        });
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.computeBoundingSphere();
         return mesh;
     }
 }

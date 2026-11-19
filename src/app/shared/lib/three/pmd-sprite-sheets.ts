@@ -4,7 +4,7 @@ import { ANIMATION_FALLBACKS, FISHING_ANIMATION_FALLBACKS } from '../../config/s
 import type { OffsetData } from '../sprites/accessory-pose';
 import type { AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
 import { pickSpriteVariant } from '../sprites/sprite-variant';
-import { feetFromLowestOpaqueRow, feetFromShadow, type RgbaBlock } from './pmd-billboard-math';
+import { feetFromLowestOpaqueRow, feetFromShadow, shadowWidthFromShadow, type RgbaBlock } from './pmd-billboard-math';
 
 /**
  * SpriteCollab sheets for a three.js view (doc 44 §5.4, D8): the 3D view
@@ -47,6 +47,8 @@ export interface PmdAnimationSheet {
     readonly offsets?: OffsetData;
     /** Texels from the frame's bottom edge up to the ground contact. */
     readonly feetTexels: number;
+    /** How wide the species' `Shadow` blob is, texels (`shadowWidthFromShadow`); absent when the sheet ships none. */
+    readonly shadowTexels?: number;
 }
 
 export interface PmdSpriteSheet {
@@ -244,6 +246,8 @@ export class PmdSpriteSheets {
         }
         this.textures.add(texture);
 
+        const shadowBlock = this.shadowBlock(shadow);
+        const shadowTexels = shadowBlock ? shadowWidthFromShadow(shadowBlock) : null;
         return {
             name,
             texture,
@@ -252,8 +256,19 @@ export class PmdSpriteSheets {
             durations: meta.durations,
             frames,
             offsets: offsets ?? undefined,
-            feetTexels: this.feet(image, frames, frameSize.h, shadow),
+            feetTexels: this.feet(image, frames, frameSize.h, shadowBlock),
+            ...(shadowTexels === null ? {} : { shadowTexels }),
         };
+    }
+
+    /** The species' first `Shadow` frame's pixels, or null without one. */
+    private shadowBlock(shadow: [AtlasJson, SheetImage] | undefined): RgbaBlock | null {
+        if (!shadow) return null;
+        const [atlas, image] = shadow;
+        const rect =
+            Object.entries(atlas.frames).find(([n]) => frameKey(n) === '0_0')?.[1].frame ??
+            Object.values(atlas.frames)[0]?.frame;
+        return rect ? this.readPixels(image, rect) : null;
     }
 
     /**
@@ -265,15 +280,10 @@ export class PmdSpriteSheets {
         body: SheetImage,
         frames: ReadonlyMap<string, FrameRect>,
         frameHeight: number,
-        shadow: [AtlasJson, SheetImage] | undefined,
+        shadow: RgbaBlock | null,
     ): number {
         if (shadow) {
-            const [atlas, image] = shadow;
-            const rect =
-                Object.entries(atlas.frames).find(([n]) => frameKey(n) === '0_0')?.[1].frame ??
-                Object.values(atlas.frames)[0]?.frame;
-            const block = rect ? this.readPixels(image, rect) : null;
-            const feet = block ? feetFromShadow(block, frameHeight) : null;
+            const feet = feetFromShadow(shadow, frameHeight);
             if (feet !== null) return feet;
         }
         const first = frames.get('0_0');
