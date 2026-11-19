@@ -26,6 +26,7 @@ import {
     type Camp3dModelSource,
 } from './camp-3d-props';
 import { camp3dPieceModelId } from '../../lib/camp-model-ids';
+import { PMD_BILLBOARD_DEPTH_NUDGE, PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
 
 /**
  * What stands on the camp (ticket #3303): the yard's pieces moved from the
@@ -897,5 +898,83 @@ describe('a themed owner\'s house in the 3D camp', () => {
         expect(before.parent).toBeNull();
         expect(models.asked).toEqual(['house_h1s10', 'house_h1s10']);
         props.dispose();
+    });
+});
+
+describe('the seat under a sitter (doc 77 §6)', () => {
+    /** A one-frame Idle sheet: enough of a billboard to place and depth-sort. */
+    function idleSheet() {
+        return {
+            dexId: '0025', variantId: '0000', animations: new Map([['Idle', {
+                name: 'Idle', texture: new THREE.Texture(), imageSize: { w: 16, h: 128 }, frameSize: { w: 16, h: 16 },
+                durations: [1], feetTexels: 0,
+                frames: new Map(Array.from({ length: 8 }, (_, row) => [`${row}_0`, { x: 0, y: row * 16, w: 16, h: 16 }])),
+            }]]),
+        };
+    }
+
+    // The bench turned a quarter covers (3, 4) and (3, 5); a sitter lands on the front cell (`seatCell`).
+    const sitter = { x: FLAT_YARD_ORIGIN.x + 3.5 * CELL_PX, y: FLAT_YARD_ORIGIN.y + 5.5 * CELL_PX };
+
+    it('reads the bench\'s model as drawn, and nothing off a seat', async () => {
+        const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models: modelSource({ bench: () => fakeModel(3) }) });
+        try {
+            await settle();
+            const model = props.modelObjects().find(object => object.userData['instanceId'] === bench.instanceId)!;
+            const box = new THREE.Box3();
+            expect(props.seatBounds(sitter, box)).toBe(true);
+            expect(box.equals(new THREE.Box3().setFromObject(model))).toBe(true);
+            // The table's cell is no seat; nor is open ground.
+            expect(props.seatBounds({ x: FLAT_YARD_ORIGIN.x + 3.5 * CELL_PX, y: FLAT_YARD_ORIGIN.y + 1.5 * CELL_PX }, box)).toBe(false);
+            expect(box.isEmpty()).toBe(true);
+            expect(props.seatBounds({ x: FLAT_YARD_ORIGIN.x + 0.5 * CELL_PX, y: FLAT_YARD_ORIGIN.y + 5.5 * CELL_PX }, box)).toBe(false);
+        } finally {
+            props.dispose();
+        }
+    });
+
+    it('draws a seated leader over every vertex of the bench model it sits on', async () => {
+        const field = campTestField();
+        // A model taller than the bench's cell, so its top reaches past a card's usual nudge.
+        const tall = () => {
+            const root = new THREE.Group();
+            root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 4, 1), new THREE.MeshStandardMaterial()));
+            return root;
+        };
+        const props = new Camp3dProps(facts({ yard: MODEL_YARD }), field, textures(), { sheets, gardenDay: DAY, defs, models: modelSource({ bench: tall }) });
+        try {
+            await settle();
+            const model = props.modelObjects().find(object => object.userData['instanceId'] === bench.instanceId)!;
+            const feet = field.toWorld(sitter.x, sitter.y);
+            const anchor = new THREE.Vector3(feet.x, feet.y, feet.z);
+            for (const az of [-0.4, 0, 0.4]) {
+                const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 200);
+                camera.position.set(anchor.x + 6 * Math.sin(0.9) * Math.sin(az), anchor.y + 6 * Math.cos(0.9), anchor.z + 6 * Math.sin(0.9) * Math.cos(az));
+                camera.lookAt(anchor);
+                camera.updateMatrixWorld();
+                props.faceView(az);
+                const box = new THREE.Box3();
+                expect(props.seatBounds(sitter, box)).toBe(true);
+                const billboard = new PmdBillboard(idleSheet(), { facing: { x: 0, z: 1 } });
+                billboard.setAnchor(anchor);
+                billboard.clearDepthOf(box, camera);
+                const depth = (p: THREE.Vector3) => -p.clone().applyMatrix4(camera.matrixWorldInverse).z;
+                const card = depth(anchor.clone().addScaledVector(camera.position.clone().sub(anchor).normalize(), billboard.depthNudge));
+                let nearest = Infinity;
+                model.updateWorldMatrix(true, true);
+                model.traverse(child => {
+                    const mesh = child as THREE.Mesh;
+                    if (!mesh.isMesh) return;
+                    const position = mesh.geometry.getAttribute('position');
+                    for (let i = 0; i < position.count; i++) nearest = Math.min(nearest, depth(new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld)));
+                });
+                expect(card, `az=${az}`).toBeLessThan(nearest);
+                // Without the clearance the usual nudge would not have been enough for this model.
+                expect(billboard.depthNudge).toBeGreaterThan(PMD_BILLBOARD_DEPTH_NUDGE);
+                billboard.dispose();
+            }
+        } finally {
+            props.dispose();
+        }
     });
 });

@@ -21,6 +21,8 @@ import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/c
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { headingYaw } from '../../../../shared/lib/three/grid-world';
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
+import { expandByVisibleObject } from '../../../../shared/lib/three/visible-bounds';
+import { seatItemAt } from '../../lib/home-interact';
 import {
     home3dFurnitureArt,
     home3dHouseArt,
@@ -372,6 +374,9 @@ export class Camp3dProps {
     /** Scratch: the axis a rock turns about, towards the lens on the plan, and the turn about it. */
     private readonly rockAxis = new THREE.Vector3();
     private readonly rockTurn = new THREE.Quaternion();
+    /** The yard as these props stand it (the owner's pieces and the camp's dressing), and where it lies on the plot: `seatBounds` reads it. */
+    private readonly yardLayout: RoomLayout | null;
+    private readonly yardOrigin: PlotPoint;
     /** The flower models in the wind: each head about its pivot, a sprout about its feet (`CampFlowerSway`). */
     private readonly flowerSway = new CampFlowerSway();
     /** The yard's animated strips on their cards and decals (a carpet's gust, a sway bed with no model), stepped by `stepStrips`. */
@@ -400,6 +405,8 @@ export class Camp3dProps {
         // beside the owner's: the plot kept only those it made solid.
         const dressing = facts.dressing ?? [];
         const layout = facts.yard && dressing.length ? { ...facts.yard, placed: [...facts.yard.placed, ...dressing] } : facts.yard;
+        this.yardLayout = layout;
+        this.yardOrigin = facts.yardOrigin;
         const yard = layout ? camp3dYardPieces(layout, facts.yardOrigin, field, options) : [];
         const burning = new Set<string>();
         for (const { piece, flower, model, ground } of yard) {
@@ -569,6 +576,28 @@ export class Camp3dProps {
         for (const [id, angle] of rocks) {
             if (this.rockPiece(id, angle)) this.rocking.add(id);
         }
+    }
+
+    /**
+     * The seat under a sitter's feet at `at` (plot-world px, the frame's), as
+     * drawn this frame: its card, box or model, world space
+     * (`expandByVisibleObject`), after `faceView` and `setRocks`. The seated
+     * leader is drawn over it (doc 77 §6). False, with `out` empty, where
+     * no seat stands.
+     */
+    seatBounds(at: PlotPoint, out: THREE.Box3): boolean {
+        out.makeEmpty();
+        if (this.disposed || !this.yardLayout) return false;
+        const cell = { x: Math.floor((at.x - this.yardOrigin.x) / CELL_PX), y: Math.floor((at.y - this.yardOrigin.y) / CELL_PX) };
+        const seat = seatItemAt(this.yardLayout, cell);
+        if (!seat) return false;
+        for (const mesh of this.pieces) {
+            if (mesh.userData['instanceId'] === seat.instanceId && mesh.parent) expandByVisibleObject(out, mesh);
+        }
+        for (const model of this.models) {
+            if (model.userData['yardPiece'] === true && model.userData['instanceId'] === seat.instanceId && model.parent) expandByVisibleObject(out, model);
+        }
+        return !out.isEmpty();
     }
 
     /** The yard pieces rocking now, in the save's order: for a spec and the probe. */
