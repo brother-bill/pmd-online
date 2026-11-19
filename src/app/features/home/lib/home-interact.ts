@@ -263,6 +263,16 @@ function verbItemAt(room: RoomLayout, cell: Cell): InteractTarget | undefined {
     return best;
 }
 
+/**
+ * The seat covering `cell`, the piece a sitter put there sits on: the verb
+ * piece on the cell (`verbItemAt`, later layers first) when its verb is
+ * sit, else none. A 3D view draws the seated leader over it (doc 77 §6).
+ */
+export function seatItemAt(room: RoomLayout, cell: Cell): PlacedItem | undefined {
+    const hit = verbItemAt(room, cell);
+    return hit?.verb.verb === 'sit' ? hit.item : undefined;
+}
+
 /** Draw/stack order, lowest first — the tie-break for two verbs on one cell. */
 const LAYER_ORDER = ['floor', 'rug', 'object', 'wall', 'surface'] as const;
 

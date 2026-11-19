@@ -117,11 +117,12 @@ Anything the scene draws as a Phaser object (particles, tweens, rectangles, came
     - Canvas taps do nothing in 3D walk (no tap to stand up, no visitor pointing cursor).
     - Walking input does not turn with a turned camp camera.
     - The `running` and `sitting` flags are never read.
+      Done on 2026-11-19 (doc 77 §6, P1): both views read them through `walkActorPose` (`services/walk-frame.ts`). A running leader plays Walk at `BALANCE.walkerRunLegsTimeScale` (`PmdBillboard.setSpeed`). A seated leader holds Idle facing down and is drawn in front of its own seat (`PmdBillboard.clearDepthOf`, over `Home3dRoom.pieceBounds` / `Camp3dProps.seatBounds`).
     Files: `camp-3d-input.ts`, `home-3d-input.ts`, `camp-3d-actors.ts:40`, `home-3d-actors.ts:27`.
 
 ### Could not determine from the code
-- Whether a seat model hides a seated billboard in 3D.
-- Whether 2D draws a separate run animation.
+- Whether a seat model hides a seated billboard in 3D. Answered 2026-11-19: it could, since a billboard sorts at its feet nudged 0.35 towards the camera and a seat taller than that reached past it. Now a seated billboard's depth clears every point of its seat's drawn bounds, card, box or model (doc 77 §6).
+- Whether 2D draws a separate run animation. Answered 2026-11-19: it does not. `HubWorldPlayer.playWalk` plays Walk faster by `BALANCE.walkerRunLegsTimeScale`.
 - Whether scene sound effects definitely play while Phaser steps headless. It looks likely, because WebAudio playback does not depend on rendering, but I did not check it at runtime.
 
 **Where the 3D views are ahead of 2D.** These are not gaps:

@@ -1,3 +1,4 @@
+import { BALANCE } from '../../../shared/config/balance.config';
 import type { Direction8 } from '../../../shared/types/grid';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 
@@ -62,6 +63,37 @@ export interface WalkStageActorFrame extends WalkKeyedActorFrame {
 
 /** Our walker: an actor plus the sprint and the seat verb. */
 export type WalkLeaderFrame = WalkActorFrame & { readonly running: boolean; readonly sitting: boolean };
+
+/**
+ * How a view poses a body this frame (doc 77 §6): the row it faces, the
+ * role it plays, how fast, and whether it sits on a seat.
+ */
+export interface WalkActorPose {
+    readonly dir: Direction8;
+    readonly animation: string;
+    /** The animation's playback speed: 1, or Walk's run speed while the walker sprints. */
+    readonly speed: number;
+    /** On a seat: a view draws it over the seat it sits on. */
+    readonly seated: boolean;
+}
+
+/**
+ * The pose 2D shows for a body (doc 77 §6), for a 3D view to show the same.
+ *
+ * - **Run:** PMD sheets have no run animation, so 2D's walker plays Walk
+ *   faster by `BALANCE.walkerRunLegsTimeScale` while it sprints
+ *   (`HubWorldPlayer.playWalk`). Only the leader's frame says it runs; a
+ *   ghost or a resident walks at 1.
+ * - **Sit:** 2D has no sit animation either. The walker stands on the
+ *   seat's cell facing down (`PlotScene.sitOn`) at rest, so a seated
+ *   leader holds Idle facing down, or what else its body plays (an emote).
+ */
+export function walkActorPose(actor: WalkActorFrame & { readonly running?: boolean; readonly sitting?: boolean }): WalkActorPose {
+    if (actor.sitting) return { dir: 'down', animation: actor.anim ?? 'Idle', speed: 1, seated: true };
+    const animation = walkActorAnimation(actor);
+    const speed = actor.running && animation === 'Walk' ? BALANCE.walkerRunLegsTimeScale : 1;
+    return { dir: actor.dir, animation, speed, seated: false };
+}
 
 /** The walk-up prompt's text and the point it anchors to. */
 export interface WalkPromptFrame {

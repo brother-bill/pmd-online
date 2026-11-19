@@ -10,6 +10,7 @@ import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/c
 import { crispSurfaceSampling, crispSurfaceTexture } from '../../../../shared/lib/three/crisp-surface';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
+import { expandByVisibleObject } from '../../../../shared/lib/three/visible-bounds';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { flowerLook } from '../../../../shared/lib/garden/garden';
 import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
@@ -473,6 +474,24 @@ export class Home3dRoom {
             }
         }
         return this.standing;
+    }
+
+    /**
+     * What of one piece is drawn this frame, by instance id, world space:
+     * its card, box or model, whichever stand (`expandByVisibleObject`), as
+     * `faceView` and `setRocks` left them. A seated leader is drawn over its
+     * seat's (doc 77 §6). False, with `out` empty, for a piece not drawn.
+     */
+    pieceBounds(instanceId: string, out: THREE.Box3): boolean {
+        out.makeEmpty();
+        if (this.disposed) return false;
+        for (const { piece, mesh } of this.pieces.values()) {
+            if (piece.instanceId === instanceId && mesh.parent) expandByVisibleObject(out, mesh);
+        }
+        for (const visual of this.models.values()) {
+            if (visual.spot.instanceId === instanceId && visual.holder?.parent) expandByVisibleObject(out, visual.holder);
+        }
+        return !out.isEmpty();
     }
 
     /**

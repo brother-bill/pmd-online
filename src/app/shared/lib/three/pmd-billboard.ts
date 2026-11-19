@@ -49,6 +49,51 @@ import { frameRect, type PmdAnimationSheet, type PmdSpriteSheet } from './pmd-sp
 /** Depth of the whole card: its feet, nudged this far (world units) towards the camera. */
 export const PMD_BILLBOARD_DEPTH_NUDGE = 0.35;
 
+/** How far (world units, along the view) a card cleared of a box (`clearDepthOf`) stands in front of the box's nearest point. */
+export const PMD_BILLBOARD_CLEAR_MARGIN = 0.02;
+
+/** The most of its distance to the camera a card is ever nudged: it never reaches the near plane. */
+const MAX_NUDGE_SHARE = 0.5;
+
+const clearForward = new THREE.Vector3();
+const clearToCamera = new THREE.Vector3();
+const clearCorner = new THREE.Vector3();
+
+/**
+ * The depth nudge (`uDepthNudge`, world units along the feet-to-camera ray)
+ * that sorts a billboard standing at `anchor` in front of every point of
+ * `box`, by `margin` along the camera's view: never less than `floor`, and
+ * never more than half the way to the camera. The billboard's depth is ONE
+ * depth for the whole card (`BILLBOARD_VERTEX`), and depth order is order
+ * along the view, so beating the box's nearest corner beats all of it
+ * (a seat's card, box or model: the sitter is drawn over its own seat).
+ */
+export function billboardNudgeToClear(
+    camera: THREE.Camera,
+    anchor: THREE.Vector3,
+    box: THREE.Box3,
+    margin = PMD_BILLBOARD_CLEAR_MARGIN,
+    floor = PMD_BILLBOARD_DEPTH_NUDGE,
+): number {
+    if (box.isEmpty()) return floor;
+    camera.updateMatrixWorld();
+    const forward = camera.getWorldDirection(clearForward);
+    const eye = camera.position;
+    let nearest = Infinity;
+    for (let i = 0; i < 8; i++) {
+        clearCorner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+        nearest = Math.min(nearest, clearCorner.sub(eye).dot(forward));
+    }
+    const distance = eye.distanceTo(anchor);
+    if (distance === 0) return floor;
+    const anchorDepth = clearCorner.copy(anchor).sub(eye).dot(forward);
+    // A step `n` towards the camera brings the feet `n * cos` nearer along the view.
+    const cos = clearToCamera.copy(eye).sub(anchor).divideScalar(distance).dot(forward) * -1;
+    if (cos <= 0) return floor;
+    const needed = (anchorDepth - nearest + margin) / cos;
+    return Math.min(Math.max(floor, needed), distance * MAX_NUDGE_SHARE);
+}
+
 /** A billboard's rim light: its colour (already scaled; black = none) and the whole-texel step towards the light. */
 export interface BillboardRim {
     readonly color: THREE.Color;
@@ -149,6 +194,8 @@ export class PmdBillboard {
     /** Roles loaded after the sheet (`adopt`): a mood's Sleep, an emote's Dance. */
     private readonly adopted = new Map<string, PmdAnimationSheet>();
     private animStartMs = 0;
+    /** How fast the animation plays (`setSpeed`): 1 is the sheet's own durations. */
+    private speed = 1;
     private row = PMD_DIRECTIONS.indexOf('up');
     private frame = 0;
     private readonly camForward = new THREE.Vector3();
@@ -235,6 +282,11 @@ export class PmdBillboard {
         return PMD_DIRECTIONS[this.row];
     }
 
+    /** The frame of the playing animation shown since the last `update`. */
+    get frameIndex(): number {
+        return this.frame;
+    }
+
     /** Current integer scale (screen pixels per texel). */
     get pxPerTexel(): number {
         return this.uniforms.uPxPerTexel.value;
@@ -248,6 +300,45 @@ export class PmdBillboard {
     /** The role playing now, as it was asked for (`play`): `Throw` while the sheet's `Attack` stands in. */
     get role(): string {
         return this.playingRole;
+    }
+
+    /** How fast the animation plays: 1 is the sheet's own durations (`setSpeed`). */
+    get playbackSpeed(): number {
+        return this.speed;
+    }
+
+    /**
+     * Play at `speed` times the sheet's durations from `nowMs` on (the
+     * clock `update` is given), as 2D's walker plays Walk faster while it
+     * runs (`BALANCE.walkerRunLegsTimeScale`): the frame showing at `nowMs`
+     * carries on, only the rate after it changes. Kept across `play`. A
+     * speed that is not a positive number is 1.
+     */
+    setSpeed(speed: number, nowMs: number): void {
+        const next = Number.isFinite(speed) && speed > 0 ? speed : 1;
+        if (next === this.speed) return;
+        this.animStartMs = nowMs - this.animationMs(nowMs) / next;
+        this.speed = next;
+    }
+
+    /** How far into the playing animation `nowMs` is, on the animation's own clock (scaled by `playbackSpeed`). */
+    animationMs(nowMs: number): number {
+        return (nowMs - this.animStartMs) * this.speed;
+    }
+
+    /** The depth nudge this card draws with (`clearDepthOf`), world units towards the camera. */
+    get depthNudge(): number {
+        return this.uniforms.uDepthNudge.value;
+    }
+
+    /**
+     * Draw in front of every point of `box` (a seat the Pokémon sits on),
+     * or, with null, at the usual nudge (`PMD_BILLBOARD_DEPTH_NUDGE`).
+     * Call after `setAnchor` and with this draw's camera placed: the nudge
+     * is worked out for where both are now (`billboardNudgeToClear`).
+     */
+    clearDepthOf(box: THREE.Box3 | null, camera: THREE.Camera): void {
+        this.uniforms.uDepthNudge.value = box ? billboardNudgeToClear(camera, this.uniforms.uAnchor.value, box) : PMD_BILLBOARD_DEPTH_NUDGE;
     }
 
     /** Can this billboard play `role` now: in its sheet, or adopted since? */
@@ -296,7 +387,7 @@ export class PmdBillboard {
         const cam = view.camera;
         cam.getWorldDirection(this.camForward);
         this.row = pmdDirectionForView(this.facing, { x: this.camForward.x, z: this.camForward.z }, this.row);
-        const elapsed = nowMs - this.animStartMs;
+        const elapsed = this.animationMs(nowMs);
         this.frame = this.once ? pmdFrameOnce(this.anim.durations, elapsed) : pmdFrameAt(this.anim.durations, elapsed);
         const rect = frameRect(this.anim, this.row, this.frame);
         if (rect) {

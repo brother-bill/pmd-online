@@ -4,6 +4,7 @@ import type { PlotFrame } from '../../services/camp-3d-walk.service';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CUTSCENE_WALK_ANIMATIONS, HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { campTestField, RAMP_BASE, RAMP_STEP } from '../../../../../testing/camp-3d-field';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { camp3dActors, camp3dCinematic } from './camp-3d-actors';
 
 /**
@@ -28,6 +29,22 @@ function frame(leader: { x: number; y: number }, ghosts: { id: string; x: number
 }
 
 describe('camp3dActors', () => {
+    it('plays the running leader\'s Walk at the run\'s speed, and a walking leader and a ghost at 1 (doc 77 §6)', () => {
+        const base = frame({ x: 10, y: 10 }, [{ id: 'p1', x: 20, y: 20 }]);
+        const ghosts = [{ ...base.ghosts[0], moving: true }];
+        const run = camp3dActors(campTestField(), { ...base, leader: { ...base.leader, moving: true, running: true }, ghosts });
+        expect(run.map(actor => [actor.animation, actor.speed])).toEqual([['Walk', BALANCE.walkerRunLegsTimeScale], ['Walk', 1]]);
+        const walk = camp3dActors(campTestField(), { ...base, leader: { ...base.leader, moving: true }, ghosts });
+        expect([walk[0].animation, walk[0].speed]).toEqual(['Walk', 1]);
+    });
+
+    it('holds a seated leader on Idle facing down, and marks it seated (doc 77 §6)', () => {
+        const base = frame({ x: 10, y: 10 }, [{ id: 'p1', x: 20, y: 20 }]);
+        const [leader, ghost] = camp3dActors(campTestField(), { ...base, leader: { ...base.leader, sitting: true } });
+        expect(leader).toMatchObject({ animation: 'Idle', dir: 'down', facing: { x: 0, z: 1 }, speed: 1, seated: true });
+        expect(ghost.seated).toBe(false);
+    });
+
     it('draws nobody without a frame', () => {
         expect(camp3dActors(campTestField(), null)).toEqual([]);
     });
