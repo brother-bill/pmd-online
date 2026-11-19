@@ -1100,7 +1100,7 @@ export class Home3dViewComponent {
     /**
      * Walk mode's tap or click: the room cell under it (`Home3dScene.pick`,
      * or null off the room) to the scene's pointerdown, which stands a
-     * sitter up or aims a visitor's hand. Nothing walks to it.
+     * sitter up, as 2D's walk tap does. Nothing walks to it.
      */
     private walkTap(clientX: number, clientY: number): void {
         if (!this.walk() || !this.driving()) return;

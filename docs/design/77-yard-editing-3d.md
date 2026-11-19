@@ -312,8 +312,7 @@ W1, P1 and C1 share no file, so they start together.
   on it.
 - **Taps in walk mode (W2).** These are the 2D scene's taps and nothing
   more. Any one-finger tap or click on a 3D walk canvas stands a seated
-  leader up (`standUpOnInput`). In a room, a visitor's tap aims their
-  interaction cell (`visitCursor`) at the cell under it. There is no tap to
+  leader up (`standUpOnInput`), and that is all it does. There is no tap to
   walk, because 2D has none.
   _Built 2026-11-19:_ `PlotSceneSource.tap` and `Home3dSceneSource.tap`
   (optional, `cell | null`) reach `PlotScene.walkTap` from the camp, a
@@ -321,9 +320,16 @@ W1, P1 and C1 share no file, so they start together.
   primary click within `CAMP_3D.input.tapSlopPx` as a tap and hands it to
   `Camp3dWalkService.tap` (null). In the room, walk mode's tap picks
   `Home3dScene.pick` and goes through `Home3dOverlayService.sceneTap`. A
-  pinch, a moved press or a cancelled one is no tap. No string changed,
-  because neither walk-controls line names taps. Found while building: in
-  a walked room, interact reads the WALKER's cell (`roomInteractionCell`,
-  since 2026-09-17), and 2D writes `visitCursor` only with the editor open,
-  which for a visitor is only their own slot on a friend's road. So the
-  tap writes `visitCursor`, and nothing in walk mode reads it yet.
+  pinch, a moved press or a canceled one is no tap. No string changed,
+  because neither walk-controls line names taps.
+  _Visitor's aim, dropped (operator, 2026-11-19):_ this plan first said a
+  visitor's room tap aims their interaction cell (`visitCursor`). 2D does
+  not do that. Since 2026-09-17 (the walkable room scene), 2D's
+  `visitCursor` has had no effect on interact: in a walked room interact
+  acts on the walker's own cell (`roomInteractionCell`), and 2D's
+  pointerdown writes `visitCursor` only with the editor open, which a
+  visitor can do only in their own slot on a friend's road. So W2 matches
+  2D: the room's cell reaches the scene, and walk mode reads none of it.
+  A possible follow-up, the owner's to decide: a visitor's tapped cell
+  becomes the cell their next interact acts on until they next walk, in 2D
+  and 3D alike.

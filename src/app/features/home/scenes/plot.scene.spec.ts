@@ -588,36 +588,20 @@ describe('the outdoor plot and the camp 3D view', () => {
             expect(f.standUp).not.toHaveBeenCalled();
         });
 
-        it("in a room, a seated leader's tap stands them up and aims nothing, a visitor's too", () => {
-            const owner = tapFixture({ houseOpen: true, roomScene: true });
-            owner.walkTap({ x: 3, y: 2 });
-            expect(owner.standUp).toHaveBeenCalledOnce();
-            const visitor = tapFixture({ houseOpen: true, roomScene: true, visitor: true });
-            visitor.walkTap({ x: 3, y: 2 });
-            expect(visitor.standUp).toHaveBeenCalledOnce();
-            expect(visitor.visitCursor()).toEqual({ x: 1, y: 1 });
-        });
-
-        it("a standing visitor's tap on a room cell aims their pointing hand there (visitCursor), and only inside the room", () => {
-            const f = tapFixture({ seatedAgo: null, houseOpen: true, roomScene: true, visitor: true });
-            const tapped = { x: 5, y: 4 };
-            f.walkTap(tapped);
-            expect(f.visitCursor()).toEqual({ x: 5, y: 4 });
-            expect(f.visitCursor()).not.toBe(tapped);
-            for (const off of [{ x: 8, y: 0 }, { x: 0, y: 6 }, { x: -1, y: 2 }, null]) {
-                f.walkTap(off);
-                expect(f.visitCursor()).toEqual({ x: 5, y: 4 });
+        it("in a room, a tap stands a seated leader up, an owner's or a visitor's, and aims nothing", () => {
+            for (const visitor of [false, true]) {
+                const f = tapFixture({ houseOpen: true, roomScene: true, visitor });
+                f.walkTap({ x: 3, y: 2 });
+                expect(f.standUp).toHaveBeenCalledOnce();
+                expect(f.visitCursor()).toEqual({ x: 1, y: 1 });
             }
-            expect(f.standUp).not.toHaveBeenCalled();
         });
 
-        it("an owner's tap aims nothing (the editor's cursor is theirs), nor a visitor's with no room open", () => {
-            const owner = tapFixture({ seatedAgo: null, houseOpen: true, roomScene: true });
-            owner.walkTap({ x: 5, y: 4 });
-            expect(owner.visitCursor()).toEqual({ x: 1, y: 1 });
-            const tent = tapFixture({ seatedAgo: null, houseOpen: false, roomScene: true, visitor: true });
-            tent.walkTap({ x: 5, y: 4 });
-            expect(tent.visitCursor()).toEqual({ x: 1, y: 1 });
+        it("a standing visitor's tap on a room cell does nothing, as 2D's walk mode does: interact stays on the walker's cell", () => {
+            const f = tapFixture({ seatedAgo: null, houseOpen: true, roomScene: true, visitor: true });
+            f.walkTap({ x: 5, y: 4 });
+            expect(f.visitCursor()).toEqual({ x: 1, y: 1 });
+            expect(f.standUp).not.toHaveBeenCalled();
         });
     });
 
