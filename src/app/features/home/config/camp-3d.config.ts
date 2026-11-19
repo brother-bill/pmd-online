@@ -586,9 +586,12 @@ export const CAMP_3D = {
      * The camera's input (`Camp3dControls`): the zoom keys' and triggers'
      * rate in world units a second, the triggers' dead zone, and a right
      * stick flick — past `stickFlick` along x is a turn, and it must come
-     * back under `stickRest` before the next one.
+     * back under `stickRest` before the next one. A one-finger press or a
+     * click that moves less than `tapSlopPx` CSS px is a tap (doc 77 §6,
+     * W2), the room's slop (`HOME_3D.input`).
      */
     input: {
+        tapSlopPx: 8,
         zoomPerSec: 6,
         triggerDeadzone: 0.15,
         stickFlick: 0.6,

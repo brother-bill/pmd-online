@@ -550,7 +550,15 @@ export class Camp3dViewComponent {
             this.interrupt();
             return false;
         }
-        this.controls = new Camp3dControls(this.scene.stageCamera, camp3dCameraRoutes(this.bindings), () => this.touchPrefs.markPinchLearned());
+        this.controls = new Camp3dControls(
+            this.scene.stageCamera,
+            camp3dCameraRoutes(this.bindings),
+            () => this.touchPrefs.markPinchLearned(),
+            // A tap is the 2D plot's pointerdown (doc 77 §6, W2): the scene stands a sitter up.
+            () => {
+                if (this.driving()) this.walk.tap();
+            },
+        );
         // The first frame counts as drawn (the door's curtain lifts) once the
         // house and the yard have their models, never on their 2D-art stand-ins.
         this.walk.holdFirstFrame(this.scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs);

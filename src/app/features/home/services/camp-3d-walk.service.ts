@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, signa
 
 import { CAMP_3D_TERRAINS, isCamp3dTerrain } from '../../../shared/config/camp-3d-pilot.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
-import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
+import type { Cell, PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { onPhaserSimulated } from '../../../shared/lib/rendering/phaser-park';
 import { FullViewHost } from '../../../core/services/full-view/full-view-host';
 import { CampRendererPreferenceService } from './camp-renderer-preference.service';
@@ -186,6 +186,13 @@ export interface PlotFrame {
 export interface PlotSceneSource {
     facts(): PlotFacts;
     frame(): PlotFrame | null;
+    /**
+     * A one-finger tap or a click on the 3D canvas (doc 77 §6, W2), which
+     * hides the Phaser canvas and so its pointer: the scene's own
+     * pointerdown, run for it. The camp has no cell to pass, so null; the
+     * room's view passes the cell under the tap (`Home3dSceneSource.tap`).
+     */
+    tap?(cell: Cell | null): void;
 }
 
 /**
@@ -390,6 +397,15 @@ export class Camp3dWalkService extends FullViewHost {
      */
     inputYaw(): number {
         return untracked(this.isOpen) ? this.cameraYaw : 0;
+    }
+
+    /**
+     * A tap or a click on the open view's canvas: the attached plot's
+     * pointerdown (`PlotSceneSource.tap`), with no cell. Nothing without a
+     * source.
+     */
+    tap(): void {
+        untracked(this.source)?.tap?.(null);
     }
 
     /** The camp's facts, or null with no outdoor plot attached. */

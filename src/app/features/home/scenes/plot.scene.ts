@@ -159,7 +159,7 @@ import {
     tentRoom,
     yardDoorCell,
 } from '../../../shared/lib/home-layout/placement';
-import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
+import type { Cell, PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import {
     HOME_INTERACT,
     VISITOR_REFUSAL_KEY,
@@ -1667,6 +1667,23 @@ export class PlotScene extends DistrictScene {
     }
 
     /** Is this cell inside the room on screen? */
+    /**
+     * A tap or a click on a 3D walk canvas (doc 77 §6, W2): the 3D view
+     * hides this scene's canvas, so its pointerdown above never fires, and
+     * the view hands its taps here instead (`PlotSceneSource.tap`,
+     * `Home3dSceneSource.tap`). The 2D taps and nothing more: any tap stands
+     * a seated leader up, and that is all it does; in a room a visitor's tap
+     * on a cell of it aims their pointing hand there (`visitCursor`). `cell`
+     * is the room cell under the tap, or null (the camp, or off the room).
+     * Nothing walks to it: 2D has no tap to walk.
+     */
+    private walkTap(cell: Cell | null): void {
+        if (this.standUpOnInput()) return;
+        if (!cell || !this.houseOpen || !this.visits.readOnly()) return;
+        const room = this.viewRoom();
+        if (room && this.inRoom(room, cell)) this.visitCursor = { x: cell.x, y: cell.y };
+    }
+
     private inRoom(room: RoomLayout, cell: { x: number; y: number }): boolean {
         return cell.x >= 0 && cell.y >= 0 && cell.x < room.w && cell.y < room.h;
     }
@@ -4434,6 +4451,7 @@ export class PlotScene extends DistrictScene {
                 }),
                 frame: () => this.home3dFrame(),
                 lot: () => this.home3dLot(),
+                tap: cell => this.walkTap(cell),
             });
             const lot = this.lotView();
             if (lot?.sold) void this.loadLotHolder(lot).catch(this.crashReports.reportRejection('PlotScene.loadLotHolder'));
@@ -5662,7 +5680,7 @@ export class PlotScene extends DistrictScene {
     private attachCamp3d(): void {
         if (this.roomScene || !this.camp3dWalk.pilots(this.terrain.id)) return;
         this.detachCamp3d?.();
-        this.camp3dSource = { facts: () => this.campFacts(), frame: () => this.campFrame() };
+        this.camp3dSource = { facts: () => this.campFacts(), frame: () => this.campFrame(), tap: cell => this.walkTap(cell) };
         this.detachCamp3d = this.camp3dWalk.attachSource(this.camp3dSource);
         // Arriving under the curtain (out of the house, back from a road):
         // it lifts onto the camp's first 3D frame, not the 2D camp.
@@ -5685,6 +5703,7 @@ export class PlotScene extends DistrictScene {
         this.camp3dSource = {
             facts: () => lotCampFacts(camp, this.lotRoom(lot), this.lotCampHouse(lot, camp)),
             frame: () => this.lotCampFrame(lot, camp),
+            tap: cell => this.walkTap(cell),
         };
         this.detachCamp3d = this.camp3dWalk.attachSource(this.camp3dSource);
         if (this.camp3dWalk.willShow()) this.hold3dReveal(this.camp3dWalk.whenDrawn());

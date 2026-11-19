@@ -43,6 +43,7 @@ describe('Home3dViewComponent mount notification', () => {
     const itemUnderCursor = signal<PlacedItem | undefined>(undefined);
     const cursor = signal({ x: 0, y: 0 });
     const previewAt = vi.fn();
+    const sceneTap = vi.fn();
     const observe = vi.fn();
     const disconnect = vi.fn();
     const originalStep = vi.fn();
@@ -103,7 +104,7 @@ describe('Home3dViewComponent mount notification', () => {
                 },
                 {
                     provide: Home3dOverlayService,
-                    useValue: { sceneFacts: () => null, roomFrame: () => null, sceneRoom: computed(() => hostRoom() ?? room()), sceneLot: signal(null) },
+                    useValue: { sceneFacts: () => null, roomFrame: () => null, sceneRoom: computed(() => hostRoom() ?? room()), sceneLot: signal(null), sceneTap },
                 },
                 InputBindingsService,
                 { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
@@ -302,6 +303,55 @@ describe('Home3dViewComponent mount notification', () => {
         const editing = editor.fixture.componentInstance as unknown as Probe;
         expect(editing.scene!.drawn().instanceIds).toEqual(['mine-table']);
         expect(editing.description()).toContain('story.home.room.main 8x6');
+        editor.fixture.destroy();
+    });
+
+    it("walk mode hands a tap's room cell to the scene (doc 77 §6, W2); a pinch, a drag and the editor hand nothing", async () => {
+        const pick = vi.spyOn(Home3dScene.prototype, 'pick').mockReturnValue({ x: 4, y: 2 });
+        const { fixture } = view(true);
+        await render(fixture);
+        const canvas = (fixture.nativeElement as HTMLElement).querySelector('canvas')!;
+        const pointer = (type: string, pointerId: number, pointerType: string, clientX: number, clientY = 10) => {
+            const event = new MouseEvent(type, { clientX, clientY, button: 0, buttons: type === 'pointerup' ? 0 : 1 });
+            Object.defineProperty(event, 'pointerId', { value: pointerId });
+            Object.defineProperty(event, 'pointerType', { value: pointerType });
+            canvas.dispatchEvent(event);
+        };
+        // A click, and a one-finger tap.
+        pointer('pointerdown', 1, 'mouse', 10);
+        pointer('pointerup', 1, 'mouse', 10);
+        expect(pick).toHaveBeenLastCalledWith(expect.anything(), 10, 10);
+        expect(sceneTap).toHaveBeenCalledExactlyOnceWith({ x: 4, y: 2 });
+        pick.mockReturnValueOnce(null);
+        pointer('pointerdown', 2, 'touch', 30);
+        pointer('pointerup', 2, 'touch', 30);
+        // Off the room: still a tap (it stands a sitter up), with no cell.
+        expect(sceneTap).toHaveBeenLastCalledWith(null);
+        expect(sceneTap).toHaveBeenCalledTimes(2);
+
+        // A pinch is the camera's, from either finger; a drag is nothing.
+        pointer('pointerdown', 3, 'touch', 100);
+        pointer('pointerdown', 4, 'touch', 200);
+        pointer('pointermove', 4, 'touch', 260);
+        pointer('pointerup', 4, 'touch', 260);
+        pointer('pointerup', 3, 'touch', 100);
+        pointer('pointerdown', 5, 'touch', 100);
+        pointer('pointermove', 5, 'touch', 100 + HOME_3D.input.tapSlopPx + 20);
+        pointer('pointerup', 5, 'touch', 100 + HOME_3D.input.tapSlopPx + 20);
+        expect(sceneTap).toHaveBeenCalledTimes(2);
+        fixture.destroy();
+
+        // The editor's taps are the editor's.
+        const editor = view(false);
+        await render(editor.fixture);
+        const editorCanvas = (editor.fixture.nativeElement as HTMLElement).querySelector('canvas')!;
+        for (const type of ['pointerdown', 'pointerup']) {
+            const event = new MouseEvent(type, { clientX: 10, clientY: 10, button: 0 });
+            Object.defineProperty(event, 'pointerId', { value: 6 });
+            Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+            editorCanvas.dispatchEvent(event);
+        }
+        expect(sceneTap).toHaveBeenCalledTimes(2);
         editor.fixture.destroy();
     });
 
