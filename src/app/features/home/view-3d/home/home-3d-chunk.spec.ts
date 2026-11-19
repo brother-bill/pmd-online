@@ -12,8 +12,10 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
  *
  * 1. **Its size.** Bundled as the app build does it, with everything the
  *    main chunk already carries marked external, so what is measured is
- *    what the first switch to 3D downloads: three.js, `shared/lib/three`
- *    and this folder. Budget: `HOME_3D.maxGzipBytes`, 155 KB gzip.
+ *    what the first switch to 3D downloads: three.js, `shared/lib/three`,
+ *    this folder and what it takes from the camp's (the flower dressing
+ *    and the garden's marks, which the room's beds share with the camp's).
+ *    Budget: `HOME_3D.maxGzipBytes`, 155 KB gzip.
  * 2. **Its two doors.** Only the editor and walk hosts import the view,
  *    each inside @defer so three.js stays out of the main chunk. The
  *    camp's 3D view (`features/home/view-3d/camp`, ticket #3303) is three.js too and
@@ -36,7 +38,7 @@ const BUNDLE_SCRIPT = String.raw`
 const { createRequire } = require('node:module');
 const { join, sep } = require('node:path');
 const { gzipSync } = require('node:zlib');
-const { APP_ROOT, FEATURE_DIR, THREE_LIB_DIR, ENTRY } = process.env;
+const { APP_ROOT, FEATURE_DIR, CAMP_DIR, THREE_LIB_DIR, ENTRY } = process.env;
 const fromApp = createRequire(join(APP_ROOT, 'package.json'));
 const esbuild = createRequire(fromApp.resolve('@angular/build/package.json'))('esbuild');
 esbuild.build({
@@ -49,7 +51,7 @@ esbuild.build({
             if (args.path === 'three' || args.path.startsWith('three/')) return undefined;
             if (!args.path.startsWith('.')) return { path: args.path, external: true };
             const resolved = join(args.resolveDir, args.path);
-            if (resolved.startsWith(FEATURE_DIR + sep) || resolved.startsWith(THREE_LIB_DIR + sep)) return undefined;
+            if ([FEATURE_DIR, CAMP_DIR, THREE_LIB_DIR].some(dir => resolved.startsWith(dir + sep))) return undefined;
             return { path: args.path, external: true };
         });
     }}],
@@ -71,7 +73,7 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
     it('keeps three.js and the home view under 155 KB gzip', () => {
         const measured = JSON.parse(
             execFileSync(process.execPath, ['-e', BUNDLE_SCRIPT], {
-                env: { ...process.env, APP_ROOT, FEATURE_DIR, THREE_LIB_DIR, ENTRY },
+                env: { ...process.env, APP_ROOT, FEATURE_DIR, CAMP_DIR, THREE_LIB_DIR, ENTRY },
                 encoding: 'utf-8',
                 timeout: 60_000,
             }),

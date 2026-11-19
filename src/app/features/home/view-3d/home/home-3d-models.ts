@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 
-import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
+import { flowerSpeciesOf, type FlowerSpecies } from '../../../../shared/config/flower-genetics';
+import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { MODEL_REGISTRY, roomModelId, type ModelRow } from '../../../../shared/config/model-registry';
-import { footprintSize, poseHeading, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
+import { footprintSize, poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { gridToWorld, headingYaw } from '../../../../shared/lib/three/grid-world';
+import { camp3dPieceModelId } from '../../lib/camp-model-ids';
+import { dressFlowerModel, type PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dPiece, homeGrid, type Home3dDefLookup } from './home-3d-layout';
 
 /**
@@ -34,6 +38,21 @@ export interface Home3dModelSpot {
     /** Degrees clockwise on the plan (doc 73 §2.2): what the model turns by, `rot × 90` before doc 73. */
     readonly heading: number;
     readonly maxH: number;
+    /**
+     * A flower bed's look today (`flowerLook` on the garden's day), its
+     * species and its whole cells at the quarter-turn: the model is the
+     * stage's (`camp3dPieceModelId`), stood at its registry scale with one
+     * plant a cell, tinted and posed as the camp's (`dressFlowerModel`).
+     * Absent on every other piece.
+     */
+    readonly flower?: Home3dFlowerSpot;
+}
+
+/** What a flower bed's model is dressed by (`Home3dModelSpot.flower`). */
+export interface Home3dFlowerSpot {
+    readonly look: FlowerLook;
+    readonly species: FlowerSpecies | undefined;
+    readonly cells: { readonly w: number; readonly h: number };
 }
 
 /** A model may stand this much taller than its piece's 2D picture before it is scaled down to it. */
@@ -41,14 +60,21 @@ const HEIGHT_ALLOWANCE = 1.15;
 /** A model fills this share of its footprint, so neighbours never touch. */
 const FOOTPRINT_FILL = 0.92;
 
-/** Every standing piece of `room` that has a model slot, in placement order. Floor, rug, wall and surface pieces never do. */
-export function home3dModelSpots(room: RoomLayout, defs: Home3dDefLookup = getFurnitureDef): Home3dModelSpot[] {
+/**
+ * Every standing piece of `room` that has a model slot, in placement order.
+ * Floor, rug, wall and surface pieces never do, but for a flower bed: it
+ * lies on the floor layer and stands as its stage's model, as in the camp
+ * (`gardenDay` is the garden's day the bed is drawn on, as the 2D room's
+ * `flowerLook`; it only decides the damp mark, never the model).
+ */
+export function home3dModelSpots(room: RoomLayout, defs: Home3dDefLookup = getFurnitureDef, gardenDay?: string): Home3dModelSpot[] {
     const grid = homeGrid(room);
     const spots: Home3dModelSpot[] = [];
     for (const item of room.placed) {
         const def = defs(item.furnitureId);
-        if (!def || def.layer !== 'object') continue;
-        const modelId = roomModelId(def.id);
+        if (!def) continue;
+        const flower = home3dFlowerSpot(item, gardenDay, defs);
+        const modelId = flower ? camp3dPieceModelId(item, flower.look, defs) : def.layer === 'object' ? roomModelId(def.id) : null;
         if (!modelId) continue;
         const piece = home3dPiece(room, item, defs);
         if (!piece) continue;
@@ -64,9 +90,18 @@ export function home3dModelSpots(room: RoomLayout, defs: Home3dDefLookup = getFu
             rot: item.rot,
             heading: poseHeading(item),
             maxH: piece.kind === 'box' ? piece.height : piece.h,
+            ...(flower ? { flower } : {}),
         });
     }
     return spots;
+}
+
+/** A flower bed's dressing (`Home3dModelSpot.flower`), or null for any other placement. */
+function home3dFlowerSpot(item: PlacedItem, gardenDay: string | undefined, defs: Home3dDefLookup): Home3dFlowerSpot | null {
+    const look = flowerLook(item, gardenDay);
+    const def = look ? defs(item.furnitureId) : undefined;
+    if (!look || !def) return null;
+    return { look, species: flowerSpeciesOf(item.furnitureId), cells: rotatedFootprint(def, item.rot) };
 }
 
 /**
@@ -76,7 +111,9 @@ export function home3dModelSpots(room: RoomLayout, defs: Home3dDefLookup = getFu
  */
 export function home3dModelKey(spot: Home3dModelSpot): string {
     const off = spot.heading === spot.rot * 90 ? '' : `h${spot.heading}`;
-    return `${spot.instanceId}@${spot.x},${spot.z}:r${spot.rot}${off}`;
+    // A bed that grew, wilted or bred another color is dressed again (its model may be the same file).
+    const flower = spot.flower ? `:${spot.modelId}:${spot.flower.look.stage}:${spot.flower.look.tint}` : '';
+    return `${spot.instanceId}@${spot.x},${spot.z}:r${spot.rot}${off}${flower}`;
 }
 
 /**
@@ -130,7 +167,8 @@ function gradeModel(model: THREE.Object3D, modelId: string): void {
     });
 }
 
-export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): THREE.Group {
+export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot, petals?: PetalsMaterialSource): THREE.Group {
+    if (spot.flower && petals) return home3dStandFlower(model, spot, spot.flower, petals);
     gradeModel(model, spot.modelId);
     const holder = new THREE.Group();
     holder.name = `home-3d-model:${spot.instanceId}`;
@@ -151,6 +189,29 @@ export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): 
     turn.scale.setScalar(scale);
     const centre = box.getCenter(new THREE.Vector3());
     turn.position.set(-centre.x * scale, -box.min.y * scale, -centre.z * scale);
+    holder.position.set(spot.x, 0, spot.z);
+    return holder;
+}
+
+/**
+ * Stand a flower bed's model as the camp stands it (`Camp3dProps`): at its
+ * registry scale (a room cell is a camp cell, `HOME_3D.cellWorld`), its
+ * feet on the floor at the footprint's middle, turned by the bed's heading,
+ * and dressed by its look: the petals tinted with `petals`' copies, the
+ * head posed for a bud or a wilt, one plant a cell (`dressFlowerModel`).
+ * Never scaled to fill the footprint: a 2x2 bed is four plants, not one
+ * plant four times the size.
+ */
+function home3dStandFlower(model: THREE.Object3D, spot: Home3dModelSpot, flower: Home3dFlowerSpot, petals: PetalsMaterialSource): THREE.Group {
+    dressFlowerModel(model, flower.look, flower.species, flower.cells, petals);
+    const holder = new THREE.Group();
+    holder.name = `home-3d-model:${spot.instanceId}`;
+    holder.userData['instanceId'] = spot.instanceId;
+    holder.userData['flower'] = flower.look.stage;
+    const turn = new THREE.Group();
+    turn.rotation.y = headingYaw(spot.heading);
+    turn.add(model);
+    holder.add(turn);
     holder.position.set(spot.x, 0, spot.z);
     return holder;
 }

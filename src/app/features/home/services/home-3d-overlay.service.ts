@@ -113,6 +113,13 @@ export interface Home3dSceneFacts {
     /** Null while visiting (the yard pane is never shown) or without a yard. */
     readonly yard?: Home3dYardFacts | null;
     readonly residents: readonly Home3dResident[];
+    /**
+     * The garden's day the room scene draws its flowers on (`flowerLook`),
+     * as of the view opening: a bed watered on it shows its damp mark (and
+     * a watered bloom its glint). Absent before the scene's first roll, and
+     * then no bed is damp, as in 2D. The frame carries it live (`gardenDay`).
+     */
+    readonly gardenDay?: string;
 }
 
 /**
@@ -152,6 +159,7 @@ export type Home3dChatLine = WalkChatLine;
  *    each listed for its lifetime under a rising id (`WalkEffectFrame`);
  *    absent while none plays.
  *  - `dig`: the dig-up carry's target outline while 2D shows it, else absent.
+ *  - `gardenDay`: the garden's day the flowers are drawn on, once rolled.
  */
 export interface Home3dRoomFrame {
     readonly roomId: string;
@@ -169,6 +177,12 @@ export interface Home3dRoomFrame {
     readonly effects?: readonly WalkEffectFrame[];
     /** The dig-up carry's target outline, cell space; absent while 2D shows none. */
     readonly dig?: WalkDigFrame;
+    /**
+     * The garden's day as of this frame (`Home3dSceneFacts.gardenDay`, live):
+     * a roll or a watering that moves it redraws the beds' marks at once.
+     * Absent before the scene's first roll.
+     */
+    readonly gardenDay?: string;
 }
 
 /**

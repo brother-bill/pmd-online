@@ -31,19 +31,19 @@ Anything the scene draws as a Phaser object (particles, tweens, rectangles, came
 | play (table) | yes, `plot.scene.ts:3767-3776` | yes | yes (dialog) | yes |
 | craft | yes, `plot.scene.ts:3777-3786` | yes | yes (dialog; covered by e2e step 5, `docs/design/67-base-camp-3d.md` §11) | yes |
 | ring (bell) | yes: sound plus sprite rock, `plot.scene.ts:3803-3819` | yes | partial: sound only, no rock | partial: sound only |
-| water / harvest | yes, `plot.scene.ts:3743-3763, 2299-2368` | yes | partial: works; drops and splash not seen; damp mark redraws after the write (`camp-3d-garden.ts:75-94`) | partial: works; no drops, no damp mark at all |
+| water / harvest | yes, `plot.scene.ts:3743-3763, 2299-2368` | yes | partial: works; drops and splash not seen; damp mark redraws after the write (`camp-3d-garden.ts:75-94`) | partial: works; no drops; damp mark since 2026-11-19 |
 | Watering drops and splash | yes, `plot.scene.ts:2376-2396` (Phaser particles) | yes | no | no |
-| Glint on a watered bloom | yes: Aqua_Ring frame, `plot.scene.ts:1944-1955`, `placed-props.ts:245` | yes | partial: a brighter, full-size damp disc (`camp-3d-garden.ts:27, 90`) | no |
+| Glint on a watered bloom | yes: Aqua_Ring frame, `plot.scene.ts:1944-1955`, `placed-props.ts:245` | yes | partial: a brighter, full-size damp disc (`camp-3d-garden.ts:27, 90`) | partial since 2026-11-19, as the camp |
 | Pull weeds | yes, `plot.scene.ts:3764, 2138-2150` | n/a (weeds are yard rows) | yes: lines, and the camp redraws on the new yard object (`camp-3d-scene.ts:894-895`) | n/a |
 | Weeds drawn | yes | n/a | yes: flat floor-layer decal from the 2D art (registry rows `shared/config/furniture-registry.ts:879-915`) | n/a |
 | Garden verb menu (water/pick/dig/bag/compost) | yes, `plot.scene.ts:2055-2108` (story-dialog choice) | yes | yes (Angular dialog) | yes |
 | Dig up and carry: target outline | yes, `plot.scene.ts:2188-2216` (Phaser rectangle) | yes | partial: "Plant it here" prompt shows; outline not drawn | partial, same |
 | Transplant / put back | yes, `plot.scene.ts:2224-2260` | yes | yes (dialog, then redraw) | yes (room redraws through the store) |
 | Shovel gate (editor lift) | yes, `home-editor.store.ts:856-857` | yes | yes in whatever editor opens (store-level) | yes |
-| Flower stages | yes: strips, `placed-props.ts:206-247, 342-398` | yes (flower beds may stand indoors: `stageStripBed` is `outdoors` but not `yardOnly`, `shared/config/furniture-registry.ts:616-630`) | yes: one model per stage, `lib/camp-model-ids.ts:55-58` | no: no `flowerLook` anywhere in `view-3d/home/` |
-| Petal tint | yes | yes | yes, `camp-3d-flower.ts:47-56` | no |
-| Radiant marker | yes: gold star, `placed-props.ts:246-247, 414` | yes | yes: gold ring, `camp-3d-garden.ts:30, 233-236` | no |
-| Wilt | yes (wilt frame) | yes | yes: head tipped by per-species pose, `camp-3d-flower.ts:74-81`, `config/flower-pose.config.ts` | no |
+| Flower stages | yes: strips, `placed-props.ts:206-247, 342-398` | yes (flower beds may stand indoors: `stageStripBed` is `outdoors` but not `yardOnly`, `shared/config/furniture-registry.ts:616-630`) | yes: one model per stage, `lib/camp-model-ids.ts:55-58` | yes since 2026-11-19: the camp's model slot, `home-3d-models.ts` |
+| Petal tint | yes | yes | yes, `camp-3d-flower.ts:47-56` | yes since 2026-11-19, as the camp |
+| Radiant marker | yes: gold star, `placed-props.ts:246-247, 414` | yes | yes: gold ring, `camp-3d-garden.ts:30, 233-236` | yes since 2026-11-19, as the camp |
+| Wilt | yes (wilt frame) | yes | yes: head tipped by per-species pose, `camp-3d-flower.ts:74-81`, `config/flower-pose.config.ts` | yes since 2026-11-19, as the camp |
 | Flower sway | yes, `plot.scene.ts:1660-1661`, `lib/flower-strip-sway.ts` | yes | no: wind shader is foliage-only (`camp-3d-materials.ts:101-112`); props do not use it | no |
 | Furniture night glow | yes: yard emissive bloom, `placed-props.ts:144-154`, `lib/furniture-glow.ts` | no, by design (handoff "Yard only for the glow") | no for placed pieces; only the camp's own campfire glows (`camp-3d-props.ts:340-349`) | yes, ahead of 2D: lamps, `home-3d-lamps.ts`, `home-3d-scene.ts:279, 349-350, 640` |
 | Day/night lighting | yes, `scenes/plot-lighting.ts` (town cycle) | partial: style tint leaned to the hour once at staging, `plot.scene.ts:4806-4831` | yes: town clock re-read on a timer, `camp-3d-view.component.ts:534-557` | yes: window daylight and the night, `home-3d-scene.ts:335-370` |
@@ -78,6 +78,7 @@ Anything the scene draws as a Phaser object (particles, tweens, rectangles, came
    Files: `shared/config/camp-3d-pilot.config.ts`, `view-3d/camp/` (biome and terrain support), `services/camp-3d-walk.service.ts`, `services/home-3d-capability.ts`, `config/camp-biome.config.ts`.
 2. **Flowers in the 3D room have no garden look.** There is no stage, tint, damp mark, glint or radiant mark. This hits indoor beds, the docked editor's yard box and slot views.
    Files: `view-3d/home/home-3d-layout.ts`, `home-3d-room.ts`, `home-3d-models.ts`, `home-3d-scene.ts` (reuse `lib/camp-model-ids.ts`, `view-3d/camp/camp-3d-flower.ts`, `camp-3d-garden.ts`). It also needs the garden day passed into the room facts (`services/home-3d-overlay.service.ts`, `plot.scene.ts:4381-4393`).
+   Done on 2026-11-19: a bed stands as its stage's model, tinted and posed, one plant a cell, on the camp's soil with its damp mark, glint and radiant ring, in the room, the yard box and a slot's view (`docs/handoffs/2026-11-19-room-3d-flowers.md`). The room's beds do not sway yet.
 3. **No watering drops or splash in either 3D view** (owner and visitor). The fix needs a one-shot effect event in the frame or the services.
    Files: `scenes/plot.scene.ts:2376-2396`, `services/walk-frame.ts`, `camp-3d-walk.service.ts`, `home-3d-overlay.service.ts`, and a new effect in `view-3d/camp/` and `view-3d/home/`.
 4. **No dig-target outline in 3D.** Carrying a flower shows only the prompt.
