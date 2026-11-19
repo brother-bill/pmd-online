@@ -134,7 +134,7 @@ describe('furniture3dCoverage', () => {
         expect(row('barrel').yard).toMatchObject({ kind: 'model', modelId: 'barrel', tiered: true });
         expect(row('barrel').room).toMatchObject({ kind: 'model', modelId: 'barrel', slot: 'yard' });
         // A placeholder slot: the picture meanwhile.
-        expect(row('sign').yard).toMatchObject({ kind: 'model-pending', modelId: 'sign' });
+        expect(row('hedge').yard).toMatchObject({ kind: 'model-pending', modelId: 'hedge' });
         // A flower bed ships every stage; the crop bed none yet.
         expect(row('flowers_town_1').yard).toMatchObject({ kind: 'garden', bed: 'flower', shipped: 5, total: 5 });
         expect(row('crop_bed_reviver').yard).toMatchObject({ kind: 'garden', bed: 'crop', shipped: 0, total: 4 });
@@ -149,14 +149,14 @@ describe('furniture3dCoverage', () => {
     });
 
     it('reads the model registry it is handed: shipping a placeholder slot makes it a model', () => {
-        const sign = getFurnitureDef('sign')!;
-        const models: Record<string, ModelRow> = { ...MODEL_REGISTRY, sign: { ...MODEL_REGISTRY.sign, status: 'shipped' } };
-        const [shipped] = furniture3dCoverage([sign], models);
-        expect(shipped.yard).toMatchObject({ kind: 'model', modelId: 'sign', tiered: false });
+        const hedge = getFurnitureDef('hedge')!;
+        const models: Record<string, ModelRow> = { ...MODEL_REGISTRY, hedge: { ...MODEL_REGISTRY.hedge, status: 'shipped' } };
+        const [shipped] = furniture3dCoverage([hedge], models);
+        expect(shipped.yard).toMatchObject({ kind: 'model', modelId: 'hedge', tiered: false });
         // And a slot with no row at all draws the picture.
-        const { sign: _gone, ...without } = MODEL_REGISTRY;
-        const [bare] = furniture3dCoverage([sign], without);
-        expect(bare.yard).toEqual({ kind: furniture3dKind(sign), slotless: true });
+        const { hedge: _gone, ...without } = MODEL_REGISTRY;
+        const [bare] = furniture3dCoverage([hedge], without);
+        expect(bare.yard).toEqual({ kind: furniture3dKind(hedge), slotless: true });
         expect(missingModel(bare)).toBe(true);
         expect(awaitingFile(bare)).toBe(false);
     });

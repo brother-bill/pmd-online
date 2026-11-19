@@ -59,7 +59,7 @@ describe('DebugFurniture3dPanelComponent', () => {
         expect(rows.every(button => button.hasAttribute('libgamebtn') && button.type === 'button')).toBe(true);
         const line = (id: string) => rows.find(button => button.dataset['row'] === id)!.textContent!.trim();
         expect(line('bed')).toBe('Bed · room: model (tiered) · yard: never placed');
-        expect(line('sign')).toMatch(/· yard: .+, model pending$/);
+        expect(line('hedge')).toMatch(/· yard: .+, model pending$/);
         expect(line('crop_bed_reviver')).toMatch(/yard: crop stages 0\/4 shipped$/);
         expect(line('guild_lantern')).toMatch(/· glows at night$/);
     });
