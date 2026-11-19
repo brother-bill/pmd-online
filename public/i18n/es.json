@@ -7069,7 +7069,7 @@
             },
             "intro": {
                 "homeTouch": "En una pantalla táctil, toca una casilla para llevar el cursor allí y usa los botones con nombre del editor.",
-                "home3d": "Con el ratón o con el dedo: señala la habitación para apuntar, haz clic o toca para colocar, arrastra con el botón derecho o con dos dedos para deslizar la habitación de lado, y usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también acercan y alejan.",
+                "home3d": "Con el ratón o con el dedo: señala la habitación para apuntar, haz clic o toca para colocar (con la colocación libre activada, mantén pulsada la pieza, arrástrala y quedará donde la sueltes), arrastra con el botón derecho o con dos dedos para deslizar la habitación de lado, y usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también acercan y alejan.",
                 "camp3d": "El campamento se recorre igual que en 2D. Con el ratón o con el dedo: usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también giran, acercan y centran la cámara."
             }
         },

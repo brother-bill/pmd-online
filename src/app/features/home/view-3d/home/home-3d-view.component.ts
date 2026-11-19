@@ -57,7 +57,10 @@ import {
     home3dCameraKeyGate,
     home3dCameraTarget,
     home3dCameraRoutes,
+    home3dDrag,
+    home3dDrop,
     home3dHover,
+    home3dPress,
     home3dTap,
     home3dTriggersFree,
     type Home3dCameraButton,
@@ -836,6 +839,9 @@ export class Home3dViewComponent {
                 hover: (x: number, y: number) => this.hover(x, y),
                 tap: (x: number, y: number) => this.tap(x, y),
                 leave: () => this.pointedPiece.set(null),
+                press: (x: number, y: number) => this.press(x, y),
+                drag: (x: number, y: number) => this.drag(x, y),
+                drop: (x: number, y: number) => this.drop(x, y),
             };
         return new Home3dControls(target, intents, home3dCameraRoutes(this.bindings), { walk });
     }
@@ -1070,7 +1076,7 @@ export class Home3dViewComponent {
             const rect = this.canvasRect();
             if (!rect || !this.scene) return null;
             if (aim === 'piece') return this.scene.pickPiece(rect, clientX, clientY);
-            const cell = this.scene.pick(rect, clientX, clientY);
+            const cell = aim === 'free' ? this.scene.pickFree(rect, clientX, clientY) : this.scene.pick(rect, clientX, clientY);
             return cell ? { cell, instanceId: null } : null;
         };
     }
@@ -1087,6 +1093,21 @@ export class Home3dViewComponent {
     /** A tap or a click on the room (`home3dTap`): place, or aim. */
     private tap(clientX: number, clientY: number): void {
         if (!this.walk() && this.driving()) home3dTap(this.editor, this.pickAt(clientX, clientY), this.crashReports.reportRejection('home-3d/place'));
+    }
+
+    /** A primary press (`home3dPress`): under Free placement it arms a drag of the piece in hand. */
+    private press(clientX: number, clientY: number): boolean {
+        return !this.walk() && this.driving() && home3dPress(this.editor, this.pickAt(clientX, clientY));
+    }
+
+    /** An armed press moving (`home3dDrag`): the piece follows the pointer. */
+    private drag(clientX: number, clientY: number): void {
+        if (!this.walk() && this.driving()) home3dDrag(this.editor, this.pickAt(clientX, clientY));
+    }
+
+    /** An armed press let go (`home3dDrop`): the piece goes down there. */
+    private drop(clientX: number, clientY: number): void {
+        if (!this.walk() && this.driving()) home3dDrop(this.editor, this.pickAt(clientX, clientY), this.crashReports.reportRejection('home-3d/place'));
     }
 
     /**

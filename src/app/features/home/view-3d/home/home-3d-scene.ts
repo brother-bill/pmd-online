@@ -42,7 +42,7 @@ import { Home3dCursor, type Home3dCursorState } from './home-3d-cursor';
 import { Home3dDigOutline, home3dAmbienceSpots, home3dRingRocks } from './home-3d-effects';
 import { EmoteParticles } from './home-3d-emote-particles';
 import { Home3dLamps, home3dLampSources, type Home3dLampMode, type Home3dLampState } from './home-3d-lamps';
-import { HOME_3D_WORLD_PER_PX, home3dPieces, home3dPiecesOn, home3dShell, type Home3dShell } from './home-3d-layout';
+import { HOME_3D_WORLD_PER_PX, home3dFreePoint, home3dPieces, home3dPiecesOn, home3dShell, type Home3dShell } from './home-3d-layout';
 import type { Home3dHouseLook } from './home-3d-house';
 import { Home3dPicker, type Home3dPick, type Home3dViewRect } from './home-3d-pick';
 import { home3dModelSpots } from './home-3d-models';
@@ -586,6 +586,15 @@ export class Home3dScene {
     pick(rect: Home3dViewRect, clientX: number, clientY: number, mode: PlacementMode = 'snap'): Cell | null {
         if (this.disposed) return null;
         return this.picker.pick(this.camera, this.layout, rect, clientX, clientY, mode);
+    }
+
+    /**
+     * Where Free placement aims a piece from a client point (doc 73 §6): the
+     * `free` pick, offset as `PlotScene.editorPoint` offsets it (`home3dFreePoint`).
+     */
+    pickFree(rect: Home3dViewRect, clientX: number, clientY: number): Cell | null {
+        const point = this.pick(rect, clientX, clientY, 'free');
+        return point ? home3dFreePoint(this.layout, point) : null;
     }
 
     /** The standing piece under a client point, at its anchor cell; else `pick`'s cell, with no piece. */

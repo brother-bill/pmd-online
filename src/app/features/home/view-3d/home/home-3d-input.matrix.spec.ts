@@ -31,11 +31,15 @@ import {
     home3dCameraKeyGate,
     home3dCameraRoutes,
     home3dCameraTarget,
+    home3dDrag,
+    home3dDrop,
     home3dHover,
+    home3dPress,
     home3dTap,
     home3dTriggersFree,
     type Home3dPointerPick,
 } from './home-3d-input';
+import { home3dFreePoint } from './home-3d-layout';
 import { Home3dStageCamera } from './home-3d-stage-camera';
 
 /**
@@ -48,9 +52,11 @@ import { Home3dStageCamera } from './home-3d-stage-camera';
  * What is wired here is what the view wires: `Home3dControls` on a canvas
  * inside the surface, the camera gate (`home3dCameraKeyGate`), a real
  * `Home3dStageCamera` (`home3dCameraTarget`, as the
- * view builds it), and the pointer routes (`home3dTap`, `home3dHover`). The
+ * view builds it), and the pointer routes (`home3dTap`, `home3dHover`, and
+ * Free placement's `home3dPress` / `home3dDrag` / `home3dDrop`). The
  * stand-ins are the pick — a client point (x, y) here is cell (x / 10,
- * y / 10), and a piece's picture is wherever `pictures` says one is drawn;
+ * y / 10), its Free point (x / 10, y / 10) through the real
+ * `home3dFreePoint`, and a piece's picture is wherever `pictures` says one is drawn;
  * the raycaster has its own spec (`home-3d-pick.spec.ts`) — and a slide's
  * scale, `WORLD_PER_PX`.
  *
@@ -66,6 +72,8 @@ const WORLD_PER_PX = 0.01;
 /** The stand-in pick: 10 client px a cell. */
 const cellAt = (x: number, y: number): Cell => ({ x: Math.floor(x / 10), y: Math.floor(y / 10) });
 const at = (cell: Cell) => ({ x: cell.x * 10 + 5, y: cell.y * 10 + 5 });
+/** Where a Free pick aims a piece at `point`: half a tile up and left of the pointer, so the client point is (point + 0.5) x 10. */
+const atPoint = (point: Cell) => ({ x: (point.x + 0.5) * 10, y: (point.y + 0.5) * 10 });
 
 /** A pad state for the camera's own poll: sticks and analog triggers. */
 function padState(opts: { left?: [number, number]; right?: [number, number]; lt?: number } = {}): Gamepad {
@@ -141,6 +149,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
         /** The view-local pointed piece, as the view keeps it. */
         let pointed: string | null = null;
         const pickAt = (x: number, y: number): Home3dPointerPick => aim => {
+            if (aim === 'free') return { cell: home3dFreePoint(store.room()!, { x: x / 10, y: y / 10 }), instanceId: null };
             const cell = cellAt(x, y);
             const id = aim === 'piece' ? pictures.get(`${cell.x},${cell.y}`) : undefined;
             const placed = id ? store.room()?.placed.find(item => item.instanceId === id) : undefined;
@@ -152,6 +161,9 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
                 hover: (x, y) => home3dHover(store, pickAt(x, y), id => { pointed = id; }),
                 tap: (x, y) => home3dTap(store, pickAt(x, y), error => { throw error; }),
                 leave: () => { pointed = null; },
+                press: (x, y) => home3dPress(store, pickAt(x, y)),
+                drag: (x, y) => home3dDrag(store, pickAt(x, y)),
+                drop: (x, y) => home3dDrop(store, pickAt(x, y), error => { throw error; }),
             },
             home3dCameraRoutes(bindings),
         );
@@ -584,6 +596,152 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             expect(ui.pose().dist).toBeGreaterThan(ui.start.dist);
         });
     });
+    describe('Free placement drags (doc 73 §6, doc 77 §4 C2)', () => {
+        // A table is 2x2; every point here keeps it clear of the door's approach and inside the room.
+        const FROM = { x: 2.25, y: 2.5 };
+        const TO = { x: 4.75, y: 2.0625 };
+        const POINTERS = [
+            { type: 'mouse', buttons: 1 },
+            { type: 'pen', buttons: 1 },
+            { type: 'touch', buttons: 0 },
+        ] as const;
+
+        for (const { type, buttons } of POINTERS) {
+            describe(type, () => {
+                it('a drag carries the piece and places it at the release point', async () => {
+                    const ui = await setup();
+                    ui.take();
+                    ui.store.toggleFreePlacement();
+                    expect(ui.store.fineSteps()).toBe(true);
+                    ui.canvas.dispatchEvent(pointer('pointerdown', { type, buttons, ...atPoint(FROM) }));
+                    // The press previews the piece at the point under it, nothing placed yet.
+                    expect(ui.store.cursor()).toEqual(FROM);
+                    ui.canvas.dispatchEvent(pointer('pointermove', { type, buttons, ...atPoint({ x: 3.5, y: 2.25 }) }));
+                    expect(ui.store.cursor()).toEqual({ x: 3.5, y: 2.25 });
+                    ui.canvas.dispatchEvent(pointer('pointermove', { type, buttons, ...atPoint(TO) }));
+                    expect(ui.store.cursor()).toEqual(TO);
+                    expect(ui.store.room()!.placed).toHaveLength(0);
+                    ui.canvas.dispatchEvent(pointer('pointerup', { type, ...atPoint(TO) }));
+                    await expect.poll(() => ui.store.room()!.placed.length).toBe(1);
+                    expect(ui.store.room()!.placed[0]).toMatchObject({ furnitureId: 'table', ...TO });
+                    // The drag moved no camera.
+                    ui.frame(0);
+                    expect(ui.pose()).toEqual(ui.start);
+                });
+
+                it('a tap places at the tapped point, not its whole cell', async () => {
+                    const ui = await setup();
+                    ui.take();
+                    ui.store.toggleFreePlacement();
+                    ui.canvas.dispatchEvent(pointer('pointerdown', { type, buttons, ...atPoint(FROM) }));
+                    ui.canvas.dispatchEvent(pointer('pointerup', { type, ...atPoint(FROM) }));
+                    await expect.poll(() => ui.store.room()!.placed.length).toBe(1);
+                    expect(ui.store.room()!.placed[0]).toMatchObject({ furnitureId: 'table', ...FROM });
+                });
+
+                it('a release outside the room is refused out loud, and places nothing', async () => {
+                    const ui = await setup();
+                    ui.take();
+                    ui.store.toggleFreePlacement();
+                    ui.canvas.dispatchEvent(pointer('pointerdown', { type, buttons, ...atPoint(FROM) }));
+                    ui.canvas.dispatchEvent(pointer('pointermove', { type, buttons, ...atPoint({ x: 30, y: 2 }) }));
+                    ui.canvas.dispatchEvent(pointer('pointerup', { type, ...atPoint({ x: 30, y: 2 }) }));
+                    expect(ui.store.announcement()?.tone).toBe('refusal');
+                    expect(ui.store.room()!.placed).toHaveLength(0);
+                });
+
+                it('in Snap a tap is unchanged: it places on the whole cell under it, and a drag places nothing', async () => {
+                    const ui = await setup();
+                    ui.take();
+                    expect(ui.store.fineSteps()).toBe(false);
+                    ui.canvas.dispatchEvent(pointer('pointerdown', { type, buttons, x: 20, y: 20 }));
+                    ui.canvas.dispatchEvent(pointer('pointermove', { type, buttons, x: 60, y: 20 }));
+                    ui.canvas.dispatchEvent(pointer('pointerup', { type, x: 60, y: 20 }));
+                    expect(ui.store.room()!.placed).toHaveLength(0);
+                    // Off the cell's centre: Snap still lands on the cell.
+                    ui.canvas.dispatchEvent(pointer('pointerdown', { type, buttons, x: 27, y: 21 }));
+                    ui.canvas.dispatchEvent(pointer('pointerup', { type, x: 27, y: 21 }));
+                    await expect.poll(() => ui.store.room()!.placed.length).toBe(1);
+                    expect(ui.store.room()!.placed[0]).toMatchObject({ furnitureId: 'table', x: 2, y: 2 });
+                });
+            });
+        }
+
+        it('a pinch never places: the second finger disarms the drag', async () => {
+            const ui = await setup();
+            ui.take();
+            ui.store.toggleFreePlacement();
+            ui.canvas.dispatchEvent(pointer('pointerdown', { id: 1, type: 'touch', ...atPoint(FROM) }));
+            ui.canvas.dispatchEvent(pointer('pointerdown', { id: 2, type: 'touch', x: 90, y: 25 }));
+            ui.canvas.dispatchEvent(pointer('pointermove', { id: 2, type: 'touch', x: 130, y: 25 }));
+            ui.frame(0);
+            expect(ui.pose().dist).toBeLessThan(ui.start.dist);
+            const cursor = ui.store.cursor();
+            ui.canvas.dispatchEvent(pointer('pointermove', { id: 1, type: 'touch', ...atPoint(TO) }));
+            // The disarmed finger carries the piece no further.
+            expect(ui.store.cursor()).toEqual(cursor);
+            ui.canvas.dispatchEvent(pointer('pointerup', { id: 2, type: 'touch', x: 130, y: 25 }));
+            ui.canvas.dispatchEvent(pointer('pointerup', { id: 1, type: 'touch', ...atPoint(TO) }));
+            await Promise.resolve();
+            expect(ui.store.room()!.placed).toHaveLength(0);
+        });
+
+        it('a pinch whose fingers land together never places either', async () => {
+            const ui = await setup();
+            ui.take();
+            ui.store.toggleFreePlacement();
+            ui.canvas.dispatchEvent(pointer('pointerdown', { id: 1, type: 'touch', ...atPoint(FROM) }));
+            ui.canvas.dispatchEvent(pointer('pointerdown', { id: 2, type: 'touch', ...atPoint(FROM) }));
+            ui.canvas.dispatchEvent(pointer('pointerup', { id: 1, type: 'touch', ...atPoint(FROM) }));
+            ui.canvas.dispatchEvent(pointer('pointerup', { id: 2, type: 'touch', ...atPoint(FROM) }));
+            await Promise.resolve();
+            expect(ui.store.room()!.placed).toHaveLength(0);
+        });
+
+        it('a right-button drag still slides the stage, and arms nothing', async () => {
+            const ui = await setup();
+            ui.take();
+            ui.store.toggleFreePlacement();
+            ui.canvas.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2, x: 20, y: 20 }));
+            ui.canvas.dispatchEvent(pointer('pointermove', { buttons: 2, x: 10, y: 20 }));
+            ui.canvas.dispatchEvent(pointer('pointerup', { button: 2, x: 10, y: 20 }));
+            ui.frame(0);
+            expect(ui.pose()).toEqual({ ...ui.start, x: 10 * WORLD_PER_PX });
+            await Promise.resolve();
+            expect(ui.store.room()!.placed).toHaveLength(0);
+        });
+
+        it('a mouse hovering in Free previews the point it will place at', async () => {
+            const ui = await setup();
+            ui.take();
+            ui.store.toggleFreePlacement();
+            ui.canvas.dispatchEvent(pointer('pointermove', { ...atPoint(FROM) }));
+            expect(ui.store.cursor()).toEqual(FROM);
+        });
+
+        it('a cancelled drag (the browser took the pointer) places nothing', async () => {
+            const ui = await setup();
+            ui.take();
+            ui.store.toggleFreePlacement();
+            ui.canvas.dispatchEvent(pointer('pointerdown', { type: 'touch', ...atPoint(FROM) }));
+            const cancel = pointer('pointerup', { type: 'touch', ...atPoint(TO) });
+            ui.controls.pointerCancel(1);
+            ui.canvas.dispatchEvent(cancel);
+            await Promise.resolve();
+            expect(ui.store.room()!.placed).toHaveLength(0);
+        });
+
+        it('the arrows still reach a Free point with no pointer at all (WCAG 2.5.7)', async () => {
+            const ui = await setup();
+            ui.take();
+            ui.store.toggleFreePlacement();
+            const from = ui.store.cursor();
+            ui.press('ArrowRight');
+            expect(ui.store.cursor().x).toBeGreaterThan(from.x);
+            expect(ui.store.cursor().x).toBeLessThan(from.x + 1);
+        });
+    });
+
     describe('pointing at a piece', () => {
         // The table is 2x2: anchored at (2, 3) it covers (2..3, 3..4), and its
         // picture is drawn over (2, 2) too, the cell behind it.
