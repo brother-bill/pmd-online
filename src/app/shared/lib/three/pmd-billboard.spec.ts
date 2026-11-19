@@ -156,6 +156,30 @@ describe('PmdBillboard animation', () => {
         expect(billboard.animationName).toBe('Idle');
         expect(billboard.play('Idle', 100)).toBe(true);
     });
+
+    it('names the ROLE it plays, even while a stand-in sheet plays it, so a view does not restart it every draw', () => {
+        const sheet = fakeSheet();
+        const idle = sheet.animations.get('Idle')!;
+        // `Throw` loaded as the sheet's `Attack` (`resolveAnimationSet`): the role is still `Throw`.
+        const withThrow: PmdSpriteSheet = { ...sheet, animations: new Map([...sheet.animations, ['Throw', { ...idle, name: 'Attack' }]]) };
+        const billboard = new PmdBillboard(withThrow, { facing: { x: 0, z: -1 } });
+        expect(billboard.role).toBe('Idle');
+        expect(billboard.play('Throw', 0)).toBe(true);
+        expect(billboard.role).toBe('Throw');
+        expect(billboard.animationName).toBe('Attack');
+    });
+
+    it('plays a role adopted after the sheet (a mood\'s Sleep), and forgets what it adopted once disposed', () => {
+        const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: -1 } });
+        const sleep: PmdAnimationSheet = { ...fakeSheet().animations.get('Idle')!, name: 'Sleep' };
+        expect(billboard.hasRole('Sleep')).toBe(false);
+        billboard.adopt('Sleep', sleep);
+        expect(billboard.hasRole('Sleep')).toBe(true);
+        expect(billboard.play('Sleep', 0, { once: false })).toBe(true);
+        expect(billboard.animationName).toBe('Sleep');
+        billboard.dispose();
+        expect(billboard.hasRole('Sleep')).toBe(false);
+    });
 });
 
 describe('PmdBillboard light and output (2026-11-19: cards and actors in one scene)', () => {

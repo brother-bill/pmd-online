@@ -24,6 +24,16 @@ describe('home3dActors', () => {
         expect(home3dActors({ w: 8, h: 6 }, null)).toEqual([]);
     });
 
+    it("plays what each 2D body plays beyond its walk and rest: a resident's mood idle, an emote on the walker (gaps 5, 12)", () => {
+        const frame = actorFrame();
+        const actors = home3dActors({ w: 8, h: 6 }, {
+            ...frame,
+            leader: { ...frame.leader, anim: 'Dance' },
+            residents: [{ ...frame.residents[0], anim: 'Sleep' }],
+        });
+        expect(actors.map(actor => actor.animation)).toEqual(['Dance', 'Idle', 'Sleep']);
+    });
+
     it('maps every facing through the canonical direction table and retains fractional positions', () => {
         for (const dir of DIR_ORDER) {
             const frame = actorFrame();

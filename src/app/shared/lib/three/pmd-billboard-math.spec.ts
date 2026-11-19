@@ -7,6 +7,7 @@ import {
     integerTexelScale,
     pmdDirectionForView,
     pmdFrameAt,
+    pmdFrameOnce,
     PMD_DIRECTIONS,
     rimBacklight,
     rimTexelStep,
@@ -83,6 +84,25 @@ describe('pmdFrameAt', () => {
     it('survives empty and negative input', () => {
         expect(pmdFrameAt([], 1234)).toBe(0);
         expect(pmdFrameAt(idle, -tick / 2)).toBe(5);
+    });
+});
+
+describe('pmdFrameOnce', () => {
+    // A one-shot of 4 + 4 + 8 ticks (an emote's Dance, short).
+    const dance = [4, 4, 8];
+    const tick = 1000 / 60;
+
+    it('plays each frame in turn, then holds the last, as 2D holds a one-shot', () => {
+        expect(pmdFrameOnce(dance, 0)).toBe(0);
+        expect(pmdFrameOnce(dance, 4.5 * tick)).toBe(1);
+        expect(pmdFrameOnce(dance, 8.5 * tick)).toBe(2);
+        expect(pmdFrameOnce(dance, 16.5 * tick)).toBe(2);
+        expect(pmdFrameOnce(dance, 1000 * tick)).toBe(2);
+    });
+
+    it('starts on frame 0 before its start, and survives an empty strip', () => {
+        expect(pmdFrameOnce(dance, -tick)).toBe(0);
+        expect(pmdFrameOnce([], 1234)).toBe(0);
     });
 });
 

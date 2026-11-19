@@ -409,3 +409,23 @@ it('keeps accessories hidden when the intended body loses drawable frames', asyn
     fake.fireSceneEvent('postupdate');
     expect(image.visible).toBe(false);
 });
+
+describe('PMDAnimationDriver.shownAnimation (gaps 5 and 12 of the 2026-11-18 parity audit)', () => {
+    it('names the manifest animation the body shows, for a second renderer to play the same', async () => {
+        const { driver } = await setup();
+        driver.setIdle('down');
+        expect(driver.shownAnimation).toBe('Idle');
+        driver.playWalk('right');
+        expect(driver.shownAnimation).toBe('Walk');
+        driver.playNamed('Attack', 'up');
+        expect(driver.shownAnimation).toBe('Attack');
+    });
+
+    it('is null once the body is gone', async () => {
+        const { driver, sprite, shadow } = await setup();
+        driver.setIdle('down');
+        sprite.destroy();
+        shadow.destroy();
+        expect(driver.shownAnimation).toBeNull();
+    });
+});

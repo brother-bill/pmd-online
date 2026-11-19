@@ -87,3 +87,50 @@ describe('CutsceneDirector.sparkle', () => {
         expect(runs[0]).toEqual(runs[1]);
     });
 });
+
+describe('CutsceneDirector.activeEmotes (gap 5 of the 2026-11-18 parity audit)', () => {
+    /** A glyph that hears its own destroy, as a Phaser game object does; the hold is a timer the spec ends. */
+    function emoteScene() {
+        const { scene, glyphs } = fakeScene();
+        const add = scene.add as unknown as { text: (x: number, y: number, text: string) => FakeGlyph };
+        const make = add.text;
+        add.text = (x, y, text) => {
+            const glyph = make(x, y, text) as FakeGlyph & { active: boolean; once: (event: string, fn: () => void) => void };
+            const heard: (() => void)[] = [];
+            glyph.active = true;
+            glyph.once = (_event, fn) => void heard.push(fn);
+            glyph.destroy = () => {
+                glyph.destroyed = true;
+                glyph.active = false;
+                for (const fn of heard) fn();
+            };
+            return glyph;
+        };
+        const holds: (() => void)[] = [];
+        (scene as unknown as { time: unknown }).time = { delayedCall: (_ms: number, fn: () => void) => void holds.push(fn) };
+        return { scene, glyphs, holds };
+    }
+
+    it('lists each glyph up, over the feet of the body it pops over as that body stands now, until it fades', async () => {
+        const { scene, holds } = emoteScene();
+        const director = new CutsceneDirector(scene);
+        const partner = { x: 40, y: 80, displayHeight: 30 };
+        expect(director.activeEmotes()).toEqual([]);
+        const done = director.emote(partner, '!');
+        await Promise.resolve();
+        expect(director.activeEmotes()).toEqual([{ glyph: '!', color: '#fff23c', x: 40, y: 80 }]);
+        partner.x = 56;
+        expect(director.activeEmotes()[0].x).toBe(56);
+        holds.shift()!();
+        await done;
+        expect(director.activeEmotes()).toEqual([]);
+    });
+
+    it("carries the glyph's own colour", async () => {
+        const { scene } = emoteScene();
+        const director = new CutsceneDirector(scene);
+        void director.emote({ x: 0, y: 0 }, '…', 700, '#ffffff');
+        await Promise.resolve();
+        expect(director.activeEmotes()).toEqual([{ glyph: '…', color: '#ffffff', x: 0, y: 0 }]);
+    });
+});
