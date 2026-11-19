@@ -411,6 +411,7 @@ export class Camp3dViewComponent {
             uninstallProbe();
             this.scene?.dispose();
             this.scene = null;
+            this.walk.reportCameraYaw(0);
             this.releasePhaser();
             detach();
         });
@@ -555,6 +556,8 @@ export class Camp3dViewComponent {
             this.timeCheckedMs = now;
             scene.setTimeOfDay(this.timeOfDay());
         }
+        // The walker's keys turn with the camera the screen shows (doc 77 §6, W1).
+        this.walk.reportCameraYaw(scene.stageCamera.azimuth);
         const frame = this.walk.plotFrame();
         this.directCamera(scene, frame);
         this.updateFrame(scene, frame);

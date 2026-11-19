@@ -182,6 +182,8 @@ export class Camp3dWalkService extends FullViewHost {
     private readonly lost = signal(false);
     /** The lost-context alert is up. */
     readonly interrupted = signal(false);
+    /** The open view's camera azimuth, radians, as it last drew (`reportCameraYaw`). */
+    private cameraYaw = 0;
     /** What the mounted view's first frame waits for before it counts as drawn (`holdFirstFrame`). */
     private firstFrameHold: Promise<void> | null = null;
 
@@ -329,6 +331,24 @@ export class Camp3dWalkService extends FullViewHost {
     /** The alert's button: the alert goes, the camp stays 2D for this visit, nothing is stored. */
     dismissInterruption(): void {
         this.interrupted.set(false);
+    }
+
+    /**
+     * The mounted view, after each drawn frame: its camera's azimuth
+     * (`StageSetCamera.azimuth`, radians). It reports 0 on its way out.
+     */
+    reportCameraYaw(az: number): void {
+        this.cameraYaw = Number.isFinite(az) ? az : 0;
+    }
+
+    /**
+     * What the plot turns its walker's keys and stick by
+     * (`HubWorldPlayer.inputYaw`, doc 77 §6, W1): the camera's azimuth while
+     * the camp's 3D view is open, and 0 whenever it is down, so 2D walks
+     * grid-aligned.
+     */
+    inputYaw(): number {
+        return untracked(this.isOpen) ? this.cameraYaw : 0;
     }
 
     /** The camp's facts, or null with no outdoor plot attached. */

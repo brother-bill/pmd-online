@@ -39,9 +39,14 @@ export function flowerStripSways(look: Pick<FlowerLook, 'still'>): boolean {
     return !look.still;
 }
 
+/** A bed's sway seed, from its instance id: the 2D bed's motion and every head of its 3D model (`flower-sway.ts`). */
+export function flowerSwaySeed(instanceId: string): number {
+    return hashString(`flower-sway:${instanceId}`);
+}
+
 /** A bed's own motion, seeded by its instance id: the owner and a visitor see it sway alike. */
 export function flowerSwayMotion(item: Pick<PlacedItem, 'instanceId'>): PlantMotion {
-    return plantMotion('flower', hashString(`flower-sway:${item.instanceId}`));
+    return plantMotion('flower', flowerSwaySeed(item.instanceId));
 }
 
 /** The tip's whole-px shift now: its own sway and the gust over world column `x`; 0 under Reduce Motion. */

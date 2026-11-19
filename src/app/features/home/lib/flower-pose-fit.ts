@@ -58,6 +58,11 @@ export interface FlowerHeadBounds {
      */
     readonly yz: readonly (readonly [number, number])[];
     /**
+     * The same vertices' convex hull in the head-local (x, y) plane: what a
+     * lean about Z needs (`flowerSwayFaults`), since z does not move.
+     */
+    readonly xy: readonly (readonly [number, number])[];
+    /**
      * The highest stem vertex within `FLOWER_STEM_TIP_RADIUS` of the pivot
      * across the ground, in the plant's frame; null when no stem is under
      * the head at all.
@@ -79,6 +84,23 @@ export interface FlowerModelBounds {
     readonly bytes: number;
     readonly heads: readonly FlowerHeadBounds[];
 }
+
+/** A plant with no head (the shared sprout), measured whole in its root's frame. */
+export interface FlowerPlantBounds {
+    /** The CDN path measured. */
+    readonly file: string;
+    readonly bytes: number;
+    /** Every vertex's convex hull in the (x, y) plane: what its shear across X needs. */
+    readonly xy: readonly (readonly [number, number])[];
+    /** Its z range, which a shear across X does not move. */
+    readonly z: readonly [number, number];
+}
+
+/**
+ * A head's lean range in the camp's wind (`flower-sway.ts`), degrees about
+ * its pivot's Z axis: `[min, max]`, a positive lean tipping the top toward -X.
+ */
+export type FlowerLeanRange = readonly [number, number];
 
 /** How a species' heads pose for a bud and a wilt. */
 export interface FlowerPose {

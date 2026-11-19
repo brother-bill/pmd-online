@@ -421,6 +421,83 @@ describe('HubWorldPlayer sprint', () => {
     });
 });
 
+/**
+ * Camera-relative walking on the 3D camp (doc 77 §6, W1): the walker turns
+ * its key and stick vector by `inputYaw`, its own field, before the unit
+ * clamp and the facing. `walk-input-yaw.spec.ts` has the rotation's
+ * geometry; these pin that the walker applies it, and where.
+ */
+describe('HubWorldPlayer input yaw', () => {
+    /** One key per arrow: the shared fake key presses all four at once. */
+    function arrowKeys(f: ReturnType<typeof mount>) {
+        const keys = {
+            up: Object.assign(new EventEmitter(), { isDown: false }),
+            down: Object.assign(new EventEmitter(), { isDown: false }),
+            left: Object.assign(new EventEmitter(), { isDown: false }),
+            right: Object.assign(new EventEmitter(), { isDown: false }),
+        };
+        // Swapped before `initialize` reaches `setupControls` (it awaits the manifest first).
+        Object.assign(f.fake.scene, { input: { keyboard: {
+            createCursorKeys: () => keys,
+            addKey: () => f.key,
+        } } });
+        return keys;
+    }
+
+    function lastVelocity(f: ReturnType<typeof mount>): [number, number] {
+        const setVelocity = (f.player.sprite.body as unknown as { setVelocity: Mock }).setVelocity;
+        return setVelocity.mock.lastCall as [number, number];
+    }
+
+    it('starts at 0, and a yaw of 0 leaves the velocity bit-identical', async () => {
+        const f = mount();
+        const keys = arrowKeys(f);
+        await initialized(f);
+        expect(f.player.inputYaw).toBe(0);
+        keys.up.isDown = true;
+        keys.left.isDown = true;
+        f.events.emit('update');
+        const [vx, vy] = lastVelocity(f);
+        const speed = BALANCE.walkerWalkPxPerSecond;
+        expect(Object.is(vx, (-1 / Math.SQRT2) * speed)).toBe(true);
+        expect(Object.is(vy, (-1 / Math.SQRT2) * speed)).toBe(true);
+    });
+
+    it('a yaw of 0.4 turns a held up press by 0.4 rad, and faces the turned way', async () => {
+        const f = mount();
+        const keys = arrowKeys(f);
+        await initialized(f);
+        const playWalk = vi.spyOn(PMDAnimationDriver.prototype, 'playWalk');
+        keys.up.isDown = true;
+        f.player.inputYaw = 0.4;
+        f.events.emit('update');
+        const [vx, vy] = lastVelocity(f);
+        const speed = BALANCE.walkerWalkPxPerSecond;
+        expect(Math.hypot(vx, vy)).toBeCloseTo(speed, 9);
+        // Up is (0, -1) on the map; turned 0.4 rad it is (-sin, -cos).
+        expect(vx).toBeCloseTo(-Math.sin(0.4) * speed, 9);
+        expect(vy).toBeCloseTo(-Math.cos(0.4) * speed, 9);
+        expect(Math.atan2(-vx, -vy)).toBeCloseTo(0.4, 12);
+        // The facing is chosen from the TURNED vector: 0.4 rad (22.9°) is just
+        // past up's ±22.5° arc on the map, so the walker faces up-left there,
+        // which the 3D billboard then shows from the camera (`pmdDirectionForView`).
+        expect(playWalk).toHaveBeenLastCalledWith('up-left', false);
+        // The heading the presence sends is the turned one (up is 180°), not the key's.
+        expect(f.player.heading).toBeCloseTo(180 - (0.4 * 180) / Math.PI, 9);
+    });
+
+    it('a keyboard diagonal keeps its unit length when turned', async () => {
+        const f = mount();
+        const keys = arrowKeys(f);
+        await initialized(f);
+        keys.up.isDown = true;
+        keys.right.isDown = true;
+        f.player.inputYaw = -0.4;
+        f.events.emit('update');
+        const [vx, vy] = lastVelocity(f);
+        expect(Math.hypot(vx, vy)).toBeCloseTo(BALANCE.walkerWalkPxPerSecond, 9);
+    });
+});
 
 it('forwards intended-only readiness through initialization and replacement without reviving after shutdown', async () => {
     const f = mount(false, undefined, 'intended-only');

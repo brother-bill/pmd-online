@@ -232,6 +232,23 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(camera.stop).toBe(start);
         });
 
+        it("reports the azimuth it drew to the walker after each frame, and 0 on its way out (doc 77 §6, W1)", async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            const camera = rig.scene().stageCamera;
+            rig.draw();
+            expect(rig.reportCameraYaw).toHaveBeenLastCalledWith(STAGE_SET_CAMERA.startAzimuth);
+            camera.turn(1);
+            // The pose the screen shows, not the goal: the turn lands on the next step.
+            camera.step(1 / 60, null);
+            rig.draw();
+            expect(rig.reportCameraYaw).toHaveBeenLastCalledWith(STAGE_SET_CAMERA.stops[start + 1]);
+            expect(camera.azimuth).toBe(STAGE_SET_CAMERA.stops[start + 1]);
+            destroyCamp3dView(rig);
+            expect(rig.reportCameraYaw).toHaveBeenLastCalledWith(0);
+            rig = undefined;
+        });
+
         it('a desktop keeps the whole strip: no fold toggle, no pinch hint', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();

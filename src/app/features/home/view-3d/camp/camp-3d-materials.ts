@@ -102,13 +102,16 @@ attribute float sway;
 uniform float uTime, uWind, uAmp;
 `;
 
+/** The camp's gust (`CAMP_3D.wind.gust`), shared with the flowers' sway on the CPU (`campWindGust`). */
+const GUST = CAMP_3D.wind.gust;
+
 const WIND_VERTEX = /* glsl */ `
 vec3 windBase = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 #ifdef USE_INSTANCING
     windBase += instanceMatrix[3].xyz;
 #endif
 float windPhase = dot(windBase.xz, vec2(0.23, 0.17));
-float gust = 0.65 + 0.35 * sin(uTime * 0.55 + windBase.x * 0.06 + windBase.z * 0.04);
+float gust = ${GUST.base.toFixed(2)} + ${GUST.swing.toFixed(2)} * sin(uTime * ${GUST.rate.toFixed(2)} + windBase.x * ${GUST.x.toFixed(2)} + windBase.z * ${GUST.z.toFixed(2)});
 float windW = sway * uAmp * uWind * gust;
 transformed.x += (sin(uTime * 1.7 + windPhase) * 0.6 + sin(uTime * 4.1 + windPhase * 2.3 + position.y * 3.0) * 0.2) * windW;
 transformed.z += (cos(uTime * 1.3 + windPhase * 1.4) * 0.45 + cos(uTime * 3.3 + position.x * 3.0) * 0.15) * windW;
