@@ -9352,7 +9352,7 @@
             },
             "intro": {
                 "homeTouch": "On a touch screen, tap a square to move the cursor there, then use the editor's named buttons.",
-                "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place, drag with the right button or two fingers to slide the room sideways, and scroll or pinch to zoom. The camera buttons at the top left zoom in and out too.",
+                "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place (with Free placement on, hold the piece and drag it, and it goes down where you let go), drag with the right button or two fingers to slide the room sideways, and scroll or pinch to zoom. The camera buttons at the top left zoom in and out too.",
                 "camp3d": "The camp is walked as in 2D. With a mouse or a finger: scroll or pinch to zoom. The camera buttons at the top left turn, zoom and recenter the camera too."
             }
         },

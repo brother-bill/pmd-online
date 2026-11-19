@@ -19,6 +19,7 @@ import {
     home3dBoxFaces,
     home3dCursorRect,
     home3dEmptyHandCursor,
+    home3dFreePoint,
     home3dPickCell,
     home3dPiecesOn,
     home3dPiece,
@@ -743,6 +744,15 @@ describe('home 3D on float anchors and true headings (doc 73 H3)', () => {
         const ray = { origin: { x: at.x, y: shell.faceHeight / 2, z: 5 }, direction: { x: 0, y: 0, z: -1 } };
         expect(home3dPickCell(r, ray, 'snap')).toEqual({ x: 2, y: 0 });
         expect(home3dPickCell(r, ray, 'free')).toEqual({ x: 2.6875, y: 0 });
+    });
+
+    it('aims a Free piece half a tile up and left of the point, as PlotScene.editorPoint does; the wall row stays row 0', () => {
+        const r = room([]);
+        expect(home3dFreePoint(r, { x: 3.25, y: 4.5625 })).toEqual({ x: 2.75, y: 4.0625 });
+        // The wall face is a row, not a depth: only its column moves.
+        expect(home3dFreePoint(r, { x: 2.6875, y: 0 })).toEqual({ x: 2.1875, y: 0 });
+        // Outdoors every row is ground, row 0 included.
+        expect(home3dFreePoint({ id: EXTERIOR_ID, w: 5, h: 5 }, { x: 2, y: 0.75 })).toEqual({ x: 1.5, y: 0.25 });
     });
 
     it('outlines a float cell where it is, on the wall face anywhere above row 1', () => {

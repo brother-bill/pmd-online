@@ -678,6 +678,20 @@ export function home3dPickCell(room: Home3dRoomShape, ray: Home3dRay, mode: Plac
     return floor ? groundCell(shell.grid, floor.x, floor.z, mode) : null;
 }
 
+/**
+ * Where a Free pick aims a piece (doc 73 §6): the point `home3dPickCell`
+ * found in `free` mode, half a tile up and left so the piece's first cell
+ * sits under the pointer as a Snap cell does — `PlotScene.editorPoint`'s
+ * offset, so a drag in 3D lands where the same drag in 2D would. The back
+ * wall's face is a row, not a depth, so a wall point stays on row 0 (it
+ * moves along x only); outdoors every row is ground. Half a tile is a
+ * whole number of placement steps, so the point stays on the quantum.
+ */
+export function home3dFreePoint(room: Home3dRoomShape, point: Cell): Cell {
+    const wall = !outdoors(room) && point.y < 1;
+    return { x: point.x - 0.5, y: wall ? point.y : point.y - 0.5 };
+}
+
 function groundCell(grid: WorldGrid, x: number, z: number, mode: PlacementMode): Cell {
     const at = worldToGrid(grid, x, z);
     return { x: snapPlacementCoord(at.col, mode), y: snapPlacementCoord(at.row, mode) };
